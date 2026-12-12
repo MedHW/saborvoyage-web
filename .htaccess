@@ -1,0 +1,15 @@
+# Sabor Voyage - configuration minimale
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Forcer HTTPS
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Ne jamais exposer les fichiers caches ni de configuration
+<FilesMatch "^\.(?!well-known)|\.(env|md|py|tar|log)$">
+  Require all denied
+</FilesMatch>

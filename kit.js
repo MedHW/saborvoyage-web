@@ -1,0 +1,151 @@
+/* Shared behaviour for the Sabor Voyage mock-ups: photo viewer + booking sheet.
+   Each version styles the .k-* classes itself. */
+(function(){
+const SV=window.SV;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+const img=id=>!id?'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==':String(id).startsWith('a:')?'/_blob/'+encodeURIComponent(id.slice(2)):'img/'+encodeURIComponent(id)+'.jpg';
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=new Date();
+
+/* ---------- photo viewer ---------- */
+const lb=document.createElement('div');lb.className='k-lb';lb.hidden=true;
+lb.innerHTML='<div class="k-lb-top"><span class="k-lb-t"></span><span class="k-lb-c"></span><button class="k-lb-x" aria-label="Fermer">✕</button></div><div class="k-lb-track" tabindex="0"></div><button class="k-lb-p" aria-label="Photo précédente">‹</button><button class="k-lb-n" aria-label="Photo suivante">›</button>';
+document.body.appendChild(lb);
+const track=lb.querySelector('.k-lb-track');let lbList=[];
+function lbIndex(){return Math.round(track.scrollLeft/Math.max(1,track.clientWidth))}
+function lbGo(i){i=Math.max(0,Math.min(lbList.length-1,i));track.children[i]?.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}
+function lbCount(){lb.querySelector('.k-lb-c').textContent=(lbIndex()+1)+' / '+lbList.length}
+track.addEventListener('scroll',()=>requestAnimationFrame(lbCount));
+lb.querySelector('.k-lb-x').onclick=()=>{lb.hidden=true;document.body.classList.remove('k-lock')};
+lb.querySelector('.k-lb-p').onclick=()=>lbGo(lbIndex()-1);
+lb.querySelector('.k-lb-n').onclick=()=>lbGo(lbIndex()+1);
+function openPhotos(list,title,start){
+  lbList=list;lb.querySelector('.k-lb-t').textContent=title||'';
+  track.innerHTML=list.map((p,i)=>'<figure><img src="'+img(p)+'" alt="'+esc(title)+', photo '+(i+1)+'" loading="lazy"></figure>').join('');
+  lb.hidden=false;document.body.classList.add('k-lock');
+  requestAnimationFrame(()=>{track.scrollLeft=(start||0)*track.clientWidth;lbCount();track.focus()});
+}
+
+/* ---------- booking sheet ---------- */
+const bk=document.createElement('div');bk.className='k-bk';bk.hidden=true;
+bk.innerHTML='<div class="k-bk-bg"></div><section class="k-bk-sheet" role="dialog" aria-modal="true" aria-labelledby="k-bk-h"><button class="k-bk-x" aria-label="Fermer">✕</button><div class="k-bk-body"></div></section>';
+document.body.appendChild(bk);
+const body=bk.querySelector('.k-bk-body');
+let B={};
+function closeBk(){bk.hidden=true;document.body.classList.remove('k-lock')}
+bk.querySelector('.k-bk-x').onclick=closeBk;bk.querySelector('.k-bk-bg').onclick=closeBk;
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!lb.hidden){lb.hidden=true;document.body.classList.remove('k-lock')}else if(!bk.hidden)closeBk()}
+  if(!lb.hidden&&e.key==='ArrowRight')lbGo(lbIndex()+1);
+  if(!lb.hidden&&e.key==='ArrowLeft')lbGo(lbIndex()-1);
+});
+const frd=s=>{const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+function blocksOf(r,u){return ((SV.cal||{})[r.id+'--'+u.id]||{}).blocks||[]}
+function clash(r,u,a,b){return blocksOf(r,u).find(k=>k.a<b&&a<k.b)}
+function firstFree(r,u){for(let i=14;i<200;i++){const a=iso(addDays(today,i)),b=iso(addDays(today,i+4));if(!clash(r,u,a,b))return [a,b]}return [iso(addDays(today,14)),iso(addDays(today,18))]}
+function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return Math.max(1,Math.round((b-a)/864e5))}
+function total(){
+  if(B.kind==='acc')return (B.unit.p||0)*nights();
+  if(B.kind==='exc')return B.item.p*B.n;
+  return null;
+}
+function openBooking(kind,item,unit){
+  B={kind,item,unit,step:1,n:2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
+  if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
+  if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
+  render();bk.hidden=false;document.body.classList.add('k-lock');
+}
+function field(label,id,html){return '<label class="k-f" for="'+id+'"><span>'+label+'</span>'+html+'</label>'}
+function summary(){
+  const t=total();
+  if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
+  const dep=Math.round(t*0.3*100)/100;
+  const line=B.kind==='acc'?eur(B.unit.p)+' × '+nights()+' nuit'+(nights()>1?'s':''):eur(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
+  return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+eur(t)+'</b></div>'+
+   '<fieldset class="k-pay"><legend>Paiement</legend>'+
+   '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
+   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+eur(dep)+' maintenant, '+eur(t-dep)+' sur place</small></span></label></fieldset></div>';
+}
+function render(){
+  const it=B.item,t=total();
+  let h='';
+  const title=B.kind==='acc'?it.name:B.kind==='exc'?it.n:'Transfert privé';
+  if(B.step===1){
+    h+='<p class="k-kick">Réservation</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
+    if(B.kind==='acc'){
+      h+=field('Appartement','k-u','<select id="k-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+eur(u.p)+' / nuit':'')+'</option>').join('')+'</select>');
+      h+='<div class="k-2">'+field('Arrivée','k-a','<input type="date" id="k-a" min="'+iso(today)+'" value="'+B.a+'">')+field('Départ','k-b','<input type="date" id="k-b" min="'+B.a+'" value="'+B.b+'">')+'</div>';
+    }else if(B.kind==='exc'){
+      h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
+      '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
+      h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse">');
+    }else{
+      h+=field('Départ','k-fr','<input id="k-fr" value="'+esc(B.from)+'">')+field('Arrivée','k-to','<input id="k-to" placeholder="Hôtel, riad, ville" value="'+esc(B.to)+'">');
+      h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
+      '<div class="k-f"><span>Passagers</span><div class="k-step"><button type="button" data-n="-1" aria-label="Un passager de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Un passager de plus">+</button></div></div></div>';
+      h+=field('Numéro de vol (facultatif)','k-v','<input id="k-v" placeholder="ex. AT 801">');
+    }
+    const c=B.kind==='acc'&&B.unit?clash(it,B.unit,B.a,B.b):null;
+    if(c)h+='<p class="k-err">Ce logement est déjà réservé du '+frd(c.a)+' au '+frd(c.b)+'. Choisissez d\'autres dates ou un autre appartement.</p>';
+    h+=summary()+'<button class="k-go" data-go="2"'+(c?' disabled':'')+'>Continuer</button>';
+  }else if(B.step===2){
+    h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
+    h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+field('Téléphone (WhatsApp)','k-tl','<input id="k-tl" type="tel" autocomplete="tel" placeholder="+33 6 12 34 56 78" value="'+esc(B.tel)+'">')+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
+    const amt=t==null?null:(B.pay==='dep'?Math.round(t*0.3*100)/100:t);
+    h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>';
+    h+='<p class="k-err" hidden></p>';
+    h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+eur(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
+  }else{
+    const ref='SV-'+String(Math.floor(1000+Math.random()*9000));
+    h+='<div class="k-done"><div class="k-tick" aria-hidden="true">✓</div><h2 id="k-bk-h">'+(t==null?'Demande envoyée':'Réservation confirmée')+'</h2><p>Référence <b>'+ref+'</b>. Vous recevez le bon de réservation par e-mail et par WhatsApp. Suivez-la à tout moment dans « Ma réservation ».</p><p class="k-note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone.</p><button class="k-go" data-close>Fermer</button></div>';
+  }
+  body.innerHTML=h;
+}
+body.addEventListener('click',e=>{
+  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(1,Math.min(20,B.n+ +s.dataset.n));render();return}
+  if(e.target.closest('[data-close]')){closeBk();return}
+  const g=e.target.closest('[data-go]');if(!g)return;
+  const to=+g.dataset.go;
+  if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.tel=body.querySelector('#k-tl').value.trim();B.mail=body.querySelector('#k-ml').value.trim();
+    const er=body.querySelector('.k-err');B.ok=body.querySelector('#k-ok').checked;
+    if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;return}
+    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}}
+  B.step=to;render();bk.querySelector('.k-bk-sheet').scrollTop=0;
+});
+body.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='k-u')B.unit=B.item.units[+e.target.value];
+  if(id==='k-a'){B.a=e.target.value;if(B.b<=B.a)B.b=iso(addDays(new Date(B.a+'T12:00'),1))}
+  if(id==='k-b')B.b=e.target.value>B.a?e.target.value:B.b;
+  if(id==='k-d')B.d=e.target.value;
+  if(id==='k-fr')B.from=e.target.value;if(id==='k-to')B.to=e.target.value;
+  if(e.target.name==='kpay')B.pay=e.target.value;
+  if(id==='k-ok'){B.ok=e.target.checked;return}
+  if(B.step!==1)return;
+  render();
+});
+
+/* ---------- small helpers for the pages ---------- */
+function allPhotos(r){return r.units.flatMap(u=>u.ph)}
+function findAcc(id){return SV.acc.find(r=>r.id===id)}
+function findExc(id){return SV.exc.find(x=>x.id===id)}
+window.K={esc,eur,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+/* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
+document.addEventListener('click',e=>{
+  const p=e.target.closest('[data-photos]');
+  if(p){e.preventDefault();const [k,id,u]=p.dataset.photos.split(':');
+    if(k==='acc'){const r=findAcc(id);if(r)openPhotos(allPhotos(r),r.name,+(p.dataset.start||0))}
+    else if(k==='unit'){const r=findAcc(id),un=r.units[+u];openPhotos(un.ph,r.name+' · '+un.n,+(p.dataset.start||0))}
+    else if(k==='exc'){const x=findExc(id);openPhotos(x.ph,x.n,+(p.dataset.start||0))}
+    return}
+  const b=e.target.closest('[data-book]');
+  if(b){e.preventDefault();const [k,id,u]=b.dataset.book.split(':');
+    if(k==='acc'){const r=findAcc(id);if(r&&r.units.length)openBooking('acc',r,u!=null?r.units[+u]:null)}
+    else if(k==='exc')openBooking('exc',findExc(id));
+    else openBooking('tr',{});
+  }
+});
+})();

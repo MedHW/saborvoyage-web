@@ -1,0 +1,47 @@
+/* Structure of the shared photo viewer and booking sheet; each version sets the --k-* colours. */
+.k-lock{overflow:hidden}
+.k-lb{position:fixed;inset:0;z-index:100;background:#0b0b0b;color:#fff;display:flex;flex-direction:column}
+.k-lb[hidden],.k-bk[hidden]{display:none}
+.k-lb-top{display:flex;align-items:center;gap:16px;padding:12px 16px;font-size:15px}
+.k-lb-t{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-lb-c{font-variant-numeric:tabular-nums;opacity:.8}
+.k-lb button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:999px;width:44px;height:44px;font-size:22px;cursor:pointer}
+.k-lb-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
+.k-lb-track::-webkit-scrollbar{display:none}
+.k-lb-track figure{flex:0 0 100%;margin:0;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;padding:8px}
+.k-lb-track img{max-width:100%;max-height:100%;object-fit:contain}
+.k-lb-p,.k-lb-n{position:absolute;top:50%;transform:translateY(-50%)}
+.k-lb-p{left:12px}.k-lb-n{right:12px}
+@media(max-width:600px){.k-lb-p,.k-lb-n{display:none}}
+.k-bk{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center}
+.k-bk-bg{position:absolute;inset:0;background:rgba(10,10,10,.55)}
+.k-bk-sheet{position:relative;background:var(--k-bg,#fff);color:var(--k-ink,#111);width:min(480px,100%);max-height:92vh;overflow:auto;border-radius:var(--k-r,16px);padding:28px 24px 24px;font-family:var(--k-font,inherit)}
+@media(max-width:600px){.k-bk{align-items:flex-end}.k-bk-sheet{border-radius:var(--k-r,16px) var(--k-r,16px) 0 0;max-height:94vh;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}}
+.k-bk-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.k-bk h2{margin:0 0 18px;font:var(--k-h,700 26px/1.1 inherit);padding-right:36px}
+.k-kick{margin:0 0 4px;font-size:14px;opacity:.7}
+.k-f{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:14px;font-weight:600}
+.k-f input,.k-f select{font:inherit;font-size:16px;font-weight:400;height:48px;padding:0 12px;border:1px solid var(--k-line,#cfcfcf);border-radius:calc(var(--k-r,16px) / 2);background:var(--k-field,#fff);color:inherit;width:100%}
+.k-f input:focus,.k-f select:focus,.k-go:focus-visible,.k-opt:focus-within{outline:3px solid var(--k-acc,#333);outline-offset:1px}
+.k-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.k-step{display:flex;align-items:center;justify-content:space-between;height:48px;border:1px solid var(--k-line,#cfcfcf);border-radius:calc(var(--k-r,16px) / 2);padding:0 4px}
+.k-step button{width:40px;height:40px;border:0;border-radius:8px;background:var(--k-soft,#eee);color:inherit;font-size:20px;cursor:pointer}
+.k-step output{font-size:17px;font-weight:600}
+.k-sum{border-top:1px solid var(--k-line,#ddd);margin-top:6px;padding-top:14px}
+.k-row{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:12px}
+.k-row b{white-space:nowrap}
+.k-pay{border:0;padding:0;margin:0 0 6px}
+.k-pay legend{font-size:14px;font-weight:600;margin-bottom:8px}
+.k-opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--k-line,#ccc);border-radius:calc(var(--k-r,16px) / 2);padding:12px;margin-bottom:8px;cursor:pointer}
+.k-opt.on{border-color:var(--k-acc,#333);box-shadow:inset 0 0 0 1px var(--k-acc,#333)}
+.k-opt input{margin-top:3px;accent-color:var(--k-acc,#333);width:18px;height:18px}
+.k-opt span{display:flex;flex-direction:column;gap:2px}
+.k-opt small{font-size:14px;opacity:.75}
+.k-go{width:100%;min-height:52px;border:0;border-radius:var(--k-btnr,999px);background:var(--k-acc,#222);color:var(--k-on,#fff);font:inherit;font-size:17px;font-weight:700;cursor:pointer;margin-top:8px}
+.k-back{width:100%;min-height:44px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.k-note{font-size:13px;opacity:.75;line-height:1.5;margin:10px 0 0}
+.k-err{color:#b3261e;font-size:14px;margin:0 0 8px}
+.k-done{text-align:center;padding:12px 0}
+.k-tick{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;background:var(--k-acc,#222);color:var(--k-on,#fff);font-size:32px;line-height:64px}
+.k-done h2{padding:0}
+.k-go:disabled{opacity:.45;cursor:not-allowed}

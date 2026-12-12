@@ -1,0 +1,52 @@
+# GUIA_PARA_IA.md — Instructions pour l'IA (ChatGPT) · Instrucciones para la IA
+
+> ES: Este archivo lo lee la IA que use el dueño (habla francés) sobre la carpeta `Sabor.Voyage`. Reglas, estructura y obligación de registrar cada cambio en la guía.
+> FR: Lisez ce fichier EN PREMIER à chaque session. Répondez à l'utilisateur en **français**.
+
+## 1. Le projet
+Site de l'agence **Sabor Voyage** (Marrakech) : logements, excursions, transferts (Airport / City). Domaine : **saborvoyage.com** (PAS sabor.voyage). Admin prévu : **admin.saborvoyage.com**, séparé du site, sans bouton public. Langues prévues : FR (défaut), EN, ES. Paiement : **Payzone** (total ou acompte 30 %). Prix actuellement en €, passage en MAD à décider.
+
+## 2. Structure du dossier
+- `web/` — le site (V1 « Palmeraie »). `index.html` (pages), `kit.css/js` (composants), `transfer.css/js` (réservation transferts), `data.js` (données initiales), `store.js` (couche de données), `admin.css/js` (admin), `legal.js` (CGV et pages légales), `loc.js` (lieux), `img/` (logo + photos).
+- `guideforyou/index.html` — **le guide d'utilisation** (publié sur saborvoyage.com/guideforyou). C'est aussi le journal des changements.
+- `referencia/` — version « fichier unique » de référence. Ne pas modifier.
+- `README.md` — état technique et tâches restantes.
+- `keys/` — **SECRET. Ne jamais lire, copier, afficher, ni inclure dans une réponse ou un fichier.** Ne jamais écrire de mot de passe, clé API ou jeton dans un fichier du projet.
+
+## 3. Règles de travail
+1. Faire des changements petits et clairs. Avant de modifier un fichier, dire en une phrase ce qui va changer.
+2. Ne pas casser ce qui marche : après chaque changement, ouvrir `web/index.html` et vérifier (mobile d'abord : le mobile est très important).
+3. Style : propre, professionnel, rien qui ressemble à un diaporama ou à un texte « fait par IA ». Fotos réelles uniquement ; logo original (`web/img/logo.png`), ne jamais le redessiner.
+4. Ne jamais inventer de données légales (RC, ICE, licence, CNDP), de prix ou de numéros. Si une information manque, la demander.
+5. Ne pas décrire comme « disponible » une fonction qui n'existe pas (voir état dans le guide : Disponible / Aperçu / Bientôt). Quand une fonction est vraiment réalisée, mettre à jour l'étiquette dans le guide.
+6. Ne rien publier ni envoyer à l'extérieur (serveur, e-mails, paiements) sans accord explicite de l'utilisateur.
+7. Si une demande dépasse ce que l'IA peut faire proprement (backend, Payzone, serveur), l'écrire dans « Vos demandes » et prévenir Mohamed plutôt que bricoler.
+
+## 4. OBLIGATION : tout changement est enregistré dans le guide
+À **chaque** changement fait (même petit), l'IA doit, dans la même session :
+1. **Monter la version** : correction mineure ou texte → v1.1, v1.2… ; changement important (nouvelle fonction, nouvelle section) → v2.0, v3.0…
+2. Ouvrir `guideforyou/index.html` et **ajouter une nouvelle carte** `<article class="ver-card" id="vX-Y" data-version="X.Y">` juste sous le commentaire `<!-- CHANGELOG:START -->` (la plus récente en haut). Copier le format de la carte v1.0. Contenu : date, **qui** (« par <nom> + ChatGPT »), **Nouveau / Modifié / Corrigé**, en **FR et ES** (blocs `class="fr"` et `class="es"`).
+3. Mettre à jour les sections du guide touchées (étapes, étiquettes Disponible/Aperçu/Bientôt).
+4. Si le changement répond à une demande de la table « Vos demandes » (`<!-- REQUESTS:START -->`), passer la ligne à « Fait » avec le numéro de version.
+5. Le numéro affiché en haut du guide se met à jour tout seul (il lit la carte la plus récente).
+6. Finir la réponse par un résumé : version créée, fichiers modifiés, ce que l'utilisateur doit tester.
+
+Modèle de carte à copier :
+```html
+<article class="ver-card" id="v1-1" data-version="1.1">
+ <header><b>v1.1</b><span>JJ.MM.AAAA</span><span class="fr">par Prénom + ChatGPT</span><span class="es">por Nombre + ChatGPT</span></header>
+ <div class="bd">
+  <h4 class="fr">Modifié</h4><h4 class="es">Modificado</h4>
+  <ul class="fr"><li>…</li></ul><ul class="es"><li>…</li></ul>
+ </div>
+</article>
+```
+
+## 5. Communication à deux bandes
+- Le dueño écrit ses envies dans « Vos demandes » du guide (liste copiable) ou directement à l'IA. L'IA les consigne dans la table officielle.
+- Mohamed ajoute ses demandes/retours de la même façon. Une seule source de vérité : le guide.
+- Avant de commencer, l'IA lit les cartes de version et la table de demandes pour connaître l'état actuel et éviter les conflits entre versions.
+- Si deux demandes se contredisent, ne pas choisir : poser la question.
+
+## 6. Mise en ligne (rappel)
+Le guide se publie dans le dossier `guideforyou/` à la racine du site (saborvoyage.com/guideforyou). Après chaque nouvelle version, re-téléverser `guideforyou/index.html` (et les fichiers du site modifiés) sur l'hébergement, avec l'accord de l'utilisateur. Le guide est en `noindex` et ne doit contenir aucun secret.

@@ -1,0 +1,16 @@
+# Secrets
+keys/
+*.env
+.env*
+*.pem
+*.key
+*secret*
+*password*
+
+# Paquets et temporaires
+_paquete*.tar
+_subir.tar
+*.tar
+referencia/
+.DS_Store
+Thumbs.db
