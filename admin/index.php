@@ -157,14 +157,22 @@ if (str_starts_with($path, '/api/')) {
         if ($k < 1) $im = imagescale($im, (int)round($w * $k), (int)round($hh * $k));
         $name = bin2hex(random_bytes(10));
         if (!is_dir(__DIR__ . '/uploads')) mkdir(__DIR__ . '/uploads', 0755, true);
+        if (!empty($_POST['png'])) {
+            // logo: PNG con transparencia
+            imagealphablending($im, false); imagesavealpha($im, true);
+            imagepng($im, __DIR__ . "/uploads/$name.png", 9);
+            audit('photo_ajout', $u, 'media', $name . '.png');
+            json_out(['ref' => 'p:' . $name]);
+        }
         imagejpeg($im, __DIR__ . "/uploads/$name.jpg", 84);
         audit('photo_ajout', $u, 'media', $name);
         json_out(['ref' => 'a:' . $name]);
     }
     if ($path === '/api/media/delete' && $method === 'POST') {
         $b = json_decode(file_get_contents('php://input'), true);
-        if (is_array($b) && preg_match('/^a:([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
-            @unlink(__DIR__ . "/uploads/{$m[1]}.jpg");
+        if (is_array($b) && preg_match('/^([ap]):([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
+            @unlink(__DIR__ . "/uploads/{$m[2]}." . ($m[1] === 'p' ? 'png' : 'jpg'));
+            $m[1] = $m[2];
             audit('photo_suppr', $u, 'media', $m[1]);
         }
         json_out(['ok' => true]);

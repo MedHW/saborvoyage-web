@@ -124,7 +124,8 @@ function editor(){
       '<p class="ad-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
-    h+='<section class="ad-sec"><h3>Page d\'accueil</h3><label class="ad-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="ad-lab">Photos du carrousel ('+d.slides.length+')</div><p class="ad-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
+    h+='<section class="ad-sec"><h3>Logo</h3><p class="ad-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="ad-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="ad-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
+      '<section class="ad-sec"><h3>Page d\'accueil</h3><label class="ad-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="ad-lab">Photos du carrousel ('+d.slides.length+')</div><p class="ad-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
       '<section class="ad-sec"><h3>Coordonnées</h3><div class="ad-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
       '<section class="ad-sec"><h3>Mentions légales</h3><p class="ad-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="ad-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
       '<section class="ad-sec"><h3>Conditions générales de vente</h3><p class="ad-hint">Une ligne qui commence par ## est un titre. {addr}, {tel1} et {mail} sont remplacés par vos coordonnées.</p>'+fld('Texte','cgv',d.cgv||Legal.DEF,{area:18})+'</section>';
@@ -206,7 +207,7 @@ window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;
 addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#ad-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.ad-ban'),n=banner();if(b&&!n)b.remove()}});
 
 /* ---------- saving ---------- */
-function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,...(d.slides||[])]}
+function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,...(d.slides||[])]}
 async function cleanup(kind,before){
   if(!before)return;const used=S.usedRefs();
   for(const p of new Set(refsOf(kind,before)))if(p&&String(p).startsWith('a:')&&!used.has(p))await S.dropAsset(p);
@@ -241,7 +242,7 @@ async function save(){
   }else{
     if(!need(d.tel1,'Le téléphone principal est nécessaire.'))return;
     const cg=(d.cgv||'').trim();
-    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
+    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',logo:/^p:[a-f0-9]{20}$/.test(d.logo||'')?d.logo:'',heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
     if(SV().site.seeded)data.seeded=true;
   }
   const before=e.before;A.ed=null;
@@ -256,10 +257,10 @@ async function move(kind,id,dir){
   let ok=canStore();for(const x of ch)ok=await S.patch(kind,x.id,{o:x.o})&&ok;
   if(!ok)saved(false);
 }
-async function upload(files,done){
+async function upload(files,done,o){
   const e=A.ed;A.busy+=files.length;draw();let bad='';
   for(const f of files){
-    try{const ref=await S.upload(f);if(A.ed===e)done(ref)}
+    try{const ref=await S.upload(f,o);if(A.ed===e)done(ref)}
     catch(er){bad=er&&er.code==='not_granted'?'L\'ajout de photos se fait depuis le compte propriétaire du site.':er&&er.code==='quota_or_state'?'L\'espace photos est plein. Supprimez des photos inutilisées.':'Une photo n\'a pas pu être envoyée. Réessayez.'}
     A.busy--;if(A.ed===e)draw();
   }
@@ -282,7 +283,7 @@ root.addEventListener('input',e=>{
 root.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.up!=null&&A.ed){const arr=A.ed.lists[+t.dataset.up],d=A.ed.d;upload([...t.files],ref=>{arr.push(ref);if('cover' in d&&!d.cover)d.cover=ref});return}
-  if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref});return}
+  if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref},k==='logo'?{png:true}:undefined);return}
   if(t.id==='cal-acc'){A.cal.acc=t.value;A.cal.unit='';draw();return}
   if(t.id==='cal-unit'){A.cal.unit=t.value;draw();return}
   if(t.dataset.ics!=null&&t.files[0]){
@@ -316,6 +317,7 @@ root.addEventListener('click',async e=>{
   else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.road=d.road?'1':'';d.contact=d.contact||{}}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null};draw();scrollTo(0,0)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
+  else if(act==='logo-reset'){A.ed.d.logo='';draw()}
   else if(act==='unit-add'){A.ed.d.units.push({id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]});draw()}
   else if(act==='unit-del'){if(await ask('Supprimer cet appartement et ses photos ?')){A.ed.d.units.splice(i,1);draw()}}
   else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
