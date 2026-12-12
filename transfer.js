@@ -17,30 +17,19 @@ const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 const sub=l=>l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
 /* ---------- price ----------
-   Two modes, switched in the admin (Transferts > Tarifs > Mode de calcul):
-   - fixed: one price per vehicle for an airport transfer and one for a city transfer, valid up to
-     conf.fixedKm (estimated distance). Further than that: no price, the client contacts the manager.
-   - km: base + price per km on the real road distance (server asks openrouteservice or Google,
-     see admin /api/distance), never below the fixed price. Above conf.maxKm: contact the manager.
-   one() returns the price, 0 when this vehicle is not offered, -1 when the trip is too long. */
-const DEF={mode:'fixed',fixedKm:40,maxKm:250,base:{},perKm:{},contact:{n:'Badr',tel:''}};
+   Fixed price by distance band, per vehicle, one table for airport transfers and one for city
+   transfers (admin: Transferts > Tarifs). Beyond the last band there is no price: the client
+   contacts the transfer manager. The distance is estimated from the map, or, when the admin turns
+   on "distance réelle par la route", asked once to the server (openrouteservice or Google, see
+   admin /api/distance). one() returns the price, 0 when this vehicle is not offered, -1 when the
+   trip is longer than the last band. */
+const DEF={road:false,contact:{n:'Badr',tel:''}};
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{};return {...DEF,...c,contact:{...DEF.contact,...(c.contact||{})}}};
-function legacy(t,v,k){/* old price table by distance band, used until the admin saves fixed prices */
-  if(!t.bands||!t.bands.length)return 0;
-  const B=t.bands.slice().sort((a,b)=>a.km-b.km),b=B.find(x=>k<=x.km);
-  if(b)return +((b.p||{})[v.id])||0;
-  const last=B[B.length-1],p=+((last.p||{})[v.id])||0;
-  return p?Math.round(p+(k-last.km)*(+((t.extra||{})[v.id])||0)):0;
-}
+const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 function one(v,k){
-  const t=(SV.tarif||[]).find(x=>x.id===T.kind)||{},c=conf(),fx=+((t.fixed||{})[v.id])||0;
-  if(c.mode==='km'){
-    if(k>(+c.maxKm||250))return -1;
-    const r=+((c.perKm||{})[v.id])||0;if(!r)return fx;
-    return Math.max(fx,Math.round((+((c.base||{})[v.id])||0)+r*k));
-  }
-  if(k>(+c.fixedKm||40))return -1;
-  return fx||legacy(t,v,k);
+  const B=bands(T.kind).slice().sort((a,b)=>a.km-b.km);if(!B.length)return 0;
+  const b=B.find(x=>k<=x.km);if(!b)return -1;
+  return +((b.p||{})[v.id])||0;
 }
 const API=window.SV_API||'https://admin.saborvoyage.com';
 const tripKey=()=>T.from&&T.to?[T.from.lat,T.from.lng,T.to.lat,T.to.lng].join(','):'';
@@ -51,7 +40,7 @@ function trip(){
 /* km mode: ask the server for the road distance once per trip, then redraw */
 function road(){
   const key=tripKey();
-  if(conf().mode!=='km'||!key||(T.dist&&T.dist.key===key)||T.pend===key)return false;
+  if(!conf().road||!key||(T.dist&&T.dist.key===key)||T.pend===key)return false;
   T.pend=key;
   fetch(API+'/api/distance?a='+T.from.lat+','+T.from.lng+'&b='+T.to.lat+','+T.to.lng,{credentials:'omit'})
    .then(r=>r.ok?r.json():Promise.reject()).then(d=>{T.dist={key,km:+d.km,min:+d.min}})
@@ -71,7 +60,7 @@ const KIC={
 function modeFor(k,typed){const o=k==='from'?T.to:T.from;if(isAir(o))return 'city';if(T.kind==='city')return typed?'':'city';if(o)return 'air';return typed?'':k==='from'?'air':'city'}
 /* ---------- search bar ---------- */
 function barHTML(){
-  const pax=Array.from({length:8},(_,i)=>'<option'+(T.n===i+1?' selected':'')+'>'+(i+1)+'</option>').join('');
+  const pax=Array.from({length:8},(_,i)=>'<option value="'+(i+1)+'"'+(T.n===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'<option value="9"'+(T.n>8?' selected':'')+'>Plus de 8</option>';
   const ac=(k,lab,ph)=>'<div class="tb-f tb-ac"><label><span>'+lab+'</span><input data-ac="'+k+'" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="'+ph+'" value="'+esc(T[k]?T[k].name:'')+'"></label><ul class="tb-list" role="listbox" hidden></ul></div>';
   const air=T.kind==='air';
   return '<div class="tb-kind" role="radiogroup" aria-label="Type de transfert"><label'+(air?' class="on"':'')+'><input type="radio" name="tb-kind" value="air"'+(air?' checked':'')+'>'+KIC.air+'<span>Transfert aéroport</span></label><label'+(air?'':' class="on"')+'><input type="radio" name="tb-kind" value="city"'+(air?'':' checked')+'>'+KIC.city+'<span>Transfert ville</span></label></div>'+
@@ -146,6 +135,8 @@ function journey(){
 function options(){
   const air=isAir(T.from)?T.from:isAir(T.to)?T.to:null,arr=isAir(T.from);
   const k=trip().k,far=SV.fleet.some(v=>one(v,k)<0);
+  if(T.n>8){const m=manager(),msg='Bonjour '+m.n+', nous sommes un groupe de plus de 8 personnes et souhaitons un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+'.';
+    return '<section class="tcard tfar"><p class="tkick">Groupe de plus de 8 personnes</p><h2>'+esc(m.n)+' organise votre transfert de groupe</h2><p>Minibus ou plusieurs véhicules : '+esc(m.n)+', notre responsable des transferts, vous répond en quelques minutes avec un prix fixe.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
   if(far){const m=manager(),msg='Bonjour '+m.n+', je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
     return '<section class="tcard tfar"><p class="tkick">Trajet longue distance · environ '+k+' km</p><h2>Pour ce trajet, '+esc(m.n)+' vous fait un prix sur mesure</h2><p>Au-delà de cette distance, le prix dépend de l\'itinéraire, des pauses et du véhicule. '+esc(m.n)+', notre responsable des transferts, vous répond en quelques minutes avec un prix ferme.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
   const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&one(v,k)>0);
@@ -224,5 +215,5 @@ V.addEventListener('click',e=>{
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
 addEventListener('hashchange',()=>{if(location.hash!=='#transfert'&&T.step==='done'){T.step='opt';T.veh=null;T.ok=false;T.from=T.to=null;T.flight='';T.seat=0}});
-window.Transfer={mount,page,state:T,conf,one,manager};
+window.Transfer={mount,page,state:T,conf,one,manager,bands};
 })();

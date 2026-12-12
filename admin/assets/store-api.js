@@ -62,7 +62,7 @@ S.dropAsset=async function(ref){
 S.usedRefs=function(){
   const s=new Set();
   SV.acc.forEach(r=>{s.add(r.cover);r.units.forEach(u=>u.ph.forEach(p=>s.add(p)))});
-  SV.exc.forEach(x=>x.ph.forEach(p=>s.add(p)));SV.fleet.forEach(f=>s.add(f.img));s.add(SV.site.hero);
+  SV.exc.forEach(x=>x.ph.forEach(p=>s.add(p)));SV.fleet.forEach(f=>s.add(f.img));s.add(SV.site.hero);(SV.site.slides||[]).forEach(p=>s.add(p));
   return s;
 };
 S.downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/calendar'}));a.download=filename;document.body.appendChild(a);a.click();a.remove()}};

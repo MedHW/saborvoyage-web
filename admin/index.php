@@ -21,15 +21,15 @@ if ($path === '/api/catalogue') {
     echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
 }
 
-/* ---------- API publica: distancia por carretera (modo «precio por km» de los transfers) ----------
-   Solo responde si en el admin el modo km esta activado y hay clave en config.local.php
+/* ---------- API publica: distancia por carretera para elegir el tramo de precio de los transfers ----------
+   Solo responde si en el admin esta activada la «distance réelle par la route» y hay clave en config.local.php
    ('ors_key' de openrouteservice o 'google_key' de Google Routes). La clave nunca sale del servidor.
    Respuesta: {km, min, src}. Resultados en cache para no pagar dos veces el mismo trayecto. */
 if ($path === '/api/distance') {
     $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     $conf = doc_get('tarif', 'conf') ?? [];
-    if (($conf['mode'] ?? 'fixed') !== 'km') json_out(['error' => 'off'], 503);
+    if (empty($conf['road'])) json_out(['error' => 'off'], 503);
     $pt = function (string $k): ?array {
         $v = explode(',', (string)($_GET[$k] ?? ''));
         if (count($v) !== 2 || !is_numeric($v[0]) || !is_numeric($v[1])) return null;
