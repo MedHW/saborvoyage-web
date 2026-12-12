@@ -8,7 +8,7 @@ Site de l'agence **Sabor Voyage** (Marrakech) : logements, excursions, transfert
 
 ## 2. Structure du dossier
 - `web/` — le site (V1 « Palmeraie »). `index.html` (pages), `kit.css/js` (composants), `transfer.css/js` (réservation transferts), `data.js` (données initiales), `store.js` (couche de données), `admin.css/js` (admin), `legal.js` (CGV et pages légales), `loc.js` (lieux), `img/` (logo + photos).
-- `guideforyou/index.html` — **le guide d'utilisation** (publié sur saborvoyage.com/guideforyou). C'est aussi le journal des changements.
+- `guideforyou/guide.html` — **le guide d'utilisation** (publié sur saborvoyage.com/guideforyou). C'est aussi le journal des changements.
 - `referencia/` — version « fichier unique » de référence. Ne pas modifier.
 - `README.md` — état technique et tâches restantes.
 - `keys/` — **SECRET. Ne jamais lire, copier, afficher, ni inclure dans une réponse ou un fichier.** Ne jamais écrire de mot de passe, clé API ou jeton dans un fichier du projet.
@@ -25,7 +25,7 @@ Site de l'agence **Sabor Voyage** (Marrakech) : logements, excursions, transfert
 ## 4. OBLIGATION : tout changement est enregistré dans le guide
 À **chaque** changement fait (même petit), l'IA doit, dans la même session :
 1. **Monter la version** : correction mineure ou texte → v1.1, v1.2… ; changement important (nouvelle fonction, nouvelle section) → v2.0, v3.0…
-2. Ouvrir `guideforyou/index.html` et **ajouter une nouvelle carte** `<article class="ver-card" id="vX-Y" data-version="X.Y">` juste sous le commentaire `<!-- CHANGELOG:START -->` (la plus récente en haut). Copier le format de la carte v1.0. Contenu : date, **qui** (« par <nom> + ChatGPT »), **Nouveau / Modifié / Corrigé**, en **FR et ES** (blocs `class="fr"` et `class="es"`).
+2. Ouvrir `guideforyou/guide.html` et **ajouter une nouvelle carte** `<article class="ver-card" id="vX-Y" data-version="X.Y">` juste sous le commentaire `<!-- CHANGELOG:START -->` (la plus récente en haut). Copier le format de la carte v1.0. Contenu : date, **qui** (« par <nom> + ChatGPT »), **Nouveau / Modifié / Corrigé**, en **FR et ES** (blocs `class="fr"` et `class="es"`).
 3. Mettre à jour les sections du guide touchées (étapes, étiquettes Disponible/Aperçu/Bientôt).
 4. Si le changement répond à une demande de la table « Vos demandes » (`<!-- REQUESTS:START -->`), passer la ligne à « Fait » avec le numéro de version.
 5. Le numéro affiché en haut du guide se met à jour tout seul (il lit la carte la plus récente).
@@ -49,4 +49,4 @@ Modèle de carte à copier :
 - Si deux demandes se contredisent, ne pas choisir : poser la question.
 
 ## 6. Mise en ligne (rappel)
-Le guide se publie dans le dossier `guideforyou/` à la racine du site (saborvoyage.com/guideforyou). Après chaque nouvelle version, re-téléverser `guideforyou/index.html` (et les fichiers du site modifiés) sur l'hébergement, avec l'accord de l'utilisateur. Le guide est en `noindex` et ne doit contenir aucun secret.
+Le guide se publie dans le dossier `guideforyou/` à la racine du site (saborvoyage.com/guideforyou). Après chaque nouvelle version, re-téléverser `guideforyou/guide.html` (et les fichiers du site modifiés) sur l'hébergement, avec l'accord de l'utilisateur. Le guide est en `noindex` et ne doit contenir aucun secret.

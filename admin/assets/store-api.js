@@ -41,28 +41,28 @@ S.remove=async function(kind,id){
   try{await api('DELETE','/api/doc/'+kind+'/'+encodeURIComponent(id));return true}catch(e){return false}
 };
 /* fotos: se reducen en el movil antes de enviar (una foto de 12 MB pasa a ~300 KB) */
-function shrink(file){
+function shrink(file,png){
   return new Promise((ok,ko)=>{
     const u=URL.createObjectURL(file),im=new Image();
-    im.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight));
+    im.onload=()=>{const m=png?1200:1600,k=Math.min(1,m/Math.max(im.naturalWidth,im.naturalHeight));
       const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
       c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
-      c.toBlob(b=>b?ok(b):ko(new Error('encode')),'image/jpeg',.82)};
+      c.toBlob(b=>b?ok(b):ko(new Error('encode')),png?'image/png':'image/jpeg',.82)};
     im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('image'))};im.src=u;
   });
 }
-S.upload=async function(file){
-  const blob=await shrink(file),fd=new FormData();fd.append('file',blob,'photo.jpg');
+S.upload=async function(file,o){
+  const png=!!(o&&o.png),blob=await shrink(file,png),fd=new FormData();fd.append('file',blob,png?'logo.png':'photo.jpg');if(png)fd.append('png','1');
   const r=await api('POST','/api/upload',fd,true);return r.ref;
 };
 S.dropAsset=async function(ref){
-  if(!String(ref).startsWith('a:'))return;
+  if(!/^[ap]:/.test(String(ref)))return;
   try{await api('POST','/api/media/delete',{ref})}catch(e){}
 };
 S.usedRefs=function(){
   const s=new Set();
   SV.acc.forEach(r=>{s.add(r.cover);r.units.forEach(u=>u.ph.forEach(p=>s.add(p)))});
-  SV.exc.forEach(x=>x.ph.forEach(p=>s.add(p)));SV.fleet.forEach(f=>s.add(f.img));s.add(SV.site.hero);
+  SV.exc.forEach(x=>x.ph.forEach(p=>s.add(p)));SV.fleet.forEach(f=>s.add(f.img));s.add(SV.site.hero);s.add(SV.site.logo);(SV.site.slides||[]).forEach(p=>s.add(p));
   return s;
 };
 S.downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/calendar'}));a.download=filename;document.body.appendChild(a);a.click();a.remove()}};

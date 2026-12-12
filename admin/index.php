@@ -21,6 +21,56 @@ if ($path === '/api/catalogue') {
     echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
 }
 
+/* ---------- API publica: distancia por carretera para elegir el tramo de precio de los transfers ----------
+   Solo responde si en el admin esta activada la «distance réelle par la route» y hay clave en config.local.php
+   ('ors_key' de openrouteservice o 'google_key' de Google Routes). La clave nunca sale del servidor.
+   Respuesta: {km, min, src}. Resultados en cache para no pagar dos veces el mismo trayecto. */
+if ($path === '/api/distance') {
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    $conf = doc_get('tarif', 'conf') ?? [];
+    if (empty($conf['road'])) json_out(['error' => 'off'], 503);
+    $pt = function (string $k): ?array {
+        $v = explode(',', (string)($_GET[$k] ?? ''));
+        if (count($v) !== 2 || !is_numeric($v[0]) || !is_numeric($v[1])) return null;
+        $la = round((float)$v[0], 4); $ln = round((float)$v[1], 4);
+        /* Marruecos y alrededores: evita usar la clave para cualquier otro sitio del mundo */
+        return ($la > 20 && $la < 37 && $ln > -18 && $ln < 0) ? [$la, $ln] : null;
+    };
+    $a = $pt('a'); $b = $pt('b');
+    if (!$a || !$b) json_out(['error' => 'coords'], 400);
+    db()->exec('CREATE TABLE IF NOT EXISTS dist_cache (k VARCHAR(64) NOT NULL PRIMARY KEY, km INT NOT NULL, mins INT NOT NULL, src VARCHAR(8) NOT NULL, ts VARCHAR(19) NOT NULL)');
+    $key = implode(',', [...$a, ...$b]);
+    $hit = q('SELECT km, mins, src FROM dist_cache WHERE k=?', [$key])->fetch();
+    if ($hit) { header('Cache-Control: public, max-age=86400'); json_out(['km' => (int)$hit['km'], 'min' => (int)$hit['mins'], 'src' => $hit['src']]); }
+    /* tope de llamadas de pago por dia (config 'distance_daily', 300 por defecto) */
+    $today = gmdate('Y-m-d');
+    $n = (int)(q('SELECT COUNT(*) c FROM dist_cache WHERE ts LIKE ?', [$today . '%'])->fetch()['c'] ?? 0);
+    if ($n >= (int)(cfg()['distance_daily'] ?? 300)) json_out(['error' => 'quota'], 503);
+    $c = cfg(); $res = null;
+    $http = function (string $url, ?string $body, array $hdr): ?array {
+        $ctx = stream_context_create(['http' => ['method' => $body === null ? 'GET' : 'POST', 'header' => implode("\r\n", $hdr), 'content' => $body ?? '', 'timeout' => 6, 'ignore_errors' => true]]);
+        $r = @file_get_contents($url, false, $ctx);
+        $j = $r ? json_decode($r, true) : null;
+        return is_array($j) ? $j : null;
+    };
+    if (!empty($c['google_key'])) {
+        $j = $http('https://routes.googleapis.com/directions/v2:computeRoutes', json_encode([
+            'origin' => ['location' => ['latLng' => ['latitude' => $a[0], 'longitude' => $a[1]]]],
+            'destination' => ['location' => ['latLng' => ['latitude' => $b[0], 'longitude' => $b[1]]]],
+            'travelMode' => 'DRIVE']), ['Content-Type: application/json', 'X-Goog-Api-Key: ' . $c['google_key'], 'X-Goog-FieldMask: routes.distanceMeters,routes.duration']);
+        $r0 = $j['routes'][0] ?? null;
+        if ($r0) $res = [(int)round(($r0['distanceMeters'] ?? 0) / 1000), (int)round(((int)($r0['duration'] ?? 0)) / 60), 'google'];
+    } elseif (!empty($c['ors_key'])) {
+        $j = $http('https://api.openrouteservice.org/v2/directions/driving-car?api_key=' . rawurlencode($c['ors_key']) . "&start={$a[1]},{$a[0]}&end={$b[1]},{$b[0]}", null, ['Accept: application/json']);
+        $s = $j['features'][0]['properties']['summary'] ?? null;
+        if ($s) $res = [(int)round(($s['distance'] ?? 0) / 1000), (int)round(($s['duration'] ?? 0) / 60), 'ors'];
+    }
+    if (!$res || $res[0] <= 0) json_out(['error' => 'route'], 502);
+    q('INSERT INTO dist_cache (k, km, mins, src, ts) VALUES (?,?,?,?,?)', [$key, $res[0], $res[1], $res[2], gmdate('Y-m-d H:i:s')]);
+    json_out(['km' => $res[0], 'min' => $res[1], 'src' => $res[2]]);
+}
+
 /* ---------- Login ---------- */
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
@@ -107,14 +157,22 @@ if (str_starts_with($path, '/api/')) {
         if ($k < 1) $im = imagescale($im, (int)round($w * $k), (int)round($hh * $k));
         $name = bin2hex(random_bytes(10));
         if (!is_dir(__DIR__ . '/uploads')) mkdir(__DIR__ . '/uploads', 0755, true);
+        if (!empty($_POST['png'])) {
+            // logo: PNG con transparencia
+            imagealphablending($im, false); imagesavealpha($im, true);
+            imagepng($im, __DIR__ . "/uploads/$name.png", 9);
+            audit('photo_ajout', $u, 'media', $name . '.png');
+            json_out(['ref' => 'p:' . $name]);
+        }
         imagejpeg($im, __DIR__ . "/uploads/$name.jpg", 84);
         audit('photo_ajout', $u, 'media', $name);
         json_out(['ref' => 'a:' . $name]);
     }
     if ($path === '/api/media/delete' && $method === 'POST') {
         $b = json_decode(file_get_contents('php://input'), true);
-        if (is_array($b) && preg_match('/^a:([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
-            @unlink(__DIR__ . "/uploads/{$m[1]}.jpg");
+        if (is_array($b) && preg_match('/^([ap]):([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
+            @unlink(__DIR__ . "/uploads/{$m[2]}." . ($m[1] === 'p' ? 'png' : 'jpg'));
+            $m[1] = $m[2];
             audit('photo_suppr', $u, 'media', $m[1]);
         }
         json_out(['ok' => true]);

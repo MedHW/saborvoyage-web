@@ -3,76 +3,181 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sabor Voyage</title>
-<meta name="claude:search" content="Site d'agence de tourisme à Marrakech : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Style clair et vert palmier, pensé comme une application de réservation sur mobile avec barre d'onglets en bas.">
+<title>Sabor Voyage · Keep travel simple · Transferts, logements et excursions au Maroc</title>
+<meta name="description" content="Agence de voyages au Maroc : transfert privé depuis tous les aéroports du pays à prix fixe, appartements et villas avec photos réelles, excursions à la journée. Réservation et paiement en ligne sécurisé.">
+<meta name="theme-color" content="#2A1610">
+<meta name="claude:search" content="Site d'agence de voyages au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="transfer.css">
 <style>
-/* VOICE everyday, confident booking
-   IDEA a hotel-booking app for one local agency: photo first, price always visible
-   PICTURE their real pool and flats, full-bleed, with the search card on top
-   COLOUR white ground, palm green #1F6B4F, warm sand #F4EFE6 bands, near-black ink
-   TYPE Plus Jakarta Sans throughout, heavy for titles
-   LAYOUT phone: photo, title, search, then swipe rows; bottom tab bar. Laptop: hero 70vh, grids */
-:root{color-scheme:light;--bg:#fff;--ink:#15201B;--mut:#56625C;--acc:#1F6B4F;--acc2:#174F3B;--sand:#F4EFE6;--line:#E3E1DA;--k-acc:#1F6B4F;--k-bg:#fff;--k-ink:#15201B;--k-line:#D9D6CE;--k-soft:#EEF3EF;--k-r:18px;--k-font:'Plus Jakarta Sans',system-ui,sans-serif;--k-h:800 26px/1.1 'Plus Jakarta Sans',sans-serif}
+/* VOICE everyday, confident booking, a local agency that picks you up at the airport
+   IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
+   PICTURE Moroccan walls: terracotta and ochre fields, real photos of their flats and trips
+   COLOUR warm white #FFFBF6, terracotta #B4532A, ochre #D9963A, saffron #EDB74A, sand #F6EBDD, dark earth #2A1610
+   TYPE Plus Jakarta Sans throughout, heavy and tight for titles
+   LAYOUT phone first: search card in the first screen, bottom tab bar in trip order. Laptop: split hero, grids
+   MOTION transform + opacity only, revealed once by IntersectionObserver, off with prefers-reduced-motion */
+:root{color-scheme:light;--bg:#FFFBF6;--ink:#2A1A12;--mut:#6E5A4C;--acc:#B4532A;--acc2:#8E3C1B;--och:#D9963A;--saf:#EDB74A;--sand:#F6EBDD;--soft:#F7EDE2;--line:#EADCCB;--earth:#2A1610;
+ --k-acc:#B4532A;--k-bg:#fff;--k-ink:#2A1A12;--k-line:#E0D0BE;--k-soft:#F7EDE2;--k-r:18px;--k-font:'Plus Jakarta Sans',system-ui,sans-serif;--k-h:800 26px/1.1 'Plus Jakarta Sans',sans-serif;
+ --ease:cubic-bezier(.2,.7,.2,1)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:80px}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Plus Jakarta Sans',system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 @media(min-width:900px){body{padding-bottom:0}}
 img{max-width:100%;display:block}
 a{color:inherit}
 button{font:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-.top{position:sticky;top:0;z-index:40;background:#10201A;color:#fff}
+.top{position:sticky;top:0;z-index:40;background:var(--earth);color:#fff}
 .top .wrap{display:flex;align-items:center;gap:24px;height:64px}
 .logo{display:flex;align-items:center;text-decoration:none;flex:none}
 .logo img{height:44px;width:auto}
-.nav{display:none;gap:26px;margin-left:auto;font-weight:600;font-size:15px}
-.nav a{text-decoration:none}.nav a:hover{color:#E3D272}
+.nav{display:none;gap:6px;margin-left:auto;font-weight:600;font-size:15px}
+.nav a{text-decoration:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;transition:background .2s}
+.nav a:hover{background:rgba(255,255,255,.08)}
+.nav a i{font-style:normal;font-size:12px;font-weight:800;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--saf);color:var(--earth)}
+.nav a.on{background:rgba(255,255,255,.12)}
+.nav .sep{width:1px;background:rgba(255,255,255,.2);margin:8px 6px}
 .call{margin-left:auto;display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-size:14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:9px 14px}
 @media(min-width:900px){.nav{display:flex}.call{margin-left:0}}
-@media(max-width:600px){.cn{display:none}.call{padding:0;width:44px;height:44px;justify-content:center}.hero .wrap{padding-top:34svh}.hero::after{background:linear-gradient(180deg,rgba(0,0,0,0) 22%,rgba(0,0,0,.7) 55%,rgba(0,0,0,.8) 100%)}.hero p{font-size:16px}}
+@media(max-width:600px){.cn{display:none}.call{padding:0;width:44px;height:44px;justify-content:center}}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:11.5px;font-weight:600;text-decoration:none;color:var(--mut)}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:11.5px;font-weight:600;text-decoration:none;color:var(--mut);position:relative}
+.tabs a small{position:absolute;top:5px;left:calc(50% + 8px);font-size:9.5px;font-weight:800;color:var(--acc)}
 .tabs a.on{color:var(--acc)}
 .tabs a.book{color:#fff}
 .tabs a.book span{background:var(--acc);border-radius:14px;padding:6px 12px;margin-top:-2px}
 .tabs svg{width:22px;height:22px}
 @media(min-width:900px){.tabs{display:none}}
-.hero{position:relative;min-height:min(78svh,720px);display:flex;align-items:flex-end;color:#fff}
-.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 30%,rgba(0,0,0,.62) 100%)}
-.hero .wrap{position:relative;z-index:1;width:100%;padding-bottom:28px}
-.hero h1{margin:0 0 10px;font-size:clamp(34px,6vw,64px);line-height:1.02;letter-spacing:-.03em;font-weight:800;max-width:13em;text-wrap:balance}
-.hero p{margin:0 0 22px;font-size:18px;max-width:34em;opacity:.95}
-.find{background:#fff;color:var(--ink);border-radius:20px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.25);max-width:980px}
-.seg{display:flex;gap:4px;padding:4px;background:#F1F0EC;border-radius:14px;margin-bottom:8px;overflow-x:auto}
-.seg button{flex:1;min-height:42px;border:0;border-radius:11px;background:transparent;font-weight:700;font-size:15px;color:var(--mut);cursor:pointer;white-space:nowrap;padding:0 14px}
-.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;padding:4px}
-.fgrid label{display:flex;flex-direction:column;font-size:13px;font-weight:700;padding:8px 12px;border:1px solid var(--line);border-radius:12px}
-.fgrid select,.fgrid input{border:0;font:inherit;font-size:16px;font-weight:500;padding:2px 0;background:transparent;color:var(--ink);outline:none;width:100%}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer}
+
+/* ---------- hero: the company name, the slogan, the transfer search. Three looks, chosen in the
+   admin (Réglages) or with ?portada=a|b|c ---------- */
+.hero{position:relative;color:#fff;overflow:hidden;isolation:isolate}
+.hero .wrap{position:relative;z-index:2}
+.brand{margin:0;line-height:0}
+.brand img{width:min(400px,60vw);height:auto;margin:0 auto}
+@media(max-width:600px){.step{min-height:180px}.brand img{width:min(210px,56vw)}.hX .wrap{padding-top:18px;padding-bottom:32px}.hB .wrap{padding-bottom:34px}.hero .svc{display:none}.hX .find{margin-top:16px}.slogan{margin-top:4px}.hA::before{display:none}.hero .tb-sub{display:none}}
+.slogan{margin:10px 0 0;font-size:clamp(22px,3.2vw,40px);font-weight:500;letter-spacing:-.02em;line-height:1.1}
+.slogan em{font-style:normal;font-weight:800}
+.svc{margin:14px 0 0;font-size:15px;font-weight:600;opacity:.8}
+.find{background:#fff;color:var(--ink);border-radius:22px;padding:10px;box-shadow:0 24px 60px -18px rgba(30,10,0,.6);max-width:1040px;position:relative;z-index:3;text-align:left}
+.find-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 8px 10px;font-weight:800;font-size:17px}
+.find-h i.n1{font-style:normal;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;margin-right:8px;vertical-align:2px}
+.find-h small{font-weight:700;font-size:13px;color:var(--acc);background:var(--soft);border-radius:999px;padding:4px 10px;white-space:nowrap}
+@media(max-width:600px){.find-h small{display:none}}
+.hX .wrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:clamp(28px,4.5vw,56px);padding-bottom:clamp(34px,4vw,56px)}
+.hX .find{margin-top:clamp(26px,4vw,44px);width:100%}
+/* A · Nuit d'ocre: dark earth, the real logo, a warm glow like the last light on the walls */
+.hA{background:radial-gradient(80% 70% at 50% 0%,#6B2A12 0%,#3A1A0E 55%,#22110A 100%)}
+.hA::before{content:"";position:absolute;z-index:0;left:50%;top:clamp(18px,4vw,40px);width:min(680px,92vw);aspect-ratio:1/1.05;transform:translateX(-50%);border:1.5px solid rgba(237,183,74,.22);border-radius:999px 999px 0 0;border-bottom:0;pointer-events:none}
+.hA::after{content:"";position:absolute;z-index:0;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,rgba(180,83,42,0),rgba(180,83,42,.35))}
+.hA .slogan{color:#F6EBDD}.hA .slogan em{color:var(--saf)}
+/* B · Affiche: saffron ground, the name set very large in terracotta */
+.hB{background:var(--saf);color:var(--earth)}
+.hB .wrap{padding-top:clamp(30px,6vw,72px);padding-bottom:clamp(28px,4vw,56px)}
+.hB .name{margin:0;font-size:clamp(64px,10.5vw,150px);line-height:.86;letter-spacing:-.055em;font-weight:800;color:var(--acc2)}
+.hB .name span{display:block}
+.hB .slogan{margin-top:30px;color:var(--earth)}
+.hB .svc{margin-top:8px}
+.hB .find{margin-top:clamp(24px,3.5vw,40px)}
+/* C · Rempart: terracotta wall with its grain, the real logo */
+.hC{background:radial-gradient(110% 90% at 85% 0%,#D9763E 0%,#B4532A 45%,#7A3016 100%)}
+.hC::before{content:"";position:absolute;inset:0;z-index:0;opacity:.22;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .15 0 0 0 0 .05 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E")}
+.hC .slogan{color:#fff}.hC .slogan em{color:#FFE3A6}
+.next{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:16px;font-size:14.5px;font-weight:600}
+.hB .next{justify-content:flex-start}
+.next a{text-decoration:none;display:inline-flex;align-items:center;gap:6px;opacity:.9}
+.next a:hover{opacity:1;text-decoration:underline}
+.next i{font-style:normal;font-size:11px;font-weight:800;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor}
+/* photo carousel behind the hero (Réglages > Photos du carrousel): cross-fade, opacity only */
+.slides{position:absolute;inset:0;z-index:0}
+.slides img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s var(--ease)}
+.slides img.on{opacity:1}
+.hA .slides::after,.hC .slides::after,.hB .slides::after{content:"";position:absolute;inset:0}
+.hA .slides::after{background:radial-gradient(90% 80% at 50% 30%,rgba(42,22,16,.5),rgba(42,22,16,.82))}
+.hC .slides::after{background:rgba(150,62,26,.72)}
+.hB .slides::after{background:linear-gradient(90deg,var(--saf) 0%,rgba(237,183,74,.92) 45%,rgba(237,183,74,.2) 100%)}
+@media(max-width:899px){.hB .slides::after{background:rgba(237,183,74,.86)}}
+.dots{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:0;display:flex;gap:0}
+.dots button{width:30px;height:30px;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center}
+.dots button::before{content:"";width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.45);transition:background .3s,transform .3s}
+.dots button.on::before{background:#fff;transform:scale(1.3)}
+.hB .dots button::before{background:rgba(42,22,16,.3)}.hB .dots button.on::before{background:var(--earth)}
+.hA::before,.hA::after{z-index:1}
+
+/* fixed prices by distance */
+.ptab{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.ptab-h{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ptab-h b{font-size:17px}
+.ptab-k{display:flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px}
+.ptab-k button{border:0;background:transparent;border-radius:9px;padding:8px 12px;font-weight:700;font-size:14px;color:var(--mut);cursor:pointer;min-height:36px}
+.ptab-k button.on{background:#fff;color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.ptab table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.ptab th,.ptab td{padding:11px 12px;text-align:right;border-bottom:1px solid var(--line);font-size:15px;white-space:nowrap}
+.ptab th{font-size:13px;color:var(--mut);font-weight:700;white-space:normal}
+.ptab th:first-child,.ptab td:first-child{text-align:left}
+.ptab td:first-child{font-weight:700}
+.ptab tr:last-child td{border-bottom:0}
+.ptab td b{color:var(--acc);font-size:16px}
+.ptab .scroll{overflow-x:auto}
+.ptab-f{margin:0;padding:12px 16px;font-size:14px;color:var(--mut);background:var(--sand)}
+@media(max-width:600px){.ptab th,.ptab td{padding:10px 5px;font-size:14px}.ptab th{font-size:12px}.ptab th:first-child,.ptab td:first-child{padding-left:12px}.ptab th:last-child,.ptab td:last-child{padding-right:12px}.ptab td b{font-size:15px}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s var(--ease)}
 .btn:hover{background:var(--acc2)}
+.btn:active{transform:scale(.98)}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .trust{display:flex;flex-wrap:wrap;gap:10px 28px;padding:18px 0;font-size:14px;font-weight:600;color:var(--mut);border-bottom:1px solid var(--line)}
 .trust span{display:flex;align-items:center;gap:8px}
 .trust svg{color:var(--acc)}
-section.band{padding:clamp(36px,5vw,72px) 0}
+section.band{padding:clamp(40px,6vw,84px) 0}
 .sand{background:var(--sand)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:22px}
-.head h2{margin:0;font-size:clamp(26px,3.4vw,40px);line-height:1.05;letter-spacing:-.025em;font-weight:800;text-wrap:balance}
+.head h2{margin:0;font-size:clamp(28px,3.6vw,44px);line-height:1.04;letter-spacing:-.03em;font-weight:800;text-wrap:balance}
 .head p{margin:6px 0 0;color:var(--mut);max-width:36em}
 .head a{font-weight:700;white-space:nowrap;color:var(--acc)}
-.row{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,320px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin}
+.head a.btn{color:#fff}
+.kick{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--acc);margin-bottom:8px}
+.kick i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;letter-spacing:0;font-size:12px}
+/* the trip in three steps */
+.steps{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;counter-reset:s}
+@media(min-width:900px){.steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
+.step{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:230px;border-radius:22px;overflow:hidden;color:#fff;text-decoration:none;padding:20px;isolation:isolate}
+@media(min-width:900px){.step{min-height:360px}}
+.step img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .8s var(--ease)}
+.step::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(42,22,16,.05) 10%,rgba(42,22,16,.5) 45%,rgba(42,22,16,.9) 100%)}
+.step.t1{background:linear-gradient(150deg,#C9602F,#7A3016)}
+.step.t1::before{display:none}
+.step b{font-size:14px;font-weight:700;color:var(--saf)}
+.step h3{margin:4px 0 4px;font-size:clamp(24px,2.4vw,30px);line-height:1.05;letter-spacing:-.02em}
+.step p{margin:0;font-size:15px;opacity:.92;max-width:26em}
+.step .go{margin-top:12px;font-weight:700;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+.step .go svg{transition:transform .3s var(--ease)}
+.route{position:absolute;top:20px;left:20px;right:20px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px}
+.route span{background:rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.route em{flex:1;height:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.7) 0 6px,transparent 6px 12px);position:relative}
+.route em::after{content:"";position:absolute;right:-2px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--saf)}
+@media(hover:hover){.step:hover img{transform:scale(1.05)}.step:hover .go svg{transform:translateX(4px)}}
+/* vehicles with their fixed price */
+.veh{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+@media(max-width:899px){.veh{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:min(78%,300px);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.veh>div{scroll-snap-align:start}}
+.veh div{border:1px solid var(--line);border-radius:18px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:4px}
+.veh h3{margin:0;font-size:18px}.veh p{margin:0;color:var(--mut);font-size:15px}
+.veh .m{color:var(--ink);font-weight:600;font-size:14px;margin-top:6px}
+.veh .pr{margin-top:auto;padding-top:10px;border-top:1px dashed var(--line);font-size:14px;color:var(--mut)}
+.veh .pr b{font-size:22px;color:var(--acc);letter-spacing:-.02em}
+.far{margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;background:var(--earth);color:#F6EBDD;border-radius:18px;padding:18px 20px}
+.far p{margin:0;max-width:44em}.far b{color:#fff}
+.btn.wa{background:#1E8E4E}.btn.wa:hover{background:#17733F}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:min(78%,320px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:thin;overscroll-behavior-x:contain}
 .row>*{scroll-snap-align:start}
 @media(min-width:900px){.row{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}.row.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .card{display:flex;flex-direction:column;gap:6px;text-decoration:none}
-.ph{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:4/3.4;background:#E8E4DC}
-.ph img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
-.card:hover .ph img{transform:scale(1.04)}
+.ph{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:4/3.4;background:#EADCCB}
+.ph img{width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
+@media(hover:hover){.card:hover .ph img{transform:scale(1.04)}}
 .pill{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.95);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700}
 .card h3{margin:6px 0 0;font-size:18px;line-height:1.2;letter-spacing:-.01em}
 .card .m{font-size:14px;color:var(--mut)}
@@ -82,19 +187,37 @@ section.band{padding:clamp(36px,5vw,72px) 0}
 .how svg{color:var(--acc);margin-bottom:10px}
 .how h3{margin:0 0 6px;font-size:19px}
 .how p{margin:0;color:var(--mut);font-size:15px}
-.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-.cats div{border:1px solid var(--line);border-radius:16px;padding:18px}
-.cats h3{margin:0 0 4px;font-size:18px}.cats p{margin:0;color:var(--mut);font-size:15px}.cats .m{margin-top:8px;color:var(--ink);font-weight:600}
-.cta{background:var(--acc);color:#fff;border-radius:24px;padding:clamp(24px,4vw,48px);display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+.cta{background:radial-gradient(120% 140% at 100% 0%,#D9763E,#B4532A 50%,#7A3016);color:#fff;border-radius:24px;padding:clamp(24px,4vw,48px);display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
 .cta h2{margin:0;font-size:clamp(24px,3vw,36px);letter-spacing:-.02em;line-height:1.1;max-width:18em}
 .cta .btn{background:#fff;color:var(--acc)}
-footer{background:#10201A;color:#D7E2DB;padding:48px 0 32px;font-size:15px}
+footer{background:var(--earth);color:#E9D9C8;padding:48px 0 32px;font-size:15px}
 footer .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:28px}
 footer b{color:#fff;display:block;margin-bottom:6px}
-footer a{color:#D7E2DB}
+footer a{color:#E9D9C8}
+footer .pays{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:30px;padding-top:22px;border-top:1px solid rgba(255,255,255,.12)}
+footer .pc{display:inline-flex;align-items:center;justify-content:center;height:36px;min-width:58px;padding:0 10px;background:#fff;border-radius:8px}
+footer .pc.tx b{color:#2A1A12;font-size:13px;letter-spacing:.02em}
 footer .flogo{height:64px;width:auto;margin-bottom:12px}
 body.adm-on>header,body.adm-on>main,body.adm-on>footer,body.adm-on>.tabs{display:none}body.adm-on{padding-bottom:0;background:#F6F5F1}
-.small{font-size:13px;color:#9FB2A8;margin-top:28px}
+.small{font-size:13px;color:#BFA690;margin-top:28px}
+
+/* ---------- motion ----------
+   Only transform and opacity move (the GPU does them without re-laying out the page).
+   Content is visible by default; html.anim is set by the script only when the visitor has not asked
+   for reduced motion, so without JS or with reduced motion nothing is hidden. */
+@keyframes up{from{opacity:0;transform:translate3d(0,22px,0)}to{opacity:1;transform:none}}
+@keyframes zoom{from{transform:scale(1.08)}to{transform:none}}
+html.anim .hero .in1{animation:up .7s var(--ease) both}
+html.anim .hero .in2{animation:up .7s var(--ease) .08s both}
+html.anim .hero .in3{animation:up .7s var(--ease) .16s both}
+html.anim .hero .in4{animation:up .8s var(--ease) .26s both}
+html.anim .rv{opacity:0;transform:translate3d(0,26px,0);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
+html.anim .rv.on{opacity:1;transform:none}
+@media(max-width:700px){
+ html.anim .rv{transform:translate3d(0,14px,0);transition-duration:.5s}
+ html.anim .hero .in1,html.anim .hero .in2,html.anim .hero .in3,html.anim .hero .in4{animation-duration:.5s}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 /* detail views */
 .crumb{font-size:14px;color:var(--mut);padding:18px 0 6px}
 .crumb a{color:var(--mut)}
@@ -130,25 +253,25 @@ body.adm-on>header,body.adm-on>main,body.adm-on>footer,body.adm-on>.tabs{display
 .bar b{font-size:18px}
 @media(min-width:960px){.bar{display:none}}
 .note{font-size:13px;color:var(--mut)}
-@media(prefers-reduced-motion:reduce){.ph img{transition:none}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="#" aria-label="Sabor Voyages, accueil"><img src="img/logo.png" alt="Sabor Voyages" width="85" height="44"></a>
-  <nav class="nav" aria-label="Menu"><a href="#logements">Logements</a><a href="#excursions">Excursions</a><a href="#transferts">Transferts</a><a href="#contact">Contact</a></nav>
+  <a class="logo" href="#" aria-label="Sabor Voyages, accueil"><img id="hlogo" src="img/logo.png" alt="Sabor Voyages" width="85" height="44"></a>
+  <nav class="nav" aria-label="Menu"><a href="#transferts" data-t="transferts"><i>1</i>Transferts</a><a href="#logements" data-t="logements"><i>2</i>Logements</a><a href="#excursions" data-t="excursions"><i>3</i>Excursions</a><span class="sep" aria-hidden="true"></span><a href="#contact">Contact</a></nav>
   <a class="call" id="call" href="#contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="cn"></span></a>
 </div></header>
 <main id="view"></main>
 
 <footer id="contact"><div class="wrap" id="foot"></div></footer>
 <nav class="tabs" aria-label="Navigation mobile">
-  <a href="#" data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Accueil</a>
-  <a href="#logements" data-t="logements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11M8 20v-6h8v6"/></svg>Logements</a>
-  <a href="#logements" class="book"><span>Réserver</span></a>
-  <a href="#excursions" data-t="excursions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19c3-6 6-9 9-9s6 3 9 9M7 8a2 2 0 1 0 0-.1"/></svg>Excursions</a>
-  <a href="#transferts" data-t="transferts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 16V9l2-4h14l2 4v7H3zM6 19a1.5 1.5 0 1 0 0-.1M18 19a1.5 1.5 0 1 0 0-.1"/></svg>Transferts</a>
+  <a href="#transferts" data-t="transferts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 16V9l2-4h14l2 4v7H3zM6 19a1.5 1.5 0 1 0 0-.1M18 19a1.5 1.5 0 1 0 0-.1"/></svg><small>1</small>Transfert</a>
+  <a href="#logements" data-t="logements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11M8 20v-6h8v6"/></svg><small>2</small>Logement</a>
+  <a href="#" class="book" data-find><span>Réserver</span></a>
+  <a href="#excursions" data-t="excursions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19c3-6 6-9 9-9s6 3 9 9M7 8a2 2 0 1 0 0-.1"/></svg><small>3</small>Excursion</a>
+  <a href="#contact" data-t="contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Contact</a>
 </nav>
+<script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
 <script src="data.js"></script>
 <script src="store.js"></script>
 <script src="kit.js"></script>
@@ -162,40 +285,72 @@ const V=document.getElementById('view');
 const ic={ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>'};
 const accCard=r=>`<a class="card" href="#logement-${r.id}"><div class="ph"><img src="${img(r.cover)}" alt="${esc(r.name)}" loading="lazy"><span class="pill">${allPhotos(r).length} photos</span></div><h3>${esc(r.name)}</h3><div class="m">${esc(r.loc||'Maroc')} · ${r.units.length} ${r.units.length>1?'logements':'logement'}</div><div class="pr">dès <b>${eur(r.from)}</b> / nuit</div></a>`;
 const excCard=x=>`<a class="card" href="#excursion-${x.id}"><div class="ph"><img src="${img(x.ph[0])}" alt="${esc(x.n)}" loading="lazy"><span class="pill">${esc(x.d)}</span></div><h3>${esc(x.n)}</h3><div class="m">${esc(x.s)}</div><div class="pr">dès <b>${eur(x.p)}</b> / personne</div></a>`;
+/* texts written before the transfer-first home are replaced by the new ones */
+const OLD_SUB='Appartements visités par l\'équipe, chauffeur à l\'aéroport et excursions à la journée. Une agence locale à Guéliz.';
+const arrow='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const SHORT={berline:'Berline',minivan:'Minivan',classev:'Van',landcruiser:'4×4'};
+function heroStyle(){const q=window.SV_PORTADA||new URLSearchParams(location.search).get('portada');return /^[abc]$/.test(q||'')?q:/^[abc]$/.test(SV.site.heroStyle||'')?SV.site.heroStyle:'a'}
+let pk='air';
+function priceTable(){
+  const B=Transfer.bands(pk).slice().sort((a,b)=>a.km-b.km),F=SV.fleet.filter(v=>B.some(b=>+((b.p||{})[v.id])));
+  if(!B.length||!F.length)return '';
+  return `<div class="ptab rv" id="ptab"><div class="ptab-h"><b>Prix fixes par trajet</b><div class="ptab-k" role="tablist"><button type="button" data-pk="air" class="${pk==='air'?'on':''}">Aéroport</button><button type="button" data-pk="city" class="${pk==='city'?'on':''}">Ville</button></div></div>
+   <div class="scroll"><table><thead><tr><th>Distance</th>${F.map(v=>`<th>${esc(SHORT[v.id]||v.n)}<br>${+v.seats} pl.</th>`).join('')}</tr></thead><tbody>${B.map((b,i)=>`<tr><td>${i?B[i-1].km:0}–${b.km} km</td>${F.map(v=>{const p=+((b.p||{})[v.id]);return `<td>${p?`<b>${eur(p)}</b>`:'—'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+   <p class="ptab-f">Aller simple, chauffeur, carburant et péages compris. Au-delà de ${B[B.length-1].km} km : prix sur mesure avec ${esc(Transfer.manager().n)}.</p></div>`;
+}
 function home(){
-  V.innerHTML=`
-  <section class="hero"><img src="${img(SV.site.hero)}" alt="">
-   <div class="wrap">
-    <h1>${esc(SV.site.h1)}</h1>
-    <p>${esc(SV.site.sub)}</p>
-    <div class="find" id="find">
-      <div class="seg" role="tablist"><button type="button" class="on" data-s="acc">Logements</button><button type="button" data-s="exc">Excursions</button><button type="button" data-s="tr">Transferts</button></div>
-      <div id="fg"></div>
-    </div>
-   </div></section>
-  <div class="wrap"><div class="trust"><span>${ic.ok}Paiement par carte sécurisé (Payzone)</span><span>${ic.ok}Acompte de 30 % ou paiement complet</span><span>${ic.ok}Chauffeurs multilingues, transport agréé</span><span>${ic.ok}Assistance 24 h/24 sur WhatsApp</span></div></div>
-  <section class="band" id="logements"><div class="wrap"><div class="head"><div><h2>Nos appartements et villas</h2><p>${SV.acc.length} résidences, ${SV.acc.reduce((n,r)=>n+r.units.length,0)} logements. Toutes les photos sont celles des appartements.</p></div></div>
-   <div class="row">${SV.acc.map(accCard).join('')}</div></div></section>
-  <section class="band sand" id="excursions"><div class="wrap"><div class="head"><div><h2>Excursions au départ de Marrakech</h2><p>Prise en charge à votre hôtel, guide et transport compris.</p></div></div>
-   <div class="row three">${SV.exc.map(excCard).join('')}</div></div></section>
-  <section class="band" id="transferts"><div class="wrap"><div class="head"><div><h2>Transferts privés avec chauffeur</h2><p>Deux formules : le transfert aéroport, avec suivi de votre vol, et le transfert ville, dans une ville ou d'une ville à l'autre. Prix fixe affiché avant de réserver.</p></div><a class="btn" href="#transfert">Voir les prix</a></div>
-   <div class="cats">${SV.fleet.map(f=>`<div><h3>${esc(f.n)}</h3><p>${esc(f.u||'')}</p><p class="m">${+f.seats||0} places · ${+f.bags||0} valises</p></div>`).join('')}</div></div></section>
-  <section class="band sand"><div class="wrap"><div class="head"><h2>Réserver prend trois minutes</h2></div>
-   <div class="how">
-    <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Vous choisissez</h3><p>Dates, personnes, lieu de prise en charge. Le total s'affiche tout de suite.</p></div>
-    <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><h3>Vous payez par carte</h3><p>Tout de suite ou un acompte de 30 %, le reste sur place. Paiement sécurisé Payzone.</p></div>
-    <div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-4-7.5"/><path d="m8 12 3 3 9-9"/></svg><h3>C'est confirmé</h3><p>Bon de réservation par e-mail et WhatsApp, et suivi en ligne de votre réservation.</p></div>
+  const st=heroStyle(),c=SV.site;
+  const svc=c.sub&&c.sub!==OLD_SUB?esc(c.sub):'Transferts · Logements · Excursions, partout au Maroc';
+  const logo=`<h1 class="brand in1"><img src="${LOGO()}" alt="Sabor Voyage" width="900" height="467" fetchpriority="high"></h1>`;
+  const slogan='<p class="slogan in2">Keep travel <em>simple</em>.</p>';
+  const find=`<div class="find in4" id="find"><div class="find-h"><span><i class="n1">1</i>Votre arrivée : où allez-vous ?</span><small>Prix fixe</small></div><div id="fg"></div></div>
+    <div class="next in4"><a href="#logements"><i>2</i>Votre logement ${arrow}</a><a href="#excursions"><i>3</i>Vos excursions ${arrow}</a></div>`;
+  const sl=(c.slides||[]).filter(Boolean),slides=sl.length?`<div class="slides" aria-hidden="true">${sl.map((p,i)=>`<img src="${img(p)}" alt=""${i?' loading="lazy"':' fetchpriority="high" class="on"'} decoding="async">`).join('')}</div>${sl.length>1?`<div class="dots" role="group" aria-label="Photos">${sl.map((p,i)=>`<button type="button" data-sl="${i}" aria-label="Photo ${i+1}"${i?'':' class="on"'}></button>`).join('')}</div>`:''}`:'';
+  const hero=st==='b'
+    ?`<section class="hero hB">${slides}<div class="wrap"><div class="top2"><h1 class="name in1"><span>Sabor</span><span>Voyage</span></h1>${slogan}</div><p class="svc in3">${svc}</p>${find}</div></section>`
+    :`<section class="hero hX ${st==='c'?'hC':'hA'}">${slides}<div class="wrap">${logo}${slogan}<p class="svc in3">${svc}</p>${find}</div></section>`;
+  const m=Transfer.manager(),nRes=SV.acc.reduce((n,r)=>n+r.units.length,0);
+  const firstAcc=SV.acc[0],firstExc=SV.exc[0];
+  V.innerHTML=hero+`
+  <div class="wrap"><div class="trust"><span>${ic.ok}Paiement sécurisé Payzone</span><span>${ic.ok}Acompte de 30 % possible</span><span>${ic.ok}Chauffeurs agréés</span><span>${ic.ok}WhatsApp 24 h/24</span></div></div>
+  <section class="band"><div class="wrap"><div class="head rv"><h2>Votre voyage en trois étapes</h2></div>
+   <div class="steps">
+    <a class="step t1 rv" style="--i:0" href="#transferts"><div class="route" aria-hidden="true"><span>✈ Aéroport</span><em></em><span>Votre adresse</span></div><b>Étape 1</b><h3>Arriver</h3><p>Votre chauffeur vous attend à l'aéroport.</p><span class="go">Transferts ${arrow}</span></a>
+    <a class="step rv" style="--i:1" href="#logements"><img src="${img(firstAcc?firstAcc.cover:'p130')}" alt="" loading="lazy"><b>Étape 2</b><h3>Séjourner</h3><p>${nRes} appartements et villas, photos réelles.</p><span class="go">Logements ${arrow}</span></a>
+    <a class="step rv" style="--i:2" href="#excursions"><img src="${img(firstExc?firstExc.ph[0]:'u_agafay_camels')}" alt="" loading="lazy"><b>Étape 3</b><h3>Explorer</h3><p>Le Maroc à la journée, depuis votre hôtel.</p><span class="go">Excursions ${arrow}</span></a>
    </div></div></section>
-  <section class="band"><div class="wrap"><div class="cta"><h2>Une question avant de réserver ? On vous répond sur WhatsApp.</h2><a class="btn" href="#contact">${esc(SV.site.tel1)}</a></div></div></section>`;
-  const fg=document.getElementById('fg');let mode='acc';
-  const draw=()=>{
-    if(mode==='tr'){Transfer.mount(fg);return}
-    fg.innerHTML='<form class="fgrid" id="ff">'+(mode==='acc'?`<label>Résidence<select id="q1">${SV.acc.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></label><label>Arrivée<input type="date" id="q2"></label><label>Voyageurs<select><option>2 adultes</option><option>2 adultes, 2 enfants</option><option>4 adultes</option><option>6 personnes</option></select></label><button class="btn" type="submit">Voir les prix</button>`
-     :`<label>Excursion<select id="q1">${SV.exc.map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join('')}</select></label><label>Date<input type="date"></label><label>Personnes<select><option>2</option><option>1</option><option>3</option><option>4</option><option>5+</option></select></label><button class="btn" type="submit">Voir les prix</button>`)+'</form>';
-    document.getElementById('ff').onsubmit=e=>{e.preventDefault();const q=document.getElementById('q1');if(!q||!q.value)return;location.hash=(mode==='acc'?'logement-':'excursion-')+q.value};
-  };
-  draw();
-  document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.s;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+  <section class="band sand" id="transferts"><div class="wrap"><div class="head rv"><div><span class="kick"><i>1</i>Arriver</span><h2>Transferts privés, prix fixe</h2><p>Le prix dépend de la distance et du véhicule. Il est affiché avant de réserver et ne change pas.</p></div><a class="btn" href="#find" data-find>Réserver un transfert</a></div>
+   <div id="ptab-w">${priceTable()}</div>
+   <div class="far rv"><p><b>Long trajet ou groupe ?</b> ${esc(m.n)} vous fait un prix sur mesure en quelques minutes.</p><a class="btn wa" href="${esc(m.wa)}" target="_blank" rel="noopener">Écrire à ${esc(m.n)}</a></div></div></section>
+  <section class="band" id="logements"><div class="wrap"><div class="head rv"><div><span class="kick"><i>2</i>Séjourner</span><h2>Appartements et villas</h2><p>${SV.acc.length} résidences, ${nRes} logements, photos réelles.</p></div></div>
+   <div class="row">${SV.acc.map((r,i)=>accCard(r).replace('class="card"',`class="card rv" style="--i:${i%4}"`)).join('')}</div></div></section>
+  <section class="band sand" id="excursions"><div class="wrap"><div class="head rv"><div><span class="kick"><i>3</i>Explorer</span><h2>Excursions au Maroc</h2><p>Prise en charge à votre hôtel, guide et transport compris.</p></div></div>
+   <div class="row three">${SV.exc.map((x,i)=>excCard(x).replace('class="card"',`class="card rv" style="--i:${i%3}"`)).join('')}</div></div></section>
+  <section class="band"><div class="wrap"><div class="cta rv"><h2>Une question ? On vous répond sur WhatsApp.</h2><a class="btn" href="${esc(m.wa)}" target="_blank" rel="noopener">${esc(SV.site.tel1)}</a></div></div></section>`;
+  Transfer.mount(document.getElementById('fg'));
+  carousel();
+  document.getElementById('ptab-w').addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(!b)return;pk=b.dataset.pk;const w=document.getElementById('ptab-w');w.innerHTML=priceTable();w.querySelector('.rv')&&w.querySelector('.rv').classList.add('on')});
+  reveal();
+}
+/* hero carousel: one image visible, next one every 5 s; paused off-screen, in a hidden tab and
+   with reduced motion (the dots still work) */
+let slT=0,slVis=true,slIO=null;
+function carousel(){
+  clearInterval(slT);const h=document.querySelector('.hero'),L=h&&[...h.querySelectorAll('.slides img')];if(!L||L.length<2)return;
+  const D=[...h.querySelectorAll('.dots button')];let i=0;
+  const go=n=>{i=(n+L.length)%L.length;L.forEach((x,k)=>x.classList.toggle('on',k===i));D.forEach((x,k)=>x.classList.toggle('on',k===i))};
+  h.querySelector('.dots').onclick=e=>{const b=e.target.closest('[data-sl]');if(b)go(+b.dataset.sl)};
+  if(!document.documentElement.classList.contains('anim'))return;
+  slIO&&slIO.disconnect();slIO=new IntersectionObserver(es=>{slVis=es[0].isIntersecting});slIO.observe(h);
+  slT=setInterval(()=>{if(slVis&&!document.hidden&&document.body.contains(h))go(i+1)},5000);
+}
+/* scroll reveal: one observer, each element shown once then forgotten (cheap on modest phones) */
+let io=null;
+function reveal(){
+  if(!document.documentElement.classList.contains('anim'))return;
+  if(!('IntersectionObserver' in window)){document.querySelectorAll('.rv').forEach(e=>e.classList.add('on'));return}
+  io=io||new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px',threshold:.08});
+  document.querySelectorAll('.rv:not(.on)').forEach(e=>io.observe(e));
 }
 function acc(r){
   const ph=allPhotos(r);
@@ -225,16 +380,20 @@ function exc(x){
   <section class="band sand"><div class="wrap"><div class="head"><h2>Autres excursions</h2></div><div class="row three">${SV.exc.filter(y=>y!==x).slice(0,3).map(excCard).join('')}</div></div></section>`;
   document.querySelector('.mos').style.gridTemplateColumns=x.ph.length>1?'2fr 1fr':'1fr';
 }
+/* logo: el que se sube en Admin > Réglages, si no el original */
+const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo.png';
 function chrome(){
-  const c=SV.site,tel=t=>'tel:'+String(t).replace(/[^+\d]/g,'');
+  const c=SV.site,hl=document.getElementById('hlogo');if(hl&&hl.getAttribute('src')!==LOGO())hl.src=LOGO();
+  const tel=t=>'tel:'+String(t).replace(/[^+\d]/g,'');
   const call=document.getElementById('call');call.href=tel(c.tel1);call.setAttribute('aria-label','Appeler '+c.tel1);call.querySelector('.cn').textContent=c.tel1;
   document.getElementById('foot').innerHTML=`<div class="g">
-    <div><img class="flogo" src="img/logo.png" alt="Sabor Voyages" width="124" height="64"><br>Agence de tourisme à Marrakech : logements, transferts et excursions, réservés et payés en ligne.</div>
+    <div><img class="flogo" src="${LOGO()}" alt="Sabor Voyages" width="124" height="64"><br><b style="display:inline;color:#EDB74A">Keep travel simple.</b> Agence de voyages au Maroc : transferts, logements et excursions, réservés et payés en ligne. Bureau à Marrakech.</div>
     <div><b>Bureau</b>${esc(c.addr).replace(/,\s*/g,'<br>')}</div>
     <div><b>Nous joindre</b><a href="${tel(c.tel1)}">${esc(c.tel1)}</a><br>${c.tel2?`<a href="${tel(c.tel2)}">${esc(c.tel2)}</a><br>`:''}${esc(c.mail)}</div>
     <div><b>Réserver en confiance</b>Paiement sécurisé Payzone, 3-D Secure<br>Acompte de 30 % possible<br><a href="#conditions">Conditions générales de vente</a><br><a href="#annulation">Annulation et remboursement</a><br><a href="#confidentialite">Confidentialité</a><br><a href="#mentions-legales">Mentions légales</a></div>
   </div>
-  <p class="small">© Sabor Voyages, Marrakech</p>`;
+  <div class="pays" aria-label="Moyens de paiement acceptés"><span class="pc" title="Visa"><svg viewBox="0 7.6 24 8.8" width="48" height="18" role="img" aria-label="Visa"><path fill="#1A1F71" d="M9.112 8.262L5.97 15.758H3.92L2.374 9.775c-.094-.368-.175-.503-.461-.658C1.447 8.864.677 8.627 0 8.479l.046-.217h3.3a.904.904 0 01.894.764l.817 4.338 2.018-5.102zm8.033 5.049c.008-1.979-2.736-2.088-2.717-2.972.006-.269.262-.555.822-.628a3.66 3.66 0 011.913.336l.34-1.59a5.207 5.207 0 00-1.814-.333c-1.917 0-3.266 1.02-3.278 2.479-.012 1.079.963 1.68 1.698 2.04.756.367 1.01.603 1.006.931-.005.504-.602.725-1.16.734-.975.015-1.54-.263-1.992-.473l-.351 1.642c.453.208 1.289.39 2.156.398 2.037 0 3.37-1.006 3.377-2.564m5.061 2.447H24l-1.565-7.496h-1.656a.883.883 0 00-.826.55l-2.909 6.946h2.036l.405-1.12h2.488zm-2.163-2.656l1.02-2.815.588 2.815zm-8.16-4.84l-1.603 7.496H8.34l1.605-7.496z"/></svg></span><span class="pc" title="Mastercard"><svg viewBox="0 0 40 24" width="40" height="24" role="img" aria-label="Mastercard"><circle cx="14" cy="12" r="9" fill="#EB001B"/><circle cx="26" cy="12" r="9" fill="#F79E1B"/><path d="M20 5.3a9 9 0 0 1 0 13.4 9 9 0 0 1 0-13.4z" fill="#FF5F00"/></svg></span><span class="pc tx" title="Cartes bancaires marocaines CMI"><b>CMI</b></span><span class="pc tx" title="Paiement sécurisé Payzone"><b>payzone</b></span><span class="pc tx" title="Vérification 3-D Secure"><b>3-D Secure</b></span></div>
+  <p class="small">© Sabor Voyages · Keep travel simple</p>`;
 }
 let sig='';
 function route(force){
@@ -247,11 +406,15 @@ function route(force){
   else if(h==='transfert'){Transfer.page();if(force!==true)scrollTo(0,0)}
   else if(Legal.pages[h]){Legal.page(V,h);if(force!==true)scrollTo(0,0)}
   else{if(force===true||was||!document.getElementById('find'))home();if(force!==true){const t=h&&document.getElementById(h);if(t)t.scrollIntoView();else if(!h)scrollTo(0,0)}}
-  const tab=h.startsWith('logement')?'logements':h.startsWith('excursion')?'excursions':h==='transfert'?'transferts':h||'home';
-  document.querySelectorAll('.tabs a[data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+  const tab=h.startsWith('logement')?'logements':h.startsWith('excursion')?'excursions':h.startsWith('transfert')?'transferts':h==='contact'?'contact':'';
+  document.querySelectorAll('.tabs a[data-t],.nav a[data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
+  reveal();
 }
 function fresh(){const n=JSON.stringify([SV.acc,SV.exc,SV.fleet,SV.site]);if(n===sig)return false;sig=n;return true}
 addEventListener('hashchange',()=>route());
+document.addEventListener('click',e=>{const a=e.target.closest('[data-find]');if(!a)return;e.preventDefault();
+  const go=()=>{const f=document.getElementById('find');if(!f)return;f.scrollIntoView({behavior:document.documentElement.classList.contains('anim')?'smooth':'auto',block:'center'});const i=f.querySelector('[data-ac=from]');if(i)setTimeout(()=>i.focus({preventScroll:true}),350)};
+  if(document.getElementById('find'))go();else{history.pushState(null,'',location.pathname+location.search);home();scrollTo(0,0);setTimeout(go,50)}});
 addEventListener('sv:data',()=>{if(fresh()){chrome();if(location.hash!=='#admin')route(true)}});
 fresh();chrome();route();
 }

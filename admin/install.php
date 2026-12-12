@@ -37,8 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { $err = $e->getMessage(); }
 }
 page('Installation', '<div class="ad-login"><form class="ad-card" method="post"><img src="/assets/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Installation</h1>'
+  . ($err ? '<p class="ad-err" role="alert" style="background:#fdeee8;padding:12px;border-radius:10px">' . h($err) . '</p>' : '')
   . '<p class="hint">Base de données MySQL créée dans hPanel (Bases de données → Gestion).</p>'
   . field('Serveur', 'host', 'text', 'required', $v['host']) . field('Nom de la base', 'name', 'text', 'required', $v['name']) . field('Utilisateur de la base', 'dbuser', 'text', 'required autocomplete="off"', $v['dbuser']) . field('Mot de passe de la base', 'dbpass', 'password', 'autocomplete="off"')
   . '<hr><p class="hint">Compte propriétaire de l\'administration.</p>'
   . field('Utilisateur', 'user', 'text', 'required autocapitalize="none"', $v['user']) . field('Mot de passe (10 caractères minimum)', 'pass', 'password', 'required autocomplete="new-password"') . field('Répéter le mot de passe', 'pass2', 'password', 'required autocomplete="new-password"')
-  . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . '<button class="ad-btn">Installer</button></form></div>');
+  . '<button class="ad-btn">Installer</button></form></div>');
