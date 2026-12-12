@@ -13,31 +13,46 @@
 .tb-trip{display:flex;gap:22px;padding:0 4px;font-weight:600;font-size:14.5px}
 .tb-trip label{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
 .tb-trip input{width:20px;height:20px;accent-color:var(--acc);margin:0}
-.tb-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-.tb-f{position:relative}
-.tb-f>label{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.tb{container-type:inline-size}
+.tb-row,.tb-pl,.tb-wh{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.tb-f{position:relative;min-width:0}
+.tb-f>label{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff;height:100%;box-sizing:border-box}
 .tb-f>label:focus-within{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
-.tb-f span{font-size:13px;font-weight:700}
-.tb-f input,.tb-f select{border:0;outline:0;background:transparent;font:inherit;font-size:16px;font-weight:500;padding:2px 0;color:var(--ink);width:100%;min-height:28px}
-.tb-dt{display:flex;gap:8px}
-.tb-dt input[type=time]{flex:0 0 96px}
+.tb-f>label>span:first-child{font-size:13px;font-weight:700;white-space:nowrap}
+.tb-f input,.tb-f select{border:0;outline:0;background:transparent;font:inherit;font-size:16px;font-weight:500;padding:2px 0;color:var(--ink);width:100%;min-width:0;min-height:28px;text-overflow:ellipsis}
+.tb-dt{display:flex;flex-wrap:wrap;gap:2px 12px}
+.tb-dt input[type=date]{flex:1 1 140px;min-width:140px;max-width:210px}
+.tb-dt input[type=time]{flex:0 0 108px;min-width:108px}
 .tb-swap{justify-self:end;margin:-14px 14px -14px 0;z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--acc);cursor:pointer;display:flex;align-items:center;justify-content:center;transform:rotate(90deg)}
-.tb-go{width:100%}
+.tb-go{width:100%;min-height:52px}
 .tb-err{margin:0;color:#B3261E;font-size:14px;font-weight:600}
-.tb-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:50;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.22);max-height:320px;overflow:auto}
+/* suggestions: never narrower than a readable width, never wider than the screen */
+.tb-list{position:absolute;left:0;top:calc(100% + 4px);z-index:50;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.22);max-height:340px;overflow:auto;box-sizing:border-box;width:100%}
 .tb-list[hidden]{display:none}
 .tb-list li{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;cursor:pointer}
+.tb-list li>div{min-width:0}
 .tb-list li.tb-h{cursor:default;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:6px 10px 2px}
 .tb-list li[data-i]:hover,.tb-list li.on{background:var(--soft,#F7EDE2)}
 .tb-list svg{flex:none;color:var(--acc)}
 .tb-list b{display:block;font-size:15px;line-height:1.25}
 .tb-list small{font-size:13px;color:var(--mut)}
-@media(min-width:1000px){
-  .tb-row{grid-template-columns:minmax(0,1.2fr) auto minmax(0,1.2fr) minmax(250px,1fr) 92px auto;align-items:stretch}
-  .tb-row.ret{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 250px 250px 84px auto}
-  .tb-swap{align-self:center;margin:0 -14px;transform:none}
-  .tb-go{width:auto}
-  .tb-f>label{height:100%}
+/* layout follows the width of the form itself, not the screen */
+@container (min-width:600px){
+  .tb-pl{grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);align-items:stretch}
+  .tb-swap{align-self:center;margin:0 -12px;transform:none}
+  .tb-list{width:max(100%,380px)}
+  .tb-pl .tb-ac:last-child .tb-list{left:auto;right:0}
+  .tb-wh{grid-template-columns:minmax(0,1fr) 130px}
+  .tb-row.ret .tb-wh{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tb-wh .tb-go{grid-column:1/-1}
+}
+@container (min-width:820px){
+  .tb-wh{grid-template-columns:minmax(290px,1fr) 130px auto}
+  .tb-row.ret .tb-wh{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 130px auto}
+  .tb-wh .tb-go{grid-column:auto;width:auto;padding-inline:26px}
+}
+@container (min-width:1180px){
+  .tb-row:not(.ret){grid-template-columns:minmax(0,1.25fr) auto}
 }
 /* results */
 .tp{padding-bottom:40px}

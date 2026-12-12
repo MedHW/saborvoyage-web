@@ -66,13 +66,13 @@ function barHTML(){
   return '<div class="tb-kind" role="radiogroup" aria-label="Type de transfert"><label'+(air?' class="on"':'')+'><input type="radio" name="tb-kind" value="air"'+(air?' checked':'')+'>'+KIC.air+'<span>Transfert aéroport</span></label><label'+(air?'':' class="on"')+'><input type="radio" name="tb-kind" value="city"'+(air?'':' checked')+'>'+KIC.city+'<span>Transfert ville</span></label></div>'+
    '<p class="tb-sub">'+(air?'Depuis ou vers un aéroport, avec suivi de votre vol.':'Dans une ville ou entre deux villes, de porte à porte.')+'</p>'+
    '<div class="tb-trip" role="radiogroup" aria-label="Aller simple ou aller-retour"><label><input type="radio" name="tb-trip" value="one"'+(T.trip==='one'?' checked':'')+'>Aller simple</label><label><input type="radio" name="tb-trip" value="ret"'+(T.trip==='ret'?' checked':'')+'>Aller-retour</label></div>'+
-   '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
+   '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'"><div class="tb-pl">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
    '<button type="button" class="tb-swap" aria-label="Inverser départ et destination"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></button>'+
-   ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+
-   '<div class="tb-f"><label><span>Date et heure</span><span class="tb-dt"><input type="date" data-k="date" min="'+today()+'" value="'+T.date+'"><input type="time" data-k="time" step="900" value="'+T.time+'"></span></label></div>'+
-   (T.trip==='ret'?'<div class="tb-f"><label><span>Retour</span><span class="tb-dt"><input type="date" data-k="rdate" min="'+T.date+'" value="'+T.rdate+'"><input type="time" data-k="rtime" step="900" value="'+T.rtime+'"></span></label></div>':'')+
+   ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+'</div><div class="tb-wh">'+
+   '<div class="tb-f tb-d"><label><span>Date et heure</span><span class="tb-dt"><input type="date" data-k="date" min="'+today()+'" value="'+T.date+'"><input type="time" data-k="time" step="900" value="'+T.time+'"></span></label></div>'+
+   (T.trip==='ret'?'<div class="tb-f tb-d"><label><span>Retour</span><span class="tb-dt"><input type="date" data-k="rdate" min="'+T.date+'" value="'+T.rdate+'"><input type="time" data-k="rtime" step="900" value="'+T.rtime+'"></span></label></div>':'')+
    '<div class="tb-f tb-n"><label><span>Passagers</span><select data-k="n">'+pax+'</select></label></div>'+
-   '<button class="btn tb-go">Rechercher</button></div><p class="tb-err" role="alert" hidden></p>';
+   '<button class="btn tb-go">Rechercher</button></div></div><p class="tb-err" role="alert" hidden></p>';
 }
 function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
