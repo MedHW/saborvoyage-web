@@ -2,7 +2,7 @@
 /* Guide protegido por contraseña. La contraseña no esta en el repositorio: solo su huella (bcrypt).
    Para cambiarla: php -r 'echo password_hash("NUEVA", PASSWORD_BCRYPT, ["cost"=>12]);' y sustituir HASH. */
 declare(strict_types=1);
-const HASH = '$2y$12$j5NwQSu017TxKO5civwVau9TZ4UPFgf.Jn36PTrSXYCezY6mtJ7P.';
+const HASH = '$2y$12$E1IoCR8g3ixlSm2yrzBP2uqMGBjqNzlhtf79sLD/W4v.woYrGdGOG';
 session_name('svguide');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/guideforyou', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
 session_start();

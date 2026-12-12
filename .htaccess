@@ -13,3 +13,10 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 <FilesMatch "^\.(?!well-known)|\.(env|md|py|tar|log)$">
   Require all denied
 </FilesMatch>
+
+# JS/CSS/HTML : le navigateur redemande toujours la version (évite une page vide après une mise à jour)
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|html)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

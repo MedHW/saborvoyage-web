@@ -50,3 +50,6 @@ Modèle de carte à copier :
 
 ## 6. Mise en ligne (rappel)
 Le guide se publie dans le dossier `guideforyou/` à la racine du site (saborvoyage.com/guideforyou). Après chaque nouvelle version, re-téléverser `guideforyou/guide.html` (et les fichiers du site modifiés) sur l'hébergement, avec l'accord de l'utilisateur. Le guide est en `noindex` et ne doit contenir aucun secret.
+
+## Caché del navegador
+Cada vez que cambies un .js o .css de la web pública, sube el número `?v=AAAAMMDD` en las etiquetas `<script>`/`<link>` de `index.html`. Si no, quien ya visitó la web puede quedarse con archivos viejos y ver la página vacía.
