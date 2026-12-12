@@ -113,3 +113,5 @@
 .ad-item.noimg{grid-template-columns:minmax(0,1fr)}
 @media(min-width:720px){.ad-item.noimg{grid-template-columns:minmax(0,1fr) auto}}
 ul.ad-sec{list-style:none}
+
+.ad-logo .ad-one img{object-fit:contain;background:#2A1610;padding:10px;box-sizing:border-box}

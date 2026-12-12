@@ -69,20 +69,28 @@ function list(kind){
    (L.length?'<ul class="ad-list">'+L.map(row).join('')+'</ul>':'<p class="ad-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
    '<p class="ad-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
 }
+function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,...c,contact:{n:'Badr',tel:'',...(c.contact||{})}}}
 function tarifs(){
-  const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km),f=SV().fleet[0];
+  const c=tconf(),f=SV().fleet[0];
+  const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
     return '<li class="ad-item noimg"><div class="ad-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+eur(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
-  return '<div class="ad-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="ad-hint">Un prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets.</p><ul class="ad-list">'+row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+'</ul>';
+  return '<div class="ad-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="ad-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à '+esc(c.contact.n)+' sur WhatsApp.</p><ul class="ad-list">'+
+   row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+
+   '<li class="ad-item noimg"><div class="ad-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : '+esc(c.contact.n)+' · '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
 }
 function tarifEd(d){
-  const F=SV().fleet;let h='<p class="ad-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance.</p>';
+  if(A.ed.id==='conf'){
+    return '<section class="ad-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
+     '<label class="ad-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
+     '<p class="ad-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
+     '<section class="ad-sec"><h3>Longs trajets et groupes</h3><div class="ad-2">'+fld('Nom du responsable','contact.n',d.contact.n,{ph:'Badr'})+fld('Son WhatsApp (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</div></section>';
+  }
+  const F=SV().fleet;let h='<p class="ad-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
   d.bands.forEach((b,i)=>{
     h+='<section class="ad-sec"><div class="ad-sech"><h3>'+(i?'De '+(d.bands[i-1].km||'…')+' à '+(b.km||'…')+' km':'Jusqu\'à '+(b.km||'…')+' km')+'</h3><button type="button" class="ad-txt x" data-act="band-del" data-i="'+i+'">Supprimer la tranche</button></div>'+
       fld('Jusqu\'à (km)','bands.'+i+'.km',b.km||'',{num:1,cls:'ad-km'})+'<div class="ad-2">'+F.map(v=>fld(esc(v.n)+' (€)','bands.'+i+'.p.'+v.id,(b.p||{})[v.id]||'',{num:1})).join('')+'</div></section>';
   });
-  h+='<button type="button" class="ad-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>'+
-   '<section class="ad-sec" style="margin-top:14px"><h3>Au-delà de la dernière tranche</h3><p class="ad-hint">Prix ajouté par kilomètre supplémentaire. Exemple : dernière tranche 200 km à 105 €, 0,45 € par km : un trajet de 240 km coûte 123 €.</p><div class="ad-2">'+F.map(v=>fld(esc(v.n)+' (€ / km)','extra.'+v.id,(d.extra||{})[v.id]||'',{num:1})).join('')+'</div></section>';
-  return h;
+  return h+'<button type="button" class="ad-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>';
 }
 function places(){
   const L=SV().loc||[],Z=Loc.zones();
@@ -93,7 +101,7 @@ function places(){
 }
 function editor(){
   const e=A.ed,d=e.d;e.lists=[];let h='';
-  const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
+  const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':e.id==='conf'?'Distance et longs trajets':'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
   h+='<form id="ad-form" novalidate><div class="ad-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
   else if(e.kind==='acc'){
@@ -115,7 +123,9 @@ function editor(){
     h+='<section class="ad-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="ad-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
       '<p class="ad-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
   }else{
-    h+='<section class="ad-sec"><h3>Page d\'accueil</h3>'+fld('Grand titre','h1',d.h1,{area:2})+fld('Texte sous le titre','sub',d.sub,{area:3})+'<div class="ad-lab">Grande photo</div>'+one('hero',d.hero)+'</section>'+
+    if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
+    h+='<section class="ad-sec"><h3>Logo</h3><p class="ad-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="ad-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="ad-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
+      '<section class="ad-sec"><h3>Page d\'accueil</h3><label class="ad-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="ad-lab">Photos du carrousel ('+d.slides.length+')</div><p class="ad-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
       '<section class="ad-sec"><h3>Coordonnées</h3><div class="ad-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
       '<section class="ad-sec"><h3>Mentions légales</h3><p class="ad-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="ad-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
       '<section class="ad-sec"><h3>Conditions générales de vente</h3><p class="ad-hint">Une ligne qui commence par ## est un titre. {addr}, {tel1} et {mail} sont remplacés par vos coordonnées.</p>'+fld('Texte','cgv',d.cgv||Legal.DEF,{area:18})+'</section>';
@@ -197,7 +207,7 @@ window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;
 addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#ad-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.ad-ban'),n=banner();if(b&&!n)b.remove()}});
 
 /* ---------- saving ---------- */
-function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero]}
+function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,...(d.slides||[])]}
 async function cleanup(kind,before){
   if(!before)return;const used=S.usedRefs();
   for(const p of new Set(refsOf(kind,before)))if(p&&String(p).startsWith('a:')&&!used.has(p))await S.dropAsset(p);
@@ -218,9 +228,13 @@ async function save(){
     data={o,n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
   }else if(e.kind==='tarif'){
-    const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
-    if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
-    data={bands,extra:Object.fromEntries(Object.entries(d.extra||{}).map(([k,v])=>[k,+v||0]))};
+    if(e.id==='conf'){
+      data={road:!!d.road,contact:{n:String(d.contact.n||'').trim()||'Badr',tel:String(d.contact.tel||'').trim()}};
+    }else{
+      const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
+      if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
+      data={bands};
+    }
   }else if(e.kind==='fleet'){
     if(!need(d.n,'Donnez un nom au véhicule.'))return;
     if(!(+d.seats>0)){toast('Indiquez le nombre de places.');return}
@@ -228,7 +242,7 @@ async function save(){
   }else{
     if(!need(d.tel1,'Le téléphone principal est nécessaire.'))return;
     const cg=(d.cgv||'').trim();
-    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
+    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',logo:/^p:[a-f0-9]{20}$/.test(d.logo||'')?d.logo:'',heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
     if(SV().site.seeded)data.seeded=true;
   }
   const before=e.before;A.ed=null;
@@ -243,10 +257,10 @@ async function move(kind,id,dir){
   let ok=canStore();for(const x of ch)ok=await S.patch(kind,x.id,{o:x.o})&&ok;
   if(!ok)saved(false);
 }
-async function upload(files,done){
+async function upload(files,done,o){
   const e=A.ed;A.busy+=files.length;draw();let bad='';
   for(const f of files){
-    try{const ref=await S.upload(f);if(A.ed===e)done(ref)}
+    try{const ref=await S.upload(f,o);if(A.ed===e)done(ref)}
     catch(er){bad=er&&er.code==='not_granted'?'L\'ajout de photos se fait depuis le compte propriétaire du site.':er&&er.code==='quota_or_state'?'L\'espace photos est plein. Supprimez des photos inutilisées.':'Une photo n\'a pas pu être envoyée. Réessayez.'}
     A.busy--;if(A.ed===e)draw();
   }
@@ -269,7 +283,7 @@ root.addEventListener('input',e=>{
 root.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.up!=null&&A.ed){const arr=A.ed.lists[+t.dataset.up],d=A.ed.d;upload([...t.files],ref=>{arr.push(ref);if('cover' in d&&!d.cover)d.cover=ref});return}
-  if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref});return}
+  if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref},k==='logo'?{png:true}:undefined);return}
   if(t.id==='cal-acc'){A.cal.acc=t.value;A.cal.unit='';draw();return}
   if(t.id==='cal-unit'){A.cal.unit=t.value;draw();return}
   if(t.dataset.ics!=null&&t.files[0]){
@@ -300,9 +314,10 @@ root.addEventListener('click',async e=>{
   else if(act==='up')move(kind,id,-1);
   else if(act==='down')move(kind,id,1);
   else if(act==='cancel'){A.ed=null;draw();scrollTo(0,0)}
-  else if(act==='tarif'){const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[],extra:{}};const d=clone(x);delete d.id;d.bands=d.bands||[];d.extra=d.extra||{};d.bands.forEach(b=>b.p=b.p||{});A.ed={kind:'tarif',id,d,before:null};draw();scrollTo(0,0)}
+  else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.road=d.road?'1':'';d.contact=d.contact||{}}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null};draw();scrollTo(0,0)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
+  else if(act==='logo-reset'){A.ed.d.logo='';draw()}
   else if(act==='unit-add'){A.ed.d.units.push({id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]});draw()}
   else if(act==='unit-del'){if(await ask('Supprimer cet appartement et ses photos ?')){A.ed.d.units.splice(i,1);draw()}}
   else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
