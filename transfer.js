@@ -16,16 +16,51 @@ const dfr=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',da
 const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 const sub=l=>l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
-/* price of one trip: the admin's table for this kind of transfer, by distance band */
-function one(v,k){
-  const t=(SV.tarif||[]).find(x=>x.id===T.kind);if(!t||!t.bands||!t.bands.length)return 0;
+/* ---------- price ----------
+   Two modes, switched in the admin (Transferts > Tarifs > Mode de calcul):
+   - fixed: one price per vehicle for an airport transfer and one for a city transfer, valid up to
+     conf.fixedKm (estimated distance). Further than that: no price, the client contacts the manager.
+   - km: base + price per km on the real road distance (server asks openrouteservice or Google,
+     see admin /api/distance), never below the fixed price. Above conf.maxKm: contact the manager.
+   one() returns the price, 0 when this vehicle is not offered, -1 when the trip is too long. */
+const DEF={mode:'fixed',fixedKm:40,maxKm:250,base:{},perKm:{},contact:{n:'Badr',tel:''}};
+const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{};return {...DEF,...c,contact:{...DEF.contact,...(c.contact||{})}}};
+function legacy(t,v,k){/* old price table by distance band, used until the admin saves fixed prices */
+  if(!t.bands||!t.bands.length)return 0;
   const B=t.bands.slice().sort((a,b)=>a.km-b.km),b=B.find(x=>k<=x.km);
   if(b)return +((b.p||{})[v.id])||0;
   const last=B[B.length-1],p=+((last.p||{})[v.id])||0;
   return p?Math.round(p+(k-last.km)*(+((t.extra||{})[v.id])||0)):0;
 }
-function trip(){const k=Loc.km(T.from,T.to);return {k,m:Loc.minutes(k)}}
+function one(v,k){
+  const t=(SV.tarif||[]).find(x=>x.id===T.kind)||{},c=conf(),fx=+((t.fixed||{})[v.id])||0;
+  if(c.mode==='km'){
+    if(k>(+c.maxKm||250))return -1;
+    const r=+((c.perKm||{})[v.id])||0;if(!r)return fx;
+    return Math.max(fx,Math.round((+((c.base||{})[v.id])||0)+r*k));
+  }
+  if(k>(+c.fixedKm||40))return -1;
+  return fx||legacy(t,v,k);
+}
+const API=window.SV_API||'https://admin.saborvoyage.com';
+const tripKey=()=>T.from&&T.to?[T.from.lat,T.from.lng,T.to.lat,T.to.lng].join(','):'';
+function trip(){
+  const key=tripKey();if(T.dist&&T.dist.key===key)return {k:T.dist.km,m:T.dist.min};
+  const k=Loc.km(T.from,T.to);return {k,m:Loc.minutes(k)};
+}
+/* km mode: ask the server for the road distance once per trip, then redraw */
+function road(){
+  const key=tripKey();
+  if(conf().mode!=='km'||!key||(T.dist&&T.dist.key===key)||T.pend===key)return false;
+  T.pend=key;
+  fetch(API+'/api/distance?a='+T.from.lat+','+T.from.lng+'&b='+T.to.lat+','+T.to.lng,{credentials:'omit'})
+   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{T.dist={key,km:+d.km,min:+d.min}})
+   .catch(()=>{const k=Loc.km(T.from,T.to);T.dist={key,km:k,min:Loc.minutes(k)}})
+   .finally(()=>{T.pend='';if(document.querySelector('.tp'))page()});
+  return true;
+}
 function total(v){const p=one(v,trip().k);return T.trip==='ret'?p*2:p}
+function manager(){const c=conf().contact,tel=String(c.tel||SV.site.tel1||'');return {n:c.n||'Badr',tel,wa:'https://wa.me/'+tel.replace(/\D/g,'')}}
 
 /* which places a field may offer: an airport transfer has an airport at one end, a city transfer has none */
 const isAir=l=>l&&l.type==='air';
@@ -110,7 +145,10 @@ function journey(){
 }
 function options(){
   const air=isAir(T.from)?T.from:isAir(T.to)?T.to:null,arr=isAir(T.from);
-  const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&one(v,trip().k)>0);
+  const k=trip().k,far=SV.fleet.some(v=>one(v,k)<0);
+  if(far){const m=manager(),msg='Bonjour '+m.n+', je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
+    return '<section class="tcard tfar"><p class="tkick">Trajet longue distance · environ '+k+' km</p><h2>Pour ce trajet, '+esc(m.n)+' vous fait un prix sur mesure</h2><p>Au-delà de cette distance, le prix dépend de l\'itinéraire, des pauses et du véhicule. '+esc(m.n)+', notre responsable des transferts, vous répond en quelques minutes avec un prix ferme.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
+  const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&one(v,k)>0);
   let h='';
   if(air)h+='<section class="tcard"><h2>'+(arr?'Ajoutez votre vol : le chauffeur suit votre arrivée':'Ajoutez votre vol pour partir à la bonne heure')+'</h2><p>'+(arr?'Si l\'avion a du retard, l\'heure de prise en charge s\'adapte. Le chauffeur vous attend avec une pancarte à votre nom.':'Nous vérifions que l\'heure de prise en charge vous laisse le temps d\'enregistrer.')+'</p><label class="tf"><span>Numéro de vol (facultatif)</span><input data-t="flight" placeholder="ex. AT 801" autocapitalize="characters" value="'+esc(T.flight)+'"></label></section>';
   h+='<section class="tcard"><h2>'+(T.trip==='ret'?'Aller-retour':'Aller simple')+' pour '+T.n+' passager'+(T.n>1?'s':'')+'</h2><p>Véhicule privé avec chauffeur. Le prix est fixé maintenant, il ne change pas sur place.</p>';
@@ -148,9 +186,10 @@ function page(){
   const ready=T.from&&T.to;
   if(!ready)T.step='opt';
   if(T.step!=='opt'&&!T.veh)T.step='opt';
+  const wait=ready&&road()||(ready&&T.pend===tripKey());
   V.innerHTML='<div class="wrap tp"><div class="crumb"><a href="#">Accueil</a> / '+(T.kind==='air'?'Transfert aéroport':'Transfert ville')+'</div>'+
    (T.step==='opt'?'<div class="tp-bar" id="tp-bar"></div>':'')+
-   (ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():done())+'</div><aside class="tside">'+journey()+'</aside></div>'
+   (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():done())+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';
   const b=document.getElementById('tp-bar');if(b)mount(b);
 }
@@ -185,5 +224,5 @@ V.addEventListener('click',e=>{
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
 addEventListener('hashchange',()=>{if(location.hash!=='#transfert'&&T.step==='done'){T.step='opt';T.veh=null;T.ok=false;T.from=T.to=null;T.flight='';T.seat=0}});
-window.Transfer={mount,page,state:T};
+window.Transfer={mount,page,state:T,conf,one,manager};
 })();
