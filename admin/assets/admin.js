@@ -5,10 +5,7 @@ const S=window.Store,{esc,eur,img,iso,frd}=K;
 const SV=()=>window.SV;
 const root=document.getElementById('adm');
 const clone=o=>JSON.parse(JSON.stringify(o));
-const KEY='b3c7fe6d1e5f75d1';
-function hash(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)^c)>>>0}return a.toString(16)+b.toString(16)}
-const A={open:false,in:false,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
-try{A.in=sessionStorage.getItem('sv-adm')==='1'}catch(e){}
+const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
 const META={
   acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Supprimer cette résidence et tous ses appartements ?'},
   exc:{tab:'Excursions',add:'Ajouter une excursion',neu:'Nouvelle excursion',del:'Supprimer cette excursion ?'},
@@ -19,7 +16,7 @@ const canStore=()=>S.live&&S.canEdit;
 
 /* ---------- small pieces ---------- */
 function toast(t){const e=root.querySelector('.ad-toast');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3800)}
-function saved(ok){toast(ok?'Enregistré. Le site est à jour.':'Modifié sur cet écran seulement : pour enregistrer, ouvrez la page avec le compte propriétaire.')}
+function saved(ok){toast(ok?'Enregistré. Le site est à jour.':'Échec de l\'enregistrement. Rechargez la page et réessayez.')}
 function ask(text,yes){
   return new Promise(res=>{
     const d=root.querySelector('.ad-dlg');
@@ -56,7 +53,7 @@ function login(){
 function banner(){
   if(S.state==='wait')return '<p class="ad-ban">Connexion aux données du site…</p>';
   if(canStore())return '';
-  return '<p class="ad-ban warn">Mode aperçu : vous pouvez tout essayer, mais sur ce compte les changements restent sur cet écran. Ils s\'enregistrent depuis le compte propriétaire du site.</p>';
+  return '<p class="ad-ban warn">Lecture seule : votre rôle ne permet pas de modifier le contenu.</p>';
 }
 function list(kind){
   const L=SV()[kind],m=META[kind];
@@ -191,7 +188,7 @@ function draw(){
   if(!A.in){root.innerHTML=login();return}
   if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
   const y=scrollY;
-  root.innerHTML='<header class="ad-top"><img src="img/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b><a href="#">Voir le site</a><button data-act="logout">Sortir</button></header>'+
+  root.innerHTML=
    '<nav class="ad-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
    '<div class="ad-body">'+banner()+(A.ed?editor():A.tab==='cal'?calView():list(A.tab))+'</div><div class="ad-toast" role="status" hidden></div><div class="ad-dlg" hidden></div>';
   scrollTo(0,y);
@@ -327,4 +324,4 @@ root.addEventListener('click',async e=>{
   }
 });
 })();
-if(location.hash==='#admin'&&window.Admin)Admin.open();
+window.Admin.open();

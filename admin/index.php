@@ -1,0 +1,211 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/src/lib.php';
+require __DIR__ . '/src/views.php';
+
+if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
+
+$path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
+$method = $_SERVER['REQUEST_METHOD'];
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+start_session();
+
+/* ---------- API publica (solo lectura, para saborvoyage.com) ---------- */
+if ($path === '/api/catalogue') {
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    header('Cache-Control: public, max-age=60');
+    $d = catalogue();
+    http_response_code(200);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
+}
+
+/* ---------- Login ---------- */
+if ($path === '/login' && $method === 'POST') {
+    if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
+    $un = mb_strtolower(trim((string)($_POST['username'] ?? '')));
+    if (throttled($un)) { audit('login_bloque', null, '', $un); login_page('Trop de tentatives. Patientez 15 minutes.', $un); }
+    $u = q('SELECT * FROM users WHERE username=? AND active=1', [$un])->fetch();
+    // mismo coste aunque el usuario no exista (evita enumerar usuarios)
+    $ok = password_verify((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');
+    if (!$u || !$ok) { note_attempt($un, false); audit('login_echec', null, '', $un); usleep(400000); login_page('Utilisateur ou mot de passe incorrect.', $un); }
+    session_regenerate_id(true);
+    $_SESSION['pre'] = (int)$u['id']; $_SESSION['pre_t'] = time(); unset($_SESSION['uid'], $_SESSION['full']);
+    if ($u['totp_secret'] === '') { $s = b32_enc(random_bytes(20)); q('UPDATE users SET totp_secret=? WHERE id=?', [$s, $u['id']]); }
+    header('Location: /login/2fa'); exit;
+}
+if ($path === '/login/2fa') {
+    $u = !empty($_SESSION['pre']) && time() - ($_SESSION['pre_t'] ?? 0) < 600 ? q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['pre']])->fetch() : null;
+    if (!$u) { header('Location: /login'); exit; }
+    if ($method === 'POST') {
+        if (!csrf_ok($_POST['csrf'] ?? null)) totp_page($u, 'Session expirée.');
+        if (throttled($u['username'])) totp_page($u, 'Trop de tentatives. Patientez 15 minutes.');
+        $step = totp_check($u['totp_secret'], (string)($_POST['code'] ?? ''), (int)$u['totp_last']);
+        if ($step === null) { note_attempt($u['username'], false); audit('2fa_echec', $u); totp_page($u, 'Code incorrect.'); }
+        q('UPDATE users SET totp_ok=1, totp_last=?, last_login=? WHERE id=?', [$step, gmdate('Y-m-d H:i:s'), $u['id']]);
+        note_attempt($u['username'], true);
+        session_regenerate_id(true);
+        unset($_SESSION['pre']);
+        $_SESSION['uid'] = (int)$u['id']; $_SESSION['full'] = 1; $_SESSION['seen'] = time();
+        audit('login', $u);
+        header('Location: /'); exit;
+    }
+    totp_page($u);
+}
+if ($path === '/logout') {
+    $u = me(); if ($u) audit('logout', $u);
+    $_SESSION = []; session_destroy(); header('Location: /login'); exit;
+}
+if ($path === '/login') { if (me()) { header('Location: /'); exit; } login_page(); }
+
+/* ---------- Todo lo demas exige sesion ---------- */
+$u = me();
+if (!$u) {
+    if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
+    header('Location: /login'); exit;
+}
+
+if ($path === '/') panel_page($u);
+
+/* ---------- API privada ---------- */
+if (str_starts_with($path, '/api/')) {
+    if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
+    if ($method !== 'GET' && !can_edit($u)) json_out(['error' => 'lecture seule'], 403);
+
+    if (preg_match('#^/api/doc/([a-z]+)/([a-z0-9_-]{1,64})$#i', $path, $m)) {
+        [, $kind, $id] = $m;
+        if (!in_array($kind, KINDS, true)) json_out(['error' => 'kind'], 400);
+        $old = doc_get($kind, $id);
+        if ($method === 'PUT') {
+            $raw = file_get_contents('php://input');
+            if (strlen($raw) > 600000) json_out(['error' => 'trop gros'], 413);
+            $d = json_decode($raw, true);
+            if (!is_array($d)) json_out(['error' => 'json'], 400);
+            unset($d['id']);
+            if (!in_array($kind, ['site', 'cal'], true) && !is_string($d['n'] ?? $d['name'] ?? null)) { /* tarif/loc admiten otras formas */ }
+            doc_put($kind, $id, $d, $u['username']);
+            audit($old === null ? 'creation' : 'modification', $u, $kind, $id, diff_summary($old, $d));
+            json_out(['ok' => true]);
+        }
+        if ($method === 'DELETE') {
+            doc_del($kind, $id);
+            audit('suppression', $u, $kind, $id, 'Suppression');
+            json_out(['ok' => true]);
+        }
+        json_out(['error' => 'method'], 405);
+    }
+    if ($path === '/api/upload' && $method === 'POST') {
+        $f = $_FILES['file'] ?? null;
+        if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) json_out(['error' => 'fichier'], 400);
+        $info = @getimagesize($f['tmp_name']);
+        if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) json_out(['error' => 'type'], 400);
+        $im = @imagecreatefromstring(file_get_contents($f['tmp_name']));
+        if (!$im) json_out(['error' => 'image'], 400);
+        // re-codifica: elimina metadatos y cualquier carga oculta
+        $w = imagesx($im); $hh = imagesy($im); $k = min(1, 1800 / max($w, $hh));
+        if ($k < 1) $im = imagescale($im, (int)round($w * $k), (int)round($hh * $k));
+        $name = bin2hex(random_bytes(10));
+        if (!is_dir(__DIR__ . '/uploads')) mkdir(__DIR__ . '/uploads', 0755, true);
+        imagejpeg($im, __DIR__ . "/uploads/$name.jpg", 84);
+        audit('photo_ajout', $u, 'media', $name);
+        json_out(['ref' => 'a:' . $name]);
+    }
+    if ($path === '/api/media/delete' && $method === 'POST') {
+        $b = json_decode(file_get_contents('php://input'), true);
+        if (is_array($b) && preg_match('/^a:([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
+            @unlink(__DIR__ . "/uploads/{$m[1]}.jpg");
+            audit('photo_suppr', $u, 'media', $m[1]);
+        }
+        json_out(['ok' => true]);
+    }
+    json_out(['error' => 'not found'], 404);
+}
+
+/* ---------- Mi cuenta ---------- */
+if ($path === '/account') {
+    $msg = ''; $err = '';
+    if ($method === 'POST') {
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
+        elseif (!password_verify((string)$_POST['old'], $u['pass_hash'])) { $err = 'Mot de passe actuel incorrect.'; audit('mdp_echec', $u); }
+        elseif ($_POST['new'] !== $_POST['new2']) $err = 'Les deux nouveaux mots de passe sont différents.';
+        elseif ($e = pw_strong((string)$_POST['new'])) $err = $e;
+        else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
+    }
+    shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>'
+      . '<form method="post" class="ad-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+      . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
+      . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
+      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<button class="ad-btn">Enregistrer</button></form>');
+}
+
+/* ---------- Solo propietario ---------- */
+if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }
+
+if ($path === '/users') {
+    $msg = ''; $err = '';
+    if ($method === 'POST') {
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
+        else {
+            $a = $_POST['do'] ?? '';
+            if ($a === 'add') {
+                $un = mb_strtolower(trim((string)$_POST['username'])); $pw = (string)$_POST['password']; $role = (string)$_POST['role'];
+                if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) $err = 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).';
+                elseif (!isset(ROLES[$role])) $err = 'Rôle inconnu.';
+                elseif ($e = pw_strong($pw)) $err = $e;
+                elseif (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch()) $err = 'Cet utilisateur existe déjà.';
+                else { q('INSERT INTO users (username,name,role,pass_hash,created_at) VALUES (?,?,?,?,?)', [$un, trim((string)$_POST['name']), $role, pw_hash($pw), gmdate('Y-m-d H:i:s')]); audit('user_cree', $u, 'user', $un, "Rôle : $role"); $msg = "Utilisateur « $un » créé. Il configurera la double vérification à sa première connexion."; }
+            } else {
+                $t = q('SELECT * FROM users WHERE id=?', [(int)$_POST['id']])->fetch();
+                if (!$t) $err = 'Introuvable.';
+                elseif ($a === 'toggle') {
+                    if ($t['id'] == $u['id']) $err = 'Vous ne pouvez pas désactiver votre propre compte.';
+                    else { q('UPDATE users SET active=? WHERE id=?', [$t['active'] ? 0 : 1, $t['id']]); audit($t['active'] ? 'user_desactive' : 'user_active', $u, 'user', $t['username']); $msg = 'Compte mis à jour.'; }
+                } elseif ($a === 'role' && isset(ROLES[$_POST['role']])) {
+                    if ($t['id'] == $u['id']) $err = 'Vous ne pouvez pas changer votre propre rôle.';
+                    else { q('UPDATE users SET role=? WHERE id=?', [$_POST['role'], $t['id']]); audit('user_role', $u, 'user', $t['username'], $t['role'] . ' → ' . $_POST['role']); $msg = 'Rôle modifié.'; }
+                } elseif ($a === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$t['id']]); audit('user_2fa_reset', $u, 'user', $t['username']); $msg = 'Double vérification réinitialisée.'; }
+                elseif ($a === 'setpw') {
+                    $pw = (string)$_POST['password'];
+                    if ($e = pw_strong($pw)) $err = $e;
+                    else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $t['id']]); audit('user_mdp_reset', $u, 'user', $t['username']); $msg = 'Mot de passe changé.'; }
+                }
+            }
+        }
+    }
+    $rows = '';
+    foreach (q('SELECT * FROM users ORDER BY id')->fetchAll() as $r) {
+        $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($v) . '</option>';
+        $f = fn($do, $label, $extra = '', $cls = 'ad-txt') => '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="' . $do . '">' . $extra . '<button class="' . $cls . '">' . $label . '</button></form>';
+        $rows .= '<li class="uc' . ($r['active'] ? '' : ' off') . '"><div><b>' . h($r['username']) . '</b>' . ($r['name'] ? ' · ' . h($r['name']) : '') . '<small>' . ($r['active'] ? 'Actif' : 'Désactivé') . ' · 2FA ' . ($r['totp_ok'] ? 'activée' : 'à configurer') . ' · dernière connexion ' . h($r['last_login'] ?: 'jamais') . ' UTC</small></div>'
+          . '<div class="acts"><form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="role"><select name="role" onchange="this.form.submit()"' . ($r['id'] == $u['id'] ? ' disabled' : '') . '>' . $opts . '</select></form>'
+          . $f('toggle', $r['active'] ? 'Désactiver' : 'Réactiver', '', $r['active'] ? 'ad-txt x' : 'ad-txt') . $f('reset2fa', 'Réinit. 2FA')
+          . '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="setpw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="ad-txt">Changer</button></form></div></li>';
+    }
+    $ro = ''; foreach (ROLES as $k => $v) $ro .= '<option value="' . $k . '"' . ($k === 'manager' ? ' selected' : '') . '>' . h($v) . '</option>';
+    shell($u, 'users', 'Équipe', '<h1>Équipe</h1><p class="hint"><b>Propriétaire</b> : tout, y compris équipe et activité. <b>Gestionnaire</b> : modifie logements, excursions, transferts, photos, prix. <b>Lecture seule</b> : consulte sans modifier.</p>'
+      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<ul class="ul">' . $rows . '</ul>'
+      . '<form method="post" class="ad-card flat"><h2>Ajouter un utilisateur</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
+      . field('Utilisateur', 'username', 'text', 'autocapitalize="none" required') . field('Nom (facultatif)', 'name') . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password" required')
+      . '<label class="ad-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="ad-btn">Créer</button></form>');
+}
+
+if ($path === '/log') {
+    $per = 60; $pg = max(1, (int)($_GET['p'] ?? 1)); $uf = trim((string)($_GET['u'] ?? '')); $af = trim((string)($_GET['a'] ?? ''));
+    $w = []; $p = [];
+    if ($uf !== '') { $w[] = 'username=?'; $p[] = $uf; }
+    if ($af !== '') { $w[] = 'action=?'; $p[] = $af; }
+    $W = $w ? ' WHERE ' . implode(' AND ', $w) : '';
+    $tot = (int)q("SELECT COUNT(*) c FROM audit$W", $p)->fetch()['c'];
+    $rs = db()->prepare("SELECT * FROM audit$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($p);
+    $rows = '';
+    foreach ($rs->fetchAll() as $r) $rows .= '<tr><td>' . h($r['ts']) . '</td><td>' . h($r['username'] ?: '—') . '</td><td>' . h($r['action']) . '</td><td>' . h(trim($r['kind'] . ' ' . $r['ref'])) . '</td><td class="dt">' . nl2br(h($r['detail'])) . '</td><td>' . h($r['ip']) . '</td></tr>';
+    $us = ''; foreach (q('SELECT username FROM users ORDER BY username')->fetchAll() as $r) $us .= '<option' . ($uf === $r['username'] ? ' selected' : '') . '>' . h($r['username']) . '</option>';
+    shell($u, 'log', 'Activité', '<h1>Activité</h1><p class="hint">Qui a fait quoi, et quand (heure UTC). ' . $tot . ' événements.</p>'
+      . '<form class="flt" method="get"><select name="u"><option value="">Tous les utilisateurs</option>' . $us . '</select><input name="a" placeholder="Action (ex. modification)" value="' . h($af) . '"><button class="ad-btn ghost">Filtrer</button></form>'
+      . '<div class="tw"><table class="lg"><thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Sur</th><th>Détail</th><th>IP</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
+      . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">Plus ancien →</a>' : '') . '</p>');
+}
+
+http_response_code(404);
+shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>');

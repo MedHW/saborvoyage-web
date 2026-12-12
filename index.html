@@ -9,7 +9,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="transfer.css">
-<link rel="stylesheet" href="admin.css">
 <style>
 /* VOICE everyday, confident booking
    IDEA a hotel-booking app for one local agency: photo first, price always visible
@@ -141,7 +140,7 @@ body.adm-on>header,body.adm-on>main,body.adm-on>footer,body.adm-on>.tabs{display
   <a class="call" id="call" href="#contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="cn"></span></a>
 </div></header>
 <main id="view"></main>
-<div id="adm" hidden></div>
+
 <footer id="contact"><div class="wrap" id="foot"></div></footer>
 <nav class="tabs" aria-label="Navigation mobile">
   <a href="#" data-t="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Accueil</a>
@@ -235,12 +234,12 @@ function chrome(){
     <div><b>Nous joindre</b><a href="${tel(c.tel1)}">${esc(c.tel1)}</a><br>${c.tel2?`<a href="${tel(c.tel2)}">${esc(c.tel2)}</a><br>`:''}${esc(c.mail)}</div>
     <div><b>Réserver en confiance</b>Paiement sécurisé Payzone, 3-D Secure<br>Acompte de 30 % possible<br><a href="#conditions">Conditions générales de vente</a><br><a href="#annulation">Annulation et remboursement</a><br><a href="#confidentialite">Confidentialité</a><br><a href="#mentions-legales">Mentions légales</a></div>
   </div>
-  <p class="small">© Sabor Voyages, Marrakech · <a href="#admin">Espace administrateur</a></p>`;
+  <p class="small">© Sabor Voyages, Marrakech</p>`;
 }
 let sig='';
 function route(force){
   const h=location.hash.slice(1);
-  const adm=h==='admin',was=document.body.classList.contains('adm-on');document.body.classList.toggle('adm-on',adm);
+  const adm=false,was=document.body.classList.contains('adm-on');document.body.classList.toggle('adm-on',adm);
   if(adm){window.Admin&&Admin.open();return}
   window.Admin&&Admin.close();
   if(h.startsWith('logement-')&&findAcc(h.slice(9))){acc(findAcc(h.slice(9)));if(force!==true)scrollTo(0,0)}
@@ -257,7 +256,6 @@ addEventListener('sv:data',()=>{if(fresh()){chrome();if(location.hash!=='#admin'
 fresh();chrome();route();
 }
 </script>
-<script src="admin.js"></script>
 
 </body>
 </html>

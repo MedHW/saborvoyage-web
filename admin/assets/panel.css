@@ -1,0 +1,27 @@
+body.pn-page{background:#F4EFE6;margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#15201B}
+body.adm-on{margin:0;background:#F4EFE6;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.pn{max-width:980px;margin:0 auto;padding:22px 16px 80px}
+.pn h1{font-size:28px;margin:6px 0 12px}.pn h2{font-size:20px;margin:0 0 4px}
+.ad-top a{padding:8px 10px;border-radius:999px;opacity:.8}.ad-top a.on{background:rgba(255,255,255,.16);opacity:1}
+.ad-top a.out{border:1px solid rgba(255,255,255,.35);padding:7px 14px;opacity:1}
+.ad-top b{flex:1}
+@media(max-width:640px){.ad-top{overflow-x:auto;gap:2px;scrollbar-width:none}.ad-top b,.ad-top img{display:none}.ad-top a{white-space:nowrap;font-size:14px}}
+.ad-card.flat{width:auto;max-width:520px;margin-top:22px;border:1px solid #E3E1DA}
+.ad-ok{margin:0;color:#1F6B4F;font-weight:700;font-size:14px}
+.hint{color:#56625C;font-size:14px;line-height:1.5}
+.key code{display:block;font-size:20px;letter-spacing:.08em;background:#F4EFE6;padding:12px;border-radius:10px;word-break:break-all}
+.key small{display:block;color:#56625C}
+.ad-f input,.ad-f select{width:100%;box-sizing:border-box;min-height:48px;padding:0 12px;border:1px solid #C9C6BC;border-radius:12px;background:#fff;font-size:16px}
+.ad-f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.ul{list-style:none;padding:0;margin:16px 0;display:flex;flex-direction:column;gap:10px}
+.uc{background:#fff;border:1px solid #E3E1DA;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.uc.off{opacity:.6}.uc small{display:block;color:#56625C;margin-top:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.inl{display:inline-flex;gap:6px;align-items:center;margin:0}
+.inl select,.inl input{min-height:40px;border:1px solid #C9C6BC;border-radius:10px;padding:0 8px;font-size:15px}
+.tw{overflow-x:auto;background:#fff;border:1px solid #E3E1DA;border-radius:14px}
+.lg{border-collapse:collapse;width:100%;font-size:13.5px}.lg th,.lg td{padding:9px 10px;text-align:left;border-bottom:1px solid #EEE;vertical-align:top}
+.lg th{background:#10201A;color:#fff;position:sticky;top:0}.lg td.dt{min-width:260px;color:#3a4540}
+.flt{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.flt select,.flt input{min-height:44px;border:1px solid #C9C6BC;border-radius:12px;padding:0 10px;font-size:15px}
+.pg a{color:#1F6B4F;font-weight:700;margin-right:14px}
+hr{border:0;border-top:1px solid #E3E1DA;width:100%}
+.ad-top a{text-decoration:none}

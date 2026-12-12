@@ -14,3 +14,11 @@ _subir.tar
 referencia/
 .DS_Store
 Thumbs.db
+
+# Backend: configuracion secreta y datos del servidor (nunca al repo)
+admin/config.local.php
+admin/storage/*
+!admin/storage/index.php
+!admin/storage/.htaccess
+admin/uploads/*
+!admin/uploads/.htaccess

@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'site'];
+
+function root_dir(): string { return dirname(__DIR__); }
+
+function cfg(): array {
+    static $c = null;
+    if ($c === null) {
+        $f = root_dir() . '/config.local.php';
+        $c = is_file($f) ? (require $f) : [];
+    }
+    return $c;
+}
+
+function db(): PDO {
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    $c = cfg();
+    if (!$c) { http_response_code(503); exit('Installation requise.'); }
+    $pdo = new PDO($c['dsn'], $c['user'] ?? null, $c['pass'] ?? null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    if (str_starts_with($c['dsn'], 'mysql')) $pdo->exec("SET NAMES utf8mb4");
+    return $pdo;
+}
+function is_mysql(): bool { return str_starts_with(cfg()['dsn'] ?? 'mysql', 'mysql'); }
+
+function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
+
+function h(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+
+function client_ip(): string { return substr($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', 0, 45); }
+
+function is_https(): bool {
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+/* ---------- Sesion ---------- */
+function start_session(): void {
+    if (session_status() === PHP_SESSION_ACTIVE) return;
+    session_name('svadm');
+    session_set_cookie_params([
+        'lifetime' => 0, 'path' => '/', 'secure' => is_https(),
+        'httponly' => true, 'samesite' => 'Strict',
+    ]);
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.gc_maxlifetime', '28800');
+    session_start();
+}
+function csrf(): string {
+    start_session();
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(24));
+    return $_SESSION['csrf'];
+}
+function csrf_ok(?string $t): bool { start_session(); return $t && !empty($_SESSION['csrf']) && hash_equals($_SESSION['csrf'], $t); }
+
+function me(): ?array {
+    start_session();
+    if (empty($_SESSION['uid']) || empty($_SESSION['full'])) return null;
+    if (time() - ($_SESSION['seen'] ?? 0) > 28800) { session_destroy(); return null; }
+    $u = q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['uid']])->fetch();
+    if (!$u) return null;
+    $_SESSION['seen'] = time();
+    return $u;
+}
+function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager'], true); }
+
+/* ---------- Registro de actividad ---------- */
+function audit(string $action, ?array $u, string $kind = '', string $ref = '', string $detail = ''): void {
+    try {
+        q('INSERT INTO audit (ts,user_id,username,ip,action,kind,ref,detail) VALUES (?,?,?,?,?,?,?,?)', [
+            gmdate('Y-m-d H:i:s'), $u['id'] ?? null, $u['username'] ?? '', client_ip(), $action, $kind, $ref, mb_substr($detail, 0, 4000),
+        ]);
+    } catch (Throwable $e) {}
+}
+function flat($v, string $p = ''): array {
+    $o = [];
+    if (is_array($v)) {
+        $isList = array_is_list($v);
+        if ($isList && $v && is_array($v[0]) && isset($v[0]['id'])) {
+            foreach ($v as $x) $o += flat($x, $p . '[' . $x['id'] . ']');
+        } elseif ($isList) {
+            $o[$p] = implode(' | ', array_map(fn($x) => is_scalar($x) ? (string)$x : json_encode($x, JSON_UNESCAPED_UNICODE), $v));
+        } else {
+            foreach ($v as $k => $x) $o += flat($x, $p === '' ? (string)$k : "$p.$k");
+        }
+    } else $o[$p] = (string)$v;
+    return $o;
+}
+function diff_summary(?array $old, ?array $new): string {
+    if ($old === null) return 'Création';
+    if ($new === null) return 'Suppression';
+    $a = flat($old); $b = flat($new); $out = [];
+    foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $k) {
+        $x = $a[$k] ?? null; $y = $b[$k] ?? null;
+        if ($x === $y) continue;
+        $cut = fn($s) => $s === null ? '∅' : (mb_strlen($s) > 70 ? mb_substr($s, 0, 70) . '…' : $s);
+        $out[] = "$k : " . $cut($x) . ' → ' . $cut($y);
+        if (count($out) >= 14) { $out[] = '…'; break; }
+    }
+    return $out ? implode("\n", $out) : 'Aucun changement';
+}
+
+/* ---------- Contrasenas, intentos y TOTP ---------- */
+function pw_hash(string $p): string {
+    return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
+}
+function pw_strong(string $p): ?string {
+    if (mb_strlen($p) < 10) return 'Le mot de passe doit contenir au moins 10 caractères.';
+    return null;
+}
+function throttled(string $user): bool {
+    $since = gmdate('Y-m-d H:i:s', time() - 900);
+    $ip = (int)q('SELECT COUNT(*) c FROM attempts WHERE ok=0 AND ts>? AND ip=?', [$since, client_ip()])->fetch()['c'];
+    $us = (int)q('SELECT COUNT(*) c FROM attempts WHERE ok=0 AND ts>? AND username=?', [$since, $user])->fetch()['c'];
+    return $ip >= 8 || $us >= 6;
+}
+function note_attempt(string $user, bool $ok): void {
+    q('INSERT INTO attempts (ts,ip,username,ok) VALUES (?,?,?,?)', [gmdate('Y-m-d H:i:s'), client_ip(), $user, $ok ? 1 : 0]);
+    q('DELETE FROM attempts WHERE ts<?', [gmdate('Y-m-d H:i:s', time() - 86400)]);
+}
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32_enc(string $b): string {
+    $bits = ''; foreach (str_split($b) as $c) $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
+    $o = ''; foreach (str_split($bits, 5) as $ch) $o .= B32[bindec(str_pad($ch, 5, '0'))];
+    return $o;
+}
+function b32_dec(string $s): string {
+    $bits = ''; foreach (str_split(strtoupper($s)) as $c) { $i = strpos(B32, $c); if ($i !== false) $bits .= str_pad(decbin($i), 5, '0', STR_PAD_LEFT); }
+    $o = ''; foreach (str_split($bits, 8) as $ch) if (strlen($ch) === 8) $o .= chr(bindec($ch));
+    return $o;
+}
+function totp_code(string $secret, int $step): string {
+    $h = hash_hmac('sha1', pack('N2', 0, $step), b32_dec($secret), true);
+    $o = ord($h[19]) & 15;
+    $n = ((ord($h[$o]) & 0x7f) << 24) | (ord($h[$o + 1]) << 16) | (ord($h[$o + 2]) << 8) | ord($h[$o + 3]);
+    return str_pad((string)($n % 1000000), 6, '0', STR_PAD_LEFT);
+}
+/** Devuelve el paso valido o null. Impide reutilizar un codigo. */
+function totp_check(string $secret, string $code, int $last): ?int {
+    $code = preg_replace('/\D/', '', $code);
+    $now = intdiv(time(), 30);
+    for ($d = -1; $d <= 1; $d++) {
+        $s = $now + $d;
+        if ($s > $last && hash_equals(totp_code($secret, $s), $code)) return $s;
+    }
+    return null;
+}
+
+/* ---------- Esquema ---------- */
+function create_schema(): void {
+    $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $txt = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    $p = db();
+    $p->exec("CREATE TABLE IF NOT EXISTS users (id $ai, username VARCHAR(40) NOT NULL UNIQUE, name VARCHAR(80) NOT NULL DEFAULT '', role VARCHAR(16) NOT NULL, pass_hash VARCHAR(255) NOT NULL, totp_secret VARCHAR(64) NOT NULL DEFAULT '', totp_ok TINYINT NOT NULL DEFAULT 0, totp_last BIGINT NOT NULL DEFAULT 0, active TINYINT NOT NULL DEFAULT 1, created_at VARCHAR(19) NOT NULL, last_login VARCHAR(19) NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS docs (kind VARCHAR(16) NOT NULL, id VARCHAR(64) NOT NULL, ord INT NOT NULL DEFAULT 0, data $txt NOT NULL, updated_at VARCHAR(19) NOT NULL, updated_by VARCHAR(40) NOT NULL DEFAULT '', PRIMARY KEY (kind,id))$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS attempts (id $ai, ts VARCHAR(19) NOT NULL, ip VARCHAR(45) NOT NULL, username VARCHAR(40) NOT NULL, ok TINYINT NOT NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS audit (id $ai, ts VARCHAR(19) NOT NULL, user_id INT NULL, username VARCHAR(40) NOT NULL DEFAULT '', ip VARCHAR(45) NOT NULL DEFAULT '', action VARCHAR(40) NOT NULL, kind VARCHAR(16) NOT NULL DEFAULT '', ref VARCHAR(80) NOT NULL DEFAULT '', detail $txt)$eng");
+}
+
+/* ---------- Documentos ---------- */
+function doc_all(): array {
+    $o = array_fill_keys(KINDS, []);
+    foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
+        $d = json_decode($r['data'], true);
+        if (!is_array($d)) continue;
+        if ($r['kind'] === 'site') { $o['site'] = $d; continue; }
+        if ($r['kind'] === 'cal') { $o['cal'][$r['id']] = $d; continue; }
+        $d['id'] = $r['id']; $d['o'] = (int)$r['ord'];
+        $o[$r['kind']][] = $d;
+    }
+    if (!$o['site']) $o['site'] = new stdClass();
+    if (!$o['cal']) $o['cal'] = new stdClass();
+    return $o;
+}
+function doc_get(string $k, string $id): ?array {
+    $r = q('SELECT data FROM docs WHERE kind=? AND id=?', [$k, $id])->fetch();
+    return $r ? json_decode($r['data'], true) : null;
+}
+function doc_put(string $k, string $id, array $d, string $by): void {
+    $ord = (int)($d['o'] ?? 0);
+    $j = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $ex = q('SELECT 1 FROM docs WHERE kind=? AND id=?', [$k, $id])->fetch();
+    if ($ex) q('UPDATE docs SET ord=?, data=?, updated_at=?, updated_by=? WHERE kind=? AND id=?', [$ord, $j, gmdate('Y-m-d H:i:s'), $by, $k, $id]);
+    else q('INSERT INTO docs (kind,id,ord,data,updated_at,updated_by) VALUES (?,?,?,?,?,?)', [$k, $id, $ord, $j, gmdate('Y-m-d H:i:s'), $by]);
+}
+function doc_del(string $k, string $id): void { q('DELETE FROM docs WHERE kind=? AND id=?', [$k, $id]); }
+
+/** Version publica: sin URLs de calendarios (privadas) ni datos internos. */
+function catalogue(): array {
+    $d = doc_all();
+    $cal = [];
+    foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => $c['blocks'] ?? []];
+    $d['cal'] = $cal ?: new stdClass();
+    return $d;
+}
+
+function json_out($v, int $code = 200): never {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
