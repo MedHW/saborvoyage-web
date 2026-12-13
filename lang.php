@@ -15,6 +15,8 @@ $h = preg_replace('/<html lang="fr">/', '<html lang="' . $l . '">', $h, 1);
 $h = preg_replace('#<title>.*?</title>#s', '<title>' . $e($meta[0]) . '</title>', $h, 1);
 $h = preg_replace('#<meta name="description" content="[^"]*">#', '<meta name="description" content="' . $e($meta[1]) . '">', $h, 1);
 $h = str_replace('<link rel="canonical" href="https://saborvoyage.com/">', '<link rel="canonical" href="https://saborvoyage.com/' . $l . '/">', $h);
+/* liens internes des <a> : /transferts devient /en/transferts */
+$h = preg_replace('#(<a\b[^>]*?\shref=")/(?!/|en/|es/)#', '$1/' . $l . '/', $h);
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache');
 header('Content-Language: ' . $l);

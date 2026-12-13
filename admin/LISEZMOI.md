@@ -8,7 +8,7 @@
 
 ## Réservations et paiement en ligne
 
-Flux : le visiteur confirme sur saborvoyage.com → `POST /api/booking` (le serveur **recalcule le prix**, enregistre la réservation `pending`, ouvre le paiement) → page de paiement Payzone → retour sur `#paiement/<réf>/<clé>` (la page demande l'état au serveur). L'état ne change **que** quand le serveur a vérifié le paiement auprès de la passerelle (notification `POST /pay/notify/payzone` ou retour du navigateur, dans les deux cas suivis d'une requête d'état serveur-à-serveur, avec contrôle du montant et de la devise). Une notification répétée ne fait rien de plus (un seul e-mail, un seul blocage de dates).
+Flux : le visiteur confirme sur saborvoyage.com → `POST /api/booking` (le serveur **recalcule le prix**, enregistre la réservation `pending`, ouvre le paiement) → page de paiement Payzone → retour sur `/paiement/<réf>/<clé>` (la page demande l'état au serveur). L'état ne change **que** quand le serveur a vérifié le paiement auprès de la passerelle (notification `POST /pay/notify/payzone` ou retour du navigateur, dans les deux cas suivis d'une requête d'état serveur-à-serveur, avec contrôle du montant et de la devise). Une notification répétée ne fait rien de plus (un seul e-mail, un seul blocage de dates).
 
 États : `pending` (en attente, devient « expirée » après 2 h) → `paid` (acompte ou total payé ; le solde se marque « encaissé sur place » dans l'admin) · `failed` · `cancelled` · `refunded`. Admin : **Réservations** (liste, filtres, export CSV, détail, historique, note). Propriétaire et gestionnaire modifient ; « Lecture seule » consulte.
 
@@ -67,3 +67,7 @@ Menu **Bureaucratie** dans l'admin : Factures · Données fiscales · Codes de r
 - **Destinataires** : adresses e-mail des membres de l'équipe, puis pour chaque logement / excursion / type de transfert qui reçoit : nouvelle réservation, copie des factures, alertes. Sans réglage : `notify_email` du serveur.
 - **Modèles d'e-mail** : même cadre (logo, coordonnées, mentions légales) pour tous les e-mails ; textes modifiables en FR/EN/ES ; aperçu et e-mail de test.
 - **Envoi** : par défaut `mail()` du serveur (`mail_from`). Pour plus de fiabilité, section optionnelle dans `config.local.php` : `'smtp' => ['host' => 'smtp.hostinger.com', 'port' => 465, 'secure' => 'ssl', 'user' => 'saborvoyage@saborvoyage.com', 'pass' => '…']` (`secure` : `ssl`, `tls` ou vide). Le bouton « Envoyer un e-mail de test » vérifie le tout.
+
+## Avis Booking (onglet « Avis »)
+
+Un document `rev` par appartement (id `résidence--appartement`) : lien Booking, note globale, avis copiés à la main (`show` = coché, l'ordre de la liste = ordre d'affichage). Booking interdit la lecture automatique de ses pages, donc pas de scraping. `/api/catalogue` ne publie que les avis cochés ; le serveur nettoie tout ce qui arrive (`rev_clean`, lien limité à booking.com). Étoiles = note sur 10 ÷ 2.
