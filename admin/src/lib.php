@@ -161,6 +161,7 @@ function create_schema(): void {
     $p->exec("CREATE TABLE IF NOT EXISTS docs (kind VARCHAR(16) NOT NULL, id VARCHAR(64) NOT NULL, ord INT NOT NULL DEFAULT 0, data $txt NOT NULL, updated_at VARCHAR(19) NOT NULL, updated_by VARCHAR(40) NOT NULL DEFAULT '', PRIMARY KEY (kind,id))$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS attempts (id $ai, ts VARCHAR(19) NOT NULL, ip VARCHAR(45) NOT NULL, username VARCHAR(40) NOT NULL, ok TINYINT NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS audit (id $ai, ts VARCHAR(19) NOT NULL, user_id INT NULL, username VARCHAR(40) NOT NULL DEFAULT '', ip VARCHAR(45) NOT NULL DEFAULT '', action VARCHAR(40) NOT NULL, kind VARCHAR(16) NOT NULL DEFAULT '', ref VARCHAR(80) NOT NULL DEFAULT '', detail $txt)$eng");
+    create_booking_schema();
 }
 
 /* ---------- Documentos ---------- */
