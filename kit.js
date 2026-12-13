@@ -81,7 +81,7 @@ function render(){
     }else if(B.kind==='exc'){
       h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
-      h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse">');
+      h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
     }else{
       h+=field('Départ','k-fr','<input id="k-fr" value="'+esc(B.from)+'">')+field('Arrivée','k-to','<input id="k-to" placeholder="Hôtel, riad, ville" value="'+esc(B.to)+'">');
       h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
@@ -96,11 +96,10 @@ function render(){
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
     const amt=t==null?null:(B.pay==='dep'?Math.round(t*0.3*100)/100:t);
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>';
-    h+='<p class="k-err" hidden></p>';
+    h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+eur(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
   }else{
-    const ref='SV-'+String(Math.floor(1000+Math.random()*9000));
-    h+='<div class="k-done"><div class="k-tick" aria-hidden="true">✓</div><h2 id="k-bk-h">'+(t==null?'Demande envoyée':'Réservation confirmée')+'</h2><p>Référence <b>'+ref+'</b>. Vous recevez le bon de réservation par e-mail et par WhatsApp. Suivez-la à tout moment dans « Ma réservation ».</p><p class="k-note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone.</p><button class="k-go" data-close>Fermer</button></div>';
+    h+='<div class="k-done"><div class="k-tick" aria-hidden="true">…</div><h2 id="k-bk-h">Redirection vers le paiement sécurisé</h2><p>Nous vous envoyons sur la page de paiement Payzone. Ne fermez pas cette fenêtre.</p></div>';
   }
   body.innerHTML=h;
 }
@@ -112,7 +111,12 @@ body.addEventListener('click',e=>{
   if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.num=body.querySelector('#k-tl').value.trim();{const h=body.querySelector('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}B.mail=body.querySelector('#k-ml').value.trim();
     const er=body.querySelector('.k-err');B.ok=body.querySelector('#k-ok').checked;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;return}
-    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}}
+    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}
+    B.perr='';B.step=3;render();
+    const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:'fr'};
+    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
+    Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);B.step=2;render()}});
+    return}
   B.step=to;render();bk.querySelector('.k-bk-sheet').scrollTop=0;
 });
 body.addEventListener('change',e=>{
@@ -121,6 +125,7 @@ body.addEventListener('change',e=>{
   if(id==='k-a'){B.a=e.target.value;if(B.b<=B.a)B.b=iso(addDays(new Date(B.a+'T12:00'),1))}
   if(id==='k-b')B.b=e.target.value>B.a?e.target.value:B.b;
   if(id==='k-d')B.d=e.target.value;
+  if(id==='k-h')B.h=e.target.value;
   if(id==='k-fr')B.from=e.target.value;if(id==='k-to')B.to=e.target.value;
   if(e.target.name==='kpay')B.pay=e.target.value;
   if(id==='k-ok'){B.ok=e.target.checked;return}

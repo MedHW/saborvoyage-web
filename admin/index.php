@@ -2,6 +2,9 @@
 declare(strict_types=1);
 require __DIR__ . '/src/lib.php';
 require __DIR__ . '/src/views.php';
+require __DIR__ . '/src/booking.php';
+require __DIR__ . '/src/pay.php';
+require __DIR__ . '/src/resa_views.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -69,6 +72,89 @@ if ($path === '/api/distance') {
     if (!$res || $res[0] <= 0) json_out(['error' => 'route'], 502);
     q('INSERT INTO dist_cache (k, km, mins, src, ts) VALUES (?,?,?,?,?)', [$key, $res[0], $res[1], $res[2], gmdate('Y-m-d H:i:s')]);
     json_out(['km' => $res[0], 'min' => $res[1], 'src' => $res[2]]);
+}
+
+/* ---------- Reservas y pago (publico; el navegador solo inicia y consulta, la pasarela confirma) ---------- */
+function public_cors(string $methods = 'GET, POST, OPTIONS'): void {
+    global $origin, $method;
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); header("Access-Control-Allow-Methods: $methods"); header('Access-Control-Allow-Headers: Content-Type'); }
+    if ($method === 'OPTIONS') { http_response_code(204); exit; }
+}
+function book_json_in(): array {
+    $raw = file_get_contents('php://input');
+    $d = strlen($raw) < 20000 ? json_decode($raw, true) : null;
+    if (!is_array($d)) json_out(['error' => 'json'], 400);
+    return $d;
+}
+function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage()] + $e->extra, $e->http); }
+
+if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
+    public_cors('POST, OPTIONS');
+    try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
+if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
+    public_cors();
+    ensure_booking_schema();
+    $b = booking_get($m[1]);
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
+    if (!empty($m[2]) && $method === 'POST') {
+        try { json_out(booking_retry($b)); } catch (BookingError $e) { book_fail($e); } catch (Throwable $e) { json_out(['error' => 'gateway'], 502); }
+    }
+    $st = booking_view_status($b);
+    if ($st === 'pending') { try { booking_reconcile($b); $b = booking_get($b['ref']); $st = booking_view_status($b); } catch (Throwable $e) {} }
+    json_out(['ref' => $b['ref'], 'status' => $st, 'kind' => $b['kind'], 'label' => $b['item_label'], 'name' => $b['customer_name'], 'email' => $b['email'],
+              'total' => $b['total_c'] / 100, 'paid' => $b['paid_c'] / 100, 'balance' => ($b['paid_c'] ? $b['total_c'] - $b['paid_c'] : 0) / 100, 'due' => $b['due_c'] / 100,
+              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on']]);
+}
+/* Notificacion servidor-a-servidor de Payzone: el cuerpo NO se cree, solo sirve para saber que reserva consultar */
+if ($path === '/pay/notify/payzone' && $method === 'POST') {
+    ensure_booking_schema();
+    $j = json_decode((string)file_get_contents('php://input'), true);
+    $tok = is_array($j) ? (string)($j['merchantToken'] ?? $j['paymentToken'] ?? '') : '';
+    $cd = is_array($j) ? explode('|', (string)($j['ctrlCustomData'] ?? '')) : [];
+    $b = $tok !== '' ? q('SELECT * FROM bookings WHERE gw_token=?', [$tok])->fetch() : null;
+    if (!$b && count($cd) === 2 && hash_equals(book_k($cd[0]), $cd[1])) $b = q('SELECT * FROM bookings WHERE ref=?', [$cd[0]])->fetch();
+    if (!$b) json_out(['status' => 'KO', 'message' => 'unknown'], 404);
+    $b['d'] = json_decode((string)$b['details'], true) ?: [];
+    $r = gw_status($b);
+    if ($r === null) json_out(['status' => 'KO', 'message' => 'status unavailable'], 503); // no 2xx: Payzone lo considera no notificado y reintenta
+    booking_apply_result($b, $r);
+    json_out(['status' => 'OK']);
+}
+/* Vuelta del navegador desde la pasarela: nunca cambia el estado por si misma; se consulta a la pasarela y se redirige a la web */
+if (preg_match('#^/pay/return/(SV-[A-Z0-9]{7})$#', $path, $m)) {
+    ensure_booking_schema();
+    $b = booking_get($m[1]);
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
+    try { booking_reconcile($b); } catch (Throwable $e) {}
+    header('Location: ' . public_base() . '/#paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit;
+}
+/* Pagina de pago SIMULADA (solo si la pasarela configurada es 'sandbox') */
+if ($path === '/pay/sandbox') {
+    ensure_booking_schema();
+    if (pay_cfg()['gateway'] !== 'sandbox') { http_response_code(404); exit('Introuvable'); }
+    $b = booking_get((string)($_GET['ref'] ?? $_POST['ref'] ?? ''));
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? $_POST['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
+    if ($method === 'POST' && in_array($_POST['res'] ?? '', ['success', 'fail', 'cancel'], true)) {
+        gw_sandbox_record($b, $_POST['res']);
+        $b = booking_get($b['ref']);
+        booking_apply_result($b, gw_status($b)); // el mismo camino que la notificacion real
+        header('Location: ' . gw_return_url($b, $_POST['res']), true, 302); exit;
+    }
+    sandbox_page($b);
+}
+/* Calendario iCal publico (lo leen Airbnb, Booking u otros): solo fechas bloqueadas a mano o por reservas de la web */
+if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
+    $c = doc_get('cal', $m[1] . '--' . $m[2]);
+    if ($c === null) { http_response_code(404); exit('Not found'); }
+    $z = fn($d) => str_replace('-', '', $d); $st = gmdate('Ymd\THis\Z');
+    $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyages//FR', 'CALSCALE:GREGORIAN'];
+    foreach ($c['blocks'] ?? [] as $i => $k) if (in_array($k['src'] ?? '', ['manuel', 'site'], true))
+        array_push($o, 'BEGIN:VEVENT', 'UID:' . $m[1] . '-' . $m[2] . '-' . $z($k['a']) . '-' . $i . '@saborvoyage.com', 'DTSTAMP:' . $st, 'DTSTART;VALUE=DATE:' . $z($k['a']), 'DTEND;VALUE=DATE:' . $z($k['b']), 'SUMMARY:Sabor Voyages - indisponible', 'END:VEVENT');
+    $o[] = 'END:VCALENDAR';
+    header('Content-Type: text/calendar; charset=utf-8'); header('Cache-Control: public, max-age=300');
+    echo implode("\r\n", $o) . "\r\n"; exit;
 }
 
 /* ---------- Login ---------- */
@@ -195,6 +281,14 @@ if ($path === '/account') {
       . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
       . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<button class="ad-btn">Enregistrer</button></form>');
+}
+
+/* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
+if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {
+    ensure_booking_schema();
+    if ($path === '/reservations.csv') resa_csv($u);
+    if (isset($rm[1])) resa_detail($u, $rm[1]);
+    resa_list($u);
 }
 
 /* ---------- Solo propietario ---------- */

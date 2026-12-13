@@ -5,3 +5,38 @@
 - API publica: `/api/catalogue` (solo lectura, sin URLs privadas de iCal). API privada: `/api/doc/{kind}/{id}`, `/api/upload`.
 - Fotos subidas: `uploads/` (fuera de git, sobrevive a los despliegues).
 - Prueba local: `php -S 127.0.0.1:8099` con un router que mande todo a index.php; en el instalador, servidor `sqlite`.
+
+## Réservations et paiement en ligne
+
+Flux : le visiteur confirme sur saborvoyage.com → `POST /api/booking` (le serveur **recalcule le prix**, enregistre la réservation `pending`, ouvre le paiement) → page de paiement Payzone → retour sur `#paiement/<réf>/<clé>` (la page demande l'état au serveur). L'état ne change **que** quand le serveur a vérifié le paiement auprès de la passerelle (notification `POST /pay/notify/payzone` ou retour du navigateur, dans les deux cas suivis d'une requête d'état serveur-à-serveur, avec contrôle du montant et de la devise). Une notification répétée ne fait rien de plus (un seul e-mail, un seul blocage de dates).
+
+États : `pending` (en attente, devient « expirée » après 2 h) → `paid` (acompte ou total payé ; le solde se marque « encaissé sur place » dans l'admin) · `failed` · `cancelled` · `refunded`. Admin : **Réservations** (liste, filtres, export CSV, détail, historique, note). Propriétaire et gestionnaire modifient ; « Lecture seule » consulte.
+
+Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail au gestionnaire (`notify_email`), dates bloquées dans le calendrier du logement (flux iCal public `https://admin.saborvoyage.com/ical/<résidence>-<appart>.ics`, à donner à Airbnb/Booking), lien WhatsApp du bon dans le détail.
+
+### Réglage dans `config.local.php` (le serveur, jamais Git)
+
+```php
+'payments' => [
+  'gateway'  => 'none',     // 'none' = fermé | 'sandbox' = simulé (TEST, aucun argent) | 'payzone'
+  'currency' => 'EUR',      // devise débitée : 'EUR' ou 'MAD'
+  'eur_mad'  => 10.8,       // taux fixe utilisé si currency = 'MAD'
+  'deposit_pct' => 30,
+  'payzone'  => [
+    'originator' => '000000',            // identifiant marchand à 6 chiffres donné par Payzone
+    'password'   => '…',                 // mot de passe API donné par Payzone
+    'base_url'   => 'https://paiement.payzone.ma',
+    'create_path'  => '…',               // chemin de « création de paiement » (à demander à Payzone)
+    'redirect_tpl' => '…{customerToken}…', // URL de la page de paiement, avec {customerToken} / {merchantToken}
+    'status_path'  => '/{merchantToken}/status',
+    'amount_unit'  => 'minor',           // 'minor' (centimes) ou 'major' (unités) selon Payzone
+  ],
+],
+'notify_email' => 'contact@…', 'mail_from' => 'noreply@saborvoyage.com',
+```
+
+Pour tester sans Payzone : `'gateway' => 'sandbox'`. Une fausse page de paiement « TEST » s'ouvre, les e-mails sont marqués [TEST], et ces réservations sont cachées des totaux. **Ne jamais laisser `sandbox` en production publique.**
+
+### À faire valider avec la documentation / le bac à sable Payzone
+
+La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas : l'URL de création, les noms exacts des champs de la requête, l'URL de la page de paiement, ni le chemin du code résultat dans la réponse d'état. Ces points sont marqués « A VALIDAR » dans `src/pay.php` ; tant que `create_path` et `redirect_tpl` sont vides, le pilote Payzone refuse de fonctionner (il ne simule jamais un paiement). URL à enregistrer chez Payzone : notification `https://admin.saborvoyage.com/pay/notify/payzone` ; retour `https://admin.saborvoyage.com/pay/return/<réf>` (envoyé à chaque paiement).

@@ -1,0 +1,51 @@
+/* Paiement : démarre la réservation sur le serveur (qui recalcule le prix et ouvre la page Payzone)
+   et affiche le résultat au retour. Le navigateur n'a aucun pouvoir de confirmer un paiement :
+   il demande l'état au serveur, qui l'a vérifié auprès de Payzone. */
+(function(){
+const {esc,eur}=K;
+const API=()=>window.SV_API||'https://admin.saborvoyage.com';
+const wa=()=>{const t=String((SV.site||{}).tel1||'').replace(/\D/g,'');return t?'https://wa.me/'+t:'#contact'};
+const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:r.status,j:{}}));
+function start(payload){
+  return fetch(API()+'/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit'}).then(J)
+   .then(r=>{if(r.ok&&r.j.pay_url){location.href=r.j.pay_url;return {ok:true}}return {ok:false,code:r.j.code||'',msg:r.j.error||'',total:r.j.total}})
+   .catch(()=>({ok:false,code:'net'}));
+}
+function errText(r){
+  if(r.code==='closed')return 'Le paiement en ligne n\'est pas encore ouvert. Écrivez-nous sur WhatsApp pour réserver.';
+  if(r.code==='net'||r.code==='gateway')return 'Le service de paiement ne répond pas. Rien n\'a été débité. Réessayez dans un instant.';
+  if(r.code==='price')return 'Le prix a changé : le nouveau total est '+eur(r.total)+'. Rechargez la page pour le voir.';
+  return r.msg||'La réservation n\'a pas pu être enregistrée. Rien n\'a été débité.';
+}
+let timer=0;
+function page(ref,k){
+  const V=document.getElementById('view');let n=0;clearTimeout(timer);
+  const shell=(ic,h,body,cls)=>{V.innerHTML='<div class="wrap tp"><section class="tcard tdone '+(cls||'')+'"><div class="k-tick" aria-hidden="true">'+ic+'</div><h2>'+h+'</h2>'+body+'</section></div>'};
+  const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b><br>'+esc(d.label)+'</p>';
+  const back='<a class="btn" href="#">Retour à l\'accueil</a>';
+  const msg=d=>d.test?'<p class="note"><b>Mode test.</b> Aucun paiement réel n\'a eu lieu.</p>':'';
+  const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';
+  function draw(d){
+    if(d.status==='paid'){
+      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+eur(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+eur(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+msg(d)+back);
+    }else if(d.status==='pending'&&n<14){
+      shell('…','Confirmation du paiement',recap(d)+'<p>Nous attendons la confirmation de Payzone. Cela prend quelques secondes.</p>');
+      timer=setTimeout(poll,3000);
+    }else if(d.status==='pending'){
+      shell('!','Paiement non confirmé',recap(d)+'<p>Nous n\'avons pas encore reçu la confirmation de Payzone. Si votre banque vous a débité, le bon arrive par e-mail dès la confirmation. Sinon, vous pouvez reprendre le paiement : votre carte n\'est débitée qu\'une fois.</p>'+retry(d)+msg(d),'warn');
+    }else if(d.status==='failed'||d.status==='expired'){
+      shell('×','Paiement non abouti',recap(d)+'<p>Le paiement a été refusé ou annulé. <b>Rien n\'a été débité</b> et la réservation n\'est pas confirmée.</p>'+retry(d)+msg(d),'warn');
+    }else{
+      shell('×','Réservation annulée',recap(d)+'<p>Cette réservation n\'est plus active. Pour toute question, écrivez-nous sur WhatsApp.</p><p><a class="btn" href="'+esc(wa())+'" target="_blank" rel="noopener">WhatsApp</a></p>');
+    }
+  }
+  function poll(){n++;fetch(API()+'/api/booking/'+encodeURIComponent(ref)+'?k='+encodeURIComponent(k),{credentials:'omit'}).then(J).then(r=>{
+    if(r.ok)draw(r.j);else shell('!','Réservation introuvable','<p>Ce lien n\'est pas valide. Vérifiez votre e-mail ou écrivez-nous sur WhatsApp.</p>'+back)})
+   .catch(()=>{if(n<14){timer=setTimeout(poll,3000)}else shell('!','Connexion impossible','<p>Impossible de joindre le serveur. Votre réservation n\'est pas perdue : le bon arrive par e-mail si le paiement a abouti.</p>'+back)})}
+  V.onclick=e=>{if(!e.target.closest('[data-retry]'))return;e.target.disabled=true;
+    fetch(API()+'/api/booking/'+encodeURIComponent(ref)+'/pay?k='+encodeURIComponent(k),{method:'POST',credentials:'omit'}).then(J).then(r=>{
+      if(r.ok&&r.j.pay_url)location.href=r.j.pay_url;else{e.target.disabled=false;alert(r.j.error||'Impossible de reprendre le paiement.')}})};
+  shell('…','Un instant','<p>Vérification de votre réservation…</p>');poll();
+}
+window.Pay={start,errText,page};
+})();

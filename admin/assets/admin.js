@@ -151,7 +151,7 @@ function calView(){
   let u=r.units.find(x=>x.id===A.cal.unit)||r.units[0];A.cal.unit=u.id;
   if(!A.cal.m)A.cal.m=iso(new Date()).slice(0,7);
   const c=calDoc(),bl=c.blocks.map((b,i)=>({...b,i})).sort((x,y)=>x.a<y.a?-1:1),today=iso(new Date());
-  const link='https://sabor.voyage/ical/'+r.id+'-'+u.id+'.ics';
+  const link=location.origin+'/ical/'+r.id+'-'+u.id+'.ics';
   return '<div class="ad-head"><h2>Calendriers</h2></div>'+
   '<section class="ad-sec"><div class="ad-2"><label class="ad-f"><span>Résidence</span><select id="cal-acc">'+accs.map(x=>'<option value="'+esc(x.id)+'"'+(x===r?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
    '<label class="ad-f"><span>Appartement</span><select id="cal-unit">'+r.units.map((x,i)=>'<option value="'+esc(x.id)+'"'+(x===u?' selected':'')+'>'+(i+1)+'. '+esc(x.n)+'</option>').join('')+'</select></label></div>'+

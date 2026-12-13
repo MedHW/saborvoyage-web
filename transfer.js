@@ -168,10 +168,6 @@ function pay(){
    '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+eur(amt)+'</button></div></section>';
 }
-function done(){
-  const t=total(T.veh),amt=T.pay==='dep'?Math.round(t*30)/100:t;
-  return '<section class="tcard tdone"><div class="k-tick" aria-hidden="true">✓</div><h2>Transfert réservé</h2><p>Référence <b>'+T.ref+'</b>. Payé en ligne : '+eur(amt)+(T.pay==='dep'?', reste '+eur(t-amt)+' à régler au chauffeur':'')+'.</p><p>Le bon de réservation part à '+esc(T.c.mail)+' et sur WhatsApp, avec le nom et le numéro du chauffeur la veille du trajet.</p><p class="note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone, puis revient ici.</p><a class="btn" href="#">Retour à l\'accueil</a></section>';
-}
 function page(){
   const V=document.getElementById('view');
   const ready=T.from&&T.to;
@@ -210,10 +206,16 @@ V.addEventListener('click',e=>{
     if(!c.fn.trim()||!c.ln.trim()){err('Indiquez votre prénom et votre nom.');return}
     if(!/^\S+@\S+\.\S+$/.test(c.mail.trim())){err('Vérifiez l\'adresse e-mail.');return}
     if(c.tel.replace(/\D/g,'').length<6){err('Indiquez un numéro de téléphone.');return}}
-  if(T.step==='pay'&&to==='done'){if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}T.ref='SV-T'+Math.floor(1000+Math.random()*9000)}
+  if(T.step==='pay'&&to==='done'){
+    if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
+    const lab=st.textContent,pl=l=>({name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
+    btn.disabled=true;btn.textContent='Redirection vers le paiement sécurisé…';
+    Pay.start({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:total(T.veh),
+      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:'fr'})
+     .then(r=>{if(!r.ok){btn.disabled=false;btn.textContent=lab;err(Pay.errText(r))}});
+    return}
   T.step=to;page();scrollTo(0,0);
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
-addEventListener('hashchange',()=>{if(location.hash!=='#transfert'&&T.step==='done'){T.step='opt';T.veh=null;T.ok=false;T.from=T.to=null;T.flight='';T.seat=0}});
 window.Transfer={mount,page,state:T,conf,one,manager,bands};
 })();
