@@ -18,6 +18,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="kit.css?v=20261214a">
 <link rel="stylesheet" href="transfer.css?v=20261214a">
+<link rel="stylesheet" href="sky.css?v=20261214a">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -317,6 +318,7 @@ html.anim .rv.on{opacity:1;transform:none}
 <script src="geo.js?v=20261214a"></script>
 <script src="route.js?v=20261214a"></script>
 <script src="transfer.js?v=20261214a"></script>
+<script src="sky.js?v=20261214a"></script>
 <script src="pay.js?v=20261214a"></script>
 <script>
 {
@@ -369,6 +371,7 @@ function home(){
   <section class="band"><div class="wrap"><div class="cta rv"><h2>Une question ? On vous répond sur WhatsApp.</h2><a class="btn" href="${esc(m.wa)}" target="_blank" rel="noopener">${esc(SV.site.tel1)}</a></div></div></section>`;
   Transfer.mount(document.getElementById('fg'));
   carousel();
+  window.Sky&&Sky.mount(document.querySelector('.hero'));
   reveal();
 }
 /* hero carousel: one image visible, next one every 5 s; paused off-screen, in a hidden tab and
