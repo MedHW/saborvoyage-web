@@ -47,8 +47,9 @@ function blocksOf(r,u){return ((SV.cal||{})[r.id+'--'+u.id]||{}).blocks||[]}
 function clash(r,u,a,b){return blocksOf(r,u).find(k=>k.a<b&&a<k.b)}
 function firstFree(r,u){for(let i=14;i<200;i++){const a=iso(addDays(today,i)),b=iso(addDays(today,i+4));if(!clash(r,u,a,b))return [a,b]}return [iso(addDays(today,14)),iso(addDays(today,18))]}
 function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return Math.max(1,Math.round((b-a)/864e5))}
+function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
 function total(){
-  if(B.kind==='acc')return (B.unit.p||0)*nights();
+  if(B.kind==='acc')return PX.stay(pxDoc(),B.unit.p,B.a,B.b).total;
   if(B.kind==='exc')return B.item.p*B.n;
   return null;
 }
@@ -64,7 +65,8 @@ function summary(){
   const t=total();
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
   const dep=Math.round(t*0.3*100)/100;
-  const line=B.kind==='acc'?eur(B.unit.p)+' × '+nights()+' nuit'+(nights()>1?'s':''):eur(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
+  const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
+  const line=B.kind==='acc'?(st.same?eur(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+eur(st.avg)+' / nuit'):eur(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+eur(t)+'</b></div>'+
    '<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
