@@ -6,7 +6,7 @@ require __DIR__ . '/src/views.php';
 if (is_file(__DIR__ . '/config.local.php')) { http_response_code(403); page('Installation', '<div class="ad-login"><div class="ad-card"><h1>Déjà installé</h1><p>Pour réinstaller, supprimez config.local.php dans le Gestionnaire de fichiers.</p><a class="ad-back" href="/">Aller à la connexion</a></div></div>'); }
 if (!extension_loaded('pdo_mysql') && !extension_loaded('pdo_sqlite')) page('Installation', '<p>PHP sans PDO.</p>');
 
-$err = ''; $v = $_POST + ['host' => 'localhost', 'name' => '', 'dbuser' => '', 'user' => 'badr'];
+$err = ''; $v = $_POST + ['host' => 'localhost', 'name' => '', 'dbuser' => '', 'user' => 'admin'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (!preg_match('/^[a-z0-9._-]{3,40}$/', mb_strtolower($v['user']))) throw new Exception('Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).');

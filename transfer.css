@@ -73,7 +73,7 @@
 .tf input:focus-visible,.ttel select:focus-visible,.tret input:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 .tgrid{display:grid;gap:0 12px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:620px){.tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tcard .tf{max-width:520px}.tgrid .tf{max-width:none}}
-.ttel{display:grid;grid-template-columns:128px minmax(0,1fr);gap:8px}
+.ttel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
 .tv{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
 .tv h3{margin:0 0 2px;font-size:18px}
 .tv p{margin:0;color:var(--mut);font-size:14px}
