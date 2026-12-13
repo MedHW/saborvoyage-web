@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'site'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'site', 'txt'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -170,12 +170,13 @@ function doc_all(): array {
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
         if (!is_array($d)) continue;
-        if ($r['kind'] === 'site') { $o['site'] = $d; continue; }
+        if ($r['kind'] === 'site' || $r['kind'] === 'txt') { $o[$r['kind']] = $d; continue; }
         if ($r['kind'] === 'cal') { $o['cal'][$r['id']] = $d; continue; }
         $d['id'] = $r['id']; $d['o'] = (int)$r['ord'];
         $o[$r['kind']][] = $d;
     }
     if (!$o['site']) $o['site'] = new stdClass();
+    if (!$o['txt']) $o['txt'] = new stdClass();
     if (!$o['cal']) $o['cal'] = new stdClass();
     return $o;
 }
