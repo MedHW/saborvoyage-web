@@ -55,3 +55,7 @@ La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas 
 - Une lecture réussie remplace uniquement les dates de CETTE plateforme ; une lecture en échec garde les anciennes dates et affiche l'erreur (e-mail au gestionnaire après 6 h d'échec, et en cas de dates occupées par deux origines).
 - Export : `/ical/<résidence>-<appart>.ics?t=<clé>&for=airbnb|booking|autre` (dates entières, UID stable, sans les dates de la plateforme destinataire).
 - Calendrier public (`/api/catalogue`) : uniquement les dates, jamais l'origine ni les notes.
+
+## Avis Booking (onglet « Avis »)
+
+Un document `rev` par appartement (id `résidence--appartement`) : lien Booking, note globale, avis copiés à la main (`show` = coché, l'ordre de la liste = ordre d'affichage). Booking interdit la lecture automatique de ses pages, donc pas de scraping. `/api/catalogue` ne publie que les avis cochés ; le serveur nettoie tout ce qui arrive (`rev_clean`, lien limité à booking.com). Étoiles = note sur 10 ÷ 2.

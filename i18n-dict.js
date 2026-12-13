@@ -18,6 +18,11 @@ add({
 "Accueil":["Home","Inicio"],
 "Langue":["Language","Idioma"],
 "Fermer":["Close","Cerrar"],
+"Avis des voyageurs":["Guest reviews","Opiniones de viajeros"],
+"Avis vérifiés Booking.com":["Verified reviews from Booking.com","Opiniones verificadas de Booking.com"],
+"Voir plus d'avis":["Show more reviews","Ver más opiniones"],
+"Voir tous les avis sur Booking.com ↗":["See all reviews on Booking.com ↗","Ver todas las opiniones en Booking.com ↗"],
+"Voyageur":["Guest","Viajero"],
 "Photos":["Photos","Fotos"],
 "Photo précédente":["Previous photo","Foto anterior"],
 "Photo suivante":["Next photo","Foto siguiente"],
@@ -379,6 +384,7 @@ add({
 
 const N=n=>n,pl=(n,a,b)=>+n>1?b:a;
 const rules=[
+ [/^(\d+) avis · Booking\.com$/,m=>[m[1]+' reviews · Booking.com',m[1]+' opiniones · Booking.com']],
  [/^(\d+) photos?$/,m=>[m[1]+' photo'+pl(m[1],'','s'),m[1]+' foto'+pl(m[1],'','s')]],
  [/^Voir les (\d+) photos$/,m=>['View all '+m[1]+' photos','Ver las '+m[1]+' fotos']],
  [/^Photo (\d+)$/,m=>['Photo '+m[1],'Foto '+m[1]]],
