@@ -7,11 +7,11 @@ RewriteEngine On
 # Forcer HTTPS
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-# Langues : /en/ et /es/ (même site, traduit) ; leurs fichiers viennent de la racine
-RewriteRule ^(en|es)$ /$1/ [L,R=301]
-RewriteRule ^(en|es)/$ lang.php?l=$1 [L,QSA]
+# Langues : /en/, /es/ et /ar/ (même site, traduit) ; leurs fichiers viennent de la racine
+RewriteRule ^(en|es|ar)$ /$1/ [L,R=301]
+RewriteRule ^(en|es|ar)/$ lang.php?l=$1 [L,QSA]
 RewriteCond %{DOCUMENT_ROOT}/$2 -f
-RewriteRule ^(en|es)/(.+)$ $2 [L]
+RewriteRule ^(en|es|ar)/(.+)$ $2 [L]
 </IfModule>
 
 # Ne jamais exposer les fichiers caches ni de configuration
