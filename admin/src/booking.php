@@ -223,6 +223,7 @@ function price_booking(array $in): array {
 
 /** Fechas ocupadas: calendario (Airbnb, Booking, manual, web) + reservas web pagadas o en curso de pago. */
 function acc_clash(string $acc, string $unit, string $a, string $b, string $exceptRef, string $ignoreIp = ''): ?array {
+    try { ical_sync_unit($acc . '--' . $unit, 180); } catch (Throwable $e) {} // fechas de Airbnb/Booking al dia (max. 3 min) antes de aceptar la reserva
     $cal = doc_get('cal', $acc . '--' . $unit)['blocks'] ?? [];
     foreach ($cal as $k) if (($k['t'] ?? '') !== $exceptRef && $k['a'] < $b && $a < $k['b']) return $k;
     $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
@@ -370,23 +371,24 @@ function booking_apply_result(array $b, array $r): string {
 /** Anade las fechas al calendario del apartamento (iCal exportado a Airbnb/Booking). Devuelve true si habia conflicto. */
 function block_calendar(array $b): bool {
     $key = $b['item_id'] . '--' . $b['unit_id'];
-    $doc = doc_get('cal', $key) ?? [];
-    $blocks = $doc['blocks'] ?? [];
-    foreach ($blocks as $k) if (($k['t'] ?? '') === $b['ref']) return false;
     $conflict = false;
-    foreach ($blocks as $k) if ($k['a'] < $b['ends_on'] && $b['starts_on'] < $k['b']) $conflict = true;
-    $blocks[] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']];
-    $doc['blocks'] = $blocks; $doc['urls'] = $doc['urls'] ?? ['airbnb' => '', 'booking' => '', 'autre' => ''];
-    doc_put('cal', $key, $doc, 'reservation');
+    $doc = cal_update($key, function (array $d) use ($b, &$conflict) {
+        foreach ($d['blocks'] as $k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site') return $d; // ya anotada
+        foreach ($d['blocks'] as $k) if ($k['a'] < $b['ends_on'] && $b['starts_on'] < $k['b']) $conflict = true;
+        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']];
+        return $d;
+    }, 'reservation');
+    if ($conflict) ical_alerts($key, $doc);
     return $conflict;
 }
 function unblock_calendar(array $b): void {
     if ($b['kind'] !== 'acc') return;
     $key = $b['item_id'] . '--' . $b['unit_id'];
-    $doc = doc_get('cal', $key);
-    if (!$doc) return;
-    $doc['blocks'] = array_values(array_filter($doc['blocks'] ?? [], fn($k) => ($k['t'] ?? '') !== $b['ref'] || ($k['src'] ?? '') !== 'site'));
-    doc_put('cal', $key, $doc, 'reservation');
+    if (!doc_get('cal', $key)) return;
+    cal_update($key, function (array $d) use ($b) {
+        $d['blocks'] = array_values(array_filter($d['blocks'], fn($k) => ($k['t'] ?? '') !== $b['ref'] || ($k['src'] ?? '') !== 'site'));
+        return $d;
+    }, 'reservation');
 }
 
 /** Llamado por la notificacion del servidor o por la vuelta del navegador: SIEMPRE pregunta a la pasarela, por TODOS los intentos de pago. */

@@ -32,10 +32,11 @@ async function api(method,url,body,raw){
 S.save=async function(kind,id,data){
   const before=kind==='cal'?SV.cal[id]:kind==='site'?SV.site:SV[kind].find(x=>x.id===id);
   local(kind,id,data);emit();
-  try{const d=clone(data);delete d.id;delete d.from;await api('PUT','/api/doc/'+kind+'/'+encodeURIComponent(id),d);return true}
+  try{const d=clone(data);delete d.id;delete d.from;const r=await api('PUT','/api/doc/'+kind+'/'+encodeURIComponent(id),d);if(kind==='cal'&&r.doc){local(kind,id,r.doc);emit()}return true}
   catch(e){return false}
 };
 S.patch=S.save;
+S.api=api;S.setCal=(id,doc)=>{local('cal',id,doc);emit()};
 S.remove=async function(kind,id){
   local(kind,id,null);emit();
   try{await api('DELETE','/api/doc/'+kind+'/'+encodeURIComponent(id));return true}catch(e){return false}
