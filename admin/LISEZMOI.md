@@ -32,7 +32,7 @@ Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail
     'amount_unit'  => 'minor',           // 'minor' (centimes) ou 'major' (unités) selon Payzone
   ],
 ],
-'notify_email' => 'contact@…', 'mail_from' => 'noreply@saborvoyage.com',
+'notify_email' => 'saborvoyage@gmail.com', 'mail_from' => 'noreply@saborvoyage.com',
 ```
 
 Pour tester sans Payzone : `'gateway' => 'sandbox'`. Une fausse page de paiement « TEST » s'ouvre, les e-mails sont marqués [TEST], et ces réservations sont cachées des totaux. **Ne jamais laisser `sandbox` en production publique.**
