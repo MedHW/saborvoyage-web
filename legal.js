@@ -81,8 +81,10 @@ L'équipe de Sabor Voyages, le chauffeur ou le guide chargé de votre prestation
 Les données de réservation sont conservées pendant la durée exigée par la loi pour les pièces comptables, puis supprimées.
 ## Vos droits
 Conformément à la loi n° 09-08 relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel, vous pouvez consulter, corriger ou faire supprimer vos données en écrivant à {mail}.
+## Mesure d'audience
+Pour améliorer le site, nous comptons de façon anonyme les pages vues, le temps passé, les étapes de réservation atteintes et les erreurs rencontrées. Aucun nom, e-mail, téléphone ni adresse saisie n'est enregistré, l'adresse IP n'est pas conservée et aucun cookie n'est déposé : l'identifiant de visite est aléatoire et disparaît à la fermeture de l'onglet. Ces données sont gardées 13 mois au maximum et ne sont jamais partagées. Vous pouvez refuser en un clic avec le lien « Mesure d'audience » en bas de page ; l'option « Ne pas suivre » de votre navigateur est respectée.
 ## Cookies
-Le site utilise seulement les cookies nécessaires à son fonctionnement et à la réservation.`;
+Le site n'utilise aucun cookie publicitaire ni de suivi. Seuls les éléments nécessaires au fonctionnement du site et à la réservation sont utilisés.`;
 const pages={
   'conditions':['Conditions générales de vente',()=>html()],
   'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],

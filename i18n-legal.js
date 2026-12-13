@@ -62,8 +62,10 @@ The Sabor Voyages team, the driver or guide in charge of your service, and our p
 Booking data are kept for the period required by law for accounting records, then deleted.
 ## Your rights
 In accordance with Law No. 09-08 on the protection of individuals with regard to the processing of personal data, you may access, correct or delete your data by writing to {mail}.
+## Audience measurement
+To improve the website, we anonymously count page views, time spent, booking steps reached and errors encountered. No name, email, phone number or typed address is recorded, your IP address is not kept and no cookie is set: the visit identifier is random and disappears when you close the tab. This data is kept for 13 months at most and is never shared. You can refuse with one click using the "Audience measurement" link at the bottom of the page; your browser's "Do Not Track" setting is respected.
 ## Cookies
-The website only uses the cookies needed for it to work and for bookings.`},
+The website uses no advertising or tracking cookies. Only what is needed for the site to work and for bookings is used.`},
 es:{note:'Esta traducción es informativa. En caso de diferencia, prevalece la versión francesa.',
 def:`## 1. Quiénes somos
 El sitio saborvoyage.com lo edita la agencia Sabor Voyages, {addr}. Teléfono: {tel1}. E-mail: {mail}.
@@ -124,8 +126,10 @@ El equipo de Sabor Voyages, el conductor o el guía encargado de tu servicio y n
 Los datos de reserva se guardan durante el plazo que exige la ley para los documentos contables y después se eliminan.
 ## Tus derechos
 Conforme a la ley n.º 09-08 relativa a la protección de las personas físicas respecto al tratamiento de datos personales, puedes consultar, corregir o eliminar tus datos escribiendo a {mail}.
+## Medición de audiencia
+Para mejorar el sitio contamos de forma anónima las páginas vistas, el tiempo de visita, los pasos de reserva alcanzados y los errores encontrados. No se registra ningún nombre, correo, teléfono ni dirección escrita, no se conserva la dirección IP y no se instala ninguna cookie: el identificador de visita es aleatorio y desaparece al cerrar la pestaña. Estos datos se guardan 13 meses como máximo y nunca se comparten. Puedes rechazarlo con un clic en el enlace «Medición de audiencia» al pie de la página; se respeta la opción «No rastrear» de tu navegador.
 ## Cookies
-El sitio solo usa las cookies necesarias para su funcionamiento y para la reserva.`}};
+El sitio no usa cookies publicitarias ni de seguimiento. Solo se usa lo necesario para que el sitio funcione y para la reserva.`}};
 T.ar={note:'هذه الترجمة للاطلاع فقط. وعند وجود أي اختلاف، تسود النسخة الفرنسية.',
 def:`## 1. من نحن
 ينشر موقع saborvoyage.com وكالة Sabor Voyages، {addr}. الهاتف: {tel1}. البريد الإلكتروني: {mail}.
