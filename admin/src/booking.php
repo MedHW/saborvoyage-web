@@ -268,6 +268,7 @@ function booking_create(array $in): array {
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [$ref, $p['kind'], 'pending', $mode, 'EUR', $p['total_c'], $due, $cur, $charge, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
        json_encode($p['details'], JSON_UNESCAPED_UNICODE), $pc['gateway'], '', $ip, now_utc(), now_utc()]);
+    stats_link_booking($ref, $in);
     $b = booking_get($ref);
     audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name);
     try {
@@ -332,7 +333,7 @@ function booking_apply_result(array $b, array $r): string {
       [$b['id'], $b['gateway'], !empty($r['ok']) ? 'success' : (!empty($r['final']) ? 'failed' : 'pending'), (int)($r['amount_c'] ?? 0), (string)($r['currency'] ?? ''), mb_substr((string)($r['tx'] ?? ''), 0, 80), mb_substr(json_encode($r['raw'] ?? null, JSON_UNESCAPED_UNICODE), 0, 8000), now_utc()]);
     if (empty($r['ok'])) {
         $n = q("UPDATE bookings SET status='failed', updated_at=? WHERE id=? AND status='pending'", [now_utc(), $b['id']])->rowCount();
-        if ($n) audit('paiement_refuse', null, 'booking', $ref, 'Code ' . ($r['code'] ?? '?'));
+        if ($n) { audit('paiement_refuse', null, 'booking', $ref, 'Code ' . ($r['code'] ?? '?')); stats_server_event($b, 'pf'); }
         return 'failed';
     }
     // importe y moneda tienen que coincidir exactamente con lo que se pidio
@@ -356,6 +357,7 @@ function booking_apply_result(array $b, array $r): string {
         return $cur; // ya pagada: notificacion duplicada, no se repite nada
     }
     $b = booking_get($ref);
+    stats_server_event($b, 'pd');
     audit('paiement_ok', null, 'booking', $ref, money((int)$b['paid_c']) . ' encaissés (' . $b['gateway'] . ', transaction ' . ($b['gw_tx'] ?: '—') . ')');
     $conflict = false;
     if ($b['kind'] === 'acc') $conflict = block_calendar($b);

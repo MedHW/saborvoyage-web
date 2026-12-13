@@ -55,3 +55,6 @@ La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas 
 - Une lecture réussie remplace uniquement les dates de CETTE plateforme ; une lecture en échec garde les anciennes dates et affiche l'erreur (e-mail au gestionnaire après 6 h d'échec, et en cas de dates occupées par deux origines).
 - Export : `/ical/<résidence>-<appart>.ics?t=<clé>&for=airbnb|booking|autre` (dates entières, UID stable, sans les dates de la plateforme destinataire).
 - Calendrier public (`/api/catalogue`) : uniquement les dates, jamais l'origine ni les notes.
+
+## Statistiques (/stats)
+Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (track.js) ; les paiements « payé » et « refusé » sont notés par le serveur après vérification Payzone. Tables créées toute seules : `st_ev`, `st_bk`, `st_rl`. Conservation 13 mois. Options dans `config.local.php` : `'stats' => ['enabled' => true, 'retention_days' => 395]`. Pour exclure un appareil : ouvrir `https://saborvoyage.com/?stats=off` une fois.

@@ -331,6 +331,10 @@ add({
 "Départ, route vers le Rif":["Departure, drive to the Rif","Salida, ruta hacia el Rif"],
 "Médina bleue et place Outa el Hammam":["Blue medina and Outa el Hammam square","Medina azul y plaza Outa el Hammam"],
 "Ras El Maa, temps libre":["Ras El Maa, free time","Ras El Maa, tiempo libre"],
+/* mesure d'audience anonyme (pied de page) */
+"Mesure d'audience désactivée par votre navigateur":["Audience measurement turned off by your browser","Medición de audiencia desactivada por tu navegador"],
+"Mesure d'audience anonyme : désactivée. Activer":["Anonymous audience measurement: off. Turn on","Medición de audiencia anónima: desactivada. Activar"],
+"Mesure d'audience anonyme : activée. Désactiver":["Anonymous audience measurement: on. Turn off","Medición de audiencia anónima: activada. Desactivar"],
 /* páginas legales */
 "Si vous annulez":["If you cancel","Si cancelas"],
 "Si l'agence annule":["If the agency cancels","Si la agencia cancela"],

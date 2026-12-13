@@ -7,6 +7,7 @@ require __DIR__ . '/src/booking.php';
 require __DIR__ . '/src/ical.php';
 require __DIR__ . '/src/pay.php';
 require __DIR__ . '/src/resa_views.php';
+require __DIR__ . '/src/stats.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -76,6 +77,9 @@ if ($path === '/api/distance') {
     q('INSERT INTO dist_cache (k, km, mins, src, ts) VALUES (?,?,?,?,?)', [$key, $res[0], $res[1], $res[2], gmdate('Y-m-d H:i:s')]);
     json_out(['km' => $res[0], 'min' => $res[1], 'src' => $res[2]]);
 }
+
+/* ---------- Estadisticas anonimas: la web publica envia eventos aqui (sin cookies ni datos personales) ---------- */
+if ($path === '/api/stat') stats_ingest();
 
 /* ---------- Reservas y pago (publico; el navegador solo inicia y consulta, la pasarela confirma) ---------- */
 function public_cors(string $methods = 'GET, POST, OPTIONS'): void {
@@ -358,6 +362,10 @@ if ($path === '/account') {
       . '<form method="post" class="sv-card flat"><h2>Double vérification (2FA)</h2><p class="hint">Si vous avez changé de téléphone, ou si la clé a été vue par quelqu\'un d\'autre, générez une nouvelle clé. L\'ancienne cesse de fonctionner et vous serez déconnecté : à la prochaine connexion, le site affichera la nouvelle clé à ajouter dans Google Authenticator.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="newkey">'
       . field('Votre mot de passe', 'pw', 'password', 'autocomplete="current-password" required') . '<button class="sv-btn ghost">Générer une nouvelle clé</button></form>');
 }
+
+/* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */
+if ($path === '/stats') stats_page($u);
+if ($path === '/stats/data') json_out(stats_data());
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
 if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {

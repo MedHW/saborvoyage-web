@@ -57,6 +57,7 @@ function openBooking(kind,item,unit){
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
   render();bk.hidden=false;document.body.classList.add('k-lock');
+  window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
 }
 function field(label,id,html){return '<label class="k-f" for="'+id+'"><span>'+label+'</span>'+html+'</label>'}
 function summary(){
@@ -89,6 +90,7 @@ function render(){
       h+=field('Numéro de vol (facultatif)','k-v','<input id="k-v" placeholder="ex. AT 801">');
     }
     const c=B.kind==='acc'&&B.unit?clash(it,B.unit,B.a,B.b):null;
+    if(c&&window.Stats)Stats.err('Ce logement est déjà réservé',{x:B.a});
     if(c)h+='<p class="k-err">Ce logement est déjà réservé du '+frd(c.a)+' au '+frd(c.b)+'. Choisissez d\'autres dates ou un autre appartement.</p>';
     h+=summary()+'<button class="k-go" data-go="2"'+(c?' disabled':'')+'>Continuer</button>';
   }else if(B.step===2){
@@ -110,15 +112,17 @@ body.addEventListener('click',e=>{
   const to=+g.dataset.go;
   if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.num=body.querySelector('#k-tl').value.trim();{const h=body.querySelector('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}B.mail=body.querySelector('#k-ml').value.trim();
     const er=body.querySelector('.k-err');B.ok=body.querySelector('#k-ok').checked;
-    if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;return}
-    {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;return}}
-    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}
-    B.perr='';B.step=3;render();
+    const S=window.Stats;
+    if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;S&&Stats.err(B.name?'Indiquez un numéro de téléphone.':'Indiquez votre prénom et votre nom.',{x:'contact'});return}
+    {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;S&&Stats.err(pb,{x:'contact'});return}}
+    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});return}
+    B.perr='';B.step=3;render();S&&Stats.step('go');
     const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
-    Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);B.step=2;render()}});
+    if(S)Stats.pay(P);
+    Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
     return}
-  if(to===2)B.t0=Date.now();
+  if(to===2){B.t0=Date.now();window.Stats&&Stats.step('contact')}
   B.step=to;render();bk.querySelector('.k-bk-sheet').scrollTop=0;
 });
 body.addEventListener('change',e=>{
