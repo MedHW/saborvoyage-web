@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/src/lib.php';
 require __DIR__ . '/src/views.php';
+require __DIR__ . '/src/trash.php';
 require __DIR__ . '/src/booking.php';
 require __DIR__ . '/src/pay.php';
 require __DIR__ . '/src/resa_views.php';
@@ -232,11 +233,13 @@ if (str_starts_with($path, '/api/')) {
             if (!is_array($d)) json_out(['error' => 'json'], 400);
             unset($d['id']);
             if (!in_array($kind, ['site', 'cal'], true) && !is_string($d['n'] ?? $d['name'] ?? null)) { /* tarif/loc admiten otras formas */ }
+            if ($old !== null && $old != $d) rev_save($kind, $id, 'modification', $old, $u['username']);   // historial
             doc_put($kind, $id, $d, $u['username']);
             audit($old === null ? 'creation' : 'modification', $u, $kind, $id, diff_summary($old, $d));
             json_out(['ok' => true]);
         }
         if ($method === 'DELETE') {
+            if ($old !== null) rev_save($kind, $id, 'suppression', $old, $u['username']);   // a la corbeille
             doc_del($kind, $id);
             audit('suppression', $u, $kind, $id, 'Suppression');
             json_out(['ok' => true]);
@@ -269,7 +272,7 @@ if (str_starts_with($path, '/api/')) {
     if ($path === '/api/media/delete' && $method === 'POST') {
         $b = json_decode(file_get_contents('php://input'), true);
         if (is_array($b) && preg_match('/^([ap]):([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
-            @unlink(__DIR__ . "/uploads/{$m[2]}." . ($m[1] === 'p' ? 'png' : 'jpg'));
+            /* el archivo se conserva: la foto puede volver con una restauracion desde la corbeille */
             $m[1] = $m[2];
             audit('photo_suppr', $u, 'media', $m[1]);
         }
@@ -302,6 +305,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     if (isset($rm[1])) resa_detail($u, $rm[1]);
     resa_list($u);
 }
+
+if ($path === '/trash') handle_trash($u, $method);
 
 /* ---------- Solo propietario ---------- */
 if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }

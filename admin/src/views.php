@@ -37,7 +37,7 @@ function totp_page(array $u, string $err = ''): never {
 function topbar(array $u, string $cur = ''): string {
     $l = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $t . '</a>';
     return '<header class="sv-top"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b>'
-      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
+      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . $l('/trash', 'Corbeille', 'trash') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
       . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Sortir</a></header>';
 }
 function shell(array $u, string $cur, string $title, string $inner): never {

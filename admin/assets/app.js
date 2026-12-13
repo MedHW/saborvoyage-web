@@ -7,9 +7,9 @@ const root=document.getElementById('adm');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
 const META={
-  acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Supprimer cette résidence et tous ses appartements ?'},
-  exc:{tab:'Excursions',add:'Ajouter une excursion',neu:'Nouvelle excursion',del:'Supprimer cette excursion ?'},
-  fleet:{tab:'Transferts : véhicules et tarifs',add:'Ajouter un véhicule',neu:'Nouveau véhicule',del:'Supprimer ce véhicule ?'}
+  acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Mettre cette résidence et tous ses appartements à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
+  exc:{tab:'Excursions',add:'Ajouter une excursion',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
+  fleet:{tab:'Transferts : véhicules et tarifs',add:'Ajouter un véhicule',neu:'Nouveau véhicule',del:'Mettre ce véhicule à la corbeille ? Il disparaît du site tout de suite, mais vous pourrez le restaurer depuis « Corbeille ».'}
 };
 const SRC={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel:'Bloqué à la main',site:'Réservé sur le site'};
 const canStore=()=>S.live&&S.canEdit;
@@ -314,7 +314,7 @@ root.addEventListener('click',async e=>{
     const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:{n:'',u:'',seats:'',bags:''};
     A.ed={kind,id:null,d,before:null};draw();scrollTo(0,0)}
   else if(act==='edit'){const x=SV()[kind].find(x=>x.id===id);if(x){const d=clone(x);delete d.id;delete d.from;A.ed={kind,id,d,before:clone(d)};draw();scrollTo(0,0)}}
-  else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del)){const before=clone(x);const ok=await S.remove(kind,id);if(ok)await cleanup(kind,before);draw();saved(ok)}}
+  else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del,'Mettre à la corbeille')){const before=clone(x);const ok=await S.remove(kind,id);if(ok)await cleanup(kind,before);draw();saved(ok)}}
   else if(act==='up')move(kind,id,-1);
   else if(act==='down')move(kind,id,1);
   else if(act==='cancel'){A.ed=null;draw();scrollTo(0,0)}
@@ -324,7 +324,7 @@ root.addEventListener('click',async e=>{
   else if(act==='logo-reset'){A.ed.d.logo='';draw()}
   else if(act==='greet-reset'){A.ed.d.greet='';A.ed.d.greetPos=null;draw()}
   else if(act==='unit-add'){A.ed.d.units.push({id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]});draw()}
-  else if(act==='unit-del'){if(await ask('Supprimer cet appartement et ses photos ?')){A.ed.d.units.splice(i,1);draw()}}
+  else if(act==='unit-del'){if(await ask('Retirer cet appartement ? Il disparaît à l\'enregistrement ; l\'ancienne version de la fiche reste dans « Corbeille » (historique).','Retirer')){A.ed.d.units.splice(i,1);draw()}}
   else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
   else if(act==='prog-del'){A.ed.d.prog.splice(i,1);draw()}
   else if(act==='pl-add'){const n=root.querySelector('#pl-n').value.trim();if(!n){toast('Donnez un nom au lieu.');return}
