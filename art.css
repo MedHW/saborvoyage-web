@@ -1,0 +1,66 @@
+/* Art: geometric heroes A-D (see art.js). Only transform and opacity animate. */
+.hero .art{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+.hero[class*=" art-"] .sky{display:none}
+.artsvg{position:absolute;left:0;top:0;display:block}
+.pop{transform-box:fill-box;transform-origin:center}
+html.anim .pop{animation:pop .9s cubic-bezier(.2,.85,.25,1) var(--d,0s) backwards}
+@keyframes pop{from{opacity:0;transform:scale(.25)}}
+html.anim .dw{animation:dwd 2.6s cubic-bezier(.65,0,.35,1) var(--d,0s) backwards}
+@keyframes dwd{from{stroke-dashoffset:1}}
+.dw{stroke-dasharray:1;stroke-dashoffset:0}
+.art.off *{animation-play-state:paused!important}
+.veil{position:absolute;inset:0}
+
+/* A · zellige */
+.art-a .art{-webkit-mask-image:radial-gradient(70% 62% at 50% 34%,rgba(0,0,0,.14) 0,rgba(0,0,0,.34) 45%,#000 100%);mask-image:radial-gradient(70% 62% at 50% 34%,rgba(0,0,0,.14) 0,rgba(0,0,0,.34) 45%,#000 100%)}
+.art-a .zs{stroke:#F6D79A;stroke-width:1.2;stroke-linejoin:round}
+.art-a .z0{fill:#B4532A}.art-a .z1{fill:#D9963A}
+.art-a .zi{fill:#5A1F0E;stroke:#F6D79A;stroke-width:1;stroke-opacity:.7}
+.art-a .zd{fill:#EDB74A;stroke:#F6D79A;stroke-width:1}
+.art-a .veil{background:linear-gradient(180deg,rgba(34,17,10,.15),rgba(34,17,10,0) 40%,rgba(34,17,10,.55))}
+
+/* B · rosace */
+.art-b .art{background:radial-gradient(70% 70% at 50% 28%,rgba(120,40,12,.55),rgba(34,17,10,0) 70%)}
+.rl{position:absolute;max-width:none;will-change:transform}
+html.anim .rl{animation:rin 1.6s cubic-bezier(.2,.85,.25,1) var(--d,0s) backwards}
+@keyframes rin{from{opacity:0;transform:scale(.55) rotate(-25deg)}}
+html.anim .rl.sa{animation:rin 1.6s cubic-bezier(.2,.85,.25,1) var(--d,0s) backwards,spin 220s linear 2.4s infinite}
+html.anim .rl.sb{animation:rin 1.6s cubic-bezier(.2,.85,.25,1) var(--d,0s) backwards,spinr 170s linear 2.4s infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+.r1{fill:url(#rg1);stroke:#F6D79A;stroke-width:1.2;stroke-linejoin:round}
+.r1l{fill:none;stroke:#EDB74A;stroke-width:2;stroke-opacity:.8}
+.pt{fill:url(#rg2);stroke:#5A1F0E;stroke-width:1.4;opacity:.96}
+.r3{fill:#7A2A12;stroke:#EDB74A;stroke-width:2.2;stroke-linejoin:round;fill-opacity:.94}
+.r3b{fill:#B4532A}
+.r4{fill:#22110A;stroke:none}
+.r4l{fill:none;stroke:#EDB74A;stroke-width:2.4;stroke-opacity:.9}
+.art-b .art{filter:none}
+
+/* C · arch */
+.abg{fill:#1E0E07}
+.art-c .slides.inarch{z-index:0}
+.art-c .slides::after{background:linear-gradient(180deg,rgba(42,22,16,.55),rgba(42,22,16,.85))!important}
+.art-c .art{z-index:1}
+.spand{opacity:.5}.zs2{fill:none;stroke:#B4532A;stroke-width:1.3;stroke-linejoin:round}
+.ab3{fill:#3A1A0E;stroke:none}.ab2{fill:#B4532A;stroke:none}
+.ab4{fill:none;stroke:#EDB74A;stroke-width:3}
+.ab1{fill:none;stroke:#F6D79A;stroke-width:2}.ab0{fill:none;stroke:#EDB74A;stroke-width:1.5;stroke-opacity:.8}
+.as{fill:#F6D79A;stroke:#5A1F0E;stroke-width:1}
+html.anim .art-c .slides.inarch{animation:rise 1.8s cubic-bezier(.2,.8,.2,1) .6s backwards}
+@keyframes rise{from{opacity:0;transform:scale(1.06)}}
+
+/* D · mashrabiya */
+.art-d .art{background:transparent}
+.screen{fill:#1B0C06;fill-opacity:.94}
+.edge{fill:none;stroke:#EDB74A;stroke-width:1.6;stroke-linejoin:round}
+.beam{position:absolute;border-radius:50%;filter:none;will-change:transform,translate}
+.beam.b1{left:-10%;top:-30%;width:70vmax;height:70vmax;background:radial-gradient(circle,rgba(255,140,50,.55),rgba(255,140,50,0) 62%)}
+.beam.b2{right:-20%;top:10%;width:60vmax;height:60vmax;background:radial-gradient(circle,rgba(255,205,110,.42),rgba(255,205,110,0) 62%)}
+html.anim .beam.b1{animation:drift 16s ease-in-out infinite alternate}
+html.anim .beam.b2{animation:drift 21s ease-in-out -6s infinite alternate-reverse}
+@keyframes drift{from{transform:translate3d(-4%,-3%,0)}to{transform:translate3d(8%,6%,0)}}
+html.anim .art-d .beam{animation-name:drift,lit}
+@keyframes lit{from{opacity:0}}
+.art-d .veil{background:radial-gradient(52% 44% at 50% 34%,rgba(27,12,6,.86),rgba(27,12,6,0) 100%)}
+.art-d .slides::after{background:rgba(27,12,6,.15)!important}

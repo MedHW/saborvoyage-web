@@ -1,0 +1,165 @@
+/* Look «Sobre»: a quiet, professional skin over the whole site, and four hero layouts.
+   html.look switches it on; .hero.lk-a|b|c|d picks the hero. Geometry appears once per hero,
+   as architecture (an arch, a plaster relief, a band), never as decoration everywhere.
+   Paper #F5F1EA · ink #1A1512 · stone #6F655C · line #E2D9CC · clay #8F3B1F · brass #B08A55
+   Display: Instrument Serif. Text: Plus Jakarta Sans at 400-600. */
+html.look{--bg:#F5F1EA;--ink:#1A1512;--mut:#6F655C;--acc:#8F3B1F;--acc2:#73301A;--sand:#EDE6DB;--soft:#EFE8DE;--line:#E2D9CC;--earth:#1A1512;--saf:#C9A46A;--och:#B08A55;
+ --k-acc:#8F3B1F;--k-ink:#1A1512;--k-line:#DCD2C4;--k-soft:#EFE8DE;--k-r:10px;--serif:'Instrument Serif',Georgia,'Times New Roman',serif}
+html.look body{background:var(--bg);-webkit-font-smoothing:antialiased}
+
+/* header: thinner, quieter */
+html.look .top{background:#1A1512;border-bottom:1px solid rgba(255,255,255,.06)}
+html.look .nav{gap:2px;font-weight:500;font-size:14.5px}
+html.look .nav a{border-radius:6px;padding:8px 12px;color:rgba(255,255,255,.82)}
+html.look .nav a:hover,html.look .nav a.on{background:none;color:#fff}
+html.look .nav a i{display:none}
+html.look .lang{background:none;border-color:rgba(255,255,255,.18)}
+html.look .lang a{font-weight:600;letter-spacing:.06em}
+html.look .call{border-color:rgba(255,255,255,.2);font-weight:600;border-radius:999px}
+html.look .tabs a.book span{border-radius:8px}
+
+/* type */
+html.look .head h2,html.look .cta h2,html.look .dh h1,html.look .step h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+html.look .head h2{font-size:clamp(34px,4.4vw,56px);line-height:1}
+html.look .head p{font-size:16px}
+html.look .kick{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+html.look .kick i{width:auto;height:auto;background:none;color:var(--acc);font-size:12px;border-radius:0}
+html.look .kick i::after{content:" ·"}
+html.look .step h3{font-size:clamp(30px,3vw,40px);line-height:1}
+html.look .step b{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#E9D9BF;font-weight:600}
+html.look .cta h2{font-size:clamp(28px,3.4vw,44px)}
+
+/* surfaces: hairlines, small radii, no heavy shadows */
+html.look .btn{border-radius:8px;font-weight:600;font-size:15.5px;letter-spacing:.01em}
+html.look .step{border-radius:6px}
+html.look .ph{border-radius:4px}
+html.look .card h3{font-weight:600}
+html.look .pill{border-radius:3px;font-size:12px;font-weight:600;letter-spacing:.04em}
+html.look .tsteps li{border-radius:6px;border:1px solid var(--line);background:#FBF9F5}
+html.look .tsteps .ti{border-radius:50%;background:none;border:1px solid var(--line)}
+html.look .ptab,html.look .far{border-radius:6px}
+html.look .trust{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;gap:10px 34px;justify-content:center}
+html.look .trust svg{width:14px;height:14px}
+html.look .cta{background:#1A1512;border-radius:6px}
+html.look .cta .btn{background:#F5F1EA;color:#1A1512}
+html.look .hero ~ section.band::before,html.look .cta::after{display:none}
+html.look section.band{padding:clamp(48px,7vw,104px) 0}
+
+/* the search card */
+html.look .find{border-radius:12px;padding:14px;box-shadow:0 1px 0 rgba(26,21,18,.04),0 30px 60px -30px rgba(26,21,18,.35);border:1px solid rgba(26,21,18,.06)}
+html.look .find-h{font-weight:600;font-size:15px;padding:4px 6px 12px}
+html.look .find-h i.n1{display:none}
+html.look .find-h small{background:none;border:1px solid var(--line);border-radius:999px;color:var(--mut);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+html.look .tb-kind label{border-radius:8px;font-weight:600}
+html.look .tb-kind label.on{background:#1A1512;border-color:#1A1512}
+html.look .tb-f>label{border-radius:8px}
+html.look .tb-f>label>span:first-child{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+html.look .tb-go{border-radius:8px}
+html.look .next{font-weight:500}
+html.look .next i{border-width:1px}
+
+/* footer */
+html.look footer{background:#1A1512}
+
+/* ---------------- hero shared ---------------- */
+html.look .hero{color:var(--ink);background:var(--bg)}
+html.look .hero::before,html.look .hero::after{display:none}
+html.look .hero .sky,html.look .hero .art{display:none}
+html.look .hero.hero .slogan{font-family:var(--serif);font-weight:400;letter-spacing:-.015em;line-height:.98}
+html.look .hero .slogan em{font-style:italic;font-weight:400}
+html.look .hero .svc{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;opacity:1}
+html.look .hero .dots{display:none}
+.lk-mark{display:block;width:26px;height:26px;margin:0 auto 14px;color:var(--och)}
+html.anim .lk-photo{animation:lkz 2.4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes lkz{from{opacity:0;transform:scale(1.05)}}
+html.anim .lk-line{stroke-dasharray:1;animation:lkd 2.2s cubic-bezier(.65,0,.35,1) .4s backwards}
+@keyframes lkd{from{stroke-dashoffset:1}}
+
+/* ---------------- A · Arche: the photo seen through a riad arch, on paper ---------------- */
+.hero.lk-a .brand img{filter:brightness(0) saturate(100%);opacity:.9}
+.hero.lk-a .slides{position:absolute;inset:auto;z-index:0}
+.hero.lk-a .slides::after{background:linear-gradient(180deg,rgba(26,21,18,0) 55%,rgba(26,21,18,.25))!important}
+.hero.lk-a .archline{position:absolute;z-index:1;pointer-events:none;overflow:visible}
+.hero.lk-a .archline path{fill:none;stroke:var(--och);stroke-width:1}
+.hero.lk-a .slogan{color:var(--ink);font-size:clamp(44px,6.4vw,92px)}
+.hero.lk-a .slogan em{color:var(--acc)}
+.hero.lk-a .svc{color:var(--mut)}
+@media(min-width:900px){
+ .hero.lk-a .wrap{align-items:flex-start;text-align:left;padding-top:clamp(56px,8vw,112px);padding-bottom:64px}
+ .hero.lk-a .brand img{width:200px;margin:0}
+ .hero.lk-a .slogan{margin-top:34px;max-width:7.5em}
+ .hero.lk-a .svc{margin-top:22px}
+ .hero.lk-a .find{margin-top:clamp(56px,7vw,96px)}
+ .hero.lk-a .next{justify-content:flex-start}
+}
+@media(max-width:899px){
+ .hero.lk-a .wrap{padding-top:28px!important}
+ .hero.lk-a .brand img{width:150px}
+ .hero.lk-a .slogan{font-size:46px;margin-top:16px}
+ .hero.lk-a .svc{display:block!important;margin-top:12px;font-size:11px}
+ .hero.lk-a .find{margin-top:230px!important}
+}
+
+/* ---------------- B · Plein cadre: one photograph, the words, nothing else ---------------- */
+.hero.lk-b{background:#1A1512!important;color:#fff!important}
+.hero.lk-b .slides::after{background:linear-gradient(180deg,rgba(20,15,12,.35) 0%,rgba(20,15,12,.1) 30%,rgba(20,15,12,.55) 62%,rgba(20,15,12,.92) 100%)!important}
+.hero.lk-b .slogan{color:#fff;font-size:clamp(52px,8vw,124px)}
+.hero.lk-b .slogan em{color:#E6CFA4}
+.hero.lk-b .svc{color:rgba(255,255,255,.8)}
+.hero.lk-b .lk-mark{color:#E6CFA4}
+@media(min-width:900px){
+ .hero.lk-b .wrap{min-height:min(86vh,860px);justify-content:flex-end;align-items:flex-start;text-align:left;padding-bottom:48px}
+ .hero.lk-b .brand{position:absolute;top:32px;left:max(20px,env(safe-area-inset-left,0px))}
+ .hero.lk-b .brand img{width:150px}
+ .hero.lk-b .lk-mark{margin:0 0 18px}
+ .hero.lk-b .find{margin-top:40px}
+ .hero.lk-b .next{justify-content:flex-start}
+}
+@media(max-width:899px){
+ .hero.lk-b .wrap{padding-top:150px!important}
+ .hero.lk-b .brand{position:absolute;top:22px;left:50%;transform:translateX(-50%)}
+ .hero.lk-b .brand img{width:130px}
+ .hero.lk-b .slogan{font-size:54px}
+ .hero.lk-b .svc{display:block!important;font-size:11px;margin-top:12px}
+}
+
+/* ---------------- C · Plâtre: white plaster carved with the star, tone on tone ---------------- */
+.hero.lk-c{background:#F3EEE6!important}
+.hero.lk-c .slides{display:none}
+.hero.lk-c .relief{position:absolute;inset:0;z-index:0;pointer-events:none;-webkit-mask-image:radial-gradient(120% 90% at 50% 0%,#000 30%,transparent 85%);mask-image:radial-gradient(120% 90% at 50% 0%,#000 30%,transparent 85%)}
+.hero.lk-c .relief .hi{fill:none;stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
+.hero.lk-c .relief .lo{fill:none;stroke:rgba(110,80,50,.16);stroke-width:1.2;stroke-linejoin:round}
+.hero.lk-c .brand img{filter:brightness(0);opacity:.88}
+.hero.lk-c .slogan{color:var(--ink);font-size:clamp(48px,7vw,104px)}
+.hero.lk-c .slogan em{color:var(--acc)}
+.hero.lk-c .svc{color:var(--mut)}
+@media(min-width:900px){.hero.lk-c .wrap{padding-top:clamp(64px,8vw,120px)}.hero.lk-c .brand img{width:190px}.hero.lk-c .slogan{margin-top:26px}.hero.lk-c .find{margin-top:64px}}
+@media(max-width:899px){.hero.lk-c .brand img{width:150px}.hero.lk-c .slogan{font-size:50px;margin-top:14px}.hero.lk-c .svc{display:block!important;font-size:11px;margin-top:12px}.hero.lk-c .wrap{padding-top:40px!important}.hero.lk-c .find{margin-top:34px!important}}
+html.anim .hero.lk-c .relief{animation:lkf 2s ease both}
+@keyframes lkf{from{opacity:0}}
+
+/* ---------------- D · Nuit et photo: ink panel, photograph, a band of zellige at the seam ---------------- */
+.hero.lk-d{background:#1A1512!important;color:#F5F1EA!important}
+.hero.lk-d .slides::after{background:rgba(20,15,12,.08)!important}
+.hero.lk-d .band8{position:absolute;z-index:1;pointer-events:none}
+.hero.lk-d .band8 .s{fill:none;stroke:#C9A46A;stroke-width:1.1;stroke-linejoin:round}
+.hero.lk-d .slogan{color:#F5F1EA;font-size:clamp(48px,5.6vw,88px)}
+.hero.lk-d .slogan em{color:#D9B98A}
+.hero.lk-d .svc{color:rgba(245,241,234,.7)}
+@media(min-width:900px){
+ .hero.lk-d .slides{left:auto;right:0;width:44%}
+ .hero.lk-d .wrap{align-items:flex-start;text-align:left;padding-top:clamp(56px,7vw,104px);padding-bottom:64px;margin-left:max(0px,calc((100% - 1240px)/2))}
+ .hero.lk-d .wrap>*{max-width:min(620px,calc(56vw - 70px))}
+ .hero.lk-d .brand img{width:170px;margin:0}
+ .hero.lk-d .slogan{margin-top:34px}
+ .hero.lk-d .find{margin-top:56px}
+ .hero.lk-d .next{justify-content:flex-start;color:#F5F1EA}
+}
+@media(max-width:899px){
+ .hero.lk-d .slides{bottom:auto;height:250px}
+ .hero.lk-d .wrap{padding-top:286px!important}
+ .hero.lk-d .brand{position:absolute;top:22px;left:50%;transform:translateX(-50%)}
+ .hero.lk-d .brand img{width:130px}
+ .hero.lk-d .slogan{font-size:48px}
+ .hero.lk-d .svc{display:block!important;font-size:11px;margin-top:12px}
+}
