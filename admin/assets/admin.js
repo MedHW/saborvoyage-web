@@ -69,21 +69,21 @@ function list(kind){
    (L.length?'<ul class="ad-list">'+L.map(row).join('')+'</ul>':'<p class="ad-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
    '<p class="ad-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
 }
-function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,...c,contact:{n:'Badr',tel:'',...(c.contact||{})}}}
+function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,...c,contact:{tel:'',...(c.contact||{})}}}
 function tarifs(){
   const c=tconf(),f=SV().fleet[0];
   const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
     return '<li class="ad-item noimg"><div class="ad-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+eur(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
-  return '<div class="ad-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="ad-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à '+esc(c.contact.n)+' sur WhatsApp.</p><ul class="ad-list">'+
+  return '<div class="ad-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="ad-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à Sabor Voyages sur WhatsApp.</p><ul class="ad-list">'+
    row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+
-   '<li class="ad-item noimg"><div class="ad-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : '+esc(c.contact.n)+' · '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
+   '<li class="ad-item noimg"><div class="ad-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : WhatsApp '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
 }
 function tarifEd(d){
   if(A.ed.id==='conf'){
     return '<section class="ad-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
      '<label class="ad-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
      '<p class="ad-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
-     '<section class="ad-sec"><h3>Longs trajets et groupes</h3><div class="ad-2">'+fld('Nom du responsable','contact.n',d.contact.n,{ph:'Badr'})+fld('Son WhatsApp (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</div></section>';
+     '<section class="ad-sec"><h3>Longs trajets et groupes</h3>'+fld('WhatsApp de Sabor Voyages pour ces demandes (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</section>';
   }
   const F=SV().fleet;let h='<p class="ad-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
   d.bands.forEach((b,i)=>{
@@ -229,7 +229,7 @@ async function save(){
     id=id||freeId('exc',d.n);
   }else if(e.kind==='tarif'){
     if(e.id==='conf'){
-      data={road:!!d.road,contact:{n:String(d.contact.n||'').trim()||'Badr',tel:String(d.contact.tel||'').trim()}};
+      data={road:!!d.road,contact:{tel:String(d.contact.tel||'').trim()}};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}

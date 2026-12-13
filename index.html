@@ -9,8 +9,8 @@
 <meta name="claude:search" content="Site d'agence de voyages au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css?v=20261213">
-<link rel="stylesheet" href="transfer.css?v=20261213">
+<link rel="stylesheet" href="kit.css?v=20261213b">
+<link rel="stylesheet" href="transfer.css?v=20261213b">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -272,12 +272,13 @@ html.anim .rv.on{opacity:1;transform:none}
   <a href="#contact" data-t="contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Contact</a>
 </nav>
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
-<script src="data.js?v=20261213"></script>
-<script src="store.js?v=20261213"></script>
-<script src="kit.js?v=20261213"></script>
-<script src="loc.js?v=20261213"></script>
-<script src="legal.js?v=20261213"></script>
-<script src="transfer.js?v=20261213"></script>
+<script src="data.js?v=20261213b"></script>
+<script src="store.js?v=20261213b"></script>
+<script src="kit.js?v=20261213b"></script>
+<script src="loc.js?v=20261213b"></script>
+<script src="legal.js?v=20261213b"></script>
+<script src="phone.js?v=20261213b"></script>
+<script src="transfer.js?v=20261213b"></script>
 <script>
 {
 const {esc,eur,img,allPhotos,findAcc,findExc}=K;
@@ -296,7 +297,7 @@ function priceTable(){
   if(!B.length||!F.length)return '';
   return `<div class="ptab rv" id="ptab"><div class="ptab-h"><b>Prix fixes par trajet</b><div class="ptab-k" role="tablist"><button type="button" data-pk="air" class="${pk==='air'?'on':''}">Aéroport</button><button type="button" data-pk="city" class="${pk==='city'?'on':''}">Ville</button></div></div>
    <div class="scroll"><table><thead><tr><th>Distance</th>${F.map(v=>`<th>${esc(SHORT[v.id]||v.n)}<br>${+v.seats} pl.</th>`).join('')}</tr></thead><tbody>${B.map((b,i)=>`<tr><td>${i?B[i-1].km:0}–${b.km} km</td>${F.map(v=>{const p=+((b.p||{})[v.id]);return `<td>${p?`<b>${eur(p)}</b>`:'—'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>
-   <p class="ptab-f">Aller simple, chauffeur, carburant et péages compris. Au-delà de ${B[B.length-1].km} km : prix sur mesure avec ${esc(Transfer.manager().n)}.</p></div>`;
+   <p class="ptab-f">Aller simple, chauffeur, carburant et péages compris. Au-delà de ${B[B.length-1].km} km : prix sur mesure, sur demande.</p></div>`;
 }
 function home(){
   const st=heroStyle(),c=SV.site;
@@ -321,7 +322,7 @@ function home(){
    </div></div></section>
   <section class="band sand" id="transferts"><div class="wrap"><div class="head rv"><div><span class="kick"><i>1</i>Arriver</span><h2>Transferts privés, prix fixe</h2><p>Le prix dépend de la distance et du véhicule. Il est affiché avant de réserver et ne change pas.</p></div><a class="btn" href="#find" data-find>Réserver un transfert</a></div>
    <div id="ptab-w">${priceTable()}</div>
-   <div class="far rv"><p><b>Long trajet ou groupe ?</b> ${esc(m.n)} vous fait un prix sur mesure en quelques minutes.</p><a class="btn wa" href="${esc(m.wa)}" target="_blank" rel="noopener">Écrire à ${esc(m.n)}</a></div></div></section>
+   <div class="far rv"><p><b>Long trajet ou groupe ?</b> Notre équipe vous fait un prix sur mesure en quelques minutes.</p><a class="btn wa" href="${esc(m.wa)}" target="_blank" rel="noopener">Écrire à ${esc(m.n)}</a></div></div></section>
   <section class="band" id="logements"><div class="wrap"><div class="head rv"><div><span class="kick"><i>2</i>Séjourner</span><h2>Appartements et villas</h2><p>${SV.acc.length} résidences, ${nRes} logements, photos réelles.</p></div></div>
    <div class="row">${SV.acc.map((r,i)=>accCard(r).replace('class="card"',`class="card rv" style="--i:${i%4}"`)).join('')}</div></div></section>
   <section class="band sand" id="excursions"><div class="wrap"><div class="head rv"><div><span class="kick"><i>3</i>Explorer</span><h2>Excursions au Maroc</h2><p>Prise en charge à votre hôtel, guide et transport compris.</p></div></div>
