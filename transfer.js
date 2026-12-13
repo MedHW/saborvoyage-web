@@ -98,9 +98,13 @@ function mount(el){
   function draw(ul,res,head,extAt,wait){
     ul._res=res;ul._i=-1;const src=Geo&&Geo.mode()==='google'?'Google':'© OpenStreetMap';
     ul.innerHTML=head+res.map((l,i)=>(i===extAt?'<li class="tb-h" role="presentation">Autres adresses <span class="tb-src">'+src+'</span></li>':'')+'<li role="option" data-i="'+i+'">'+ico(l.type)+'<span><b>'+(l.free?'« '+esc(l.name)+' »':esc(l.name))+'</b><small>'+esc(sub(l))+'</small></span></li>').join('')+(wait?'<li class="tb-h tb-wait" role="presentation">Recherche d\'autres adresses…</li>':'');
-    ul.hidden=!res.length&&!wait;
+    ul.hidden=!res.length&&!wait;fitList(ul);
   }
-  function hide(inp){const ul=inp.closest('.tb-ac').querySelector('.tb-list');ul.hidden=true;inp.setAttribute('aria-expanded','false')}
+  function hide(inp){const ul=inp.closest('.tb-ac').querySelector('.tb-list');ul.hidden=true;inp.setAttribute('aria-expanded','false');document.body.classList.remove('ac-on')}
+  /* mobile : la liste s'arrête au-dessus du clavier, et la barre du bas se cache pendant la saisie */
+  function fitList(ul){if(ul.hidden){document.body.classList.remove('ac-on');return}document.body.classList.add('ac-on');ul.style.maxHeight='';
+    const vv=window.visualViewport,h=vv?vv.height+vv.offsetTop:innerHeight,top=ul.getBoundingClientRect().top;
+    const room=Math.floor(h-top-12);if(room>0&&room<340)ul.style.maxHeight=Math.max(room,150)+'px'}
   function pick(inp,l){
     if(l.g&&l.lat==null){inp.value=l.name;hide(inp);Geo.resolve(l).then(x=>{if(inp.value===l.name)pick(inp,x)}).catch(()=>err('Adresse introuvable, essayez une autre proposition.'));return}
     T[inp.dataset.ac]=l;inp.value=l.name;hide(inp);err('');

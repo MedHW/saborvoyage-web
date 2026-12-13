@@ -3,7 +3,7 @@
 (function(){
 const {esc}=K;
 const DEF=`## 1. Qui sommes-nous
-Le site sabor.voyage est édité par l'agence Sabor Voyages, {addr}. Téléphone : {tel1}. E-mail : {mail}.
+Le site saborvoyage.com est édité par l'agence Sabor Voyages, {addr}. Téléphone : {tel1}. E-mail : {mail}.
 Les présentes conditions s'appliquent à toute réservation de logement, de transfert ou d'excursion faite sur le site. En validant sa réservation, le client déclare les avoir lues et acceptées.
 
 ## 2. Réservation
