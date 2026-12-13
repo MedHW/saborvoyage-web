@@ -133,6 +133,7 @@ function cal_update(string $key, callable $fn, string $by = 'sync'): array {
 }
 function ical_clean_url(string $u): string {
     $u = trim($u);
+    if (stripos($u, 'webcal://') === 0) $u = 'https://' . substr($u, 9); // « webcal:// » = https
     if (strlen($u) > 800 || !preg_match(empty(cfg()['ical_allow_private']) ? '#^https://[^\s<>"\']+$#i' : '#^https?://[^\s<>"\']+$#i', $u)) return '';
     return $u;
 }
