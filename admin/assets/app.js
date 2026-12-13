@@ -1,0 +1,382 @@
+/* Administration: add, edit and delete residences, excursions and transfers, their photos,
+   texts and prices, plus the iCal calendars of each flat. */
+(function(){
+const S=window.Store,{esc,eur,img,iso,frd}=K;
+const SV=()=>window.SV;
+const root=document.getElementById('adm');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
+const META={
+  acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Mettre cette résidence et tous ses appartements à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
+  exc:{tab:'Excursions',add:'Ajouter une excursion',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
+  fleet:{tab:'Transferts : véhicules et tarifs',add:'Ajouter un véhicule',neu:'Nouveau véhicule',del:'Mettre ce véhicule à la corbeille ? Il disparaît du site tout de suite, mais vous pourrez le restaurer depuis « Corbeille ».'}
+};
+const SRC={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel:'Bloqué à la main',site:'Réservé sur le site'};
+const canStore=()=>S.live&&S.canEdit;
+
+/* ---------- small pieces ---------- */
+function toast(t){const e=root.querySelector('.sv-toast');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3800)}
+function saved(ok){toast(ok?'Enregistré. Le site est à jour.':'Échec de l\'enregistrement. Rechargez la page et réessayez.')}
+function ask(text,yes){
+  return new Promise(res=>{
+    const d=root.querySelector('.sv-dlg');
+    d.innerHTML='<div class="sv-dlg-box" role="alertdialog" aria-modal="true"><p></p><div class="sv-row"><button class="sv-btn ghost" data-no>Annuler</button><button class="sv-btn danger" data-yes></button></div></div>';
+    d.querySelector('p').textContent=text;d.querySelector('[data-yes]').textContent=yes||'Supprimer';d.hidden=false;
+    d.onclick=e=>{if(e.target.closest('[data-yes]')){d.hidden=true;res(true)}else if(e.target.closest('[data-no]')||e.target===d){d.hidden=true;res(false)}};
+    d.querySelector('[data-no]').focus();
+  });
+}
+function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'item'}
+function freeId(kind,name){const ids=new Set(SV()[kind].map(x=>x.id));let b=slug(name),id=b,n=2;while(ids.has(id))id=b+'-'+n++;return id}
+function setP(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]]??(x[k[i]]={});x[k[k.length-1]]=v}
+function fld(label,path,val,o){o=o||{};
+  const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
+  return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
+}
+function grid(arr,o){o=o||{};const L=A.ed.lists.push(arr)-1;
+  return '<div class="sv-ph">'+arr.map((p,i)=>'<figure'+(o.cover&&A.ed.d.cover===p?' class="cov"':'')+'><img src="'+img(p)+'" alt="Photo '+(i+1)+'" loading="lazy">'+
+    (o.cover&&A.ed.d.cover===p?'<em>Couverture</em>':!o.cover&&i===0&&o.first?'<em>'+o.first+'</em>':'')+
+    '<figcaption><button type="button" data-pa="left" data-l="'+L+'" data-i="'+i+'" aria-label="Déplacer avant"'+(i?'':' disabled')+'>←</button><button type="button" data-pa="right" data-l="'+L+'" data-i="'+i+'" aria-label="Déplacer après"'+(i<arr.length-1?'':' disabled')+'>→</button>'+
+    (o.cover?'<button type="button" data-pa="cover" data-l="'+L+'" data-i="'+i+'" aria-label="Choisir comme photo de couverture">★</button>':'')+
+    '<button type="button" class="x" data-pa="del" data-l="'+L+'" data-i="'+i+'" aria-label="Supprimer la photo">✕</button></figcaption></figure>').join('')+
+    '<label class="sv-add"><input type="file" accept="image/*" multiple data-up="'+L+'"><b>+</b>Ajouter des photos</label></div>';
+}
+function one(path,ref){return '<div class="sv-one">'+(ref?'<img src="'+img(ref)+'" alt="Photo actuelle">':'<div class="sv-none">Pas encore de photo</div>')+'<label class="sv-btn ghost"><input type="file" accept="image/*" data-up1="'+path+'">'+(ref?'Remplacer la photo':'Choisir une photo')+'</label></div>'}
+
+/* ---------- views ---------- */
+function login(){
+  return '<div class="sv-login"><form class="sv-card" id="sv-login"><img src="img/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Espace administrateur</h1>'+
+   '<label class="sv-f"><span>Utilisateur</span><input id="sv-u" autocomplete="username" autocapitalize="none"></label>'+
+   '<label class="sv-f"><span>Mot de passe</span><input id="sv-p" type="password" autocomplete="current-password"></label>'+
+   (A.err?'<p class="sv-err">'+A.err+'</p>':'')+'<button class="sv-btn">Entrer</button><a class="sv-back" href="#">Retour au site</a></form></div>';
+}
+function banner(){
+  if(S.state==='wait')return '<p class="sv-ban">Connexion aux données du site…</p>';
+  if(canStore())return '';
+  return '<p class="sv-ban warn">Lecture seule : votre rôle ne permet pas de modifier le contenu.</p>';
+}
+function list(kind){
+  const L=SV()[kind],m=META[kind];
+  const row=(x,i)=>{
+    const th=kind==='acc'?x.cover:kind==='exc'?x.ph[0]:x.img;
+    const t=kind==='acc'?x.name:x.n;
+    const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+eur(x.from)+' / nuit':''):kind==='exc'?esc(x.d)+' · '+eur(+x.p||0)+' / personne':x.seats+' places · '+x.bags+' valises';
+    return '<li class="sv-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="sv-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
+     '<div class="sv-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
+     '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button><button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button></div></li>';
+  };
+  return '<div class="sv-head"><h2>'+m.tab+'</h2><button class="sv-btn" data-act="new">+ '+m.add+'</button></div>'+
+   (L.length?'<ul class="sv-list">'+L.map(row).join('')+'</ul>':'<p class="sv-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
+   '<p class="sv-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
+}
+function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,lead:6,...c,contact:{tel:'',...(c.contact||{})}}}
+function tarifs(){
+  const c=tconf(),f=SV().fleet[0];
+  const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
+    return '<li class="sv-item noimg"><div class="sv-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+eur(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
+  return '<div class="sv-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="sv-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à Sabor Voyages sur WhatsApp.</p><ul class="sv-list">'+
+   row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+
+   '<li class="sv-item noimg"><div class="sv-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : WhatsApp '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
+}
+function tarifEd(d){
+  if(A.ed.id==='conf'){
+    return '<section class="sv-sec"><h3>Délai minimum avant un transfert</h3><label class="sv-f"><span>Heures avant la prise en charge</span><input data-b="lead" data-num="1" inputmode="numeric" value="'+esc(d.lead??6)+'"><small>Le site refuse une réservation payée dont le départ est plus proche (0 = aucun délai, maximum 168). Pour un départ plus proche, le client écrit sur WhatsApp.</small></label></section>'+
+     '<section class="sv-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
+     '<label class="sv-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
+     '<p class="sv-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
+     '<section class="sv-sec"><h3>Recherche d\'adresses</h3><label class="sv-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label></section>'+
+     '<section class="sv-sec"><h3>Longs trajets et groupes</h3>'+fld('WhatsApp de Sabor Voyages pour ces demandes (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</section>';
+  }
+  const F=SV().fleet;let h='<p class="sv-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
+  d.bands.forEach((b,i)=>{
+    h+='<section class="sv-sec"><div class="sv-sech"><h3>'+(i?'De '+(d.bands[i-1].km||'…')+' à '+(b.km||'…')+' km':'Jusqu\'à '+(b.km||'…')+' km')+'</h3><button type="button" class="sv-txt x" data-act="band-del" data-i="'+i+'">Supprimer la tranche</button></div>'+
+      fld('Jusqu\'à (km)','bands.'+i+'.km',b.km||'',{num:1,cls:'sv-km'})+'<div class="sv-2">'+F.map(v=>fld(esc(v.n)+' (€)','bands.'+i+'.p.'+v.id,(b.p||{})[v.id]||'',{num:1})).join('')+'</div></section>';
+  });
+  return h+'<button type="button" class="sv-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>';
+}
+function places(){
+  const L=SV().loc||[],Z=Loc.zones();
+  return '<div class="sv-head" style="margin-top:28px"><h2>Lieux ajoutés</h2></div><p class="sv-hint">Le site connaît déjà les aéroports, gares, quartiers et grands hôtels du Maroc. Ajoutez ici vos adresses habituelles (riads, hôtels partenaires) : elles sortent dans la recherche des transferts.</p>'+
+   '<section class="sv-sec"><div class="sv-3"><label class="sv-f"><span>Nom du lieu</span><input id="pl-n" placeholder="Riad Dar Driss"></label><label class="sv-f"><span>Type</span><select id="pl-t"><option value="hotel">Hôtel ou riad</option><option value="autre">Autre adresse</option></select></label>'+
+   '<label class="sv-f"><span>Quartier ou ville</span><select id="pl-z">'+Z.map(z=>'<option value="'+z.id+'">'+esc(z.city+' · '+z.name)+'</option>').join('')+'</select></label></div><button type="button" class="sv-btn" data-act="pl-add">Ajouter ce lieu</button></section>'+
+   (L.length?'<ul class="sv-blocks sv-sec">'+L.map(p=>{const z=Loc.get(p.ref);return '<li><div><b>'+esc(p.n)+'</b><span>'+esc((p.t==='hotel'?'Hôtel ou riad':'Adresse')+(z?' · '+z.city+', '+z.name:''))+'</span></div><button type="button" class="sv-txt x" data-act="pl-del" data-id="'+esc(p.id)+'">Retirer</button></li>'}).join('')+'</ul>':'');
+}
+function editor(){
+  const e=A.ed,d=e.d;e.lists=[];let h='';
+  const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':e.id==='conf'?'Distance et longs trajets':'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
+  h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
+  if(e.kind==='tarif')h+=tarifEd(d);
+  else if(e.kind==='acc'){
+    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4})+
+      '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
+    d.units.forEach((u,i)=>{
+      h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
+       '<div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (€)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
+       '<div class="sv-lab">Photos ('+u.ph.length+')</div>'+grid(u.ph,{cover:true})+'</section>';
+    });
+    h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>';
+  }else if(e.kind==='exc'){
+    h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (€)','p',d.p||'',{num:1})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
+      fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
+      '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
+      '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
+      '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
+  }else if(e.kind==='fleet'){
+    h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
+      '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
+  }else{
+    if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
+    h+='<section class="sv-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="sv-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyages » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="sv-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
+      '<p class="sv-hint">Position du panneau dans votre photo, en % (gauche, haut, largeur, hauteur). Laissez vide pour afficher le nom sous la photo.</p><div class="sv-2">'+fld('Gauche (%)','greetPos.x',(d.greetPos||{}).x??'',{num:1})+fld('Haut (%)','greetPos.y',(d.greetPos||{}).y??'',{num:1})+fld('Largeur (%)','greetPos.w',(d.greetPos||{}).w??'',{num:1})+fld('Hauteur (%)','greetPos.h',(d.greetPos||{}).h??'',{num:1})+'</div></section>'+
+      '<section class="sv-sec"><h3>Logo</h3><p class="sv-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="sv-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="sv-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
+      '<section class="sv-sec"><h3>Page d\'accueil</h3><label class="sv-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="sv-lab">Photos du carrousel ('+d.slides.length+')</div><p class="sv-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
+      '<section class="sv-sec"><h3>Coordonnées</h3><div class="sv-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
+      '<section class="sv-sec"><h3>Mentions légales</h3><p class="sv-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="sv-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
+      '<section class="sv-sec"><h3>Conditions générales de vente</h3><p class="sv-hint">Une ligne qui commence par ## est un titre. {addr}, {tel1} et {mail} sont remplacés par vos coordonnées.</p>'+fld('Texte','cgv',d.cgv||Legal.DEF,{area:18})+'</section>';
+  }
+  h+='<div class="sv-save">'+(A.busy?'<span class="sv-busy">Envoi des photos…</span>':'')+(e.kind==='site'?'':'<button type="button" class="sv-btn ghost" data-act="cancel">Annuler</button>')+'<button class="sv-btn"'+(A.busy?' disabled':'')+'>Enregistrer</button></div></form>';
+  return h;
+}
+
+/* ---------- calendars ---------- */
+const SRCS=['airbnb','booking','autre','manuel','site'];
+function calKey(){return A.cal.acc+'--'+A.cal.unit}
+function calOf(k){const c=SV().cal[k]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice(),sync:c.sync||{}}}
+function calDoc(){return calOf(calKey())}
+const cover=(blocks,s)=>blocks.filter(k=>k.a<=s&&s<k.b);
+const cellCls=(blocks,s)=>{const c=cover(blocks,s);if(!c.length)return '';const src=new Set(c.map(x=>x.src));return src.size>1?' class="c-conf"':' class="b-'+esc(c[0].src)+'"'};
+const cellTip=(blocks,s)=>cover(blocks,s).map(x=>SRC[x.src]||x.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
+function conflictsOf(blocks,from){const o=[];blocks.forEach((x,i)=>blocks.slice(i+1).forEach(y=>{if(x.src===y.src)return;const a=x.a>y.a?x.a:y.a,b=x.b<y.b?x.b:y.b;if(a<b&&b>from)o.push({a,b,x:x.src,y:y.src})}));return o}
+function ago(at){if(!at)return '';const m=Math.max(0,Math.round((Date.now()-Date.parse(at.replace(' ','T')+'Z'))/60000));return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
+const PLAT={airbnb:{n:'Airbnb',c:'#E8505B',g:'A',ph:'https://www.airbnb.fr/calendar/ical/…'},booking:{n:'Booking.com',c:'#1D4FA3',g:'B',ph:'https://ical.booking.com/v1/export?t=…'},autre:{n:'Autre plateforme',c:'#8A5BB5',g:'+',ph:'https://… (Abritel, Vrbo, Google Agenda…)'}};
+/* estado de un enlace: ok (LINKED · SYNC), ko (erreur), off (non lié) */
+function linkState(src,c){
+  if(!c.urls[src])return {k:'off',t:'NON LIÉ'};
+  const st=c.sync[src];
+  if(!st)return {k:'wait',t:'ENREGISTRÉ · pas encore lu'};
+  if(st.ok)return {k:'ok',t:'LINKED · SYNC '+ago(st.at)};
+  return {k:'ko',t:'ERREUR · '+ago(st.tried)};
+}
+function unitDot(key){const c=calOf(key),ks=SRCS.slice(0,3).filter(s=>c.urls[s]).map(s=>linkState(s,c).k);return ks.includes('ko')?'ko':ks.length&&ks.every(k=>k==='ok')?'ok':ks.length?'wait':'off'}
+function month(ym,blocks){
+  const [y,m]=ym.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
+  let h='<div class="sv-mo"><b>'+first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})+'</b><div class="sv-days"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i>'+'<span></span>'.repeat(off);
+  for(let d=1;d<=n;d++){const s=ym+'-'+String(d).padStart(2,'0'),t=cellTip(blocks,s);h+='<span'+cellCls(blocks,s).replace('class="','class="')+(t?' title="'+esc(t)+'"':'')+'>'+d+'</span>'}
+  return h+'</div></div>';
+}
+function nextYm(ym,k){const [y,m]=ym.split('-').map(Number),d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+const addD=(s,n)=>iso(K.addDays(new Date(s+'T12:00'),n));
+function allUnits(){const o=[];SV().acc.forEach(r=>r.units.forEach((u,i)=>o.push({r,u,i,key:r.id+'--'+u.id})));return o}
+function legend(){return '<p class="sv-leg">'+SRCS.map(k=>'<span><i class="b-'+k+'"></i>'+SRC[k]+'</span>').join('')+'<span><i class="c-conf"></i>Deux origines en même temps</span></p>'}
+function overview(){
+  const today=iso(new Date()),st=addD(today,A.cal.ov||0),N=28,units=allUnits();
+  let days=[];for(let i=0;i<N;i++)days.push(addD(st,i));
+  const alerts=[];
+  const rows=units.map(({r,u,i,key})=>{
+    const c=calOf(key),cf=conflictsOf(c.blocks,today);
+    if(cf.length)alerts.push('<li><b>'+esc(r.name)+' · '+esc(u.n||('Appartement '+(i+1)))+'</b> : deux origines sur '+frd(cf[0].a)+' → '+frd(cf[0].b)+' ('+esc(SRC[cf[0].x])+' et '+esc(SRC[cf[0].y])+'). Risque de double réservation.</li>');
+    SRCS.slice(0,3).forEach(s=>{const x=c.sync[s];if(c.urls[s]&&x&&!x.ok)alerts.push('<li><b>'+esc(r.name)+' · '+esc(u.n||('Appartement '+(i+1)))+'</b> : le lien '+esc(SRC[s])+' ne se lit pas ('+esc(x.err||'erreur')+').</li>')});
+    return '<button type="button" class="sv-ovr'+(key===calKey()?' on':'')+'" data-act="cal-pick" data-acc="'+esc(r.id)+'" data-unit="'+esc(u.id)+'"><span class="sv-ovn"><b>'+esc(r.name)+'</b> · '+esc(u.n||('Appartement '+(i+1)))+'</span><span class="sv-strip">'+days.map(s=>'<i'+cellCls(c.blocks,s)+(cellTip(c.blocks,s)?' title="'+esc(frd(s)+' : '+cellTip(c.blocks,s))+'"':'')+'></i>').join('')+'</span></button>';
+  }).join('');
+  const head='<span class="sv-strip sv-strip-h">'+days.map((s,i)=>'<i>'+(i%7===0||s.endsWith('-01')?+s.slice(8):'')+'</i>').join('')+'</span>';
+  return '<section class="sv-sec"><h3>Vue d\'ensemble · '+N+' jours</h3>'+
+    (alerts.length?'<div class="sv-alert"><b>À vérifier</b><ul>'+alerts.join('')+'</ul></div>':'')+
+    '<div class="sv-calnav"><button type="button" data-act="ov-prev" aria-label="Avant">‹</button><span class="sv-hint">À partir du '+frd(st)+'</span><button type="button" data-act="ov-next" aria-label="Après">›</button></div>'+
+    '<div class="sv-ov"><div class="sv-ovr sv-ovh"><span class="sv-ovn"></span>'+head+'</div>'+rows+'</div>'+legend()+'<p class="sv-hint">Touchez un appartement pour ouvrir son calendrier détaillé.</p></section>';
+}
+function platCard(src,c,link){
+  const P=PLAT[src],st=linkState(src,c),sy=c.sync[src]||{},cnt=c.blocks.filter(b=>b.src===src).length;
+  return '<div class="sv-plat sv-plat-'+st.k+'"><div class="sv-plat-h"><span class="sv-logo" style="background:'+P.c+'">'+P.g+'</span><b>'+P.n+'</b><span class="sv-badge '+st.k+'">'+(st.k==='ok'?'✓ ':st.k==='ko'?'⚠ ':'')+esc(st.t)+'</span></div>'+
+   '<div class="sv-plat-s"><b>1 · Recevoir de '+P.n+'</b><p class="sv-hint">Collez le lien iCal de CET appartement, tel que '+P.n+' le donne (« Exporter le calendrier »).</p>'+
+   '<input id="cu-'+src+'" inputmode="url" placeholder="'+esc(P.ph)+'" value="'+esc(c.urls[src])+'" aria-label="Lien iCal '+P.n+'">'+
+   (st.k==='ok'?'<p class="sv-sync ok">'+cnt+(cnt>1?' périodes occupées reçues':' période occupée reçue')+(sy.file?' (fichier)':'')+'. Relu automatiquement toutes les 15 min.</p>':'')+
+   (st.k==='ko'?'<p class="sv-sync ko">'+esc(sy.err||'Lecture impossible')+'. '+(cnt?'Les '+cnt+' période(s) déjà reçues sont conservées.':'')+'</p>':'')+
+   '<div class="sv-row"><button type="button" class="sv-btn" data-act="cal-urls" data-src="'+src+'">'+(c.urls[src]?'Enregistrer et relire':'Lier ce lien')+'</button>'+(c.urls[src]?'<button type="button" class="sv-btn ghost" data-act="cal-sync">Relire maintenant</button><button type="button" class="sv-btn ghost" data-act="cal-unlink" data-src="'+src+'">Délier</button>':'')+'</div></div>'+
+   '<div class="sv-plat-s"><b>2 · Envoyer à '+P.n+'</b><p class="sv-hint">Collez ce lien dans « Importer un calendrier » chez '+P.n+'. Il envoie tout sauf ce que '+P.n+' connaît déjà.</p>'+
+   '<div class="sv-copy"><input readonly value="'+esc(link)+'" onfocus="this.select()" aria-label="Lien à donner à '+P.n+'"><button type="button" class="sv-btn ghost" data-act="copy" data-v="'+esc(link)+'">Copier</button></div></div></div>';
+}
+function calView(){
+  const accs=SV().acc.filter(r=>r.units.length);
+  if(!accs.length)return '<div class="sv-head"><h2>Calendriers</h2></div><p class="sv-empty">Ajoutez d\'abord un logement.</p>';
+  let r=accs.find(x=>x.id===A.cal.acc)||accs[0];A.cal.acc=r.id;
+  let u=r.units.find(x=>x.id===A.cal.unit)||r.units[0];A.cal.unit=u.id;
+  if(!A.cal.m)A.cal.m=iso(new Date()).slice(0,7);
+  const c=calDoc(),bl=c.blocks.map((b,i)=>({...b,i})).sort((x,y)=>x.a<y.a?-1:1),today=iso(new Date());
+  const tok=((window.SVBOOT||{}).ical||{})[r.id+'--'+u.id]||'',link=pf=>location.origin+'/ical/'+r.id+'-'+u.id+'.ics?t='+tok+(pf?'&for='+pf:'');
+  const cron=(window.SVBOOT||{}).cron||'';
+  const dotL={ok:'lié',ko:'erreur',wait:'à lire',off:'non lié'};
+  return '<div class="sv-head"><h2>Calendriers</h2></div>'+
+  '<section class="sv-sec"><h3>1. Choisissez la résidence</h3><div class="sv-chips">'+accs.map(x=>'<button type="button" class="sv-chip'+(x===r?' on':'')+'" data-act="cal-res" data-acc="'+esc(x.id)+'">'+esc(x.name)+'</button>').join('')+'</div>'+
+   '<h3>2. Choisissez l\'appartement</h3><div class="sv-chips">'+r.units.map((x,i)=>'<button type="button" class="sv-chip sv-unit'+(x===u?' on':'')+'" data-act="cal-pick" data-acc="'+esc(r.id)+'" data-unit="'+esc(x.id)+'"><i class="sv-dot d-'+unitDot(r.id+'--'+x.id)+'"></i>'+(i+1)+'. '+esc(x.n||'Appartement')+'<small>'+dotL[unitDot(r.id+'--'+x.id)]+'</small></button>').join('')+'</div></section>'+
+  '<section class="sv-sec sv-unitbox"><h3>'+esc(r.name)+' · '+esc(u.n||'Appartement')+'</h3><p class="sv-hint">Calendrier de cet appartement seulement. Chaque appartement a ses propres liens.</p>'+
+   platCard('airbnb',c,link('airbnb'))+platCard('booking',c,link('booking'))+platCard('autre',c,link('autre'))+
+   '<details class="sv-more"><summary>Plan B : importer un fichier .ics</summary><div class="sv-2"><label class="sv-f"><span>Le fichier vient de</span><select id="cs-src"><option value="airbnb">Airbnb</option><option value="booking">Booking.com</option><option value="autre">Autre plateforme</option></select></label>'+
+   '<label class="sv-btn ghost file"><input type="file" accept=".ics,text/calendar" data-ics>Importer un fichier .ics</label></div></details>'+
+   '<p class="sv-hint">Les liens « Envoyer » contiennent une clé secrète : ne les publiez pas.</p></section>'+
+  '<section class="sv-sec"><h3>Dates de cet appartement</h3><div class="sv-calnav"><button type="button" data-act="cal-prev" aria-label="Mois précédent">‹</button><button type="button" data-act="cal-next" aria-label="Mois suivant">›</button></div>'+
+   '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+legend()+'</section>'+
+  '<section class="sv-sec"><h3>Bloquer des dates à la main</h3><div class="sv-3"><label class="sv-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="sv-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="sv-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
+   '<button type="button" class="sv-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
+  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
+  overview()+
+  (cron?'<section class="sv-sec"><h3>Lecture automatique (technique)</h3><p class="sv-hint">Pour une lecture garantie toutes les 15 minutes même sans visite, ajoutez dans Hostinger (Avancé › Tâches Cron, toutes les 15 minutes) cette commande :</p><label class="sv-f"><input readonly value="'+esc('wget -q -O /dev/null "'+cron+'"')+'" onfocus="this.select()"></label></section>':'');
+}
+async function calApi(path,body){
+  try{const r=await S.api('POST','/api/ical/'+path,{key:calKey(),...body});if(r.doc)S.setCal(calKey(),r.doc);draw();return r}
+  catch(er){toast('L\'opération a échoué. Rechargez la page et réessayez.');return null}
+}
+
+/* ---------- drawing ---------- */
+function draw(){
+  if(!A.open)return;
+  if(!A.in){root.innerHTML=login();return}
+  if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
+  const y=scrollY;
+  root.innerHTML=
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<div class="sv-body">'+banner()+(A.ed?editor():A.tab==='cal'?calView():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+  scrollTo(0,y);
+}
+window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;root.hidden=true;root.innerHTML=''}};
+addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#sv-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.sv-ban'),n=banner();if(b&&!n)b.remove()}});
+
+/* ---------- saving ---------- */
+function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,d.greet,...(d.slides||[])]}
+async function cleanup(kind,before){
+  if(!before)return;const used=S.usedRefs();
+  for(const p of new Set(refsOf(kind,before)))if(p&&String(p).startsWith('a:')&&!used.has(p))await S.dropAsset(p);
+}
+async function save(){
+  const e=A.ed,d=e.d,L=SV()[e.kind]||[];let data,id=e.id;
+  const need=(v,t)=>{if(!String(v||'').trim()){toast(t);return false}return true};
+  const o=e.id?(d.o??0):L.reduce((m,x)=>Math.max(m,x.o??0),-1)+1;
+  if(e.kind==='acc'){
+    if(!need(d.name,'Donnez un nom à la résidence.'))return;
+    if(!d.units.length){toast('Ajoutez au moins un appartement.');return}
+    if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
+    const all=d.units.flatMap(u=>u.ph);
+    data={o,name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),ph:u.ph}))};
+    id=id||freeId('acc',d.name);
+  }else if(e.kind==='exc'){
+    if(!need(d.n,'Donnez un nom à l\'excursion.'))return;
+    data={o,n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
+    id=id||freeId('exc',d.n);
+  }else if(e.kind==='tarif'){
+    if(e.id==='conf'){
+      data={road:!!d.road,lead:Math.max(0,Math.min(168,Math.round(+d.lead)||(+d.lead===0?0:6))),places:d.places==='google'?'google':'',contact:{tel:String(d.contact.tel||'').trim()}};
+    }else{
+      const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
+      if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
+      data={bands};
+    }
+  }else if(e.kind==='fleet'){
+    if(!need(d.n,'Donnez un nom au véhicule.'))return;
+    if(!(+d.seats>0)){toast('Indiquez le nombre de places.');return}
+    data={o,n:d.n.trim(),u:(d.u||'').trim(),seats:Math.round(+d.seats),bags:Math.round(+d.bags)||Math.round(+d.seats)};id=id||freeId('fleet',d.n);
+  }else{
+    if(!need(d.tel1,'Le téléphone principal est nécessaire.'))return;
+    const cg=(d.cgv||'').trim();
+    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',logo:/^p:[a-f0-9]{20}$/.test(d.logo||'')?d.logo:'',greet:d.greet||'',greetPos:(g=>g&&[g.x,g.y,g.w,g.h].every(v=>v!==''&&v!=null&&isFinite(+v))&&+g.w>0&&+g.h>0?{x:+g.x,y:+g.y,w:+g.w,h:+g.h}:null)(d.greetPos),heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
+    if(SV().site.seeded)data.seeded=true;
+  }
+  const before=e.before;A.ed=null;
+  const ok=await S.save(e.kind,id,data);
+  if(ok)await cleanup(e.kind,before);
+  draw();saved(ok);
+}
+async function move(kind,id,dir){
+  const L=SV()[kind],i=L.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=L.length)return;
+  L.forEach((x,k)=>x._n=k);[L[i]._n,L[j]._n]=[L[j]._n,L[i]._n];
+  const ch=L.filter(x=>x.o!==x._n);ch.forEach(x=>x.o=x._n);L.forEach(x=>delete x._n);L.sort((a,b)=>a.o-b.o);S.emit();draw();
+  let ok=canStore();for(const x of ch)ok=await S.patch(kind,x.id,{o:x.o})&&ok;
+  if(!ok)saved(false);
+}
+async function upload(files,done,o){
+  const e=A.ed;A.busy+=files.length;draw();let bad='';
+  for(const f of files){
+    try{const ref=await S.upload(f,o);if(A.ed===e)done(ref)}
+    catch(er){bad=er&&er.code==='not_granted'?'L\'ajout de photos se fait depuis le compte propriétaire du site.':er&&er.code==='quota_or_state'?'L\'espace photos est plein. Supprimez des photos inutilisées.':'Une photo n\'a pas pu être envoyée. Réessayez.'}
+    A.busy--;if(A.ed===e)draw();
+  }
+  if(bad)toast(bad);
+}
+
+/* ---------- events ---------- */
+root.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='sv-login'){
+    const u=root.querySelector('#sv-u').value.trim().toLowerCase(),p=root.querySelector('#sv-p').value;
+    if(hash(u+':'+p)===KEY){A.in=true;A.err='';try{sessionStorage.setItem('sv-adm','1')}catch(x){}}else A.err='Utilisateur ou mot de passe incorrect.';
+    draw();
+  }else if(e.target.id==='sv-form'&&!A.busy)save();
+});
+root.addEventListener('input',e=>{
+  const b=e.target.dataset.b;if(!b||!A.ed)return;
+  setP(A.ed.d,b,e.target.dataset.num?e.target.value.replace(',','.'):e.target.value);
+});
+root.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.up!=null&&A.ed){const arr=A.ed.lists[+t.dataset.up],d=A.ed.d;upload([...t.files],ref=>{arr.push(ref);if('cover' in d&&!d.cover)d.cover=ref});return}
+  if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref},k==='logo'?{png:true}:undefined);return}
+  if(t.id==='cal-acc'){A.cal.acc=t.value;A.cal.unit='';draw();return}
+  if(t.id==='cal-unit'){A.cal.unit=t.value;draw();return}
+  if(t.dataset.ics!=null&&t.files[0]){
+    const src=root.querySelector('#cs-src').value,text=await t.files[0].text();
+    if(!/BEGIN:VCALENDAR/.test(text)){toast('Ce fichier n\'est pas un calendrier .ics.');return}
+    const r=await calApi('import',{src,text});if(r&&r.ok)toast(r.n+(r.n>1?' périodes importées':' période importée')+' depuis '+SRC[src]+'.');
+  }
+});
+root.addEventListener('click',async e=>{
+  const tab=e.target.closest('[data-tab]');
+  if(tab){if(A.ed&&A.ed.kind!=='site'&&!(await ask('Quitter sans enregistrer les changements ?','Quitter')))return;A.ed=null;A.tab=tab.dataset.tab;draw();scrollTo(0,0);return}
+  const pa=e.target.closest('[data-pa]');
+  if(pa&&A.ed){const arr=A.ed.lists[+pa.dataset.l],i=+pa.dataset.i,k=pa.dataset.pa,d=A.ed.d;
+    if(k==='left'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];
+    else if(k==='right'&&i<arr.length-1)[arr[i+1],arr[i]]=[arr[i],arr[i+1]];
+    else if(k==='cover')d.cover=arr[i];
+    else if(k==='del'){const p=arr.splice(i,1)[0];if(d.cover===p)d.cover=''}
+    draw();return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id,kind=A.tab,i=+b.dataset.i;
+  if(act==='logout'){A.in=false;A.ed=null;try{sessionStorage.removeItem('sv-adm')}catch(x){}draw()}
+  else if(act==='new'){
+    const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:{n:'',u:'',seats:'',bags:''};
+    A.ed={kind,id:null,d,before:null};draw();scrollTo(0,0)}
+  else if(act==='edit'){const x=SV()[kind].find(x=>x.id===id);if(x){const d=clone(x);delete d.id;delete d.from;A.ed={kind,id,d,before:clone(d)};draw();scrollTo(0,0)}}
+  else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del,'Mettre à la corbeille')){const before=clone(x);const ok=await S.remove(kind,id);if(ok)await cleanup(kind,before);draw();saved(ok)}}
+  else if(act==='up')move(kind,id,-1);
+  else if(act==='down')move(kind,id,1);
+  else if(act==='cancel'){A.ed=null;draw();scrollTo(0,0)}
+  else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.road=d.road?'1':'';d.contact=d.contact||{}}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null};draw();scrollTo(0,0)}
+  else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
+  else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
+  else if(act==='logo-reset'){A.ed.d.logo='';draw()}
+  else if(act==='greet-reset'){A.ed.d.greet='';A.ed.d.greetPos=null;draw()}
+  else if(act==='unit-add'){A.ed.d.units.push({id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]});draw()}
+  else if(act==='unit-del'){if(await ask('Retirer cet appartement ? Il disparaît à l\'enregistrement ; l\'ancienne version de la fiche reste dans « Corbeille » (historique).','Retirer')){A.ed.d.units.splice(i,1);draw()}}
+  else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
+  else if(act==='prog-del'){A.ed.d.prog.splice(i,1);draw()}
+  else if(act==='pl-add'){const n=root.querySelector('#pl-n').value.trim();if(!n){toast('Donnez un nom au lieu.');return}
+    const o=(SV().loc||[]).reduce((m,x)=>Math.max(m,x.o??0),-1)+1;const ok=await S.save('loc',freeId('loc',n),{o,n:n.slice(0,80),t:root.querySelector('#pl-t').value,ref:root.querySelector('#pl-z').value});draw();saved(ok)}
+  else if(act==='pl-del'){const ok=await S.remove('loc',id);draw();saved(ok)}
+  else if(act==='cal-prev'){A.cal.m=nextYm(A.cal.m,-1);draw()}
+  else if(act==='cal-next'){A.cal.m=nextYm(A.cal.m,1);draw()}
+  else if(act==='ov-prev'){A.cal.ov=(A.cal.ov||0)-28;draw()}
+  else if(act==='ov-next'){A.cal.ov=(A.cal.ov||0)+28;draw()}
+  else if(act==='cal-pick'){A.cal.acc=b.dataset.acc;A.cal.unit=b.dataset.unit;draw();const h=root.querySelector('.sv-cal');if(h)h.scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(act==='cal-res'){const r=SV().acc.find(x=>x.id===b.dataset.acc);A.cal.acc=r.id;A.cal.unit=r.units[0]?r.units[0].id:'';draw()}
+  else if(act==='copy'){try{await navigator.clipboard.writeText(b.dataset.v);toast('Lien copié.')}catch(er){const i=b.previousElementSibling;if(i){i.select();toast('Sélectionné : copiez-le (Ctrl+C).')}}}
+  else if(act==='cal-unlink'){const k=b.dataset.src,c=calDoc();if(!(await ask('Délier '+PLAT[k].n+' pour cet appartement ? Les dates reçues restent jusqu\'à la prochaine lecture manuelle.','Délier')))return;c.urls[k]='';const ok=await S.save('cal',calKey(),{urls:c.urls,blocks:[]});draw();toast(ok?'Lien retiré.':'Échec.')}
+  else if(act==='cal-urls'){const k=b.dataset.src,c=calDoc();let v=root.querySelector('#cu-'+k).value.trim().replace(/^webcal:\/\//i,'https://');
+    if(!v){toast('Collez d\'abord le lien iCal de '+PLAT[k].n+'.');return}
+    if(!/^https:\/\//i.test(v)){toast('Un lien iCal commence par https://');return}
+    c.urls[k]=v;const ok=await S.save('cal',calKey(),{urls:c.urls,blocks:[]});if(!ok){toast('Échec de l\'enregistrement. Rechargez la page et réessayez.');return}
+    const r=await calApi('sync',{});if(r){const st=calDoc().sync[k];toast(st&&st.ok?'LINKED · '+PLAT[k].n+' lu : '+st.n+' période(s).':'Lien enregistré, mais la lecture a échoué : '+((st&&st.err)||'erreur'))}}
+  else if(act==='cal-sync'){const r=await calApi('sync',{});if(r)toast('Calendriers lus.')}
+  else if(act==='cal-add'){const a=root.querySelector('#cb-a').value,bb=root.querySelector('#cb-b').value,t=root.querySelector('#cb-t').value.trim();
+    if(!a||!bb||bb<=a){toast('Choisissez une arrivée et un départ après l\'arrivée.');return}
+    A.cal.m=a.slice(0,7);const r=await calApi('block',{a,b:bb,t});if(r)toast('Dates bloquées. Airbnb et Booking les recevront à leur prochaine lecture.')}
+  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k)await calApi('unblock',{a:k.a,b:k.b,src:k.src})}
+});
+})();
+window.Admin.open();

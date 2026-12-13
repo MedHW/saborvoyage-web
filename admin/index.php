@@ -2,7 +2,9 @@
 declare(strict_types=1);
 require __DIR__ . '/src/lib.php';
 require __DIR__ . '/src/views.php';
+require __DIR__ . '/src/trash.php';
 require __DIR__ . '/src/booking.php';
+require __DIR__ . '/src/ical.php';
 require __DIR__ . '/src/pay.php';
 require __DIR__ . '/src/resa_views.php';
 
@@ -18,6 +20,7 @@ if ($path === '/api/catalogue') {
     $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     header('Cache-Control: public, max-age=60');
+    ical_lazy();
     $d = catalogue();
     http_response_code(200);
     header('Content-Type: application/json; charset=utf-8');
@@ -149,24 +152,21 @@ if ($path === '/pay/sandbox') {
     }
     sandbox_page($b);
 }
-/* Calendario iCal publico (lo leen Airbnb, Booking u otros): solo fechas bloqueadas a mano o por reservas de la web */
+/* Lectura automatica de los calendarios (cron de Hostinger cada 15 min): /ical/sync?t=<clave>. */
+if ($path === '/ical/sync') {
+    if (!hash_equals(ical_token('cron'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
+    header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
+    $done = ical_sync_due(max(60, (int)($_GET['age'] ?? 600)), 45);
+    echo 'ok ' . count($done) . " calendrier(s) lu(s)\n"; exit;
+}
+/* Calendario iCal publico (lo leen Airbnb, Booking u otros): todas las fechas ocupadas; ?for= omite las de esa plataforma */
 if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
     $key = $m[1] . '--' . $m[2];
     if (!hash_equals(ical_token($key), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
-    $c = doc_get('cal', $key) ?? [];
-    // ?for=airbnb|booking|autre : se exporta todo salvo lo que ese mismo canal ya conoce (evita bucles y duplicados)
-    $for = (string)($_GET['for'] ?? '');
-    $z = fn($d) => str_replace('-', '', $d); $st = gmdate('Ymd\THis\Z');
-    $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyages//FR', 'CALSCALE:GREGORIAN'];
-    foreach ($c['blocks'] ?? [] as $k) {
-        $src = $k['src'] ?? '';
-        if ($for !== '' && $src === $for) continue;
-        $uid = md5($key . '|' . $k['a'] . '|' . $k['b'] . '|' . $src . '|' . ($k['t'] ?? ''));
-        array_push($o, 'BEGIN:VEVENT', "UID:$uid@saborvoyage.com", 'DTSTAMP:' . $st, 'DTSTART;VALUE=DATE:' . $z($k['a']), 'DTEND;VALUE=DATE:' . $z($k['b']), 'SUMMARY:Sabor Voyages - indisponible', 'END:VEVENT');
-    }
-    $o[] = 'END:VCALENDAR';
-    header('Content-Type: text/calendar; charset=utf-8'); header('Cache-Control: public, max-age=300');
-    echo implode("\r\n", $o) . "\r\n"; exit;
+    $for = (string)($_GET['for'] ?? ''); if (!in_array($for, ICAL_SRC_IMPORT, true)) $for = '';
+    ical_lazy();
+    header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="sabor-voyages.ics"'); header('Cache-Control: public, max-age=300');
+    echo ical_export($key, $for); exit;
 }
 
 /* ---------- Login ---------- */
@@ -214,7 +214,7 @@ if (!$u) {
     header('Location: /login'); exit;
 }
 
-if ($path === '/') panel_page($u);
+if ($path === '/') { ical_lazy(); panel_page($u); }
 
 /* ---------- API privada ---------- */
 if (str_starts_with($path, '/api/')) {
@@ -231,17 +231,63 @@ if (str_starts_with($path, '/api/')) {
             $d = json_decode($raw, true);
             if (!is_array($d)) json_out(['error' => 'json'], 400);
             unset($d['id']);
+            if ($kind === 'cal') { // solo se aceptan los enlaces; las fechas las gestionan la sync, las reservas y /api/ical/*
+                $u2 = []; foreach (ICAL_SRC_IMPORT as $s0) $u2[$s0] = ical_clean_url((string)($d['urls'][$s0] ?? ''));
+                $doc = cal_update($id, function (array $c) use ($u2) { $c['urls'] = $u2; return $c; }, $u['username']);
+                audit('modification', $u, 'cal', $id, 'Liens iCal');
+                json_out(['ok' => true, 'doc' => $doc]);
+            }
             if (!in_array($kind, ['site', 'cal'], true) && !is_string($d['n'] ?? $d['name'] ?? null)) { /* tarif/loc admiten otras formas */ }
+            if ($old !== null && $old != $d) rev_save($kind, $id, 'modification', $old, $u['username']);   // historial
             doc_put($kind, $id, $d, $u['username']);
             audit($old === null ? 'creation' : 'modification', $u, $kind, $id, diff_summary($old, $d));
             json_out(['ok' => true]);
         }
         if ($method === 'DELETE') {
+            if ($old !== null) rev_save($kind, $id, 'suppression', $old, $u['username']);   // a la corbeille
             doc_del($kind, $id);
             audit('suppression', $u, $kind, $id, 'Suppression');
             json_out(['ok' => true]);
         }
         json_out(['error' => 'method'], 405);
+    }
+    if (preg_match('#^/api/ical/(sync|block|unblock|import)$#', $path, $m) && $method === 'POST') {
+        $b = json_decode(file_get_contents('php://input'), true) ?: [];
+        $key = (string)($b['key'] ?? '');
+        if (!preg_match('#^[a-z0-9_-]{1,64}--u[0-9a-z]*$#i', $key)) json_out(['error' => 'key'], 400);
+        $okd = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
+        if ($m[1] === 'sync') {
+            $doc = ical_sync_unit($key, 0);
+            audit('ical_sync', $u, 'cal', $key, 'Lecture manuelle');
+            json_out(['ok' => true, 'doc' => doc_get('cal', $key) ?? $doc]);
+        }
+        if ($m[1] === 'block') {
+            if (!$okd($b['a'] ?? null) || !$okd($b['b'] ?? null) || $b['b'] <= $b['a'] || $b['b'] > ics_add_days($b['a'], 800)) json_out(['error' => 'dates'], 400);
+            $doc = cal_update($key, function (array $c) use ($b) { $c['blocks'][] = ['a' => $b['a'], 'b' => $b['b'], 'src' => 'manuel', 't' => mb_substr(trim((string)($b['t'] ?? '')), 0, 80)]; return $c; }, $u['username']);
+            audit('ical_bloc', $u, 'cal', $key, $b['a'] . ' → ' . $b['b']);
+            json_out(['ok' => true, 'doc' => $doc]);
+        }
+        if ($m[1] === 'unblock') { // solo bloqueos a mano o de la web; las fechas de plataformas se corrigen en la plataforma
+            $doc = cal_update($key, function (array $c) use ($b) {
+                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
+                return $c;
+            }, $u['username']);
+            audit('ical_retrait', $u, 'cal', $key, ($b['a'] ?? '') . ' → ' . ($b['b'] ?? ''));
+            json_out(['ok' => true, 'doc' => $doc]);
+        }
+        if ($m[1] === 'import') { // plan B: fichier .ics descargado a la mano
+            $src = (string)($b['src'] ?? '');
+            if (!in_array($src, ICAL_SRC_IMPORT, true) || strlen((string)($b['text'] ?? '')) > 3_000_000) json_out(['error' => 'src'], 400);
+            try { $r = ics_parse((string)$b['text']); } catch (Throwable $e) { json_out(['error' => $e->getMessage()], 422); }
+            $doc = cal_update($key, function (array $c) use ($r, $src) {
+                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => ($k['src'] ?? '') !== $src));
+                foreach ($r['events'] as $e) $c['blocks'][] = ['a' => $e['a'], 'b' => $e['b'], 'src' => $src, 't' => $e['t'], 'uid' => $e['uid']];
+                $c['sync'][$src] = ['tried' => gmdate('Y-m-d H:i:s'), 'at' => gmdate('Y-m-d H:i:s'), 'ok' => true, 'n' => count($r['events']), 'err' => '', 'file' => true];
+                return $c;
+            }, $u['username']);
+            audit('ical_import', $u, 'cal', $key, $src . ' : ' . count($r['events']) . ' périodes (fichier)');
+            json_out(['ok' => true, 'doc' => $doc, 'n' => count($r['events'])]);
+        }
     }
     if ($path === '/api/upload' && $method === 'POST') {
         $f = $_FILES['file'] ?? null;
@@ -269,7 +315,7 @@ if (str_starts_with($path, '/api/')) {
     if ($path === '/api/media/delete' && $method === 'POST') {
         $b = json_decode(file_get_contents('php://input'), true);
         if (is_array($b) && preg_match('/^([ap]):([a-f0-9]{20})$/', (string)($b['ref'] ?? ''), $m)) {
-            @unlink(__DIR__ . "/uploads/{$m[2]}." . ($m[1] === 'p' ? 'png' : 'jpg'));
+            /* el archivo se conserva: la foto puede volver con una restauracion desde la corbeille */
             $m[1] = $m[2];
             audit('photo_suppr', $u, 'media', $m[1]);
         }
@@ -289,10 +335,10 @@ if ($path === '/account') {
         else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
     }
     shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>'
-      . '<form method="post" class="ad-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+      . '<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<button class="ad-btn">Enregistrer</button></form>');
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<button class="sv-btn">Enregistrer</button></form>');
 }
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
@@ -302,6 +348,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     if (isset($rm[1])) resa_detail($u, $rm[1]);
     resa_list($u);
 }
+
+if ($path === '/trash') handle_trash($u, $method);
 
 /* ---------- Solo propietario ---------- */
 if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }
@@ -340,18 +388,18 @@ if ($path === '/users') {
     $rows = '';
     foreach (q('SELECT * FROM users ORDER BY id')->fetchAll() as $r) {
         $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($v) . '</option>';
-        $f = fn($do, $label, $extra = '', $cls = 'ad-txt') => '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="' . $do . '">' . $extra . '<button class="' . $cls . '">' . $label . '</button></form>';
+        $f = fn($do, $label, $extra = '', $cls = 'sv-txt') => '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="' . $do . '">' . $extra . '<button class="' . $cls . '">' . $label . '</button></form>';
         $rows .= '<li class="uc' . ($r['active'] ? '' : ' off') . '"><div><b>' . h($r['username']) . '</b>' . ($r['name'] ? ' · ' . h($r['name']) : '') . '<small>' . ($r['active'] ? 'Actif' : 'Désactivé') . ' · 2FA ' . ($r['totp_ok'] ? 'activée' : 'à configurer') . ' · dernière connexion ' . h($r['last_login'] ?: 'jamais') . ' UTC</small></div>'
           . '<div class="acts"><form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="role"><select name="role" onchange="this.form.submit()"' . ($r['id'] == $u['id'] ? ' disabled' : '') . '>' . $opts . '</select></form>'
-          . $f('toggle', $r['active'] ? 'Désactiver' : 'Réactiver', '', $r['active'] ? 'ad-txt x' : 'ad-txt') . $f('reset2fa', 'Réinit. 2FA')
-          . '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="setpw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="ad-txt">Changer</button></form></div></li>';
+          . $f('toggle', $r['active'] ? 'Désactiver' : 'Réactiver', '', $r['active'] ? 'sv-txt x' : 'sv-txt') . $f('reset2fa', 'Réinit. 2FA')
+          . '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="setpw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="sv-txt">Changer</button></form></div></li>';
     }
     $ro = ''; foreach (ROLES as $k => $v) $ro .= '<option value="' . $k . '"' . ($k === 'manager' ? ' selected' : '') . '>' . h($v) . '</option>';
     shell($u, 'users', 'Équipe', '<h1>Équipe</h1><p class="hint"><b>Propriétaire</b> : tout, y compris équipe et activité. <b>Gestionnaire</b> : modifie logements, excursions, transferts, photos, prix. <b>Lecture seule</b> : consulte sans modifier.</p>'
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<ul class="ul">' . $rows . '</ul>'
-      . '<form method="post" class="ad-card flat"><h2>Ajouter un utilisateur</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<ul class="ul">' . $rows . '</ul>'
+      . '<form method="post" class="sv-card flat"><h2>Ajouter un utilisateur</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
       . field('Utilisateur', 'username', 'text', 'autocapitalize="none" required') . field('Nom (facultatif)', 'name') . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password" required')
-      . '<label class="ad-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="ad-btn">Créer</button></form>');
+      . '<label class="sv-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="sv-btn">Créer</button></form>');
 }
 
 if ($path === '/log') {
@@ -366,7 +414,7 @@ if ($path === '/log') {
     foreach ($rs->fetchAll() as $r) $rows .= '<tr><td>' . h($r['ts']) . '</td><td>' . h($r['username'] ?: '—') . '</td><td>' . h($r['action']) . '</td><td>' . h(trim($r['kind'] . ' ' . $r['ref'])) . '</td><td class="dt">' . nl2br(h($r['detail'])) . '</td><td>' . h($r['ip']) . '</td></tr>';
     $us = ''; foreach (q('SELECT username FROM users ORDER BY username')->fetchAll() as $r) $us .= '<option' . ($uf === $r['username'] ? ' selected' : '') . '>' . h($r['username']) . '</option>';
     shell($u, 'log', 'Activité', '<h1>Activité</h1><p class="hint">Qui a fait quoi, et quand (heure UTC). ' . $tot . ' événements.</p>'
-      . '<form class="flt" method="get"><select name="u"><option value="">Tous les utilisateurs</option>' . $us . '</select><input name="a" placeholder="Action (ex. modification)" value="' . h($af) . '"><button class="ad-btn ghost">Filtrer</button></form>'
+      . '<form class="flt" method="get"><select name="u"><option value="">Tous les utilisateurs</option>' . $us . '</select><input name="a" placeholder="Action (ex. modification)" value="' . h($af) . '"><button class="sv-btn ghost">Filtrer</button></form>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Sur</th><th>Détail</th><th>IP</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">Plus ancien →</a>' : '') . '</p>');
 }

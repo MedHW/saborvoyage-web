@@ -47,12 +47,12 @@ function resa_list(array $u): never {
     $qs = http_build_query(array_filter(['q' => $f['q'], 's' => $f['s'], 'k' => $f['k'], 'from' => $f['from'], 'to' => $f['to'], 'test' => $f['test'] ? 1 : '']));
     $opt = fn(array $o, string $cur, string $all) => '<option value="">' . $all . '</option>' . implode('', array_map(fn($k, $v) => '<option value="' . h((string)$k) . '"' . ($cur === (string)$k ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($o), $o));
     $gw = pay_cfg()['gateway'];
-    $banner = $gw === 'none' ? '<p class="ad-err">Le paiement en ligne est <b>fermé</b> : le site n\'accepte aucune réservation payante. Voir LISEZMOI.md pour l\'ouvrir.</p>'
-      : ($gw === 'sandbox' ? '<p class="ad-warn"><b>Mode TEST</b> : la passerelle est simulée, aucun argent réel. Les réservations de test sont masquées sauf si vous cochez « Afficher les tests ».</p>' : '');
+    $banner = $gw === 'none' ? '<p class="sv-err">Le paiement en ligne est <b>fermé</b> : le site n\'accepte aucune réservation payante. Voir LISEZMOI.md pour l\'ouvrir.</p>'
+      : ($gw === 'sandbox' ? '<p class="sv-warn"><b>Mode TEST</b> : la passerelle est simulée, aucun argent réel. Les réservations de test sont masquées sauf si vous cochez « Afficher les tests ».</p>' : '');
     shell($u, 'resa', 'Réservations', '<h1>Réservations et paiements</h1>' . $banner
       . '<div class="kp"><div><small>Encaissé en ligne</small><b>' . h(money((int)$T['paid'])) . '</b></div><div><small>Soldes à encaisser sur place</small><b>' . h(money((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(money((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
       . '<form class="flt" method="get"><input name="q" placeholder="Référence, nom, e-mail, téléphone" value="' . h($f['q']) . '"><select name="s">' . $opt(B_STATUS + ['balance' => 'Solde à encaisser'], $f['s'], 'Tous les états') . '</select><select name="k">' . $opt(B_KIND, $f['k'], 'Tous les types') . '</select>'
-      . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="ad-btn ghost">Filtrer</button> ' . (can_edit($u) ? '<a class="ad-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
+      . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn ghost">Filtrer</button> ' . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
       . '<p class="hint">' . $tot . ' réservation(s). Les montants sont en euros ; les totaux portent sur le filtre en cours.</p>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Référence</th><th>Service</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th><th>État</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8">Aucune réservation.</td></tr>') . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');
@@ -104,13 +104,13 @@ function resa_detail(array $u, string $ref): never {
         $b = booking_get($ref);
     }
     $ed = can_edit($u);
-    $f = fn(string $do, string $label, string $cls = 'ad-btn ghost', string $conf = '') => '<form method="post" class="inl"' . ($conf ? ' onsubmit="return confirm(\'' . h($conf) . '\')"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
+    $f = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post" class="inl"' . ($conf ? ' onsubmit="return confirm(\'' . h($conf) . '\')"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
     $acts = '';
     if ($ed) {
-        if ($b['status'] === 'paid' && !$b['balance_paid_at'] && (int)$b['paid_c'] < (int)$b['total_c']) $acts .= $f('balance', 'Solde encaissé sur place', 'ad-btn');
+        if ($b['status'] === 'paid' && !$b['balance_paid_at'] && (int)$b['paid_c'] < (int)$b['total_c']) $acts .= $f('balance', 'Solde encaissé sur place', 'sv-btn');
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $f('check', 'Vérifier auprès de Payzone');
-        if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $f('cancel', 'Annuler la réservation', 'ad-btn danger', 'Annuler cette réservation et libérer les dates ?');
-        if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $f('refund', 'Marquer comme remboursée', 'ad-btn ghost', 'Confirmer que le remboursement a bien été fait dans Payzone ?');
+        if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $f('cancel', 'Annuler la réservation', 'sv-btn danger', 'Annuler cette réservation et libérer les dates ?');
+        if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $f('refund', 'Marquer comme remboursée', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans Payzone ?');
     }
     $rows = ''; foreach (voucher_lines($b) as $l) $rows .= '<tr><th>' . h($l[0]) . '</th><td>' . h($l[1]) . '</td></tr>';
     $d = $b['d'];
@@ -131,11 +131,11 @@ function resa_detail(array $u, string $ref): never {
     foreach (q('SELECT * FROM payments WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll() as $p)
         $pm .= '<tr><td>' . h($p['created_at']) . '</td><td>' . h($p['gateway']) . '</td><td>' . h($p['status']) . '</td><td class="num">' . h(money((int)$p['amount_c'], $p['currency'] ?: 'EUR')) . '</td><td>' . h($p['tx']) . '</td></tr>';
     shell($u, 'resa', $ref, '<p><a href="/reservations">← Toutes les réservations</a></p><h1>' . h($ref) . ' ' . badge($b) . '</h1>'
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '')
-      . '<div class="ad-card flat"><table class="dt2">' . $rows . '</table></div>'
-      . '<div class="acts2">' . $acts . ($b['status'] === 'paid' ? '<a class="ad-btn ghost" href="' . h($wa) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>' : '') . '</div>'
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '')
+      . '<div class="sv-card flat"><table class="dt2">' . $rows . '</table></div>'
+      . '<div class="acts2">' . $acts . ($b['status'] === 'paid' ? '<a class="sv-btn ghost" href="' . h($wa) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>' : '') . '</div>'
       . (!$ed ? '<p class="hint">Rôle lecture seule : vous pouvez consulter mais pas modifier.</p>' : '')
-      . ($ed ? '<form method="post" class="ad-card flat"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><label class="ad-f"><span>Note interne</span><textarea name="note" rows="3" maxlength="1000">' . h($b['note']) . '</textarea></label><button class="ad-btn ghost">Enregistrer la note</button></form>' : '')
+      . ($ed ? '<form method="post" class="sv-card flat"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><label class="sv-f"><span>Note interne</span><textarea name="note" rows="3" maxlength="1000">' . h($b['note']) . '</textarea></label><button class="sv-btn ghost">Enregistrer la note</button></form>' : '')
       . '<h2>Paiements reçus de la passerelle</h2><div class="tw"><table class="lg"><thead><tr><th>Date (UTC)</th><th>Passerelle</th><th>État</th><th>Montant</th><th>Transaction</th></tr></thead><tbody>' . ($pm ?: '<tr><td colspan="5">Aucun retour de la passerelle.</td></tr>') . '</tbody></table></div>'
       . '<h2>Historique</h2><ul class="tl2">' . ($ev ?: '<li>Aucun événement.</li>') . '</ul>');
 }
@@ -143,9 +143,9 @@ function resa_detail(array $u, string $ref): never {
 /** Pagina de pago simulada. Rotulada TEST de forma imposible de confundir con una real. */
 function sandbox_page(array $b): never {
     $k = book_k($b['ref']);
-    page('Paiement TEST', '<div class="ad-login"><form class="ad-card" method="post" action="/pay/sandbox" style="border:3px solid #d9822b">'
+    page('Paiement TEST', '<div class="sv-login"><form class="sv-card" method="post" action="/pay/sandbox" style="border:3px solid #d9822b">'
       . '<p style="background:#fff3cd;padding:10px;border-radius:8px;margin:0 0 12px"><b>PAGE DE PAIEMENT DE TEST</b><br>Ce n\'est pas la vraie page Payzone. Aucun argent n\'est débité.</p>'
       . '<h1>' . h(money((int)$b['charge_c'], $b['charge_currency'])) . '</h1><p>Réservation ' . h($b['ref']) . '<br>' . h($b['item_label']) . '</p>'
       . '<input type="hidden" name="ref" value="' . h($b['ref']) . '"><input type="hidden" name="k" value="' . h($k) . '"><input type="hidden" name="t" value="' . h((string)($_GET['t'] ?? '')) . '">'
-      . '<button class="ad-btn" name="res" value="success">Simuler un paiement réussi</button> <button class="ad-btn ghost" name="res" value="fail">Simuler un refus de la banque</button> <button class="ad-txt" name="res" value="cancel">Annuler</button></form></div>', '', preg_replace('#^(https?://[^/]+).*#', '$1', public_base()));
+      . '<button class="sv-btn" name="res" value="success">Simuler un paiement réussi</button> <button class="sv-btn ghost" name="res" value="fail">Simuler un refus de la banque</button> <button class="sv-txt" name="res" value="cancel">Annuler</button></form></div>', '', preg_replace('#^(https?://[^/]+).*#', '$1', public_base()));
 }
