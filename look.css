@@ -199,9 +199,9 @@ html.anim .pm{animation:thump .5s cubic-bezier(.3,1.5,.5,1) 1.5s backwards}
  .pc{position:absolute;inset:0;z-index:1}
  .print.p1{width:300px;right:max(40px,calc(50% - 640px));top:64px;transform:rotate(3deg);--r0:3deg}
  .pm.on1{width:340px;left:max(30px,calc(50% - 650px));top:96px;transform:rotate(-10deg)}
- .print.p2a{width:230px;left:max(28px,calc(50% - 660px));top:120px;transform:rotate(-6deg);--r0:-6deg}
+ .print.p2a{width:230px;left:max(28px,calc(50% - 660px));top:110px;transform:rotate(-6deg);--r0:-6deg}
  .print.p2b{width:250px;right:max(40px,calc(50% - 640px));top:58px;transform:rotate(4deg);--r0:4deg}
- .print.p2c{width:200px;right:max(200px,calc(50% - 470px));top:300px;transform:rotate(-3deg);--r0:-3deg}
+ .print.p2c{width:180px;left:max(190px,calc(50% - 500px));top:44px;transform:rotate(5deg);--r0:5deg}
  .print.p3{width:250px;left:max(40px,calc(50% - 620px));top:84px;transform:rotate(-2.5deg);--r0:-2.5deg}
  .stamp{width:230px;right:max(60px,calc(50% - 600px));top:70px;transform:rotate(4deg)}
  .pm.on4{width:330px;right:max(150px,calc(50% - 500px));top:150px;transform:rotate(-14deg)}
