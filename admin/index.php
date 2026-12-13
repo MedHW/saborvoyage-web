@@ -238,6 +238,7 @@ if (str_starts_with($path, '/api/')) {
             $d = json_decode($raw, true);
             if (!is_array($d)) json_out(['error' => 'json'], 400);
             unset($d['id']);
+            if ($kind === 'rev') $d = rev_clean($d);
             if ($kind === 'cal') { // solo se aceptan los enlaces; las fechas las gestionan la sync, las reservas y /api/ical/*
                 $u2 = []; foreach (ICAL_SRC_IMPORT as $s0) $u2[$s0] = ical_clean_url((string)($d['urls'][$s0] ?? ''));
                 $doc = cal_update($id, function (array $c) use ($u2) { $c['urls'] = $u2; return $c; }, $u['username']);

@@ -246,6 +246,25 @@ html.anim .rv.on{opacity:1;transform:none}
 @media(min-width:960px){.dgrid{grid-template-columns:minmax(0,1fr) 360px}}
 .aside{border:1px solid var(--line);border-radius:20px;padding:22px;align-self:start;position:sticky;top:84px}
 .aside .big{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.revs{margin:34px 0 0}
+.revs h2{font-size:24px;margin:0 0 14px;letter-spacing:-.02em}
+.rvsum{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;color:var(--mut);font-size:15px}
+.rvsum .big{font-size:38px;font-weight:800;color:var(--ink);letter-spacing:-.03em;line-height:1}
+.rvst{font-size:19px;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,#E0A526 var(--p,100%),#DCCFBD 0);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;white-space:nowrap}
+.rvg{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:720px){.rvg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rvc{border:1px solid var(--line);border-radius:18px;padding:18px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.rvc .t{display:flex;align-items:center;gap:8px}
+.rvc .t b{font-size:15px}
+.rvc h3{margin:2px 0 0;font-size:16px}
+.rvc p{margin:0;color:#4A382C;line-height:1.55;font-size:15px}
+.rvc .rvf{margin-top:auto;padding-top:6px;font-size:13px;color:var(--mut)}
+.rvc .rvf b{color:var(--ink)}
+.rvmore>summary{list-style:none;cursor:pointer;margin:14px 0 0;display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border:1px solid var(--line);border-radius:14px;font-weight:700;color:var(--acc);background:#fff}
+.rvmore>summary::-webkit-details-marker{display:none}
+.rvmore[open]>summary{display:none}
+.rvmore .rvg{margin-top:14px}
+.rvsrc{margin:14px 0 0;font-size:14px}.rvsrc a{color:var(--acc);font-weight:700}
 .units{display:flex;flex-direction:column;gap:18px}
 .unit{border:1px solid var(--line);border-radius:18px;overflow:hidden}
 .strip{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
@@ -369,6 +388,24 @@ function reveal(){
   io=io||new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px',threshold:.08});
   document.querySelectorAll('.rv:not(.on)').forEach(e=>io.observe(e));
 }
+/* avis Booking.com cochés dans l'admin (onglet Avis), regroupés par logement */
+function revBlock(r){
+  const docs=r.units.map(u=>({u,d:(SV.rev||[]).find(x=>x.id===r.id+'--'+u.id)})).filter(x=>x.d&&x.d.items&&x.d.items.length);
+  if(!docs.length)return '';
+  const lang=document.documentElement.lang||'fr',many=docs.length>1;
+  const f1=n=>(Math.round(n*10)/10).toFixed(1).replace('.',lang==='en'?'.':',');
+  const stars=s=>`<span class="rvst" style="--p:${Math.max(0,Math.min(100,Math.round(s)*10))}%" role="img" aria-label="${f1(Math.round(s)/2)} / 5">★★★★★</span>`;
+  const mon=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||'');return m?new Date(+m[1],+m[2]-1,1).toLocaleDateString(lang==='fr'?'fr-FR':lang==='es'?'es-ES':'en-GB',{month:'long',year:'numeric'}):''};
+  const all=docs.flatMap(x=>x.d.items.map(i=>({i,u:x.u})));
+  const card=({i,u})=>`<article class="rvc"><div class="t">${i.score?`${stars(i.score)}<b>${f1(i.score)}</b>`:''}</div>${i.title?`<h3>${esc(i.title)}</h3>`:''}<p>${esc(i.text)}</p><div class="rvf"><b>${esc(i.name||'Voyageur')}</b>${i.country?' · '+esc(i.country):''}${mon(i.date)?' · '+esc(mon(i.date)):''}${many?' · '+esc(u.n):''}</div></article>`;
+  const scored=docs.every(x=>+x.d.score>0);
+  const tot=docs.reduce((n,x)=>n+(+x.d.count||0),0);
+  const avg=scored?docs.reduce((a,x)=>a+x.d.score*(+x.d.count||1),0)/docs.reduce((a,x)=>a+(+x.d.count||1),0):0;
+  const head=avg?`<div class="rvsum"><span class="big">${f1(avg)}</span>${stars(avg)}<span>${tot?tot+' avis · ':''}Booking.com</span></div>`:`<div class="rvsum"><span>Avis vérifiés Booking.com</span></div>`;
+  const first=all.slice(0,4).map(card).join(''),rest=all.slice(4).map(card).join('');
+  const link=docs.length===1&&docs[0].d.url?`<p class="rvsrc"><a href="${esc(docs[0].d.url)}" target="_blank" rel="noopener noreferrer">Voir tous les avis sur Booking.com ↗</a></p>`:'';
+  return `<section class="revs" aria-labelledby="rvh"><h2 id="rvh">Avis des voyageurs</h2>${head}<div class="rvg">${first}</div>${rest?`<details class="rvmore"><summary>Voir plus d'avis</summary><div class="rvg">${rest}</div></details>`:''}${link}</section>`;
+}
 function acc(r){
   const ph=allPhotos(r);
   V.innerHTML=`<div class="wrap"><div class="crumb"><a href="/logements">Logements</a> / ${esc(r.name)}</div>
@@ -379,6 +416,7 @@ function acc(r){
    <h2 style="font-size:24px;margin:0 0 14px;letter-spacing:-.02em">Choisissez votre logement</h2>
    <div class="units">${r.units.map((u,i)=>`<article class="unit"><div class="strip">${u.ph.map((p,j)=>`<button data-photos="unit:${r.id}:${i}" data-start="${j}" aria-label="Photo ${j+1} de ${esc(u.n)}"><img src="${img(p)}" alt="" loading="lazy"></button>`).join('')}</div>
      <div class="ub"><div><h3>${esc(u.n)}</h3><p>${esc(u.b)}</p><p>${u.ph.length} photos</p></div><div class="r">${u.p?`<span><b>${eur(u.p)}</b> / nuit</span>`:''}<button class="btn" data-book="acc:${r.id}:${i}">Réserver</button></div></div></article>`).join('')}</div>
+   ${revBlock(r)}
   </div>
   <aside class="aside"><div class="note">À partir de</div><div class="big">${eur(r.from)} <span style="font-size:16px;font-weight:500">/ nuit</span></div><p class="note">Payez tout en ligne ou un acompte de 30 %, le reste à l'arrivée.</p><button class="btn" style="width:100%" data-book="acc:${r.id}">Choisir mes dates</button><p class="note" style="margin-top:12px">Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.</p></aside>
   </div></div>
