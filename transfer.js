@@ -23,7 +23,7 @@ const sub=l=>l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · 
    on "distance réelle par la route", asked once to the server (openrouteservice or Google, see
    admin /api/distance). one() returns the price, 0 when this vehicle is not offered, -1 when the
    trip is longer than the last band. */
-const DEF={road:false,contact:{n:'Badr',tel:''}};
+const DEF={road:false,contact:{tel:''}};
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{};return {...DEF,...c,contact:{...DEF.contact,...(c.contact||{})}}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 function one(v,k){
@@ -49,7 +49,7 @@ function road(){
   return true;
 }
 function total(v){const p=one(v,trip().k);return T.trip==='ret'?p*2:p}
-function manager(){const c=conf().contact,tel=String(c.tel||SV.site.tel1||'');return {n:c.n||'Badr',tel,wa:'https://wa.me/'+tel.replace(/\D/g,'')}}
+function manager(){const c=conf().contact,tel=String(c.tel||SV.site.tel1||'');return {n:'Sabor Voyages',tel,wa:'https://wa.me/'+tel.replace(/\D/g,'')}}
 
 /* which places a field may offer: an airport transfer has an airport at one end, a city transfer has none */
 const isAir=l=>l&&l.type==='air';
@@ -66,13 +66,13 @@ function barHTML(){
   return '<div class="tb-kind" role="radiogroup" aria-label="Type de transfert"><label'+(air?' class="on"':'')+'><input type="radio" name="tb-kind" value="air"'+(air?' checked':'')+'>'+KIC.air+'<span>Transfert aéroport</span></label><label'+(air?'':' class="on"')+'><input type="radio" name="tb-kind" value="city"'+(air?'':' checked')+'>'+KIC.city+'<span>Transfert ville</span></label></div>'+
    '<p class="tb-sub">'+(air?'Depuis ou vers un aéroport, avec suivi de votre vol.':'Dans une ville ou entre deux villes, de porte à porte.')+'</p>'+
    '<div class="tb-trip" role="radiogroup" aria-label="Aller simple ou aller-retour"><label><input type="radio" name="tb-trip" value="one"'+(T.trip==='one'?' checked':'')+'>Aller simple</label><label><input type="radio" name="tb-trip" value="ret"'+(T.trip==='ret'?' checked':'')+'>Aller-retour</label></div>'+
-   '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
+   '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'"><div class="tb-pl">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
    '<button type="button" class="tb-swap" aria-label="Inverser départ et destination"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></button>'+
-   ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+
-   '<div class="tb-f"><label><span>Date et heure</span><span class="tb-dt"><input type="date" data-k="date" min="'+today()+'" value="'+T.date+'"><input type="time" data-k="time" step="900" value="'+T.time+'"></span></label></div>'+
-   (T.trip==='ret'?'<div class="tb-f"><label><span>Retour</span><span class="tb-dt"><input type="date" data-k="rdate" min="'+T.date+'" value="'+T.rdate+'"><input type="time" data-k="rtime" step="900" value="'+T.rtime+'"></span></label></div>':'')+
+   ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+'</div><div class="tb-wh">'+
+   '<div class="tb-f tb-d"><label><span>Date et heure</span><span class="tb-dt"><input type="date" data-k="date" min="'+today()+'" value="'+T.date+'"><input type="time" data-k="time" step="900" value="'+T.time+'"></span></label></div>'+
+   (T.trip==='ret'?'<div class="tb-f tb-d"><label><span>Retour</span><span class="tb-dt"><input type="date" data-k="rdate" min="'+T.date+'" value="'+T.rdate+'"><input type="time" data-k="rtime" step="900" value="'+T.rtime+'"></span></label></div>':'')+
    '<div class="tb-f tb-n"><label><span>Passagers</span><select data-k="n">'+pax+'</select></label></div>'+
-   '<button class="btn tb-go">Rechercher</button></div><p class="tb-err" role="alert" hidden></p>';
+   '<button class="btn tb-go">Rechercher</button></div></div><p class="tb-err" role="alert" hidden></p>';
 }
 function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
@@ -135,10 +135,10 @@ function journey(){
 function options(){
   const air=isAir(T.from)?T.from:isAir(T.to)?T.to:null,arr=isAir(T.from);
   const k=trip().k,far=SV.fleet.some(v=>one(v,k)<0);
-  if(T.n>8){const m=manager(),msg='Bonjour '+m.n+', nous sommes un groupe de plus de 8 personnes et souhaitons un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+'.';
-    return '<section class="tcard tfar"><p class="tkick">Groupe de plus de 8 personnes</p><h2>'+esc(m.n)+' organise votre transfert de groupe</h2><p>Minibus ou plusieurs véhicules : '+esc(m.n)+', notre responsable des transferts, vous répond en quelques minutes avec un prix fixe.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
-  if(far){const m=manager(),msg='Bonjour '+m.n+', je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
-    return '<section class="tcard tfar"><p class="tkick">Trajet longue distance · environ '+k+' km</p><h2>Pour ce trajet, '+esc(m.n)+' vous fait un prix sur mesure</h2><p>Au-delà de cette distance, le prix dépend de l\'itinéraire, des pauses et du véhicule. '+esc(m.n)+', notre responsable des transferts, vous répond en quelques minutes avec un prix ferme.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
+  if(T.n>8){const m=manager(),msg='Bonjour Sabor Voyages, nous sommes un groupe de plus de 8 personnes et souhaitons un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+'.';
+    return '<section class="tcard tfar"><p class="tkick">Groupe de plus de 8 personnes</p><h2>Nous organisons votre transfert de groupe</h2><p>Minibus ou plusieurs véhicules : notre équipe vous répond en quelques minutes avec un prix fixe.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
+  if(far){const m=manager(),msg='Bonjour Sabor Voyages, je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
+    return '<section class="tcard tfar"><p class="tkick">Trajet longue distance · environ '+k+' km</p><h2>Pour ce trajet, un prix sur mesure</h2><p>Au-delà de cette distance, le prix dépend de l\'itinéraire, des pauses et du véhicule. Notre équipe vous répond en quelques minutes avec un prix ferme.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
   const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&one(v,k)>0);
   let h='';
   if(air)h+='<section class="tcard"><h2>'+(arr?'Ajoutez votre vol : le chauffeur suit votre arrivée':'Ajoutez votre vol pour partir à la bonne heure')+'</h2><p>'+(arr?'Si l\'avion a du retard, l\'heure de prise en charge s\'adapte. Le chauffeur vous attend avec une pancarte à votre nom.':'Nous vérifions que l\'heure de prise en charge vous laisse le temps d\'enregistrer.')+'</p><label class="tf"><span>Numéro de vol (facultatif)</span><input data-t="flight" placeholder="ex. AT 801" autocapitalize="characters" value="'+esc(T.flight)+'"></label></section>';
@@ -152,11 +152,11 @@ function options(){
   return h;
 }
 function contact(){
-  const c=T.c,cc=[['+212','Maroc'],['+33','France'],['+34','Espagne'],['+32','Belgique'],['+41','Suisse'],['+31','Pays-Bas'],['+49','Allemagne'],['+39','Italie'],['+44','Royaume-Uni'],['+1','États-Unis, Canada']];
+  const c=T.c;
   return '<section class="tcard"><p class="tkick">Étape 1 sur 2</p><h2>Vos coordonnées</h2><p>Le chauffeur s\'en sert pour vous joindre si besoin.</p>'+
    '<div class="tgrid"><label class="tf"><span>Prénom</span><input data-c="fn" autocomplete="given-name" value="'+esc(c.fn)+'"></label><label class="tf"><span>Nom</span><input data-c="ln" autocomplete="family-name" value="'+esc(c.ln)+'"></label></div>'+
    '<label class="tf"><span>E-mail</span><input data-c="mail" type="email" autocomplete="email" value="'+esc(c.mail)+'"></label>'+
-   '<div class="tf"><span id="tel-l">Téléphone (WhatsApp de préférence)</span><div class="ttel"><select data-c="cc" aria-label="Indicatif du pays">'+cc.map(x=>'<option value="'+x[0]+'"'+(c.cc===x[0]?' selected':'')+'>'+x[0]+' '+x[1]+'</option>').join('')+'</select><input data-c="tel" type="tel" autocomplete="tel-national" aria-labelledby="tel-l" value="'+esc(c.tel)+'"></div></div>'+
+   '<div class="tf"><span id="tel-l">Téléphone (WhatsApp de préférence)</span><div class="ttel">'+Phone.html({value:c.cc,iso:c.iso})+'<input data-c="tel" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="6 12 34 56 78" aria-labelledby="tel-l" value="'+esc(c.tel)+'"></div></div>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="opt">Retour</button><button class="btn" data-step="pay">Continuer vers le paiement</button></div></section>';
 }
 function pay(){
@@ -188,7 +188,7 @@ const V=document.getElementById('view');
 V.addEventListener('input',e=>{
   const t=e.target;if(!t.closest('.tp'))return;
   if(t.dataset.t)T[t.dataset.t]=t.value;
-  if(t.dataset.c)T.c[t.dataset.c]=t.value;
+  if(t.dataset.c){T.c[t.dataset.c]=t.value;if(t.dataset.iso)T.c.iso=t.dataset.iso}
 });
 V.addEventListener('change',e=>{
   const t=e.target;if(!t.closest('.tp'))return;

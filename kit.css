@@ -45,3 +45,29 @@
 .k-tick{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;background:var(--k-acc,#222);color:var(--k-on,#fff);font-size:32px;line-height:64px}
 .k-done h2{padding:0}
 .k-go:disabled{opacity:.45;cursor:not-allowed}
+
+/* indicatif téléphonique (phone.js) */
+.pp{position:relative}
+.pp-b{display:flex;align-items:center;gap:8px;height:100%;min-height:48px;padding:0 12px;border:1px solid #BEBAAF;border-radius:12px;background:#fff;color:var(--ink,#222);font:inherit;font-size:16px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pp-b img,.pp-l img{width:24px;height:18px;border-radius:3px;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.12);flex:none}
+.pp-b svg{color:var(--mut,#666)}
+.pp-b:focus-visible{outline:3px solid var(--acc,#333);outline-offset:1px}
+.pp-p{position:absolute;left:0;top:calc(100% + 6px);z-index:80;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid var(--line,#ddd);border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.22);padding:10px;display:flex;flex-direction:column;gap:8px}
+.pp-top{display:none;justify-content:space-between;align-items:center;padding:2px 4px;font-size:17px}
+.pp-x{border:0;background:none;font-size:28px;line-height:1;width:40px;height:40px;cursor:pointer;color:var(--ink,#222)}
+.pp-s{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #BEBAAF;border-radius:10px;width:100%;box-sizing:border-box}
+.pp-s:focus{outline:2px solid var(--acc,#333);outline-offset:0}
+.pp-l{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;overscroll-behavior:contain}
+.pp-l li[data-iso]{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:15px}
+.pp-l li[data-iso]:hover,.pp-l li.on{background:var(--soft,#F4F1EC)}
+.pp-l li[aria-selected=true]{font-weight:700}
+.pp-n{flex:1;min-width:0}
+.pp-d{color:var(--mut,#666);font-variant-numeric:tabular-nums}
+.pp-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut,#666);padding:8px 10px 4px}
+.pp-e{padding:14px 10px;color:var(--mut,#666)}
+@media(max-width:600px){
+  .pp-p{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:80vh;border-radius:20px 20px 0 0;padding:12px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax rgba(20,10,5,.5)}
+  .pp-top{display:flex}
+  .pp-l{max-height:none;flex:1}
+  html.pp-lock body{overflow:hidden}
+}

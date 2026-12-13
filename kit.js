@@ -93,7 +93,7 @@ function render(){
     h+=summary()+'<button class="k-go" data-go="2"'+(c?' disabled':'')+'>Continuer</button>';
   }else if(B.step===2){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
-    h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+field('Téléphone (WhatsApp)','k-tl','<input id="k-tl" type="tel" autocomplete="tel" placeholder="+33 6 12 34 56 78" value="'+esc(B.tel)+'">')+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
+    h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
     const amt=t==null?null:(B.pay==='dep'?Math.round(t*0.3*100)/100:t);
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err" hidden></p>';
@@ -109,7 +109,7 @@ body.addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;
   const to=+g.dataset.go;
-  if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.tel=body.querySelector('#k-tl').value.trim();B.mail=body.querySelector('#k-ml').value.trim();
+  if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.num=body.querySelector('#k-tl').value.trim();{const h=body.querySelector('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}B.mail=body.querySelector('#k-ml').value.trim();
     const er=body.querySelector('.k-err');B.ok=body.querySelector('#k-ok').checked;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;return}
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}}
