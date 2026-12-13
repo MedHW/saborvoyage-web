@@ -1,7 +1,7 @@
 /* Private transfers: search bar with place autocomplete, priced vehicle options,
    contact details, payment choice. State lives in T so it survives page changes. */
 (function(){
-const {esc,eur,iso,addDays}=K;
+const {esc,money,payAmt,curNote,iso,addDays}=K;
 const today=()=>iso(new Date());
 const T={kind:'air',trip:'one',from:null,to:null,date:iso(addDays(new Date(),7)),time:'12:00',rdate:'',rtime:'12:00',n:2,step:'opt',veh:null,flight:'',seat:0,c:{fn:'',ln:'',mail:'',cc:'+212',tel:''},pay:'full',ok:false,ref:''};
 const ICON={
@@ -158,7 +158,7 @@ function journey(){
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
   h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="/conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
-  if(T.veh){const p=one(T.veh,k);h+='<section class="tcard"><h3>Détail du prix</h3><p class="trow"><span>Aller</span><span>'+eur(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+eur(p)+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+eur(total(T.veh))+'</span></p></section>'}
+  if(T.veh){const p=one(T.veh,k);h+='<section class="tcard"><h3>Détail du prix</h3><p class="trow"><span>Aller</span><span>'+money(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+money(p)+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+payAmt(total(T.veh))+'</span></p></section>'}
   return h;
 }
 function options(){
@@ -174,7 +174,7 @@ function options(){
   h+='<section class="tcard"><h2>'+(T.trip==='ret'?'Aller-retour':'Aller simple')+' pour '+T.n+' passager'+(T.n>1?'s':'')+'</h2><p>Véhicule privé avec chauffeur. Le prix est fixé maintenant, il ne change pas sur place.</p>';
   if(!vs.length)h+='<p class="tempty">Pour un groupe de cette taille, écrivez-nous sur WhatsApp au '+esc(SV.site.tel1)+' : nous préparons un devis avec plusieurs véhicules.</p>';
   vs.forEach((v,i)=>{
-    h+='<article class="tv"><div><h3>'+esc(v.n)+'</h3><p>'+esc(v.u||'')+'</p><p class="tv-m"><span>'+v.seats+' places</span><span>'+v.bags+' valises</span><span>Annulation gratuite</span><span>Accueil avec pancarte</span></p></div><div class="tv-p"><b>'+eur(total(v))+'</b>'+(T.trip==='ret'?'<small>aller et retour</small>':'')+'<button class="btn" data-veh="'+esc(v.id)+'">Choisir</button></div></article>';
+    h+='<article class="tv"><div><h3>'+esc(v.n)+'</h3><p>'+esc(v.u||'')+'</p><p class="tv-m"><span>'+v.seats+' places</span><span>'+v.bags+' valises</span><span>Annulation gratuite</span><span>Accueil avec pancarte</span></p></div><div class="tv-p"><b>'+money(total(v))+'</b>'+(T.trip==='ret'?'<small>aller et retour</small>':'')+'<button class="btn" data-veh="'+esc(v.id)+'">Choisir</button></div></article>';
     if(i===0&&T.trip==='one')h+='<div class="tret"><p><b>Ajouter le retour</b>De '+esc(T.to.name)+' à '+esc(T.from.name)+'</p><div class="tret-f"><span class="tb-dt"><input type="date" data-t="rdate" min="'+T.date+'" value="'+(T.rdate||iso(addDays(new Date(T.date+'T12:00'),7)))+'" aria-label="Date du retour"><input type="time" data-t="rtime" step="900" value="'+T.rtime+'" aria-label="Heure du retour"></span><button class="btn ghost" data-ret>Ajouter le retour</button></div></div>';
   });
   h+='</section><section class="tcard"><h2>Siège enfant <em>Gratuit</em></h2><p>Pour les bébés et les enfants jusqu\'à 11 ans.</p><div class="k-step tstep"><button type="button" data-seat="-1" aria-label="Un siège de moins">−</button><output>'+T.seat+'</output><button type="button" data-seat="1" aria-label="Un siège de plus">+</button></div></section>';
@@ -215,11 +215,11 @@ function greet(done){
 function pay(){
   const t=total(T.veh),dep=Math.round(t*30)/100,amt=T.pay==='dep'?dep:t;
   return greet()+'<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
-   '<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+eur(dep)+' maintenant, '+eur(t-dep)+' au chauffeur</small></span></label></fieldset>'+
+   '<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
+   '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' au chauffeur</small></span></label></fieldset>'+curNote()+
    '<ul class="tck"><li><b>Page sécurisée Payzone</b>vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site</li><li><b>Code de votre banque</b>chaque paiement est validé par 3-D Secure</li><li><b>Visa, Mastercard et cartes marocaines CMI</b></li></ul>'+
    '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
-   '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+eur(amt)+'</button></div></section>';
+   '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+payAmt(amt)+'</button></div></section>';
 }
 /* Les 4 garanties du transfert (accueil + page de réservation) */
 const SI=d=>'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';

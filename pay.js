@@ -2,7 +2,7 @@
    et affiche le résultat au retour. Le navigateur n'a aucun pouvoir de confirmer un paiement :
    il demande l'état au serveur, qui l'a vérifié auprès de Payzone. */
 (function(){
-const {esc,eur}=K;
+const {esc,money,payAmt}=K;
 const API=()=>window.SV_API||'https://admin.saborvoyage.com';
 const wa=()=>{const t=String((SV.site||{}).tel1||'').replace(/\D/g,'');return t?'https://wa.me/'+t:'/contact'};
 const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:r.status,j:{}}));
@@ -15,7 +15,7 @@ function errText(r){
   if(r.code==='closed')return 'Le paiement en ligne n\'est pas encore ouvert. Écrivez-nous sur WhatsApp pour réserver.';
   if(r.code==='lead')return r.msg;
   if(r.code==='net'||r.code==='gateway')return 'Le service de paiement ne répond pas. Rien n\'a été débité. Réessayez dans un instant.';
-  if(r.code==='price')return 'Le prix a changé : le nouveau total est '+eur(r.total)+'. Rechargez la page pour le voir.';
+  if(r.code==='price')return 'Le prix a changé : le nouveau total est '+payAmt(r.total)+'. Rechargez la page pour le voir.';
   return r.msg||'La réservation n\'a pas pu être enregistrée. Rien n\'a été débité.';
 }
 let timer=0;
@@ -29,7 +29,7 @@ function page(ref,k){
   const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';
   function draw(d){
     if(d.status==='paid'){
-      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+eur(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+eur(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+docs(d)+msg(d)+back);
+      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+payAmt(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+payAmt(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+docs(d)+msg(d)+back);
     }else if(d.status==='pending'&&n<14){
       shell('…','Confirmation du paiement',recap(d)+'<p>Nous attendons la confirmation de Payzone. Cela prend quelques secondes.</p>');
       timer=setTimeout(poll,3000);

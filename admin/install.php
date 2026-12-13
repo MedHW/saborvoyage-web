@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               'cors' => 'https://saborvoyage.com,https://www.saborvoyage.com',
               'secret' => bin2hex(random_bytes(32)),
               // Paiements : 'none' (fermé) | 'sandbox' (simulé, pour tester) | 'payzone'. Voir LISEZMOI.md
-              'payments' => ['gateway' => 'none', 'currency' => 'EUR']];
+              'payments' => ['gateway' => 'none', 'currency' => 'MAD']];
         if (!empty($v['public_url'])) $c['public_url'] = rtrim($v['public_url'], '/') . '/';
         // prueba de conexion antes de escribir nada
         $pdo = new PDO($dsn, $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $seed = json_decode(file_get_contents(__DIR__ . '/src/seed.json'), true);
             foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? [] as $i => $d) { $id = $d['id']; unset($d['id']); $d['o'] = $i; doc_put($k, $id, $d, 'install'); }
             doc_put('site', 'main', $seed['site'] ?? [], 'install');
+            mad_mark(); // le contenu de départ est déjà en dirhams
             audit('installation', ['id' => null, 'username' => $v['user']]);
         } catch (Throwable $e) { @unlink($f); throw $e; }
         header('Location: /login'); exit;
