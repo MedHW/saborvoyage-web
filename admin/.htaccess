@@ -25,3 +25,8 @@ RedirectMatch 404 ^/(src|storage)(/|$)
 <FilesMatch "^(config\.local\.php|.*\.(sql|json|log|md))$">
   Require all denied
 </FilesMatch>
+
+# CSS/JS: el navegador comprueba cada vez (la URL lleva ?v=fecha, asi que se recargan al cambiar)
+<FilesMatch "\.(css|js)$">
+  Header set Cache-Control "no-cache"
+</FilesMatch>
