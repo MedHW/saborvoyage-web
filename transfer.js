@@ -175,9 +175,33 @@ function contact(){
    '<div class="tf"><span id="tel-l">Téléphone (WhatsApp de préférence)</span><div class="ttel">'+Phone.html({value:c.cc,iso:c.iso})+'<input data-c="tel" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="6 12 34 56 78" aria-labelledby="tel-l" value="'+esc(c.tel)+'"></div></div>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="opt">Retour</button><button class="btn" data-step="pay">Continuer vers le paiement</button></div></section>';
 }
+/* taille du nom sur le panneau : la plus grande qui tient (deux lignes : prénom, nom) */
+let fitRO=null;
+function fitSigns(root){
+  const fit=s=>{const b=s.querySelector('b'),sp=s.querySelector('span');if(!b)return;const r=s.getBoundingClientRect();if(!r.width)return;
+    const L=b.innerHTML.split('<br>').map(x=>x.replace(/&[a-z]+;/g,'_')),n=Math.max(6,...L.map(x=>x.length)),ov=s.closest('.ov');
+    const w=r.width*(ov?.86:.9),h=r.height*(ov?.62:1);
+    b.style.fontSize=Math.max(9,Math.min(ov?h/(L.length*1.08):34,w/(n*.66)))+'px';if(ov&&sp)sp.style.fontSize=Math.max(7,Math.min(r.height*.12,r.width*.072))+'px'};
+  const all=[...root.querySelectorAll('[data-fit]')];all.forEach(fit);
+  if(window.ResizeObserver){if(fitRO)fitRO.disconnect();fitRO=new ResizeObserver(es=>es.forEach(e=>fit(e.target)));all.forEach(s=>fitRO.observe(s))}
+  root.querySelectorAll('.tg-ph img').forEach(i=>{if(!i.complete)i.addEventListener('load',()=>all.forEach(fit),{once:true})});
+}
+/* « Voici ce que vous verrez » : photo du chauffeur, le nom du client écrit sur le panneau (HTML, jamais dans la photo).
+   Photo et position du panneau réglables dans Admin > Réglages ; sans position, le panneau s'affiche sous la photo. */
+const GREET_POS={x:38.5,y:51.6,w:21.2,h:16.6};
+function greet(done){
+  const s=SV.site||{},own=!!s.greet,ph=own?K.img(s.greet):'img/accueil-chauffeur.jpg';
+  const p=own?s.greetPos:GREET_POS,on=p&&+p.w>0&&+p.h>0;
+  const fn=(T.c.fn||'').trim().toUpperCase(),ln=(T.c.ln||'').trim().toUpperCase(),arr=isAir(T.from);
+  const lines=fn||ln?[fn,ln].filter(Boolean):['VOTRE NOM'];
+  const sign='<div class="tg-sign"'+(on?' style="left:'+(+p.x)+'%;top:'+(+p.y)+'%;width:'+(+p.w)+'%;height:'+(+p.h)+'%"':'')+' data-fit><span>Sabor Voyages</span><b>'+lines.map(esc).join('<br>')+'</b></div>';
+  return '<section class="tcard tgreet"><p class="tkick">'+(arr?'À votre arrivée':'Le jour du trajet')+'</p><h2>'+(done?'Votre chauffeur vous attendra ainsi':'Voici ce que vous verrez')+'</h2>'+
+   '<p>'+(arr?'À la sortie des arrivées, votre chauffeur vous attend avec un panneau à votre nom. Il suit votre vol : en cas de retard, il est là quand même.':'À l\'heure prévue, votre chauffeur vous attend à la réception avec un panneau à votre nom.')+'</p>'+
+   '<figure class="tg-ph'+(on?' ov':'')+'"'+(on?' style="--cx:'+(+p.x+p.w/2)+';--cy:'+(+p.y+p.h/2)+';--bx:'+(own?0:14)+'"':'')+'><div class="tg-in"><img src="'+ph+'" alt="Chauffeur Sabor Voyages avec un panneau au nom du client" loading="lazy" width="1400" height="1400">'+(on?sign:'')+'</div></figure>'+(on?'':sign)+'</section>';
+}
 function pay(){
   const t=total(T.veh),dep=Math.round(t*30)/100,amt=T.pay==='dep'?dep:t;
-  return '<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
+  return greet()+'<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
    '<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+eur(dep)+' maintenant, '+eur(t-dep)+' au chauffeur</small></span></label></fieldset>'+
    '<ul class="tck"><li><b>Page sécurisée Payzone</b>vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site</li><li><b>Code de votre banque</b>chaque paiement est validé par 3-D Secure</li><li><b>Visa, Mastercard et cartes marocaines CMI</b></li></ul>'+
@@ -186,7 +210,7 @@ function pay(){
 }
 function done(){
   const t=total(T.veh),amt=T.pay==='dep'?Math.round(t*30)/100:t;
-  return '<section class="tcard tdone"><div class="k-tick" aria-hidden="true">✓</div><h2>Transfert réservé</h2><div class="troute" data-route></div><p>Référence <b>'+T.ref+'</b>. Payé en ligne : '+eur(amt)+(T.pay==='dep'?', reste '+eur(t-amt)+' à régler au chauffeur':'')+'.</p><p>Le bon de réservation part à '+esc(T.c.mail)+' et sur WhatsApp, avec le nom et le numéro du chauffeur la veille du trajet.</p><p class="note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone, puis revient ici.</p><a class="btn" href="#">Retour à l\'accueil</a></section>';
+  return '<section class="tcard tdone"><div class="k-tick" aria-hidden="true">✓</div><h2>Transfert réservé</h2><div class="troute" data-route></div><p>Référence <b>'+T.ref+'</b>. Payé en ligne : '+eur(amt)+(T.pay==='dep'?', reste '+eur(t-amt)+' à régler au chauffeur':'')+'.</p><p>Le bon de réservation part à '+esc(T.c.mail)+' et sur WhatsApp, avec le nom et le numéro du chauffeur la veille du trajet.</p><p class="note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone, puis revient ici.</p><a class="btn" href="#">Retour à l\'accueil</a></section>'+greet(true);
 }
 function page(){
   const V=document.getElementById('view');
@@ -199,6 +223,7 @@ function page(){
    (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():done())+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';
   const b=document.getElementById('tp-bar');if(b)mount(b);
+  fitSigns(V);
   if(ready&&window.Route){const {k,m}=trip();V.querySelectorAll('[data-route]').forEach(el=>Route.mount(el,T.from,T.to,{time:dur(m),km:k+' km'}))}
 }
 const V=document.getElementById('view');

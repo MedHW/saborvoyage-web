@@ -28,7 +28,7 @@ function ask(text,yes){
 }
 function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'item'}
 function freeId(kind,name){const ids=new Set(SV()[kind].map(x=>x.id));let b=slug(name),id=b,n=2;while(ids.has(id))id=b+'-'+n++;return id}
-function setP(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]];x[k[k.length-1]]=v}
+function setP(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]]??(x[k[i]]={});x[k[k.length-1]]=v}
 function fld(label,path,val,o){o=o||{};
   const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
   return '<label class="ad-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
@@ -125,7 +125,9 @@ function editor(){
       '<p class="ad-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
-    h+='<section class="ad-sec"><h3>Logo</h3><p class="ad-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="ad-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="ad-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
+    h+='<section class="ad-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="ad-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyages » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="ad-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
+      '<p class="ad-hint">Position du panneau dans votre photo, en % (gauche, haut, largeur, hauteur). Laissez vide pour afficher le nom sous la photo.</p><div class="ad-2">'+fld('Gauche (%)','greetPos.x',(d.greetPos||{}).x??'',{num:1})+fld('Haut (%)','greetPos.y',(d.greetPos||{}).y??'',{num:1})+fld('Largeur (%)','greetPos.w',(d.greetPos||{}).w??'',{num:1})+fld('Hauteur (%)','greetPos.h',(d.greetPos||{}).h??'',{num:1})+'</div></section>'+
+      '<section class="ad-sec"><h3>Logo</h3><p class="ad-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="ad-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="ad-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
       '<section class="ad-sec"><h3>Page d\'accueil</h3><label class="ad-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="ad-lab">Photos du carrousel ('+d.slides.length+')</div><p class="ad-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
       '<section class="ad-sec"><h3>Coordonnées</h3><div class="ad-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
       '<section class="ad-sec"><h3>Mentions légales</h3><p class="ad-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="ad-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
@@ -208,7 +210,7 @@ window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;
 addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#ad-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.ad-ban'),n=banner();if(b&&!n)b.remove()}});
 
 /* ---------- saving ---------- */
-function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,...(d.slides||[])]}
+function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,d.greet,...(d.slides||[])]}
 async function cleanup(kind,before){
   if(!before)return;const used=S.usedRefs();
   for(const p of new Set(refsOf(kind,before)))if(p&&String(p).startsWith('a:')&&!used.has(p))await S.dropAsset(p);
@@ -243,7 +245,7 @@ async function save(){
   }else{
     if(!need(d.tel1,'Le téléphone principal est nécessaire.'))return;
     const cg=(d.cgv||'').trim();
-    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',logo:/^p:[a-f0-9]{20}$/.test(d.logo||'')?d.logo:'',heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
+    data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',logo:/^p:[a-f0-9]{20}$/.test(d.logo||'')?d.logo:'',greet:d.greet||'',greetPos:(g=>g&&[g.x,g.y,g.w,g.h].every(v=>v!==''&&v!=null&&isFinite(+v))&&+g.w>0&&+g.h>0?{x:+g.x,y:+g.y,w:+g.w,h:+g.h}:null)(d.greetPos),heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
     if(SV().site.seeded)data.seeded=true;
   }
   const before=e.before;A.ed=null;
@@ -319,6 +321,7 @@ root.addEventListener('click',async e=>{
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
   else if(act==='logo-reset'){A.ed.d.logo='';draw()}
+  else if(act==='greet-reset'){A.ed.d.greet='';A.ed.d.greetPos=null;draw()}
   else if(act==='unit-add'){A.ed.d.units.push({id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]});draw()}
   else if(act==='unit-del'){if(await ask('Supprimer cet appartement et ses photos ?')){A.ed.d.units.splice(i,1);draw()}}
   else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
