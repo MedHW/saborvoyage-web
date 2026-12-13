@@ -1,0 +1,59 @@
+/* Arabe (/ar/) : écriture de droite à gauche.
+   Le navigateur inverse déjà les flex et les grilles ; ce fichier corrige ce qui est écrit avec left/right,
+   les nombres et les marques latines, et choisit une police arabe. Chargé uniquement par lang.php pour /ar/.
+   Si vous écrivez du CSS avec left/right/margin-left/padding-left, ajoutez son équivalent ici. */
+html.rtl{--k-font:'Plus Jakarta Sans','IBM Plex Sans Arabic','Noto Sans Arabic',Tahoma,system-ui,sans-serif;
+ --k-h:700 26px/1.3 'Plus Jakarta Sans','IBM Plex Sans Arabic','Noto Sans Arabic',Tahoma,sans-serif}
+html.rtl body,html.rtl button,html.rtl input,html.rtl select,html.rtl textarea{font-family:var(--k-font)}
+html.rtl body{line-height:1.75}
+/* l'arabe ne supporte ni espacement entre lettres ni capitales : les lettres doivent rester liées */
+html.rtl *,html.rtl *::before,html.rtl *::after{letter-spacing:0!important;text-transform:none!important}
+html.rtl h1,html.rtl h2,html.rtl h3,html.rtl .slogan{line-height:1.3}
+
+/* nombres, téléphones, adresses e-mail, marques latines : toujours de gauche à droite */
+html.rtl a[href^="tel:"],html.rtl a[href*="wa.me"],html.rtl a[href^="mailto:"],html.rtl .cn,html.rtl .pc,
+html.rtl input[type=tel],html.rtl input[type=email],html.rtl input[type=date],html.rtl input[type=time]{direction:ltr;unicode-bidi:isolate}
+html.rtl input[type=tel],html.rtl input[type=email]{text-align:right}
+html.rtl .slogan,html.rtl p.small{direction:ltr}
+html.rtl p.small{text-align:right}
+html.rtl .ptab td:first-child,html.rtl .ptab th:first-child{direction:ltr}
+
+/* en-tête */
+html.rtl .nav{margin-left:0;margin-right:auto}
+html.rtl .lang{margin-left:0;margin-right:auto;padding:3px 9px 3px 3px}
+html.rtl .lang svg{margin-right:0;margin-left:3px}
+html.rtl .lang+.call,html.rtl .call{margin-left:0}
+html.rtl .call{margin-right:auto}
+html.rtl .lang+.call{margin-right:0}
+@media(max-width:600px){html.rtl .lang{padding:3px 7px 3px 3px}}
+html.rtl .tabs a small{left:auto;right:calc(50% + 8px)}
+
+/* portada, cartes, étapes */
+html.rtl .find{text-align:right}
+html.rtl .find-h i.n1{margin-right:0;margin-left:8px}
+html.rtl .pill{left:auto;right:10px}
+html.rtl .mos .all{right:auto;left:12px}
+html.rtl .route em::after{right:auto;left:-2px}
+html.rtl .step .go svg,html.rtl .k-lb svg.ar{transform:scaleX(-1)}
+@media(hover:hover){html.rtl .step:hover .go svg{transform:scaleX(-1) translateX(4px)}}
+html.rtl .ptab th,html.rtl .ptab td{text-align:left}
+html.rtl .ptab th:first-child,html.rtl .ptab td:first-child{text-align:right}
+
+/* fenêtre de réservation, listes de lieux, indicatifs téléphoniques */
+html.rtl .k-bk-x{right:auto;left:10px}
+html.rtl .k-bk h2{padding-right:0;padding-left:36px}
+html.rtl .pp-p{left:auto;right:0}
+@media(max-width:600px){html.rtl .pp-p{left:0;right:0}}
+html.rtl .tb-list{left:auto;right:0}
+html.rtl .tb-src{float:left}
+html.rtl .tb-swap{margin:-14px 0 -14px 14px}
+@media(min-width:700px){html.rtl .tb-swap{margin:0 -12px}html.rtl .tb-pl .tb-ac:last-child .tb-list{left:0;right:auto}}
+html.rtl .tcard h2 em{margin-left:0;margin-right:6px}
+html.rtl .tv-p{margin-left:0;margin-right:auto}
+html.rtl .tl li{padding:0 24px 16px 0}
+html.rtl .tl li::before{left:auto;right:3px}
+html.rtl .tl li:first-child::after{left:auto;right:8.5px}
+html.rtl .tck li{padding:0 28px 10px 0}
+html.rtl .tck li::before{left:auto;right:2px}
+html.rtl .rt-chip{left:auto;right:12px}
+html.rtl .tsteps li::after{right:auto;left:18px}

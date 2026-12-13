@@ -284,7 +284,7 @@ function booking_create(array $in): array {
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     $cur = strtoupper((string)$pc['currency']);
     $charge = $cur === 'MAD' ? (int)round($due * (float)$pc['eur_mad']) : $due;
-    $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es'], true) ? $in['lang'] : 'fr';
+    $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
     $ref = new_ref($p['kind']);
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
