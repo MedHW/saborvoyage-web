@@ -157,6 +157,63 @@ if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
     echo implode("\r\n", $o) . "\r\n"; exit;
 }
 
+/* Recherche d'adresses avec Google Places (New), clé uniquement sur le serveur.
+   Activée seulement si 'google_key' est dans config.local.php ET si l'admin choisit Google (tarif/conf places).
+   Tope diario de llamadas a Google: config 'places_daily' (500 por defecto); caché en places_cache. */
+if ($path === '/api/places' || $path === '/api/place') {
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    $c = cfg(); $conf = doc_get('tarif', 'conf') ?? [];
+    if (empty($c['google_key']) || ($conf['places'] ?? '') !== 'google') json_out(['error' => 'off'], 503);
+    $sess = preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['s'] ?? ''));
+    db()->exec('CREATE TABLE IF NOT EXISTS places_cache (k VARCHAR(190) NOT NULL PRIMARY KEY, v TEXT NOT NULL, ts VARCHAR(19) NOT NULL)');
+    db()->exec('CREATE TABLE IF NOT EXISTS places_use (d VARCHAR(10) NOT NULL PRIMARY KEY, n INT NOT NULL)');
+    $get = function (string $k, int $days) { $r = q('SELECT v, ts FROM places_cache WHERE k=?', [$k])->fetch();
+        return ($r && strtotime($r['ts'] . ' UTC') > time() - $days * 86400) ? json_decode($r['v'], true) : null; };
+    $put = function (string $k, $v) { q('DELETE FROM places_cache WHERE k=?', [$k]); q('INSERT INTO places_cache (k, v, ts) VALUES (?,?,?)', [$k, json_encode($v), gmdate('Y-m-d H:i:s')]); };
+    $spend = function () use ($c) { $d = gmdate('Y-m-d'); $r = q('SELECT n FROM places_use WHERE d=?', [$d])->fetch();
+        $n = (int)($r['n'] ?? 0); if ($n >= (int)($c['places_daily'] ?? 500)) json_out(['error' => 'quota'], 503);
+        if ($r) q('UPDATE places_use SET n=n+1 WHERE d=?', [$d]); else q('INSERT INTO places_use (d, n) VALUES (?,1)', [$d]); };
+    $http = function (string $url, ?string $body, string $mask) use ($c): ?array {
+        $hdr = ['Content-Type: application/json', 'X-Goog-Api-Key: ' . $c['google_key'], 'X-Goog-FieldMask: ' . $mask];
+        $ctx = stream_context_create(['http' => ['method' => $body === null ? 'GET' : 'POST', 'header' => implode("\r\n", $hdr), 'content' => $body ?? '', 'timeout' => 5, 'ignore_errors' => true]]);
+        $r = @file_get_contents($url, false, $ctx); $j = $r ? json_decode($r, true) : null; return is_array($j) ? $j : null; };
+    if ($path === '/api/places') {
+        $qq = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 120));
+        if (mb_strlen($qq) < 3) json_out(['r' => []]);
+        $la = (float)($_GET['lat'] ?? 0); $ln = (float)($_GET['lng'] ?? 0);
+        $near = ($la > 20 && $la < 37 && $ln > -18 && $ln < 0) ? [round($la, 1), round($ln, 1)] : null;
+        $key = 'a|' . mb_strtolower($qq) . '|' . ($near ? implode(',', $near) : '');
+        if (($hit = $get($key, 7)) !== null) json_out(['r' => $hit]);
+        $spend();
+        $body = ['input' => $qq, 'includedRegionCodes' => ['ma'], 'languageCode' => 'fr'];
+        if ($sess) $body['sessionToken'] = $sess;
+        if ($near) $body['locationBias'] = ['circle' => ['center' => ['latitude' => $near[0], 'longitude' => $near[1]], 'radius' => 50000.0]];
+        $j = $http('https://places.googleapis.com/v1/places:autocomplete', json_encode($body), 'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types');
+        if ($j === null || isset($j['error'])) json_out(['error' => 'google'], 502);
+        $out = [];
+        foreach ($j['suggestions'] ?? [] as $sg) { $p = $sg['placePrediction'] ?? null; if (!$p || empty($p['placeId'])) continue;
+            $sec = (string)($p['structuredFormat']['secondaryText']['text'] ?? '');
+            $parts = array_values(array_filter(array_map('trim', explode(',', $sec)), fn($x) => $x !== '' && !preg_match('/^(maroc|morocco|المغرب)$/iu', $x)));
+            $t = $p['types'] ?? [];
+            $out[] = ['id' => 'g:' . $p['placeId'], 'name' => (string)($p['structuredFormat']['mainText']['text'] ?? ''), 'sub' => implode(' · ', $parts),
+                'city' => $parts ? end($parts) : 'Maroc', 'type' => array_intersect($t, ['lodging', 'hotel', 'guest_house', 'bed_and_breakfast', 'resort_hotel']) ? 'hotel' : 'addr'];
+            if (count($out) >= 6) break; }
+        $put($key, $out); json_out(['r' => $out]);
+    }
+    $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['id'] ?? ''));
+    if ($id === '') json_out(['error' => 'id'], 400);
+    if (($hit = $get('d|' . $id, 30)) !== null) json_out($hit);
+    $spend();
+    $j = $http('https://places.googleapis.com/v1/places/' . $id . '?languageCode=fr' . ($sess ? '&sessionToken=' . $sess : ''), null, 'location,addressComponents');
+    $loc = $j['location'] ?? null;
+    if (!$loc) json_out(['error' => 'google'], 502);
+    $city = '';
+    foreach ($j['addressComponents'] ?? [] as $ac) if (array_intersect($ac['types'] ?? [], ['locality', 'administrative_area_level_2'])) { $city = (string)($ac['longText'] ?? ''); break; }
+    $res = ['lat' => round((float)$loc['latitude'], 6), 'lng' => round((float)$loc['longitude'], 6), 'city' => $city];
+    $put('d|' . $id, $res); json_out($res);
+}
+
 /* ---------- Login ---------- */
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');

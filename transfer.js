@@ -11,11 +11,11 @@ const ICON={
  hotel:'<path d="M3 19V6M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.8"/>',
  pin:'<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'
 };
-const ico=t=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[t==='sabor'?'hotel':t]||ICON.pin)+'</svg>';
+const ico=t=>t==='addr'?ico('pin'):'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[t==='sabor'?'hotel':t]||ICON.pin)+'</svg>';
 const dfr=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
 const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
-const sub=l=>l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
+const sub=l=>l.ext?(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
 /* ---------- price ----------
    Fixed price by distance band, per vehicle, one table for airport transfers and one for city
    transfers (admin: Transferts > Tarifs). Beyond the last band there is no price: the client
@@ -82,12 +82,28 @@ function mount(el){
   function show(inp){
     const k=inp.dataset.ac,ul=inp.closest('.tb-ac').querySelector('.tb-list'),o=other(k);
     const md=modeFor(k,!T[k]&&!!inp.value.trim()),res=Loc.search(T[k]?'':inp.value,o&&md!=='air'?o.city:'',o&&o.id!=='free'?o.id:'',md);
-    ul._res=res;ul._i=-1;
-    ul.innerHTML=(!inp.value||T[k]?'<li class="tb-h" role="presentation">'+(md==='air'?'Aéroports':o?'Lieux fréquents à '+esc(o.city):'Lieux fréquents')+'</li>':'')+res.map((l,i)=>'<li role="option" data-i="'+i+'">'+ico(l.type)+'<span><b>'+(l.free?'« '+esc(l.name)+' »':esc(l.name))+'</b><small>'+esc(sub(l))+'</small></span></li>').join('');
-    ul.hidden=!res.length;inp.setAttribute('aria-expanded',String(!ul.hidden));
+    const q=inp.value.trim(),ext=!T[k]&&q.length>=3&&md!=='air'&&!!window.Geo;
+    const head=!inp.value||T[k]?'<li class="tb-h" role="presentation">'+(md==='air'?'Aéroports':o?'Lieux fréquents à '+esc(o.city):'Lieux fréquents')+'</li>':'';
+    draw(ul,res,head,-1,ext);inp.setAttribute('aria-expanded',String(!ul.hidden));
+    clearTimeout(inp._t);if(!ext)return;
+    /* autres adresses (OpenStreetMap ou Google) : hôtels, riads, villas, rues de tout le Maroc */
+    inp._t=setTimeout(()=>{Geo.search(q,o&&o.lat!=null?{lat:o.lat,lng:o.lng}:null).then(x=>{
+      if(inp.value.trim()!==q||T[k]||document.activeElement!==inp)return;
+      const seen=new Set(res.map(r=>r.name.toLowerCase()));x=x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6);
+      const free=res.find(r=>r.free),loc=res.filter(r=>!r.free);
+      const b=x[0];if(free&&b&&b.lat!=null&&(b.score>=.5||b.g)&&(b.km==null||b.km<80)){free.lat=b.lat;free.lng=b.lng;free.city=b.city}
+      draw(ul,[...loc,...x,...(free?[free]:[])],head,x.length?loc.length:-1,false);inp.setAttribute('aria-expanded',String(!ul.hidden));
+    }).catch(()=>{if(inp.value.trim()===q)draw(ul,res,head,-1,false)})},280);
+  }
+  function draw(ul,res,head,extAt,wait){
+    ul._res=res;ul._i=-1;const src=Geo&&Geo.mode()==='google'?'Google':'© OpenStreetMap';
+    ul.innerHTML=head+res.map((l,i)=>(i===extAt?'<li class="tb-h" role="presentation">Autres adresses <span class="tb-src">'+src+'</span></li>':'')+'<li role="option" data-i="'+i+'">'+ico(l.type)+'<span><b>'+(l.free?'« '+esc(l.name)+' »':esc(l.name))+'</b><small>'+esc(sub(l))+'</small></span></li>').join('')+(wait?'<li class="tb-h tb-wait" role="presentation">Recherche d\'autres adresses…</li>':'');
+    ul.hidden=!res.length&&!wait;
   }
   function hide(inp){const ul=inp.closest('.tb-ac').querySelector('.tb-list');ul.hidden=true;inp.setAttribute('aria-expanded','false')}
-  function pick(inp,l){T[inp.dataset.ac]=l;inp.value=l.name;hide(inp);err('');
+  function pick(inp,l){
+    if(l.g&&l.lat==null){inp.value=l.name;hide(inp);Geo.resolve(l).then(x=>{if(inp.value===l.name)pick(inp,x)}).catch(()=>err('Adresse introuvable, essayez une autre proposition.'));return}
+    T[inp.dataset.ac]=l;inp.value=l.name;hide(inp);err('');
     if(isAir(l)&&T.kind==='city'){T.kind='air';redraw();const n=f.querySelector('[data-ac='+(inp.dataset.ac==='from'?'to':'from')+']');if(!T[n.dataset.ac])n.focus();return}
     if(inp.dataset.ac==='from'&&!T.to){const n=f.querySelector('[data-ac=to]');n.focus()}}
   f.addEventListener('focusin',e=>{if(e.target.dataset.ac){e.target.select();show(e.target)}});
@@ -125,7 +141,7 @@ function mount(el){
 /* ---------- results and steps ---------- */
 function journey(){
   const {k,m}=trip(),leg=(d,t,a,b)=>'<ol class="tl"><li><small>'+dfr(d)+' · '+t+'</small><b>'+esc(a.name)+'</b><span>'+esc(a.free?a.city:sub(a))+'</span></li><li><small>'+dfr(d)+' · '+plus(t,m)+'</small><b>'+esc(b.name)+'</b><span>'+esc(b.free?b.city:sub(b))+'</span></li></ol>';
-  let h='<section class="tcard"><h3>Votre trajet</h3>'+leg(T.date,T.time,T.from,T.to)+(T.trip==='ret'?'<h4>Retour</h4>'+leg(T.rdate,T.rtime,T.to,T.from):'')+
+  let h='<section class="tcard"><h3>Votre trajet</h3><div class="troute" data-route></div>'+leg(T.date,T.time,T.from,T.to)+(T.trip==='ret'?'<h4>Retour</h4>'+leg(T.rdate,T.rtime,T.to,T.from):'')+
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
   h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="#conditions" data-cgv class="tlink">Lire les conditions générales</a></section>';
@@ -159,9 +175,33 @@ function contact(){
    '<div class="tf"><span id="tel-l">Téléphone (WhatsApp de préférence)</span><div class="ttel">'+Phone.html({value:c.cc,iso:c.iso})+'<input data-c="tel" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="6 12 34 56 78" aria-labelledby="tel-l" value="'+esc(c.tel)+'"></div></div>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="opt">Retour</button><button class="btn" data-step="pay">Continuer vers le paiement</button></div></section>';
 }
+/* taille du nom sur le panneau : la plus grande qui tient (deux lignes : prénom, nom) */
+let fitRO=null;
+function fitSigns(root){
+  const fit=s=>{const b=s.querySelector('b'),sp=s.querySelector('span');if(!b)return;const r=s.getBoundingClientRect();if(!r.width)return;
+    const L=b.innerHTML.split('<br>').map(x=>x.replace(/&[a-z]+;/g,'_')),n=Math.max(6,...L.map(x=>x.length)),ov=s.closest('.ov');
+    const w=r.width*(ov?.86:.9),h=r.height*(ov?.62:1);
+    b.style.fontSize=Math.max(9,Math.min(ov?h/(L.length*1.08):34,w/(n*.66)))+'px';if(ov&&sp)sp.style.fontSize=Math.max(7,Math.min(r.height*.12,r.width*.072))+'px'};
+  const all=[...root.querySelectorAll('[data-fit]')];all.forEach(fit);
+  if(window.ResizeObserver){if(fitRO)fitRO.disconnect();fitRO=new ResizeObserver(es=>es.forEach(e=>fit(e.target)));all.forEach(s=>fitRO.observe(s))}
+  root.querySelectorAll('.tg-ph img').forEach(i=>{if(!i.complete)i.addEventListener('load',()=>all.forEach(fit),{once:true})});
+}
+/* « Voici ce que vous verrez » : photo du chauffeur, le nom du client écrit sur le panneau (HTML, jamais dans la photo).
+   Photo et position du panneau réglables dans Admin > Réglages ; sans position, le panneau s'affiche sous la photo. */
+const GREET_POS={x:38.5,y:51.6,w:21.2,h:16.6};
+function greet(done){
+  const s=SV.site||{},own=!!s.greet,ph=own?K.img(s.greet):'img/accueil-chauffeur.jpg';
+  const p=own?s.greetPos:GREET_POS,on=p&&+p.w>0&&+p.h>0;
+  const fn=(T.c.fn||'').trim().toUpperCase(),ln=(T.c.ln||'').trim().toUpperCase(),arr=isAir(T.from);
+  const lines=fn||ln?[fn,ln].filter(Boolean):['VOTRE NOM'];
+  const sign='<div class="tg-sign"'+(on?' style="left:'+(+p.x)+'%;top:'+(+p.y)+'%;width:'+(+p.w)+'%;height:'+(+p.h)+'%"':'')+' data-fit><span>Sabor Voyages</span><b>'+lines.map(esc).join('<br>')+'</b></div>';
+  return '<section class="tcard tgreet"><p class="tkick">'+(arr?'À votre arrivée':'Le jour du trajet')+'</p><h2>'+(done?'Votre chauffeur vous attendra ainsi':'Voici ce que vous verrez')+'</h2>'+
+   '<p>'+(arr?'À la sortie des arrivées, votre chauffeur vous attend avec un panneau à votre nom. Il suit votre vol : en cas de retard, il est là quand même.':'À l\'heure prévue, votre chauffeur vous attend à la réception avec un panneau à votre nom.')+'</p>'+
+   '<figure class="tg-ph'+(on?' ov':'')+'"'+(on?' style="--cx:'+(+p.x+p.w/2)+';--cy:'+(+p.y+p.h/2)+';--bx:'+(own?0:14)+'"':'')+'><div class="tg-in"><img src="'+ph+'" alt="Chauffeur Sabor Voyages avec un panneau au nom du client" loading="lazy" width="1400" height="1400">'+(on?sign:'')+'</div></figure>'+(on?'':sign)+'</section>';
+}
 function pay(){
   const t=total(T.veh),dep=Math.round(t*30)/100,amt=T.pay==='dep'?dep:t;
-  return '<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
+  return greet()+'<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
    '<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+eur(dep)+' maintenant, '+eur(t-dep)+' au chauffeur</small></span></label></fieldset>'+
    '<ul class="tck"><li><b>Page sécurisée Payzone</b>vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site</li><li><b>Code de votre banque</b>chaque paiement est validé par 3-D Secure</li><li><b>Visa, Mastercard et cartes marocaines CMI</b></li></ul>'+
@@ -179,6 +219,8 @@ function page(){
    (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():done())+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';
   const b=document.getElementById('tp-bar');if(b)mount(b);
+  fitSigns(V);
+  if(ready&&window.Route){const {k,m}=trip();V.querySelectorAll('[data-route]').forEach(el=>Route.mount(el,T.from,T.to,{time:dur(m),km:k+' km'}))}
 }
 const V=document.getElementById('view');
 V.addEventListener('input',e=>{
