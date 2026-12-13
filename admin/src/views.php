@@ -47,7 +47,7 @@ function panel_page(array $u): never {
     $data = doc_all();
     $tk = [];
     foreach ($data['acc'] as $r) foreach ($r['units'] ?? [] as $un) { $k = $r['id'] . '--' . ($un['id'] ?? ''); $tk[$k] = ical_token($k); }
-    $boot = json_encode(['ical' => $tk, 'cron' => admin_base() . '/ical/sync?t=' . ical_token('cron'), 'SV' => $data, 'role' => $u['role'], 'user' => $u['username'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
+    $boot = json_encode(['ical' => $tk, 'cron' => admin_base() . '/ical/sync?t=' . ical_token('cron'), 'avis' => ['u' => admin_base() . '/api/avis/import', 't' => avis_token()], 'SV' => $data, 'role' => $u['role'], 'user' => $u['username'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
@@ -57,6 +57,6 @@ function panel_page(array $u): never {
        . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"></head><body class="adm-on">'
        . topbar($u, 'panel') . '<div id="adm"></div>'
        . '<script>window.SVBOOT=' . $boot . ';</script>'
-       . '<script src="/assets/px.js?v=' . av('px.js') . '"></script><script src="/assets/kit.js?v=' . av('kit.js') . '"></script><script src="/assets/store-api.js?v=' . av('store-api.js') . '"></script><script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script src="/assets/legal.js?v=' . av('legal.js') . '"></script><script src="/assets/texts.js?v=' . av('texts.js') . '"></script><script src="/assets/prices.js?v=' . av('prices.js') . '"></script><script src="/assets/reviews.js?v=' . av('reviews.js') . '"></script><script src="/assets/app.js?v=' . av('app.js') . '"></script></body></html>';
+       . '<script src="/assets/px.js?v=' . av('px.js') . '"></script><script src="/assets/kit.js?v=' . av('kit.js') . '"></script><script src="/assets/store-api.js?v=' . av('store-api.js') . '"></script><script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script src="/assets/legal.js?v=' . av('legal.js') . '"></script><script src="/assets/texts.js?v=' . av('texts.js') . '"></script><script src="/assets/prices.js?v=' . av('prices.js') . '"></script><script src="/assets/bk-import.js?v=' . av('bk-import.js') . '"></script><script src="/assets/reviews.js?v=' . av('reviews.js') . '"></script><script src="/assets/app.js?v=' . av('app.js') . '"></script></body></html>';
     exit;
 }

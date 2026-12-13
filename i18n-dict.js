@@ -24,6 +24,8 @@ add({
 "Fermer":["Close","Cerrar"],
 "Avis des voyageurs":["Guest reviews","Opiniones de viajeros"],
 "Avis vérifiés Booking.com":["Verified reviews from Booking.com","Opiniones verificadas de Booking.com"],
+"Avis copiés tels quels depuis Booking.com":["Reviews copied as they are from Booking.com","Opiniones copiadas tal cual de Booking.com"],
+"Vérifier sur Booking.com":["Check on Booking.com","Comprobar en Booking.com"],
 "Voir plus d'avis":["Show more reviews","Ver más opiniones"],
 "Voir tous les avis sur Booking.com ↗":["See all reviews on Booking.com ↗","Ver todas las opiniones en Booking.com ↗"],
 "Voyageur":["Guest","Viajero"],
