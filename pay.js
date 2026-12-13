@@ -45,7 +45,7 @@ function page(ref,k){
    .catch(()=>{if(n<14){timer=setTimeout(poll,3000)}else shell('!','Connexion impossible','<p>Impossible de joindre le serveur. Votre réservation n\'est pas perdue : le bon arrive par e-mail si le paiement a abouti.</p>'+back)})}
   V.onclick=e=>{if(!e.target.closest('[data-retry]'))return;e.target.disabled=true;
     fetch(API()+'/api/booking/'+encodeURIComponent(ref)+'/pay?k='+encodeURIComponent(k),{method:'POST',credentials:'omit'}).then(J).then(r=>{
-      if(r.ok&&r.j.pay_url)location.href=r.j.pay_url;else{e.target.disabled=false;alert(r.j.error||'Impossible de reprendre le paiement.')}})};
+      if(r.ok&&r.j.pay_url)location.href=r.j.pay_url;else{e.target.disabled=false;alert(r.j.error||(window.I18N?I18N.t('Impossible de reprendre le paiement.'):'Impossible de reprendre le paiement.'))}})};
   shell('…','Un instant','<p>Vérification de votre réservation…</p>');poll();
 }
 window.Pay={start,errText,page};

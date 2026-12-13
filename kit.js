@@ -3,7 +3,7 @@
 (function(){
 const SV=window.SV;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eur=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+const eur=n=>(Math.round(n*100)/100).toLocaleString(window.I18N?I18N.LOC:'fr-FR',{maximumFractionDigits:2})+' €';
 const img=id=>id&&String(id).startsWith('p:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.png':''):!id?'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==':String(id).startsWith('a:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.jpg':''):(window.SV_IMG||'')+'img/'+encodeURIComponent(id)+'.jpg';
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());

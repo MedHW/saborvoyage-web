@@ -12,7 +12,8 @@ const ICON={
  pin:'<path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>'
 };
 const ico=t=>t==='addr'?ico('pin'):'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[t==='sabor'?'hotel':t]||ICON.pin)+'</svg>';
-const dfr=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const NM=l=>window.I18N?I18N.t(l.name):l.name;/* nom du lieu dans la langue de la page */
+const dfr=d=>new Date(d+'T12:00').toLocaleDateString(window.I18N?I18N.LOC:'fr-FR',{weekday:'short',day:'numeric',month:'short'});
 const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 const sub=l=>l.ext?(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
@@ -61,7 +62,7 @@ function modeFor(k,typed){const o=k==='from'?T.to:T.from;if(isAir(o))return 'cit
 /* ---------- search bar ---------- */
 function barHTML(){
   const pax=Array.from({length:8},(_,i)=>'<option value="'+(i+1)+'"'+(T.n===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'<option value="9"'+(T.n>8?' selected':'')+'>Plus de 8</option>';
-  const ac=(k,lab,ph)=>'<div class="tb-f tb-ac"><label><span>'+lab+'</span><input data-ac="'+k+'" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="'+ph+'" value="'+esc(T[k]?T[k].name:'')+'"></label><ul class="tb-list" role="listbox" hidden></ul></div>';
+  const ac=(k,lab,ph)=>'<div class="tb-f tb-ac"><label><span>'+lab+'</span><input data-ac="'+k+'" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="'+ph+'" value="'+esc(T[k]?NM(T[k]):'')+'"></label><ul class="tb-list" role="listbox" hidden></ul></div>';
   const air=T.kind==='air';
   return '<div class="tb-kind" role="radiogroup" aria-label="Type de transfert"><label'+(air?' class="on"':'')+'><input type="radio" name="tb-kind" value="air"'+(air?' checked':'')+'>'+KIC.air+'<span>Transfert aéroport</span></label><label'+(air?'':' class="on"')+'><input type="radio" name="tb-kind" value="city"'+(air?'':' checked')+'>'+KIC.city+'<span>Transfert ville</span></label></div>'+
    '<p class="tb-sub">'+(air?'Depuis ou vers un aéroport, avec suivi de votre vol.':'Dans une ville ou entre deux villes, de porte à porte.')+'</p>'+
@@ -107,7 +108,7 @@ function mount(el){
     const room=Math.floor(h-top-12);if(room>0&&room<340)ul.style.maxHeight=Math.max(room,150)+'px'}
   function pick(inp,l){
     if(l.g&&l.lat==null){inp.value=l.name;hide(inp);Geo.resolve(l).then(x=>{if(inp.value===l.name)pick(inp,x)}).catch(()=>err('Adresse introuvable, essayez une autre proposition.'));return}
-    T[inp.dataset.ac]=l;inp.value=l.name;hide(inp);err('');
+    T[inp.dataset.ac]=l;inp.value=NM(l);hide(inp);err('');
     if(isAir(l)&&T.kind==='city'){T.kind='air';redraw();const n=f.querySelector('[data-ac='+(inp.dataset.ac==='from'?'to':'from')+']');if(!T[n.dataset.ac])n.focus();return}
     if(inp.dataset.ac==='from'&&!T.to){const n=f.querySelector('[data-ac=to]');n.focus()}}
   f.addEventListener('focusin',e=>{if(e.target.dataset.ac){e.target.select();show(e.target)}});
@@ -129,7 +130,7 @@ function mount(el){
   f.addEventListener('click',e=>{if(e.target.closest('.tb-swap')){[T.from,T.to]=[T.to,T.from];redraw()}});
   f.addEventListener('submit',e=>{
     e.preventDefault();
-    for(const k of ['from','to']){const i=f.querySelector('[data-ac='+k+']');if(!T[k]&&i.value.trim()){const o=other(k),md=modeFor(k,true),r=Loc.search(i.value,o&&md!=='air'?o.city:'',o?o.id:'',md);if(r[0]){T[k]=r[0];i.value=r[0].name}}}
+    for(const k of ['from','to']){const i=f.querySelector('[data-ac='+k+']');if(!T[k]&&i.value.trim()){const o=other(k),md=modeFor(k,true),r=Loc.search(i.value,o&&md!=='air'?o.city:'',o?o.id:'',md);if(r[0]){T[k]=r[0];i.value=NM(r[0])}}}
     if(!T.from){err('Indiquez le lieu de prise en charge.');f.querySelector('[data-ac=from]').focus();return}
     if(!T.to){err('Indiquez la destination.');f.querySelector('[data-ac=to]').focus();return}
     if(isAir(T.from)||isAir(T.to))T.kind='air';

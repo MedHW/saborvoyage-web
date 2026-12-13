@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /guideforyou/
+Sitemap: https://saborvoyage.com/sitemap.xml
