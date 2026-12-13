@@ -184,3 +184,9 @@
 
 /* pendant la saisie d'une adresse sur mobile : rien ne recouvre les suggestions */
 @media(max-width:899px){body.ac-on .tabs,body.ac-on .bar{display:none}}
+
+/* aide sous le téléphone : chiffres attendus selon le pays */
+.ph-hint{display:block;margin-top:6px;font-size:13px;color:var(--mut,#6E5A4C)}
+.ph-hint.ok{color:#2E7D4F}
+.ph-hint.bad{color:#B42318;font-weight:600}
+.ttel input[aria-invalid=true]{border-color:#B42318}

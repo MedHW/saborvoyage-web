@@ -44,5 +44,32 @@ document.addEventListener('keydown',e=>{if(!open||!open.p.contains(e.target))ret
   else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const j=Math.max(0,Math.min(items.length-1,i+(e.key==='ArrowDown'?1:-1)));items.forEach(x=>x.classList.remove('on'));if(items[j]){items[j].classList.add('on');items[j].scrollIntoView({block:'nearest'});open.p.querySelector('.pp-s').setAttribute('aria-activedescendant',items[j].id)}}
   else if(e.key==='Enter'){e.preventDefault();if(items[i<0?0:i])choose(items[i<0?0:i].dataset.iso)}
   else if(e.key==='Tab')close()});
-window.Phone={html,list:ALL,pick};
+
+/* Nombre de chiffres du numéro national (sans l'indicatif ni le 0 initial), par pays. Autres pays : 6 à 12. */
+const LEN=(()=>{const o={},t='MA9 FR9 ES9 PT9 NL9 CH9 PL9 CZ9 SK9 RO9 SA9 UA9 CL9 AU9 ZA9 SN9 TN8 QA8 KW8 BH8 OM8 NO8 DK8 SG8 HK8 SI8 LV8 LT8 ML8 MR8 US10 CA10 IN10 TR10 RU10 KZ10 MX10 AR10 CO10 PH10 PK10 BD10 GR10 CI10 GB9-10 DE7-11 IT6-11 BE8-9 AT7-12 IE7-9 LU6-11 DZ8-9 EG9-10 AE8-9 JO8-9 LB7-8 CN10-11 JP9-10 KR9-10 NZ8-10 BR10-11 PE8-9 SE7-10 FI6-11 HU8-9 BG8-9 HR8-9 RS8-9 IL8-9 MC8-9 EE7-8 IS7 NG8-10 ID9-12 MY9-10 TH8-9 VN9-10';
+  t.split(' ').forEach(x=>{const m=/^([A-Z]{2})(\d+)(?:-(\d+))?$/.exec(x);o[m[1]]=[+m[2],+(m[3]||m[2])]});
+  ALL.forEach(x=>{if(!o[x.c]&&x.d==='+1')o[x.c]=[10,10]});return o})();
+const KEEP0={IT:1,SM:1,VA:1};/* pays où le 0 fait partie du numéro */
+function digits(iso,num,cc){let d=String(num||'').replace(/[^\d+]/g,'');const c=String(cc||'').replace(/\D/g,'');
+  if(d.startsWith('+'))d=d.slice(1),d=c&&d.startsWith(c)?d.slice(c.length):d;
+  else if(d.startsWith('00')&&c&&d.slice(2).startsWith(c))d=d.slice(2+c.length);
+  d=d.replace(/\D/g,'');if(!KEEP0[iso]&&d.startsWith('0'))d=d.slice(1);return d}
+/* message pour le formulaire, ou '' si le numéro va */
+function problem(iso,num,cc){const r=check(iso,num,cc);if(r.ok)return '';if(r.st==='empty')return 'Indiquez un numéro de téléphone.';return 'Numéro de téléphone incomplet : '+(r.min===r.max?r.min:r.min+' à '+r.max)+' chiffres attendus.'}
+function check(iso,num,cc){const [mn,mx]=LEN[iso]||[6,12],n=digits(iso,num,cc).length;return {ok:n>=mn&&n<=mx,n,min:mn,max:mx,st:n===0?'empty':n<mn?'short':n>mx?'long':'ok'}}
+const T=s=>window.I18N?I18N.t(s):s;
+function hint(inp){const w=inp.closest('.ttel');if(!w)return;const h=w.querySelector('input[type=hidden][data-iso]');if(!h)return;
+  const iso=h.dataset.iso,x=byIso(iso)||{n:iso},r=check(iso,inp.value,h.value);
+  /* pas plus de chiffres que le pays n'en a : on coupe ce qui dépasse */
+  if(r.st==='long'){let extra=r.n-r.max,v=inp.value;while(extra>0&&v){const i=v.search(/\d(?=\D*$)/);if(i<0)break;v=v.slice(0,i)+v.slice(i+1);extra--}inp.value=v.replace(/\s+$/,'');inp.dispatchEvent(new Event('input',{bubbles:true}));return}
+  let el=w.parentNode.querySelector('.ph-hint');if(!el){el=document.createElement('small');el.className='ph-hint';el.setAttribute('aria-live','polite');w.insertAdjacentElement('afterend',el)}
+  const want=r.min===r.max?String(r.min):r.min+' à '+r.max;
+  el.className='ph-hint'+(r.st==='ok'?' ok':r.st==='short'&&inp.dataset.touched?' bad':'');
+  el.textContent=r.st==='ok'?T('Numéro valide')+' ✓':T(want+' chiffres pour ce pays')+' ('+x.n+')'+(KEEP0[iso]?'':', '+T('sans le 0 du début'));
+  inp.setAttribute('aria-invalid',String(r.st==='short'&&!!inp.dataset.touched))}
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.type==='tel'&&t.closest('.ttel'))hint(t);
+  else if(t.type==='hidden'&&t.dataset.iso!=null){const w=t.closest('.ttel');const i=w&&w.querySelector('input[type=tel]');if(i)hint(i)}});
+document.addEventListener('focusout',e=>{const t=e.target;if(t.type==='tel'&&t.closest('.ttel')){t.dataset.touched='1';hint(t)}});
+window.Phone={html,list:ALL,pick,check,hint,problem};
 })();

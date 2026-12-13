@@ -3,7 +3,7 @@
 (function(){
 const SV=window.SV;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eur=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+const eur=n=>(Math.round(n*100)/100).toLocaleString(window.I18N?I18N.LOC:'fr-FR',{maximumFractionDigits:2})+' €';
 const img=id=>id&&String(id).startsWith('p:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.png':''):!id?'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==':String(id).startsWith('a:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.jpg':''):(window.SV_IMG||'')+'img/'+encodeURIComponent(id)+'.jpg';
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -111,9 +111,10 @@ body.addEventListener('click',e=>{
   if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.num=body.querySelector('#k-tl').value.trim();{const h=body.querySelector('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}B.mail=body.querySelector('#k-ml').value.trim();
     const er=body.querySelector('.k-err');B.ok=body.querySelector('#k-ok').checked;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;return}
+    {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;return}}
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}
     B.perr='';B.step=3;render();
-    const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
+    const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);B.step=2;render()}});
     return}
