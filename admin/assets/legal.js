@@ -51,11 +51,13 @@ Les données demandées (nom, téléphone, e-mail, vol, adresse de prise en char
 
 ## 13. Réclamations et droit applicable
 Toute réclamation est adressée à {mail} dans les 30 jours qui suivent la prestation. L'agence répond sous 15 jours. Les présentes conditions sont soumises au droit marocain. À défaut d'accord amiable, les tribunaux de Marrakech sont compétents.`;
-function text(){const s=SV.site,t=(s.cgv&&s.cgv.trim())?s.cgv:DEF;return t.replace(/\{(addr|tel1|mail)\}/g,(m,k)=>s[k]||'')}
+const G=()=>window.I18N&&I18N.legal;
+const NOTE=()=>G()?'<p class="note">'+esc(G().note)+'</p>':'';
+function text(){const s=SV.site,t=(s.cgv&&s.cgv.trim())?s.cgv:(G()?G().def:DEF);return t.replace(/\{(addr|tel1|mail)\}/g,(m,k)=>s[k]||'')}
 function html(){
   const s=SV.site;
   const ids=[['Raison sociale',s.raison],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de voyages',s.licence]].filter(x=>x[1]);
-  let h='';
+  let h=NOTE();
   text().split(/\n+/).forEach(l=>{l=l.trim();if(!l)return;h+=l.startsWith('## ')?'<h2>'+esc(l.slice(3))+'</h2>':'<p>'+esc(l)+'</p>'});
   if(ids.length)h+='<h2>Mentions légales</h2><p>'+ids.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p>';
   return h;
@@ -83,8 +85,8 @@ Conformément à la loi n° 09-08 relative à la protection des personnes physiq
 Le site utilise seulement les cookies nécessaires à son fonctionnement et à la réservation.`;
 const pages={
   'conditions':['Conditions générales de vente',()=>html()],
-  'annulation':['Annulation et remboursement',()=>'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],
-  'confidentialite':['Politique de confidentialité',()=>para(PRIV.replace(/\{mail\}/g,SV.site.mail||''))+(SV.site.cndp?'<p>Déclaration CNDP : '+esc(SV.site.cndp)+'</p>':'')],
+  'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],
+  'confidentialite':['Politique de confidentialité',()=>NOTE()+para((G()?G().priv:PRIV).replace(/\{mail\}/g,SV.site.mail||''))+(SV.site.cndp?'<p>Déclaration CNDP : '+esc(SV.site.cndp)+'</p>':'')],
   'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyages'],['Adresse',s.addr],['Téléphone',s.tel1],['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de voyages',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
 };
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="#">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};

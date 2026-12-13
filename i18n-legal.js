@@ -1,0 +1,130 @@
+/* Conditions générales et confidentialité en anglais et en espagnol (traduction d'information : la version française fait foi).
+   Si l'admin remplace les conditions générales par un texte personnalisé, ce texte s'affiche tel quel dans toutes les langues. */
+(()=>{if(!window.I18N||I18N.L==='fr')return;
+const T={
+en:{note:'This translation is provided for information. In case of difference, the French version prevails.',
+def:`## 1. Who we are
+The website saborvoyage.com is published by the agency Sabor Voyages, {addr}. Phone: {tel1}. Email: {mail}.
+These terms apply to every booking of accommodation, transfer or excursion made on the website. By confirming a booking, the client declares having read and accepted them.
+
+## 2. Booking
+Bookings are made online. The client chooses the service, gives accurate contact details and pays by bank card. The booking is confirmed once the payment is accepted: the client then receives a booking voucher by email, with a reference number.
+The client is responsible for the accuracy of the information given (dates, time, address, flight number, number of passengers). An error on the client's side does not give the right to a refund.
+
+## 3. Prices
+Displayed prices are final and include all taxes. For transfers, the price includes the vehicle, the driver, fuel, tolls and parking. For excursions, what is included is listed on the excursion page. The tourist tax for accommodation, where due, is paid on site.
+No extra charge is requested on site, except for a new request from the client (extra stop, change of route, waiting time exceeded).
+
+## 4. Payment
+The client chooses to pay the full amount online, or a 30% deposit online and the balance on site, in cash or by card, at the latest at the start of the service.
+Online payment is made on the secure Payzone page, with 3-D Secure authentication by the client's bank. Visa, Mastercard and Moroccan cards are accepted. Sabor Voyages never sees nor stores any card number.
+
+## 5. Cancellation or change by the client
+Transfers: free cancellation up to 24 hours before the pick-up time, with a full refund. After that, or if the client does not show up, the amount paid online is kept by the agency.
+Excursions: free cancellation up to 48 hours before departure. After that, or if the client is absent at departure, the amount paid online is kept by the agency.
+Accommodation: free cancellation up to 7 days before arrival. Between 7 days and 48 hours before arrival, the 30% deposit is kept by the agency. Less than 48 hours before, or if the client does not show up, the amount paid online is kept by the agency.
+A change of date or time is free, subject to availability, if requested within the same deadlines.
+Refunds are made to the card used for payment, within 14 days.
+
+## 6. Cancellation by the agency
+If Sabor Voyages has to cancel a service (breakdown, dangerous weather, closed road, accommodation unavailable), the client chooses between an equivalent solution and a full refund of the amounts paid.
+
+## 7. Transfers: waiting time and delays
+At the airport, the driver tracks the flight and waits for the client with a sign bearing their name, at no extra cost, up to 60 minutes after landing. Elsewhere, free waiting time is 15 minutes. Beyond that, the driver may leave and the trip is due.
+If the flight is delayed or cancelled, the client informs the agency as soon as possible: the transfer is moved free of charge, subject to availability.
+The number of passengers and pieces of luggage cannot exceed the capacity of the booked vehicle. A child seat is provided free of charge if requested when booking.
+
+## 8. Accommodation
+Check-in and check-out times are shown on the booking voucher. The accommodation is intended for the number of people booked. The client takes care of it and is liable for any damage caused. Parties and disturbance to the neighbours are forbidden.
+
+## 9. Excursions
+Times are indicative and may vary with the road and the weather. The client reports any health or mobility issue when booking. The guide may change the programme for safety reasons.
+
+## 10. Liability
+Sabor Voyages is responsible for the proper performance of the services sold on the website. It cannot be held liable in case of force majeure, the act of a third party unrelated to the service, or the client's own fault. Items left in a vehicle or accommodation are returned if found, at the client's expense.
+The client must hold the necessary travel documents (passport, visa) and suitable travel insurance.
+
+## 11. Right of withdrawal
+In accordance with Law No. 31-08 on consumer protection, accommodation, transport and leisure services provided on a specific date are not subject to the withdrawal period for distance selling. The cancellation terms in article 5 apply.
+
+## 12. Personal data
+The data requested (name, phone, email, flight, pick-up address) are used only to carry out the booking and to contact the client. They are neither sold nor transferred. In accordance with Law No. 09-08, the client may ask to access, correct or delete their data by writing to {mail}.
+
+## 13. Complaints and applicable law
+Any complaint is sent to {mail} within 30 days after the service. The agency replies within 15 days. These terms are governed by Moroccan law. Failing an amicable agreement, the courts of Marrakech have jurisdiction.`,
+priv:`## What data we collect
+For a booking: first name, last name, phone, email, dates, pick-up address and flight number. We never receive your card number: it is entered on the secure Payzone page.
+## Why
+Only to carry out your booking, send you the booking voucher, reach you on the day of the service and keep our accounts.
+## Who has access
+The Sabor Voyages team, the driver or guide in charge of your service, and our payment provider for the amount paid. Your data are neither sold nor transferred to third parties for advertising.
+## How long
+Booking data are kept for the period required by law for accounting records, then deleted.
+## Your rights
+In accordance with Law No. 09-08 on the protection of individuals with regard to the processing of personal data, you may access, correct or delete your data by writing to {mail}.
+## Cookies
+The website only uses the cookies needed for it to work and for bookings.`},
+es:{note:'Esta traducción es informativa. En caso de diferencia, prevalece la versión francesa.',
+def:`## 1. Quiénes somos
+El sitio saborvoyage.com lo edita la agencia Sabor Voyages, {addr}. Teléfono: {tel1}. E-mail: {mail}.
+Estas condiciones se aplican a toda reserva de alojamiento, traslado o excursión hecha en el sitio. Al validar su reserva, el cliente declara haberlas leído y aceptado.
+
+## 2. Reserva
+La reserva se hace en línea. El cliente elige el servicio, indica sus datos exactos y paga con tarjeta bancaria. La reserva queda confirmada cuando se acepta el pago: el cliente recibe entonces un bono de reserva por e-mail, con un número de referencia.
+El cliente es responsable de la exactitud de los datos facilitados (fechas, hora, dirección, número de vuelo, número de pasajeros). Un error por su parte no da derecho a reembolso.
+
+## 3. Precios
+Los precios mostrados son firmes, con todos los impuestos incluidos. En los traslados, el precio incluye el vehículo, el conductor, el combustible, los peajes y el aparcamiento. En las excursiones, lo que está incluido figura en la página de la excursión. La tasa turística de los alojamientos, si corresponde, se paga en destino.
+No se cobra ningún suplemento en destino, salvo nueva petición del cliente (parada adicional, cambio de trayecto, tiempo de espera superado).
+
+## 4. Pago
+El cliente elige pagar el total en línea, o un anticipo del 30 % en línea y el resto en destino, en efectivo o con tarjeta, como muy tarde al comienzo del servicio.
+El pago en línea se hace en la página segura de Payzone, con autenticación 3-D Secure por el banco del cliente. Se aceptan Visa, Mastercard y tarjetas marroquíes. Sabor Voyages no ve ni guarda ningún número de tarjeta.
+
+## 5. Cancelación o modificación por el cliente
+Traslados: cancelación gratuita hasta 24 horas antes de la hora de recogida, con reembolso íntegro. Pasado ese plazo, o si el cliente no se presenta, el importe pagado en línea queda en poder de la agencia.
+Excursiones: cancelación gratuita hasta 48 horas antes de la salida. Pasado ese plazo, o si el cliente no se presenta a la salida, el importe pagado en línea queda en poder de la agencia.
+Alojamientos: cancelación gratuita hasta 7 días antes de la llegada. Entre 7 días y 48 horas antes de la llegada, el anticipo del 30 % queda en poder de la agencia. A menos de 48 horas, o si el cliente no se presenta, el importe pagado en línea queda en poder de la agencia.
+Un cambio de fecha u hora es gratuito, según disponibilidad, si se pide dentro de los mismos plazos.
+Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días.
+
+## 6. Cancelación por la agencia
+Si Sabor Voyages tiene que cancelar un servicio (avería, meteorología peligrosa, carretera cortada, alojamiento no disponible), el cliente elige entre una solución equivalente y el reembolso íntegro de lo pagado.
+
+## 7. Traslados: espera y retrasos
+En el aeropuerto, el conductor sigue el vuelo y espera al cliente con un cartel con su nombre, sin suplemento, hasta 60 minutos después del aterrizaje. En otros lugares, la espera gratuita es de 15 minutos. Pasado ese tiempo, el conductor puede marcharse y el servicio se cobra.
+Si el vuelo se retrasa o se cancela, el cliente avisa a la agencia lo antes posible: el traslado se cambia sin coste, según disponibilidad.
+El número de pasajeros y de maletas no puede superar la capacidad del vehículo reservado. Se ofrece un asiento infantil gratis si se pide al reservar.
+
+## 8. Alojamientos
+Las horas de llegada y salida figuran en el bono de reserva. El alojamiento está previsto para el número de personas reservado. El cliente lo cuida y responde de los daños que cause. Se prohíben las fiestas y las molestias a los vecinos.
+
+## 9. Excursiones
+Los horarios son orientativos y pueden variar según la carretera y el tiempo. El cliente indica al reservar cualquier problema de salud o de movilidad. El guía puede cambiar el programa por motivos de seguridad.
+
+## 10. Responsabilidad
+Sabor Voyages es responsable de la buena ejecución de los servicios vendidos en el sitio. No se le puede exigir responsabilidad en caso de fuerza mayor, hecho de un tercero ajeno al servicio o culpa del cliente. Los objetos olvidados en un vehículo o alojamiento se devuelven si se encuentran, a cargo del cliente.
+El cliente debe tener los documentos de viaje necesarios (pasaporte, visado) y un seguro de viaje adecuado.
+
+## 11. Derecho de desistimiento
+Conforme a la ley n.º 31-08 de protección del consumidor, los servicios de alojamiento, transporte y ocio prestados en una fecha determinada no dan lugar al plazo de desistimiento previsto para la venta a distancia. Se aplican las condiciones de cancelación del artículo 5.
+
+## 12. Datos personales
+Los datos solicitados (nombre, teléfono, e-mail, vuelo, dirección de recogida) sirven únicamente para ejecutar la reserva y contactar con el cliente. No se venden ni se ceden. Conforme a la ley n.º 09-08, el cliente puede pedir consultar, corregir o suprimir sus datos escribiendo a {mail}.
+
+## 13. Reclamaciones y ley aplicable
+Toda reclamación se envía a {mail} en los 30 días siguientes al servicio. La agencia responde en 15 días. Estas condiciones se rigen por el derecho marroquí. A falta de acuerdo amistoso, son competentes los tribunales de Marrakech.`,
+priv:`## Qué datos recogemos
+Para una reserva: nombre, apellidos, teléfono, e-mail, fechas, dirección de recogida y número de vuelo. Nunca recibimos el número de tu tarjeta: se introduce en la página segura de Payzone.
+## Para qué
+Solo para ejecutar tu reserva, enviarte el bono de reserva, contactarte el día del servicio y llevar nuestra contabilidad.
+## Quién tiene acceso
+El equipo de Sabor Voyages, el conductor o el guía encargado de tu servicio y nuestro proveedor de pago para el importe pagado. Tus datos no se venden ni se ceden a terceros con fines publicitarios.
+## Cuánto tiempo
+Los datos de reserva se guardan durante el plazo que exige la ley para los documentos contables y después se eliminan.
+## Tus derechos
+Conforme a la ley n.º 09-08 relativa a la protección de las personas físicas respecto al tratamiento de datos personales, puedes consultar, corregir o eliminar tus datos escribiendo a {mail}.
+## Cookies
+El sitio solo usa las cookies necesarias para su funcionamiento y para la reserva.`}};
+I18N.legal=T[I18N.L];
+})();

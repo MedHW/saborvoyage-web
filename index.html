@@ -5,12 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sabor Voyage · Keep travel simple · Transferts, logements et excursions au Maroc</title>
 <meta name="description" content="Agence de voyages au Maroc : transfert privé depuis tous les aéroports du pays à prix fixe, appartements et villas avec photos réelles, excursions à la journée. Réservation et paiement en ligne sécurisé.">
+<link rel="canonical" href="https://saborvoyage.com/">
+<link rel="alternate" hreflang="fr" href="https://saborvoyage.com/">
+<link rel="alternate" hreflang="en" href="https://saborvoyage.com/en/">
+<link rel="alternate" hreflang="es" href="https://saborvoyage.com/es/">
+<link rel="alternate" hreflang="x-default" href="https://saborvoyage.com/">
 <meta name="theme-color" content="#2A1610">
 <meta name="claude:search" content="Site d'agence de voyages au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css?v=20261213g">
-<link rel="stylesheet" href="transfer.css?v=20261213g">
+<link rel="stylesheet" href="kit.css?v=20261213h">
+<link rel="stylesheet" href="transfer.css?v=20261213h">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -40,6 +45,13 @@ button{font:inherit}
 .nav a i{font-style:normal;font-size:12px;font-weight:800;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--saf);color:var(--earth)}
 .nav a.on{background:rgba(255,255,255,.12)}
 .nav .sep{width:1px;background:rgba(255,255,255,.2);margin:8px 6px}
+.lang{display:flex;gap:2px;margin-left:auto;background:rgba(255,255,255,.08);border-radius:999px;padding:3px}
+.lang a{font-size:12px;font-weight:700;letter-spacing:.04em;text-decoration:none;color:rgba(255,255,255,.75);padding:6px 9px;border-radius:999px;line-height:1}
+.lang a[aria-current]{background:#fff;color:var(--earth)}
+.lang a:hover{color:#fff}.lang a[aria-current]:hover{color:var(--earth)}
+.lang+.call{margin-left:0}
+@media(min-width:900px){.lang{margin-left:auto}}
+@media(max-width:600px){.lang a{padding:8px 8px}}
 .call{margin-left:auto;display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-size:14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:9px 14px}
 @media(min-width:900px){.nav{display:flex}.call{margin-left:0}}
 @media(max-width:600px){.cn{display:none}.call{padding:0;width:44px;height:44px;justify-content:center}}
@@ -272,15 +284,18 @@ html.anim .rv.on{opacity:1;transform:none}
   <a href="#contact" data-t="contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Contact</a>
 </nav>
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
-<script src="data.js?v=20261213g"></script>
-<script src="store.js?v=20261213g"></script>
-<script src="kit.js?v=20261213g"></script>
-<script src="loc.js?v=20261213g"></script>
-<script src="legal.js?v=20261213g"></script>
-<script src="phone.js?v=20261213g"></script>
-<script src="geo.js?v=20261213g"></script>
-<script src="route.js?v=20261213g"></script>
-<script src="transfer.js?v=20261213g"></script>
+<script src="i18n.js?v=20261213h"></script>
+<script src="i18n-dict.js?v=20261213h"></script>
+<script src="i18n-legal.js?v=20261213h"></script>
+<script src="data.js?v=20261213h"></script>
+<script src="store.js?v=20261213h"></script>
+<script src="kit.js?v=20261213h"></script>
+<script src="loc.js?v=20261213h"></script>
+<script src="legal.js?v=20261213h"></script>
+<script src="phone.js?v=20261213h"></script>
+<script src="geo.js?v=20261213h"></script>
+<script src="route.js?v=20261213h"></script>
+<script src="transfer.js?v=20261213h"></script>
 <script>
 {
 const {esc,eur,img,allPhotos,findAcc,findExc}=K;

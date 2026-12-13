@@ -53,3 +53,10 @@ Le guide se publie dans le dossier `guideforyou/` à la racine du site (saborvoy
 
 ## Caché del navegador
 Cada vez que cambies un .js o .css de la web pública, sube el número `?v=AAAAMMDD` en las etiquetas `<script>`/`<link>` de `index.html`. Si no, quien ya visitó la web puede quedarse con archivos viejos y ver la página vacía.
+
+## Idiomas (FR, EN, ES)
+- La web se escribe en francés. `/en/` y `/es/` son la misma página (`lang.php` cambia idioma, título y descripción para Google; `.htaccess` sirve los archivos desde la raíz).
+- `i18n.js` traduce en el navegador cada texto que aparece en pantalla usando `i18n-dict.js`: `"texto francés exacto": ["English", "Español"]`. Los textos con números o nombres (precios, fotos, fechas, «De X à Y») usan las reglas al final de ese archivo.
+- Si añades o cambias un texto en francés (en el código o desde el admin: nombres de alojamientos, descripciones, excursiones), añade su traducción en `i18n-dict.js`. Sin traducción, se ve en francés en /en/ y /es/.
+- Condiciones generales y confidencialidad en inglés y español: `i18n-legal.js` (la versión francesa prevalece). Si cambias el texto francés en `legal.js`, cambia también las traducciones.
+- Para comprobar textos sin traducir: abre /en/ y /es/ y busca palabras en francés.
