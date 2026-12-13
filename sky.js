@@ -156,14 +156,6 @@ addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S&&documen
 addEventListener('scroll',onScroll,{passive:true});
 
 window.Sky={
-  mount(hero){if(!hero)return;marker();build(hero);page()},
-  /* the floating WhatsApp button, always on screen */
-  fab(url,label){
-    let a=document.getElementById('wafab');
-    if(!a){a=document.createElement('a');a.id='wafab';a.className='wafab';a.target='_blank';a.rel='noopener';
-      a.innerHTML='<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#fff" d="M16.04 4C9.4 4 4 9.38 4 16.01c0 2.12.55 4.18 1.6 6L4 28l6.16-1.58A12.03 12.03 0 0 0 16.04 28C22.68 28 28 22.64 28 16.01 28 9.38 22.68 4 16.04 4Zm0 21.97c-1.8 0-3.56-.49-5.1-1.4l-.37-.22-3.66.94.98-3.56-.24-.37a9.9 9.9 0 0 1-1.52-5.34c0-5.5 4.5-9.97 10-9.97 5.52 0 10 4.47 10 9.97s-4.48 9.95-10.09 9.95Zm5.5-7.46c-.3-.15-1.78-.88-2.06-.98-.28-.1-.48-.15-.68.15-.2.3-.78.98-.96 1.18-.18.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5a9.1 9.1 0 0 1-1.68-2.08c-.18-.3-.02-.47.13-.62.14-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.68-1.64-.93-2.25-.25-.58-.5-.5-.68-.5h-.58c-.2 0-.53.08-.8.38-.28.3-1.06 1.03-1.06 2.5s1.08 2.9 1.23 3.1c.15.2 2.12 3.23 5.13 4.53.72.3 1.28.5 1.72.64.72.23 1.38.2 1.9.12.58-.09 1.78-.72 2.03-1.43.25-.7.25-1.3.18-1.43-.08-.12-.28-.2-.58-.35Z"/></svg>';
-      document.body.appendChild(a)}
-    a.href=url;a.setAttribute('aria-label',label);a.title=label;
-  }
+  mount(hero){if(!hero)return;marker();build(hero);page()}
 };
 })();

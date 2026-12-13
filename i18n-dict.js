@@ -5,7 +5,6 @@
 add({
 /* en-tête, menu, pied */
 "Transferts":["Transfers","Traslados"],
-"Écrire sur WhatsApp":["Write on WhatsApp","Escribir por WhatsApp"],
 "Logements":["Stays","Alojamientos"],
 "Excursions":["Excursions","Excursiones"],
 "Contact":["Contact","Contacto"],

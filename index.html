@@ -421,7 +421,6 @@ function chrome(){
   const c=SV.site,hl=document.getElementById('hlogo');if(hl&&hl.getAttribute('src')!==LOGO())hl.src=LOGO();
   const tel=t=>'tel:'+String(t).replace(/[^+\d]/g,'');
   const call=document.getElementById('call');call.href=tel(c.tel1);call.setAttribute('aria-label','Appeler '+c.tel1);call.querySelector('.cn').textContent=c.tel1;
-  window.Sky&&Sky.fab(Transfer.manager().wa,window.I18N?I18N.t('Écrire sur WhatsApp'):'Écrire sur WhatsApp');
   document.getElementById('foot').innerHTML=`<div class="g">
     <div><img class="flogo" src="${LOGO()}" alt="Sabor Voyages" width="124" height="64"><br><b style="display:inline;color:#EDB74A">Keep travel simple.</b> Agence de voyages au Maroc : transferts, logements et excursions, réservés et payés en ligne. Bureau à Marrakech.</div>
     <div><b>Bureau</b>${esc(c.addr).replace(/,\s*/g,'<br>')}</div>
