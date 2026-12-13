@@ -139,15 +139,48 @@ function editor(){
 }
 
 /* ---------- calendars ---------- */
+const SRCS=['airbnb','booking','autre','manuel','site'];
 function calKey(){return A.cal.acc+'--'+A.cal.unit}
-function calDoc(){const c=SV().cal[calKey()]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice()}}
+function calOf(k){const c=SV().cal[k]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice(),sync:c.sync||{}}}
+function calDoc(){return calOf(calKey())}
+const cover=(blocks,s)=>blocks.filter(k=>k.a<=s&&s<k.b);
+const cellCls=(blocks,s)=>{const c=cover(blocks,s);if(!c.length)return '';const src=new Set(c.map(x=>x.src));return src.size>1?' class="c-conf"':' class="b-'+esc(c[0].src)+'"'};
+const cellTip=(blocks,s)=>cover(blocks,s).map(x=>SRC[x.src]||x.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
+function conflictsOf(blocks,from){const o=[];blocks.forEach((x,i)=>blocks.slice(i+1).forEach(y=>{if(x.src===y.src)return;const a=x.a>y.a?x.a:y.a,b=x.b<y.b?x.b:y.b;if(a<b&&b>from)o.push({a,b,x:x.src,y:y.src})}));return o}
+function ago(at){if(!at)return '';const m=Math.max(0,Math.round((Date.now()-Date.parse(at.replace(' ','T')+'Z'))/60000));return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
+function syncLine(src,c){
+  if(!c.urls[src])return '';
+  const st=c.sync[src];
+  if(!st)return '<p class="sv-sync">Pas encore lu. Appuyez sur « Lire maintenant ».</p>';
+  if(st.ok)return '<p class="sv-sync ok">✓ Lu '+ago(st.at)+' · '+st.n+(st.n>1?' périodes':' période')+(st.file?' (fichier)':'')+'</p>';
+  return '<p class="sv-sync ko">⚠ Dernière lecture en échec '+ago(st.tried)+' : '+esc(st.err||'erreur')+'. Les dates déjà reçues sont conservées'+(st.at?' (lues '+ago(st.at)+')':'')+'.</p>';
+}
 function month(ym,blocks){
   const [y,m]=ym.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
   let h='<div class="sv-mo"><b>'+first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})+'</b><div class="sv-days"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i>'+'<span></span>'.repeat(off);
-  for(let d=1;d<=n;d++){const s=ym+'-'+String(d).padStart(2,'0'),b=blocks.find(k=>k.a<=s&&s<k.b);h+='<span'+(b?' class="b-'+esc(b.src)+'" title="'+esc(SRC[b.src]||'')+'"':'')+'>'+d+'</span>'}
+  for(let d=1;d<=n;d++){const s=ym+'-'+String(d).padStart(2,'0'),t=cellTip(blocks,s);h+='<span'+cellCls(blocks,s).replace('class="','class="')+(t?' title="'+esc(t)+'"':'')+'>'+d+'</span>'}
   return h+'</div></div>';
 }
 function nextYm(ym,k){const [y,m]=ym.split('-').map(Number),d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+const addD=(s,n)=>iso(K.addDays(new Date(s+'T12:00'),n));
+function allUnits(){const o=[];SV().acc.forEach(r=>r.units.forEach((u,i)=>o.push({r,u,i,key:r.id+'--'+u.id})));return o}
+function legend(){return '<p class="sv-leg">'+SRCS.map(k=>'<span><i class="b-'+k+'"></i>'+SRC[k]+'</span>').join('')+'<span><i class="c-conf"></i>Deux origines en même temps</span></p>'}
+function overview(){
+  const today=iso(new Date()),st=addD(today,A.cal.ov||0),N=28,units=allUnits();
+  let days=[];for(let i=0;i<N;i++)days.push(addD(st,i));
+  const alerts=[];
+  const rows=units.map(({r,u,i,key})=>{
+    const c=calOf(key),cf=conflictsOf(c.blocks,today);
+    if(cf.length)alerts.push('<li><b>'+esc(r.name)+' · '+esc(u.n||('Appartement '+(i+1)))+'</b> : deux origines sur '+frd(cf[0].a)+' → '+frd(cf[0].b)+' ('+esc(SRC[cf[0].x])+' et '+esc(SRC[cf[0].y])+'). Risque de double réservation.</li>');
+    SRCS.slice(0,3).forEach(s=>{const x=c.sync[s];if(c.urls[s]&&x&&!x.ok)alerts.push('<li><b>'+esc(r.name)+' · '+esc(u.n||('Appartement '+(i+1)))+'</b> : le lien '+esc(SRC[s])+' ne se lit pas ('+esc(x.err||'erreur')+').</li>')});
+    return '<button type="button" class="sv-ovr'+(key===calKey()?' on':'')+'" data-act="cal-pick" data-acc="'+esc(r.id)+'" data-unit="'+esc(u.id)+'"><span class="sv-ovn"><b>'+esc(r.name)+'</b> · '+esc(u.n||('Appartement '+(i+1)))+'</span><span class="sv-strip">'+days.map(s=>'<i'+cellCls(c.blocks,s)+(cellTip(c.blocks,s)?' title="'+esc(frd(s)+' : '+cellTip(c.blocks,s))+'"':'')+'></i>').join('')+'</span></button>';
+  }).join('');
+  const head='<span class="sv-strip sv-strip-h">'+days.map((s,i)=>'<i>'+(i%7===0||s.endsWith('-01')?+s.slice(8):'')+'</i>').join('')+'</span>';
+  return '<section class="sv-sec"><h3>Vue d\'ensemble · '+N+' jours</h3>'+
+    (alerts.length?'<div class="sv-alert"><b>À vérifier</b><ul>'+alerts.join('')+'</ul></div>':'')+
+    '<div class="sv-calnav"><button type="button" data-act="ov-prev" aria-label="Avant">‹</button><span class="sv-hint">À partir du '+frd(st)+'</span><button type="button" data-act="ov-next" aria-label="Après">›</button></div>'+
+    '<div class="sv-ov"><div class="sv-ovr sv-ovh"><span class="sv-ovn"></span>'+head+'</div>'+rows+'</div>'+legend()+'<p class="sv-hint">Touchez un appartement pour ouvrir son calendrier détaillé.</p></section>';
+}
 function calView(){
   const accs=SV().acc.filter(r=>r.units.length);
   if(!accs.length)return '<div class="sv-head"><h2>Calendriers</h2></div><p class="sv-empty">Ajoutez d\'abord un logement.</p>';
@@ -156,45 +189,31 @@ function calView(){
   if(!A.cal.m)A.cal.m=iso(new Date()).slice(0,7);
   const c=calDoc(),bl=c.blocks.map((b,i)=>({...b,i})).sort((x,y)=>x.a<y.a?-1:1),today=iso(new Date());
   const tok=((window.SVBOOT||{}).ical||{})[r.id+'--'+u.id]||'',link=pf=>location.origin+'/ical/'+r.id+'-'+u.id+'.ics?t='+tok+(pf?'&for='+pf:'');
-  return '<div class="sv-head"><h2>Calendriers</h2></div>'+
-  '<section class="sv-sec"><div class="sv-2"><label class="sv-f"><span>Résidence</span><select id="cal-acc">'+accs.map(x=>'<option value="'+esc(x.id)+'"'+(x===r?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
+  const urlF=(k,lab,ph)=>'<label class="sv-f"><span>'+lab+'</span><input id="cu-'+k+'" inputmode="url" placeholder="'+ph+'" value="'+esc(c.urls[k])+'"></label>'+syncLine(k,c);
+  const outF=(k,lab)=>'<label class="sv-f"><span>'+lab+'</span><input readonly value="'+esc(link(k))+'" onfocus="this.select()"></label>';
+  const hasUrl=SRCS.slice(0,3).some(k=>c.urls[k]);
+  const cron=(window.SVBOOT||{}).cron||'';
+  return '<div class="sv-head"><h2>Calendriers</h2></div>'+overview()+
+  '<section class="sv-sec"><h3>'+esc(r.name)+' · '+esc(u.n||'Appartement')+'</h3><div class="sv-2"><label class="sv-f"><span>Résidence</span><select id="cal-acc">'+accs.map(x=>'<option value="'+esc(x.id)+'"'+(x===r?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
    '<label class="sv-f"><span>Appartement</span><select id="cal-unit">'+r.units.map((x,i)=>'<option value="'+esc(x.id)+'"'+(x===u?' selected':'')+'>'+(i+1)+'. '+esc(x.n)+'</option>').join('')+'</select></label></div>'+
    '<div class="sv-calnav"><button type="button" data-act="cal-prev" aria-label="Mois précédent">‹</button><button type="button" data-act="cal-next" aria-label="Mois suivant">›</button></div>'+
-   '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+
-   '<p class="sv-leg">'+['airbnb','booking','autre','manuel','site'].map(k=>'<span><i class="b-'+k+'"></i>'+SRC[k]+'</span>').join('')+'</p></section>'+
-  '<section class="sv-sec"><h3>Recevoir les réservations d\'Airbnb et de Booking</h3><p class="sv-hint">Collez ici le lien « Exporter le calendrier » (iCal) de chaque plateforme pour cet appartement.</p>'+
-   '<label class="sv-f"><span>Lien iCal Airbnb</span><input id="cu-airbnb" inputmode="url" placeholder="https://www.airbnb.fr/calendar/ical/…" value="'+esc(c.urls.airbnb)+'"></label>'+
-   '<label class="sv-f"><span>Lien iCal Booking.com</span><input id="cu-booking" inputmode="url" placeholder="https://ical.booking.com/v1/export?t=…" value="'+esc(c.urls.booking)+'"></label>'+
-   '<label class="sv-f"><span>Autre plateforme</span><input id="cu-autre" inputmode="url" placeholder="https://…" value="'+esc(c.urls.autre)+'"></label>'+
-   '<button type="button" class="sv-btn" data-act="cal-urls">Enregistrer les liens</button>'+
-   '<p class="sv-hint">La lecture automatique de ces liens, toutes les 15 minutes, démarre quand le site est installé sur son serveur. D\'ici là, importez le fichier .ics de la plateforme :</p>'+
-   '<div class="sv-2"><label class="sv-f"><span>Le fichier vient de</span><select id="cs-src"><option value="airbnb">Airbnb</option><option value="booking">Booking.com</option><option value="autre">Autre plateforme</option></select></label>'+
-   '<label class="sv-btn ghost file"><input type="file" accept=".ics,text/calendar" data-ics>Importer un fichier .ics</label></div></section>'+
-  '<section class="sv-sec"><h3>Envoyer nos réservations vers Airbnb et Booking</h3><p class="sv-hint">Ce lien se colle dans « Importer un calendrier » sur chaque plateforme. Il sera actif à la mise en ligne.</p>'+
-   '<label class="sv-f"><span>Lien à donner à Airbnb</span><input readonly value="'+esc(link('airbnb'))+'" onfocus="this.select()"></label>'+'<label class="sv-f"><span>Lien à donner à Booking.com</span><input readonly value="'+esc(link('booking'))+'" onfocus="this.select()"></label>'+'<label class="sv-f"><span>Lien pour une autre plateforme</span><input readonly value="'+esc(link('autre'))+'" onfocus="this.select()"></label><p class="sv-hint">Ces liens contiennent une clé secrète : ne les publiez pas. Chacun exclut les dates qui viennent de la plateforme à laquelle il est donné, et envoie toutes les autres (réservations du site, blocages manuels et dates des autres plateformes importées).</p>'+
-   '<button type="button" class="sv-btn ghost" data-act="cal-export">Télécharger le .ics maintenant</button></section>'+
+   '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+legend()+'</section>'+
+  '<section class="sv-sec"><h3>Recevoir les réservations d\'Airbnb et de Booking</h3><p class="sv-hint">Collez le lien « Exporter le calendrier » (iCal) de chaque plateforme pour cet appartement. Le site les relit tout seul environ toutes les 15 minutes.</p>'+
+   urlF('airbnb','Lien iCal Airbnb','https://www.airbnb.fr/calendar/ical/…')+urlF('booking','Lien iCal Booking.com','https://ical-booking…/v1/export?t=…')+urlF('autre','Autre plateforme (Abritel, Vrbo, Google…)','https://…')+
+   '<div class="sv-row"><button type="button" class="sv-btn" data-act="cal-urls">Enregistrer et lire maintenant</button>'+(hasUrl?'<button type="button" class="sv-btn ghost" data-act="cal-sync">Lire maintenant</button>':'')+'</div>'+
+   '<details class="sv-more"><summary>Plan B : importer un fichier .ics</summary><div class="sv-2"><label class="sv-f"><span>Le fichier vient de</span><select id="cs-src"><option value="airbnb">Airbnb</option><option value="booking">Booking.com</option><option value="autre">Autre plateforme</option></select></label>'+
+   '<label class="sv-btn ghost file"><input type="file" accept=".ics,text/calendar" data-ics>Importer un fichier .ics</label></div></details></section>'+
+  '<section class="sv-sec"><h3>Envoyer nos réservations vers Airbnb et Booking</h3><p class="sv-hint">Collez ce lien dans « Importer un calendrier » de chaque plateforme. Un lien par plateforme : il envoie tout sauf ce que la plateforme connaît déjà. Ces liens contiennent une clé secrète : ne les publiez pas.</p>'+
+   outF('airbnb','Lien à donner à Airbnb')+outF('booking','Lien à donner à Booking.com')+outF('autre','Lien pour une autre plateforme')+'</section>'+
   '<section class="sv-sec"><h3>Bloquer des dates à la main</h3><div class="sv-3"><label class="sv-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="sv-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="sv-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
    '<button type="button" class="sv-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
-  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t?' · '+esc(b.t):'')+'</span></div><button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button></li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>';
+  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
+  (cron?'<section class="sv-sec"><h3>Lecture automatique (technique)</h3><p class="sv-hint">Pour une lecture garantie toutes les 15 minutes même sans visite, ajoutez dans Hostinger (Avancé › Tâches Cron, toutes les 15 minutes) cette commande :</p><label class="sv-f"><input readonly value="'+esc('wget -q -O /dev/null "'+cron+'"')+'" onfocus="this.select()"></label></section>':'');
 }
-function parseIcs(text,src){
-  const lines=text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n'),out=[];let ev=null;
-  const day=v=>{const m=/(\d{4})(\d{2})(\d{2})/.exec(v||'');return m?m[1]+'-'+m[2]+'-'+m[3]:''};
-  for(const l of lines){
-    if(l==='BEGIN:VEVENT')ev={};
-    else if(l==='END:VEVENT'){if(ev&&ev.a){if(!ev.b||ev.b<=ev.a)ev.b=iso(K.addDays(new Date(ev.a+'T12:00'),1));out.push({a:ev.a,b:ev.b,src,t:(ev.t||'').slice(0,80)})}ev=null}
-    else if(ev){const i=l.indexOf(':');if(i<0)continue;const k=l.slice(0,i).split(';')[0].toUpperCase(),v=l.slice(i+1);
-      if(k==='DTSTART')ev.a=day(v);else if(k==='DTEND')ev.b=day(v);else if(k==='SUMMARY')ev.t=v.replace(/\\([,;])/g,'$1').replace(/\\n/gi,' ')}
-  }
-  return out;
+async function calApi(path,body){
+  try{const r=await S.api('POST','/api/ical/'+path,{key:calKey(),...body});if(r.doc)S.setCal(calKey(),r.doc);draw();return r}
+  catch(er){toast('L\'opération a échoué. Rechargez la page et réessayez.');return null}
 }
-function makeIcs(r,u,blocks){
-  const z=s=>s.replace(/-/g,''),st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
-  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sabor Voyages//Calendrier//FR','CALSCALE:GREGORIAN',
-    ...blocks.flatMap((b,i)=>['BEGIN:VEVENT','UID:'+r.id+'-'+u.id+'-'+z(b.a)+'-'+z(b.b)+'-'+(b.src||'')+'@saborvoyage.com','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+z(b.a),'DTEND;VALUE=DATE:'+z(b.b),'SUMMARY:Sabor Voyages - indisponible','END:VEVENT']),
-    'END:VCALENDAR',''].join('\r\n');
-}
-async function calSave(c){saved(await S.save('cal',calKey(),{urls:c.urls,blocks:c.blocks}));draw()}
 
 /* ---------- drawing ---------- */
 function draw(){
@@ -291,10 +310,9 @@ root.addEventListener('change',async e=>{
   if(t.id==='cal-acc'){A.cal.acc=t.value;A.cal.unit='';draw();return}
   if(t.id==='cal-unit'){A.cal.unit=t.value;draw();return}
   if(t.dataset.ics!=null&&t.files[0]){
-    const src=root.querySelector('#cs-src').value,text=await t.files[0].text(),ev=parseIcs(text,src);
+    const src=root.querySelector('#cs-src').value,text=await t.files[0].text();
     if(!/BEGIN:VCALENDAR/.test(text)){toast('Ce fichier n\'est pas un calendrier .ics.');return}
-    const c=calDoc();c.blocks=c.blocks.filter(b=>b.src!==src).concat(ev);await calSave(c);
-    toast(ev.length+(ev.length>1?' périodes importées':' période importée')+' depuis '+SRC[src]+'.');
+    const r=await calApi('import',{src,text});if(r&&r.ok)toast(r.n+(r.n>1?' périodes importées':' période importée')+' depuis '+SRC[src]+'.');
   }
 });
 root.addEventListener('click',async e=>{
@@ -332,16 +350,17 @@ root.addEventListener('click',async e=>{
   else if(act==='pl-del'){const ok=await S.remove('loc',id);draw();saved(ok)}
   else if(act==='cal-prev'){A.cal.m=nextYm(A.cal.m,-1);draw()}
   else if(act==='cal-next'){A.cal.m=nextYm(A.cal.m,1);draw()}
-  else if(act==='cal-urls'){const c=calDoc();for(const k of ['airbnb','booking','autre']){const v=root.querySelector('#cu-'+k).value.trim();if(v&&!/^https:\/\//i.test(v)){toast('Un lien iCal commence par https://');return}c.urls[k]=v}calSave(c)}
+  else if(act==='ov-prev'){A.cal.ov=(A.cal.ov||0)-28;draw()}
+  else if(act==='ov-next'){A.cal.ov=(A.cal.ov||0)+28;draw()}
+  else if(act==='cal-pick'){A.cal.acc=b.dataset.acc;A.cal.unit=b.dataset.unit;draw();const h=root.querySelector('.sv-cal');if(h)h.scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(act==='cal-urls'){const c=calDoc();for(const k of ['airbnb','booking','autre']){const v=root.querySelector('#cu-'+k).value.trim();if(v&&!/^https:\/\//i.test(v)){toast('Un lien iCal commence par https://');return}c.urls[k]=v}
+    const ok=await S.save('cal',calKey(),{urls:c.urls,blocks:[]});if(!ok){toast('Échec de l\'enregistrement. Rechargez la page et réessayez.');return}
+    if(Object.values(c.urls).some(Boolean)){const r=await calApi('sync',{});if(r)toast('Liens enregistrés et lus.')}else{draw();toast('Liens enregistrés.')}}
+  else if(act==='cal-sync'){const r=await calApi('sync',{});if(r)toast('Calendriers lus.')}
   else if(act==='cal-add'){const a=root.querySelector('#cb-a').value,bb=root.querySelector('#cb-b').value,t=root.querySelector('#cb-t').value.trim();
     if(!a||!bb||bb<=a){toast('Choisissez une arrivée et un départ après l\'arrivée.');return}
-    const c=calDoc();c.blocks.push({a,b:bb,src:'manuel',t:t.slice(0,80)});A.cal.m=a.slice(0,7);calSave(c)}
-  else if(act==='cal-del'){const c=calDoc();c.blocks.splice(i,1);calSave(c)}
-  else if(act==='cal-export'){
-    const r=SV().acc.find(x=>x.id===A.cal.acc),u=r.units.find(x=>x.id===A.cal.unit),c=calDoc();
-    if(!S.downloads){toast('Le téléchargement n\'est pas disponible dans cet aperçu.');return}
-    try{await S.downloads.save({filename:'sabor-'+r.id+'-'+u.id+'.ics',data:makeIcs(r,u,c.blocks.filter(b=>b.src==='manuel'||b.src==='site'))})}catch(er){if(!er||er.code!=='declined')toast('Le fichier n\'a pas pu être téléchargé.')}
-  }
+    A.cal.m=a.slice(0,7);const r=await calApi('block',{a,b:bb,t});if(r)toast('Dates bloquées. Airbnb et Booking les recevront à leur prochaine lecture.')}
+  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k)await calApi('unblock',{a:k.a,b:k.b,src:k.src})}
 });
 })();
 window.Admin.open();

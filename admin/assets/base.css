@@ -115,3 +115,21 @@
 ul.sv-sec{list-style:none}
 
 .sv-logo .sv-one img{object-fit:contain;background:#2A1610;padding:10px;box-sizing:border-box}
+/* Calendriers : vue d'ensemble, conflits, état de lecture */
+.c-conf{background:repeating-linear-gradient(45deg,#C0392B 0 4px,#F2B8B0 4px 8px) !important;color:#fff;outline:2px solid #C0392B}
+.sv-leg .c-conf{outline:0}
+.sv-ov{display:flex;flex-direction:column;gap:6px}
+.sv-ovr{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E3E1DA;border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer}
+.sv-ovr.on{border-color:#1F6B4F;box-shadow:0 0 0 2px #1F6B4F33}
+.sv-ovh{background:none;border:0;padding:0 10px;cursor:default}
+.sv-ovn{display:block;font-size:14px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-strip{display:grid;grid-template-columns:repeat(28,minmax(0,1fr));gap:2px}
+.sv-strip i{height:16px;border-radius:3px;background:#EEF1EE;font-style:normal;font-size:9px;line-height:16px;text-align:left;color:#56625C;overflow:visible;white-space:nowrap}
+.sv-strip-h i{background:none;height:12px;line-height:12px}
+.sv-alert{background:#FFF1EF;border:1px solid #E8A39A;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.sv-alert ul{margin:6px 0 0;padding-left:18px}
+.sv-sync{margin:-6px 0 10px;font-size:13px;color:#56625C}
+.sv-sync.ok{color:#1F6B4F}
+.sv-sync.ko{color:#B3261E}
+.sv-more{margin-top:12px}
+.sv-more summary{cursor:pointer;color:#56625C;font-size:14px;padding:6px 0}
