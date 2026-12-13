@@ -9,8 +9,8 @@
 <meta name="claude:search" content="Site d'agence de voyages au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css?v=20261213e">
-<link rel="stylesheet" href="transfer.css?v=20261213e">
+<link rel="stylesheet" href="kit.css?v=20261213f">
+<link rel="stylesheet" href="transfer.css?v=20261213f">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -324,6 +324,7 @@ function home(){
     <a class="step rv" style="--i:2" href="#excursions"><img src="${img(firstExc?firstExc.ph[0]:'u_agafay_camels')}" alt="" loading="lazy"><b>Étape 3</b><h3>Explorer</h3><p>Le Maroc à la journée, depuis votre hôtel.</p><span class="go">Excursions ${arrow}</span></a>
    </div></div></section>
   <section class="band sand" id="transferts"><div class="wrap"><div class="head rv"><div><span class="kick"><i>1</i>Arriver</span><h2>Transferts privés, prix fixe</h2><p>Le prix dépend de la distance et du véhicule. Il est affiché avant de réserver et ne change pas.</p></div><a class="btn" href="#find" data-find>Réserver un transfert</a></div>
+   <div class="rv" style="margin-bottom:28px">${Transfer.steps()}</div>
    <div id="ptab-w">${priceTable()}</div>
    <div class="far rv"><p><b>Long trajet ou groupe ?</b> Notre équipe vous fait un prix sur mesure en quelques minutes.</p><a class="btn wa" href="${esc(m.wa)}" target="_blank" rel="noopener">Écrire à ${esc(m.n)}</a></div></div></section>
   <section class="band" id="logements"><div class="wrap"><div class="head rv"><div><span class="kick"><i>2</i>Séjourner</span><h2>Appartements et villas</h2><p>${SV.acc.length} résidences, ${nRes} logements, photos réelles.</p></div></div>
