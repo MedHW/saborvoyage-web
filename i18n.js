@@ -1,18 +1,22 @@
-/* Langues du site : français (/), anglais (/en/), espagnol (/es/).
+/* Langues du site : français (/), anglais (/en/), espagnol (/es/), arabe (/ar/, de droite à gauche).
    Le site est écrit en français. En /en/ et /es/, chaque texte affiché est remplacé par sa traduction
    (dictionnaire i18n-dict.js + règles ci-dessous pour les textes avec des nombres ou des noms).
    Un texte sans traduction reste en français : ajoutez-le dans i18n-dict.js (voir GUIA_PARA_IA.md). */
 (()=>{
-const m=location.pathname.match(/^\/(en|es)(\/|$)/),L=m?m[1]:'fr';
-const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES'}[L],X=L==='en'?0:1;
+const m=location.pathname.match(/^\/(en|es|ar)(\/|$)/),L=m?m[1]:'fr';
+const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn'}[L],X={en:0,es:1,ar:2}[L]??1;
 document.documentElement.lang=L;
-const D=new Map(),P=[],OV=new Map(),TN=new WeakMap();let on=false;
+if(L==='ar'){document.documentElement.dir='rtl';document.documentElement.classList.add('rtl')}
+const D=new Map(),P=[],PA=[],OV=new Map(),TN=new WeakMap();let on=false;
 /* texte français d'origine de chaque noeud déjà remplacé : permet de réappliquer quand les textes modifiés arrivent après la traduction */
 function setText(n){const m=TN.get(n),src=m&&n.data===m.out?m.src:n.data,o=tx(src);if(o!==n.data){n.data=o;TN.set(n,{src,out:o})}}
 const norm=s=>String(s).replace(/\s+/g,' ').trim();
 function add(o){for(const k in o)D.set(norm(k),o[k])}
 /* règle : expression régulière sur le texte français → fonction (m, t) qui renvoie [anglais, espagnol] */
 function rule(re,f){P.push([re,f])}
+/* arabe : le dictionnaire donne [en, es, ar] ; addAr ajoute la 3e langue, ruleAr une règle qui renvoie directement le texte arabe */
+function addAr(o){for(const k in o){const n=norm(k),v=D.get(n)||[];v[2]=o[k];D.set(n,v)}}
+function ruleAr(re,f){PA.push([re,f])}
 function t(s){
   if(s==null)return s;
   const k=norm(s);if(!k)return s;
@@ -20,7 +24,8 @@ function t(s){
   const ov=OV.get(k);if(ov&&ov[L])return ov[L];
   if(L==='fr')return s;
   const v=D.get(k);if(v&&v[X]!=null)return v[X];
-  for(const [re,f] of P){const r=re.exec(k);if(r){const o=f(r,t);if(o&&o[X]!=null)return o[X]}}
+  if(L==='ar'){for(const [re,f] of PA){const r=re.exec(k);if(r){const o=f(r,t);if(o)return o}}}
+  else for(const [re,f] of P){const r=re.exec(k);if(r){const o=f(r,t);if(o&&o[X]!=null)return o[X]}}
   if(k.includes(' · ')){const p=k.split(' · '),q=p.map(t);if(q.some((x,i)=>x!==p[i]))return q.join(' · ')}
   return s}
 /* textes de la page : on garde les espaces autour */
@@ -45,17 +50,17 @@ function start(){
    .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
   const ti=document.querySelector('title');if(ti)ti.textContent=t(ti.textContent)}
 /* sélecteur de langue : même page, même ancre */
-function url(l){const p=location.pathname.replace(/^\/(en|es)(?=\/|$)/,'')||'/';return (l==='fr'?'':'/'+l)+p+location.search}
+function url(l){const p=location.pathname.replace(/^\/(en|es|ar)(?=\/|$)/,'')||'/';return (l==='fr'?'':'/'+l)+p+location.search}
 function switcher(){
-  const names={fr:'Français',en:'English',es:'Español'};
-  const h='<div class="lang notranslate" role="group" aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>'+['fr','en','es'].map(l=>'<a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'" title="'+names[l]+'"'+(l===L?' aria-current="true"':'')+'>'+l.toUpperCase()+'</a>').join('')+'</div>';
+  const names={fr:'Français',en:'English',es:'Español',ar:'العربية'};
+  const h='<div class="lang notranslate" role="group" aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>'+['fr','en','es','ar'].map(l=>'<a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'" title="'+names[l]+'"'+(l===L?' aria-current="true"':'')+'>'+(l==='ar'?'عربية':l.toUpperCase())+'</a>').join('')+'</div>';
   const call=document.getElementById('call');if(call)call.insertAdjacentHTML('beforebegin',h);
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
   addEventListener('sv:nav',upd);addEventListener('popstate',upd);
   document.addEventListener('click',e=>{const a=e.target.closest('.lang a');if(a){try{localStorage.setItem('sv-lang',a.getAttribute('hreflang'))}catch(_){}}})}
 function setOverrides(o){OV.clear();for(const k in(o||{}))OV.set(norm(k),o[k]);if(document.body){if(on)walk(document.body);else start()}}
 addEventListener('sv:data',()=>{if(window.SV&&SV.txt&&SV.txt.o)setOverrides(SV.txt.o)});
-window.I18N={L,LOC,t,add,rule,setOverrides};
+window.I18N={L,LOC,t,add,rule,addAr,ruleAr,setOverrides};
 /* après le dictionnaire et le premier affichage (scripts en fin de page) */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{switcher();start()});else{switcher();start()}
 })();

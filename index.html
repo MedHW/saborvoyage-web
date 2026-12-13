@@ -10,6 +10,7 @@
 <link rel="alternate" hreflang="fr" href="https://saborvoyage.com/">
 <link rel="alternate" hreflang="en" href="https://saborvoyage.com/en/">
 <link rel="alternate" hreflang="es" href="https://saborvoyage.com/es/">
+<link rel="alternate" hreflang="ar" href="https://saborvoyage.com/ar/">
 <link rel="alternate" hreflang="x-default" href="https://saborvoyage.com/">
 <meta name="theme-color" content="#2A1610">
 <meta name="claude:search" content="Site d'agence de voyages au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
@@ -288,7 +289,7 @@ html.anim .rv.on{opacity:1;transform:none}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="Sabor Voyages, accueil"><img id="hlogo" src="img/logo.png?v=20261213m" alt="Sabor Voyages" width="85" height="44"></a>
+  <a class="logo" href="/" aria-label="Sabor Voyages, accueil"><img id="hlogo" src="img/logo.png?v=20261214a" alt="Sabor Voyages" width="85" height="44"></a>
   <nav class="nav" aria-label="Menu"><a href="/transferts" data-t="transferts"><i>1</i>Transferts</a><a href="/logements" data-t="logements"><i>2</i>Logements</a><a href="/excursions" data-t="excursions"><i>3</i>Excursions</a><span class="sep" aria-hidden="true"></span><a href="/contact">Contact</a></nav>
   <a class="call" id="call" href="/contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="cn"></span></a>
 </div></header>
@@ -305,6 +306,7 @@ html.anim .rv.on{opacity:1;transform:none}
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
 <script src="i18n.js?v=20261214a"></script>
 <script src="i18n-dict.js?v=20261214a"></script>
+<script src="i18n-ar.js?v=20261214a"></script>
 <script src="i18n-legal.js?v=20261214a"></script>
 <script src="data.js?v=20261214a"></script>
 <script src="store.js?v=20261214a"></script>
@@ -323,7 +325,7 @@ html.anim .rv.on{opacity:1;transform:none}
 const {esc,eur,img,allPhotos,findAcc,findExc}=K;
 const V=document.getElementById('view');
 /* liens propres : /transferts, /logement/ID… ; /en/… et /es/… pour les autres langues */
-const PRE=(location.pathname.match(/^\/(en|es)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
+const PRE=(location.pathname.match(/^\/(en|es|ar)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
 const here=()=>decodeURIComponent(location.pathname.slice(PRE.length)).replace(/^\/+|\/+$/g,'');
 const ROUTE=/^(transferts|logements|excursions|contact|transfert|conditions|annulation|confidentialite|mentions-legales|logement\/[^\/]+|excursion\/[^\/]+|paiement\/SV-[A-Z0-9]+\/[a-f0-9]+)$/;
 /* anciens liens avec # (e-mails, favoris) : on les convertit */
@@ -399,7 +401,7 @@ function revBlock(r){
   const lang=document.documentElement.lang||'fr',many=docs.length>1;
   const f1=n=>(Math.round(n*10)/10).toFixed(1).replace('.',lang==='en'?'.':',');
   const stars=s=>`<span class="rvst" style="--p:${Math.max(0,Math.min(100,Math.round(s)*10))}%" role="img" aria-label="${f1(Math.round(s)/2)} / 5">★★★★★</span>`;
-  const mon=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||'');return m?new Date(+m[1],+m[2]-1,1).toLocaleDateString(lang==='fr'?'fr-FR':lang==='es'?'es-ES':'en-GB',{month:'long',year:'numeric'}):''};
+  const mon=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||'');return m?new Date(+m[1],+m[2]-1,1).toLocaleDateString(lang==='fr'?'fr-FR':lang==='es'?'es-ES':lang==='ar'?'ar-MA-u-nu-latn':'en-GB',{month:'long',year:'numeric'}):''};
   const all=docs.flatMap(x=>x.d.items.map(i=>({i,u:x.u})));
   const card=({i,u})=>`<article class="rvc"><div class="t">${i.score?`${stars(i.score)}<b>${f1(i.score)}</b>`:''}</div>${i.title?`<h3>${esc(i.title)}</h3>`:''}<p>${esc(i.text)}</p><div class="rvf"><b>${esc(i.name||'Voyageur')}</b>${i.country?' · '+esc(i.country):''}${mon(i.date)?' · '+esc(mon(i.date)):''}${many?' · '+esc(u.n):''}</div></article>`;
   const scored=docs.every(x=>+x.d.score>0);
@@ -440,7 +442,7 @@ function exc(x){
   document.querySelector('.mos').style.gridTemplateColumns=x.ph.length>1?'2fr 1fr':'1fr';
 }
 /* logo: el que se sube en Admin > Réglages, si no el original */
-const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo.png?v=20261213m';
+const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo.png?v=20261214a';
 function chrome(){
   const c=SV.site,hl=document.getElementById('hlogo');if(hl&&hl.getAttribute('src')!==LOGO())hl.src=LOGO();
   const tel=t=>'tel:'+String(t).replace(/[^+\d]/g,''),wa=t=>'https://wa.me/'+String(t).replace(/\D/g,'');
@@ -482,7 +484,7 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('a[href]');if(!a||a.target||a.closest('.lang')||a.hasAttribute('download'))return;
   let u;try{u=new URL(a.href,location.href)}catch(_){return}
   if(u.origin!==location.origin)return;
-  const m=u.pathname.match(/^\/(?:(en|es)(?=\/|$))?(.*)$/),p=decodeURIComponent(m[2]).replace(/^\/+|\/+$/g,'');
+  const m=u.pathname.match(/^\/(?:(en|es|ar)(?=\/|$))?(.*)$/),p=decodeURIComponent(m[2]).replace(/^\/+|\/+$/g,'');
   if(p===''||ROUTE.test(p)){if(p===''&&m[1]&&m[1]!==PRE.slice(1))return;e.preventDefault();go(p)}});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-find]');if(!a)return;e.preventDefault();
   const go=()=>{const f=document.getElementById('find');if(!f)return;f.scrollIntoView({behavior:document.documentElement.classList.contains('anim')?'smooth':'auto',block:'center'});const i=f.querySelector('[data-ac=from]');if(i)setTimeout(()=>i.focus({preventScroll:true}),350)};
