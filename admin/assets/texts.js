@@ -22,24 +22,24 @@ function rows(){
   return [...DICT.keys()].filter(k=>!q||k.toLowerCase().includes(q)||LANGS.some(([l])=>eff(k,l).toLowerCase().includes(q)));
 }
 function view(){
-  return '<div class="ad-head"><h2>Textes du site</h2></div>'+
-   '<p class="ad-hint">Modifiez ici n\'importe quel texte de la page publique, en français, anglais et espagnol. Le titre en gris est le texte d\'origine : un texte changé ici est remplacé partout où il apparaît. Laissez un champ tel quel pour garder le texte d\'origine.</p>'+
-   '<div class="tx-bar"><input id="tx-q" type="search" placeholder="Chercher un texte…" value="'+esc(st.q)+'" aria-label="Chercher"><button class="ad-btn" data-tx="save">Enregistrer</button></div>'+
+  return '<div class="sv-head"><h2>Textes du site</h2></div>'+
+   '<p class="sv-hint">Modifiez ici n\'importe quel texte de la page publique, en français, anglais et espagnol. Le titre en gris est le texte d\'origine : un texte changé ici est remplacé partout où il apparaît. Laissez un champ tel quel pour garder le texte d\'origine.</p>'+
+   '<div class="tx-bar"><input id="tx-q" type="search" placeholder="Chercher un texte…" value="'+esc(st.q)+'" aria-label="Chercher"><button class="sv-btn" data-tx="save">Enregistrer</button></div>'+
    '<div id="tx-list"></div>';
 }
 function paint(root){
   bind(root);
   const box=root.querySelector('#tx-list');if(!box)return;
-  if(!ready){box.innerHTML='<p class="ad-hint">Chargement des textes…</p>';return}
+  if(!ready){box.innerHTML='<p class="sv-hint">Chargement des textes…</p>';return}
   const all=rows(),n=Math.max(1,Math.ceil(all.length/PER));st.page=Math.min(st.page,n-1);
   const part=all.slice(st.page*PER,st.page*PER+PER);
   const edit=!window.Store||Store.canEdit;
-  box.innerHTML=(all.length?'':'<p class="ad-hint">Aucun texte trouvé.</p>')+part.map(k=>{
+  box.innerHTML=(all.length?'':'<p class="sv-hint">Aucun texte trouvé.</p>')+part.map(k=>{
     const mod=changed(k);
-    return '<div class="tx-row'+(mod?' mod':'')+'" data-k="'+esc(k)+'"><div class="tx-orig">'+esc(k.length>140?k.slice(0,140)+'…':k)+(mod?' <button class="ad-txt" data-tx="reset">Rétablir</button>':'')+'</div>'+
+    return '<div class="tx-row'+(mod?' mod':'')+'" data-k="'+esc(k)+'"><div class="tx-orig">'+esc(k.length>140?k.slice(0,140)+'…':k)+(mod?' <button class="sv-txt" data-tx="reset">Rétablir</button>':'')+'</div>'+
       LANGS.map(([l,name])=>{const v=eff(k,l),long=v.length>70||k.length>70;
-        return '<label class="ad-f"><span>'+name+'</span>'+(long?'<textarea rows="3" data-l="'+l+'"'+(edit?'':' disabled')+'>'+esc(v)+'</textarea>':'<input data-l="'+l+'" value="'+esc(v)+'"'+(edit?'':' disabled')+'>')+'</label>'}).join('')+'</div>'}).join('')+
-    '<div class="tx-pg"><button class="ad-btn ghost" data-tx="prev"'+(st.page?'':' disabled')+'>← Précédent</button><span>'+(st.page+1)+' / '+n+' · '+all.length+' textes</span><button class="ad-btn ghost" data-tx="next"'+(st.page<n-1?'':' disabled')+'>Suivant →</button></div>';
+        return '<label class="sv-f"><span>'+name+'</span>'+(long?'<textarea rows="3" data-l="'+l+'"'+(edit?'':' disabled')+'>'+esc(v)+'</textarea>':'<input data-l="'+l+'" value="'+esc(v)+'"'+(edit?'':' disabled')+'>')+'</label>'}).join('')+'</div>'}).join('')+
+    '<div class="tx-pg"><button class="sv-btn ghost" data-tx="prev"'+(st.page?'':' disabled')+'>← Précédent</button><span>'+(st.page+1)+' / '+n+' · '+all.length+' textes</span><button class="sv-btn ghost" data-tx="next"'+(st.page<n-1?'':' disabled')+'>Suivant →</button></div>';
 }
 function bind(root){
   if(bound)return;bound=true;
@@ -67,7 +67,7 @@ async function save(root){
   }
   const ok=await Store.save('txt','main',{o});
   if(ok)st.pend={};
-  const t=root.querySelector('.ad-toast');if(t){t.hidden=false;t.textContent=ok?'Enregistré. Le site est à jour.':'Échec de l\'enregistrement. Rechargez la page et réessayez.';setTimeout(()=>t.hidden=true,3500)}
+  const t=root.querySelector('.sv-toast');if(t){t.hidden=false;t.textContent=ok?'Enregistré. Le site est à jour.':'Échec de l\'enregistrement. Rechargez la page et réessayez.';setTimeout(()=>t.hidden=true,3500)}
   paint(root);
 }
 window.TX={view,paint};
