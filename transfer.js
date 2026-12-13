@@ -89,7 +89,7 @@ function mount(el){
     /* autres adresses (OpenStreetMap ou Google) : hôtels, riads, villas, rues de tout le Maroc */
     inp._t=setTimeout(()=>{Geo.search(q,o&&o.lat!=null?{lat:o.lat,lng:o.lng}:null).then(x=>{
       if(inp.value.trim()!==q||T[k]||document.activeElement!==inp)return;
-      const seen=new Set(res.map(r=>r.name.toLowerCase()));x=x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6);
+      const seen=new Set(res.filter(r=>!r.free).map(r=>r.name.toLowerCase()));/* l'entrée libre ne doit pas masquer le vrai lieu du même nom */x=x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6);
       const free=res.find(r=>r.free),loc=res.filter(r=>!r.free);
       const b=x[0];if(free&&b&&b.lat!=null&&(b.score>=.5||b.g)&&(b.km==null||b.km<80)){free.lat=b.lat;free.lng=b.lng;free.city=b.city}
       draw(ul,[...loc,...x,...(free?[free]:[])],head,x.length?loc.length:-1,false);inp.setAttribute('aria-expanded',String(!ul.hidden));
@@ -144,7 +144,7 @@ function journey(){
   let h='<section class="tcard"><h3>Votre trajet</h3><div class="troute" data-route></div>'+leg(T.date,T.time,T.from,T.to)+(T.trip==='ret'?'<h4>Retour</h4>'+leg(T.rdate,T.rtime,T.to,T.from):'')+
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
-  h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="#conditions" data-cgv class="tlink">Lire les conditions générales</a></section>';
+  h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="#conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
   if(T.veh){const p=one(T.veh,k);h+='<section class="tcard"><h3>Détail du prix</h3><p class="trow"><span>Aller</span><span>'+eur(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+eur(p)+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+eur(total(T.veh))+'</span></p></section>'}
   return h;
 }
@@ -212,6 +212,14 @@ function done(){
   const t=total(T.veh),amt=T.pay==='dep'?Math.round(t*30)/100:t;
   return '<section class="tcard tdone"><div class="k-tick" aria-hidden="true">✓</div><h2>Transfert réservé</h2><div class="troute" data-route></div><p>Référence <b>'+T.ref+'</b>. Payé en ligne : '+eur(amt)+(T.pay==='dep'?', reste '+eur(t-amt)+' à régler au chauffeur':'')+'.</p><p>Le bon de réservation part à '+esc(T.c.mail)+' et sur WhatsApp, avec le nom et le numéro du chauffeur la veille du trajet.</p><p class="note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone, puis revient ici.</p><a class="btn" href="#">Retour à l\'accueil</a></section>'+greet(true);
 }
+/* Les 4 garanties du transfert (accueil + page de réservation) */
+const SI=d=>'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+const STEPS=[
+ [SI('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12.2l1.8 1.8 3.4-3.6M10.5 18.5h3"/>'),'Réservez en ligne','Recevez votre confirmation tout de suite, par e-mail et WhatsApp.'],
+ [SI('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 1.6M9.5 2.5h5"/>'),'Retrouvez votre chauffeur','En cas de retard, il vous attend jusqu\'à une heure, sans frais supplémentaires.'],
+ [SI('<path d="M10.2 13.8 3 11.5l1.4-1.4 7.6.4 4.6-4.6a2 2 0 0 1 2.9 2.9L14.9 13.4l.4 7.6-1.4 1.4-2.3-7.2-3.3 3.1.2 2.3-1.1 1.1-1.6-3.2-3.2-1.6 1.1-1.1 2.3.2z"/>'),'Suivi de vol','Nous suivons votre vol pour coordonner l\'accueil, même s\'il change d\'horaire.'],
+ [SI('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20c0 1.2-1.6 1.8-4 1.8"/>'),'Service 24h/24, 7j/7','Une équipe joignable à toute heure, avant et pendant votre trajet.']];
+function steps(c){return '<ol class="tsteps'+(c?' c':'')+'">'+STEPS.map((x,i)=>'<li><span class="ti">'+x[0]+'</span><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></li>').join('')+'</ol>'}
 function page(){
   const V=document.getElementById('view');
   const ready=T.from&&T.to;
@@ -257,5 +265,5 @@ V.addEventListener('click',e=>{
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
 addEventListener('hashchange',()=>{if(location.hash!=='#transfert'&&T.step==='done'){T.step='opt';T.veh=null;T.ok=false;T.from=T.to=null;T.flight='';T.seat=0}});
-window.Transfer={mount,page,state:T,conf,one,manager,bands};
+window.Transfer={mount,page,steps,state:T,conf,one,manager,bands};
 })();
