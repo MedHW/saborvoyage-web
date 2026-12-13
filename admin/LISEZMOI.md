@@ -40,3 +40,11 @@ Pour tester sans Payzone : `'gateway' => 'sandbox'`. Une fausse page de paiement
 ### À faire valider avec la documentation / le bac à sable Payzone
 
 La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas : l'URL de création, les noms exacts des champs de la requête, l'URL de la page de paiement, ni le chemin du code résultat dans la réponse d'état. Ces points sont marqués « A VALIDAR » dans `src/pay.php` ; tant que `create_path` et `redirect_tpl` sont vides, le pilote Payzone refuse de fonctionner (il ne simule jamais un paiement). URL à enregistrer chez Payzone : notification `https://admin.saborvoyage.com/pay/notify/payzone` ; retour `https://admin.saborvoyage.com/pay/return/<réf>` (envoyé à chaque paiement).
+
+### Seguridad de las reservas (revisión del PR 10)
+
+- **Reintentos de pago**: cada intento abierto en Payzone se guarda (`pay_tokens`) y *todos* se consultan al confirmar. Si el cliente paga el primero después de abrir un segundo, la reserva se confirma igual; si paga los dos, se marca « PAIEMENT EN DOUBLE » y se avisa al gestor para reembolsar uno. Un nuevo intento se bloquea `retry_wait_minutes` (15) si el anterior sigue sin resultado.
+- **Precio del transfer**: las coordenadas salen del servidor (lista de `loc.js`, lugares añadidos en el admin, Google Places cacheado o consulta a OpenStreetMap). Las direcciones « libres » usan el centro de su zona, se marcan para confirmar con el cliente y se señalan « À VÉRIFIER » si el texto cita otra ciudad. El detalle y el correo al gestor muestran km, nombres y enlace al mapa.
+- **Retenciones**: una reserva de alojamiento sin pagar retiene las fechas `hold_minutes` (15); un nuevo intento de la misma persona sustituye al anterior; máximo `ip_pending_acc` (2) pendientes y `ip_hourly` (10) reservas por hora y por IP; el formulario exige un tiempo mínimo (`min_form_ms`).
+- **Antelación mínima del transfer**: en Admin > Transferts > Distance et longs trajets (6 h por defecto, 0 = ninguna).
+- **CSV** solo para propietario y gestor. **iCal** de salida con clave secreta (`?t=`) y un enlace por plataforma (`&for=airbnb|booking|autre`) que excluye lo que esa plataforma ya conoce.

@@ -7,7 +7,7 @@ declare(strict_types=1);
    Config en config.local.php:  'payments' => ['gateway' => 'sandbox'|'payzone'|'none', ...]  (ver LISEZMOI). */
 
 function http_call(string $method, string $url, ?array $json, ?string $basic): array {
-    $hdr = ['Accept: application/json'];
+    $hdr = ['Accept: application/json', 'User-Agent: SaborVoyages/1.0 (+https://saborvoyage.com)'];
     if ($json !== null) $hdr[] = 'Content-Type: application/json';
     if ($basic) $hdr[] = 'Authorization: Basic ' . base64_encode($basic);
     if (function_exists('curl_init')) {
@@ -44,7 +44,7 @@ function gw_return_url(array $b, string $r): string { return admin_base() . '/pa
 /* ---------- Sandbox: pagina de pago simulada. Nunca mueve dinero. ---------- */
 function gw_sandbox_create(array $b): array {
     $tok = 'SBX-' . $b['ref'] . '-' . bin2hex(random_bytes(4));
-    return ['token' => $tok, 'ctoken' => '', 'url' => admin_base() . '/pay/sandbox?ref=' . $b['ref'] . '&k=' . book_k($b['ref'])];
+    return ['token' => $tok, 'ctoken' => '', 'url' => admin_base() . '/pay/sandbox?ref=' . $b['ref'] . '&k=' . book_k($b['ref']) . '&t=' . rawurlencode($tok)];
 }
 function gw_sandbox_status(array $b): ?array {
     $r = q("SELECT * FROM payments WHERE booking_id=? AND gateway='sandbox' AND tx=? ORDER BY id DESC LIMIT 1", [$b['id'], 'sbx:' . $b['gw_token']])->fetch();
@@ -55,9 +55,9 @@ function gw_sandbox_status(array $b): ?array {
     return ['final' => true, 'ok' => false, 'code' => $res === 'cancel' ? 'CANCEL' : 'DECLINED', 'tx' => 'sbx:' . $b['gw_token'], 'raw' => $raw];
 }
 /** El "lado pasarela" de la simulacion: registra lo que el cliente pulso en la pagina de prueba. */
-function gw_sandbox_record(array $b, string $result): void {
+function gw_sandbox_record(array $b, string $result, string $token): void {
     q('INSERT INTO payments (booking_id,gateway,status,amount_c,currency,tx,raw,created_at) VALUES (?,?,?,?,?,?,?,?)',
-      [$b['id'], 'sandbox', 'sbx', (int)$b['charge_c'], $b['charge_currency'], 'sbx:' . $b['gw_token'], json_encode(['sandbox_result' => $result]), now_utc()]);
+      [$b['id'], 'sandbox', 'sbx', (int)$b['charge_c'], $b['charge_currency'], 'sbx:' . $token, json_encode(['sandbox_result' => $result]), now_utc()]);
 }
 
 /* ---------- Payzone (Payment Page API) ----------

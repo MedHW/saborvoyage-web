@@ -113,13 +113,16 @@ if ($path === '/pay/notify/payzone' && $method === 'POST') {
     $j = json_decode((string)file_get_contents('php://input'), true);
     $tok = is_array($j) ? (string)($j['merchantToken'] ?? $j['paymentToken'] ?? '') : '';
     $cd = is_array($j) ? explode('|', (string)($j['ctrlCustomData'] ?? '')) : [];
-    $b = $tok !== '' ? q('SELECT * FROM bookings WHERE gw_token=?', [$tok])->fetch() : null;
-    if (!$b && count($cd) === 2 && hash_equals(book_k($cd[0]), $cd[1])) $b = q('SELECT * FROM bookings WHERE ref=?', [$cd[0]])->fetch();
+    $b = booking_by_token($tok);
+    if (!$b && count($cd) === 2 && hash_equals(book_k($cd[0]), $cd[1])) $b = booking_get($cd[0]);
     if (!$b) json_out(['status' => 'KO', 'message' => 'unknown'], 404);
-    $b['d'] = json_decode((string)$b['details'], true) ?: [];
-    $r = gw_status($b);
-    if ($r === null) json_out(['status' => 'KO', 'message' => 'status unavailable'], 503); // no 2xx: Payzone lo considera no notificado y reintenta
-    booking_apply_result($b, $r);
+    // la pasarela se consulta siempre; si no responde, no-2xx para que Payzone reintente
+    $bb = booking_get($b['ref']);
+    $probe = $bb; $probe['gw_token'] = $tok !== '' ? $tok : $bb['gw_token'];
+    $r = gw_status($probe);
+    if ($r === null) json_out(['status' => 'KO', 'message' => 'status unavailable'], 503);
+    if ($bb['status'] === 'paid') { if (!empty($r['final']) && !empty($r['ok'])) booking_apply_result($bb, $r); } // detecta un segundo cobro
+    else booking_reconcile($bb);                                                                                  // mira todos los intentos
     json_out(['status' => 'OK']);
 }
 /* Vuelta del navegador desde la pasarela: nunca cambia el estado por si misma; se consulta a la pasarela y se redirige a la web */
@@ -137,81 +140,33 @@ if ($path === '/pay/sandbox') {
     $b = booking_get((string)($_GET['ref'] ?? $_POST['ref'] ?? ''));
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? $_POST['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
     if ($method === 'POST' && in_array($_POST['res'] ?? '', ['success', 'fail', 'cancel'], true)) {
-        gw_sandbox_record($b, $_POST['res']);
+        $tk = (string)($_POST['t'] ?? '');
+        if (!q('SELECT 1 FROM pay_tokens WHERE booking_id=? AND token=?', [$b['id'], $tk])->fetch()) { http_response_code(404); exit('Introuvable'); }
+        gw_sandbox_record($b, $_POST['res'], $tk);
         $b = booking_get($b['ref']);
-        booking_apply_result($b, gw_status($b)); // el mismo camino que la notificacion real
+        booking_reconcile($b); // el mismo camino que la notificacion real
         header('Location: ' . gw_return_url($b, $_POST['res']), true, 302); exit;
     }
     sandbox_page($b);
 }
 /* Calendario iCal publico (lo leen Airbnb, Booking u otros): solo fechas bloqueadas a mano o por reservas de la web */
 if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
-    $c = doc_get('cal', $m[1] . '--' . $m[2]);
-    if ($c === null) { http_response_code(404); exit('Not found'); }
+    $key = $m[1] . '--' . $m[2];
+    if (!hash_equals(ical_token($key), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
+    $c = doc_get('cal', $key) ?? [];
+    // ?for=airbnb|booking|autre : se exporta todo salvo lo que ese mismo canal ya conoce (evita bucles y duplicados)
+    $for = (string)($_GET['for'] ?? '');
     $z = fn($d) => str_replace('-', '', $d); $st = gmdate('Ymd\THis\Z');
     $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyages//FR', 'CALSCALE:GREGORIAN'];
-    foreach ($c['blocks'] ?? [] as $i => $k) if (in_array($k['src'] ?? '', ['manuel', 'site'], true))
-        array_push($o, 'BEGIN:VEVENT', 'UID:' . $m[1] . '-' . $m[2] . '-' . $z($k['a']) . '-' . $i . '@saborvoyage.com', 'DTSTAMP:' . $st, 'DTSTART;VALUE=DATE:' . $z($k['a']), 'DTEND;VALUE=DATE:' . $z($k['b']), 'SUMMARY:Sabor Voyages - indisponible', 'END:VEVENT');
+    foreach ($c['blocks'] ?? [] as $k) {
+        $src = $k['src'] ?? '';
+        if ($for !== '' && $src === $for) continue;
+        $uid = md5($key . '|' . $k['a'] . '|' . $k['b'] . '|' . $src . '|' . ($k['t'] ?? ''));
+        array_push($o, 'BEGIN:VEVENT', "UID:$uid@saborvoyage.com", 'DTSTAMP:' . $st, 'DTSTART;VALUE=DATE:' . $z($k['a']), 'DTEND;VALUE=DATE:' . $z($k['b']), 'SUMMARY:Sabor Voyages - indisponible', 'END:VEVENT');
+    }
     $o[] = 'END:VCALENDAR';
     header('Content-Type: text/calendar; charset=utf-8'); header('Cache-Control: public, max-age=300');
     echo implode("\r\n", $o) . "\r\n"; exit;
-}
-
-/* Recherche d'adresses avec Google Places (New), clé uniquement sur le serveur.
-   Activée seulement si 'google_key' est dans config.local.php ET si l'admin choisit Google (tarif/conf places).
-   Tope diario de llamadas a Google: config 'places_daily' (500 por defecto); caché en places_cache. */
-if ($path === '/api/places' || $path === '/api/place') {
-    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
-    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
-    $c = cfg(); $conf = doc_get('tarif', 'conf') ?? [];
-    if (empty($c['google_key']) || ($conf['places'] ?? '') !== 'google') json_out(['error' => 'off'], 503);
-    $sess = preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['s'] ?? ''));
-    db()->exec('CREATE TABLE IF NOT EXISTS places_cache (k VARCHAR(190) NOT NULL PRIMARY KEY, v TEXT NOT NULL, ts VARCHAR(19) NOT NULL)');
-    db()->exec('CREATE TABLE IF NOT EXISTS places_use (d VARCHAR(10) NOT NULL PRIMARY KEY, n INT NOT NULL)');
-    $get = function (string $k, int $days) { $r = q('SELECT v, ts FROM places_cache WHERE k=?', [$k])->fetch();
-        return ($r && strtotime($r['ts'] . ' UTC') > time() - $days * 86400) ? json_decode($r['v'], true) : null; };
-    $put = function (string $k, $v) { q('DELETE FROM places_cache WHERE k=?', [$k]); q('INSERT INTO places_cache (k, v, ts) VALUES (?,?,?)', [$k, json_encode($v), gmdate('Y-m-d H:i:s')]); };
-    $spend = function () use ($c) { $d = gmdate('Y-m-d'); $r = q('SELECT n FROM places_use WHERE d=?', [$d])->fetch();
-        $n = (int)($r['n'] ?? 0); if ($n >= (int)($c['places_daily'] ?? 500)) json_out(['error' => 'quota'], 503);
-        if ($r) q('UPDATE places_use SET n=n+1 WHERE d=?', [$d]); else q('INSERT INTO places_use (d, n) VALUES (?,1)', [$d]); };
-    $http = function (string $url, ?string $body, string $mask) use ($c): ?array {
-        $hdr = ['Content-Type: application/json', 'X-Goog-Api-Key: ' . $c['google_key'], 'X-Goog-FieldMask: ' . $mask];
-        $ctx = stream_context_create(['http' => ['method' => $body === null ? 'GET' : 'POST', 'header' => implode("\r\n", $hdr), 'content' => $body ?? '', 'timeout' => 5, 'ignore_errors' => true]]);
-        $r = @file_get_contents($url, false, $ctx); $j = $r ? json_decode($r, true) : null; return is_array($j) ? $j : null; };
-    if ($path === '/api/places') {
-        $qq = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 120));
-        if (mb_strlen($qq) < 3) json_out(['r' => []]);
-        $la = (float)($_GET['lat'] ?? 0); $ln = (float)($_GET['lng'] ?? 0);
-        $near = ($la > 20 && $la < 37 && $ln > -18 && $ln < 0) ? [round($la, 1), round($ln, 1)] : null;
-        $key = 'a|' . mb_strtolower($qq) . '|' . ($near ? implode(',', $near) : '');
-        if (($hit = $get($key, 7)) !== null) json_out(['r' => $hit]);
-        $spend();
-        $body = ['input' => $qq, 'includedRegionCodes' => ['ma'], 'languageCode' => 'fr'];
-        if ($sess) $body['sessionToken'] = $sess;
-        if ($near) $body['locationBias'] = ['circle' => ['center' => ['latitude' => $near[0], 'longitude' => $near[1]], 'radius' => 50000.0]];
-        $j = $http('https://places.googleapis.com/v1/places:autocomplete', json_encode($body), 'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types');
-        if ($j === null || isset($j['error'])) json_out(['error' => 'google'], 502);
-        $out = [];
-        foreach ($j['suggestions'] ?? [] as $sg) { $p = $sg['placePrediction'] ?? null; if (!$p || empty($p['placeId'])) continue;
-            $sec = (string)($p['structuredFormat']['secondaryText']['text'] ?? '');
-            $parts = array_values(array_filter(array_map('trim', explode(',', $sec)), fn($x) => $x !== '' && !preg_match('/^(maroc|morocco|المغرب)$/iu', $x)));
-            $t = $p['types'] ?? [];
-            $out[] = ['id' => 'g:' . $p['placeId'], 'name' => (string)($p['structuredFormat']['mainText']['text'] ?? ''), 'sub' => implode(' · ', $parts),
-                'city' => $parts ? end($parts) : 'Maroc', 'type' => array_intersect($t, ['lodging', 'hotel', 'guest_house', 'bed_and_breakfast', 'resort_hotel']) ? 'hotel' : 'addr'];
-            if (count($out) >= 6) break; }
-        $put($key, $out); json_out(['r' => $out]);
-    }
-    $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['id'] ?? ''));
-    if ($id === '') json_out(['error' => 'id'], 400);
-    if (($hit = $get('d|' . $id, 30)) !== null) json_out($hit);
-    $spend();
-    $j = $http('https://places.googleapis.com/v1/places/' . $id . '?languageCode=fr' . ($sess ? '&sessionToken=' . $sess : ''), null, 'location,addressComponents');
-    $loc = $j['location'] ?? null;
-    if (!$loc) json_out(['error' => 'google'], 502);
-    $city = '';
-    foreach ($j['addressComponents'] ?? [] as $ac) if (array_intersect($ac['types'] ?? [], ['locality', 'administrative_area_level_2'])) { $city = (string)($ac['longText'] ?? ''); break; }
-    $res = ['lat' => round((float)$loc['latitude'], 6), 'lng' => round((float)$loc['longitude'], 6), 'city' => $city];
-    $put('d|' . $id, $res); json_out($res);
 }
 
 /* ---------- Login ---------- */

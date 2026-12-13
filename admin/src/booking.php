@@ -9,13 +9,14 @@ const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excurs
 
 function pay_cfg(): array {
     $c = cfg()['payments'] ?? [];
-    return $c + ['gateway' => 'none', 'currency' => 'EUR', 'eur_mad' => 10.8, 'hold_minutes' => 30, 'expire_minutes' => 120, 'deposit_pct' => 30];
+    return $c + ['gateway' => 'none', 'currency' => 'EUR', 'eur_mad' => 10.8, 'hold_minutes' => 15, 'expire_minutes' => 120, 'deposit_pct' => 30, 'retry_wait_minutes' => 15, 'min_form_ms' => 2500, 'ip_hourly' => 10, 'ip_pending_acc' => 2];
 }
 function app_secret(): string {
     $c = cfg();
     return (string)($c['secret'] ?? hash('sha256', ($c['dsn'] ?? '') . ($c['pass'] ?? '') . ($c['user'] ?? '')));
 }
 function book_k(string $ref): string { return substr(hash_hmac('sha256', 'bk|' . $ref, app_secret()), 0, 20); }
+function ical_token(string $key): string { return substr(hash_hmac('sha256', 'ical|' . $key, app_secret()), 0, 24); }
 function admin_base(): string {
     $b = cfg()['admin_url'] ?? '';
     if ($b) return rtrim($b, '/');
@@ -42,12 +43,16 @@ function create_booking_schema(): void {
     foreach (['CREATE INDEX idx_bookings_status ON bookings (status, created_at)', 'CREATE INDEX idx_bookings_tok ON bookings (gw_token)'] as $ix) { try { $p->exec($ix); } catch (Throwable $e) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, booking_id INT NOT NULL, gateway VARCHAR(16) NOT NULL, status VARCHAR(16) NOT NULL, amount_c INT NOT NULL DEFAULT 0, currency VARCHAR(3) NOT NULL DEFAULT 'EUR', tx VARCHAR(80) NOT NULL DEFAULT '', raw $txt, created_at VARCHAR(19) NOT NULL)$eng");
     try { $p->exec('CREATE INDEX idx_payments_b ON payments (booking_id)'); } catch (Throwable $e) {}
+    // un registro por cada intento de pago abierto en la pasarela (un reintento no borra el anterior)
+    $p->exec("CREATE TABLE IF NOT EXISTS pay_tokens (id $ai, booking_id INT NOT NULL, gateway VARCHAR(16) NOT NULL, token VARCHAR(80) NOT NULL, ctoken VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");
+    try { $p->exec('CREATE INDEX idx_pay_tokens_t ON pay_tokens (token)'); } catch (Throwable $e) {}
+    $p->exec("CREATE TABLE IF NOT EXISTS geo_cache (k VARCHAR(80) NOT NULL PRIMARY KEY, lat DOUBLE NOT NULL, lng DOUBLE NOT NULL, ts VARCHAR(19) NOT NULL)$eng");
 }
 function ensure_booking_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT 1 FROM bookings LIMIT 1'); return; } catch (Throwable $e) {}
+    try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); return; } catch (Throwable $e) {}
     try { create_booking_schema(); } catch (Throwable $e) { /* indice ya existente en carrera: ignorar */ }
 }
 
@@ -77,14 +82,79 @@ function haversine_km(array $a, array $b): int {
     $h = sin($dl / 2) ** 2 + cos($r($a[0])) * cos($r($b[0])) * sin($dn / 2) ** 2;
     return max(3, (int)round(2 * 6371 * asin(sqrt($h)) * 1.3));
 }
-function ok_place($p): array {
-    if (!is_array($p)) throw new BookingError('Lieu invalide.');
-    $la = round((float)($p['lat'] ?? 0), 4); $ln = round((float)($p['lng'] ?? 0), 4);
-    if (!($la > 20 && $la < 37 && $ln > -18 && $ln < 0)) throw new BookingError('Lieu hors du Maroc.');
-    $name = s_clean($p['name'] ?? '', 80);
-    if ($name === '') throw new BookingError('Lieu invalide.');
-    return ['name' => $name, 'city' => s_clean($p['city'] ?? '', 60), 'type' => s_clean($p['type'] ?? '', 12), 'lat' => $la, 'lng' => $ln];
+/* ---------- Lugares: las coordenadas que fijan el precio salen del SERVIDOR, no del navegador ---------- */
+function loc_base(): array {
+    static $m = null;
+    if ($m !== null) return $m;
+    $m = [];
+    $f = __DIR__ . '/../assets/loc.js';
+    $src = is_file($f) ? (string)file_get_contents($f) : '';
+    // filas: ['id','Nombre','Ciudad','tipo',lat,lng,'palabras'],
+    if (preg_match_all("/^\['([a-z0-9_-]+)','((?:[^'\\\\]|\\\\.)*)','((?:[^'\\\\]|\\\\.)*)','([a-z]+)',(-?\d+\.\d+),(-?\d+\.\d+),'(?:[^'\\\\]|\\\\.)*'\],?\s*$/m", $src, $r, PREG_SET_ORDER))
+        foreach ($r as $x) $m[$x[1]] = ['id' => $x[1], 'name' => stripslashes($x[2]), 'city' => stripslashes($x[3]), 'type' => $x[4], 'lat' => (float)$x[5], 'lng' => (float)$x[6]];
+    return $m;
 }
+function norm_txt(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s))); }
+function km_between(array $a, array $b): float { return haversine_km([$a['lat'], $a['lng']], [$b['lat'], $b['lng']]) / 1.3; }
+function osm_lookup(string $key): ?array {
+    // $key = N123 / W45 / R6. Devuelve [lat,lng], [] si OSM no lo conoce, null si no se pudo consultar.
+    $hit = q('SELECT lat,lng FROM geo_cache WHERE k=?', [$key])->fetch();
+    if ($hit) return [(float)$hit['lat'], (float)$hit['lng']];
+    try { $r = http_call('GET', 'https://nominatim.openstreetmap.org/lookup?format=jsonv2&osm_ids=' . rawurlencode($key), null, null); } catch (Throwable $e) { return null; }
+    if ($r['code'] !== 200 || !is_array($r['json'])) return null;
+    $x = $r['json'][0] ?? null;
+    if (!$x || !isset($x['lat'], $x['lon'])) return [];
+    q('DELETE FROM geo_cache WHERE k=?', [$key]); q('INSERT INTO geo_cache (k,lat,lng,ts) VALUES (?,?,?,?)', [$key, (float)$x['lat'], (float)$x['lon'], now_utc()]);
+    return [(float)$x['lat'], (float)$x['lon']];
+}
+/** Devuelve ['name','city','type','lat','lng','src','alert'=>[...],'note'=>[...]]. Lanza BookingError si el lugar no es creible. */
+function resolve_place($p, string $which): array {
+    if (!is_array($p)) throw new BookingError('Lieu invalide.');
+    $id = s_clean($p['id'] ?? '', 80); $name = s_clean($p['name'] ?? '', 80);
+    if ($name === '') throw new BookingError('Lieu invalide.');
+    $o = ['id' => $id, 'name' => $name, 'city' => s_clean($p['city'] ?? '', 60), 'type' => s_clean($p['type'] ?? '', 12), 'src' => 'client', 'alert' => [], 'note' => []];
+    $cl = [round((float)($p['lat'] ?? 0), 5), round((float)($p['lng'] ?? 0), 5)];
+    $base = loc_base();
+    $set = function (float $la, float $ln, string $src) use (&$o, $cl) {
+        $o['lat'] = $la; $o['lng'] = $ln; $o['src'] = $src;
+        if (haversine_km($cl, [$la, $ln]) > 3) $o['note'][] = 'Coordonnées du navigateur ignorées (écart avec la base du serveur)';
+    };
+    if (isset($base[$id])) { $set($base[$id]['lat'], $base[$id]['lng'], 'base'); $o['city'] = $base[$id]['city']; return $o; }
+    if (str_starts_with($id, 'x-')) {
+        $d = doc_get('loc', substr($id, 2));
+        if ($d && isset($base[$d['ref'] ?? ''])) { $z = $base[$d['ref']]; $set($z['lat'], $z['lng'], 'admin'); $o['city'] = $z['city']; return $o; }
+        throw new BookingError('Lieu inconnu : rechargez la page.');
+    }
+    if (str_starts_with($id, 'g:')) {
+        try { $hit = q('SELECT v FROM places_cache WHERE k=?', ['d|' . substr($id, 2)])->fetch(); } catch (Throwable $e) { $hit = null; }
+        $v = $hit ? json_decode((string)$hit['v'], true) : null;
+        if (!is_array($v) || !isset($v['lat'], $v['lng'])) throw new BookingError('Adresse non reconnue : sélectionnez-la de nouveau dans la liste.');
+        $set((float)$v['lat'], (float)$v['lng'], 'google'); return $o;
+    }
+    if (preg_match('/^o:([NWR])(\d+)$/', $id, $m)) {
+        $ll = osm_lookup($m[1] . $m[2]);
+        if ($ll === []) throw new BookingError('Adresse non reconnue : sélectionnez-la de nouveau dans la liste.');
+        if ($ll === null) { // OSM no responde: se acepta lo del navegador, marcado
+            $la = $cl[0]; $ln = $cl[1];
+            if (!($la > 20 && $la < 37 && $ln > -18 && $ln < 0)) throw new BookingError('Lieu hors du Maroc.');
+            $o['lat'] = $la; $o['lng'] = $ln; $o['alert'][] = 'Adresse OpenStreetMap non vérifiée côté serveur : contrôler le lieu sur la carte.'; return $o;
+        }
+        $set($ll[0], $ll[1], 'osm'); return $o;
+    }
+    if ($id === 'free') {
+        // «otra direccion»: el punto es el centro de una zona conocida; tiene que coincidir con una fila de la base
+        $z = null; foreach ($base as $b0) if (abs($b0['lat'] - $cl[0]) < 0.0002 && abs($b0['lng'] - $cl[1]) < 0.0002 && $b0['city'] === $o['city']) { $z = $b0; break; }
+        if (!$z) throw new BookingError('Adresse invalide : sélectionnez-la de nouveau.');
+        $o['lat'] = $z['lat']; $o['lng'] = $z['lng']; $o['src'] = 'libre';
+        $o['note'][] = 'Adresse saisie à la main : le prix est calculé depuis le centre de ' . $z['city'] . '. Confirmer l\'adresse exacte avec le client.';
+        $nn = ' ' . norm_txt($name) . ' ';
+        foreach (array_unique(array_column($base, 'city')) as $city) if ($city !== $z['city'] && strlen(norm_txt($city)) >= 3 && str_contains($nn, ' ' . norm_txt($city) . ' '))
+            $o['alert'][] = 'L\'adresse cite « ' . $city . ' » mais la zone retenue est ' . $z['city'] . '.';
+        return $o;
+    }
+    throw new BookingError('Lieu inconnu : rechargez la page.');
+}
+function map_link(array $a, array $b): string { return 'https://www.google.com/maps/dir/?api=1&origin=' . $a['lat'] . ',' . $a['lng'] . '&destination=' . $b['lat'] . ',' . $b['lng']; }
 
 /* ---------- Precio y validacion (todo se recalcula aqui; lo del navegador solo se compara) ---------- */
 function price_booking(array $in): array {
@@ -99,7 +169,7 @@ function price_booking(array $in): array {
         $n = nights_between($a, $b);
         if ($a < $today) throw new BookingError('La date d\'arrivée est passée.');
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
-        if ($c = acc_clash($r['id'], $u['id'], $a, $b, '')) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
+        if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
                 'total_c' => (int)round((float)$u['p'] * 100) * $n, 'details' => ['nights' => $n, 'unit_price' => (float)$u['p'], 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
@@ -114,18 +184,21 @@ function price_booking(array $in): array {
     }
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
-        $from = ok_place($in['from'] ?? null); $to = ok_place($in['to'] ?? null);
+        $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
         $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
         $ret = ($in['trip'] ?? '') === 'ret';
         $rd = $ret ? ok_date($in['rd'] ?? '') : ''; $rt = $ret ? ok_time($in['rt'] ?? '') : '';
-        if ($d < $today) throw new BookingError('La date est passée.');
+        $conf0 = doc_get('tarif', 'conf') ?? [];
+        $lead = max(0, min(168, (int)($conf0['lead'] ?? 6)));
+        $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify("+$lead hours")->format('Y-m-d H:i');
+        if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . $lead . ' h avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $lead]);
         if ($ret && $rd . $rt <= $d . $t) throw new BookingError('Le retour doit être après l\'aller.');
         $n = (int)($in['n'] ?? 0);
         if ($n < 1 || $n > 8) throw new BookingError('Pour plus de 8 personnes, contactez-nous.', 400, ['code' => 'group']);
         $v = null; foreach (doc_all()['fleet'] as $f) if ($f['id'] === ($in['vehicle'] ?? '')) $v = $f;
         if (!$v || (int)($v['seats'] ?? 0) < $n) throw new BookingError('Véhicule indisponible pour ce nombre de passagers.');
         $km = haversine_km([$from['lat'], $from['lng']], [$to['lat'], $to['lng']]);
-        $conf = doc_get('tarif', 'conf') ?? [];
+        $conf = $conf0;
         if (!empty($conf['road'])) {
             try {
                 $hit = q('SELECT km FROM dist_cache WHERE k=?', [implode(',', [$from['lat'], $from['lng'], $to['lat'], $to['lng']])])->fetch();
@@ -141,19 +214,20 @@ function price_booking(array $in): array {
         $one = (int)round($p * 100);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one * ($ret ? 2 : 1),
-                'details' => ['tkind' => $tk, 'from' => $from, 'to' => $to, 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
+                'details' => ['tkind' => $tk, 'from' => ['name' => $from['name'], 'city' => $from['city'], 'lat' => $from['lat'], 'lng' => $from['lng'], 'src' => $from['src']], 'to' => ['name' => $to['name'], 'city' => $to['city'], 'lat' => $to['lat'], 'lng' => $to['lng'], 'src' => $to['src']], 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
+                              'alerts' => array_merge($from['alert'], $to['alert']), 'notes' => array_merge($from['note'], $to['note']), 'map' => map_link($from, $to),
                               'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'one_way_c' => $one]];
     }
     throw new BookingError('Type de réservation inconnu.');
 }
 
 /** Fechas ocupadas: calendario (Airbnb, Booking, manual, web) + reservas web pagadas o en curso de pago. */
-function acc_clash(string $acc, string $unit, string $a, string $b, string $exceptRef): ?array {
+function acc_clash(string $acc, string $unit, string $a, string $b, string $exceptRef, string $ignoreIp = ''): ?array {
     $cal = doc_get('cal', $acc . '--' . $unit)['blocks'] ?? [];
     foreach ($cal as $k) if (($k['t'] ?? '') !== $exceptRef && $k['a'] < $b && $a < $k['b']) return $k;
     $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
-    $r = q("SELECT ref, starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>?)) LIMIT 1",
-           [$acc, $unit, $exceptRef, $b, $a, $hold])->fetch();
+    $r = q("SELECT ref, starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>? AND ip<>?)) LIMIT 1",
+           [$acc, $unit, $exceptRef, $b, $a, $hold, $ignoreIp])->fetch();
     return $r ?: null;
 }
 
@@ -163,7 +237,9 @@ function booking_create(array $in): array {
     $pc = pay_cfg();
     if ($pc['gateway'] === 'none') throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
     $ip = client_ip();
-    if ((int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= 15)
+    // anti-bots ligero: campo trampa que una persona no ve y tiempo minimo entre abrir el formulario y enviarlo
+    if (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms']) throw new BookingError('Réessayez dans un instant.', 429);
+    if ((int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
         throw new BookingError('Trop de demandes, réessayez plus tard.', 429);
     $c = is_array($in['customer'] ?? null) ? $in['customer'] : [];
     $name = s_clean($c['name'] ?? '', 120); $mail = s_clean($c['email'] ?? '', 160); $tel = s_clean($c['phone'] ?? '', 40);
@@ -175,6 +251,13 @@ function booking_create(array $in): array {
     $p = price_booking($in);
     if (isset($in['expect']) && (int)round((float)$in['expect'] * 100) !== $p['total_c'])
         throw new BookingError('Le prix a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
+    if ($p['kind'] === 'acc') {
+        $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)$pc['hold_minutes']);
+        // un nuevo intento de la misma persona sobre el mismo apartamento sustituye al anterior sin pagar
+        q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='acc' AND status='pending' AND ip=? AND item_id=? AND unit_id=? AND created_at>?", [now_utc(), $ip, $p['item_id'], $p['unit_id'], $hold]);
+        if ((int)q("SELECT COUNT(*) c FROM bookings WHERE kind='acc' AND status='pending' AND ip=? AND created_at>?", [$ip, $hold])->fetch()['c'] >= (int)$pc['ip_pending_acc'])
+            throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
+    }
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     $cur = strtoupper((string)$pc['currency']);
     $charge = $cur === 'MAD' ? (int)round($due * (float)$pc['eur_mad']) : $due;
@@ -193,10 +276,21 @@ function booking_create(array $in): array {
         audit('passerelle_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 500));
         throw new BookingError('Le service de paiement ne répond pas. Réessayez dans un instant.', 502, ['code' => 'gateway']);
     }
-    q('UPDATE bookings SET gw_token=?, gw_ctoken=?, updated_at=? WHERE id=?', [$g['token'] ?? '', $g['ctoken'] ?? '', now_utc(), $b['id']]);
+    book_add_token($b, $g);
     return ['ref' => $ref, 'k' => book_k($ref), 'pay_url' => $g['url'], 'test' => $pc['gateway'] === 'sandbox'];
 }
 
+function book_add_token(array $b, array $g): void {
+    q('INSERT INTO pay_tokens (booking_id,gateway,token,ctoken,created_at) VALUES (?,?,?,?,?)', [$b['id'], pay_cfg()['gateway'], (string)($g['token'] ?? ''), (string)($g['ctoken'] ?? ''), now_utc()]);
+    q('UPDATE bookings SET gw_token=?, gw_ctoken=?, updated_at=? WHERE id=?', [(string)($g['token'] ?? ''), (string)($g['ctoken'] ?? ''), now_utc(), $b['id']]);
+}
+function booking_by_token(string $tok): ?array {
+    if ($tok === '') return null;
+    $r = q('SELECT b.* FROM bookings b JOIN pay_tokens t ON t.booking_id=b.id WHERE t.token=? LIMIT 1', [$tok])->fetch() ?: q('SELECT * FROM bookings WHERE gw_token=?', [$tok])->fetch();
+    if (!$r) return null;
+    $r['d'] = json_decode((string)$r['details'], true) ?: [];
+    return $r;
+}
 function booking_get(string $ref): ?array {
     $b = q('SELECT * FROM bookings WHERE ref=?', [$ref])->fetch();
     if (!$b) return null;
@@ -208,13 +302,23 @@ function booking_view_status(array $b): string {
     return $b['status'];
 }
 
-/** Nuevo intento de pago sobre una reserva pendiente o rechazada (mismo importe). */
+/** Nuevo intento de pago. Antes de abrir otro se comprueba si el anterior se cobro; los intentos anteriores siguen vigilados. */
 function booking_retry(array $b): array {
+    $st = booking_reconcile($b);
+    $b = booking_get($b['ref']);
+    if ($st === 'paid') throw new BookingError('Cette réservation est déjà payée.', 409, ['code' => 'paid']);
     if (!in_array(booking_view_status($b), ['pending', 'failed', 'expired'], true)) throw new BookingError('Cette réservation n\'attend plus de paiement.', 409);
-    if ($b['kind'] === 'acc' && ($c = acc_clash($b['item_id'], $b['unit_id'], $b['starts_on'], $b['ends_on'], $b['ref']))) throw new BookingError('Ces dates ne sont plus disponibles.', 409, ['code' => 'dates']);
+    $wait = (int)pay_cfg()['retry_wait_minutes'];
+    $last = q('SELECT token, created_at FROM pay_tokens WHERE booking_id=? ORDER BY id DESC LIMIT 1', [$b['id']])->fetch();
+    if ($last && strtotime($last['created_at'] . ' UTC') > time() - 60 * $wait) {
+        $bb = $b; $bb['gw_token'] = $last['token']; $r = gw_status($bb);
+        if ($r === null || empty($r['final'])) throw new BookingError("Un paiement est peut-être en cours. Patientez $wait minutes avant de réessayer, ou écrivez-nous : nous vérifions pour vous.", 409, ['code' => 'wait']);
+    }
+    if ($b['kind'] === 'acc' && acc_clash($b['item_id'], $b['unit_id'], $b['starts_on'], $b['ends_on'], $b['ref'])) throw new BookingError('Ces dates ne sont plus disponibles.', 409, ['code' => 'dates']);
     $g = gw_create($b);
-    q("UPDATE bookings SET status='pending', gw_token=?, gw_ctoken=?, updated_at=? WHERE id=? AND status<>'paid'", [$g['token'] ?? '', $g['ctoken'] ?? '', now_utc(), $b['id']]);
-    audit('paiement_nouvel_essai', null, 'booking', $b['ref'], '');
+    q("UPDATE bookings SET status='pending', updated_at=? WHERE id=? AND status<>'paid'", [now_utc(), $b['id']]);
+    book_add_token($b, $g);
+    audit('paiement_nouvel_essai', null, 'booking', $b['ref'], 'Nouvel essai ouvert ; les essais précédents restent surveillés');
     return ['ref' => $b['ref'], 'k' => book_k($b['ref']), 'pay_url' => $g['url'], 'test' => pay_cfg()['gateway'] === 'sandbox'];
 }
 
@@ -237,9 +341,16 @@ function booking_apply_result(array $b, array $r): string {
         notify_manager($b, 'ANOMALIE de paiement', 'Un paiement a été signalé pour ' . $ref . ' mais le montant ne correspond pas. Réservation non confirmée : vérifiez dans l\'espace Payzone.');
         return $b['status'];
     }
-    $n = q("UPDATE bookings SET status='paid', paid_c=due_c, paid_at=?, gw_tx=?, updated_at=? WHERE id=? AND status IN ('pending','failed')", [now_utc(), mb_substr((string)($r['tx'] ?? ''), 0, 80), now_utc(), $b['id']])->rowCount();
+    $n = q("UPDATE bookings SET status='paid', paid_c=due_c, paid_at=?, gw_tx=?, updated_at=? WHERE id=? AND status IN ('pending','failed','expired')", [now_utc(), mb_substr((string)($r['tx'] ?? ''), 0, 80), now_utc(), $b['id']])->rowCount();
     if (!$n) {
         $cur = q('SELECT status FROM bookings WHERE id=?', [$b['id']])->fetch()['status'];
+        $tx = (string)($r['tx'] ?? '');
+        $fresh = (string)q('SELECT note FROM bookings WHERE id=?', [$b['id']])->fetch()['note'];
+        if ($cur === 'paid' && $tx !== '' && $tx !== $b['gw_tx'] && !str_contains($fresh, $tx)) {
+            q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [trim($fresh . "\nPAIEMENT EN DOUBLE : second débit (transaction $tx). Rembourser dans Payzone."), now_utc(), $b['id']]);
+            audit('paiement_double', null, 'booking', $ref, "Second paiement reçu (transaction $tx). À rembourser.");
+            notify_manager($b, 'PAIEMENT EN DOUBLE', "Le client a payé deux fois la réservation $ref (transaction $tx). Remboursez la seconde dans Payzone.");
+        }
         if ($cur === 'cancelled' || $cur === 'refunded') audit('paiement_sur_annulee', null, 'booking', $ref, 'Paiement reçu sur une réservation ' . $cur . '. À rembourser.');
         return $cur; // ya pagada: notificacion duplicada, no se repite nada
     }
@@ -278,12 +389,29 @@ function unblock_calendar(array $b): void {
     doc_put('cal', $key, $doc, 'reservation');
 }
 
-/** Llamado por la notificacion del servidor o por la vuelta del navegador: SIEMPRE pregunta a la pasarela. */
+/** Llamado por la notificacion del servidor o por la vuelta del navegador: SIEMPRE pregunta a la pasarela, por TODOS los intentos de pago. */
 function booking_reconcile(array $b): string {
-    if (!in_array($b['status'], ['pending', 'failed'], true)) return $b['status'];
-    $r = gw_status($b);
-    if ($r === null) return $b['status'];
-    return booking_apply_result($b, $r);
+    if ($b['status'] === 'paid') { // ya pagada: solo se busca un SEGUNDO cobro (otro intento de pago abierto antes)
+        foreach (q('SELECT token FROM pay_tokens WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll(PDO::FETCH_COLUMN) as $t) {
+            $bb = $b; $bb['gw_token'] = (string)$t; $r = gw_status($bb);
+            if ($r && !empty($r['final']) && !empty($r['ok']) && (string)($r['tx'] ?? '') !== $b['gw_tx']) booking_apply_result($b, $r);
+        }
+        return 'paid';
+    }
+    if (!in_array($b['status'], ['pending', 'failed', 'expired'], true)) return $b['status'];
+    $toks = q('SELECT token FROM pay_tokens WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll(PDO::FETCH_COLUMN);
+    if (!$toks && $b['gw_token'] !== '') $toks = [$b['gw_token']];
+    $res = []; $unknown = false;
+    foreach ($toks as $t) {
+        $bb = $b; $bb['gw_token'] = (string)$t;
+        $r = gw_status($bb);
+        if ($r === null) { $unknown = true; continue; }
+        $res[] = $r;
+        if (!empty($r['final']) && !empty($r['ok'])) return booking_apply_result($b, $r);
+    }
+    // sin cobro: solo es «rechazado» si TODOS los intentos terminaron mal (uno abierto puede cobrarse aun)
+    if ($res && !$unknown && count($res) === count($toks) && !array_filter($res, fn($r) => empty($r['final']))) return booking_apply_result($b, end($res));
+    return $b['status'];
 }
 
 /* ---------- Correos ---------- */
@@ -299,8 +427,15 @@ function manager_mail(): string { return (string)(cfg()['notify_email'] ?? (doc_
 function notify_manager(array $b, string $title, string $msg): void {
     $to = manager_mail(); if (!$to) return;
     $t = ($b['gateway'] === 'sandbox' ? '[TEST] ' : '') . $title . ' · ' . $b['ref'];
-    $text = "$msg\n\nRéférence : {$b['ref']}\n" . B_KIND[$b['kind']] . ' : ' . $b['item_label'] . "\nClient : {$b['customer_name']} · {$b['phone']} · {$b['email']}\nTotal " . money((int)$b['total_c']) . ' · payé en ligne ' . money((int)$b['paid_c']) . "\n\n" . admin_base() . '/reservations/' . $b['ref'];
+    $text = "$msg\n\nRéférence : {$b['ref']}\n" . B_KIND[$b['kind']] . ' : ' . $b['item_label'] . "\nClient : {$b['customer_name']} · {$b['phone']} · {$b['email']}\nTotal " . money((int)$b['total_c']) . ' · payé en ligne ' . money((int)$b['paid_c']) . "\n" . trip_info($b) . "\n" . admin_base() . '/reservations/' . $b['ref'];
     mail_send($to, $t, $text, '<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">' . h($text) . '</pre>');
+}
+function trip_info(array $b): string {
+    $d = $b['d']; if ($b['kind'] !== 'transfer' || empty($d['from'])) return '';
+    $o = 'Trajet : ' . $d['from']['name'] . ' (' . $d['from']['city'] . ') → ' . $d['to']['name'] . ' (' . $d['to']['city'] . ') · ' . ($d['km'] ?? '?') . " km retenus\nCarte : " . ($d['map'] ?? '') . "\n";
+    foreach ($d['alerts'] ?? [] as $a) $o .= 'À VÉRIFIER : ' . $a . "\n";
+    foreach ($d['notes'] ?? [] as $a) $o .= 'Note : ' . $a . "\n";
+    return $o;
 }
 function voucher_lines(array $b): array {
     $d = $b['d'];

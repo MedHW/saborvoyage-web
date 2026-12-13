@@ -22,7 +22,8 @@ function badge(array $b): string {
     $lbl = B_STATUS[$st] ?? $st;
     if ($st === 'paid' && (int)$b['paid_c'] < (int)$b['total_c']) $lbl = $b['balance_paid_at'] ? 'Payée (solde encaissé)' : 'Acompte payé';
     elseif ($st === 'paid' && $b['balance_paid_at']) $lbl = 'Payée';
-    return '<span class="bd bd-' . h($st) . '">' . h($lbl) . '</span>' . ($b['gateway'] === 'sandbox' ? ' <span class="bd bd-test">TEST</span>' : '');
+    $chk = !empty($b['d']['alerts']) || stripos((string)$b['note'], 'DOUBLE') !== false || stripos((string)$b['note'], 'ANOMALIE') !== false || stripos((string)$b['note'], 'CONFLIT') !== false;
+    return '<span class="bd bd-' . h($st) . '">' . h($lbl) . '</span>' . ($chk ? ' <span class="bd bd-failed">À VÉRIFIER</span>' : '') . ($b['gateway'] === 'sandbox' ? ' <span class="bd bd-test">TEST</span>' : '');
 }
 function balance_c(array $b): int { return $b['status'] === 'paid' && !$b['balance_paid_at'] ? max(0, (int)$b['total_c'] - (int)$b['paid_c']) : 0; }
 
@@ -33,6 +34,7 @@ function resa_list(array $u): never {
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($P);
     $rows = '';
     foreach ($rs->fetchAll() as $b) {
+        $b['d'] = json_decode((string)$b['details'], true) ?: [];
         $rows .= '<tr><td><a href="/reservations/' . h($b['ref']) . '"><b>' . h($b['ref']) . '</b></a><br><small>' . h(substr($b['created_at'], 0, 16)) . ' UTC</small></td>'
           . '<td>' . h(B_KIND[$b['kind']] ?? $b['kind']) . '<br><small>' . h($b['item_label']) . '</small></td>'
           . '<td>' . h($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? '<br><small>→ ' . h($b['ends_on']) . '</small>' : '') . '</td>'
@@ -50,13 +52,14 @@ function resa_list(array $u): never {
     shell($u, 'resa', 'Réservations', '<h1>Réservations et paiements</h1>' . $banner
       . '<div class="kp"><div><small>Encaissé en ligne</small><b>' . h(money((int)$T['paid'])) . '</b></div><div><small>Soldes à encaisser sur place</small><b>' . h(money((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(money((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
       . '<form class="flt" method="get"><input name="q" placeholder="Référence, nom, e-mail, téléphone" value="' . h($f['q']) . '"><select name="s">' . $opt(B_STATUS + ['balance' => 'Solde à encaisser'], $f['s'], 'Tous les états') . '</select><select name="k">' . $opt(B_KIND, $f['k'], 'Tous les types') . '</select>'
-      . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="ad-btn ghost">Filtrer</button> <a class="ad-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a></form>'
+      . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="ad-btn ghost">Filtrer</button> ' . (can_edit($u) ? '<a class="ad-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
       . '<p class="hint">' . $tot . ' réservation(s). Les montants sont en euros ; les totaux portent sur le filtre en cours.</p>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Référence</th><th>Service</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th><th>État</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8">Aucune réservation.</td></tr>') . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');
 }
 
 function resa_csv(array $u): never {
+    if (!can_edit($u)) { http_response_code(403); shell($u, 'resa', 'Accès refusé', '<h1>Accès refusé</h1><p>L\'export contient les coordonnées de tous les clients : réservé au propriétaire et aux gestionnaires.</p>'); }
     [$f, $W, $P] = resa_filters();
     audit('export_csv', $u, 'booking', '', 'Export des réservations');
     header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="reservations-' . gmdate('Ymd') . '.csv"'); header('Cache-Control: no-store');
@@ -111,7 +114,11 @@ function resa_detail(array $u, string $ref): never {
     }
     $rows = ''; foreach (voucher_lines($b) as $l) $rows .= '<tr><th>' . h($l[0]) . '</th><td>' . h($l[1]) . '</td></tr>';
     $d = $b['d'];
-    if ($b['kind'] === 'transfer') $rows .= '<tr><th>Distance retenue</th><td>' . (int)($d['km'] ?? 0) . ' km (' . ($d['tkind'] === 'city' ? 'tarif ville' : 'tarif aéroport') . ')</td></tr>';
+    if ($b['kind'] === 'transfer') {
+        $rows .= '<tr><th>Distance retenue</th><td>' . (int)($d['km'] ?? 0) . ' km (' . ($d['tkind'] === 'city' ? 'tarif ville' : 'tarif aéroport') . ') · <a href="' . h($d['map'] ?? '#') . '" target="_blank" rel="noopener">voir le trajet sur la carte</a><br><small>Départ : ' . h($d['from']['name'] . ' (' . $d['from']['city'] . ', ' . $d['from']['src'] . ')') . ' · Arrivée : ' . h($d['to']['name'] . ' (' . $d['to']['city'] . ', ' . $d['to']['src'] . ')') . '</small></td></tr>';
+        foreach ($d['alerts'] ?? [] as $al) $rows .= '<tr><th>À vérifier</th><td class="warnc">' . h($al) . '</td></tr>';
+        foreach ($d['notes'] ?? [] as $al) $rows .= '<tr><th>Note</th><td>' . h($al) . '</td></tr>';
+    }
     $rows .= '<tr><th>Client</th><td>' . h($b['customer_name']) . '<br><a href="mailto:' . h($b['email']) . '">' . h($b['email']) . '</a> · <a href="tel:' . h(preg_replace('/[^+\d]/', '', $b['phone'])) . '">' . h($b['phone']) . '</a></td></tr>';
     $rows .= '<tr><th>Paiement demandé</th><td>' . ($b['pay_mode'] === 'dep' ? 'Acompte' : 'Totalité') . ' : ' . h(money((int)$b['due_c'])) . ($b['charge_currency'] !== 'EUR' ? ' (débité ' . h(money((int)$b['charge_c'], $b['charge_currency'])) . ')' : '') . '</td></tr>';
     $rows .= '<tr><th>Passerelle</th><td>' . h($b['gateway']) . ($b['gw_tx'] ? ' · transaction ' . h($b['gw_tx']) : '') . '</td></tr>';
@@ -139,6 +146,6 @@ function sandbox_page(array $b): never {
     page('Paiement TEST', '<div class="ad-login"><form class="ad-card" method="post" action="/pay/sandbox" style="border:3px solid #d9822b">'
       . '<p style="background:#fff3cd;padding:10px;border-radius:8px;margin:0 0 12px"><b>PAGE DE PAIEMENT DE TEST</b><br>Ce n\'est pas la vraie page Payzone. Aucun argent n\'est débité.</p>'
       . '<h1>' . h(money((int)$b['charge_c'], $b['charge_currency'])) . '</h1><p>Réservation ' . h($b['ref']) . '<br>' . h($b['item_label']) . '</p>'
-      . '<input type="hidden" name="ref" value="' . h($b['ref']) . '"><input type="hidden" name="k" value="' . h($k) . '">'
+      . '<input type="hidden" name="ref" value="' . h($b['ref']) . '"><input type="hidden" name="k" value="' . h($k) . '"><input type="hidden" name="t" value="' . h((string)($_GET['t'] ?? '')) . '">'
       . '<button class="ad-btn" name="res" value="success">Simuler un paiement réussi</button> <button class="ad-btn ghost" name="res" value="fail">Simuler un refus de la banque</button> <button class="ad-txt" name="res" value="cancel">Annuler</button></form></div>', '', preg_replace('#^(https?://[^/]+).*#', '$1', public_base()));
 }

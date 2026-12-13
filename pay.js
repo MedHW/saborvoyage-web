@@ -13,6 +13,7 @@ function start(payload){
 }
 function errText(r){
   if(r.code==='closed')return 'Le paiement en ligne n\'est pas encore ouvert. Écrivez-nous sur WhatsApp pour réserver.';
+  if(r.code==='lead')return r.msg;
   if(r.code==='net'||r.code==='gateway')return 'Le service de paiement ne répond pas. Rien n\'a été débité. Réessayez dans un instant.';
   if(r.code==='price')return 'Le prix a changé : le nouveau total est '+eur(r.total)+'. Rechargez la page pour le voir.';
   return r.msg||'La réservation n\'a pas pu être enregistrée. Rien n\'a été débité.';
@@ -32,7 +33,7 @@ function page(ref,k){
       shell('…','Confirmation du paiement',recap(d)+'<p>Nous attendons la confirmation de Payzone. Cela prend quelques secondes.</p>');
       timer=setTimeout(poll,3000);
     }else if(d.status==='pending'){
-      shell('!','Paiement non confirmé',recap(d)+'<p>Nous n\'avons pas encore reçu la confirmation de Payzone. Si votre banque vous a débité, le bon arrive par e-mail dès la confirmation. Sinon, vous pouvez reprendre le paiement : votre carte n\'est débitée qu\'une fois.</p>'+retry(d)+msg(d),'warn');
+      shell('!','Paiement non confirmé',recap(d)+'<p>Nous n\'avons pas encore reçu la confirmation de Payzone. Si votre banque vous a débité, le bon arrive par e-mail dès la confirmation. Sinon, vous pouvez reprendre le paiement ; si un second débit avait lieu, nous le remboursons.</p>'+retry(d)+msg(d),'warn');
     }else if(d.status==='failed'||d.status==='expired'){
       shell('×','Paiement non abouti',recap(d)+'<p>Le paiement a été refusé ou annulé. <b>Rien n\'a été débité</b> et la réservation n\'est pas confirmée.</p>'+retry(d)+msg(d),'warn');
     }else{

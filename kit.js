@@ -113,10 +113,11 @@ body.addEventListener('click',e=>{
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;return}
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;return}
     B.perr='';B.step=3;render();
-    const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:'fr'};
+    const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);B.step=2;render()}});
     return}
+  if(to===2)B.t0=Date.now();
   B.step=to;render();bk.querySelector('.k-bk-sheet').scrollTop=0;
 });
 body.addEventListener('change',e=>{

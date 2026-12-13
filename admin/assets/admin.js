@@ -69,7 +69,7 @@ function list(kind){
    (L.length?'<ul class="ad-list">'+L.map(row).join('')+'</ul>':'<p class="ad-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
    '<p class="ad-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
 }
-function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,...c,contact:{tel:'',...(c.contact||{})}}}
+function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,lead:6,...c,contact:{tel:'',...(c.contact||{})}}}
 function tarifs(){
   const c=tconf(),f=SV().fleet[0];
   const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
@@ -80,7 +80,8 @@ function tarifs(){
 }
 function tarifEd(d){
   if(A.ed.id==='conf'){
-    return '<section class="ad-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
+    return '<section class="ad-sec"><h3>Délai minimum avant un transfert</h3><label class="ad-f"><span>Heures avant la prise en charge</span><input data-b="lead" data-num="1" inputmode="numeric" value="'+esc(d.lead??6)+'"><small>Le site refuse une réservation payée dont le départ est plus proche (0 = aucun délai, maximum 168). Pour un départ plus proche, le client écrit sur WhatsApp.</small></label></section>'+
+     '<section class="ad-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
      '<label class="ad-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
      '<p class="ad-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
      '<section class="ad-sec"><h3>Recherche d\'adresses</h3><label class="ad-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label></section>'+
@@ -154,7 +155,7 @@ function calView(){
   let u=r.units.find(x=>x.id===A.cal.unit)||r.units[0];A.cal.unit=u.id;
   if(!A.cal.m)A.cal.m=iso(new Date()).slice(0,7);
   const c=calDoc(),bl=c.blocks.map((b,i)=>({...b,i})).sort((x,y)=>x.a<y.a?-1:1),today=iso(new Date());
-  const link=location.origin+'/ical/'+r.id+'-'+u.id+'.ics';
+  const tok=((window.SVBOOT||{}).ical||{})[r.id+'--'+u.id]||'',link=pf=>location.origin+'/ical/'+r.id+'-'+u.id+'.ics?t='+tok+(pf?'&for='+pf:'');
   return '<div class="ad-head"><h2>Calendriers</h2></div>'+
   '<section class="ad-sec"><div class="ad-2"><label class="ad-f"><span>Résidence</span><select id="cal-acc">'+accs.map(x=>'<option value="'+esc(x.id)+'"'+(x===r?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
    '<label class="ad-f"><span>Appartement</span><select id="cal-unit">'+r.units.map((x,i)=>'<option value="'+esc(x.id)+'"'+(x===u?' selected':'')+'>'+(i+1)+'. '+esc(x.n)+'</option>').join('')+'</select></label></div>'+
@@ -170,7 +171,7 @@ function calView(){
    '<div class="ad-2"><label class="ad-f"><span>Le fichier vient de</span><select id="cs-src"><option value="airbnb">Airbnb</option><option value="booking">Booking.com</option><option value="autre">Autre plateforme</option></select></label>'+
    '<label class="ad-btn ghost file"><input type="file" accept=".ics,text/calendar" data-ics>Importer un fichier .ics</label></div></section>'+
   '<section class="ad-sec"><h3>Envoyer nos réservations vers Airbnb et Booking</h3><p class="ad-hint">Ce lien se colle dans « Importer un calendrier » sur chaque plateforme. Il sera actif à la mise en ligne.</p>'+
-   '<label class="ad-f"><span>Lien iCal de cet appartement</span><input readonly value="'+esc(link)+'" onfocus="this.select()"></label>'+
+   '<label class="ad-f"><span>Lien à donner à Airbnb</span><input readonly value="'+esc(link('airbnb'))+'" onfocus="this.select()"></label>'+'<label class="ad-f"><span>Lien à donner à Booking.com</span><input readonly value="'+esc(link('booking'))+'" onfocus="this.select()"></label>'+'<label class="ad-f"><span>Lien pour une autre plateforme</span><input readonly value="'+esc(link('autre'))+'" onfocus="this.select()"></label><p class="ad-hint">Ces liens contiennent une clé secrète : ne les publiez pas. Chacun exclut les dates qui viennent de la plateforme à laquelle il est donné, et envoie toutes les autres (réservations du site, blocages manuels et dates des autres plateformes importées).</p>'+
    '<button type="button" class="ad-btn ghost" data-act="cal-export">Télécharger le .ics maintenant</button></section>'+
   '<section class="ad-sec"><h3>Bloquer des dates à la main</h3><div class="ad-3"><label class="ad-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="ad-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="ad-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
    '<button type="button" class="ad-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
@@ -190,7 +191,7 @@ function parseIcs(text,src){
 function makeIcs(r,u,blocks){
   const z=s=>s.replace(/-/g,''),st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sabor Voyages//Calendrier//FR','CALSCALE:GREGORIAN',
-    ...blocks.flatMap((b,i)=>['BEGIN:VEVENT','UID:'+r.id+'-'+u.id+'-'+z(b.a)+'-'+i+'@sabor.voyage','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+z(b.a),'DTEND;VALUE=DATE:'+z(b.b),'SUMMARY:Sabor Voyages - indisponible','END:VEVENT']),
+    ...blocks.flatMap((b,i)=>['BEGIN:VEVENT','UID:'+r.id+'-'+u.id+'-'+z(b.a)+'-'+z(b.b)+'-'+(b.src||'')+'@saborvoyage.com','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+z(b.a),'DTEND;VALUE=DATE:'+z(b.b),'SUMMARY:Sabor Voyages - indisponible','END:VEVENT']),
     'END:VCALENDAR',''].join('\r\n');
 }
 async function calSave(c){saved(await S.save('cal',calKey(),{urls:c.urls,blocks:c.blocks}));draw()}
@@ -232,7 +233,7 @@ async function save(){
     id=id||freeId('exc',d.n);
   }else if(e.kind==='tarif'){
     if(e.id==='conf'){
-      data={road:!!d.road,places:d.places==='google'?'google':'',contact:{tel:String(d.contact.tel||'').trim()}};
+      data={road:!!d.road,lead:Math.max(0,Math.min(168,Math.round(+d.lead)||(+d.lead===0?0:6))),places:d.places==='google'?'google':'',contact:{tel:String(d.contact.tel||'').trim()}};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}

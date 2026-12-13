@@ -23,7 +23,7 @@ const sub=l=>l.ext?(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[
    on "distance réelle par la route", asked once to the server (openrouteservice or Google, see
    admin /api/distance). one() returns the price, 0 when this vehicle is not offered, -1 when the
    trip is longer than the last band. */
-const DEF={road:false,contact:{tel:''}};
+const DEF={road:false,lead:6,contact:{tel:''}};
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{};return {...DEF,...c,contact:{...DEF.contact,...(c.contact||{})}}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 function one(v,k){
@@ -132,6 +132,8 @@ function mount(el){
     if(T.kind==='air'&&!isAir(T.from)&&!isAir(T.to)){err('Pour un transfert aéroport, le départ ou la destination doit être un aéroport.');return}
     if(!T.from.free&&T.from.id===T.to.id){err('Le départ et la destination sont identiques.');return}
     if(!T.date||T.date<today()){err('Choisissez une date à venir.');return}
+    {const lead=+(conf().lead??6),f=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Africa/Casablanca'}).slice(0,16).replace('T',' ');
+     if(lead>0&&T.date+' '+T.time<f(Date.now()+lead*36e5)){err('Réservation en ligne possible '+lead+' h avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.');return}}
     if(T.trip==='ret'&&(T.rdate+T.rtime)<=(T.date+T.time)){err('Le retour doit être après l\'aller.');return}
     err('');T.step='opt';T.veh=null;
     if(location.hash==='#transfert'){page();scrollTo(0,0)}else location.hash='transfert';
@@ -258,12 +260,13 @@ V.addEventListener('click',e=>{
     if(c.tel.replace(/\D/g,'').length<6){err('Indiquez un numéro de téléphone.');return}}
   if(T.step==='pay'&&to==='done'){
     if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
-    const lab=st.textContent,pl=l=>({name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
+    const lab=st.textContent,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
     btn.disabled=true;btn.textContent='Redirection vers le paiement sécurisé…';
     Pay.start({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:total(T.veh),
-      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:'fr'})
+      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:'fr',el:Date.now()-(T.t0||Date.now()),website:''})
      .then(r=>{if(!r.ok){btn.disabled=false;btn.textContent=lab;err(Pay.errText(r))}});
     return}
+  if(to==='pay')T.t0=Date.now();
   T.step=to;page();scrollTo(0,0);
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
