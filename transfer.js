@@ -113,8 +113,13 @@ function mount(el){
     if(inp.dataset.ac==='from'&&!T.to){const n=f.querySelector('[data-ac=to]');n.focus()}}
   f.addEventListener('focusin',e=>{if(e.target.dataset.ac){e.target.select();show(e.target)}});
   f.addEventListener('input',e=>{const i=e.target;if(i.dataset.ac){T[i.dataset.ac]=null;show(i)}});
-  f.addEventListener('focusout',e=>{const i=e.target;if(i.dataset.ac)setTimeout(()=>{if(document.activeElement!==i)hide(i)},160)});
-  f.addEventListener('pointerdown',e=>{const li=e.target.closest('.tb-list li[data-i]');if(!li)return;e.preventDefault();const ul=li.parentNode;pick(ul.closest('.tb-ac').querySelector('input'),ul._res[+li.dataset.i])});
+  f.addEventListener('focusout',e=>{const i=e.target;if(i.dataset.ac)setTimeout(()=>{if(document.activeElement!==i&&!(i.closest('.tb-ac').querySelector('.tb-list').matches(':active')))hide(i)},160)});
+  /* souris : on choisit dès l'appui (l'input garde le focus). Tactile : on choisit au « click », sinon un
+     glissement du doigt pour faire défiler la liste validait la première ligne et la fermait */
+  const choose=li=>{const ul=li.parentNode;pick(ul.closest('.tb-ac').querySelector('input'),ul._res[+li.dataset.i])};
+  f.addEventListener('pointerdown',e=>{const li=e.target.closest('.tb-list li');if(!li)return;if(e.pointerType==='mouse'){e.preventDefault();if(li.dataset.i)choose(li)}});
+  f.addEventListener('mousedown',e=>{if(e.target.closest('.tb-list'))e.preventDefault()});
+  f.addEventListener('click',e=>{const li=e.target.closest('.tb-list li[data-i]');if(li&&li.parentNode.isConnected&&!li.parentNode.hidden)choose(li)});
   f.addEventListener('keydown',e=>{
     const i=e.target;if(!i.dataset.ac)return;const ul=i.closest('.tb-ac').querySelector('.tb-list'),items=[...ul.querySelectorAll('li[data-i]')];
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ul.hidden)show(i);ul._i=Math.max(0,Math.min(items.length-1,(ul._i??-1)+(e.key==='ArrowDown'?1:-1)));items.forEach((x,n)=>x.classList.toggle('on',n===ul._i));items[ul._i]&&items[ul._i].scrollIntoView({block:'nearest'})}

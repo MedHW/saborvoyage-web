@@ -27,7 +27,7 @@
 .tb-go{width:100%;min-height:52px}
 .tb-err{margin:0;color:#B3261E;font-size:14px;font-weight:600}
 /* suggestions: never narrower than a readable width, never wider than the screen */
-.tb-list{position:absolute;left:0;top:calc(100% + 4px);z-index:50;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.22);max-height:340px;overflow:auto;box-sizing:border-box;width:100%}
+.tb-list{position:absolute;left:0;top:calc(100% + 4px);z-index:50;margin:0;padding:6px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.22);max-height:340px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;box-sizing:border-box;width:100%}
 .tb-list[hidden]{display:none}
 .tb-list li{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;cursor:pointer}
 .tb-list li>div{min-width:0}
