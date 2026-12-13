@@ -12,6 +12,7 @@ Le client est responsable de l'exactitude des informations données (dates, heur
 
 ## 3. Prix
 Les prix affichés sont fermes, toutes taxes comprises. Pour les transferts, le prix comprend le véhicule, le chauffeur, le carburant, les péages et le stationnement. Pour les excursions, le détail de ce qui est compris figure sur la page de l'excursion. La taxe de séjour des logements, si elle est due, est payée sur place.
+Tous les prix sont exprimés et encaissés en dirhams marocains (MAD). Le paiement par carte est débité en MAD et les factures sont émises en MAD. Les montants affichés dans une autre monnaie sont une conversion indicative, au taux du jour : seul le montant en MAD fait foi, et votre banque peut appliquer son propre taux et ses frais de change.
 Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arrêt supplémentaire, changement de trajet, temps d'attente dépassé).
 
 ## 4. Paiement
@@ -56,7 +57,7 @@ const NOTE=()=>G()?'<p class="note">'+esc(G().note)+'</p>':'';
 function text(){const s=SV.site,t=(s.cgv&&s.cgv.trim())?s.cgv:(G()?G().def:DEF);return t.replace(/\{(addr|tel1|mail)\}/g,(m,k)=>s[k]||'')}
 function html(){
   const s=SV.site;
-  const ids=[['Raison sociale',s.raison],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de voyages',s.licence]].filter(x=>x[1]);
+  const ids=[['Raison sociale',s.raison],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence]].filter(x=>x[1]);
   let h=NOTE();
   text().split(/\n+/).forEach(l=>{l=l.trim();if(!l)return;h+=l.startsWith('## ')?'<h2>'+esc(l.slice(3))+'</h2>':'<p>'+esc(l)+'</p>'});
   if(ids.length)h+='<h2>Mentions légales</h2><p>'+ids.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p>';
@@ -89,7 +90,7 @@ const pages={
   'conditions':['Conditions générales de vente',()=>html()],
   'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],
   'confidentialite':['Politique de confidentialité',()=>NOTE()+para((G()?G().priv:PRIV).replace(/\{mail\}/g,SV.site.mail||''))+(SV.site.cndp?'<p>Déclaration CNDP : '+esc(SV.site.cndp)+'</p>':'')],
-  'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyages'],['Adresse',s.addr],['Téléphone',s.tel1],['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de voyages',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
+  'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyages'],['Adresse',s.addr],['Téléphone',s.tel1],['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
 };
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="/">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};
 })();

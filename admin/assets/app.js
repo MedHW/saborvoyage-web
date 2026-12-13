@@ -1,7 +1,7 @@
 /* Administration: add, edit and delete residences, excursions and transfers, their photos,
    texts and prices, plus the iCal calendars of each flat. */
 (function(){
-const S=window.Store,{esc,eur,img,iso,frd}=K;
+const S=window.Store,{esc,money,img,iso,frd}=K;
 const SV=()=>window.SV;
 const root=document.getElementById('adm');
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -60,7 +60,7 @@ function list(kind){
   const row=(x,i)=>{
     const th=kind==='acc'?x.cover:kind==='exc'?x.ph[0]:x.img;
     const t=kind==='acc'?x.name:x.n;
-    const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+eur(x.from)+' / nuit':''):kind==='exc'?esc(x.d)+' · '+eur(+x.p||0)+' / personne':x.seats+' places · '+x.bags+' valises';
+    const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+money(x.from)+' / nuit':''):kind==='exc'?esc(x.d)+' · '+money(+x.p||0)+' / personne':x.seats+' places · '+x.bags+' valises';
     return '<li class="sv-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="sv-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
      '<div class="sv-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
      '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button><button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button></div></li>';
@@ -73,7 +73,7 @@ function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {roa
 function tarifs(){
   const c=tconf(),f=SV().fleet[0];
   const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
-    return '<li class="sv-item noimg"><div class="sv-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+eur(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
+    return '<li class="sv-item noimg"><div class="sv-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+money(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
   return '<div class="sv-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="sv-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à Sabor Voyages sur WhatsApp.</p><ul class="sv-list">'+
    row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+
    '<li class="sv-item noimg"><div class="sv-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : WhatsApp '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
@@ -90,7 +90,7 @@ function tarifEd(d){
   const F=SV().fleet;let h='<p class="sv-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
   d.bands.forEach((b,i)=>{
     h+='<section class="sv-sec"><div class="sv-sech"><h3>'+(i?'De '+(d.bands[i-1].km||'…')+' à '+(b.km||'…')+' km':'Jusqu\'à '+(b.km||'…')+' km')+'</h3><button type="button" class="sv-txt x" data-act="band-del" data-i="'+i+'">Supprimer la tranche</button></div>'+
-      fld('Jusqu\'à (km)','bands.'+i+'.km',b.km||'',{num:1,cls:'sv-km'})+'<div class="sv-2">'+F.map(v=>fld(esc(v.n)+' (€)','bands.'+i+'.p.'+v.id,(b.p||{})[v.id]||'',{num:1})).join('')+'</div></section>';
+      fld('Jusqu\'à (km)','bands.'+i+'.km',b.km||'',{num:1,cls:'sv-km'})+'<div class="sv-2">'+F.map(v=>fld(esc(v.n)+' (MAD)','bands.'+i+'.p.'+v.id,(b.p||{})[v.id]||'',{num:1})).join('')+'</div></section>';
   });
   return h+'<button type="button" class="sv-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>';
 }
@@ -111,12 +111,12 @@ function editor(){
       '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
     d.units.forEach((u,i)=>{
       h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
-       '<div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (€)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
+       '<div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (MAD)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
        '<div class="sv-lab">Photos ('+u.ph.length+')</div>'+grid(u.ph,{cover:true})+'</section>';
     });
     h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>';
   }else if(e.kind==='exc'){
-    h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (€)','p',d.p||'',{num:1})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
+    h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (MAD)','p',d.p||'',{num:1})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
       fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
       '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
@@ -131,7 +131,7 @@ function editor(){
       '<section class="sv-sec"><h3>Logo</h3><p class="sv-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="sv-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="sv-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
       '<section class="sv-sec"><h3>Page d\'accueil</h3><label class="sv-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="sv-lab">Photos du carrousel ('+d.slides.length+')</div><p class="sv-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
       '<section class="sv-sec"><h3>Coordonnées</h3><div class="sv-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
-      '<section class="sv-sec"><h3>Mentions légales</h3><p class="sv-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="sv-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
+      '<section class="sv-sec"><h3>Mentions légales</h3><p class="sv-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="sv-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de tourisme et de transport','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
       '<section class="sv-sec"><h3>Conditions générales de vente</h3><p class="sv-hint">Une ligne qui commence par ## est un titre. {addr}, {tel1} et {mail} sont remplacés par vos coordonnées.</p>'+fld('Texte','cgv',d.cgv||Legal.DEF,{area:18})+'</section>';
   }
   h+='<div class="sv-save">'+(A.busy?'<span class="sv-busy">Envoi des photos…</span>':'')+(e.kind==='site'?'':'<button type="button" class="sv-btn ghost" data-act="cancel">Annuler</button>')+'<button class="sv-btn"'+(A.busy?' disabled':'')+'>Enregistrer</button></div></form>';

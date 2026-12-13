@@ -19,8 +19,8 @@ Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail
 ```php
 'payments' => [
   'gateway'  => 'none',     // 'none' = fermé | 'sandbox' = simulé (TEST, aucun argent) | 'payzone'
-  'currency' => 'EUR',      // devise débitée : 'EUR' ou 'MAD'
-  'eur_mad'  => 10.8,       // taux fixe utilisé si currency = 'MAD'
+  // La monnaie est toujours le dirham (MAD) : prix, paiement Payzone et factures. Plus de réglage « currency ».
+  'eur_mad'  => 10.8,       // sert uniquement à convertir une seule fois d'anciens prix saisis en euros
   'deposit_pct' => 30,
   'payzone'  => [
     'originator' => '000000',            // identifiant marchand à 6 chiffres donné par Payzone

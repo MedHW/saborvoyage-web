@@ -9,7 +9,9 @@ const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excurs
 
 function pay_cfg(): array {
     $c = cfg()['payments'] ?? [];
-    return $c + ['gateway' => 'none', 'currency' => 'EUR', 'eur_mad' => 10.8, 'hold_minutes' => 15, 'expire_minutes' => 120, 'deposit_pct' => 30, 'retry_wait_minutes' => 15, 'min_form_ms' => 2500, 'ip_hourly' => 10, 'ip_pending_acc' => 2];
+    /* Monnaie de base de TOUT le site : le dirham (MAD). Prix, réservations, paiements Payzone et factures sont en MAD ; la conversion affichée au client est indicative. */
+    $c['currency'] = 'MAD';
+    return $c + ['gateway' => 'none', 'eur_mad' => 10.8, 'hold_minutes' => 15, 'expire_minutes' => 120, 'deposit_pct' => 30, 'retry_wait_minutes' => 15, 'min_form_ms' => 2500, 'ip_hourly' => 10, 'ip_pending_acc' => 2];
 }
 function app_secret(): string {
     $c = cfg();
@@ -23,7 +25,7 @@ function admin_base(): string {
     return (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'admin.saborvoyage.com');
 }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
-function money(int $c, string $cur = 'EUR'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
+function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
 
@@ -34,8 +36,8 @@ function create_booking_schema(): void {
     $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
     $p = db();
     $p->exec("CREATE TABLE IF NOT EXISTS bookings (id $ai, ref VARCHAR(20) NOT NULL UNIQUE, kind VARCHAR(12) NOT NULL, status VARCHAR(12) NOT NULL, pay_mode VARCHAR(4) NOT NULL,
-      currency VARCHAR(3) NOT NULL DEFAULT 'EUR', total_c INT NOT NULL, due_c INT NOT NULL, paid_c INT NOT NULL DEFAULT 0, refunded_c INT NOT NULL DEFAULT 0,
-      charge_currency VARCHAR(3) NOT NULL DEFAULT 'EUR', charge_c INT NOT NULL DEFAULT 0,
+      currency VARCHAR(3) NOT NULL DEFAULT 'MAD', total_c INT NOT NULL, due_c INT NOT NULL, paid_c INT NOT NULL DEFAULT 0, refunded_c INT NOT NULL DEFAULT 0,
+      charge_currency VARCHAR(3) NOT NULL DEFAULT 'MAD', charge_c INT NOT NULL DEFAULT 0,
       customer_name VARCHAR(120) NOT NULL, email VARCHAR(160) NOT NULL, phone VARCHAR(40) NOT NULL, lang VARCHAR(2) NOT NULL DEFAULT 'fr',
       item_id VARCHAR(64) NOT NULL DEFAULT '', unit_id VARCHAR(64) NOT NULL DEFAULT '', item_label VARCHAR(200) NOT NULL DEFAULT '', starts_on VARCHAR(10) NOT NULL DEFAULT '', ends_on VARCHAR(10) NOT NULL DEFAULT '',
       details $txt, gateway VARCHAR(16) NOT NULL DEFAULT '', gw_token VARCHAR(80) NOT NULL DEFAULT '', gw_ctoken VARCHAR(80) NOT NULL DEFAULT '', gw_tx VARCHAR(80) NOT NULL DEFAULT '',
@@ -282,13 +284,12 @@ function booking_create(array $in): array {
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
-    $cur = strtoupper((string)$pc['currency']);
-    $charge = $cur === 'MAD' ? (int)round($due * (float)$pc['eur_mad']) : $due;
+    $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
     $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
     $ref = new_ref($p['kind']);
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [$ref, $p['kind'], 'pending', $mode, 'EUR', $p['total_c'], $due, $cur, $charge, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
+      [$ref, $p['kind'], 'pending', $mode, 'MAD', $p['total_c'], $due, $cur, $charge, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
        json_encode($p['details'], JSON_UNESCAPED_UNICODE), $pc['gateway'], '', $ip, now_utc(), now_utc()]);
     stats_link_booking($ref, $in);
     $b = booking_get($ref);

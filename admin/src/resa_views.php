@@ -53,7 +53,7 @@ function resa_list(array $u): never {
       . '<div class="kp"><div><small>Encaissé en ligne</small><b>' . h(money((int)$T['paid'])) . '</b></div><div><small>Soldes à encaisser sur place</small><b>' . h(money((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(money((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
       . '<form class="flt" method="get"><input name="q" placeholder="Référence, code, nom, e-mail, téléphone" value="' . h($f['q']) . '"><select name="s">' . $opt(B_STATUS + ['balance' => 'Solde à encaisser'], $f['s'], 'Tous les états') . '</select><select name="k">' . $opt(B_KIND, $f['k'], 'Tous les types') . '</select>'
       . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn ghost">Filtrer</button> ' . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
-      . '<p class="hint">' . $tot . ' réservation(s). Les montants sont en euros ; les totaux portent sur le filtre en cours.</p>'
+      . '<p class="hint">' . $tot . ' réservation(s). Les montants sont en dirhams (MAD) ; les totaux portent sur le filtre en cours.</p>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Référence</th><th>Service</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th><th>État</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8">Aucune réservation.</td></tr>') . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');
 }
@@ -66,7 +66,7 @@ function resa_csv(array $u): never {
     $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
     $safe = fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") ? "'" . $v : $v;
     $put = fn(array $r) => fputcsv($o, array_map($safe, $r), ';');
-    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total EUR', 'Payé EUR', 'Solde EUR', 'Remboursé EUR', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Note']);
+    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total (devise de la réservation)', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Note']);
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC"); $rs->execute($P);
     $n = fn(int $c) => number_format($c / 100, 2, ',', '');
     foreach ($rs as $b) $put([$b['ref'], $b['created_at'], B_KIND[$b['kind']] ?? $b['kind'], $b['item_label'], $b['starts_on'], $b['ends_on'], $b['customer_name'], $b['email'], $b['phone'], B_STATUS[booking_view_status($b)] ?? $b['status'], $b['pay_mode'] === 'dep' ? 'Acompte' : 'Total',
@@ -124,7 +124,7 @@ function resa_detail(array $u, string $ref): never {
         foreach ($d['notes'] ?? [] as $al) $rows .= '<tr><th>Note</th><td>' . h($al) . '</td></tr>';
     }
     $rows .= '<tr><th>Client</th><td>' . h($b['customer_name']) . '<br><a href="mailto:' . h($b['email']) . '">' . h($b['email']) . '</a> · <a href="tel:' . h(preg_replace('/[^+\d]/', '', $b['phone'])) . '">' . h($b['phone']) . '</a></td></tr>';
-    $rows .= '<tr><th>Paiement demandé</th><td>' . ($b['pay_mode'] === 'dep' ? 'Acompte' : 'Totalité') . ' : ' . h(money((int)$b['due_c'])) . ($b['charge_currency'] !== 'EUR' ? ' (débité ' . h(money((int)$b['charge_c'], $b['charge_currency'])) . ')' : '') . '</td></tr>';
+    $rows .= '<tr><th>Paiement demandé</th><td>' . ($b['pay_mode'] === 'dep' ? 'Acompte' : 'Totalité') . ' : ' . h(money((int)$b['due_c'])) . ($b['charge_currency'] !== $b['currency'] ? ' (débité ' . h(money((int)$b['charge_c'], $b['charge_currency'])) . ')' : '') . '</td></tr>';
     $rows .= '<tr><th>Passerelle</th><td>' . h($b['gateway']) . ($b['gw_tx'] ? ' · transaction ' . h($b['gw_tx']) : '') . '</td></tr>';
     if ($b['note']) $rows .= '<tr><th>Note</th><td class="warnc">' . nl2br(h($b['note'])) . '</td></tr>';
     $wa = 'https://wa.me/' . preg_replace('/\D/', '', $b['phone']) . '?text=' . rawurlencode(voucher_text($b));
@@ -133,7 +133,7 @@ function resa_detail(array $u, string $ref): never {
         $ev .= '<li><small>' . h($e['ts']) . ' UTC' . ($e['username'] ? ' · ' . h($e['username']) : ' · automatique') . '</small><b>' . h($e['action']) . '</b>' . ($e['detail'] ? '<span>' . h($e['detail']) . '</span>' : '') . '</li>';
     $pm = '';
     foreach (q('SELECT * FROM payments WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll() as $p)
-        $pm .= '<tr><td>' . h($p['created_at']) . '</td><td>' . h($p['gateway']) . '</td><td>' . h($p['status']) . '</td><td class="num">' . h(money((int)$p['amount_c'], $p['currency'] ?: 'EUR')) . '</td><td>' . h($p['tx']) . '</td></tr>';
+        $pm .= '<tr><td>' . h($p['created_at']) . '</td><td>' . h($p['gateway']) . '</td><td>' . h($p['status']) . '</td><td class="num">' . h(money((int)$p['amount_c'], $p['currency'] ?: 'MAD')) . '</td><td>' . h($p['tx']) . '</td></tr>';
     shell($u, 'resa', $ref, '<p><a href="/reservations">← Toutes les réservations</a></p><h1>' . h($ref) . ' ' . badge($b) . '</h1>'
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '')
       . '<div class="sv-card flat"><table class="dt2">' . $rows . '</table></div>'

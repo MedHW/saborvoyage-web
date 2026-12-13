@@ -165,8 +165,54 @@ function create_schema(): void {
     if (function_exists('create_bureau_schema')) create_bureau_schema();
 }
 
+/* ---------- Monnaie de base : le dirham ----------
+   Avant, les prix des fiches étaient saisis en euros. Une seule fois (marqueur « base_mad » dans la table meta), on les convertit en MAD
+   au taux eur_mad, arrondis proprement (5 MAD sous 100, 10 MAD au-dessus). Tout est conservé : l'ancien contenu des fiches est copié
+   dans meta (« mad_backup ») avant de convertir. Même règle que dans le script qui a converti seed.json et data.js. */
+function mad_round(float $x): float { return $x >= 100 ? round($x / 10) * 10 : round($x / 5) * 5; }
+function mad_mark(): void {
+    $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+    db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+    if (!q('SELECT 1 FROM meta WHERE k=?', ['base_mad'])->fetch()) q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', gmdate('Y-m-d H:i:s')]);
+}
+function mad_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['base_mad'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind IN ('acc','exc','tarif','px') LIMIT 1")->fetch()) return; // rien à convertir : l'installation fournira le marqueur
+        $rate = (float)(cfg()['payments']['eur_mad'] ?? 10.8); if ($rate <= 0) $rate = 10.8;
+        $rows = q("SELECT kind,id,ord,data FROM docs WHERE kind IN ('acc','exc','tarif','px')")->fetchAll();
+        $pdo = db(); $pdo->beginTransaction();
+        try {
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['mad_backup', json_encode($rows, JSON_UNESCAPED_UNICODE)]);
+            $c = fn($v) => is_numeric($v) && (float)$v > 0 ? mad_round((float)$v * $rate) : $v;
+            foreach ($rows as $r) {
+                $d = json_decode($r['data'], true); if (!is_array($d)) continue;
+                if ($r['kind'] === 'acc') foreach ($d['units'] ?? [] as $i => $u) { if (isset($u['p'])) $d['units'][$i]['p'] = $c($u['p']); }
+                elseif ($r['kind'] === 'exc') { if (isset($d['p'])) $d['p'] = $c($d['p']); }
+                elseif ($r['kind'] === 'tarif') {
+                    foreach ($d['bands'] ?? [] as $i => $b) foreach ($b['p'] ?? [] as $k => $v) $d['bands'][$i]['p'][$k] = $c($v);
+                    foreach ($d['extra'] ?? [] as $k => $v) $d['extra'][$k] = is_numeric($v) ? round((float)$v * $rate * 2) / 2 : $v;
+                } else { // px : prix par jour, par saison, historique
+                    foreach ($d['days'] ?? [] as $k => $v) $d['days'][$k] = $c($v);
+                    foreach ($d['seasons'] ?? [] as $i => $s) if (isset($s['p'])) $d['seasons'][$i]['p'] = $c($s['p']);
+                    foreach ($d['hist'] ?? [] as $i => $h) foreach (['from', 'to'] as $k) if (isset($h[$k])) $d['hist'][$i][$k] = $c($h[$k]);
+                }
+                q('UPDATE docs SET data=?, updated_at=?, updated_by=? WHERE kind=? AND id=?', [json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), gmdate('Y-m-d H:i:s'), 'conversion MAD', $r['kind'], $r['id']]);
+            }
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', gmdate('Y-m-d H:i:s')]);
+            $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    } catch (Throwable $e) { error_log('mad_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
+    mad_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
