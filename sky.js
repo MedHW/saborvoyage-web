@@ -156,6 +156,6 @@ addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(S&&documen
 addEventListener('scroll',onScroll,{passive:true});
 
 window.Sky={
-  mount(hero){if(!hero)return;marker();build(hero);page()}
+  mount(hero){if(!hero)return;build(hero)}
 };
 })();
