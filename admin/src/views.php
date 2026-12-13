@@ -7,7 +7,7 @@ function page(string $title, string $body, string $class = '', string $formActio
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self' " . $formAction . "; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyages</title>'
-       . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/admin.css?v=' . av('admin.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"></head>'
+       . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"></head>'
        . '<body class="' . h($class) . '">' . $body . '</body></html>';
     exit;
 }
@@ -54,9 +54,9 @@ function panel_page(array $u): never {
     $pub = h(rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'));
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: $pub; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration · Sabor Voyages</title>'
-       . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/admin.css?v=' . av('admin.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"></head><body class="adm-on">'
+       . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"></head><body class="adm-on">'
        . topbar($u, 'panel') . '<div id="adm"></div>'
        . '<script>window.SVBOOT=' . $boot . ';</script>'
-       . '<script src="/assets/kit.js?v=' . av('kit.js') . '"></script><script src="/assets/store-api.js?v=' . av('store-api.js') . '"></script><script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script src="/assets/legal.js?v=' . av('legal.js') . '"></script><script src="/assets/admin.js?v=' . av('admin.js') . '"></script></body></html>';
+       . '<script src="/assets/kit.js?v=' . av('kit.js') . '"></script><script src="/assets/store-api.js?v=' . av('store-api.js') . '"></script><script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script src="/assets/legal.js?v=' . av('legal.js') . '"></script><script src="/assets/app.js?v=' . av('app.js') . '"></script></body></html>';
     exit;
 }
