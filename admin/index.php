@@ -134,7 +134,7 @@ if (preg_match('#^/pay/return/(SV-[A-Z0-9]{7})$#', $path, $m)) {
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
     try { booking_reconcile($b); } catch (Throwable $e) {}
-    header('Location: ' . public_base() . '/#paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit;
+    header('Location: ' . public_base() . '/paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit;
 }
 /* Pagina de pago SIMULADA (solo si la pasarela configurada es 'sandbox') */
 if ($path === '/pay/sandbox') {
