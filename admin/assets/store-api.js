@@ -8,7 +8,7 @@ function norm(){
     const all=r.units.flatMap(u=>u.ph||[]);if(!r.cover||!all.includes(r.cover))r.cover=all[0]||'';
     r.units.forEach((u,i)=>{u.ph=u.ph||[];if(!u.id)u.id='u'+(i+1)})});
   SV.exc.forEach(x=>{x.ph=x.ph||[];x.prog=x.prog||[]});
-  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};
+  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};SV.rev=SV.rev||[];
 }
 norm();
 let t=0;
