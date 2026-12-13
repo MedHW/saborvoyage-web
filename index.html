@@ -296,6 +296,7 @@ html.anim .rv.on{opacity:1;transform:none}
 <script src="geo.js?v=20261213h"></script>
 <script src="route.js?v=20261213h"></script>
 <script src="transfer.js?v=20261213h"></script>
+<script src="pay.js?v=20261213h"></script>
 <script>
 {
 const {esc,eur,img,allPhotos,findAcc,findExc}=K;
@@ -422,6 +423,7 @@ function route(force){
   window.Admin&&Admin.close();
   if(h.startsWith('logement-')&&findAcc(h.slice(9))){acc(findAcc(h.slice(9)));if(force!==true)scrollTo(0,0)}
   else if(h.startsWith('excursion-')&&findExc(h.slice(10))){exc(findExc(h.slice(10)));if(force!==true)scrollTo(0,0)}
+  else if(/^paiement\/SV-[A-Z0-9]+\/[a-f0-9]+$/.test(h)){const p=h.split('/');Pay.page(p[1],p[2]);scrollTo(0,0)}
   else if(h==='transfert'){Transfer.page();if(force!==true)scrollTo(0,0)}
   else if(Legal.pages[h]){Legal.page(V,h);if(force!==true)scrollTo(0,0)}
   else{if(force===true||was||!document.getElementById('find'))home();if(force!==true){const t=h&&document.getElementById(h);if(t)t.scrollIntoView();else if(!h)scrollTo(0,0)}}

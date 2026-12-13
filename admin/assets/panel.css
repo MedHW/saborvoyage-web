@@ -25,3 +25,12 @@ body.adm-on{margin:0;background:#F4EFE6;font-family:system-ui,-apple-system,"Seg
 .pg a{color:#1F6B4F;font-weight:700;margin-right:14px}
 hr{border:0;border-top:1px solid #E3E1DA;width:100%}
 .ad-top a{text-decoration:none}
+
+/* Réservations et paiements */
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.kp div{background:#fff;border:1px solid #E3E1DA;border-radius:14px;padding:12px 14px}.kp small{display:block;color:#5b665f}.kp b{font-size:22px}
+.bd{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;background:#eee;color:#333;white-space:nowrap}
+.bd-paid{background:#dcf3e4;color:#14633a}.bd-pending{background:#fff0c9;color:#7a5300}.bd-failed,.bd-cancelled{background:#fbe0da;color:#8a2a17}.bd-expired,.bd-refunded{background:#e9e7e0;color:#555}.bd-test{background:#d9822b;color:#fff}
+.lg td.num,.lg th.num{text-align:right;white-space:nowrap}.lg small{color:#5b665f}.chk{display:flex;align-items:center;gap:6px;min-height:44px}
+.ad-warn{background:#fff3cd;padding:10px 12px;border-radius:10px}.dt2{width:100%;border-collapse:collapse}.dt2 th{text-align:left;width:38%;color:#5b665f;font-weight:600;padding:8px 10px 8px 0;vertical-align:top}.dt2 td{padding:8px 0}.warnc{color:#8a2a17;font-weight:700}
+.acts2{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tl2{list-style:none;padding:0;margin:8px 0 30px}.tl2 li{border-left:3px solid #C9C6BC;padding:2px 0 10px 12px}.tl2 small{display:block;color:#5b665f}.tl2 span{display:block;color:#3a4540}
+@media(max-width:640px){.dt2 th{display:block;width:auto;padding-bottom:0}.dt2 td{display:block;padding-top:0}.dt2 tr{display:block;border-bottom:1px solid #eee;padding:6px 0}}
