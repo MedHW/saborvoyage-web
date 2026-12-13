@@ -68,16 +68,16 @@ function view(k,i){
   endView();cur={k,i:i||''};push({t:'pv',k,i:i||''});
 }
 function route(){
-  const h=decodeURIComponent(location.hash.slice(1));
-  if(h.startsWith('logement-'))view('acc',h.slice(9));
-  else if(h.startsWith('excursion-'))view('exc',h.slice(10));
+  const PRE=(location.pathname.match(/^\/(en|es)(?=\/|$)/)||[''])[0];
+  const h=decodeURIComponent(location.pathname.slice(PRE.length)).replace(/^\/+|\/+$/g,'').replace(/\/index\.html$/,'');
+  if(h.startsWith('logement/'))view('acc',h.slice(9));
+  else if(h.startsWith('excursion/'))view('exc',h.slice(10));
   else if(h==='transfert')view('tr','');
   else if(/^paiement\//.test(h))view('pay','');
   else if(/^(conditions|annulation|confidentialite|mentions-legales)$/.test(h))view('legal',h);
-  else if(h==='admin')return;
   else{view('home','');watchSections()}
 }
-addEventListener('hashchange',route);
+addEventListener('popstate',route);addEventListener('sv:nav',route);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){endView();send(true)}});
 addEventListener('pagehide',()=>{endView();send(true)});
 

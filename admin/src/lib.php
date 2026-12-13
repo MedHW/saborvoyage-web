@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'site', 'txt'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'site', 'txt', 'rev'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -199,7 +199,35 @@ function catalogue(): array {
     $cal = [];
     foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => array_map(fn($b) => ['a' => $b['a'], 'b' => $b['b']], $c['blocks'] ?? [])]; // sin notas ni origen: solo fechas
     $d['cal'] = $cal ?: new stdClass();
+    /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
+    $d['rev'] = array_values(array_filter(array_map(function ($r) {
+        $it = array_values(array_filter($r['items'] ?? [], fn($x) => !empty($x['show'])));
+        if (!$it) return null;
+        return ['id' => $r['id'], 'url' => $r['url'] ?? '', 'score' => $r['score'] ?? null, 'count' => $r['count'] ?? null, 'items' => $it];
+    }, $d['rev'] ?? [])));
     return $d;
+}
+
+/** Limpia un documento de avis recibido del navegador (tipos, largos, enlace solo de booking.com). */
+function rev_clean(array $d): array {
+    $t = function ($v, int $n): string { return mb_substr(trim(strip_tags((string)$v)), 0, $n); };
+    $num = function ($v, float $lo, float $hi): ?float { if (is_string($v)) $v = str_replace(',', '.', trim($v)); if ($v === '' || $v === null || !is_numeric($v)) return null; return round(max($lo, min($hi, (float)$v)), 1); };
+    $url = trim((string)($d['url'] ?? ''));
+    $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+    if (!preg_match('#^https://#i', $url) || !preg_match('/(^|\.)booking\.com$/', $host)) $url = '';
+    $items = [];
+    foreach (array_slice((array)($d['items'] ?? []), 0, 200) as $x) {
+        if (!is_array($x)) continue;
+        $text = $t($x['text'] ?? '', 1500);
+        if ($text === '') continue;
+        $date = (string)($x['date'] ?? '');
+        $items[] = ['id' => preg_replace('/[^a-z0-9]/i', '', (string)($x['id'] ?? '')) ?: bin2hex(random_bytes(4)),
+            'name' => $t($x['name'] ?? '', 60), 'country' => $t($x['country'] ?? '', 60),
+            'date' => preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $date) ? $date : '',
+            'score' => $num($x['score'] ?? null, 1, 10), 'title' => $t($x['title'] ?? '', 120), 'text' => $text, 'show' => !empty($x['show'])];
+    }
+    $cnt = $num($d['count'] ?? null, 0, 100000);
+    return ['url' => $url, 'score' => $num($d['score'] ?? null, 1, 10), 'count' => $cnt === null ? null : (int)$cnt, 'items' => $items];
 }
 
 function json_out($v, int $code = 200): never {
