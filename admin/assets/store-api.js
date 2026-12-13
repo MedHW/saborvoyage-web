@@ -8,7 +8,7 @@ function norm(){
     const all=r.units.flatMap(u=>u.ph||[]);if(!r.cover||!all.includes(r.cover))r.cover=all[0]||'';
     r.units.forEach((u,i)=>{u.ph=u.ph||[];if(!u.id)u.id='u'+(i+1)})});
   SV.exc.forEach(x=>{x.ph=x.ph||[];x.prog=x.prog||[]});
-  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};
+  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};
 }
 norm();
 let t=0;
@@ -19,6 +19,7 @@ function local(kind,id,data){
   if(kind==='site'){SV.site={...SV.site,...data};return}
   if(kind==='txt'){SV.txt=clone(data);return}
   if(kind==='cal'){if(data===null)delete SV.cal[id];else SV.cal[id]=clone(data);return}
+  if(kind==='px'){if(data===null)delete SV.px[id];else SV.px[id]=clone(data);return}
   const L=SV[kind],i=L.findIndex(x=>x.id===id);
   if(data===null){if(i>=0)L.splice(i,1);return}
   const it={...clone(data),id};if(i>=0)L[i]=it;else L.push(it);L.sort(byO);

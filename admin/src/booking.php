@@ -157,6 +157,27 @@ function resolve_place($p, string $which): array {
 function map_link(array $a, array $b): string { return 'https://www.google.com/maps/dir/?api=1&origin=' . $a['lat'] . ',' . $a['lng'] . '&destination=' . $b['lat'] . ',' . $b['lng']; }
 
 /* ---------- Precio y validacion (todo se recalcula aqui; lo del navegador solo se compara) ---------- */
+/* ---------- Prix des nuits (doc 'px' de chaque appartement) : jour > saison > prix de base ---------- */
+function px_on(array $s, string $d): bool {
+    $a = (string)($s['a'] ?? ''); $b = (string)($s['b'] ?? '');
+    if ($a === '' || $b === '') return false;
+    if (!empty($s['yr'])) { $m = substr($d, 5); $am = substr($a, 5); $bm = substr($b, 5); return $am <= $bm ? ($m >= $am && $m <= $bm) : ($m >= $am || $m <= $bm); }
+    return $d >= $a && $d <= $b;
+}
+function px_night(?array $doc, float $base, string $d): float {
+    $o = (float)($doc['days'][$d] ?? 0);
+    if ($o > 0) return $o;
+    $ss = $doc['seasons'] ?? [];
+    for ($i = count($ss) - 1; $i >= 0; $i--) if (is_array($ss[$i]) && px_on($ss[$i], $d) && (float)($ss[$i]['p'] ?? 0) > 0) return (float)$ss[$i]['p'];
+    return $base;
+}
+/** Total en centimes d'un séjour (arrivée incluse, départ exclu) et prix de chaque nuit. */
+function px_stay(?array $doc, float $base, string $a, string $b): array {
+    $c = 0; $L = [];
+    for ($d = $a, $i = 0; $d < $b && $i < 400; $d = ics_add_days($d, 1), $i++) { $p = (int)round(px_night($doc, $base, $d) * 100); $c += $p; $L[] = $p; }
+    return ['total_c' => $c, 'nights_c' => $L];
+}
+
 function price_booking(array $in): array {
     $kind = (string)($in['kind'] ?? '');
     $today = today_ma();
@@ -170,8 +191,9 @@ function price_booking(array $in): array {
         if ($a < $today) throw new BookingError('La date d\'arrivée est passée.');
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
+        $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b);
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
-                'total_c' => (int)round((float)$u['p'] * 100) * $n, 'details' => ['nights' => $n, 'unit_price' => (float)$u['p'], 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
+                'total_c' => $stay['total_c'], 'details' => ['nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;
