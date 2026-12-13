@@ -141,7 +141,7 @@ function mount(el){
      if(lead>0&&T.date+' '+T.time<f(Date.now()+lead*36e5)){err('Réservation en ligne possible '+lead+' h avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.');return}}
     if(T.trip==='ret'&&(T.rdate+T.rtime)<=(T.date+T.time)){err('Le retour doit être après l\'aller.');return}
     err('');T.step='opt';T.veh=null;
-    if(location.hash==='#transfert'){page();scrollTo(0,0)}else location.hash='transfert';
+    if(/\/transfert\/?$/.test(location.pathname)){page();scrollTo(0,0)}else SVgo('transfert');
   });
 }
 
@@ -151,7 +151,7 @@ function journey(){
   let h='<section class="tcard"><h3>Votre trajet</h3><div class="troute" data-route></div>'+leg(T.date,T.time,T.from,T.to)+(T.trip==='ret'?'<h4>Retour</h4>'+leg(T.rdate,T.rtime,T.to,T.from):'')+
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
-  h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="#conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
+  h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="/conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
   if(T.veh){const p=one(T.veh,k);h+='<section class="tcard"><h3>Détail du prix</h3><p class="trow"><span>Aller</span><span>'+eur(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+eur(p)+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+eur(total(T.veh))+'</span></p></section>'}
   return h;
 }
@@ -212,7 +212,7 @@ function pay(){
    '<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+eur(dep)+' maintenant, '+eur(t-dep)+' au chauffeur</small></span></label></fieldset>'+
    '<ul class="tck"><li><b>Page sécurisée Payzone</b>vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site</li><li><b>Code de votre banque</b>chaque paiement est validé par 3-D Secure</li><li><b>Visa, Mastercard et cartes marocaines CMI</b></li></ul>'+
-   '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
+   '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+eur(amt)+'</button></div></section>';
 }
 /* Les 4 garanties du transfert (accueil + page de réservation) */
@@ -229,7 +229,7 @@ function page(){
   if(!ready)T.step='opt';
   if(T.step!=='opt'&&!T.veh)T.step='opt';
   const wait=ready&&road()||(ready&&T.pend===tripKey());
-  V.innerHTML='<div class="wrap tp"><div class="crumb"><a href="#">Accueil</a> / '+(T.kind==='air'?'Transfert aéroport':'Transfert ville')+'</div>'+
+  V.innerHTML='<div class="wrap tp"><div class="crumb"><a href="/">Accueil</a> / '+(T.kind==='air'?'Transfert aéroport':'Transfert ville')+'</div>'+
    (T.step==='opt'?'<div class="tp-bar" id="tp-bar"></div>':'')+
    (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():'')+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';

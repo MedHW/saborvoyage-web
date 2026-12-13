@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'site', 'txt'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -171,13 +171,14 @@ function doc_all(): array {
         $d = json_decode($r['data'], true);
         if (!is_array($d)) continue;
         if ($r['kind'] === 'site' || $r['kind'] === 'txt') { $o[$r['kind']] = $d; continue; }
-        if ($r['kind'] === 'cal') { $o['cal'][$r['id']] = $d; continue; }
+        if ($r['kind'] === 'cal' || $r['kind'] === 'px') { $o[$r['kind']][$r['id']] = $d; continue; }
         $d['id'] = $r['id']; $d['o'] = (int)$r['ord'];
         $o[$r['kind']][] = $d;
     }
     if (!$o['site']) $o['site'] = new stdClass();
     if (!$o['txt']) $o['txt'] = new stdClass();
     if (!$o['cal']) $o['cal'] = new stdClass();
+    if (!$o['px']) $o['px'] = new stdClass();
     return $o;
 }
 function doc_get(string $k, string $id): ?array {
@@ -199,7 +200,60 @@ function catalogue(): array {
     $cal = [];
     foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => array_map(fn($b) => ['a' => $b['a'], 'b' => $b['b']], $c['blocks'] ?? [])]; // sin notas ni origen: solo fechas
     $d['cal'] = $cal ?: new stdClass();
+    $px = [];
+    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? []]; // sin historial
+    $d['px'] = $px ?: new stdClass();
+    /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
+    $d['rev'] = array_values(array_filter(array_map(function ($r) {
+        $it = array_values(array_filter($r['items'] ?? [], fn($x) => !empty($x['show'])));
+        if (!$it) return null;
+        return ['id' => $r['id'], 'url' => $r['url'] ?? '', 'score' => $r['score'] ?? null, 'count' => $r['count'] ?? null, 'items' => $it];
+    }, $d['rev'] ?? [])));
     return $d;
+}
+
+/** Doc 'px' (prix des nuits d'un appartement) : on ne garde que des dates et des prix valides. */
+function px_clean(array $d): array {
+    $dt = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
+    $pr = fn($v) => is_numeric($v) && (float)$v > 0 && (float)$v < 100000 ? round((float)$v, 2) : null;
+    $days = [];
+    foreach ((array)($d['days'] ?? []) as $k => $v) if ($dt($k) && ($p = $pr($v)) !== null && count($days) < 1500) $days[$k] = $p;
+    ksort($days);
+    $ss = [];
+    foreach ((array)($d['seasons'] ?? []) as $s) {
+        if (!is_array($s) || !$dt($s['a'] ?? null) || !$dt($s['b'] ?? null) || ($p = $pr($s['p'] ?? null)) === null || count($ss) >= 60) continue;
+        if (empty($s['yr']) && $s['b'] < $s['a']) continue;
+        $ss[] = ['id' => preg_replace('/[^a-z0-9]/i', '', (string)($s['id'] ?? '')) ?: dechex(random_int(1, 0xffffff)), 'n' => mb_substr(trim((string)($s['n'] ?? '')), 0, 40), 'a' => $s['a'], 'b' => $s['b'], 'p' => $p, 'yr' => !empty($s['yr'])];
+    }
+    $h = [];
+    foreach (array_slice((array)($d['hist'] ?? []), 0, 80) as $e) {
+        if (!is_array($e)) continue;
+        $h[] = ['at' => mb_substr((string)($e['at'] ?? ''), 0, 20), 'by' => mb_substr((string)($e['by'] ?? ''), 0, 40), 't' => mb_substr((string)($e['t'] ?? ''), 0, 160), 'a' => $dt($e['a'] ?? null) ? $e['a'] : '', 'b' => $dt($e['b'] ?? null) ? $e['b'] : '',
+                'from' => is_numeric($e['from'] ?? null) ? round((float)$e['from'], 2) : null, 'to' => is_numeric($e['to'] ?? null) ? round((float)$e['to'], 2) : null];
+    }
+    return ['days' => (object)$days, 'seasons' => $ss, 'hist' => $h];
+}
+
+/** Limpia un documento de avis recibido del navegador (tipos, largos, enlace solo de booking.com). */
+function rev_clean(array $d): array {
+    $t = function ($v, int $n): string { return mb_substr(trim(strip_tags((string)$v)), 0, $n); };
+    $num = function ($v, float $lo, float $hi): ?float { if (is_string($v)) $v = str_replace(',', '.', trim($v)); if ($v === '' || $v === null || !is_numeric($v)) return null; return round(max($lo, min($hi, (float)$v)), 1); };
+    $url = trim((string)($d['url'] ?? ''));
+    $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+    if (!preg_match('#^https://#i', $url) || !preg_match('/(^|\.)booking\.com$/', $host)) $url = '';
+    $items = [];
+    foreach (array_slice((array)($d['items'] ?? []), 0, 200) as $x) {
+        if (!is_array($x)) continue;
+        $text = $t($x['text'] ?? '', 1500);
+        if ($text === '') continue;
+        $date = (string)($x['date'] ?? '');
+        $items[] = ['id' => preg_replace('/[^a-z0-9]/i', '', (string)($x['id'] ?? '')) ?: bin2hex(random_bytes(4)),
+            'name' => $t($x['name'] ?? '', 60), 'country' => $t($x['country'] ?? '', 60),
+            'date' => preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $date) ? $date : '',
+            'score' => $num($x['score'] ?? null, 1, 10), 'title' => $t($x['title'] ?? '', 120), 'text' => $text, 'show' => !empty($x['show'])];
+    }
+    $cnt = $num($d['count'] ?? null, 0, 100000);
+    return ['url' => $url, 'score' => $num($d['score'] ?? null, 1, 10), 'count' => $cnt === null ? null : (int)$cnt, 'items' => $items];
 }
 
 function json_out($v, int $code = 200): never {
