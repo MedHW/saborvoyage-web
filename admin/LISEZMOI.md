@@ -8,7 +8,7 @@
 
 ## Réservations et paiement en ligne
 
-Flux : le visiteur confirme sur saborvoyage.com → `POST /api/booking` (le serveur **recalcule le prix**, enregistre la réservation `pending`, ouvre le paiement) → page de paiement Payzone → retour sur `#paiement/<réf>/<clé>` (la page demande l'état au serveur). L'état ne change **que** quand le serveur a vérifié le paiement auprès de la passerelle (notification `POST /pay/notify/payzone` ou retour du navigateur, dans les deux cas suivis d'une requête d'état serveur-à-serveur, avec contrôle du montant et de la devise). Une notification répétée ne fait rien de plus (un seul e-mail, un seul blocage de dates).
+Flux : le visiteur confirme sur saborvoyage.com → `POST /api/booking` (le serveur **recalcule le prix**, enregistre la réservation `pending`, ouvre le paiement) → page de paiement Payzone → retour sur `/paiement/<réf>/<clé>` (la page demande l'état au serveur). L'état ne change **que** quand le serveur a vérifié le paiement auprès de la passerelle (notification `POST /pay/notify/payzone` ou retour du navigateur, dans les deux cas suivis d'une requête d'état serveur-à-serveur, avec contrôle du montant et de la devise). Une notification répétée ne fait rien de plus (un seul e-mail, un seul blocage de dates).
 
 États : `pending` (en attente, devient « expirée » après 2 h) → `paid` (acompte ou total payé ; le solde se marque « encaissé sur place » dans l'admin) · `failed` · `cancelled` · `refunded`. Admin : **Réservations** (liste, filtres, export CSV, détail, historique, note). Propriétaire et gestionnaire modifient ; « Lecture seule » consulte.
 

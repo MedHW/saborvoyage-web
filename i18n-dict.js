@@ -8,6 +8,7 @@ add({
 "Logements":["Stays","Alojamientos"],
 "Excursions":["Excursions","Excursiones"],
 "Contact":["Contact","Contacto"],
+"Écrire sur WhatsApp":["Message us on WhatsApp","Escríbenos por WhatsApp"],
 "Transfert":["Transfer","Traslado"],
 "Logement":["Stay","Alojamiento"],
 "Excursion":["Excursion","Excursión"],
