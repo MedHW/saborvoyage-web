@@ -57,7 +57,7 @@ function inv_description(array $b, string $lang, string $stage, int $pct): strin
 /** Construye el snapshot de una factura de pago ('pay') o de saldo ('balance'). */
 function inv_build(array $b, string $stage): array {
     $f = bureau_get('fiscal'); $lang = in_array($b['lang'], ['fr', 'en', 'es'], true) ? $b['lang'] : 'fr';
-    $cur = strtoupper($b['charge_currency'] ?: 'EUR'); $fac = inv_factor($b);
+    $cur = strtoupper($b['charge_currency'] ?: 'MAD'); $fac = inv_factor($b);
     $totalInv = (int)round((int)$b['total_c'] * $fac);
     if ($stage === 'balance') { $gross = (int)round(((int)$b['total_c'] - (int)$b['paid_c']) * $fac); $method = 'onsite'; }
     else { $gross = (int)$b['charge_c']; $method = $b['gateway'] === 'sandbox' ? 'test' : 'card'; }

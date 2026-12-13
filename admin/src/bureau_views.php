@@ -171,8 +171,8 @@ function bu_fiscal(array $u): never {
       . $tx('Téléphone', 'tel') . $tx('E-mail de contact', 'email') . $tx('Site', 'site')
       . '<h2>Identifiants légaux</h2><p class="hint">Mentions obligatoires sur une facture au Maroc.</p>'
       . $tx('ICE (15 chiffres)', 'ice', '', 'inputmode="numeric" maxlength="15"') . $tx('Identifiant fiscal (IF)', 'if') . $tx('Registre du commerce (RC)', 'rc') . $tx('Tribunal / ville du RC', 'rc_ville')
-      . $tx('Taxe professionnelle (patente)', 'patente') . $tx('CNSS', 'cnss') . $tx('Licence d\'agence de voyages', 'licence')
-      . '<h2>TVA et taxe de séjour</h2><p class="hint">Les prix du site sont des prix <b>toutes taxes comprises</b> : la facture en déduit le hors taxe. Demandez à votre comptable le bon taux pour chaque activité (les agences de voyages ont souvent un régime particulier). Tant que la case de validation n\'est pas cochée, l\'administration vous le rappelle.</p>'
+      . $tx('Taxe professionnelle (patente)', 'patente') . $tx('CNSS', 'cnss') . $tx('Licence d\'agence de tourisme et de transport', 'licence')
+      . '<h2>TVA et taxe de séjour</h2><p class="hint">Les prix du site sont des prix <b>toutes taxes comprises</b> : la facture en déduit le hors taxe. Demandez à votre comptable le bon taux pour chaque activité (les agences de tourisme et de transport ont souvent un régime particulier). Tant que la case de validation n\'est pas cochée, l\'administration vous le rappelle.</p>'
       . bu_in('TVA hébergement (%)', 'vat_acc', rtrim(rtrim(number_format((float)$F['vat_acc'], 2, '.', ''), '0'), '.'), 'inputmode="decimal"' . $ro) . bu_in('TVA excursions (%)', 'vat_exc', rtrim(rtrim(number_format((float)$F['vat_exc'], 2, '.', ''), '0'), '.'), 'inputmode="decimal"' . $ro)
       . bu_in('TVA transferts (%)', 'vat_transfer', rtrim(rtrim(number_format((float)$F['vat_transfer'], 2, '.', ''), '0'), '.'), 'inputmode="decimal"' . $ro)
       . bu_in('Taxe de séjour (MAD par personne et par nuit, 0 = aucune)', 'tourist_tax', rtrim(rtrim(number_format((float)$F['tourist_tax'], 2, '.', ''), '0'), '.'), 'inputmode="decimal"' . $ro, 'text', 'Incluse dans le prix payé : la facture la montre à part et ne la soumet pas à la TVA.')
@@ -239,7 +239,7 @@ function bu_codes(array $u): never {
 /* ---------- Plantillas de correo ---------- */
 function bu_sample(string $lang): array {
     $f = bureau_get('fiscal');
-    return ['v' => 1, 'type' => 'FA', 'stage' => 'pay', 'lang' => $lang, 'currency' => 'EUR', 'number' => 'FA-' . date('Y') . '-000000', 'issued_date' => today_ma(), 'issued_at' => now_utc(), 'test' => true,
+    return ['v' => 1, 'type' => 'FA', 'stage' => 'pay', 'lang' => $lang, 'currency' => 'MAD', 'number' => 'FA-' . date('Y') . '-000000', 'issued_date' => today_ma(), 'issued_at' => now_utc(), 'test' => true,
         'seller' => ['raison' => $f['raison'], 'forme' => $f['forme'], 'capital' => $f['capital'], 'adresse' => $f['adresse'], 'ville' => $f['ville'], 'pays' => $f['pays'], 'tel' => $f['tel'], 'email' => $f['email'], 'site' => $f['site'], 'ice' => $f['ice'], 'if' => $f['if'], 'rc' => $f['rc'], 'rc_ville' => $f['rc_ville'], 'patente' => $f['patente'], 'cnss' => $f['cnss'], 'licence' => $f['licence'], 'footer_extra' => $f['footer_extra']],
         'client' => ['name' => 'Camille Exemple', 'email' => 'client@example.com', 'phone' => '+33 6 12 34 56 78'],
         'booking' => ['ref' => 'SV-LEXEMPLE', 'code' => 'SV-LMR-MAJ1-' . code_date_part(today_ma(), bureau_get('codes')) . '-001', 'kind' => 'acc', 'label' => 'Anas Majorelle · Appartement 1 Chambre', 'starts' => today_ma(), 'ends' => date('Y-m-d', strtotime(today_ma() . ' +3 days')), 'city' => 'Marrakech', 'item' => 'acc:majorelle--u1', 'total_c' => 15000, 'paid_before_c' => 0],

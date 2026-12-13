@@ -13,6 +13,7 @@ The client is responsible for the accuracy of the information given (dates, time
 
 ## 3. Prices
 Displayed prices are final and include all taxes. For transfers, the price includes the vehicle, the driver, fuel, tolls and parking. For excursions, what is included is listed on the excursion page. The tourist tax for accommodation, where due, is paid on site.
+All prices are expressed and collected in Moroccan dirhams (MAD). Card payments are debited in MAD and invoices are issued in MAD. Amounts shown in another currency are an indicative conversion at the day's rate: only the amount in MAD is binding, and your bank may apply its own rate and foreign-exchange fees.
 No extra charge is requested on site, except for a new request from the client (extra stop, change of route, waiting time exceeded).
 
 ## 4. Payment
@@ -77,6 +78,7 @@ El cliente es responsable de la exactitud de los datos facilitados (fechas, hora
 
 ## 3. Precios
 Los precios mostrados son firmes, con todos los impuestos incluidos. En los traslados, el precio incluye el vehículo, el conductor, el combustible, los peajes y el aparcamiento. En las excursiones, lo que está incluido figura en la página de la excursión. La tasa turística de los alojamientos, si corresponde, se paga en destino.
+Todos los precios se expresan y se cobran en dírhams marroquíes (MAD). El pago con tarjeta se carga en MAD y las facturas se emiten en MAD. Los importes mostrados en otra moneda son una conversión orientativa al cambio del día: solo vale el importe en MAD, y su banco puede aplicar su propio cambio y comisiones.
 No se cobra ningún suplemento en destino, salvo nueva petición del cliente (parada adicional, cambio de trayecto, tiempo de espera superado).
 
 ## 4. Pago
@@ -141,6 +143,7 @@ def:`## 1. من نحن
 
 ## 3. الأسعار
 الأسعار المعروضة نهائية وتشمل جميع الضرائب. في الترانسفير يشمل السعر السيارة والسائق والوقود ورسوم الطريق والمواقف. في الرحلات، ما هو مشمول مذكور في صفحة الرحلة. الرسم السياحي للإقامة، إن وُجد، يُدفع في عين المكان.
+جميع الأسعار معبَّر عنها ومحصَّلة بالدرهم المغربي (MAD). يُخصم الدفع بالبطاقة بالدرهم وتصدر الفواتير بالدرهم. المبالغ المعروضة بعملة أخرى هي تحويل تقريبي بسعر اليوم: المبلغ بالدرهم وحده هو المعتمد، وقد يطبق مصرفك سعره ورسومه الخاصة.
 لا يُطلب أي مبلغ إضافي في الموقع، إلا في حال طلب جديد من العميل (توقف إضافي، تغيير المسار، تجاوز مدة الانتظار).
 
 ## 4. الدفع
