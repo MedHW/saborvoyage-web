@@ -181,3 +181,6 @@
 .tsteps.c li::after{display:none}
 .tsteps.c .ti{width:40px;height:40px;border-radius:12px}
 .tsteps.c b{font-size:15px}.tsteps.c small{font-size:14px}
+
+/* pendant la saisie d'une adresse sur mobile : rien ne recouvre les suggestions */
+@media(max-width:899px){body.ac-on .tabs,body.ac-on .bar{display:none}}
