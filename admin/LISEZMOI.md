@@ -32,7 +32,7 @@ Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail
     'amount_unit'  => 'minor',           // 'minor' (centimes) ou 'major' (unités) selon Payzone
   ],
 ],
-'notify_email' => 'contact@…', 'mail_from' => 'noreply@saborvoyage.com',
+'notify_email' => 'saborvoyage@gmail.com', 'mail_from' => 'noreply@saborvoyage.com',
 ```
 
 Pour tester sans Payzone : `'gateway' => 'sandbox'`. Une fausse page de paiement « TEST » s'ouvre, les e-mails sont marqués [TEST], et ces réservations sont cachées des totaux. **Ne jamais laisser `sandbox` en production publique.**
@@ -48,3 +48,10 @@ La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas 
 - **Retenciones**: una reserva de alojamiento sin pagar retiene las fechas `hold_minutes` (15); un nuevo intento de la misma persona sustituye al anterior; máximo `ip_pending_acc` (2) pendientes y `ip_hourly` (10) reservas por hora y por IP; el formulario exige un tiempo mínimo (`min_form_ms`).
 - **Antelación mínima del transfer**: en Admin > Transferts > Distance et longs trajets (6 h por defecto, 0 = ninguna).
 - **CSV** solo para propietario y gestor. **iCal** de salida con clave secreta (`?t=`) y un enlace por plataforma (`&for=airbnb|booking|autre`) que excluye lo que esa plataforma ya conoce.
+
+### Synchronisation iCal (Airbnb, Booking, autres)
+
+- Import : par appartement, liens dans Admin > Calendriers. Lecture toutes les 15 min par le **cron** (commande affichée en bas de la page Calendriers : `wget -q -O /dev/null "https://admin.saborvoyage.com/ical/sync?t=…"`, à créer dans Hostinger > Avancé > Tâches Cron) et, en secours, à chaque visite du panneau/catalogue (max. toutes les 5 min). Avant d'accepter une réservation web, le serveur relit les liens de l'appartement s'ils datent de plus de 3 min.
+- Une lecture réussie remplace uniquement les dates de CETTE plateforme ; une lecture en échec garde les anciennes dates et affiche l'erreur (e-mail au gestionnaire après 6 h d'échec, et en cas de dates occupées par deux origines).
+- Export : `/ical/<résidence>-<appart>.ics?t=<clé>&for=airbnb|booking|autre` (dates entières, UID stable, sans les dates de la plateforme destinataire).
+- Calendrier public (`/api/catalogue`) : uniquement les dates, jamais l'origine ni les notes.

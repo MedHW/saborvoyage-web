@@ -37,7 +37,7 @@ function totp_page(array $u, string $err = ''): never {
 function topbar(array $u, string $cur = ''): string {
     $l = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $t . '</a>';
     return '<header class="sv-top"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b>'
-      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
+      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . $l('/trash', 'Corbeille', 'trash') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
       . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Sortir</a></header>';
 }
 function shell(array $u, string $cur, string $title, string $inner): never {
@@ -47,7 +47,7 @@ function panel_page(array $u): never {
     $data = doc_all();
     $tk = [];
     foreach ($data['acc'] as $r) foreach ($r['units'] ?? [] as $un) { $k = $r['id'] . '--' . ($un['id'] ?? ''); $tk[$k] = ical_token($k); }
-    $boot = json_encode(['ical' => $tk, 'SV' => $data, 'role' => $u['role'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
+    $boot = json_encode(['ical' => $tk, 'cron' => admin_base() . '/ical/sync?t=' . ical_token('cron'), 'SV' => $data, 'role' => $u['role'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');

@@ -197,7 +197,7 @@ function doc_del(string $k, string $id): void { q('DELETE FROM docs WHERE kind=?
 function catalogue(): array {
     $d = doc_all();
     $cal = [];
-    foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => $c['blocks'] ?? []];
+    foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => array_map(fn($b) => ['a' => $b['a'], 'b' => $b['b']], $c['blocks'] ?? [])]; // sin notas ni origen: solo fechas
     $d['cal'] = $cal ?: new stdClass();
     return $d;
 }
