@@ -83,6 +83,7 @@ function tarifEd(d){
     return '<section class="ad-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
      '<label class="ad-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
      '<p class="ad-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
+     '<section class="ad-sec"><h3>Recherche d\'adresses</h3><label class="ad-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label></section>'+
      '<section class="ad-sec"><h3>Longs trajets et groupes</h3>'+fld('WhatsApp de Sabor Voyages pour ces demandes (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</section>';
   }
   const F=SV().fleet;let h='<p class="ad-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
@@ -229,7 +230,7 @@ async function save(){
     id=id||freeId('exc',d.n);
   }else if(e.kind==='tarif'){
     if(e.id==='conf'){
-      data={road:!!d.road,contact:{tel:String(d.contact.tel||'').trim()}};
+      data={road:!!d.road,places:d.places==='google'?'google':'',contact:{tel:String(d.contact.tel||'').trim()}};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
