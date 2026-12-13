@@ -17,6 +17,7 @@ S.emit=emit;
 const byO=(a,b)=>(a.o??0)-(b.o??0)||String(a.id).localeCompare(String(b.id));
 function local(kind,id,data){
   if(kind==='site'){SV.site={...SV.site,...data};return}
+  if(kind==='txt'){SV.txt=clone(data);return}
   if(kind==='cal'){if(data===null)delete SV.cal[id];else SV.cal[id]=clone(data);return}
   const L=SV[kind],i=L.findIndex(x=>x.id===id);
   if(data===null){if(i>=0)L.splice(i,1);return}
@@ -30,7 +31,7 @@ async function api(method,url,body,raw){
   return r.json();
 }
 S.save=async function(kind,id,data){
-  const before=kind==='cal'?SV.cal[id]:kind==='site'?SV.site:SV[kind].find(x=>x.id===id);
+  
   local(kind,id,data);emit();
   try{const d=clone(data);delete d.id;delete d.from;await api('PUT','/api/doc/'+kind+'/'+encodeURIComponent(id),d);return true}
   catch(e){return false}

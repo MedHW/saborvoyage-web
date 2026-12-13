@@ -216,6 +216,13 @@ if (!$u) {
 
 if ($path === '/') panel_page($u);
 
+/* Diccionario de textos de la web publica (para la pestana «Textes»): se lee del sitio, no se duplica */
+if ($path === '/api/i18n-dict.js') {
+    $f = dirname(__DIR__) . '/i18n-dict.js';
+    header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-store');
+    echo is_file($f) ? file_get_contents($f) : '/* sin diccionario */'; exit;
+}
+
 /* ---------- API privada ---------- */
 if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);

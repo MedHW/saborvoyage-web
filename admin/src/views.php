@@ -55,6 +55,6 @@ function panel_page(array $u): never {
        . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/admin.css"><link rel="stylesheet" href="/assets/panel.css"></head><body class="adm-on">'
        . topbar($u, 'panel') . '<div id="adm"></div>'
        . '<script>window.SVBOOT=' . $boot . ';</script>'
-       . '<script src="/assets/kit.js"></script><script src="/assets/store-api.js"></script><script src="/assets/loc.js"></script><script src="/assets/legal.js"></script><script src="/assets/admin.js"></script></body></html>';
+       . '<script src="/assets/kit.js"></script><script src="/assets/store-api.js"></script><script src="/assets/loc.js"></script><script src="/assets/legal.js"></script><script src="/assets/texts.js"></script><script src="/assets/admin.js"></script></body></html>';
     exit;
 }

@@ -21,6 +21,7 @@ fetch(API+'/api/catalogue',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.r
   /* solo se acepta si trae contenido: una base vacia no debe borrar la web */
   if(!d||!Array.isArray(d.acc)||!d.acc.length)throw 0;
   ['acc','exc','fleet','loc','tarif'].forEach(k=>{if(Array.isArray(d[k])&&(d[k].length||k==='loc'))SV[k]=d[k]});
+  if(d.txt&&typeof d.txt==='object')SV.txt=d.txt;
   if(d.site&&typeof d.site==='object')SV.site={...SV.site,...d.site};
   SV.cal=d.cal&&!Array.isArray(d.cal)?d.cal:{};
   S.live=true;S.state='ok';emit();
