@@ -23,7 +23,7 @@ const sub=l=>l.ext?(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[
    on "distance réelle par la route", asked once to the server (openrouteservice or Google, see
    admin /api/distance). one() returns the price, 0 when this vehicle is not offered, -1 when the
    trip is longer than the last band. */
-const DEF={road:false,contact:{tel:''}};
+const DEF={road:false,lead:6,contact:{tel:''}};
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{};return {...DEF,...c,contact:{...DEF.contact,...(c.contact||{})}}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 function one(v,k){
@@ -132,6 +132,8 @@ function mount(el){
     if(T.kind==='air'&&!isAir(T.from)&&!isAir(T.to)){err('Pour un transfert aéroport, le départ ou la destination doit être un aéroport.');return}
     if(!T.from.free&&T.from.id===T.to.id){err('Le départ et la destination sont identiques.');return}
     if(!T.date||T.date<today()){err('Choisissez une date à venir.');return}
+    {const lead=+(conf().lead??6),f=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Africa/Casablanca'}).slice(0,16).replace('T',' ');
+     if(lead>0&&T.date+' '+T.time<f(Date.now()+lead*36e5)){err('Réservation en ligne possible '+lead+' h avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.');return}}
     if(T.trip==='ret'&&(T.rdate+T.rtime)<=(T.date+T.time)){err('Le retour doit être après l\'aller.');return}
     err('');T.step='opt';T.veh=null;
     if(location.hash==='#transfert'){page();scrollTo(0,0)}else location.hash='transfert';
@@ -208,10 +210,6 @@ function pay(){
    '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+eur(amt)+'</button></div></section>';
 }
-function done(){
-  const t=total(T.veh),amt=T.pay==='dep'?Math.round(t*30)/100:t;
-  return '<section class="tcard tdone"><div class="k-tick" aria-hidden="true">✓</div><h2>Transfert réservé</h2><div class="troute" data-route></div><p>Référence <b>'+T.ref+'</b>. Payé en ligne : '+eur(amt)+(T.pay==='dep'?', reste '+eur(t-amt)+' à régler au chauffeur':'')+'.</p><p>Le bon de réservation part à '+esc(T.c.mail)+' et sur WhatsApp, avec le nom et le numéro du chauffeur la veille du trajet.</p><p class="note">Maquette : à cette étape, le vrai site ouvre la page de paiement sécurisée Payzone, puis revient ici.</p><a class="btn" href="#">Retour à l\'accueil</a></section>'+greet(true);
-}
 /* Les 4 garanties du transfert (accueil + page de réservation) */
 const SI=d=>'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
 const STEPS=[
@@ -228,7 +226,7 @@ function page(){
   const wait=ready&&road()||(ready&&T.pend===tripKey());
   V.innerHTML='<div class="wrap tp"><div class="crumb"><a href="#">Accueil</a> / '+(T.kind==='air'?'Transfert aéroport':'Transfert ville')+'</div>'+
    (T.step==='opt'?'<div class="tp-bar" id="tp-bar"></div>':'')+
-   (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():done())+'</div><aside class="tside">'+journey()+'</aside></div>'
+   (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():'')+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';
   const b=document.getElementById('tp-bar');if(b)mount(b);
   fitSigns(V);
@@ -260,10 +258,17 @@ V.addEventListener('click',e=>{
     if(!c.fn.trim()||!c.ln.trim()){err('Indiquez votre prénom et votre nom.');return}
     if(!/^\S+@\S+\.\S+$/.test(c.mail.trim())){err('Vérifiez l\'adresse e-mail.');return}
     if(c.tel.replace(/\D/g,'').length<6){err('Indiquez un numéro de téléphone.');return}}
-  if(T.step==='pay'&&to==='done'){if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}T.ref='SV-T'+Math.floor(1000+Math.random()*9000)}
+  if(T.step==='pay'&&to==='done'){
+    if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
+    const lab=st.textContent,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
+    btn.disabled=true;btn.textContent='Redirection vers le paiement sécurisé…';
+    Pay.start({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:total(T.veh),
+      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:'fr',el:Date.now()-(T.t0||Date.now()),website:''})
+     .then(r=>{if(!r.ok){btn.disabled=false;btn.textContent=lab;err(Pay.errText(r))}});
+    return}
+  if(to==='pay')T.t0=Date.now();
   T.step=to;page();scrollTo(0,0);
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
-addEventListener('hashchange',()=>{if(location.hash!=='#transfert'&&T.step==='done'){T.step='opt';T.veh=null;T.ok=false;T.from=T.to=null;T.flight='';T.seat=0}});
 window.Transfer={mount,page,steps,state:T,conf,one,manager,bands};
 })();

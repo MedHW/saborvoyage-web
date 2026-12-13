@@ -1,8 +1,8 @@
 <?php
-function page(string $title, string $body, string $class = ''): never {
+function page(string $title, string $body, string $class = '', string $formAction = ''): never {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self' " . $formAction . "; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyages</title>'
        . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/admin.css"><link rel="stylesheet" href="/assets/panel.css"></head>'
@@ -35,7 +35,7 @@ function totp_page(array $u, string $err = ''): never {
 function topbar(array $u, string $cur = ''): string {
     $l = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $t . '</a>';
     return '<header class="ad-top"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b>'
-      . $l('/', 'Contenu', 'panel') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
+      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
       . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Sortir</a></header>';
 }
 function shell(array $u, string $cur, string $title, string $inner): never {
@@ -43,7 +43,9 @@ function shell(array $u, string $cur, string $title, string $inner): never {
 }
 function panel_page(array $u): never {
     $data = doc_all();
-    $boot = json_encode(['SV' => $data, 'role' => $u['role'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
+    $tk = [];
+    foreach ($data['acc'] as $r) foreach ($r['units'] ?? [] as $un) { $k = $r['id'] . '--' . ($un['id'] ?? ''); $tk[$k] = ical_token($k); }
+    $boot = json_encode(['ical' => $tk, 'SV' => $data, 'role' => $u['role'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');

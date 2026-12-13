@@ -3,6 +3,7 @@ declare(strict_types=1);
 /* Instalador de una sola vez. Se bloquea solo en cuanto existe config.local.php. */
 require __DIR__ . '/src/lib.php';
 require __DIR__ . '/src/views.php';
+require __DIR__ . '/src/booking.php';
 if (is_file(__DIR__ . '/config.local.php')) { http_response_code(403); page('Installation', '<div class="ad-login"><div class="ad-card"><h1>Déjà installé</h1><p>Pour réinstaller, supprimez config.local.php dans le Gestionnaire de fichiers.</p><a class="ad-back" href="/">Aller à la connexion</a></div></div>'); }
 if (!extension_loaded('pdo_mysql') && !extension_loaded('pdo_sqlite')) page('Installation', '<p>PHP sans PDO.</p>');
 
@@ -15,7 +16,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dsn = ($v['host'] === 'sqlite') ? 'sqlite:' . __DIR__ . '/storage/test.sqlite' : 'mysql:host=' . $v['host'] . ';dbname=' . $v['name'] . ';charset=utf8mb4';
         $c = ['dsn' => $dsn, 'user' => $v['dbuser'], 'pass' => $v['dbpass'] ?? '',
               'public_url' => 'https://saborvoyage.com/', 'media_url' => (is_https() ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . '/uploads/',
-              'cors' => 'https://saborvoyage.com,https://www.saborvoyage.com'];
+              'cors' => 'https://saborvoyage.com,https://www.saborvoyage.com',
+              'secret' => bin2hex(random_bytes(32)),
+              // Paiements : 'none' (fermé) | 'sandbox' (simulé, pour tester) | 'payzone'. Voir LISEZMOI.md
+              'payments' => ['gateway' => 'none', 'currency' => 'EUR']];
         if (!empty($v['public_url'])) $c['public_url'] = rtrim($v['public_url'], '/') . '/';
         // prueba de conexion antes de escribir nada
         $pdo = new PDO($dsn, $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
