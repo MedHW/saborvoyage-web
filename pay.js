@@ -4,7 +4,7 @@
 (function(){
 const {esc,eur}=K;
 const API=()=>window.SV_API||'https://admin.saborvoyage.com';
-const wa=()=>{const t=String((SV.site||{}).tel1||'').replace(/\D/g,'');return t?'https://wa.me/'+t:'#contact'};
+const wa=()=>{const t=String((SV.site||{}).tel1||'').replace(/\D/g,'');return t?'https://wa.me/'+t:'/contact'};
 const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:r.status,j:{}}));
 function start(payload){
   return fetch(API()+'/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit'}).then(J)
@@ -23,7 +23,7 @@ function page(ref,k){
   const V=document.getElementById('view');let n=0;clearTimeout(timer);
   const shell=(ic,h,body,cls)=>{V.innerHTML='<div class="wrap tp"><section class="tcard tdone '+(cls||'')+'"><div class="k-tick" aria-hidden="true">'+ic+'</div><h2>'+h+'</h2>'+body+'</section></div>'};
   const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b><br>'+esc(d.label)+'</p>';
-  const back='<a class="btn" href="#">Retour à l\'accueil</a>';
+  const back='<a class="btn" href="/">Retour à l\'accueil</a>';
   const msg=d=>d.test?'<p class="note"><b>Mode test.</b> Aucun paiement réel n\'a eu lieu.</p>':'';
   const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';
   function draw(d){

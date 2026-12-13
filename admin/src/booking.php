@@ -466,11 +466,11 @@ function send_voucher(array $b): void {
     $L = voucher_lines($b);
     $text = ($test ? "[TEST - aucun paiement réel]\n\n" : '') . "Bonjour {$b['customer_name']},\n\nVotre réservation est confirmée. Voici votre bon.\n\n";
     foreach ($L as $l) $text .= $l[0] . ' : ' . $l[1] . "\n";
-    $text .= "\nUne question ? WhatsApp " . ($site['tel1'] ?? '') . "\nAnnulation et remboursement : " . public_base() . "/#annulation\n\nSabor Voyages · Keep travel simple\n";
+    $text .= "\nUne question ? WhatsApp " . ($site['tel1'] ?? '') . "\nAnnulation et remboursement : " . public_base() . "/annulation\n\nSabor Voyages · Keep travel simple\n";
     $rows = ''; foreach ($L as $l) $rows .= '<tr><td style="padding:6px 12px 6px 0;color:#666">' . h($l[0]) . '</td><td style="padding:6px 0"><b>' . h($l[1]) . '</b></td></tr>';
     $html = '<div style="font:15px/1.5 Arial,sans-serif;max-width:560px;margin:auto;color:#222">' . ($test ? '<p style="background:#fff3cd;padding:10px;border-radius:8px">MODE TEST : aucun paiement réel.</p>' : '')
       . '<h2 style="color:#10201A">Réservation confirmée</h2><p>Bonjour ' . h($b['customer_name']) . ', voici votre bon de réservation.</p><table>' . $rows . '</table>'
-      . '<p>Une question ? WhatsApp ' . h($site['tel1'] ?? '') . '<br><a href="' . h(public_base()) . '/#annulation">Annulation et remboursement</a></p><p style="color:#888">Sabor Voyages · Keep travel simple</p></div>';
+      . '<p>Une question ? WhatsApp ' . h($site['tel1'] ?? '') . '<br><a href="' . h(public_base()) . '/annulation">Annulation et remboursement</a></p><p style="color:#888">Sabor Voyages · Keep travel simple</p></div>';
     mail_send($b['email'], ($test ? '[TEST] ' : '') . 'Votre réservation ' . $b['ref'] . ' est confirmée', $text, $html, manager_mail());
 }
 function voucher_text(array $b): string {

@@ -95,7 +95,7 @@ function render(){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
     const amt=t==null?null:(B.pay==='dep'?Math.round(t*0.3*100)/100:t);
-    h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="#conditions" data-cgv>conditions générales de vente</a>.</span></label>';
+    h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+eur(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
   }else{

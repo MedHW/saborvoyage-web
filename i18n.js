@@ -50,13 +50,13 @@ function start(){
    .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
   const ti=document.querySelector('title');if(ti)ti.textContent=t(ti.textContent)}
 /* sélecteur de langue : même page, même ancre */
-function url(l){return (l==='fr'?'/':'/'+l+'/')+location.search+location.hash}
+function url(l){const p=location.pathname.replace(/^\/(en|es|ar)(?=\/|$)/,'')||'/';return (l==='fr'?'':'/'+l)+p+location.search}
 function switcher(){
   const names={fr:'Français',en:'English',es:'Español',ar:'العربية'};
   const h='<div class="lang notranslate" role="group" aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>'+['fr','en','es','ar'].map(l=>'<a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'" title="'+names[l]+'"'+(l===L?' aria-current="true"':'')+'>'+(l==='ar'?'عربية':l.toUpperCase())+'</a>').join('')+'</div>';
   const call=document.getElementById('call');if(call)call.insertAdjacentHTML('beforebegin',h);
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
-  addEventListener('hashchange',upd);
+  addEventListener('sv:nav',upd);addEventListener('popstate',upd);
   document.addEventListener('click',e=>{const a=e.target.closest('.lang a');if(a){try{localStorage.setItem('sv-lang',a.getAttribute('hreflang'))}catch(_){}}})}
 function setOverrides(o){OV.clear();for(const k in(o||{}))OV.set(norm(k),o[k]);if(document.body){if(on)walk(document.body);else start()}}
 addEventListener('sv:data',()=>{if(window.SV&&SV.txt&&SV.txt.o)setOverrides(SV.txt.o)});
