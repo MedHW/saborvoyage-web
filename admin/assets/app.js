@@ -233,9 +233,10 @@ function draw(){
   if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
   const y=scrollY;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['txt','Textes'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
-   '<div class="sv-body">'+banner()+(A.ed?editor():A.tab==='cal'?calView():A.tab==='txt'?TX.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['txt','Textes'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+'">'+banner()+(A.ed?editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.tab==='txt'&&!A.ed)TX.paint(root);
+  if(A.tab==='px'&&!A.ed)PXV.after();
   scrollTo(0,y);
 }
 window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;root.hidden=true;root.innerHTML=''}};

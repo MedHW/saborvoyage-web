@@ -10,7 +10,7 @@ function norm(){
     const all=r.units.flatMap(u=>u.ph||[]);if(!r.cover||!all.includes(r.cover))r.cover=all[0]||'';
     r.units.forEach((u,i)=>{u.ph=u.ph||[];if(!u.id)u.id='u'+(i+1)})});
   SV.exc.forEach(x=>{x.ph=x.ph||[];x.prog=x.prog||[]});
-  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};
+  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};
 }
 ['acc','exc','fleet'].forEach(k=>SV[k].forEach((x,i)=>{if(x.o==null)x.o=i}));
 norm();
@@ -24,6 +24,7 @@ fetch(API+'/api/catalogue',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.r
   if(d.txt&&typeof d.txt==='object')SV.txt=d.txt;
   if(d.site&&typeof d.site==='object')SV.site={...SV.site,...d.site};
   SV.cal=d.cal&&!Array.isArray(d.cal)?d.cal:{};
+  SV.px=d.px&&!Array.isArray(d.px)?d.px:{};
   S.live=true;S.state='ok';emit();
 }).catch(()=>{S.state='off'});
 })();
