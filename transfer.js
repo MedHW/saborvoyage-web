@@ -202,8 +202,8 @@ function greet(done){
   const fn=(T.c.fn||'').trim().toUpperCase(),ln=(T.c.ln||'').trim().toUpperCase(),arr=isAir(T.from);
   const lines=fn||ln?[fn,ln].filter(Boolean):['VOTRE NOM'];
   const sign='<div class="tg-sign"'+(on?' style="left:'+(+p.x)+'%;top:'+(+p.y)+'%;width:'+(+p.w)+'%;height:'+(+p.h)+'%"':'')+' data-fit><span>Sabor Voyages</span><b>'+lines.map(esc).join('<br>')+'</b></div>';
-  return '<section class="tcard tgreet"><p class="tkick">'+(arr?'À votre arrivée':'Le jour du trajet')+'</p><h2>'+(done?'Votre chauffeur vous attendra ainsi':'Voici ce que vous verrez')+'</h2>'+
-   '<p>'+(arr?'À la sortie des arrivées, votre chauffeur vous attend avec un panneau à votre nom. Il suit votre vol : en cas de retard, il est là quand même.':'À l\'heure prévue, votre chauffeur vous attend à la réception avec un panneau à votre nom.')+'</p>'+
+  return '<section class="tcard tgreet"><p class="tkick">'+(arr?'À votre arrivée':'Le jour du trajet')+'</p><h2>'+(arr?(done?'On vous attendra à la sortie, avec ce panneau':'On vous attend à la sortie, avec un panneau'):(done?'On vous attendra à la réception, avec ce panneau':'On vous attend à la réception, avec un panneau'))+'</h2>'+
+   '<p>'+(arr?'Nous suivons votre vol. S\'il a du retard, le chauffeur vous attend jusqu\'à 1 h, sans frais en plus.':'Le chauffeur arrive à l\'heure prévue. Attente gratuite : 15 minutes.')+'</p>'+
    '<figure class="tg-ph'+(on?' ov':'')+'"'+(on?' style="--cx:'+(+p.x+p.w/2)+';--cy:'+(+p.y+p.h/2)+';--bx:'+(own?0:14)+'"':'')+'><div class="tg-in"><img src="'+ph+'" alt="Chauffeur Sabor Voyages avec un panneau au nom du client" loading="lazy" width="1400" height="1400">'+(on?sign:'')+'</div></figure>'+(on?'':sign)+'</section>';
 }
 function pay(){
