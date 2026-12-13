@@ -149,3 +149,20 @@
 .rt-b i{border-radius:7px}
 .rt-pin span{display:none}
 .troute .maplibregl-ctrl-attrib{font-size:10px}
+
+/* « Voici ce que vous verrez » */
+.tgreet figure{margin:14px 0 0}
+.tg-ph{position:relative;border-radius:16px;overflow:hidden;background:#EADCCB}
+.tg-in{position:relative}
+.tg-ph img{display:block;width:100%;height:auto}
+.tg-sign{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25em;text-align:center;color:#1B120D}
+.tg-ph.ov .tg-sign{position:absolute;box-sizing:border-box;transform:rotate(-.5deg)}
+.tg-sign span{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--acc,#B4532A)}
+.tg-sign b{font-size:22px;font-weight:800;line-height:1.08;letter-spacing:.01em;white-space:nowrap}
+.tg-ph.ov .tg-sign b{opacity:.93}
+.tgreet>.tg-sign{margin-top:12px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:14px}
+/* mobile : on zoome sur le panneau pour que le nom se lise */
+@media(max-width:600px){
+  .tg-ph.ov{aspect-ratio:4/5}
+  .tg-ph.ov .tg-in{width:135%;margin-left:calc(50% - 1.35% * (var(--cx,50) + var(--bx,0)));margin-top:calc(58% * 1.25 - 1.35% * var(--cy,60))}
+}
