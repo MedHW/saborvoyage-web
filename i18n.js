@@ -6,31 +6,37 @@
 const m=location.pathname.match(/^\/(en|es)(\/|$)/),L=m?m[1]:'fr';
 const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES'}[L],X=L==='en'?0:1;
 document.documentElement.lang=L;
-const D=new Map(),P=[];
+const D=new Map(),P=[],OV=new Map(),TN=new WeakMap();let on=false;
+/* texte français d'origine de chaque noeud déjà remplacé : permet de réappliquer quand les textes modifiés arrivent après la traduction */
+function setText(n){const m=TN.get(n),src=m&&n.data===m.out?m.src:n.data,o=tx(src);if(o!==n.data){n.data=o;TN.set(n,{src,out:o})}}
 const norm=s=>String(s).replace(/\s+/g,' ').trim();
 function add(o){for(const k in o)D.set(norm(k),o[k])}
 /* règle : expression régulière sur le texte français → fonction (m, t) qui renvoie [anglais, espagnol] */
 function rule(re,f){P.push([re,f])}
 function t(s){
-  if(L==='fr'||s==null)return s;
+  if(s==null)return s;
   const k=norm(s);if(!k)return s;
+  /* textes modifiés depuis l'administration : prioritaires, dans toutes les langues */
+  const ov=OV.get(k);if(ov&&ov[L])return ov[L];
+  if(L==='fr')return s;
   const v=D.get(k);if(v&&v[X]!=null)return v[X];
   for(const [re,f] of P){const r=re.exec(k);if(r){const o=f(r,t);if(o&&o[X]!=null)return o[X]}}
   if(k.includes(' · ')){const p=k.split(' · '),q=p.map(t);if(q.some((x,i)=>x!==p[i]))return q.join(' · ')}
   return s}
 /* textes de la page : on garde les espaces autour */
-function tx(s){if(L==='fr')return s;const k=norm(s);if(!k)return s;const o=t(k);if(o===k)return s;return s.match(/^\s*/)[0]+o+s.match(/\s*$/)[0]}
+function tx(s){if(L==='fr'&&!OV.size)return s;const k=norm(s);if(!k)return s;const o=t(k);if(o===k)return s;return s.match(/^\s*/)[0]+o+s.match(/\s*$/)[0]}
 const ATTR=['placeholder','aria-label','title','alt'];
 const SKIP='script,style,textarea,[translate=no],.notranslate';
-function el(e){for(const a of ATTR){const v=e.getAttribute(a);if(v){const o=tx(v);if(o!==v)e.setAttribute(a,o)}}}
+const AT=new WeakMap();
+function el(e){let m=AT.get(e);for(const a of ATTR){const v=e.getAttribute(a);if(!v)continue;const p=m&&m[a],src=p&&v===p.out?p.src:v,o=tx(src);if(o!==v){e.setAttribute(a,o);if(!m)AT.set(e,m={});m[a]={src,out:o}}}}
 function walk(root){
-  if(root.nodeType===3){const pe=root.parentElement;if(pe&&!pe.closest(SKIP)){const o=tx(root.data);if(o!==root.data)root.data=o}return}
+  if(root.nodeType===3){const pe=root.parentElement;if(pe&&!pe.closest(SKIP))setText(root);return}
   if(root.nodeType!==1||root.closest(SKIP))return;
   el(root);root.querySelectorAll('['+ATTR.join('],[')+']').forEach(e=>{if(!e.closest(SKIP))el(e)});
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
-  while(n=w.nextNode()){const pe=n.parentElement;if(pe&&pe.closest(SKIP))continue;const o=tx(n.data);if(o!==n.data)n.data=o}}
+  while(n=w.nextNode()){const pe=n.parentElement;if(pe&&pe.closest(SKIP))continue;setText(n)}}
 function start(){
-  if(L==='fr')return;
+  if(on||(L==='fr'&&!OV.size))return;on=true;
   walk(document.body);
   new MutationObserver(ms=>{for(const mu of ms){
     if(mu.type==='childList')mu.addedNodes.forEach(walk);
@@ -47,7 +53,9 @@ function switcher(){
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
   addEventListener('hashchange',upd);
   document.addEventListener('click',e=>{const a=e.target.closest('.lang a');if(a){try{localStorage.setItem('sv-lang',a.getAttribute('hreflang'))}catch(_){}}})}
-window.I18N={L,LOC,t,add,rule};
+function setOverrides(o){OV.clear();for(const k in(o||{}))OV.set(norm(k),o[k]);if(document.body){if(on)walk(document.body);else start()}}
+addEventListener('sv:data',()=>{if(window.SV&&SV.txt&&SV.txt.o)setOverrides(SV.txt.o)});
+window.I18N={L,LOC,t,add,rule,setOverrides};
 /* après le dictionnaire et le premier affichage (scripts en fin de page) */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{switcher();start()});else{switcher();start()}
 })();

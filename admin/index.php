@@ -216,6 +216,13 @@ if (!$u) {
 
 if ($path === '/') { ical_lazy(); panel_page($u); }
 
+/* Diccionario de textos de la web publica (para la pestana «Textes»): se lee del sitio, no se duplica */
+if ($path === '/api/i18n-dict.js') {
+    $f = dirname(__DIR__) . '/i18n-dict.js';
+    header('Content-Type: application/javascript; charset=utf-8'); header('Cache-Control: no-store');
+    echo is_file($f) ? file_get_contents($f) : '/* sin diccionario */'; exit;
+}
+
 /* ---------- API privada ---------- */
 if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
@@ -327,7 +334,16 @@ if (str_starts_with($path, '/api/')) {
 /* ---------- Mi cuenta ---------- */
 if ($path === '/account') {
     $msg = ''; $err = '';
-    if ($method === 'POST') {
+    if ($method === 'POST' && ($_POST['do'] ?? '') === 'newkey') {
+        /* regenerar la clave de la doble verificacion: pide la contrasena, invalida la clave anterior y cierra la sesion */
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
+        elseif (!password_verify((string)($_POST['pw'] ?? ''), $u['pass_hash'])) { $err = 'Mot de passe incorrect.'; audit('2fa_regen_echec', $u); }
+        else {
+            q('UPDATE users SET totp_secret=?, totp_ok=0, totp_last=0 WHERE id=?', [b32_enc(random_bytes(20)), $u['id']]);
+            audit('2fa_regen', $u);
+            $_SESSION = []; session_destroy(); header('Location: /login'); exit;
+        }
+    } elseif ($method === 'POST') {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
         elseif (!password_verify((string)$_POST['old'], $u['pass_hash'])) { $err = 'Mot de passe actuel incorrect.'; audit('mdp_echec', $u); }
         elseif ($_POST['new'] !== $_POST['new2']) $err = 'Les deux nouveaux mots de passe sont différents.';
@@ -338,7 +354,9 @@ if ($path === '/account') {
       . '<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
-      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<button class="sv-btn">Enregistrer</button></form>');
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<button class="sv-btn">Enregistrer</button></form>'
+      . '<form method="post" class="sv-card flat"><h2>Double vérification (2FA)</h2><p class="hint">Si vous avez changé de téléphone, ou si la clé a été vue par quelqu\'un d\'autre, générez une nouvelle clé. L\'ancienne cesse de fonctionner et vous serez déconnecté : à la prochaine connexion, le site affichera la nouvelle clé à ajouter dans Google Authenticator.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="newkey">'
+      . field('Votre mot de passe', 'pw', 'password', 'autocomplete="current-password" required') . '<button class="sv-btn ghost">Générer une nouvelle clé</button></form>');
 }
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
