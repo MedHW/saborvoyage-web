@@ -62,8 +62,10 @@ The Sabor Voyages team, the driver or guide in charge of your service, and our p
 Booking data are kept for the period required by law for accounting records, then deleted.
 ## Your rights
 In accordance with Law No. 09-08 on the protection of individuals with regard to the processing of personal data, you may access, correct or delete your data by writing to {mail}.
+## Audience measurement
+To improve the website, we anonymously count page views, time spent, booking steps reached and errors encountered. No name, email, phone number or typed address is recorded, your IP address is not kept and no cookie is set: the visit identifier is random and disappears when you close the tab. This data is kept for 13 months at most and is never shared. You can refuse with one click using the "Audience measurement" link at the bottom of the page; your browser's "Do Not Track" setting is respected.
 ## Cookies
-The website only uses the cookies needed for it to work and for bookings.`},
+The website uses no advertising or tracking cookies. Only what is needed for the site to work and for bookings is used.`},
 es:{note:'Esta traducción es informativa. En caso de diferencia, prevalece la versión francesa.',
 def:`## 1. Quiénes somos
 El sitio saborvoyage.com lo edita la agencia Sabor Voyages, {addr}. Teléfono: {tel1}. E-mail: {mail}.
@@ -124,7 +126,71 @@ El equipo de Sabor Voyages, el conductor o el guía encargado de tu servicio y n
 Los datos de reserva se guardan durante el plazo que exige la ley para los documentos contables y después se eliminan.
 ## Tus derechos
 Conforme a la ley n.º 09-08 relativa a la protección de las personas físicas respecto al tratamiento de datos personales, puedes consultar, corregir o eliminar tus datos escribiendo a {mail}.
+## Medición de audiencia
+Para mejorar el sitio contamos de forma anónima las páginas vistas, el tiempo de visita, los pasos de reserva alcanzados y los errores encontrados. No se registra ningún nombre, correo, teléfono ni dirección escrita, no se conserva la dirección IP y no se instala ninguna cookie: el identificador de visita es aleatorio y desaparece al cerrar la pestaña. Estos datos se guardan 13 meses como máximo y nunca se comparten. Puedes rechazarlo con un clic en el enlace «Medición de audiencia» al pie de la página; se respeta la opción «No rastrear» de tu navegador.
 ## Cookies
-El sitio solo usa las cookies necesarias para su funcionamiento y para la reserva.`}};
+El sitio no usa cookies publicitarias ni de seguimiento. Solo se usa lo necesario para que el sitio funcione y para la reserva.`}};
+T.ar={note:'هذه الترجمة للاطلاع فقط. وعند وجود أي اختلاف، تسود النسخة الفرنسية.',
+def:`## 1. من نحن
+ينشر موقع saborvoyage.com وكالة Sabor Voyages، {addr}. الهاتف: {tel1}. البريد الإلكتروني: {mail}.
+تسري هذه الشروط على كل حجز إقامة أو ترانسفير أو رحلة يتم عبر الموقع. بتأكيد الحجز، يصرّح العميل بأنه اطّلع عليها وقبلها.
+
+## 2. الحجز
+يتم الحجز عبر الإنترنت. يختار العميل الخدمة ويدلي ببيانات اتصال صحيحة ويدفع بالبطاقة البنكية. يُؤكَّد الحجز بمجرد قبول الدفع: يتلقى العميل عندها قسيمة حجز بالبريد الإلكتروني مع رقم مرجعي.
+العميل مسؤول عن صحة المعلومات المقدمة (التواريخ، الساعة، العنوان، رقم الرحلة، عدد المسافرين). لا يمنح الخطأ الصادر عن العميل حق الاسترداد.
+
+## 3. الأسعار
+الأسعار المعروضة نهائية وتشمل جميع الضرائب. في الترانسفير يشمل السعر السيارة والسائق والوقود ورسوم الطريق والمواقف. في الرحلات، ما هو مشمول مذكور في صفحة الرحلة. الرسم السياحي للإقامة، إن وُجد، يُدفع في عين المكان.
+لا يُطلب أي مبلغ إضافي في الموقع، إلا في حال طلب جديد من العميل (توقف إضافي، تغيير المسار، تجاوز مدة الانتظار).
+
+## 4. الدفع
+يختار العميل دفع المبلغ كاملاً عبر الإنترنت، أو دفع عربون بنسبة 30 % عبر الإنترنت وأداء الباقي في عين المكان، نقداً أو بالبطاقة، في موعد أقصاه بداية الخدمة.
+يتم الدفع عبر الإنترنت في صفحة Payzone الآمنة، مع مصادقة 3-D Secure من مصرف العميل. تُقبل بطاقات Visa وMastercard والبطاقات المغربية. لا ترى Sabor Voyages أي رقم بطاقة ولا تحتفظ به.
+
+## 5. الإلغاء أو التعديل من طرف العميل
+الترانسفير: إلغاء مجاني حتى 24 ساعة قبل موعد الاستقبال، مع استرداد كامل. بعد ذلك، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
+الرحلات: إلغاء مجاني حتى 48 ساعة قبل الانطلاق. بعد ذلك، أو في حال غياب العميل عند الانطلاق، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
+الإقامة: إلغاء مجاني حتى 7 أيام قبل الوصول. بين 7 أيام و48 ساعة قبل الوصول، تحتفظ الوكالة بعربون 30 %. قبل أقل من 48 ساعة، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
+تغيير التاريخ أو الساعة مجاني، حسب التوفر، إذا طُلب ضمن الآجال نفسها.
+يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً.
+
+## 6. الإلغاء من طرف الوكالة
+إذا اضطرت Sabor Voyages إلى إلغاء خدمة (عطل، طقس خطير، طريق مغلق، إقامة غير متاحة)، يختار العميل بين حل معادل واسترداد كامل للمبالغ المدفوعة.
+
+## 7. الترانسفير: الانتظار والتأخر
+في المطار، يتابع السائق الرحلة الجوية وينتظر العميل بلافتة تحمل اسمه، دون أي تكلفة إضافية، حتى 60 دقيقة بعد الهبوط. في غير ذلك، مدة الانتظار المجاني 15 دقيقة. بعدها يمكن للسائق أن يغادر وتبقى الرحلة مستحقة الأداء.
+إذا تأخرت الرحلة الجوية أو أُلغيت، يُعلم العميل الوكالة في أقرب وقت: يُنقل الترانسفير مجاناً، حسب التوفر.
+لا يمكن أن يتجاوز عدد المسافرين والحقائب سعة السيارة المحجوزة. يُوفَّر مقعد الأطفال مجاناً عند طلبه أثناء الحجز.
+
+## 8. الإقامة
+تُذكر أوقات الوصول والمغادرة في قسيمة الحجز. الإقامة مخصصة لعدد الأشخاص المحجوزين. يعتني بها العميل ويتحمل مسؤولية أي ضرر يتسبب فيه. الحفلات وإزعاج الجيران ممنوعة.
+
+## 9. الرحلات
+الأوقات تقريبية وقد تتغير حسب الطريق والطقس. يُبلغ العميل عند الحجز عن أي مشكل صحي أو حركي. يمكن للمرشد تغيير البرنامج لأسباب تتعلق بالسلامة.
+
+## 10. المسؤولية
+Sabor Voyages مسؤولة عن حسن تنفيذ الخدمات المباعة على الموقع. ولا يمكن مساءلتها في حال القوة القاهرة أو فعل طرف ثالث أجنبي عن الخدمة أو خطأ العميل نفسه. تُعاد الأغراض المنسية في سيارة أو إقامة إذا وُجدت، على نفقة العميل.
+يجب أن يحمل العميل وثائق السفر اللازمة (جواز السفر، التأشيرة) وتأميناً مناسباً للسفر.
+
+## 11. حق التراجع
+طبقاً للقانون رقم 31-08 المتعلق بحماية المستهلك، لا تخضع خدمات الإقامة والنقل والترفيه المقدمة في تاريخ محدد لأجل التراجع المقرر في البيع عن بعد. تسري شروط الإلغاء الواردة في المادة 5.
+
+## 12. المعطيات الشخصية
+المعطيات المطلوبة (الاسم، الهاتف، البريد الإلكتروني، الرحلة الجوية، عنوان الاستقبال) تُستعمل فقط لتنفيذ الحجز والتواصل مع العميل. لا تُباع ولا تُحال. طبقاً للقانون رقم 09-08، يمكن للعميل طلب الاطلاع على معطياته أو تصحيحها أو حذفها بمراسلة {mail}.
+
+## 13. الشكايات والقانون المطبق
+تُرسل أي شكاية إلى {mail} خلال 30 يوماً بعد الخدمة. تردّ الوكالة خلال 15 يوماً. تخضع هذه الشروط للقانون المغربي. وفي غياب اتفاق ودي، تختص محاكم مراكش.`,
+priv:`## ما المعطيات التي نجمعها
+لأجل الحجز: الاسم الشخصي والعائلي، الهاتف، البريد الإلكتروني، التواريخ، عنوان الاستقبال ورقم الرحلة الجوية. لا نتوصل أبداً برقم بطاقتك: يُدخل في صفحة Payzone الآمنة.
+## لماذا
+فقط لتنفيذ حجزك، وإرسال قسيمة الحجز إليك، والتواصل معك يوم الخدمة، ومسك محاسبتنا.
+## من يطّلع عليها
+فريق Sabor Voyages، والسائق أو المرشد المكلف بخدمتك، ومزوّد الدفع بخصوص المبلغ المدفوع. لا تُباع معطياتك ولا تُحال إلى أطراف ثالثة لأغراض إشهارية.
+## كم من المدة
+تُحفظ معطيات الحجز للمدة التي يفرضها القانون على الوثائق المحاسبية، ثم تُحذف.
+## حقوقك
+طبقاً للقانون رقم 09-08 المتعلق بحماية الأشخاص الذاتيين تجاه معالجة المعطيات ذات الطابع الشخصي، يمكنك الاطلاع على معطياتك أو تصحيحها أو حذفها بمراسلة {mail}.
+## ملفات الارتباط
+يستعمل الموقع فقط ملفات الارتباط الضرورية لعمله وللحجز.`};
 I18N.legal=T[I18N.L];
 })();

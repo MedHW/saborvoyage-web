@@ -78,7 +78,7 @@ function barHTML(){
 function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
   const redraw=()=>{f.innerHTML=barHTML()};
-  const err=t=>{const e=f.querySelector('.tb-err');e.textContent=t;e.hidden=!t};
+  const err=t=>{const e=f.querySelector('.tb-err');e.textContent=t;e.hidden=!t;if(t&&window.Stats)Stats.err(t,{k:'tr',i:'',u:'',x:'search'})};
   const other=k=>k==='from'?T.to:T.from;
   function show(inp){
     const k=inp.dataset.ac,ul=inp.closest('.tb-ac').querySelector('.tb-list'),o=other(k);
@@ -141,6 +141,7 @@ function mount(el){
      if(lead>0&&T.date+' '+T.time<f(Date.now()+lead*36e5)){err('Réservation en ligne possible '+lead+' h avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.');return}}
     if(T.trip==='ret'&&(T.rdate+T.rtime)<=(T.date+T.time)){err('Le retour doit être après l\'aller.');return}
     err('');T.step='opt';T.veh=null;
+    window.Stats&&Stats.search(T);
     if(/\/transfert\/?$/.test(location.pathname)){page();scrollTo(0,0)}else SVgo('transfert');
   });
 }
@@ -250,13 +251,13 @@ V.addEventListener('change',e=>{
 });
 V.addEventListener('click',e=>{
   if(!e.target.closest('.tp'))return;
-  const err=t=>{const x=V.querySelector('.tmain .tb-err');if(x){x.textContent=t;x.hidden=!t}};
+  const err=t=>{const x=V.querySelector('.tmain .tb-err');if(x){x.textContent=t;x.hidden=!t}if(t&&window.Stats)Stats.err(t,{k:'tr',i:T.veh?T.veh.id:'',u:'',x:T.step})};
   const s=e.target.closest('[data-seat]');if(s){T.seat=Math.max(0,Math.min(4,T.seat+ +s.dataset.seat));s.parentNode.querySelector('output').textContent=T.seat;return}
   if(e.target.closest('[data-ret]')){
     T.rdate=V.querySelector('[data-t=rdate]').value;T.rtime=V.querySelector('[data-t=rtime]').value;
     if(!T.rdate||(T.rdate+T.rtime)<=(T.date+T.time)){T.rdate='';return}
     T.trip='ret';page();return}
-  const v=e.target.closest('[data-veh]');if(v){T.veh=SV.fleet.find(x=>x.id===v.dataset.veh);T.step='contact';page();scrollTo(0,0);return}
+  const v=e.target.closest('[data-veh]');if(v){T.veh=SV.fleet.find(x=>x.id===v.dataset.veh);T.step='contact';if(window.Stats&&T.veh){Stats.bo('tr',T.veh.id);Stats.step('contact')}page();scrollTo(0,0);return}
   const st=e.target.closest('[data-step]');if(!st)return;
   const to=st.dataset.step;
   if(T.step==='contact'&&to==='pay'){const c=T.c;
@@ -267,11 +268,12 @@ V.addEventListener('click',e=>{
     if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
     const lab=st.textContent,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
     btn.disabled=true;btn.textContent='Redirection vers le paiement sécurisé…';
-    Pay.start({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:total(T.veh),
-      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(T.t0||Date.now()),website:''})
+    window.Stats&&Stats.step('go');
+    Pay.start((window.Stats||{pay:x=>x}).pay({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:total(T.veh),
+      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(T.t0||Date.now()),website:''}))
      .then(r=>{if(!r.ok){btn.disabled=false;btn.textContent=lab;err(Pay.errText(r))}});
     return}
-  if(to==='pay')T.t0=Date.now();
+  if(to==='pay'){T.t0=Date.now();window.Stats&&Stats.step('pay')}
   T.step=to;page();scrollTo(0,0);
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
