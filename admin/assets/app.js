@@ -84,7 +84,7 @@ function tarifEd(d){
      '<section class="sv-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
      '<label class="sv-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
      '<p class="sv-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
-     '<section class="sv-sec"><h3>Recherche d\'adresses</h3><label class="sv-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label></section>'+
+     '<section class="sv-sec"><h3>Recherche d\'adresses</h3><label class="sv-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label><a class="sv-btn ghost" href="https://saborvoyage.com/places.php?diag=1" target="_blank" rel="noopener" style="margin-top:10px">Tester la connexion Google</a><p class="sv-hint">Ouvre une page qui vérifie le fichier, la clé, l\'API et la facturation, et dit en clair ce qui manque.</p></section>'+
      '<section class="sv-sec"><h3>Longs trajets et groupes</h3>'+fld('WhatsApp de Sabor Voyages pour ces demandes (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</section>';
   }
   const F=SV().fleet;let h='<p class="sv-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
@@ -233,10 +233,11 @@ function draw(){
   if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
   const y=scrollY;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['txt','Textes'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
-   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+'">'+banner()+(A.ed?editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['rev','Avis'],['txt','Textes'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+'">'+banner()+(A.ed?editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.tab==='txt'&&!A.ed)TX.paint(root);
   if(A.tab==='px'&&!A.ed)PXV.after();
+  if(A.tab==='rev'&&!A.ed)REV.paint(root);
   scrollTo(0,y);
 }
 window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;root.hidden=true;root.innerHTML=''}};
