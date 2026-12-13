@@ -5,6 +5,9 @@
 add({
 /* en-tête, menu, pied */
 "Transferts":["Transfers","Traslados"],
+"Télécharger ma facture":["Download my invoice","Descargar mi factura"],
+"Télécharger l'avoir":["Download the credit note","Descargar el abono"],
+"Code":["Code","Código"],
 "Logements":["Stays","Alojamientos"],
 "Excursions":["Excursions","Excursiones"],
 "Contact":["Contact","Contacto"],

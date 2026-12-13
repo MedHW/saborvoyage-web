@@ -55,3 +55,15 @@ La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas 
 - Une lecture réussie remplace uniquement les dates de CETTE plateforme ; une lecture en échec garde les anciennes dates et affiche l'erreur (e-mail au gestionnaire après 6 h d'échec, et en cas de dates occupées par deux origines).
 - Export : `/ical/<résidence>-<appart>.ics?t=<clé>&for=airbnb|booking|autre` (dates entières, UID stable, sans les dates de la plateforme destinataire).
 - Calendrier public (`/api/catalogue`) : uniquement les dates, jamais l'origine ni les notes.
+
+## Bureaucratie (factures, e-mails, codes)
+
+Menu **Bureaucratie** dans l'admin : Factures · Données fiscales · Codes de réservation · Modèles d'e-mail · Destinataires.
+
+- **Facture PDF** : émise automatiquement dès qu'un paiement est vérifié (acompte ou total), puis une facture de **solde** quand l'admin marque « solde encaissé sur place ». Envoyée au client en pièce jointe (avec le bon de réservation), copiée à l'équipe, et téléchargeable depuis la page de confirmation du site. Générée sans bibliothèque (`src/pdf.php`), toujours à partir de l'instantané figé dans la base.
+- **Règles** : numérotation séquentielle **sans trou**, par série et par année (`FA-2026-000001`, avoirs `AV-…`), prise dans la même transaction que l'insertion ; une facture émise ne se modifie ni ne se supprime jamais (empreinte SHA-256 vérifiée) ; correction = **avoir** (total ou partiel, depuis la fiche de la facture) puis nouvelle facture. Un remboursement marqué dans Réservations émet les avoirs tout seul. Documents de paiements de test : série `TEST-…`, séparée, masquée par défaut.
+- **Données fiscales** (propriétaire) : raison sociale, ICE (15 chiffres), IF, RC, patente, CNSS, licence, adresse, TVA par activité (prix du site = TTC, la facture en déduit le HT), taxe de séjour par personne et nuit (incluse, hors base de TVA), mention de TVA, conditions. **Les taux de TVA sont à valider avec le comptable** ; tant que ce n'est pas coché, un rappel s'affiche.
+- **Code de réservation** (« plaque ») : `SV-<type><ville>-<service>-<AAMMJJ>-<n°>`, ex. `SV-LMR-MAJ1-261223-001`. Tables de correspondance (type, ville, service, année, mois) éditables ; le code est **figé** à la réservation. Recherche par code dans Réservations et Factures ; « Décoder » dans la page Codes. La référence `SV-L…` des liens ne change pas.
+- **Destinataires** : adresses e-mail des membres de l'équipe, puis pour chaque logement / excursion / type de transfert qui reçoit : nouvelle réservation, copie des factures, alertes. Sans réglage : `notify_email` du serveur.
+- **Modèles d'e-mail** : même cadre (logo, coordonnées, mentions légales) pour tous les e-mails ; textes modifiables en FR/EN/ES ; aperçu et e-mail de test.
+- **Envoi** : par défaut `mail()` du serveur (`mail_from`). Pour plus de fiabilité, section optionnelle dans `config.local.php` : `'smtp' => ['host' => 'smtp.hostinger.com', 'port' => 465, 'secure' => 'ssl', 'user' => 'saborvoyage@saborvoyage.com', 'pass' => '…']` (`secure` : `ssl`, `tls` ou vide). Le bouton « Envoyer un e-mail de test » vérifie le tout.

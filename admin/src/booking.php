@@ -269,6 +269,7 @@ function booking_create(array $in): array {
       [$ref, $p['kind'], 'pending', $mode, 'EUR', $p['total_c'], $due, $cur, $charge, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
        json_encode($p['details'], JSON_UNESCAPED_UNICODE), $pc['gateway'], '', $ip, now_utc(), now_utc()]);
     $b = booking_get($ref);
+    try { ensure_bureau_schema(); booking_code_assign($b); } catch (Throwable $e) {}
     audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name);
     try {
         $g = gw_create($b);
@@ -363,8 +364,8 @@ function booking_apply_result(array $b, array $r): string {
         q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['CONFLIT DE DATES : ces dates sont aussi bloquées par une autre réservation. Contacter le client (relogement ou remboursement).', now_utc(), $b['id']]);
         audit('conflit_dates', null, 'booking', $ref, 'Paiement reçu mais dates déjà occupées.');
     }
-    try { send_voucher($b); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
-    try { notify_manager($b, $conflict ? 'Réservation payée (CONFLIT DE DATES)' : 'Nouvelle réservation payée', ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : '') . 'Détails dans l\'administration.'); } catch (Throwable $e) {}
+    try { ensure_bureau_schema(); $b = booking_get($ref); invoice_after_payment($b, 'pay'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
+    try { notify_manager(booking_get($ref), $conflict ? 'Réservation payée (CONFLIT DE DATES)' : 'Nouvelle réservation payée', ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : '') . 'Détails dans l\'administration.', $conflict ? 'alert' : 'booking'); } catch (Throwable $e) {}
     return 'paid';
 }
 
@@ -418,19 +419,20 @@ function booking_reconcile(array $b): string {
 
 /* ---------- Correos ---------- */
 function mail_send(string $to, string $subject, string $text, string $html, string $replyTo = ''): bool {
-    $c = cfg(); $from = $c['mail_from'] ?? 'noreply@saborvoyage.com';
-    $bd = 'sv' . bin2hex(random_bytes(8));
-    $h = "From: Sabor Voyages <$from>\r\n" . ($replyTo ? "Reply-To: $replyTo\r\n" : '') . "MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$bd\"";
-    $body = "--$bd\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text))
-          . "--$bd\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$bd--";
-    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $h);
+    return mailer_send($to, $subject, $text, $html, ['replyTo' => $replyTo]);
 }
 function manager_mail(): string { return (string)(cfg()['notify_email'] ?? (doc_get('site', 'main')['mail'] ?? '')); }
-function notify_manager(array $b, string $title, string $msg): void {
-    $to = manager_mail(); if (!$to) return;
+function notify_manager(array $b, string $title, string $msg, string $event = 'alert'): void {
+    $to = recipients_for($b, $event); if (!$to) return;
     $t = ($b['gateway'] === 'sandbox' ? '[TEST] ' : '') . $title . ' · ' . $b['ref'];
-    $text = "$msg\n\nRéférence : {$b['ref']}\n" . B_KIND[$b['kind']] . ' : ' . $b['item_label'] . "\nClient : {$b['customer_name']} · {$b['phone']} · {$b['email']}\nTotal " . money((int)$b['total_c']) . ' · payé en ligne ' . money((int)$b['paid_c']) . "\n" . trip_info($b) . "\n" . admin_base() . '/reservations/' . $b['ref'];
-    mail_send($to, $t, $text, '<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">' . h($text) . '</pre>');
+    $rows = [['Référence', $b['ref'] . (!empty($b['code']) ? ' · ' . $b['code'] : '')], [B_KIND[$b['kind']], $b['item_label']], ['Client', $b['customer_name'] . ' · ' . $b['phone'] . ' · ' . $b['email']],
+             ['Total', money((int)$b['total_c']) . ' · payé en ligne ' . money((int)$b['paid_c'])]];
+    if (($b['kind'] ?? '') === 'acc') $rows[] = ['Séjour', $b['starts_on'] . ' → ' . $b['ends_on']]; else $rows[] = ['Date', $b['starts_on']];
+    $url = admin_base() . '/reservations/' . $b['ref'];
+    $text = "$msg\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n"; $text .= trip_info($b) . "\n" . $url;
+    $inner = '<p style="margin:0">' . nl2br(h($msg)) . '</p>' . mail_table($rows) . (trip_info($b) !== '' ? '<pre style="font:13px/1.5 Arial,sans-serif;white-space:pre-wrap;margin:0 0 10px">' . h(trip_info($b)) . '</pre>' : '')
+           . '<p><a href="' . h($url) . '" style="color:#1F6B4F">Ouvrir la réservation dans l\'administration</a></p>';
+    mailer_send($to, $t, $text, mail_layout($title, $inner));
 }
 function trip_info(array $b): string {
     $d = $b['d']; if ($b['kind'] !== 'transfer' || empty($d['from'])) return '';
