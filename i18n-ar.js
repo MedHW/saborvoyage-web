@@ -28,7 +28,7 @@ addAr({
 "Keep travel":"Keep travel",
 "simple":"simple",
 "Transferts · Logements · Excursions, partout au Maroc":"الترانسفير · الإقامات · الرحلات، في كل أنحاء المغرب",
-"Agence de voyages au Maroc : transferts, logements et excursions, réservés et payés en ligne. Bureau à Marrakech.":"وكالة أسفار في المغرب: ترانسفير وإقامات ورحلات، تُحجز وتُدفع عبر الإنترنت. المكتب في مراكش.",
+"Agence de tourisme et de transport au Maroc : transferts, logements et excursions, réservés et payés en ligne. Bureau à Marrakech.":"وكالة سياحة ونقل في المغرب: ترانسفير وإقامات ورحلات، تُحجز وتُدفع عبر الإنترنت. المكتب في مراكش.",
 "Bureau":"المكتب",
 "bureau 201":"مكتب 201",
 "Nous joindre":"تواصل معنا",
@@ -332,7 +332,7 @@ addAr({
 "Éditeur du site":"ناشر الموقع",
 "Téléphone":"الهاتف",
 "Registre du commerce":"السجل التجاري",
-"Licence d'agence de voyages":"رخصة وكالة الأسفار",
+"Licence d'agence de tourisme et de transport":"رخصة وكالة الأسفار",
 "Déclaration CNDP":"التصريح لدى CNDP",
 "Raison sociale":"الاسم التجاري",
 "Paiement en ligne":"الدفع عبر الإنترنت",
@@ -394,8 +394,8 @@ const rules=[
  [/^(\d+) appartements et villas, photos réelles\.$/,m=>m[1]+' شقة وفيلا، بصور حقيقية.'],
  [/^(\d+) résidences?, (\d+) logements?, photos réelles\.$/,m=>cnt(m[1],['إقامة واحدة','إقامتان','إقامات'])+'، '+cnt(m[2],['وحدة سكنية','وحدتان سكنيتان','وحدات سكنية'])+'، بصور حقيقية.'],
  [/^(\d+) logements?$/,m=>cnt(m[1],['وحدة سكنية','وحدتان سكنيتان','وحدات سكنية'])],
- [/^([\d.,\s]+ €) \/ nuit$/,m=>m[1]+' / ليلة'],
- [/^([\d.,\s]+ €) \/ personne$/,m=>m[1]+' / شخص'],
+ [/^(≈?\s*[^/]*\d[^/]*?) \/ nuit$/,m=>m[1]+' / ليلة'],
+ [/^(≈?\s*[^/]*\d[^/]*?) \/ personne$/,m=>m[1]+' / شخص'],
  [/^dès (.+) \/ nuit$/,m=>'ابتداءً من '+m[1]+' / ليلة'],
  [/^(\d+) pl\.$/,m=>cnt(m[1],['مقعد واحد','مقعدان','مقاعد'])],
  [/^(\d+) places$/,m=>cnt(m[1],['مقعد واحد','مقعدان','مقاعد'])],
@@ -430,7 +430,7 @@ const rules=[
  [/^Appeler (.+)$/,m=>'اتصل بـ '+m[1]],
  [/^Indicatif du pays : (.+)$/,m=>'رمز البلد: '+m[1]],
  [/^Écrivez à (.+) ou sur WhatsApp au (.+) avec votre numéro de référence\. Le remboursement est fait sur la carte utilisée pour le paiement\.$/,m=>'راسل '+m[1]+' أو عبر واتساب على الرقم '+m[2]+' مع رقمك المرجعي. يتم الاسترداد على البطاقة المستعملة في الدفع.'],
- [/^(Éditeur du site|Adresse|Téléphone|E-mail|Registre du commerce|ICE|Licence d'agence de voyages|Déclaration CNDP|Raison sociale) : (.+)$/,(m,t)=>t(m[1])+': '+m[2]],
+ [/^(Éditeur du site|Adresse|Téléphone|E-mail|Registre du commerce|ICE|Licence d'agence de tourisme et de transport|Déclaration CNDP|Raison sociale) : (.+)$/,(m,t)=>t(m[1])+': '+m[2]],
  /* lits : "Chambre 1: 1 grand lit double Salon : 2 canapés-lits" */
  [/^(Chambre|Salon)\b.*\blits?\b/,m=>[[/très grand lit double/g,'سرير كبير جداً مزدوج'],[/grand lit double/g,'سرير مزدوج كبير'],[/lit double/g,'سرير مزدوج'],[/lits simples/g,'سريران فرديان'],[/lit simple/g,'سرير فردي'],[/lits superposés/g,'سريران بطابقين'],[/lit superposé/g,'سرير بطابقين'],[/canapés-lits/g,'أريكتان سرير'],[/canapé-lit/g,'أريكة سرير'],[/Lits confortables/g,'أسرّة مريحة'],[/\s*:\s*/g,': '],[/Chambre/g,' · غرفة'],[/Salon/g,' · الصالون'],[/ et /g,' و'],[/^ · /,''],[/\s+·/g,' ·']].reduce((x,[a,b])=>x.replace(a,b),m.input)]
 ];

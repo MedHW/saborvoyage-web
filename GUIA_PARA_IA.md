@@ -61,3 +61,7 @@ Cada vez que cambies un .js o .css de la web pública, sube el número `?v=AAAAM
 - Árabe: `i18n-ar.js` (`"texto francés exacto": "árabe"` + reglas con números/lugares al final) y `rtl.css` (espejado y tipografía; `lang.php` lo carga solo en /ar/). Al escribir CSS nuevo con `left/right/margin-left/padding-left`, añade su equivalente en `rtl.css`. Teléfonos y números van siempre de izquierda a derecha.
 - Condiciones generales y confidencialidad en inglés, español y árabe: `i18n-legal.js` (la versión francesa prevalece). Si cambias el texto francés en `legal.js`, cambia también las traducciones.
 - Para comprobar textos sin traducir: abre /en/, /es/ y /ar/ y busca palabras en francés.
+
+## Règles de fond (à respecter dans tout texte)
+- **Monnaie de base : le dirham (MAD)** pour les prix, réservations, paiements Payzone et factures. Le sélecteur de monnaie du site (cur.js, rates.php) ne fait qu'une conversion indicative.
+- Ne jamais écrire « agence de voyage(s) » : nous sommes une **agence de tourisme et de transport** (FR), *tourism and transport agency* (EN), *agencia de turismo y transporte* (ES), وكالة سياحة ونقل (AR).

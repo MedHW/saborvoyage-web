@@ -3,7 +3,10 @@
 (function(){
 const SV=window.SV;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const eur=n=>(Math.round(n*100)/100).toLocaleString(window.I18N?I18N.LOC:'fr-FR',{maximumFractionDigits:2})+' €';
+const mad=n=>window.CUR?CUR.mad(n):(Math.round(n*100)/100).toLocaleString(window.I18N?I18N.LOC:'fr-FR',{maximumFractionDigits:2})+' MAD';
+const money=n=>window.CUR?CUR.show(n):mad(n);
+const curNote=()=>window.CUR?'<p class="k-note cur-note">'+CUR.note()+'</p>':'';
+const payAmt=n=>window.CUR?CUR.pay(n):mad(n);
 const img=id=>id&&String(id).startsWith('p:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.png':''):!id?'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==':String(id).startsWith('a:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.jpg':''):(window.SV_IMG||'')+'img/'+encodeURIComponent(id)+'.jpg';
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -66,11 +69,11 @@ function summary(){
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
   const dep=Math.round(t*0.3*100)/100;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
-  const line=B.kind==='acc'?(st.same?eur(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+eur(st.avg)+' / nuit'):eur(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
-  return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+eur(t)+'</b></div>'+
+  const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
+  return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
    '<fieldset class="k-pay"><legend>Paiement</legend>'+
-   '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+eur(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+eur(dep)+' maintenant, '+eur(t-dep)+' sur place</small></span></label></fieldset></div>';
+   '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
+   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' sur place</small></span></label></fieldset>'+curNote()+'</div>';
 }
 function render(){
   const it=B.item,t=total();
@@ -79,7 +82,7 @@ function render(){
   if(B.step===1){
     h+='<p class="k-kick">Réservation</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     if(B.kind==='acc'){
-      h+=field('Appartement','k-u','<select id="k-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+eur(u.p)+' / nuit':'')+'</option>').join('')+'</select>');
+      h+=field('Appartement','k-u','<select id="k-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+money(u.p)+' / nuit':'')+'</option>').join('')+'</select>');
       h+='<div class="k-2">'+field('Arrivée','k-a','<input type="date" id="k-a" min="'+iso(today)+'" value="'+B.a+'">')+field('Départ','k-b','<input type="date" id="k-b" min="'+B.a+'" value="'+B.b+'">')+'</div>';
     }else if(B.kind==='exc'){
       h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
@@ -101,7 +104,7 @@ function render(){
     const amt=t==null?null:(B.pay==='dep'?Math.round(t*0.3*100)/100:t);
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
-    h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+eur(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
+    h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+payAmt(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
   }else{
     h+='<div class="k-done"><div class="k-tick" aria-hidden="true">…</div><h2 id="k-bk-h">Redirection vers le paiement sécurisé</h2><p>Nous vous envoyons sur la page de paiement Payzone. Ne fermez pas cette fenêtre.</p></div>';
   }
@@ -145,7 +148,7 @@ body.addEventListener('change',e=>{
 function allPhotos(r){return r.units.flatMap(u=>u.ph)}
 function findAcc(id){return SV.acc.find(r=>r.id===id)}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={esc,eur,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');

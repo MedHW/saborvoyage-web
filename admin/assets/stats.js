@@ -95,7 +95,7 @@ foot:['<b>Comment c\'est mesuré.</b> Le site envoie des évènements anonymes (
 const t=(k,...a)=>{const v=D[k];if(!v)return k;let s=Array.isArray(v[0])?v[LI[L]]:v[LI[L]];return s.replace(/\{(\d)\}/g,(m,i)=>a[+i]!=null?a[+i]:'')};
 const nf=()=>new Intl.NumberFormat(LOC[L]);
 const N=n=>nf().format(Math.round(n||0));
-const EUR=n=>new Intl.NumberFormat(LOC[L],{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n||0);
+const EUR=n=>new Intl.NumberFormat(LOC[L],{style:'currency',currency:'MAD',maximumFractionDigits:0}).format(n||0);
 const P=n=>n==null?'—':new Intl.NumberFormat(LOC[L],{maximumFractionDigits:1}).format(n)+' %';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dur=s=>s==null?'—':s<60?s+' s':Math.floor(s/60)+' min'+(s%60?' '+String(s%60).padStart(2,'0')+' s':'');

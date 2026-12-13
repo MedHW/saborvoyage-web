@@ -6,11 +6,11 @@ $h = @file_get_contents(__DIR__ . '/index.html');
 if ($h === false) { http_response_code(500); exit; }
 $meta = [
   'en' => ['Sabor Voyages · Keep travel simple · Transfers, stays and excursions in Morocco',
-           'Travel agency in Morocco: private transfers from every airport in the country at a fixed price, apartments and villas with real photos, day excursions. Secure online booking and payment.'],
+           'Tourism and transport agency in Morocco: private transfers from every airport in the country at a fixed price, apartments and villas with real photos, day excursions. Secure online booking and payment.'],
   'es' => ['Sabor Voyages · Keep travel simple · Traslados, alojamientos y excursiones en Marruecos',
-           'Agencia de viajes en Marruecos: traslado privado desde todos los aeropuertos del país a precio fijo, apartamentos y villas con fotos reales, excursiones de un día. Reserva y pago en línea seguros.'],
+           'Agencia de turismo y transporte en Marruecos: traslado privado desde todos los aeropuertos del país a precio fijo, apartamentos y villas con fotos reales, excursiones de un día. Reserva y pago en línea seguros.'],
   'ar' => ['Sabor Voyages · Keep travel simple · ترانسفير وإقامات ورحلات في المغرب',
-           'وكالة أسفار في المغرب: ترانسفير خاص من كل مطارات البلاد بسعر ثابت، شقق وفيلات بصور حقيقية، ورحلات ليوم واحد. حجز ودفع آمنان عبر الإنترنت.'],
+           'وكالة سياحة ونقل في المغرب: ترانسفير خاص من كل مطارات البلاد بسعر ثابت، شقق وفيلات بصور حقيقية، ورحلات ليوم واحد. حجز ودفع آمنان عبر الإنترنت.'],
 ][$l];
 $e = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 $h = preg_replace('/<html lang="fr">/', '<html lang="' . $l . '"' . ($l === 'ar' ? ' dir="rtl" class="rtl"' : '') . '>', $h, 1);
