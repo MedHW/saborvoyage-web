@@ -1,0 +1,70 @@
+/* Sky: construction drawing and sun behind the home hero, golden-hour grade, floating WhatsApp.
+   Only transform and opacity animate. */
+.hero .sky{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;contain:strict}
+.hA::before{display:none}
+.hero .sky::before{content:"";position:absolute;inset:0;background:radial-gradient(46% 50% at 50% 55%,rgba(28,10,4,.42),rgba(28,10,4,0) 100%)}
+.sk{position:absolute;inset:0;opacity:0;will-change:opacity}
+.sk.dawn{background:radial-gradient(70% 60% at 88% 62%,rgba(255,140,60,.42),rgba(255,140,60,0) 70%)}
+.sk.noon{background:radial-gradient(60% 55% at 50% 12%,rgba(255,226,154,.26),rgba(255,226,154,0) 70%)}
+.sk.dusk{background:radial-gradient(70% 60% at 12% 62%,rgba(226,72,52,.46),rgba(226,72,52,0) 70%),linear-gradient(180deg,rgba(46,14,36,.42),rgba(46,14,36,0) 60%)}
+.latt{position:absolute;left:0;top:0;width:100%;height:100%;color:#EDB74A}
+.latt g{stroke:#EDB74A}
+.sky>.latt{opacity:.07}
+.lit{position:absolute;left:0;top:0;overflow:hidden;will-change:transform;
+ -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0,rgba(0,0,0,.55) 28%,transparent 66%);mask-image:radial-gradient(circle at 50% 50%,#000 0,rgba(0,0,0,.55) 28%,transparent 66%)}
+.lit .latt{opacity:.5;will-change:transform}
+.dial,.rose{position:absolute;overflow:visible;will-change:transform}
+.dial circle,.dial line,.rose polygon,.rose path,.rose circle,.rose line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dial circle{stroke:#EDB74A;stroke-opacity:.6;stroke-width:1.6}
+.dial .hz{stroke:#EDB74A;stroke-opacity:.16;stroke-width:1}
+.dial .ticks{stroke:#EDB74A;stroke-opacity:.55;stroke-width:1.2;fill:none}
+.lab text,.note text{fill:#EDB74A;fill-opacity:.7;font:500 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em}
+.note path{stroke:#EDB74A;stroke-opacity:.7;stroke-width:1.2}
+.rose .cons .cn{stroke:#F6D79A;stroke-opacity:.16;stroke-width:1}
+.rose .fig .fg{stroke:#EDB74A;stroke-opacity:.46;stroke-width:2.2}
+.rose .fill{fill:url(#svg-g);stroke:none}
+.sun{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity}
+.sun .orb{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 42% 38%,#FFF8E0 0,#FFD98A 38%,#F2A33A 100%);box-shadow:0 0 0 7px rgba(255,214,140,.16),0 0 38px 8px rgba(255,190,90,.65)}
+.sun .halo{position:absolute;left:-420px;top:-420px;width:840px;height:840px;border-radius:50%;background:radial-gradient(circle,rgba(255,200,110,.34) 0,rgba(255,170,80,.14) 30%,rgba(255,150,60,0) 66%)}
+@media(max-width:700px){.sun .orb{left:-20px;top:-20px;width:40px;height:40px}.sun .halo{left:-260px;top:-260px;width:520px;height:520px}.lab text{font-size:14px}.note text{font-size:14px}}
+/* drawing: every line is traced once, as if plotted */
+.dw{stroke-dasharray:1;stroke-dashoffset:0}
+@keyframes dw{from{stroke-dashoffset:1}}
+@keyframes fi{from{opacity:0}}
+@keyframes rise{from{opacity:0}}
+html.anim .dw{animation:dw 1.7s cubic-bezier(.65,0,.35,1) var(--d,0s) backwards}
+html.anim .dial .k1{animation-duration:2.2s}
+html.anim .dial .k2{animation-delay:.3s}
+html.anim .dial .ticks,html.anim .lab,html.anim .note text{animation:fi 1.2s ease 1.4s backwards}
+html.anim .rose .fill{animation:fi 1.8s ease 3.2s backwards}
+html.anim .rose .fig .fg{animation-duration:1.5s}
+
+/* the sun line under the header + golden-hour grade over the page */
+.sunline{position:absolute;left:0;right:0;bottom:0;height:2px;pointer-events:none}
+.sunline::before{content:"";position:absolute;inset:0;background:rgba(237,183,74,.14)}
+.sunline .tr{position:absolute;inset:0;background:linear-gradient(270deg,#EDB74A,rgba(237,183,74,.2));transform:scaleX(0);transform-origin:right}
+.sunline .dot{position:absolute;right:0;top:-3px;width:8px;height:8px;border-radius:50%;background:#FFE3A6;box-shadow:0 0 10px 3px rgba(237,183,74,.8)}
+.grade{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:linear-gradient(180deg,rgba(255,170,70,.0),rgba(240,120,50,.075))}
+body.ac-on .grade{display:none}
+
+/* section dividers: a hairline with the eight-pointed star */
+.hero ~ section.band{position:relative}
+.hero ~ section.band::before{content:"";position:absolute;left:0;right:0;top:-11px;height:22px;pointer-events:none;z-index:1;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cpath d='M9 -9 3.7 -3.7 0 -11 -3.7 -3.7 -9 -9 -3.7 -3.7 -11 0 -3.7 3.7 -9 9 -3.7 3.7 0 11 3.7 3.7 9 9 3.7 3.7 11 0 3.7 -3.7Z' fill='%23fff' stroke='%23B4532A' stroke-width='1.3' stroke-linejoin='round' transform='scale(.92)'/%3E%3C/svg%3E") center/22px no-repeat,
+ linear-gradient(90deg,transparent,var(--line) 18%,var(--line) calc(50% - 22px),transparent calc(50% - 22px),transparent calc(50% + 22px),var(--line) calc(50% + 22px),var(--line) 82%,transparent) center/100% 1px no-repeat}
+
+/* the call-to-action card carries the tiling too */
+.cta{position:relative;overflow:hidden;isolation:isolate}
+.cta::after{content:"";position:absolute;inset:0;z-index:-1;opacity:.16;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1'%3E%3Cpath d='M64 32 32 64 0 32 32 0Z'/%3E%3Cpath d='M54.63 54.63H9.37V9.37h45.26Z'/%3E%3C/g%3E%3C/svg%3E");-webkit-mask-image:linear-gradient(90deg,transparent 20%,#000);mask-image:linear-gradient(90deg,transparent 20%,#000)}
+
+/* floating WhatsApp */
+.wafab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:46;width:56px;height:56px;border-radius:50%;background:#1E8E4E;display:grid;place-items:center;box-shadow:0 10px 26px -6px rgba(10,60,30,.55),0 0 0 1px rgba(255,255,255,.25) inset;text-decoration:none;transition:transform .25s var(--ease),background .2s}
+.wafab:hover{background:#17733F;transform:translateY(-2px)}
+.wafab:active{transform:scale(.95)}
+.wafab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #1E8E4E}
+body:has(.bar) .wafab{bottom:calc(142px + env(safe-area-inset-bottom,0px))}
+body.ac-on .wafab,body.adm-on .wafab{display:none}
+@media(max-width:899px){.wafab{width:52px;height:52px;right:12px}.wafab svg{width:27px;height:27px}}
+@media(min-width:900px){.wafab{bottom:24px;right:24px;width:60px;height:60px}body:has(.bar) .wafab{bottom:24px}}
+@media(min-width:960px){body:has(.bar) .wafab{bottom:24px}}
+@media(prefers-reduced-motion:reduce){.sun,.lit,.lit .latt,.rose{transition:none}}
