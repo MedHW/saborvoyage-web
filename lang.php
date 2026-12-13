@@ -21,7 +21,7 @@ $h = str_replace('<link rel="canonical" href="https://saborvoyage.com/">', '<lin
 $h = preg_replace('#(<a\b[^>]*?\shref=")/(?!/|en/|es/|ar/)#', '$1/' . $l . '/', $h);
 /* arabe : écriture de droite à gauche, police arabe et corrections de mise en page */
 if ($l === 'ar') {
-  $h = str_replace('</head>', '<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">' . "\n" . '<link rel="stylesheet" href="/rtl.css?v=20261213n">' . "\n</head>", $h);
+  $h = str_replace('</head>', '<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">' . "\n" . '<link rel="stylesheet" href="/rtl.css?v=20261214a">' . "\n</head>", $h);
 }
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache');

@@ -1,0 +1,214 @@
+/* Prix & saisons : grand calendrier des prix par nuit, avec un panneau à droite.
+   Règle de calcul (voir px.js) : prix d'un jour > saison > prix de base de l'appartement. */
+(function(){
+const S=window.Store,{esc,eur,iso,frd}=K,SV=()=>window.SV,root=document.getElementById('adm');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const SEASON_COLORS=['#F2C94C','#E58E5A','#6FB7A3','#7FA6D9','#B58AD6','#D97F9C'];
+const SRCN={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel:'Bloqué à la main',site:'Réservé sur le site'};
+const P={key:'',m:'',a:'',b:'',picking:false,price:'',weekend:false,targets:new Set(),season:null,sn:'',yr:false,hide:false,base:''};
+const today=()=>iso(new Date());
+const fd=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+const fdy=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+const num=v=>{const n=parseFloat(String(v).replace(',','.').replace(/[^\d.]/g,''));return isFinite(n)?n:0};
+const nm=n=>Math.round(n*100)/100;
+const eur0=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' €';
+function units(){const o=[];SV().acc.forEach(r=>r.units.forEach((u,i)=>o.push({r,u,i,key:r.id+'--'+u.id})));return o}
+function cur(){const L=units();return L.find(x=>x.key===P.key)||L[0]||null}
+function docOf(key){const d=(SV().px||{})[key]||{};return {days:{...(d.days||{})},seasons:(d.seasons||[]).map(s=>({...s})),hist:(d.hist||[]).slice()}}
+function blocksOf(key){return ((SV().cal||{})[key]||{}).blocks||[]}
+function busy(key,d){return blocksOf(key).find(k=>k.a<=d&&d<k.b)}
+function demand(d){const L=units();if(!L.length)return 0;return L.filter(x=>busy(x.key,d)).length/L.length}
+const dlabel=r=>r<.34?'Faible':r<.67?'Moyenne':'Forte';
+function range(a,b){const o=[];for(let d=a,i=0;d<=b&&i<400;d=PX.addD(d,1),i++)o.push(d);return o}
+function sel(){if(!P.a)return null;const a=P.b&&P.b<P.a?P.b:P.a,b=P.b&&P.b>P.a?P.b:P.a;return {a,b}}
+function colorOf(s,doc){const i=doc.seasons.findIndex(x=>x.id===s.id);return SEASON_COLORS[(i<0?0:i)%SEASON_COLORS.length]}
+function toast(t){const e=root.querySelector('.sv-toast');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3800)}
+
+/* ---------- calendar ---------- */
+function monthGrid(u,doc){
+  const [y,m]=P.m.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7,t=today(),sl=sel();
+  let h='<div class="px-wd">'+['lun','mar','mer','jeu','ven','sam','dim'].map(x=>'<i>'+x+'</i>').join('')+'</div><div class="px-grid">'+'<span class="px-e"></span>'.repeat(off);
+  for(let d=1;d<=n;d++){
+    const s=P.m+'-'+String(d).padStart(2,'0'),nt=PX.night(doc,u.u.p,s),dem=demand(s),bk=busy(P.key,s),past=s<t;
+    const inR=sl&&s>=sl.a&&s<=sl.b,edge=sl&&(s===sl.a||s===sl.b);
+    const sc=nt.k==='season'?colorOf(nt.s,doc):'';
+    h+='<button type="button" class="px-d'+(past?' past':'')+(inR?' in':'')+(edge?' edge':'')+(s===t?' today':'')+(nt.k==='day'?' perso':'')+(bk?' busy':'')+'" data-px="day" data-d="'+s+'"'+(past?' disabled':'')+
+      ' style="--h:'+dem.toFixed(2)+(sc?';--sc:'+sc:'')+'" aria-label="'+esc(fdy(s)+' : '+eur0(nt.p)+(bk?', occupé':''))+'"'+(inR?' aria-pressed="true"':'')+'>'+
+      '<span class="n">'+d+'</span>'+
+      '<b class="p">'+(nt.p?eur0(nt.p).replace(' €','<small>€</small>'):'<small>—</small>')+'</b>'+
+      (nt.k==='season'?'<em class="tg" style="color:'+sc+'">'+esc(nt.s.n||'Saison')+'</em>':nt.k==='day'?'<em class="tg own">Prix du jour</em>':'')+
+      (bk?'<span class="bk b-'+esc(bk.src)+'" title="'+esc(SRCN[bk.src]||bk.src)+'">'+esc(SRCN[bk.src]||'Occupé')+'</span>':'')+
+      '</button>';
+  }
+  return h+'</div>';
+}
+function stats(u,doc){
+  const [y,m]=P.m.split('-').map(Number),n=new Date(y,m,0).getDate();let occ=0,sum=0,rev=0,dem=0;
+  for(let d=1;d<=n;d++){const s=P.m+'-'+String(d).padStart(2,'0'),p=PX.night(doc,u.u.p,s).p;sum+=p;dem+=demand(s);if(busy(P.key,s)){occ++;rev+=p}}
+  return {occ,n,avg:sum/n,rev,dem:dem/n};
+}
+
+/* ---------- side panel ---------- */
+function histHtml(doc){
+  const L=doc.hist.slice(0,8);
+  if(!L.length)return '<p class="px-mute">Aucun changement enregistré pour cet appartement.</p>';
+  return '<ul class="px-hist">'+L.map(e=>'<li><b>'+esc(e.t||'Changement de prix')+'</b><span>'+(e.from!=null&&e.to!=null?esc(eur0(e.from))+' → '+esc(eur0(e.to))+' · ':'')+esc(e.at?fdy(e.at.slice(0,10))+' '+e.at.slice(11,16):'')+(e.by?' · '+esc(e.by):'')+'</span></li>').join('')+'</ul>';
+}
+function aiCard(){
+  return '<div class="px-ai"><div class="px-ai-h"><b>Recommandation de prix</b><span>Bientôt</span></div><p>Ici, une suggestion de prix par jour en fonction de la demande, des saisons et des réservations des autres plateformes. Pas encore active : aucun prix n\'est modifié sans vous.</p></div>';
+}
+function overviewPanel(u,doc){
+  const st=stats(u,doc),mt=MONTHS[+P.m.slice(5)-1];
+  const ss=doc.seasons.map((s,i)=>'<li><span class="sw" style="background:'+SEASON_COLORS[i%SEASON_COLORS.length]+'"></span><div><b>'+esc(s.n||'Saison')+'</b><span>'+(s.yr?'Chaque année · '+fd(s.a)+' → '+fd(s.b):fdy(s.a)+' → '+fdy(s.b))+'</span></div><strong>'+eur0(s.p)+'</strong><button type="button" class="px-lk" data-px="season-edit" data-id="'+esc(s.id)+'">Modifier</button></li>').join('');
+  return '<section class="px-card"><h3>Prix de base</h3><p class="px-mute">Le prix d\'une nuit sans saison ni prix particulier.</p>'+
+    '<div class="px-base"><input id="px-base" inputmode="decimal" value="'+esc(P.base!==''?P.base:u.u.p||'')+'" aria-label="Prix de base par nuit"><span>€ / nuit</span><button type="button" class="sv-btn" data-px="base-save"'+(S.canEdit?'':' disabled')+'>Enregistrer</button></div></section>'+
+    '<section class="px-card"><h3>'+mt+' '+P.m.slice(0,4)+'</h3><div class="px-kp"><div><small>Nuits occupées</small><b>'+st.occ+' / '+st.n+'</b></div><div><small>Prix moyen</small><b>'+eur0(Math.round(st.avg))+'</b></div><div><small>Nuits réservées</small><b>'+eur0(Math.round(st.rev))+'</b></div><div><small>Demande</small><b>'+dlabel(st.dem)+'</b></div></div>'+
+    '<p class="px-mute">La demande vient des dates déjà prises sur tous vos appartements (Airbnb, Booking, site, blocages).</p></section>'+
+    '<section class="px-card"><div class="px-h"><h3>Saisons</h3><button type="button" class="px-lk" data-px="season-new">+ Nouvelle saison</button></div>'+
+    (ss?'<ul class="px-seasons">'+ss+'</ul><p class="px-mute">Si deux saisons se chevauchent, la plus récente passe devant. Un prix choisi pour un jour passe toujours avant.</p>':'<p class="px-mute">Aucune saison. Choisissez des dates dans le calendrier, puis « Enregistrer comme saison ».</p>')+'</section>'+
+    '<section class="px-card"><h3>Historique des prix</h3>'+histHtml(doc)+'</section>'+aiCard();
+}
+function targetsHtml(){
+  const L=units();if(L.length<2)return '';
+  return '<details class="px-more"><summary>Appliquer aussi à d\'autres appartements</summary><div class="px-tg">'+L.map(x=>'<label><input type="checkbox" data-px="tg" value="'+esc(x.key)+'"'+(P.targets.has(x.key)?' checked':'')+(x.key===P.key?' disabled':'')+'><span>'+esc(x.r.name)+' · '+esc(x.u.n||'Appartement')+'</span></label>').join('')+'</div></details>';
+}
+function selPanel(u,doc){
+  const s=sel(),ds=range(s.a,s.b),N=ds.length,one=ds.length===1;
+  const nts=ds.map(d=>PX.night(doc,u.u.p,d)),ps=nts.map(x=>x.p),mn=Math.min(...ps),mx=Math.max(...ps),uni=mn===mx;
+  const dm=ds.reduce((t,d)=>t+demand(d),0)/N,nb=ds.filter(d=>busy(P.key,d)).length;
+  const ed=P.season&&P.season!=='new'?doc.seasons.find(x=>x.id===P.season):null,isS=!!P.season;
+  const price=P.price!==''?P.price:(uni&&mn?String(mn):'');
+  const head='<div class="px-sh"><div><small>'+(isS?(ed?'Modifier la saison':'Nouvelle saison'):(one?'Jour choisi':'Période choisie'))+'</small><h3>'+(one?fdy(s.a):fd(s.a)+' → '+fdy(s.b))+'</h3><span class="px-mute">'+N+(N>1?' nuits':' nuit')+(P.picking?' · cliquez le dernier jour':'')+'</span></div><button type="button" class="px-x" data-px="clear" aria-label="Fermer">✕</button></div>';
+  const big='<div class="px-big"><div class="px-bigv" id="px-bigv">'+(uni?eur0(mn):eur0(mn)+' – '+eur0(mx))+'</div><small>'+(uni?'prix actuel par nuit':'prix actuels par nuit (varient)')+'</small></div>';
+  const dem='<div class="px-dem"><div><small>Demande sur ces dates</small><b>'+dlabel(dm)+'</b></div><div class="px-bar"><i style="width:'+Math.round(dm*100)+'%"></i></div><small>'+Math.round(dm*100)+' % des nuits occupées sur vos appartements'+(nb?' · cet appartement : '+nb+' nuit'+(nb>1?'s':'')+' prise'+(nb>1?'s':''):'')+'</small></div>';
+  const inp='<label class="px-lab" for="px-price">'+(isS?'Prix de la saison':'Nouveau prix par nuit')+'</label><div class="px-step"><button type="button" data-px="step" data-n="-5" aria-label="Moins 5 euros">−</button><input id="px-price" inputmode="decimal" value="'+esc(price)+'" placeholder="0"><span>€</span><button type="button" data-px="step" data-n="5" aria-label="Plus 5 euros">+</button></div>'+
+    '<div class="px-chips">'+[-20,-10,10,20,30].map(p=>'<button type="button" data-px="pct" data-n="'+p+'">'+(p>0?'+':'')+p+' %</button>').join('')+'</div>'+
+    '<p class="px-mute" id="px-tot"></p>';
+  let body;
+  if(isS){
+    body=big+inp+'<label class="px-lab" for="px-sn">Nom de la saison</label><input class="px-in" id="px-sn" value="'+esc(P.sn)+'" placeholder="Ex. Haute saison, Noël, Ramadan" maxlength="40">'+
+      '<label class="px-chk"><input type="checkbox" id="px-yr"'+(P.yr?' checked':'')+'><span>Chaque année à ces dates</span></label>'+targetsHtml()+
+      '<div class="px-acts"><button type="button" class="sv-btn" data-px="season-save"'+(S.canEdit?'':' disabled')+'>'+(ed?'Enregistrer la saison':'Créer la saison')+'</button>'+(ed?'<button type="button" class="sv-btn ghost danger-t" data-px="season-del">Supprimer la saison</button>':'')+'<button type="button" class="sv-btn ghost" data-px="clear">Annuler</button></div>'+
+      '<p class="px-mute">Les dates se changent en cliquant de nouveaux jours dans le calendrier.</p>';
+  }else{
+    const hasOwn=nts.some(x=>x.k==='day');
+    body=big+dem+inp+(N>1?'<label class="px-chk"><input type="checkbox" id="px-we"'+(P.weekend?' checked':'')+'><span>Seulement les nuits de vendredi et samedi</span></label>':'')+targetsHtml()+
+      '<div class="px-acts"><button type="button" class="sv-btn" data-px="apply"'+(S.canEdit?'':' disabled')+'>Appliquer ce prix</button>'+(hasOwn?'<button type="button" class="sv-btn ghost" data-px="reset">Revenir au prix habituel</button>':'')+'</div>'+
+      '<div class="px-sep"></div><button type="button" class="px-lk big" data-px="season-from">Enregistrer ces dates comme saison →</button>'+
+      '<section class="px-card flat"><h3>Historique</h3>'+histHtml(doc)+'</section>'+aiCard();
+  }
+  return head+body;
+}
+function view(){
+  const L=units();
+  if(!L.length)return '<div class="sv-head"><h2>Prix & saisons</h2></div><p class="sv-empty">Ajoutez d\'abord un logement.</p>';
+  if(!P.key||!L.some(x=>x.key===P.key)){P.key=L[0].key}
+  if(!P.m)P.m=today().slice(0,7);
+  const u=cur(),doc=docOf(P.key),[y,m]=P.m.split('-').map(Number);
+  const opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('');
+  const legend='<div class="px-leg"><span><i class="l-base"></i>Prix de base</span><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix du jour</span><span><i class="l-heat"></i>Demande (plus foncé = plus occupé)</span><span><i class="l-busy"></i>Occupé</span></div>';
+  return '<div class="px'+(P.hide?' hide':'')+'"><div class="px-main">'+
+    '<div class="sv-head"><h2>Prix & saisons</h2></div>'+
+    '<div class="px-bar-t"><label class="px-sel"><span>Appartement</span><select data-px="unit">'+opts+'</select></label>'+
+    '<div class="px-nav"><button type="button" data-px="prev" aria-label="Mois précédent">‹</button><b>'+MONTHS[m-1]+' '+y+'</b><button type="button" data-px="next" aria-label="Mois suivant">›</button><button type="button" class="px-today" data-px="today">Aujourd\'hui</button></div>'+
+    '<button type="button" class="px-toggle" data-px="toggle" aria-label="Afficher ou masquer le panneau">'+(P.hide?'Panneau ◂':'Panneau ▸')+'</button></div>'+
+    '<div class="px-cal" id="px-cal">'+monthGrid(u,doc)+'</div>'+legend+
+    '<p class="px-mute">Cliquez un premier jour, puis un dernier jour pour choisir une période. Un panneau s\'ouvre pour fixer le prix.</p></div>'+
+    '<aside class="px-side'+(P.a?' open':'')+'" id="px-side" aria-live="polite">'+(P.a?selPanel(u,doc):overviewPanel(u,doc))+'</aside></div>';
+}
+
+/* ---------- behaviour ---------- */
+function paint(keepFocus){
+  const w=root.querySelector('.px');if(!w)return;
+  const y=scrollY,sy=(root.querySelector('#px-side')||{}).scrollTop||0,wasOpen=w.querySelector('.px-side.open');
+  w.outerHTML=view();scrollTo(0,y);const s=root.querySelector('#px-side');if(s)s.scrollTop=sy;
+  tot();
+}
+function tot(){
+  const e=root.querySelector('#px-tot'),i=root.querySelector('#px-price');if(!e||!i||!P.a)return;
+  const s=sel(),N=range(s.a,s.b).length,p=num(i.value);
+  e.textContent=p?(N+(N>1?' nuits':' nuit')+' × '+eur0(p)+' = '+eur0(nm(p*N))):'';
+}
+function hist(doc,t,a,b,from,to){doc.hist.unshift({at:new Date().toISOString().slice(0,16).replace('T',' '),by:(window.SVBOOT||{}).user||'',t,a,b,from,to});doc.hist=doc.hist.slice(0,60)}
+async function put(key,doc){return S.save('px',key,{days:doc.days,seasons:doc.seasons,hist:doc.hist})}
+function targets(){return [P.key,...[...P.targets].filter(k=>k!==P.key)]}
+async function apply(reset){
+  const s=sel(),ds=range(s.a,s.b).filter(d=>{if(!P.weekend||reset)return true;const w=new Date(d+'T12:00:00').getDay();return w===5||w===6}),p=reset?0:num(root.querySelector('#px-price').value);
+  if(!reset&&!(p>0)){toast('Indiquez un prix supérieur à 0.');return}
+  if(!ds.length){toast('Aucune nuit ne correspond (vendredi ou samedi).');return}
+  let ok=true;
+  for(const key of targets()){
+    const u=units().find(x=>x.key===key);if(!u)continue;const doc=docOf(key),before=ds.reduce((t,d)=>t+PX.night(doc,u.u.p,d).p,0)/ds.length;
+    ds.forEach(d=>{if(reset){delete doc.days[d];return}
+      const un=clone(doc);delete un.days[d];if(nm(PX.night(un,u.u.p,d).p)===nm(p))delete doc.days[d];else doc.days[d]=p});
+    const t=reset?'Prix habituel rétabli · '+ds.length+(ds.length>1?' nuits':' nuit'):(p+' € · '+ds.length+(ds.length>1?' nuits':' nuit')+(targets().length>1?' · '+(u.u.n||''):''));
+    hist(doc,t,ds[0],ds[ds.length-1],nm(before),reset?nm(PX.night(doc,u.u.p,ds[0]).p):p);
+    ok=(await put(key,doc))&&ok;
+  }
+  toast(ok?(reset?'Prix habituel rétabli. Le site est à jour.':'Prix enregistré. Le site est à jour.'):'Échec de l\'enregistrement. Rechargez la page et réessayez.');
+  P.a=P.b='';P.price='';P.weekend=false;P.targets=new Set();paint();
+}
+async function saveSeason(){
+  const s=sel(),p=num(root.querySelector('#px-price').value),n=root.querySelector('#px-sn').value.trim(),yr=root.querySelector('#px-yr').checked;
+  if(!(p>0)){toast('Indiquez le prix de la saison.');return}
+  if(!n){toast('Donnez un nom à la saison.');return}
+  let ok=true;
+  for(const key of targets()){
+    const u=units().find(x=>x.key===key);if(!u)continue;const doc=docOf(key);
+    const id=P.season!=='new'&&key===P.key?P.season:Math.random().toString(36).slice(2,8);
+    const ex=doc.seasons.findIndex(x=>x.id===id),it={id,n,a:s.a,b:s.b,p,yr};
+    if(ex>=0)doc.seasons.splice(ex,1);doc.seasons.push(it);          // la plus récente passe devant
+    hist(doc,(ex>=0?'Saison modifiée : ':'Saison créée : ')+n,s.a,s.b,null,p);
+    ok=(await put(key,doc))&&ok;
+  }
+  toast(ok?'Saison enregistrée. Le site est à jour.':'Échec de l\'enregistrement. Rechargez la page et réessayez.');
+  P.a=P.b='';P.season=null;P.price='';P.targets=new Set();paint();
+}
+function pick(d){
+  if(P.picking){P.b=d;P.picking=false}else{P.a=d;P.b='';P.picking=true}
+  if(!P.season)P.price='';
+}
+root.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-px]');if(!t||!root.querySelector('.px'))return;
+  const a=t.dataset.px;
+  if(a==='day'){pick(t.dataset.d);paint();const sd=root.querySelector('#px-side');if(innerWidth<1000&&sd)sd.scrollIntoView({behavior:'smooth',block:'nearest'})}
+  else if(a==='prev'||a==='next'){const [y,m]=P.m.split('-').map(Number),d=new Date(y,m-1+(a==='next'?1:-1),1);P.m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');paint()}
+  else if(a==='today'){P.m=today().slice(0,7);paint()}
+  else if(a==='toggle'){P.hide=!P.hide;paint()}
+  else if(a==='clear'){P.a=P.b='';P.picking=false;P.season=null;P.price='';P.targets=new Set();paint()}
+  else if(a==='step'||a==='pct'){const i=root.querySelector('#px-price'),c=num(i.value)||(()=>{const u=cur(),s=sel(),doc=docOf(P.key);return s?PX.night(doc,u.u.p,s.a).p:0})();
+    const v=a==='step'?c+ +t.dataset.n:Math.round(c*(1+ +t.dataset.n/100));i.value=String(Math.max(0,nm(v)));P.price=i.value;tot()}
+  else if(a==='apply')apply(false);
+  else if(a==='reset')apply(true);
+  else if(a==='season-from'){P.season='new';P.sn='';P.yr=false;P.price=root.querySelector('#px-price').value;paint()}
+  else if(a==='season-new'){P.season='new';P.sn='';P.yr=false;P.price='';const s=today();P.a=s;P.b=PX.addD(s,6);P.picking=false;paint()}
+  else if(a==='season-edit'){const doc=docOf(P.key),s=doc.seasons.find(x=>x.id===t.dataset.id);if(!s)return;P.season=s.id;P.sn=s.n;P.yr=!!s.yr;P.price=String(s.p);P.a=s.a;P.b=s.b;P.picking=false;P.m=s.a.slice(0,7);paint()}
+  else if(a==='season-save')saveSeason();
+  else if(a==='season-del'){
+    const d=root.querySelector('.sv-dlg');
+    const yes=await new Promise(res=>{d.innerHTML='<div class="sv-dlg-box" role="alertdialog" aria-modal="true"><p>Supprimer cette saison ? Les nuits reviennent au prix de base (ou à leur prix du jour).</p><div class="sv-row"><button class="sv-btn ghost" data-no>Annuler</button><button class="sv-btn danger" data-yes>Supprimer</button></div></div>';d.hidden=false;
+      d.onclick=ev=>{if(ev.target.closest('[data-yes]')){d.hidden=true;res(true)}else if(ev.target.closest('[data-no]')||ev.target===d){d.hidden=true;res(false)}}});
+    if(!yes)return;
+    const doc=docOf(P.key),s=doc.seasons.find(x=>x.id===P.season);doc.seasons=doc.seasons.filter(x=>x.id!==P.season);hist(doc,'Saison supprimée : '+(s?s.n:''),s?s.a:'',s?s.b:'',s?s.p:null,null);
+    const ok=await put(P.key,doc);toast(ok?'Saison supprimée.':'Échec de l\'enregistrement.');P.a=P.b='';P.season=null;paint()}
+  else if(a==='base-save'){
+    const v=num(root.querySelector('#px-base').value);if(!(v>0)){toast('Indiquez un prix de base.');return}
+    const u=cur(),r=SV().acc.find(x=>x.id===u.r.id),d=clone(r);delete d.id;delete d.from;d.units.forEach(x=>{if(x.id===u.u.id)x.p=v});
+    const doc=docOf(P.key);hist(doc,'Prix de base',null,null,+u.u.p||null,v);
+    const ok=await S.save('acc',r.id,d)&&await put(P.key,doc);P.base='';toast(ok?'Prix de base enregistré. Le site est à jour.':'Échec de l\'enregistrement.');paint()}
+});
+root.addEventListener('change',e=>{
+  const t=e.target;if(!root.querySelector('.px'))return;
+  if(t.dataset&&t.dataset.px==='unit'){P.key=t.value;P.a=P.b='';P.season=null;P.price='';P.base='';P.targets=new Set();paint()}
+  else if(t.dataset&&t.dataset.px==='tg'){t.checked?P.targets.add(t.value):P.targets.delete(t.value)}
+  else if(t.id==='px-we')P.weekend=t.checked;
+  else if(t.id==='px-yr')P.yr=t.checked;
+});
+root.addEventListener('input',e=>{
+  const t=e.target;if(!root.querySelector('.px'))return;
+  if(t.id==='px-price'){P.price=t.value;tot()}else if(t.id==='px-sn')P.sn=t.value;else if(t.id==='px-base')P.base=t.value;
+});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&P.a&&root.querySelector('.px')){P.a=P.b='';P.picking=false;P.season=null;paint()}});
+window.PXV={view,after:tot,ready:()=>!!root.querySelector('.px')};
+})();
