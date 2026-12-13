@@ -289,10 +289,10 @@ if ($path === '/account') {
         else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
     }
     shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>'
-      . '<form method="post" class="ad-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+      . '<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<button class="ad-btn">Enregistrer</button></form>');
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<button class="sv-btn">Enregistrer</button></form>');
 }
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
@@ -340,18 +340,18 @@ if ($path === '/users') {
     $rows = '';
     foreach (q('SELECT * FROM users ORDER BY id')->fetchAll() as $r) {
         $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($v) . '</option>';
-        $f = fn($do, $label, $extra = '', $cls = 'ad-txt') => '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="' . $do . '">' . $extra . '<button class="' . $cls . '">' . $label . '</button></form>';
+        $f = fn($do, $label, $extra = '', $cls = 'sv-txt') => '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="' . $do . '">' . $extra . '<button class="' . $cls . '">' . $label . '</button></form>';
         $rows .= '<li class="uc' . ($r['active'] ? '' : ' off') . '"><div><b>' . h($r['username']) . '</b>' . ($r['name'] ? ' · ' . h($r['name']) : '') . '<small>' . ($r['active'] ? 'Actif' : 'Désactivé') . ' · 2FA ' . ($r['totp_ok'] ? 'activée' : 'à configurer') . ' · dernière connexion ' . h($r['last_login'] ?: 'jamais') . ' UTC</small></div>'
           . '<div class="acts"><form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="role"><select name="role" onchange="this.form.submit()"' . ($r['id'] == $u['id'] ? ' disabled' : '') . '>' . $opts . '</select></form>'
-          . $f('toggle', $r['active'] ? 'Désactiver' : 'Réactiver', '', $r['active'] ? 'ad-txt x' : 'ad-txt') . $f('reset2fa', 'Réinit. 2FA')
-          . '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="setpw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="ad-txt">Changer</button></form></div></li>';
+          . $f('toggle', $r['active'] ? 'Désactiver' : 'Réactiver', '', $r['active'] ? 'sv-txt x' : 'sv-txt') . $f('reset2fa', 'Réinit. 2FA')
+          . '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="setpw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="sv-txt">Changer</button></form></div></li>';
     }
     $ro = ''; foreach (ROLES as $k => $v) $ro .= '<option value="' . $k . '"' . ($k === 'manager' ? ' selected' : '') . '>' . h($v) . '</option>';
     shell($u, 'users', 'Équipe', '<h1>Équipe</h1><p class="hint"><b>Propriétaire</b> : tout, y compris équipe et activité. <b>Gestionnaire</b> : modifie logements, excursions, transferts, photos, prix. <b>Lecture seule</b> : consulte sans modifier.</p>'
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="ad-ok">' . h($msg) . '</p>' : '') . '<ul class="ul">' . $rows . '</ul>'
-      . '<form method="post" class="ad-card flat"><h2>Ajouter un utilisateur</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<ul class="ul">' . $rows . '</ul>'
+      . '<form method="post" class="sv-card flat"><h2>Ajouter un utilisateur</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
       . field('Utilisateur', 'username', 'text', 'autocapitalize="none" required') . field('Nom (facultatif)', 'name') . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password" required')
-      . '<label class="ad-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="ad-btn">Créer</button></form>');
+      . '<label class="sv-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="sv-btn">Créer</button></form>');
 }
 
 if ($path === '/log') {
@@ -366,7 +366,7 @@ if ($path === '/log') {
     foreach ($rs->fetchAll() as $r) $rows .= '<tr><td>' . h($r['ts']) . '</td><td>' . h($r['username'] ?: '—') . '</td><td>' . h($r['action']) . '</td><td>' . h(trim($r['kind'] . ' ' . $r['ref'])) . '</td><td class="dt">' . nl2br(h($r['detail'])) . '</td><td>' . h($r['ip']) . '</td></tr>';
     $us = ''; foreach (q('SELECT username FROM users ORDER BY username')->fetchAll() as $r) $us .= '<option' . ($uf === $r['username'] ? ' selected' : '') . '>' . h($r['username']) . '</option>';
     shell($u, 'log', 'Activité', '<h1>Activité</h1><p class="hint">Qui a fait quoi, et quand (heure UTC). ' . $tot . ' événements.</p>'
-      . '<form class="flt" method="get"><select name="u"><option value="">Tous les utilisateurs</option>' . $us . '</select><input name="a" placeholder="Action (ex. modification)" value="' . h($af) . '"><button class="ad-btn ghost">Filtrer</button></form>'
+      . '<form class="flt" method="get"><select name="u"><option value="">Tous les utilisateurs</option>' . $us . '</select><input name="a" placeholder="Action (ex. modification)" value="' . h($af) . '"><button class="sv-btn ghost">Filtrer</button></form>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Sur</th><th>Détail</th><th>IP</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">Plus ancien →</a>' : '') . '</p>');
 }

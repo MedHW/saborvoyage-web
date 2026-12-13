@@ -15,12 +15,12 @@ const SRC={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel
 const canStore=()=>S.live&&S.canEdit;
 
 /* ---------- small pieces ---------- */
-function toast(t){const e=root.querySelector('.ad-toast');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3800)}
+function toast(t){const e=root.querySelector('.sv-toast');if(!e)return;e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3800)}
 function saved(ok){toast(ok?'Enregistré. Le site est à jour.':'Échec de l\'enregistrement. Rechargez la page et réessayez.')}
 function ask(text,yes){
   return new Promise(res=>{
-    const d=root.querySelector('.ad-dlg');
-    d.innerHTML='<div class="ad-dlg-box" role="alertdialog" aria-modal="true"><p></p><div class="ad-row"><button class="ad-btn ghost" data-no>Annuler</button><button class="ad-btn danger" data-yes></button></div></div>';
+    const d=root.querySelector('.sv-dlg');
+    d.innerHTML='<div class="sv-dlg-box" role="alertdialog" aria-modal="true"><p></p><div class="sv-row"><button class="sv-btn ghost" data-no>Annuler</button><button class="sv-btn danger" data-yes></button></div></div>';
     d.querySelector('p').textContent=text;d.querySelector('[data-yes]').textContent=yes||'Supprimer';d.hidden=false;
     d.onclick=e=>{if(e.target.closest('[data-yes]')){d.hidden=true;res(true)}else if(e.target.closest('[data-no]')||e.target===d){d.hidden=true;res(false)}};
     d.querySelector('[data-no]').focus();
@@ -31,29 +31,29 @@ function freeId(kind,name){const ids=new Set(SV()[kind].map(x=>x.id));let b=slug
 function setP(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]]??(x[k[i]]={});x[k[k.length-1]]=v}
 function fld(label,path,val,o){o=o||{};
   const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
-  return '<label class="ad-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
+  return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
 }
 function grid(arr,o){o=o||{};const L=A.ed.lists.push(arr)-1;
-  return '<div class="ad-ph">'+arr.map((p,i)=>'<figure'+(o.cover&&A.ed.d.cover===p?' class="cov"':'')+'><img src="'+img(p)+'" alt="Photo '+(i+1)+'" loading="lazy">'+
+  return '<div class="sv-ph">'+arr.map((p,i)=>'<figure'+(o.cover&&A.ed.d.cover===p?' class="cov"':'')+'><img src="'+img(p)+'" alt="Photo '+(i+1)+'" loading="lazy">'+
     (o.cover&&A.ed.d.cover===p?'<em>Couverture</em>':!o.cover&&i===0&&o.first?'<em>'+o.first+'</em>':'')+
     '<figcaption><button type="button" data-pa="left" data-l="'+L+'" data-i="'+i+'" aria-label="Déplacer avant"'+(i?'':' disabled')+'>←</button><button type="button" data-pa="right" data-l="'+L+'" data-i="'+i+'" aria-label="Déplacer après"'+(i<arr.length-1?'':' disabled')+'>→</button>'+
     (o.cover?'<button type="button" data-pa="cover" data-l="'+L+'" data-i="'+i+'" aria-label="Choisir comme photo de couverture">★</button>':'')+
     '<button type="button" class="x" data-pa="del" data-l="'+L+'" data-i="'+i+'" aria-label="Supprimer la photo">✕</button></figcaption></figure>').join('')+
-    '<label class="ad-add"><input type="file" accept="image/*" multiple data-up="'+L+'"><b>+</b>Ajouter des photos</label></div>';
+    '<label class="sv-add"><input type="file" accept="image/*" multiple data-up="'+L+'"><b>+</b>Ajouter des photos</label></div>';
 }
-function one(path,ref){return '<div class="ad-one">'+(ref?'<img src="'+img(ref)+'" alt="Photo actuelle">':'<div class="ad-none">Pas encore de photo</div>')+'<label class="ad-btn ghost"><input type="file" accept="image/*" data-up1="'+path+'">'+(ref?'Remplacer la photo':'Choisir une photo')+'</label></div>'}
+function one(path,ref){return '<div class="sv-one">'+(ref?'<img src="'+img(ref)+'" alt="Photo actuelle">':'<div class="sv-none">Pas encore de photo</div>')+'<label class="sv-btn ghost"><input type="file" accept="image/*" data-up1="'+path+'">'+(ref?'Remplacer la photo':'Choisir une photo')+'</label></div>'}
 
 /* ---------- views ---------- */
 function login(){
-  return '<div class="ad-login"><form class="ad-card" id="ad-login"><img src="img/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Espace administrateur</h1>'+
-   '<label class="ad-f"><span>Utilisateur</span><input id="ad-u" autocomplete="username" autocapitalize="none"></label>'+
-   '<label class="ad-f"><span>Mot de passe</span><input id="ad-p" type="password" autocomplete="current-password"></label>'+
-   (A.err?'<p class="ad-err">'+A.err+'</p>':'')+'<button class="ad-btn">Entrer</button><a class="ad-back" href="#">Retour au site</a></form></div>';
+  return '<div class="sv-login"><form class="sv-card" id="sv-login"><img src="img/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Espace administrateur</h1>'+
+   '<label class="sv-f"><span>Utilisateur</span><input id="sv-u" autocomplete="username" autocapitalize="none"></label>'+
+   '<label class="sv-f"><span>Mot de passe</span><input id="sv-p" type="password" autocomplete="current-password"></label>'+
+   (A.err?'<p class="sv-err">'+A.err+'</p>':'')+'<button class="sv-btn">Entrer</button><a class="sv-back" href="#">Retour au site</a></form></div>';
 }
 function banner(){
-  if(S.state==='wait')return '<p class="ad-ban">Connexion aux données du site…</p>';
+  if(S.state==='wait')return '<p class="sv-ban">Connexion aux données du site…</p>';
   if(canStore())return '';
-  return '<p class="ad-ban warn">Lecture seule : votre rôle ne permet pas de modifier le contenu.</p>';
+  return '<p class="sv-ban warn">Lecture seule : votre rôle ne permet pas de modifier le contenu.</p>';
 }
 function list(kind){
   const L=SV()[kind],m=META[kind];
@@ -61,80 +61,80 @@ function list(kind){
     const th=kind==='acc'?x.cover:kind==='exc'?x.ph[0]:x.img;
     const t=kind==='acc'?x.name:x.n;
     const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+eur(x.from)+' / nuit':''):kind==='exc'?esc(x.d)+' · '+eur(+x.p||0)+' / personne':x.seats+' places · '+x.bags+' valises';
-    return '<li class="ad-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="ad-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
-     '<div class="ad-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
+    return '<li class="sv-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="sv-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
+     '<div class="sv-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
      '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button><button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button></div></li>';
   };
-  return '<div class="ad-head"><h2>'+m.tab+'</h2><button class="ad-btn" data-act="new">+ '+m.add+'</button></div>'+
-   (L.length?'<ul class="ad-list">'+L.map(row).join('')+'</ul>':'<p class="ad-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
-   '<p class="ad-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
+  return '<div class="sv-head"><h2>'+m.tab+'</h2><button class="sv-btn" data-act="new">+ '+m.add+'</button></div>'+
+   (L.length?'<ul class="sv-list">'+L.map(row).join('')+'</ul>':'<p class="sv-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
+   '<p class="sv-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
 }
 function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {road:false,lead:6,...c,contact:{tel:'',...(c.contact||{})}}}
 function tarifs(){
   const c=tconf(),f=SV().fleet[0];
   const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
-    return '<li class="ad-item noimg"><div class="ad-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+eur(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
-  return '<div class="ad-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="ad-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à Sabor Voyages sur WhatsApp.</p><ul class="ad-list">'+
+    return '<li class="sv-item noimg"><div class="sv-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+eur(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
+  return '<div class="sv-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="sv-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Au-delà de la dernière tranche, pas de prix : le site propose d\'écrire à Sabor Voyages sur WhatsApp.</p><ul class="sv-list">'+
    row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+
-   '<li class="ad-item noimg"><div class="ad-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : WhatsApp '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="ad-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
+   '<li class="sv-item noimg"><div class="sv-it"><b>Distance et longs trajets</b><span>'+(c.road?'Distance réelle par la route (clé API)':'Distance estimée sur la carte')+'</span><span>Au-delà des tranches : WhatsApp '+esc(c.contact.tel||SV().site.tel1||'')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
 }
 function tarifEd(d){
   if(A.ed.id==='conf'){
-    return '<section class="ad-sec"><h3>Délai minimum avant un transfert</h3><label class="ad-f"><span>Heures avant la prise en charge</span><input data-b="lead" data-num="1" inputmode="numeric" value="'+esc(d.lead??6)+'"><small>Le site refuse une réservation payée dont le départ est plus proche (0 = aucun délai, maximum 168). Pour un départ plus proche, le client écrit sur WhatsApp.</small></label></section>'+
-     '<section class="ad-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
-     '<label class="ad-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
-     '<p class="ad-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
-     '<section class="ad-sec"><h3>Recherche d\'adresses</h3><label class="ad-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label></section>'+
-     '<section class="ad-sec"><h3>Longs trajets et groupes</h3>'+fld('WhatsApp de Sabor Voyages pour ces demandes (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</section>';
+    return '<section class="sv-sec"><h3>Délai minimum avant un transfert</h3><label class="sv-f"><span>Heures avant la prise en charge</span><input data-b="lead" data-num="1" inputmode="numeric" value="'+esc(d.lead??6)+'"><small>Le site refuse une réservation payée dont le départ est plus proche (0 = aucun délai, maximum 168). Pour un départ plus proche, le client écrit sur WhatsApp.</small></label></section>'+
+     '<section class="sv-sec"><h3>Distance utilisée pour choisir la tranche</h3>'+
+     '<label class="sv-f"><span>Distance</span><select data-b="road"><option value=""'+(d.road?'':' selected')+'>Estimée sur la carte (aucune clé nécessaire)</option><option value="1"'+(d.road?' selected':'')+'>Réelle par la route (clé API installée sur le serveur)</option></select></label>'+
+     '<p class="sv-hint">« Réelle par la route » demande une clé openrouteservice (gratuite) ou Google, installée par Mohamed sur le serveur. Sans clé, le site revient tout seul à la distance estimée.</p></section>'+
+     '<section class="sv-sec"><h3>Recherche d\'adresses</h3><label class="sv-f"><span>Hôtels, riads, villas et rues hors de la liste</span><select data-b="places"><option value=""'+(d.places==='google'?'':' selected')+'>OpenStreetMap (gratuit, sans clé)</option><option value="google"'+(d.places==='google'?' selected':'')+'>Google (plus complet, clé installée sur le serveur)</option></select><small>Google trouve bien plus de riads et de villas. Sans clé ou au-delà du plafond du jour, le site revient tout seul à OpenStreetMap.</small></label></section>'+
+     '<section class="sv-sec"><h3>Longs trajets et groupes</h3>'+fld('WhatsApp de Sabor Voyages pour ces demandes (avec indicatif)','contact.tel',d.contact.tel,{ph:'+212 6…',hint:'Vide : le téléphone principal du site.'})+'</section>';
   }
-  const F=SV().fleet;let h='<p class="ad-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
+  const F=SV().fleet;let h='<p class="sv-ban">'+(A.ed.id==='air'?'Transfert aéroport : trajets depuis ou vers un aéroport.':'Transfert ville : trajets dans une ville ou entre deux villes.')+' Laissez un prix vide pour ne pas proposer ce véhicule sur cette distance. Au-delà de la dernière tranche, le client contacte le responsable des transferts.</p>';
   d.bands.forEach((b,i)=>{
-    h+='<section class="ad-sec"><div class="ad-sech"><h3>'+(i?'De '+(d.bands[i-1].km||'…')+' à '+(b.km||'…')+' km':'Jusqu\'à '+(b.km||'…')+' km')+'</h3><button type="button" class="ad-txt x" data-act="band-del" data-i="'+i+'">Supprimer la tranche</button></div>'+
-      fld('Jusqu\'à (km)','bands.'+i+'.km',b.km||'',{num:1,cls:'ad-km'})+'<div class="ad-2">'+F.map(v=>fld(esc(v.n)+' (€)','bands.'+i+'.p.'+v.id,(b.p||{})[v.id]||'',{num:1})).join('')+'</div></section>';
+    h+='<section class="sv-sec"><div class="sv-sech"><h3>'+(i?'De '+(d.bands[i-1].km||'…')+' à '+(b.km||'…')+' km':'Jusqu\'à '+(b.km||'…')+' km')+'</h3><button type="button" class="sv-txt x" data-act="band-del" data-i="'+i+'">Supprimer la tranche</button></div>'+
+      fld('Jusqu\'à (km)','bands.'+i+'.km',b.km||'',{num:1,cls:'sv-km'})+'<div class="sv-2">'+F.map(v=>fld(esc(v.n)+' (€)','bands.'+i+'.p.'+v.id,(b.p||{})[v.id]||'',{num:1})).join('')+'</div></section>';
   });
-  return h+'<button type="button" class="ad-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>';
+  return h+'<button type="button" class="sv-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>';
 }
 function places(){
   const L=SV().loc||[],Z=Loc.zones();
-  return '<div class="ad-head" style="margin-top:28px"><h2>Lieux ajoutés</h2></div><p class="ad-hint">Le site connaît déjà les aéroports, gares, quartiers et grands hôtels du Maroc. Ajoutez ici vos adresses habituelles (riads, hôtels partenaires) : elles sortent dans la recherche des transferts.</p>'+
-   '<section class="ad-sec"><div class="ad-3"><label class="ad-f"><span>Nom du lieu</span><input id="pl-n" placeholder="Riad Dar Driss"></label><label class="ad-f"><span>Type</span><select id="pl-t"><option value="hotel">Hôtel ou riad</option><option value="autre">Autre adresse</option></select></label>'+
-   '<label class="ad-f"><span>Quartier ou ville</span><select id="pl-z">'+Z.map(z=>'<option value="'+z.id+'">'+esc(z.city+' · '+z.name)+'</option>').join('')+'</select></label></div><button type="button" class="ad-btn" data-act="pl-add">Ajouter ce lieu</button></section>'+
-   (L.length?'<ul class="ad-blocks ad-sec">'+L.map(p=>{const z=Loc.get(p.ref);return '<li><div><b>'+esc(p.n)+'</b><span>'+esc((p.t==='hotel'?'Hôtel ou riad':'Adresse')+(z?' · '+z.city+', '+z.name:''))+'</span></div><button type="button" class="ad-txt x" data-act="pl-del" data-id="'+esc(p.id)+'">Retirer</button></li>'}).join('')+'</ul>':'');
+  return '<div class="sv-head" style="margin-top:28px"><h2>Lieux ajoutés</h2></div><p class="sv-hint">Le site connaît déjà les aéroports, gares, quartiers et grands hôtels du Maroc. Ajoutez ici vos adresses habituelles (riads, hôtels partenaires) : elles sortent dans la recherche des transferts.</p>'+
+   '<section class="sv-sec"><div class="sv-3"><label class="sv-f"><span>Nom du lieu</span><input id="pl-n" placeholder="Riad Dar Driss"></label><label class="sv-f"><span>Type</span><select id="pl-t"><option value="hotel">Hôtel ou riad</option><option value="autre">Autre adresse</option></select></label>'+
+   '<label class="sv-f"><span>Quartier ou ville</span><select id="pl-z">'+Z.map(z=>'<option value="'+z.id+'">'+esc(z.city+' · '+z.name)+'</option>').join('')+'</select></label></div><button type="button" class="sv-btn" data-act="pl-add">Ajouter ce lieu</button></section>'+
+   (L.length?'<ul class="sv-blocks sv-sec">'+L.map(p=>{const z=Loc.get(p.ref);return '<li><div><b>'+esc(p.n)+'</b><span>'+esc((p.t==='hotel'?'Hôtel ou riad':'Adresse')+(z?' · '+z.city+', '+z.name:''))+'</span></div><button type="button" class="sv-txt x" data-act="pl-del" data-id="'+esc(p.id)+'">Retirer</button></li>'}).join('')+'</ul>':'');
 }
 function editor(){
   const e=A.ed,d=e.d;e.lists=[];let h='';
   const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':e.id==='conf'?'Distance et longs trajets':'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
-  h+='<form id="ad-form" novalidate><div class="ad-head"><h2>'+title+'</h2></div>';
+  h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
   else if(e.kind==='acc'){
-    h+='<section class="ad-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4})+
-      '<p class="ad-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
+    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4})+
+      '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
     d.units.forEach((u,i)=>{
-      h+='<section class="ad-sec"><div class="ad-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="ad-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
-       '<div class="ad-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (€)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
-       '<div class="ad-lab">Photos ('+u.ph.length+')</div>'+grid(u.ph,{cover:true})+'</section>';
+      h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
+       '<div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (€)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
+       '<div class="sv-lab">Photos ('+u.ph.length+')</div>'+grid(u.ph,{cover:true})+'</section>';
     });
-    h+='<button type="button" class="ad-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>';
+    h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>';
   }else if(e.kind==='exc'){
-    h+='<section class="ad-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="ad-2">'+fld('Prix par personne (€)','p',d.p||'',{num:1})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
+    h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (€)','p',d.p||'',{num:1})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
       fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
-      '<section class="ad-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
-      '<section class="ad-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="ad-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="ad-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
-      '<button type="button" class="ad-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
+      '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
+      '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
+      '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
   }else if(e.kind==='fleet'){
-    h+='<section class="ad-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="ad-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
-      '<p class="ad-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
+    h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
+      '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
-    h+='<section class="ad-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="ad-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyages » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="ad-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
-      '<p class="ad-hint">Position du panneau dans votre photo, en % (gauche, haut, largeur, hauteur). Laissez vide pour afficher le nom sous la photo.</p><div class="ad-2">'+fld('Gauche (%)','greetPos.x',(d.greetPos||{}).x??'',{num:1})+fld('Haut (%)','greetPos.y',(d.greetPos||{}).y??'',{num:1})+fld('Largeur (%)','greetPos.w',(d.greetPos||{}).w??'',{num:1})+fld('Hauteur (%)','greetPos.h',(d.greetPos||{}).h??'',{num:1})+'</div></section>'+
-      '<section class="ad-sec"><h3>Logo</h3><p class="ad-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="ad-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="ad-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
-      '<section class="ad-sec"><h3>Page d\'accueil</h3><label class="ad-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="ad-lab">Photos du carrousel ('+d.slides.length+')</div><p class="ad-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
-      '<section class="ad-sec"><h3>Coordonnées</h3><div class="ad-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
-      '<section class="ad-sec"><h3>Mentions légales</h3><p class="ad-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="ad-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
-      '<section class="ad-sec"><h3>Conditions générales de vente</h3><p class="ad-hint">Une ligne qui commence par ## est un titre. {addr}, {tel1} et {mail} sont remplacés par vos coordonnées.</p>'+fld('Texte','cgv',d.cgv||Legal.DEF,{area:18})+'</section>';
+    h+='<section class="sv-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="sv-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyages » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="sv-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
+      '<p class="sv-hint">Position du panneau dans votre photo, en % (gauche, haut, largeur, hauteur). Laissez vide pour afficher le nom sous la photo.</p><div class="sv-2">'+fld('Gauche (%)','greetPos.x',(d.greetPos||{}).x??'',{num:1})+fld('Haut (%)','greetPos.y',(d.greetPos||{}).y??'',{num:1})+fld('Largeur (%)','greetPos.w',(d.greetPos||{}).w??'',{num:1})+fld('Hauteur (%)','greetPos.h',(d.greetPos||{}).h??'',{num:1})+'</div></section>'+
+      '<section class="sv-sec"><h3>Logo</h3><p class="sv-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="sv-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="sv-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
+      '<section class="sv-sec"><h3>Page d\'accueil</h3><label class="sv-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="sv-lab">Photos du carrousel ('+d.slides.length+')</div><p class="sv-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
+      '<section class="sv-sec"><h3>Coordonnées</h3><div class="sv-2">'+fld('Téléphone et WhatsApp','tel1',d.tel1)+fld('Téléphone du bureau','tel2',d.tel2)+'</div>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
+      '<section class="sv-sec"><h3>Mentions légales</h3><p class="sv-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="sv-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de voyages','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
+      '<section class="sv-sec"><h3>Conditions générales de vente</h3><p class="sv-hint">Une ligne qui commence par ## est un titre. {addr}, {tel1} et {mail} sont remplacés par vos coordonnées.</p>'+fld('Texte','cgv',d.cgv||Legal.DEF,{area:18})+'</section>';
   }
-  h+='<div class="ad-save">'+(A.busy?'<span class="ad-busy">Envoi des photos…</span>':'')+(e.kind==='site'?'':'<button type="button" class="ad-btn ghost" data-act="cancel">Annuler</button>')+'<button class="ad-btn"'+(A.busy?' disabled':'')+'>Enregistrer</button></div></form>';
+  h+='<div class="sv-save">'+(A.busy?'<span class="sv-busy">Envoi des photos…</span>':'')+(e.kind==='site'?'':'<button type="button" class="sv-btn ghost" data-act="cancel">Annuler</button>')+'<button class="sv-btn"'+(A.busy?' disabled':'')+'>Enregistrer</button></div></form>';
   return h;
 }
 
@@ -143,39 +143,39 @@ function calKey(){return A.cal.acc+'--'+A.cal.unit}
 function calDoc(){const c=SV().cal[calKey()]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice()}}
 function month(ym,blocks){
   const [y,m]=ym.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7;
-  let h='<div class="ad-mo"><b>'+first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})+'</b><div class="ad-days"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i>'+'<span></span>'.repeat(off);
+  let h='<div class="sv-mo"><b>'+first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})+'</b><div class="sv-days"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i>'+'<span></span>'.repeat(off);
   for(let d=1;d<=n;d++){const s=ym+'-'+String(d).padStart(2,'0'),b=blocks.find(k=>k.a<=s&&s<k.b);h+='<span'+(b?' class="b-'+esc(b.src)+'" title="'+esc(SRC[b.src]||'')+'"':'')+'>'+d+'</span>'}
   return h+'</div></div>';
 }
 function nextYm(ym,k){const [y,m]=ym.split('-').map(Number),d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function calView(){
   const accs=SV().acc.filter(r=>r.units.length);
-  if(!accs.length)return '<div class="ad-head"><h2>Calendriers</h2></div><p class="ad-empty">Ajoutez d\'abord un logement.</p>';
+  if(!accs.length)return '<div class="sv-head"><h2>Calendriers</h2></div><p class="sv-empty">Ajoutez d\'abord un logement.</p>';
   let r=accs.find(x=>x.id===A.cal.acc)||accs[0];A.cal.acc=r.id;
   let u=r.units.find(x=>x.id===A.cal.unit)||r.units[0];A.cal.unit=u.id;
   if(!A.cal.m)A.cal.m=iso(new Date()).slice(0,7);
   const c=calDoc(),bl=c.blocks.map((b,i)=>({...b,i})).sort((x,y)=>x.a<y.a?-1:1),today=iso(new Date());
   const tok=((window.SVBOOT||{}).ical||{})[r.id+'--'+u.id]||'',link=pf=>location.origin+'/ical/'+r.id+'-'+u.id+'.ics?t='+tok+(pf?'&for='+pf:'');
-  return '<div class="ad-head"><h2>Calendriers</h2></div>'+
-  '<section class="ad-sec"><div class="ad-2"><label class="ad-f"><span>Résidence</span><select id="cal-acc">'+accs.map(x=>'<option value="'+esc(x.id)+'"'+(x===r?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
-   '<label class="ad-f"><span>Appartement</span><select id="cal-unit">'+r.units.map((x,i)=>'<option value="'+esc(x.id)+'"'+(x===u?' selected':'')+'>'+(i+1)+'. '+esc(x.n)+'</option>').join('')+'</select></label></div>'+
-   '<div class="ad-calnav"><button type="button" data-act="cal-prev" aria-label="Mois précédent">‹</button><button type="button" data-act="cal-next" aria-label="Mois suivant">›</button></div>'+
-   '<div class="ad-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+
-   '<p class="ad-leg">'+['airbnb','booking','autre','manuel','site'].map(k=>'<span><i class="b-'+k+'"></i>'+SRC[k]+'</span>').join('')+'</p></section>'+
-  '<section class="ad-sec"><h3>Recevoir les réservations d\'Airbnb et de Booking</h3><p class="ad-hint">Collez ici le lien « Exporter le calendrier » (iCal) de chaque plateforme pour cet appartement.</p>'+
-   '<label class="ad-f"><span>Lien iCal Airbnb</span><input id="cu-airbnb" inputmode="url" placeholder="https://www.airbnb.fr/calendar/ical/…" value="'+esc(c.urls.airbnb)+'"></label>'+
-   '<label class="ad-f"><span>Lien iCal Booking.com</span><input id="cu-booking" inputmode="url" placeholder="https://ical.booking.com/v1/export?t=…" value="'+esc(c.urls.booking)+'"></label>'+
-   '<label class="ad-f"><span>Autre plateforme</span><input id="cu-autre" inputmode="url" placeholder="https://…" value="'+esc(c.urls.autre)+'"></label>'+
-   '<button type="button" class="ad-btn" data-act="cal-urls">Enregistrer les liens</button>'+
-   '<p class="ad-hint">La lecture automatique de ces liens, toutes les 15 minutes, démarre quand le site est installé sur son serveur. D\'ici là, importez le fichier .ics de la plateforme :</p>'+
-   '<div class="ad-2"><label class="ad-f"><span>Le fichier vient de</span><select id="cs-src"><option value="airbnb">Airbnb</option><option value="booking">Booking.com</option><option value="autre">Autre plateforme</option></select></label>'+
-   '<label class="ad-btn ghost file"><input type="file" accept=".ics,text/calendar" data-ics>Importer un fichier .ics</label></div></section>'+
-  '<section class="ad-sec"><h3>Envoyer nos réservations vers Airbnb et Booking</h3><p class="ad-hint">Ce lien se colle dans « Importer un calendrier » sur chaque plateforme. Il sera actif à la mise en ligne.</p>'+
-   '<label class="ad-f"><span>Lien à donner à Airbnb</span><input readonly value="'+esc(link('airbnb'))+'" onfocus="this.select()"></label>'+'<label class="ad-f"><span>Lien à donner à Booking.com</span><input readonly value="'+esc(link('booking'))+'" onfocus="this.select()"></label>'+'<label class="ad-f"><span>Lien pour une autre plateforme</span><input readonly value="'+esc(link('autre'))+'" onfocus="this.select()"></label><p class="ad-hint">Ces liens contiennent une clé secrète : ne les publiez pas. Chacun exclut les dates qui viennent de la plateforme à laquelle il est donné, et envoie toutes les autres (réservations du site, blocages manuels et dates des autres plateformes importées).</p>'+
-   '<button type="button" class="ad-btn ghost" data-act="cal-export">Télécharger le .ics maintenant</button></section>'+
-  '<section class="ad-sec"><h3>Bloquer des dates à la main</h3><div class="ad-3"><label class="ad-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="ad-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="ad-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
-   '<button type="button" class="ad-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
-  '<section class="ad-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="ad-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t?' · '+esc(b.t):'')+'</span></div><button type="button" class="ad-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button></li>').join('')+'</ul>':'<p class="ad-empty">Aucune date occupée pour cet appartement.</p>')+'</section>';
+  return '<div class="sv-head"><h2>Calendriers</h2></div>'+
+  '<section class="sv-sec"><div class="sv-2"><label class="sv-f"><span>Résidence</span><select id="cal-acc">'+accs.map(x=>'<option value="'+esc(x.id)+'"'+(x===r?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
+   '<label class="sv-f"><span>Appartement</span><select id="cal-unit">'+r.units.map((x,i)=>'<option value="'+esc(x.id)+'"'+(x===u?' selected':'')+'>'+(i+1)+'. '+esc(x.n)+'</option>').join('')+'</select></label></div>'+
+   '<div class="sv-calnav"><button type="button" data-act="cal-prev" aria-label="Mois précédent">‹</button><button type="button" data-act="cal-next" aria-label="Mois suivant">›</button></div>'+
+   '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+
+   '<p class="sv-leg">'+['airbnb','booking','autre','manuel','site'].map(k=>'<span><i class="b-'+k+'"></i>'+SRC[k]+'</span>').join('')+'</p></section>'+
+  '<section class="sv-sec"><h3>Recevoir les réservations d\'Airbnb et de Booking</h3><p class="sv-hint">Collez ici le lien « Exporter le calendrier » (iCal) de chaque plateforme pour cet appartement.</p>'+
+   '<label class="sv-f"><span>Lien iCal Airbnb</span><input id="cu-airbnb" inputmode="url" placeholder="https://www.airbnb.fr/calendar/ical/…" value="'+esc(c.urls.airbnb)+'"></label>'+
+   '<label class="sv-f"><span>Lien iCal Booking.com</span><input id="cu-booking" inputmode="url" placeholder="https://ical.booking.com/v1/export?t=…" value="'+esc(c.urls.booking)+'"></label>'+
+   '<label class="sv-f"><span>Autre plateforme</span><input id="cu-autre" inputmode="url" placeholder="https://…" value="'+esc(c.urls.autre)+'"></label>'+
+   '<button type="button" class="sv-btn" data-act="cal-urls">Enregistrer les liens</button>'+
+   '<p class="sv-hint">La lecture automatique de ces liens, toutes les 15 minutes, démarre quand le site est installé sur son serveur. D\'ici là, importez le fichier .ics de la plateforme :</p>'+
+   '<div class="sv-2"><label class="sv-f"><span>Le fichier vient de</span><select id="cs-src"><option value="airbnb">Airbnb</option><option value="booking">Booking.com</option><option value="autre">Autre plateforme</option></select></label>'+
+   '<label class="sv-btn ghost file"><input type="file" accept=".ics,text/calendar" data-ics>Importer un fichier .ics</label></div></section>'+
+  '<section class="sv-sec"><h3>Envoyer nos réservations vers Airbnb et Booking</h3><p class="sv-hint">Ce lien se colle dans « Importer un calendrier » sur chaque plateforme. Il sera actif à la mise en ligne.</p>'+
+   '<label class="sv-f"><span>Lien à donner à Airbnb</span><input readonly value="'+esc(link('airbnb'))+'" onfocus="this.select()"></label>'+'<label class="sv-f"><span>Lien à donner à Booking.com</span><input readonly value="'+esc(link('booking'))+'" onfocus="this.select()"></label>'+'<label class="sv-f"><span>Lien pour une autre plateforme</span><input readonly value="'+esc(link('autre'))+'" onfocus="this.select()"></label><p class="sv-hint">Ces liens contiennent une clé secrète : ne les publiez pas. Chacun exclut les dates qui viennent de la plateforme à laquelle il est donné, et envoie toutes les autres (réservations du site, blocages manuels et dates des autres plateformes importées).</p>'+
+   '<button type="button" class="sv-btn ghost" data-act="cal-export">Télécharger le .ics maintenant</button></section>'+
+  '<section class="sv-sec"><h3>Bloquer des dates à la main</h3><div class="sv-3"><label class="sv-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="sv-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="sv-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
+   '<button type="button" class="sv-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
+  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t?' · '+esc(b.t):'')+'</span></div><button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button></li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>';
 }
 function parseIcs(text,src){
   const lines=text.replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n'),out=[];let ev=null;
@@ -203,12 +203,12 @@ function draw(){
   if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
   const y=scrollY;
   root.innerHTML=
-   '<nav class="ad-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
-   '<div class="ad-body">'+banner()+(A.ed?editor():A.tab==='cal'?calView():list(A.tab))+'</div><div class="ad-toast" role="status" hidden></div><div class="ad-dlg" hidden></div>';
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<div class="sv-body">'+banner()+(A.ed?editor():A.tab==='cal'?calView():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   scrollTo(0,y);
 }
 window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;root.hidden=true;root.innerHTML=''}};
-addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#ad-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.ad-ban'),n=banner();if(b&&!n)b.remove()}});
+addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#sv-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.sv-ban'),n=banner();if(b&&!n)b.remove()}});
 
 /* ---------- saving ---------- */
 function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,d.greet,...(d.slides||[])]}
@@ -274,11 +274,11 @@ async function upload(files,done,o){
 /* ---------- events ---------- */
 root.addEventListener('submit',e=>{
   e.preventDefault();
-  if(e.target.id==='ad-login'){
-    const u=root.querySelector('#ad-u').value.trim().toLowerCase(),p=root.querySelector('#ad-p').value;
+  if(e.target.id==='sv-login'){
+    const u=root.querySelector('#sv-u').value.trim().toLowerCase(),p=root.querySelector('#sv-p').value;
     if(hash(u+':'+p)===KEY){A.in=true;A.err='';try{sessionStorage.setItem('sv-adm','1')}catch(x){}}else A.err='Utilisateur ou mot de passe incorrect.';
     draw();
-  }else if(e.target.id==='ad-form'&&!A.busy)save();
+  }else if(e.target.id==='sv-form'&&!A.busy)save();
 });
 root.addEventListener('input',e=>{
   const b=e.target.dataset.b;if(!b||!A.ed)return;
