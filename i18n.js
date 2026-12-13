@@ -42,7 +42,7 @@ function start(){
 function url(l){return (l==='fr'?'/':'/'+l+'/')+location.search+location.hash}
 function switcher(){
   const names={fr:'Français',en:'English',es:'Español'};
-  const h='<div class="lang notranslate" role="group" aria-label="Langue">'+['fr','en','es'].map(l=>'<a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'" title="'+names[l]+'"'+(l===L?' aria-current="true"':'')+'>'+l.toUpperCase()+'</a>').join('')+'</div>';
+  const h='<div class="lang notranslate" role="group" aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>'+['fr','en','es'].map(l=>'<a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'" title="'+names[l]+'"'+(l===L?' aria-current="true"':'')+'>'+l.toUpperCase()+'</a>').join('')+'</div>';
   const call=document.getElementById('call');if(call)call.insertAdjacentHTML('beforebegin',h);
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
   addEventListener('hashchange',upd);

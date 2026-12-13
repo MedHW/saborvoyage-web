@@ -204,6 +204,7 @@ add({
 "On vous attendra à la réception, avec ce panneau":["We will wait for you at reception, with this sign","Te esperaremos en la recepción con este cartel"],
 "Nous suivons votre vol. S'il a du retard, le chauffeur vous attend jusqu'à 1 h, sans frais en plus.":["We track your flight. If it is late, the driver waits up to 1 hour at no extra cost.","Seguimos tu vuelo. Si se retrasa, el conductor te espera hasta 1 h sin coste añadido."],
 "Le chauffeur arrive à l'heure prévue. Attente gratuite : 15 minutes.":["The driver arrives at the agreed time. Free waiting time: 15 minutes.","El conductor llega a la hora prevista. Espera gratuita: 15 minutos."],
+"BIENVENUE":["WELCOME","BIENVENIDO"],
 "VOTRE NOM":["YOUR NAME","TU NOMBRE"],
 "Chauffeur Sabor Voyages avec un panneau au nom du client":["Sabor Voyages driver holding a sign with the client's name","Conductor de Sabor Voyages con un cartel con el nombre del cliente"],
 "Paiement":["Payment","Pago"],

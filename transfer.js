@@ -275,5 +275,7 @@ V.addEventListener('click',e=>{
   T.step=to;page();scrollTo(0,0);
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
-window.Transfer={mount,page,steps,state:T,conf,one,manager,bands};
+/* photo d'accueil (celle de l'admin si elle existe) pour la carte « Arriver » de l'accueil */
+function greetPhoto(){const s=SV.site||{},own=!!s.greet;return {src:own?K.img(s.greet):'img/accueil-chauffeur.jpg',pos:own?s.greetPos:GREET_POS}}
+window.Transfer={mount,page,steps,greetPhoto,state:T,conf,one,manager,bands};
 })();
