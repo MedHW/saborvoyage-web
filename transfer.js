@@ -262,13 +262,13 @@ V.addEventListener('click',e=>{
   if(T.step==='contact'&&to==='pay'){const c=T.c;
     if(!c.fn.trim()||!c.ln.trim()){err('Indiquez votre prénom et votre nom.');return}
     if(!/^\S+@\S+\.\S+$/.test(c.mail.trim())){err('Vérifiez l\'adresse e-mail.');return}
-    if(c.tel.replace(/\D/g,'').length<6){err('Indiquez un numéro de téléphone.');return}}
+    {const pb=window.Phone?Phone.problem(c.iso||'MA',c.tel,c.cc||'+212'):(c.tel.replace(/\D/g,'').length<6?'Indiquez un numéro de téléphone.':'');if(pb){err(pb);return}}}
   if(T.step==='pay'&&to==='done'){
     if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
     const lab=st.textContent,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
     btn.disabled=true;btn.textContent='Redirection vers le paiement sécurisé…';
     Pay.start({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:total(T.veh),
-      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:'fr',el:Date.now()-(T.t0||Date.now()),website:''})
+      customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(T.t0||Date.now()),website:''})
      .then(r=>{if(!r.ok){btn.disabled=false;btn.textContent=lab;err(Pay.errText(r))}});
     return}
   if(to==='pay')T.t0=Date.now();
