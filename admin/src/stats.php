@@ -65,7 +65,7 @@ function stats_ingest(): never {
         $n = $row ? (int)$row['n'] : 0;
         if ($n >= 600) { http_response_code(204); exit; }
         $dev = in_array($j['d'] ?? '', ['m', 'd', 't'], true) ? $j['d'] : '';
-        $lg = in_array($j['l'] ?? '', ['fr', 'en', 'es'], true) ? $j['l'] : '';
+        $lg = in_array($j['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $j['l'] : '';
         $src = in_array($j['r'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $j['r'] : '';
         $ins = db()->prepare('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $c = 0;
@@ -98,7 +98,7 @@ function stats_link_booking(string $ref, array $in): void {
         ensure_stats_schema();
         $dev = in_array($in['sd'] ?? '', ['m', 'd', 't'], true) ? $in['sd'] : '';
         $src = in_array($in['sr'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $in['sr'] : '';
-        $lg = in_array($in['lang'] ?? '', ['fr', 'en', 'es'], true) ? $in['lang'] : '';
+        $lg = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : '';
         q('INSERT INTO st_bk (ref,sid,dev,lg,src) VALUES (?,?,?,?,?)', [$ref, $sid, $dev, $lg, $src]);
     } catch (Throwable $e) {}
 }

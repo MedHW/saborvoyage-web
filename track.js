@@ -68,7 +68,7 @@ function view(k,i){
   endView();cur={k,i:i||''};push({t:'pv',k,i:i||''});
 }
 function route(){
-  const PRE=(location.pathname.match(/^\/(en|es)(?=\/|$)/)||[''])[0];
+  const PRE=(location.pathname.match(/^\/(en|es|ar)(?=\/|$)/)||[''])[0];
   const h=decodeURIComponent(location.pathname.slice(PRE.length)).replace(/^\/+|\/+$/g,'').replace(/\/index\.html$/,'');
   if(h.startsWith('logement/'))view('acc',h.slice(9));
   else if(h.startsWith('excursion/'))view('exc',h.slice(10));
