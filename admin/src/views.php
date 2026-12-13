@@ -10,15 +10,15 @@ function page(string $title, string $body, string $class = '', string $formActio
     exit;
 }
 function field(string $label, string $name, string $type = 'text', string $extra = '', string $val = ''): string {
-    return '<label class="ad-f"><span>' . $label . '</span><input name="' . $name . '" type="' . $type . '" value="' . h($val) . '" ' . $extra . '></label>';
+    return '<label class="sv-f"><span>' . $label . '</span><input name="' . $name . '" type="' . $type . '" value="' . h($val) . '" ' . $extra . '></label>';
 }
 function login_page(string $err = '', string $user = ''): never {
-    page('Connexion', '<div class="ad-login"><form class="ad-card" method="post" action="/login">'
+    page('Connexion', '<div class="sv-login"><form class="sv-card" method="post" action="/login">'
       . '<img src="/assets/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Espace administrateur</h1>'
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Utilisateur', 'username', 'text', 'autocomplete="username" autocapitalize="none" required autofocus', $user)
       . field('Mot de passe', 'password', 'password', 'autocomplete="current-password" required')
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . '<button class="ad-btn">Continuer</button></form></div>');
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . '<button class="sv-btn">Continuer</button></form></div>');
 }
 function totp_page(array $u, string $err = ''): never {
     $enrol = !$u['totp_ok'];
@@ -27,14 +27,14 @@ function totp_page(array $u, string $err = ''): never {
     $intro = $enrol
       ? '<p>Première connexion : ajoutez ce compte dans <b>Google Authenticator</b> (ou Microsoft Authenticator, Authy) avec « Saisir une clé de configuration », puis entrez le code à 6 chiffres.</p><p class="key"><small>Clé</small><code>' . h($sec) . '</code></p><p class="key"><a href="' . h($uri) . '">Ouvrir dans l\'application</a></p>'
       : '<p>Entrez le code à 6 chiffres de votre application d\'authentification.</p>';
-    page('Vérification', '<div class="ad-login"><form class="ad-card" method="post" action="/login/2fa"><h1>Vérification en 2 étapes</h1>' . $intro
+    page('Vérification', '<div class="sv-login"><form class="sv-card" method="post" action="/login/2fa"><h1>Vérification en 2 étapes</h1>' . $intro
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Code', 'code', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="8" required autofocus')
-      . ($err ? '<p class="ad-err">' . h($err) . '</p>' : '') . '<button class="ad-btn">Valider</button><a class="ad-back" href="/logout">Annuler</a></form></div>');
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . '<button class="sv-btn">Valider</button><a class="sv-back" href="/logout">Annuler</a></form></div>');
 }
 function topbar(array $u, string $cur = ''): string {
     $l = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $t . '</a>';
-    return '<header class="ad-top"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b>'
+    return '<header class="sv-top"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b>'
       . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
       . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Sortir</a></header>';
 }
