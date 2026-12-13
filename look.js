@@ -49,22 +49,51 @@ function band(hero){
   el.innerHTML=`<svg width="100%" height="100%"><defs>${tile}</defs><rect width="100%" height="100%" fill="#1A1512"/><rect width="100%" height="100%" fill="url(#lkb)"/></svg>`;
   sl.after(el);
 }
+
+/* ---- C with a real image: prints, a postage stamp, a postmark that carries the slogan ---- */
+function postmark(cls){
+  const r=74,L=2*Math.PI*r-6,t='KEEP TRAVEL SIMPLE ★ SABOR VOYAGES ★ ';
+  let w='';for(let k=0;k<5;k++){let d=`M196 ${62+k*19}`;for(let x=196;x<=420;x+=4)d+=`L${x} ${f(62+k*19+6*Math.sin((x-196)/38*2*Math.PI))}`;w+=`<path d="${d}"/>`}
+  return `<svg class="pm ${cls||''}" viewBox="0 0 420 200" role="img" aria-label="Keep travel simple">
+   <defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+   <path id="pmc" d="M100 ${100+r}A${r} ${r} 0 1 1 100.01 ${100+r}"/></defs>
+   <g filter="url(#ink)"><circle cx="100" cy="100" r="93" class="pmr"/><circle cx="100" cy="100" r="59" class="pmr2"/>
+   <text class="pmt"><textPath href="#pmc" textLength="${f(L)}" lengthAdjust="spacing">${t}</textPath></text>
+   <text x="100" y="98" text-anchor="middle" class="pmc">MAROC</text><line x1="62" y1="108" x2="138" y2="108" class="pmr2"/><text x="100" y="128" text-anchor="middle" class="pmd">2026</text>
+   <g class="pmw">${w}</g></g></svg>`;
+}
+function prints(hero,k){
+  const ims=[...hero.querySelectorAll('.slides img')].map(i=>i.currentSrc||i.src).filter(Boolean);
+  const ph=i=>ims[i%Math.max(1,ims.length)]||'';
+  const W=hero.clientWidth,small=W<900;
+  const box=document.createElement('div');box.className='pc pc'+k;box.setAttribute('aria-hidden','true');
+  const fig=(i,cls,cap)=>`<figure class="print ${cls}"><img src="${ph(i)}" alt="" decoding="async">${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;
+  if(k===1)box.innerHTML=fig(0,'p1','')+postmark('on1');
+  if(k===2)box.innerHTML=fig(1,'p2a','')+fig(0,'p2b','')+fig(2,'p2c','');
+  if(k===3)box.innerHTML=fig(0,'p3','Marrakech · Palmeraie');
+  if(k===4)box.innerHTML=`<div class="stamp"><div class="st-in"><img src="${ph(0)}" alt=""><span>MAROC</span><b>Sabor Voyages</b></div></div>`+postmark('on4');
+  const wr=hero.querySelector('.wrap'),fd=hero.querySelector('.find');
+  if(small){wr.insertBefore(box,fd)}else hero.insertBefore(box,wr);
+  hero.classList.add('pc-on','pck'+k);
+}
+
 let cur=null,rz=0;
 function build(hero,v){
-  hero.querySelectorAll('.relief,.band8,.archline,.lk-mark').forEach(e=>e.remove());
+  hero.querySelectorAll('.relief,.band8,.archline,.lk-mark,.pc').forEach(e=>e.remove());hero.classList.remove('pc-on','pck1','pck2','pck3','pck4');
   const sl=hero.querySelector('.slides');if(sl){sl.removeAttribute('style');sl.classList.remove('lk-photo')}
   if(v==='a')layA(hero);
   if(v==='b'){const s=hero.querySelector('.slogan');if(s)s.insertAdjacentHTML('beforebegin',MARK)}
-  if(v==='c')relief(hero);
+  if(v[0]==='c')relief(hero);
+  if(/^c[1-4]$/.test(v))prints(hero,+v[1]);
   if(v==='d'){if(sl&&hero.clientWidth>=900)sl.classList.add('lk-photo');band(hero)}
   cur={hero,v,W:hero.clientWidth};
 }
 addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(cur&&document.body.contains(cur.hero)&&Math.abs(cur.hero.clientWidth-cur.W)>20)build(cur.hero,cur.v)},150)},{passive:true});
 window.Look={mount(hero,v){
-  if(!hero||!/^[abcd]$/.test(v))return;
+  if(!hero||!/^([abd]|c[1-4]?)$/.test(v))return;
   if(!document.getElementById('lk-font')){const l=document.createElement('link');l.id='lk-font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap';document.head.appendChild(l)}
   document.documentElement.classList.add('look');
-  hero.classList.remove('lk-a','lk-b','lk-c','lk-d');hero.classList.add('lk-'+v);
+  hero.classList.remove('lk-a','lk-b','lk-c','lk-d');hero.classList.add('lk-'+v[0]);
   build(hero,v);
   /* fonts and photos change the height: lay out again once they are in */
   document.fonts&&document.fonts.ready.then(()=>{if(cur&&cur.hero===hero)build(hero,v)});

@@ -163,3 +163,59 @@ html.anim .hero.lk-c .relief{animation:lkf 2s ease both}
  .hero.lk-d .slogan{font-size:48px}
  .hero.lk-d .svc{display:block!important;font-size:11px;margin-top:12px}
 }
+
+/* ---------------- C + a real image: prints and stamps ---------------- */
+.pc{pointer-events:none}
+.print{margin:0;background:#FFFDF8;padding:10px 10px 12px;box-shadow:0 1px 1px rgba(60,35,15,.08),0 2px 6px rgba(60,35,15,.06),0 26px 44px -22px rgba(60,35,15,.5);position:absolute}
+.print img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;filter:sepia(.18) saturate(.88) contrast(1.04) brightness(1.02)}
+.print figcaption{font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:#6F655C;padding:12px 2px 2px}
+.pm{position:absolute;overflow:visible;mix-blend-mode:multiply;opacity:.86}
+.pm .pmr{fill:none;stroke:#8F3B1F;stroke-width:3}
+.pm .pmr2{fill:none;stroke:#8F3B1F;stroke-width:1.6}
+.pm .pmt{font:700 14.5px 'Plus Jakarta Sans',system-ui,sans-serif;fill:#8F3B1F;letter-spacing:0}
+.pm .pmc{font:800 21px 'Plus Jakarta Sans',system-ui,sans-serif;fill:#8F3B1F;letter-spacing:.14em}
+.pm .pmd{font:600 13px ui-monospace,Menlo,monospace;fill:#8F3B1F;letter-spacing:.2em}
+.pm .pmw path{fill:none;stroke:#8F3B1F;stroke-width:2.6;stroke-linecap:round}
+/* the slogan lives in the postmark (C1, C4): the text stays for search engines and screen readers */
+.hero.pck1 .slogan,.hero.pck4 .slogan{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* C2, C3: the slogan set quietly, tracked capitals */
+.hero.pck2 .slogan,.hero.pck3 .slogan{font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;font-size:clamp(13px,1.3vw,16px)!important;font-weight:600!important;letter-spacing:.34em!important;text-transform:uppercase;color:var(--ink)!important;margin-top:20px!important;line-height:1.4!important}
+.hero.pck2 .slogan em,.hero.pck3 .slogan em{font-style:normal;color:var(--acc)!important}
+.hero.pc-on .svc{display:none!important}
+html.anim .print,html.anim .stamp{animation:dev 1.6s cubic-bezier(.2,.8,.2,1) .2s backwards}
+@keyframes dev{from{opacity:0;transform:translateY(14px) rotate(var(--r0,0deg))}}
+html.anim .print img,html.anim .stamp img{animation:fix 2.6s ease .4s backwards}
+@keyframes fix{from{filter:sepia(.7) saturate(.2) brightness(1.5) contrast(.7)}}
+html.anim .pm{animation:thump .5s cubic-bezier(.3,1.5,.5,1) 1.5s backwards}
+@keyframes thump{from{opacity:0;transform:scale(1.25) rotate(-14deg)}}
+.stamp{position:absolute;background:#FFFDF8;padding:12px;filter:drop-shadow(0 1px 1px rgba(60,35,15,.12)) drop-shadow(0 18px 22px rgba(60,35,15,.28))}
+.stamp::before{content:"";position:absolute;inset:0;pointer-events:none}
+.stamp{-webkit-mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle,transparent 3.6px,#000 4px) -6px -6px/12px 12px;mask:linear-gradient(#000 0 0) content-box,radial-gradient(circle,transparent 3.6px,#000 4px) -6px -6px/12px 12px}
+.st-in{position:relative;border:1px solid #E2D9CC}
+.st-in img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;filter:sepia(.2) saturate(.85) contrast(1.05)}
+.st-in span{position:absolute;left:10px;top:9px;font:800 13px 'Plus Jakarta Sans',sans-serif;letter-spacing:.2em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.st-in b{position:absolute;left:10px;bottom:9px;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+@media(min-width:900px){
+ .pc{position:absolute;inset:0;z-index:1}
+ .print.p1{width:300px;right:max(40px,calc(50% - 640px));top:64px;transform:rotate(3deg);--r0:3deg}
+ .pm.on1{width:340px;left:max(30px,calc(50% - 650px));top:96px;transform:rotate(-10deg)}
+ .print.p2a{width:230px;left:max(28px,calc(50% - 660px));top:120px;transform:rotate(-6deg);--r0:-6deg}
+ .print.p2b{width:250px;right:max(40px,calc(50% - 640px));top:58px;transform:rotate(4deg);--r0:4deg}
+ .print.p2c{width:200px;right:max(200px,calc(50% - 470px));top:300px;transform:rotate(-3deg);--r0:-3deg}
+ .print.p3{width:250px;left:max(40px,calc(50% - 620px));top:84px;transform:rotate(-2.5deg);--r0:-2.5deg}
+ .stamp{width:230px;right:max(60px,calc(50% - 600px));top:70px;transform:rotate(4deg)}
+ .pm.on4{width:330px;right:max(150px,calc(50% - 500px));top:150px;transform:rotate(-14deg)}
+ .hero.pck1 .find,.hero.pck4 .find{margin-top:110px}
+}
+@media(max-width:899px){
+ .pc{position:relative;height:250px;margin:22px 0 -40px;width:100%}
+ .print.p1{width:54%;left:6%;top:0;transform:rotate(-3deg)}
+ .pm.on1{width:300px;right:-70px;top:40px;transform:rotate(-12deg)}
+ .print.p2a{width:44%;left:2%;top:26px;transform:rotate(-7deg)}.print.p2b{width:46%;left:28%;top:0;transform:rotate(2deg);z-index:2}.print.p2c{width:40%;right:0;top:34px;transform:rotate(8deg)}
+ .print.p3{width:62%;left:19%;top:0;transform:rotate(-2deg)}
+ .print img{aspect-ratio:1/1}
+ .stamp{width:48%;left:6%;top:0;transform:rotate(-3deg)}
+ .pm.on4{width:300px;right:-70px;top:60px;transform:rotate(-14deg)}
+ .hero.pc-on .find{position:relative;z-index:3}
+ .hero.pck3 .pc{height:300px}
+}
