@@ -22,13 +22,14 @@ let timer=0;
 function page(ref,k){
   const V=document.getElementById('view');let n=0;clearTimeout(timer);
   const shell=(ic,h,body,cls)=>{V.innerHTML='<div class="wrap tp"><section class="tcard tdone '+(cls||'')+'"><div class="k-tick" aria-hidden="true">'+ic+'</div><h2>'+h+'</h2>'+body+'</section></div>'};
-  const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b><br>'+esc(d.label)+'</p>';
+  const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b>'+(d.code?'<br>Code <b>'+esc(d.code)+'</b>':'')+'<br>'+esc(d.label)+'</p>';
+  const docs=d=>(d.invoices&&d.invoices.length)?'<p class="tdone-a">'+d.invoices.map(i=>'<a class="btn ghost" href="'+esc(i.url)+'" target="_blank" rel="noopener">'+'<span>'+(i.type==='AV'?'Télécharger l\'avoir':'Télécharger ma facture')+'</span> <small>'+esc(i.n)+'</small></a>').join(' ')+'</p>':'';
   const back='<a class="btn" href="/">Retour à l\'accueil</a>';
   const msg=d=>d.test?'<p class="note"><b>Mode test.</b> Aucun paiement réel n\'a eu lieu.</p>':'';
   const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';
   function draw(d){
     if(d.status==='paid'){
-      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+eur(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+eur(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+msg(d)+back);
+      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+eur(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+eur(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+docs(d)+msg(d)+back);
     }else if(d.status==='pending'&&n<14){
       shell('…','Confirmation du paiement',recap(d)+'<p>Nous attendons la confirmation de Payzone. Cela prend quelques secondes.</p>');
       timer=setTimeout(poll,3000);

@@ -6,6 +6,10 @@ require __DIR__ . '/src/trash.php';
 require __DIR__ . '/src/booking.php';
 require __DIR__ . '/src/ical.php';
 require __DIR__ . '/src/pay.php';
+require __DIR__ . '/src/pdf.php';
+require __DIR__ . '/src/bureau.php';
+require __DIR__ . '/src/invoice.php';
+require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
 
@@ -94,11 +98,22 @@ function book_json_in(): array {
     if (!is_array($d)) json_out(['error' => 'json'], 400);
     return $d;
 }
+function book_invoice_links(array $b): array {
+    try { ensure_bureau_schema(); } catch (Throwable $e) { return []; }
+    $o = []; foreach (invoices_of($b) as $i) $o[] = ['n' => $i['number'], 'type' => $i['type'], 'total' => $i['ttc_c'] / 100, 'cur' => $i['currency'], 'url' => admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $i['number'] . '.pdf?k=' . book_k($b['ref'])];
+    return $o;
+}
 function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage()] + $e->extra, $e->http); }
 
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
     try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
+if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4}-\d{3,9})\.pdf$#', $path, $m)) {
+    ensure_booking_schema(); ensure_bureau_schema();
+    $b = booking_get($m[1]); $inv = $b ? invoice_get($m[2]) : null;
+    if (!$b || !$inv || (int)$inv['booking_id'] !== (int)$b['id'] || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
+    send_pdf(invoice_pdf(invoice_snap($inv)), invoice_filename($inv));
 }
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
     public_cors();
@@ -112,7 +127,7 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
     if ($st === 'pending') { try { booking_reconcile($b); $b = booking_get($b['ref']); $st = booking_view_status($b); } catch (Throwable $e) {} }
     json_out(['ref' => $b['ref'], 'status' => $st, 'kind' => $b['kind'], 'label' => $b['item_label'], 'name' => $b['customer_name'], 'email' => $b['email'],
               'total' => $b['total_c'] / 100, 'paid' => $b['paid_c'] / 100, 'balance' => ($b['paid_c'] ? $b['total_c'] - $b['paid_c'] : 0) / 100, 'due' => $b['due_c'] / 100,
-              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on']]);
+              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on'], 'code' => (string)($b['code'] ?? ''), 'invoices' => $st === 'paid' || $st === 'refunded' || $st === 'cancelled' ? book_invoice_links($b) : []]);
 }
 /* Notificacion servidor-a-servidor de Payzone: el cuerpo NO se cree, solo sirve para saber que reserva consultar */
 if ($path === '/pay/notify/payzone' && $method === 'POST') {
@@ -376,6 +391,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     if (isset($rm[1])) resa_detail($u, $rm[1]);
     resa_list($u);
 }
+
+if ($path === '/bureaucratie' || str_starts_with($path, '/bureaucratie/')) { ensure_bureau_schema(); bureau_route($u, $path, $method); }
 
 if ($path === '/trash') handle_trash($u, $method);
 

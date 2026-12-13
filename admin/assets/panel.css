@@ -43,6 +43,15 @@ hr{border:0;border-top:1px solid #E3E1DA;width:100%}
 .tx-pg{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0;font-size:14px;color:#56625C}
 .tx-bar input{min-width:0}.tx-bar .ad-btn{flex:none;padding:0 16px}
 
+/* Bureaucratie */
+.sub{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}.sub a{padding:9px 14px;border-radius:999px;background:#fff;border:1px solid #E3E1DA;color:#15201B;text-decoration:none;font-size:14.5px;font-weight:600}.sub a.on{background:#10201A;color:#fff;border-color:#10201A}
+.sv-card.wide{max-width:none}.sv-card.flat textarea{width:100%;box-sizing:border-box;border:1px solid #C9C6BC;border-radius:12px;padding:10px;font:inherit;font-size:15px}
+.sv-card.flat .sv-f+.sv-f,.sv-card.flat .sv-f+.chk{margin-top:10px}.sv-card.flat h2{margin-top:22px}.sv-card.flat h2:first-of-type{margin-top:0}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.g3 .chk{min-height:32px}
+.lg input{width:100%;box-sizing:border-box;min-height:38px;border:1px solid #C9C6BC;border-radius:8px;padding:0 8px;font-size:14px}
+details.sv-card summary{cursor:pointer;margin-bottom:10px}.rc{margin-top:12px}.sv-btn.danger{background:#8a2a17;color:#fff}
+
+
 /* Prix & saisons */
 .sv-body.wide{max-width:1480px}
 .px{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:22px;align-items:start}
