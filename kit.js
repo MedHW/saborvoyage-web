@@ -83,14 +83,14 @@ function render(){
     h+='<p class="k-kick">Réservation</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     if(B.kind==='acc'){
       h+=field('Appartement','k-u','<select id="k-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+money(u.p)+' / nuit':'')+'</option>').join('')+'</select>');
-      h+='<div class="k-2">'+field('Arrivée','k-a','<input type="date" id="k-a" min="'+iso(today)+'" value="'+B.a+'">')+field('Départ','k-b','<input type="date" id="k-b" min="'+B.a+'" value="'+B.b+'">')+'</div>';
+      h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
     }else if(B.kind==='exc'){
-      h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
+      h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
       h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
     }else{
       h+=field('Départ','k-fr','<input id="k-fr" value="'+esc(B.from)+'">')+field('Arrivée','k-to','<input id="k-to" placeholder="Hôtel, riad, ville" value="'+esc(B.to)+'">');
-      h+='<div class="k-2">'+field('Date','k-d','<input type="date" id="k-d" min="'+iso(today)+'" value="'+B.d+'">')+
+      h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Passagers</span><div class="k-step"><button type="button" data-n="-1" aria-label="Un passager de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Un passager de plus">+</button></div></div></div>';
       h+=field('Numéro de vol (facultatif)','k-v','<input id="k-v" placeholder="ex. AT 801">');
     }
@@ -111,6 +111,13 @@ function render(){
   body.innerHTML=h;
 }
 body.addEventListener('click',e=>{
+  const rg=e.target.closest('[data-cal=range]');
+  if(rg){e.preventDefault();const role=rg.dataset.role,it=B.item,u=B.unit;
+    Cal.range({anchor:rg,a:B.a,b:B.b,min:iso(today),focus:role,
+      blocked:d=>!!clash(it,u,d,iso(addDays(new Date(d+'T12:00'),1))),
+      back:()=>body.querySelector('[data-cal=range][data-role='+role+']'),
+      onDone:(a,b)=>{B.a=a;B.b=b;render()}});return}
+  if(e.target.closest('.cal-w'))return;
   const s=e.target.closest('[data-n]');if(s){B.n=Math.max(1,Math.min(20,B.n+ +s.dataset.n));render();return}
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;

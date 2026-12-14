@@ -41,10 +41,13 @@ function build(){
   w.innerHTML='<span class="cur-l">'+(T.lab||'Monnaie')+'</span><select aria-label="'+(T.lab||'Monnaie')+'">'+LIST.map(c=>'<option value="'+c+'"'+(c===cur?' selected':'')+' title="'+name(c)+'">'+c+'</option>').join('')+'</select>';
   sel=w.querySelector('select');sel.addEventListener('change',()=>C.set(sel.value));
   lang.insertAdjacentElement('beforebegin',w);
+  /* mobile : la monnaie flotte sous l'en-tête et défile avec la page (fixe, elle recouvrait les formulaires) */
+  const mq=matchMedia('(max-width:600px)'),put=()=>{if(mq.matches)document.body.appendChild(w);else lang.insertAdjacentElement('beforebegin',w)};
+  put();mq.addEventListener&&mq.addEventListener('change',put);
   const st=document.createElement('style');
   st.textContent='.cur{display:inline-flex;align-items:center;margin-left:auto;margin-right:8px}.cur-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}'+
-   '.cur select{font:inherit;font-size:13px;font-weight:800;letter-spacing:.03em;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 10px;width:68px;cursor:pointer}'+
-   '.cur select option{color:#222;background:#fff}.cur+.lang{margin-left:0}@media(max-width:600px){.cur{position:fixed;right:10px;top:72px;margin:0;z-index:40}.cur select{width:66px;padding:6px 4px 6px 9px;font-size:12px;color:#2b1a12;background:#fff;border:1px solid rgba(0,0,0,.14);box-shadow:0 2px 10px rgba(0,0,0,.2)}}';
+   '.cur select{font:inherit;font-size:13px;font-weight:800;letter-spacing:.03em;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 10px;width:82px;cursor:pointer}'+
+   '.cur select option{color:#222;background:#fff}.cur+.lang{margin-left:0}@media(max-width:600px){.cur{position:absolute;right:10px;top:72px;margin:0;z-index:30}.cur select{width:66px;padding:6px 4px 6px 9px;font-size:12px;color:#2b1a12;background:#fff;border:1px solid rgba(0,0,0,.14);box-shadow:0 2px 10px rgba(0,0,0,.2)}}';
   document.head.appendChild(st);
 }
 function sync(){if(sel){sel.value=cur;sel.parentNode.title=note()}}

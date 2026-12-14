@@ -48,7 +48,7 @@ html.look section.band{padding:clamp(48px,7vw,104px) 0}
 /* the search card */
 html.look .find{border-radius:12px;padding:14px;box-shadow:0 1px 0 rgba(26,21,18,.04),0 30px 60px -30px rgba(26,21,18,.35);border:1px solid rgba(26,21,18,.06)}
 html.look .find-h{font-weight:600;font-size:15px;padding:4px 6px 12px}
-html.look .find-h i.n1{display:none}
+html.look .find-h i.n1{background:none;color:inherit;border:1px solid currentColor;font-size:11px;font-weight:800;width:20px;height:20px;margin-right:8px;vertical-align:1px}
 html.look .find-h small{background:none;border:1px solid var(--line);border-radius:999px;color:var(--mut);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
 html.look .tb-kind label{border-radius:8px;font-weight:600}
 html.look .tb-kind label.on{background:#1A1512;border-color:#1A1512}
