@@ -8,6 +8,9 @@ class SvPdf {
     private array $pages = [];
     private int $cur = -1;
     private ?array $img = null;
+    /** operaciones dibujadas por pagina: sirven para generar la vista previa SVG con la MISMA geometria que el PDF */
+    private array $ops = [];
+    public string $title = '';
     private const WR = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
     private const WB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
 
@@ -28,7 +31,7 @@ class SvPdf {
         }
         return $w * $size / 1000;
     }
-    function addPage(): void { $this->pages[] = ''; $this->cur = count($this->pages) - 1; }
+    function addPage(): void { $this->pages[] = ''; $this->ops[] = []; $this->cur = count($this->pages) - 1; }
     function pageCount(): int { return count($this->pages); }
     private function col(array $c): string { return sprintf('%.3F %.3F %.3F', $c[0] / 255, $c[1] / 255, $c[2] / 255); }
     function rect(float $x, float $y, float $w, float $h, ?array $fill, ?array $stroke = null, float $lw = 0.6): void {
@@ -36,15 +39,18 @@ class SvPdf {
         if ($fill) $o .= $this->col($fill) . ' rg ';
         if ($stroke) $o .= $this->col($stroke) . ' RG ' . $lw . ' w ';
         $op = $fill && $stroke ? 'B' : ($fill ? 'f' : 'S');
+        $this->ops[$this->cur][] = ['r', $x, $y, $w, $h, $fill, $stroke, $lw];
         $this->pages[$this->cur] .= sprintf("%s%.2F %.2F %.2F %.2F re %s\n", $o, $x, self::H - $y - $h, $w, $h, $op);
     }
     function line(float $x1, float $y1, float $x2, float $y2, array $c = [200, 200, 200], float $lw = 0.6): void {
+        $this->ops[$this->cur][] = ['l', $x1, $y1, $x2, $y2, $c, $lw];
         $this->pages[$this->cur] .= sprintf("%s RG %.2F w %.2F %.2F m %.2F %.2F l S\n", $this->col($c), $lw, $x1, self::H - $y1, $x2, self::H - $y2);
     }
     /** y = linea base medida desde arriba. align: l, r, c (x es el borde derecho/centro) */
     function text(float $x, float $y, string $s, float $size = 10, bool $bold = false, array $c = [30, 30, 30], string $align = 'l'): void {
         $e = self::enc($s); $w = $this->width($e, $size, $bold);
         if ($align === 'r') $x -= $w; elseif ($align === 'c') $x -= $w / 2;
+        $this->ops[$this->cur][] = ['t', $x, $y, $s, $size, $bold, $c, $w];
         $e = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $e);
         $this->pages[$this->cur] .= sprintf("BT %s rg /%s %.2F Tf %.2F %.2F Td (%s) Tj ET\n", $this->col($c), $bold ? 'F2' : 'F1', $size, $x, self::H - $y, $e);
     }
@@ -64,7 +70,24 @@ class SvPdf {
     }
     function image(string $jpeg, int $pw, int $ph, float $x, float $y, float $w, float $h): void {
         $this->img = ['d' => $jpeg, 'w' => $pw, 'h' => $ph];
+        $this->ops[$this->cur][] = ['i', $x, $y, $w, $h];
         $this->pages[$this->cur] .= sprintf("q %.2F 0 0 %.2F %.2F %.2F cm /Im1 Do Q\n", $w, $h, $x, self::H - $y - $h);
+    }
+
+    /** Vista previa de una pagina en SVG (coordenadas y tamaño idénticos al PDF). Se muestra como imagen: sin scripts posibles. */
+    function svg(int $page = 0): string {
+        $col = fn(?array $c) => $c ? sprintf('#%02x%02x%02x', $c[0], $c[1], $c[2]) : 'none';
+        $x = fn(string $s) => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . self::W . ' ' . self::H . '" width="' . self::W . '" height="' . self::H . '"><rect width="100%" height="100%" fill="#fff"/>';
+        foreach ($this->ops[$page] ?? [] as $d) {
+            if ($d[0] === 'r') $o .= sprintf('<rect x="%.2F" y="%.2F" width="%.2F" height="%.2F" fill="%s" stroke="%s" stroke-width="%.2F"/>', $d[1], $d[2], $d[3], $d[4], $col($d[5]), $col($d[6]), $d[7]);
+            elseif ($d[0] === 'l') $o .= sprintf('<line x1="%.2F" y1="%.2F" x2="%.2F" y2="%.2F" stroke="%s" stroke-width="%.2F"/>', $d[1], $d[2], $d[3], $d[4], $col($d[5]), $d[6]);
+            elseif ($d[0] === 't') {
+                $s = str_replace(["\u{202F}", "\u{00A0}"], ' ', $d[3]);
+                $o .= sprintf('<text x="%.2F" y="%.2F" font-family="Helvetica,Arial,sans-serif" font-size="%.2F" font-weight="%s" fill="%s" textLength="%.2F" lengthAdjust="spacingAndGlyphs" xml:space="preserve">%s</text>', $d[1], $d[2], $d[4], $d[5] ? 'bold' : 'normal', $col($d[6]), $d[7], $x($s));
+            } elseif ($d[0] === 'i' && $this->img) $o .= sprintf('<image x="%.2F" y="%.2F" width="%.2F" height="%.2F" href="data:image/jpeg;base64,%s"/>', $d[1], $d[2], $d[3], $d[4], base64_encode($this->img['d']));
+        }
+        return $o . '</svg>';
     }
     function output(string $title = ''): string {
         $objs = [];

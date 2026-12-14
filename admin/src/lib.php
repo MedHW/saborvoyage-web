@@ -33,7 +33,16 @@ function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql);
 
 function h(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
-function client_ip(): string { return substr($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', 0, 45); }
+/* IP du visiteur. Derrière un proxy/CDN (Cloudflare…), REMOTE_ADDR serait toujours celle du proxy : tous les clients partageraient les mêmes limites.
+   Si config.local.php contient 'real_ip_header' => 'HTTP_CF_CONNECTING_IP' (ou HTTP_X_FORWARDED_FOR), on lit cet en-tête, mais seulement s'il contient une IP valide. */
+function client_ip(): string {
+    $h = (string)(cfg()['real_ip_header'] ?? '');
+    if ($h !== '' && preg_match('/^HTTP_[A-Z_]+$/', $h) && !empty($_SERVER[$h])) {
+        $v = trim(explode(',', (string)$_SERVER[$h])[0]);
+        if (filter_var($v, FILTER_VALIDATE_IP)) return substr($v, 0, 45);
+    }
+    return substr($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', 0, 45);
+}
 
 function is_https(): bool {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';

@@ -278,25 +278,60 @@ function mail_texts(string $lang, bool $defaults = false): array {
     foreach ($o as $k => $v) if (isset($edit[$k]) && trim((string)$edit[$k]) !== '') $o[$k] = trim((string)$edit[$k]);
     return $o;
 }
+/* ---------- Variables de los textos de correo ----------
+   Un texto editable puede contener {variables} de esta lista (y nada más: sin código, sin PHP, sin plantillas).
+   Se sustituyen por texto plano ya escapado; una variable desconocida se muestra tal cual en el editor y se deja vacía al enviar. */
+const MAIL_VARS = [
+    'client' => ['fr' => 'Nom complet du client', 'ex' => 'Camille Exemple'], 'prenom' => ['fr' => 'Prénom du client', 'ex' => 'Camille'],
+    'reference' => ['fr' => 'Référence de la réservation', 'ex' => 'SV-LEXEMPLE'], 'code' => ['fr' => 'Code de réservation', 'ex' => 'SV-LMR-MAJ1-261223-001'],
+    'service' => ['fr' => 'Logement, excursion ou transfert', 'ex' => 'Anas Majorelle · Appartement 1 Chambre'], 'dates' => ['fr' => 'Date(s) du séjour ou du service', 'ex' => '23/12/2026 - 26/12/2026'],
+    'facture' => ['fr' => 'Numéro de la facture ou de l\'avoir', 'ex' => 'FA-2026-000123'], 'montant' => ['fr' => 'Montant du document', 'ex' => '1 500,00 MAD'],
+];
+function mail_vars_real(array $b, ?array $row): array {
+    $name = trim((string)($b['customer_name'] ?? ''));
+    $d = !empty($b['starts_on']) ? fdate((string)$b['starts_on']) . (!empty($b['ends_on']) && $b['ends_on'] !== $b['starts_on'] ? ' - ' . fdate((string)$b['ends_on']) : '') : '';
+    return ['client' => $name, 'prenom' => (string)(preg_split('/\s+/u', $name)[0] ?? ''), 'reference' => (string)($b['ref'] ?? ''), 'code' => (string)($b['code'] ?? ''), 'service' => (string)($b['item_label'] ?? ''),
+            'dates' => $d, 'facture' => (string)($row['number'] ?? ''), 'montant' => $row ? fmoney(abs((int)$row['ttc_c']), (string)$row['currency']) : ''];
+}
+function mail_vars_sample(): array { return array_map(fn($v) => $v['ex'], MAIL_VARS); }
+/** Texte editable -> HTML escapado con las variables sustituidas. En vista previa ($hl) las variables salen en azul. */
+function mail_fill(string $s, array $vars, bool $hl = false): string {
+    $o = ''; $pos = 0;
+    if (preg_match_all('/\{([a-z_]{1,20})\}/', $s, $mm, PREG_OFFSET_CAPTURE)) foreach ($mm[0] as $i => [$tok, $off]) {
+        $k = $mm[1][$i][0]; $o .= h(substr($s, $pos, $off - $pos)); $pos = $off + strlen($tok);
+        $val = isset(MAIL_VARS[$k]) ? h((string)($vars[$k] ?? '')) : '';
+        $o .= $hl ? '<span style="background:#dbe8ff;color:#0b3f9a;border-radius:3px;padding:0 2px">' . ($val !== '' ? $val : h($tok)) . '</span>' : $val;
+    }
+    return $o . h(substr($s, $pos));
+}
+function mail_fill_text(string $s, array $vars): string {
+    return trim((string)preg_replace_callback('/\{([a-z_]{1,20})\}/', fn($m) => isset(MAIL_VARS[$m[1]]) ? (string)($vars[$m[1]] ?? '') : '', $s));
+}
+/** Marca un bloque de texto de la empresa (editable) en la vista previa. */
+function mail_ed(string $html, bool $hl): string { return $hl ? '<span style="background:#ffe9d2;border-radius:3px;box-shadow:0 0 0 2px #ffe9d2">' . $html . '</span>' : $html; }
+/** Variables desconocidas en un texto (para avisar al guardar). */
+function mail_unknown_vars(string $s): array { preg_match_all('/\{([a-z_]{1,20})\}/', $s, $m); return array_values(array_unique(array_filter($m[1], fn($k) => !isset(MAIL_VARS[$k])))); }
+
 /** Envoltorio comun de todos los correos: cabecera con logo, contenido, pie con datos de contacto. */
-function mail_layout(string $title, string $inner, string $lang = 'fr'): string {
+function mail_layout(string $title, string $inner, string $lang = 'fr', array $vars = [], bool $hl = false, ?string $titleHtml = null): string {
     $f = bureau_get('fiscal'); $T = mail_texts($lang);
     $logo = public_base() . '/img/logo.png';
-    $foot = h(trim($f['raison'] . ' · ' . $f['adresse'], ' ·'));
-    $ids = []; foreach (['ice' => 'ICE', 'rc' => 'RC', 'if' => 'IF'] as $k => $l) if ($f[$k] !== '') $ids[] = $l . ' ' . h($f[$k]);
+    $ed = fn(string $x) => mail_ed($x, $hl);
+    $foot = $ed(h(trim($f['raison'] . ' · ' . $f['adresse'], ' ·')));
+    $ids = []; foreach (['ice' => 'ICE', 'rc' => 'RC', 'if' => 'IF'] as $k => $l) if ($f[$k] !== '') $ids[] = $l . ' ' . $ed(h($f[$k]));
     return '<!doctype html><html><body style="margin:0;background:#F4EFE6;font:15px/1.55 Arial,Helvetica,sans-serif;color:#1d2420">'
       . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE6"><tr><td align="center" style="padding:20px 10px">'
       . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden">'
       . '<tr><td style="background:#10201A;padding:18px 24px"><img src="' . h($logo) . '" alt="Sabor Voyages" width="120" style="display:block;border:0;height:auto"></td></tr>'
-      . '<tr><td style="padding:26px 24px 8px"><h1 style="margin:0 0 10px;font-size:22px;color:#10201A">' . h($title) . '</h1>' . $inner . '</td></tr>'
-      . '<tr><td style="padding:8px 24px 24px"><p style="margin:14px 0 0;color:#56625C;font-size:14px">' . h($T['closing']) . '</p></td></tr>'
+      . '<tr><td style="padding:26px 24px 8px"><h1 style="margin:0 0 10px;font-size:22px;color:#10201A">' . ($titleHtml !== null ? $titleHtml : h($title)) . '</h1>' . $inner . '</td></tr>'
+      . '<tr><td style="padding:8px 24px 24px"><p style="margin:14px 0 0;color:#56625C;font-size:14px">' . $ed(mail_fill($T['closing'], $vars, $hl)) . '</p></td></tr>'
       . '<tr><td style="background:#10201A;color:#d8d4c6;padding:16px 24px;font-size:12.5px;line-height:1.6">'
-      . '<b style="color:#F4B52E">' . h($T['footer_note']) . '</b><br>' . $foot
-      . ($f['tel'] ? '<br>' . h($f['tel']) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#F4B52E;text-decoration:none">' . h($f['email']) . '</a>' : '')
+      . '<b style="color:#F4B52E">' . $ed(mail_fill($T['footer_note'], $vars, $hl)) . '</b><br>' . $foot
+      . ($f['tel'] ? '<br>' . $ed(h($f['tel'])) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#F4B52E;text-decoration:none">' . $ed(h($f['email'])) . '</a>' : '')
       . ($ids ? '<br>' . implode(' · ', $ids) : '') . '</td></tr></table></td></tr></table></body></html>';
 }
-function mail_table(array $rows): string {
+function mail_table(array $rows, bool $hl = false): string {
     $o = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:12px 0;border-collapse:collapse">';
-    foreach ($rows as $r) $o .= '<tr><td style="padding:7px 12px 7px 0;color:#6b756f;vertical-align:top;border-bottom:1px solid #eee">' . h($r[0]) . '</td><td style="padding:7px 0;border-bottom:1px solid #eee"><b>' . h($r[1]) . '</b></td></tr>';
+    foreach ($rows as $r) $o .= '<tr><td style="padding:7px 12px 7px 0;color:#6b756f;vertical-align:top;border-bottom:1px solid #eee">' . h($r[0]) . '</td><td style="padding:7px 0;border-bottom:1px solid #eee"><b>' . ($hl ? '<span style="background:#dbe8ff;color:#0b3f9a;border-radius:3px;padding:0 2px">' . h($r[1]) . '</span>' : h($r[1])) . '</b></td></tr>';
     return $o . '</table>';
 }

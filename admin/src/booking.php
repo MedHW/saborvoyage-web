@@ -109,6 +109,39 @@ function osm_lookup(string $key): ?array {
     q('DELETE FROM geo_cache WHERE k=?', [$key]); q('INSERT INTO geo_cache (k,lat,lng,ts) VALUES (?,?,?,?)', [$key, (float)$x['lat'], (float)$x['lon'], now_utc()]);
     return [(float)$x['lat'], (float)$x['lon']];
 }
+/** Dossiers où peut se trouver « sabor-private » (même logique que places.php, plus le dossier de l'admin). */
+function private_dirs(): array {
+    $c = [];
+    foreach ([(string)($_SERVER['DOCUMENT_ROOT'] ?? ''), root_dir()] as $root) {
+        $root = rtrim($root, '/'); if ($root === '') continue;
+        for ($i = 1; $i <= 3; $i++) $c[] = dirname($root, $i) . '/sabor-private';
+    }
+    $home = getenv('HOME'); if ($home) $c[] = rtrim($home, '/') . '/sabor-private';
+    return array_values(array_unique($c));
+}
+/** Coordonnées d'un lieu Google : base (geo_cache), cache de places.php, sinon Google Place Details avec la clé du serveur. [lat,lng] | [] inconnu | null impossible à vérifier. */
+function google_place_lookup(string $pid): ?array {
+    $k = 'g:' . $pid;
+    try { $hit = q('SELECT lat,lng FROM geo_cache WHERE k=?', [$k])->fetch(); } catch (Throwable $e) { $hit = null; }
+    if ($hit) return [(float)$hit['lat'], (float)$hit['lng']];
+    $ll = null; $key = trim((string)(cfg()['google_key'] ?? ''), " \t\n\r'\"");
+    foreach (private_dirs() as $d) {
+        $f = $d . '/cache/' . sha1('d|' . $pid) . '.json';
+        if (is_file($f) && ($j = json_decode((string)@file_get_contents($f), true)) && isset($j['lat'], $j['lng'])) { $ll = [(float)$j['lat'], (float)$j['lng']]; break; }
+        if ($key === '' && is_file($d . '/config.php')) { $pc = @include $d . '/config.php'; if (is_array($pc)) $key = trim((string)($pc['google_key'] ?? ''), " \t\n\r'\""); }
+    }
+    if ($ll === null && $key !== '') {
+        try { $r = http_call('GET', 'https://places.googleapis.com/v1/places/' . rawurlencode($pid) . '?languageCode=fr', null, null, ['X-Goog-Api-Key: ' . $key, 'X-Goog-FieldMask: location']); } catch (Throwable $e) { return null; }
+        if ($r['code'] === 404) return [];
+        $loc = is_array($r['json']) ? ($r['json']['location'] ?? null) : null;
+        if ($r['code'] !== 200 || !is_array($loc) || !isset($loc['latitude'], $loc['longitude'])) return null;
+        $ll = [(float)$loc['latitude'], (float)$loc['longitude']];
+    }
+    if ($ll === null) return null;
+    if (!($ll[0] > 20 && $ll[0] < 37 && $ll[1] > -18 && $ll[1] < 0)) return [];
+    try { q('DELETE FROM geo_cache WHERE k=?', [$k]); q('INSERT INTO geo_cache (k,lat,lng,ts) VALUES (?,?,?,?)', [$k, $ll[0], $ll[1], now_utc()]); } catch (Throwable $e) {}
+    return $ll;
+}
 /** Devuelve ['name','city','type','lat','lng','src','alert'=>[...],'note'=>[...]]. Lanza BookingError si el lugar no es creible. */
 function resolve_place($p, string $which): array {
     if (!is_array($p)) throw new BookingError('Lieu invalide.');
@@ -128,10 +161,16 @@ function resolve_place($p, string $which): array {
         throw new BookingError('Lieu inconnu : rechargez la page.');
     }
     if (str_starts_with($id, 'g:')) {
-        try { $hit = q('SELECT v FROM places_cache WHERE k=?', ['d|' . substr($id, 2)])->fetch(); } catch (Throwable $e) { $hit = null; }
-        $v = $hit ? json_decode((string)$hit['v'], true) : null;
-        if (!is_array($v) || !isset($v['lat'], $v['lng'])) throw new BookingError('Adresse non reconnue : sélectionnez-la de nouveau dans la liste.');
-        $set((float)$v['lat'], (float)$v['lng'], 'google'); return $o;
+        $pid = substr($id, 2);
+        if (!preg_match('/^[A-Za-z0-9_-]{8,200}$/', $pid)) throw new BookingError('Adresse non reconnue : sélectionnez-la de nouveau dans la liste.');
+        $ll = google_place_lookup($pid);
+        if ($ll === []) throw new BookingError('Adresse non reconnue : sélectionnez-la de nouveau dans la liste.');
+        if ($ll === null) { // ni le cache de places.php ni Google ne répondent : on accepte le point du navigateur s'il est au Maroc, et l'équipe est prévenue
+            $la = $cl[0]; $ln = $cl[1];
+            if (!($la > 20 && $la < 37 && $ln > -18 && $ln < 0)) throw new BookingError('Lieu hors du Maroc.');
+            $o['lat'] = $la; $o['lng'] = $ln; $o['alert'][] = 'Adresse Google non vérifiée côté serveur : contrôler le lieu sur la carte.'; return $o;
+        }
+        $set($ll[0], $ll[1], 'google'); return $o;
     }
     if (preg_match('/^o:([NWR])(\d+)$/', $id, $m)) {
         $ll = osm_lookup($m[1] . $m[2]);

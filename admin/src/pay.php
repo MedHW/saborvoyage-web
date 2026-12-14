@@ -6,8 +6,8 @@ declare(strict_types=1);
    Drivers: 'sandbox' (simulado, solo para pruebas, rotulado TEST) y 'payzone'.
    Config en config.local.php:  'payments' => ['gateway' => 'sandbox'|'payzone'|'none', ...]  (ver LISEZMOI). */
 
-function http_call(string $method, string $url, ?array $json, ?string $basic): array {
-    $hdr = ['Accept: application/json', 'User-Agent: SaborVoyages/1.0 (+https://saborvoyage.com)'];
+function http_call(string $method, string $url, ?array $json, ?string $basic, array $extra = []): array {
+    $hdr = array_merge(['Accept: application/json', 'User-Agent: SaborVoyages/1.0 (+https://saborvoyage.com)'], $extra);
     if ($json !== null) $hdr[] = 'Content-Type: application/json';
     if ($basic) $hdr[] = 'Authorization: Basic ' . base64_encode($basic);
     if (function_exists('curl_init')) {
