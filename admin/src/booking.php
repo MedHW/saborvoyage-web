@@ -79,6 +79,7 @@ function new_ref(string $kind): string {
     }
     throw new BookingError('Réessayez.', 500);
 }
+function lead_label(int $m): string { return $m % 60 === 0 && $m >= 60 ? ($m / 60) . ' h' : $m . ' min'; }
 function haversine_km(array $a, array $b): int {
     $r = fn($x) => $x * M_PI / 180; $dl = $r($b[0] - $a[0]); $dn = $r($b[1] - $a[1]);
     $h = sin($dl / 2) ** 2 + cos($r($a[0])) * cos($r($b[0])) * sin($dn / 2) ** 2;
@@ -95,6 +96,95 @@ function loc_base(): array {
     if (preg_match_all("/^\['([a-z0-9_-]+)','((?:[^'\\\\]|\\\\.)*)','((?:[^'\\\\]|\\\\.)*)','([a-z]+)',(-?\d+\.\d+),(-?\d+\.\d+),'(?:[^'\\\\]|\\\\.)*'\],?\s*$/m", $src, $r, PREG_SET_ORDER))
         foreach ($r as $x) $m[$x[1]] = ['id' => $x[1], 'name' => stripslashes($x[2]), 'city' => stripslashes($x[3]), 'type' => $x[4], 'lat' => (float)$x[5], 'lng' => (float)$x[6]];
     return $m;
+}
+/* ---------- Transferts : délai minimum, ville d'un point, distance par la route, prix au km ----------
+   Tout est recalculé ici, côté serveur ; le navigateur ne fait qu'afficher le même calcul. */
+const TARIF_DEFAULT_PAIRS = [['Marrakech', 'Casablanca', 230], ['Marrakech', 'Fès', 550]];
+function tarif_conf(): array {
+    $c = doc_get('tarif', 'conf') ?? [];
+    $n = fn($k, $d, $lo, $hi) => max($lo, min($hi, (int)round((float)str_replace(',', '.', (string)($c[$k] ?? $d)))));
+    $rate = (float)str_replace(',', '.', (string)($c['rate'] ?? 7.7));
+    $pairs = [];
+    foreach (is_array($c['pairs'] ?? null) ? $c['pairs'] : array_map(fn($p) => ['a' => $p[0], 'b' => $p[1], 'km' => $p[2]], TARIF_DEFAULT_PAIRS) as $p) {
+        $a = norm_txt((string)($p['a'] ?? '')); $b = norm_txt((string)($p['b'] ?? '')); $km = (int)round((float)($p['km'] ?? 0));
+        if ($a !== '' && $b !== '' && $km > 0) $pairs[] = ['a' => $a, 'b' => $b, 'km' => $km];
+    }
+    return ['lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
+            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs];
+}
+/** Ville d'un point, d'après les lieux connus du serveur (pas d'après ce que dit le navigateur) : le lieu le plus proche à moins de 50 km, sinon ''. */
+function city_of(float $la, float $ln): string {
+    $best = ''; $bd = 1e9;
+    foreach (loc_base() as $b) {
+        $d = haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3;
+        if ($d < $bd) { $bd = $d; $best = $b['city']; }
+    }
+    if ($bd > 50) return '';
+    /* sites de la région de Marrakech : comptent comme Marrakech (leurs trajets gardent les tranches fixes) */
+    return in_array(norm_txt($best), ['agafay', 'ourika', 'imlil', 'oukaimeden', 'lalla takerkoust'], true) ? 'Marrakech' : $best;
+}
+function near_rak_airport(float $la, float $ln): bool { $r = loc_base()['rak'] ?? null; return $r && haversine_km([$la, $ln], [$r['lat'], $r['lng']]) / 1.3 <= 3; }
+/** Kilomètres par la route. Ordre : tarif entre deux villes fixé dans l'admin, cache, Google/openrouteservice (clés), OSRM public, estimation sur la carte. Retourne [km, minutes, source]. */
+function road_km(float $la1, float $ln1, float $la2, float $ln2): array {
+    $c1 = city_of($la1, $ln1); $c2 = city_of($la2, $ln2);
+    if ($c1 !== '' && $c2 !== '' && norm_txt($c1) !== norm_txt($c2)) {
+        $n1 = norm_txt($c1); $n2 = norm_txt($c2);
+        foreach (tarif_conf()['pairs'] as $p) if (($p['a'] === $n1 && $p['b'] === $n2) || ($p['a'] === $n2 && $p['b'] === $n1)) return [$p['km'], (int)round($p['km'] / 0.9), 'pair'];
+    }
+    $a = [round($la1, 4), round($ln1, 4)]; $b = [round($la2, 4), round($ln2, 4)];
+    $key = implode(',', [...$a, ...$b]);
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS dist_cache (k VARCHAR(64) NOT NULL PRIMARY KEY, km INT NOT NULL, mins INT NOT NULL, src VARCHAR(8) NOT NULL, ts VARCHAR(19) NOT NULL)');
+        $hit = q('SELECT km, mins, src FROM dist_cache WHERE k=?', [$key])->fetch();
+        if ($hit) return [(int)$hit['km'], (int)$hit['mins'], $hit['src']];
+        $n = (int)(q('SELECT COUNT(*) c FROM dist_cache WHERE ts LIKE ?', [gmdate('Y-m-d') . '%'])->fetch()['c'] ?? 0);
+        $res = $n < (int)(cfg()['distance_daily'] ?? 300) ? road_fetch($a, $b) : null;
+        if ($res && $res[0] > 0) { q('REPLACE INTO dist_cache (k, km, mins, src, ts) VALUES (?,?,?,?,?)', [$key, $res[0], $res[1], $res[2], gmdate('Y-m-d H:i:s')]); return $res; }
+    } catch (Throwable $e) {}
+    $km = haversine_km($a, $b);
+    return [$km, (int)round($km < 25 ? $km / 0.42 + 6 : ($km < 80 ? $km / 0.9 + 10 : $km / 1.15 + 10)), 'est'];
+}
+function road_fetch(array $a, array $b): ?array {
+    $c = cfg();
+    $http = function (string $url, ?string $body, array $hdr): ?array {
+        $ctx = stream_context_create(['http' => ['method' => $body === null ? 'GET' : 'POST', 'header' => implode("\r\n", $hdr), 'content' => $body ?? '', 'timeout' => 6, 'ignore_errors' => true]]);
+        $r = @file_get_contents($url, false, $ctx);
+        $j = $r ? json_decode($r, true) : null;
+        return is_array($j) ? $j : null;
+    };
+    if (!empty($c['google_key'])) {
+        $j = $http('https://routes.googleapis.com/directions/v2:computeRoutes', json_encode([
+            'origin' => ['location' => ['latLng' => ['latitude' => $a[0], 'longitude' => $a[1]]]],
+            'destination' => ['location' => ['latLng' => ['latitude' => $b[0], 'longitude' => $b[1]]]],
+            'travelMode' => 'DRIVE']), ['Content-Type: application/json', 'X-Goog-Api-Key: ' . $c['google_key'], 'X-Goog-FieldMask: routes.distanceMeters,routes.duration']);
+        $r0 = $j['routes'][0] ?? null;
+        if ($r0 && ($r0['distanceMeters'] ?? 0) > 0) return [(int)round($r0['distanceMeters'] / 1000), (int)round(((int)($r0['duration'] ?? 0)) / 60), 'google'];
+    }
+    if (!empty($c['ors_key'])) {
+        $j = $http('https://api.openrouteservice.org/v2/directions/driving-car?api_key=' . rawurlencode($c['ors_key']) . "&start={$a[1]},{$a[0]}&end={$b[1]},{$b[0]}", null, ['Accept: application/json']);
+        $s = $j['features'][0]['properties']['summary'] ?? null;
+        if ($s && ($s['distance'] ?? 0) > 0) return [(int)round($s['distance'] / 1000), (int)round(($s['duration'] ?? 0) / 60), 'ors'];
+    }
+    $j = $http("https://router.project-osrm.org/route/v1/driving/{$a[1]},{$a[0]};{$b[1]},{$b[0]}?overview=false", null, ['Accept: application/json', 'User-Agent: saborvoyage.com']);
+    $r0 = $j['routes'][0] ?? null;
+    return $r0 && ($r0['distance'] ?? 0) > 0 ? [(int)round($r0['distance'] / 1000), (int)round(($r0['duration'] ?? 0) / 60), 'osrm'] : null;
+}
+/** Un trajet : kilomètres par la route, minutes, source, hors de Marrakech (oui/non) et délai minimum en minutes. Même calcul pour l'affichage du site et pour la réservation. */
+function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
+    $conf = tarif_conf();
+    [$km, $min, $src] = road_km($la1, $ln1, $la2, $ln2);
+    $c1 = norm_txt(city_of($la1, $ln1)); $c2 = norm_txt(city_of($la2, $ln2));
+    $inter = $c1 === '' || $c2 === '' || $c1 !== $c2;        /* d'une ville X à une ville Y : tarif au km (aéroport↔ville et même ville gardent leurs tranches fixes) */
+    $notRak = $c1 !== 'marrakech' || $c2 !== 'marrakech';     /* sert au délai minimum */
+    /* délai : aéroport de Marrakech ; sinon hors de Marrakech (hors de la ville ou à partir de out_km) ; sinon Marrakech centre */
+    $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air'] : ($notRak || $km >= $conf['out_km'] ? $conf['lead_out'] : $conf['lead_city']);
+    return ['km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead];
+}
+/** Prix d'un trajet, en dirhams entiers. Aéroport↔ville ou même ville : tranches fixes ; d'une ville à une autre (ou au-delà de la dernière tranche) : km × tarif au km entre villes. */
+function transfer_leg_price(array $bands, array $v, int $km, bool $out, array $conf): int {
+    usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
+    if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
+    return (int)round($km * $conf['rate']);
 }
 function norm_txt(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s))); }
 function km_between(array $a, array $b): float { return haversine_km([$a['lat'], $a['lng']], [$b['lat'], $b['lng']]) / 1.3; }
@@ -251,35 +341,28 @@ function price_booking(array $in): array {
         $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
         $ret = ($in['trip'] ?? '') === 'ret';
         $rd = $ret ? ok_date($in['rd'] ?? '') : ''; $rt = $ret ? ok_time($in['rt'] ?? '') : '';
-        $conf0 = doc_get('tarif', 'conf') ?? [];
-        $lead = max(0, min(168, (int)($conf0['lead'] ?? 6)));
-        $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify("+$lead hours")->format('Y-m-d H:i');
-        if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . $lead . ' h avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $lead]);
         if ($ret && $rd . $rt <= $d . $t) throw new BookingError('Le retour doit être après l\'aller.');
         $n = (int)($in['n'] ?? 0);
         if ($n < 1 || $n > 8) throw new BookingError('Pour plus de 8 personnes, contactez-nous.', 400, ['code' => 'group']);
         $v = null; foreach (doc_all()['fleet'] as $f) if ($f['id'] === ($in['vehicle'] ?? '')) $v = $f;
         if (!$v || (int)($v['seats'] ?? 0) < $n) throw new BookingError('Véhicule indisponible pour ce nombre de passagers.');
-        $km = haversine_km([$from['lat'], $from['lng']], [$to['lat'], $to['lng']]);
-        $conf = $conf0;
-        if (!empty($conf['road'])) {
-            try {
-                $hit = q('SELECT km FROM dist_cache WHERE k=?', [implode(',', [$from['lat'], $from['lng'], $to['lat'], $to['lng']])])->fetch();
-                if ($hit) $km = (int)$hit['km'];
-            } catch (Throwable $e) {}
-        }
+        $conf = tarif_conf();
+        $ti = transfer_info($from['lat'], $from['lng'], $to['lat'], $to['lng']);
+        $km = $ti['km']; $dsrc = $ti['src']; $out = $ti['out'];
+        if ($km > 1500) throw new BookingError('Trajet trop long : contactez-nous.', 400, ['code' => 'far']);
+        $lead = $ti['lead'];
+        $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify("+$lead minutes")->format('Y-m-d H:i');
+        if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . lead_label($lead) . ' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $lead]);
         $bands = doc_get('tarif', $tk)['bands'] ?? [];
-        usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
-        $band = null; foreach ($bands as $b0) if ($km <= $b0['km']) { $band = $b0; break; }
-        if (!$band) throw new BookingError('Trajet trop long pour un prix fixe : contactez-nous.', 400, ['code' => 'far']);
-        $p = (float)($band['p'][$v['id']] ?? 0);
+        if (!$out && !$bands) $out = true;
+        $p = transfer_leg_price($bands, $v, $km, $out, $conf);
         if ($p <= 0) throw new BookingError('Ce véhicule n\'est pas proposé sur ce trajet.');
         $one = (int)round($p * 100);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one * ($ret ? 2 : 1),
                 'details' => ['tkind' => $tk, 'from' => ['name' => $from['name'], 'city' => $from['city'], 'lat' => $from['lat'], 'lng' => $from['lng'], 'src' => $from['src']], 'to' => ['name' => $to['name'], 'city' => $to['city'], 'lat' => $to['lat'], 'lng' => $to['lng'], 'src' => $to['src']], 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
                               'alerts' => array_merge($from['alert'], $to['alert']), 'notes' => array_merge($from['note'], $to['note']), 'map' => map_link($from, $to),
-                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'one_way_c' => $one]];
+                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one]];
     }
     throw new BookingError('Type de réservation inconnu.');
 }

@@ -360,7 +360,7 @@ function mail_layout(string $title, string $inner, string $lang = 'fr', array $v
       . '<tr><td style="padding:6px 32px 32px"><p style="margin:18px 0 0;padding-top:18px;border-top:1px solid #E2D9CC;color:#6F655C;font-size:14px">' . $ed(mail_fill($T['closing'], $vars, $hl)) . '</p></td></tr>'
       . '<tr><td bgcolor="#1A1512" style="background:#1A1512;color:#BFB6A8;padding:22px 32px;font-size:12.5px;line-height:1.7;border-radius:0 0 4px 4px">'
       . '<span style="color:#C9A46A;font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:bold">' . $ed(mail_fill($T['footer_note'], $vars, $hl)) . '</span><br>' . $foot
-      . ($f['tel'] ? '<br>' . $ed(h($f['tel'])) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#C9A46A;text-decoration:none">' . $ed(h($f['email'])) . '</a>' : '')
+      . ($f['tel'] ? '<br>' . $ed(h($f['tel'])) : '') . (($wa = trim((string)((doc_get('site', 'main') ?? [])['wa'] ?? ''))) !== '' ? ($f['tel'] ? ' · ' : '<br>') . 'WhatsApp ' . $ed(h($wa)) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#C9A46A;text-decoration:none">' . $ed(h($f['email'])) . '</a>' : '')
       . ($ids ? '<br><span style="color:#8d8579">' . implode(' · ', $ids) . '</span>' : '') . '</td></tr></table></td></tr></table></body></html>';
 }
 function mail_table(array $rows, bool $hl = false): string {
