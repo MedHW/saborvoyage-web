@@ -70,8 +70,8 @@ function barHTML(){
    '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'"><div class="tb-pl">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
    '<button type="button" class="tb-swap" aria-label="Inverser départ et destination"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></button>'+
    ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+'</div><div class="tb-wh">'+
-   '<div class="tb-f tb-d"><label><span>Date et heure</span><span class="tb-dt"><input type="date" data-k="date" min="'+today()+'" value="'+T.date+'"><input type="time" data-k="time" step="900" value="'+T.time+'"></span></label></div>'+
-   (T.trip==='ret'?'<div class="tb-f tb-d"><label><span>Retour</span><span class="tb-dt"><input type="date" data-k="rdate" min="'+T.date+'" value="'+T.rdate+'"><input type="time" data-k="rtime" step="900" value="'+T.rtime+'"></span></label></div>':'')+
+   '<div class="tb-f tb-d"><label><span>Date et heure</span><span class="tb-dt">'+Cal.date('data-k="date"',T.date,{min:today()})+Cal.time('data-k="time"',T.time)+'</span></label></div>'+
+   (T.trip==='ret'?'<div class="tb-f tb-d"><label><span>Retour</span><span class="tb-dt">'+Cal.date('data-k="rdate"',T.rdate,{min:T.date})+Cal.time('data-k="rtime"',T.rtime)+'</span></label></div>':'')+
    '<div class="tb-f tb-n"><label><span>Passagers</span><select data-k="n">'+pax+'</select></label></div>'+
    '<button class="btn tb-go">Rechercher</button></div></div><p class="tb-err" role="alert" hidden></p>';
 }
@@ -175,7 +175,7 @@ function options(){
   if(!vs.length)h+='<p class="tempty">Pour un groupe de cette taille, écrivez-nous sur WhatsApp au '+esc(SV.site.tel1)+' : nous préparons un devis avec plusieurs véhicules.</p>';
   vs.forEach((v,i)=>{
     h+='<article class="tv"><div><h3>'+esc(v.n)+'</h3><p>'+esc(v.u||'')+'</p><p class="tv-m"><span>'+v.seats+' places</span><span>'+v.bags+' valises</span><span>Annulation gratuite</span><span>Accueil avec pancarte</span></p></div><div class="tv-p"><b>'+money(total(v))+'</b>'+(T.trip==='ret'?'<small>aller et retour</small>':'')+'<button class="btn" data-veh="'+esc(v.id)+'">Choisir</button></div></article>';
-    if(i===0&&T.trip==='one')h+='<div class="tret"><p><b>Ajouter le retour</b>De '+esc(T.to.name)+' à '+esc(T.from.name)+'</p><div class="tret-f"><span class="tb-dt"><input type="date" data-t="rdate" min="'+T.date+'" value="'+(T.rdate||iso(addDays(new Date(T.date+'T12:00'),7)))+'" aria-label="Date du retour"><input type="time" data-t="rtime" step="900" value="'+T.rtime+'" aria-label="Heure du retour"></span><button class="btn ghost" data-ret>Ajouter le retour</button></div></div>';
+    if(i===0&&T.trip==='one')h+='<div class="tret"><p><b>Ajouter le retour</b>De '+esc(T.to.name)+' à '+esc(T.from.name)+'</p><div class="tret-f"><span class="tb-dt">'+Cal.date('data-t="rdate"',T.rdate||iso(addDays(new Date(T.date+'T12:00'),7)),{min:T.date})+Cal.time('data-t="rtime"',T.rtime)+'</span><button class="btn ghost" data-ret>Ajouter le retour</button></div></div>';
   });
   h+='</section><section class="tcard"><h2>Siège enfant <em>Gratuit</em></h2><p>Pour les bébés et les enfants jusqu\'à 11 ans.</p><div class="k-step tstep"><button type="button" data-seat="-1" aria-label="Un siège de moins">−</button><output>'+T.seat+'</output><button type="button" data-seat="1" aria-label="Un siège de plus">+</button></div></section>';
   return h;
