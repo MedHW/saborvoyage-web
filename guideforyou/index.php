@@ -11,11 +11,13 @@ header('Cache-Control: no-store');
 $err = '';
 if (isset($_GET['sortir'])) { $_SESSION = []; session_destroy(); header('Location: ./'); exit; }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $t = $_SESSION['tries'] ?? [];
-    $t = array_values(array_filter($t, fn($x) => $x > time() - 900));
+    /* les essais se comptent par IP dans un fichier : effacer le cookie ne remet pas le compteur à zéro */
+    $tf = sys_get_temp_dir() . '/svguide-' . sha1(($_SERVER['REMOTE_ADDR'] ?? '') . __FILE__);
+    $t = is_file($tf) ? (array)json_decode((string)@file_get_contents($tf), true) : [];
+    $t = array_values(array_filter($t, fn($x) => is_int($x) && $x > time() - 900));
     if (count($t) >= 8) { $err = 'Trop d\'essais. Réessayez dans 15 minutes. / Demasiados intentos. Prueba en 15 minutos.'; }
-    elseif (password_verify((string)($_POST['pw'] ?? ''), HASH)) { session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['tries'] = []; header('Location: ./'); exit; }
-    else { $t[] = time(); $_SESSION['tries'] = $t; usleep(700000); $err = 'Mot de passe incorrect. / Contraseña incorrecta.'; }
+    elseif (password_verify((string)($_POST['pw'] ?? ''), HASH)) { session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['tries'] = []; @unlink($tf); header('Location: ./'); exit; }
+    else { $t[] = time(); $_SESSION['tries'] = $t; @file_put_contents($tf, json_encode($t), LOCK_EX); usleep(700000); $err = 'Mot de passe incorrect. / Contraseña incorrecta.'; }
 }
 if (!empty($_SESSION['ok'])) { header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/guide.html'); exit; }
 ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Guide Sabor Voyage</title>

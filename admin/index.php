@@ -346,6 +346,7 @@ if (str_starts_with($path, '/api/')) {
         if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) json_out(['error' => 'fichier'], 400);
         $info = @getimagesize($f['tmp_name']);
         if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) json_out(['error' => 'type'], 400);
+        if ($info[0] * $info[1] > 40_000_000) json_out(['error' => 'image trop grande'], 400); // évite de saturer la mémoire du serveur
         $im = @imagecreatefromstring(file_get_contents($f['tmp_name']));
         if (!$im) json_out(['error' => 'image'], 400);
         // re-codifica: elimina metadatos y cualquier carga oculta

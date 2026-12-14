@@ -90,7 +90,12 @@ function inv_next(string $series): int {
     $pdo = db();
     $r = q('SELECT n FROM inv_seq WHERE k=?' . (is_mysql() ? ' FOR UPDATE' : ''), [$series])->fetch();
     if ($r) { q('UPDATE inv_seq SET n=n+1 WHERE k=?', [$series]); return (int)$r['n'] + 1; }
-    q('INSERT INTO inv_seq (k,n) VALUES (?,1)', [$series]); return 1;
+    try { q('INSERT INTO inv_seq (k,n) VALUES (?,1)', [$series]); return 1; }
+    catch (Throwable $e) { // deux premières factures de l'année en même temps : l'autre a créé la ligne, on prend la suivante
+        $r = q('SELECT n FROM inv_seq WHERE k=?' . (is_mysql() ? ' FOR UPDATE' : ''), [$series])->fetch();
+        if (!$r) throw $e;
+        q('UPDATE inv_seq SET n=n+1 WHERE k=?', [$series]); return (int)$r['n'] + 1;
+    }
 }
 /** Guarda una factura/abono. $snap ya esta completo salvo el numero. Devuelve la fila. */
 function inv_store(array $snap, array $b, ?string $uniq, ?string $creditOf, bool $test): array {
