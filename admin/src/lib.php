@@ -220,9 +220,36 @@ function mad_migrate(): void {
     } catch (Throwable $e) { error_log('mad_migrate: ' . $e->getMessage()); }
 }
 
+/* ---------- Correo oficial ----------
+   « contact@sabor.voyage » n'a jamais existé. Une seule fois (marqueur « mail_fix » dans meta), on le remplace par saborvoyage@gmail.com
+   dans les fiches (docs) et les réglages Bureaucratie déjà enregistrés. Sans effet si rien ne correspond ; jamais bloquant. */
+function mail_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['mail_fix'])->fetch()) return;
+        $old = 'contact@sabor.voyage'; $new = 'saborvoyage@gmail.com'; $n = 0;
+        foreach (['docs' => ['kind', 'id'], 'bureau_cfg' => ['k']] as $t => $keys) {
+            try {
+                $rows = q("SELECT " . implode(',', $keys) . ", data FROM $t WHERE data LIKE ?", ['%' . $old . '%'])->fetchAll();
+                foreach ($rows as $r) {
+                    $where = implode(' AND ', array_map(fn($k) => "$k=?", $keys));
+                    q("UPDATE $t SET data=? WHERE $where", array_merge([str_ireplace($old, $new, $r['data'])], array_map(fn($k) => $r[$k], $keys)));
+                    $n++;
+                }
+            } catch (Throwable $e) { /* table absente : rien à faire */ }
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['mail_fix', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('mail_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
+    mail_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
