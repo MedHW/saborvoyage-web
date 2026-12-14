@@ -152,37 +152,38 @@ function inv_gaps(): array {
 }
 
 /* ---------- PDF ---------- */
-function invoice_pdf(array $snap): string {
+/** Dibuja la factura. Con $snap['_hl'] (solo vista previa del admin) colorea: azul = dato que cambia en cada factura, naranja = texto de la empresa editable. */
+function invoice_draw(array $snap): SvPdf {
     $lang = $snap['lang'] ?? 'fr'; $L = fn($k) => il($lang, $k);
     $cur = $snap['currency']; $m = fn(int $c) => fmoney($c, $cur);
     $isCredit = ($snap['type'] ?? 'FA') === 'AV';
     $title = $isCredit ? $L('AV') : (($snap['stage'] ?? '') === 'balance' ? $L('SOLDE') : (($snap['booking']['paid_before_c'] ?? 0) === 0 && ($snap['booking']['total_c'] ?? 0) > ($snap['totals']['ttc_c'] ?? 0) ? $L('ACOMPTE') : $L('FA')));
-    $G = [86, 98, 92]; $ink = [30, 36, 33]; $gold = [244, 181, 46]; $soft = [96, 108, 101]; $paper = [244, 239, 230];
+    $hl = !empty($snap['_hl']); $G = [86, 98, 92]; $ink = [30, 36, 33]; $var = $hl ? [22, 92, 214] : $ink; $edt = $hl ? [196, 84, 8] : $ink; $gold = [244, 181, 46]; $soft = [96, 108, 101]; $paper = [244, 239, 230];
     $pdf = new SvPdf(); $pdf->addPage();
     $pdf->rect(0, 0, SvPdf::W, 100, [16, 32, 26], null);
     if ($lg = pdf_logo_jpeg()) $pdf->image($lg['d'], $lg['w'], $lg['h'], 40, 22, 96, 96 * $lg['h'] / $lg['w']);
     $pdf->text(SvPdf::W - 40, 48, $title, 22, true, $gold, 'r');
-    $pdf->text(SvPdf::W - 40, 68, $L('number') . ' ' . ($snap['number'] ?? 'SPECIMEN'), 11, true, [255, 255, 255], 'r');
-    $pdf->text(SvPdf::W - 40, 84, $L('date') . ' ' . fdate($snap['issued_date'] ?? gmdate('Y-m-d')), 10, false, [220, 220, 210], 'r');
+    $pdf->text(SvPdf::W - 40, 68, $L('number') . ' ' . ($snap['number'] ?? 'SPECIMEN'), 11, true, $hl ? [150, 196, 255] : [255, 255, 255], 'r');
+    $pdf->text(SvPdf::W - 40, 84, $L('date') . ' ' . fdate($snap['issued_date'] ?? gmdate('Y-m-d')), 10, false, $hl ? [150, 196, 255] : [220, 220, 210], 'r');
     $y = 128;
     $s = $snap['seller'];
     $pdf->text(40, $y, mb_strtoupper($L('issuer')), 8, true, $soft);
-    $pdf->text(40, $y + 15, trim($s['raison'] . ($s['forme'] && stripos($s['raison'], $s['forme']) === false ? ' (' . $s['forme'] . ')' : '')), 11, true, $ink);
+    $pdf->text(40, $y + 15, trim($s['raison'] . ($s['forme'] && stripos($s['raison'], $s['forme']) === false ? ' (' . $s['forme'] . ')' : '')), 11, true, $edt);
     $yy = $y + 29;
-    foreach (array_filter([$s['adresse'], trim($s['ville'] . ' ' . $s['pays']), $s['tel'] ? $L('phone') . ' ' . $s['tel'] : '', $s['email']]) as $ln) foreach ($pdf->wrap($ln, 240, 9.5) as $w) { $pdf->text(40, $yy, $w, 9.5, false, $ink); $yy += 12; }
+    foreach (array_filter([$s['adresse'], trim($s['ville'] . ' ' . $s['pays']), $s['tel'] ? $L('phone') . ' ' . $s['tel'] : '', $s['email']]) as $ln) foreach ($pdf->wrap($ln, 240, 9.5) as $w) { $pdf->text(40, $yy, $w, 9.5, false, $edt); $yy += 12; }
     $cx = 320; $c = $snap['client'];
     $pdf->text($cx, $y, mb_strtoupper($L('client')), 8, true, $soft);
-    $pdf->text($cx, $y + 15, $c['name'], 11, true, $ink);
+    $pdf->text($cx, $y + 15, $c['name'], 11, true, $var);
     $cy = $y + 29;
-    foreach (array_filter([$c['email'], $c['phone'] ? $L('phone') . ' ' . $c['phone'] : '']) as $ln) { $pdf->text($cx, $cy, $ln, 9.5, false, $ink); $cy += 12; }
+    foreach (array_filter([$c['email'], $c['phone'] ? $L('phone') . ' ' . $c['phone'] : '']) as $ln) { $pdf->text($cx, $cy, $ln, 9.5, false, $var); $cy += 12; }
     $y = max($yy, $cy) + 14;
     // caja de referencia
     $b = $snap['booking'];
     $pdf->rect(40, $y, SvPdf::W - 80, 44, $paper, null);
-    $pdf->text(52, $y + 16, $L('booking') . ' ' . $b['ref'], 9.5, true, $ink);
-    $pdf->text(52, $y + 31, $L('code') . ' ' . ($b['code'] !== '' ? $b['code'] : '-'), 9.5, false, $ink);
-    $pdf->text(SvPdf::W - 52, $y + 16, $b['label'], 9.5, false, $ink, 'r');
-    $pdf->text(SvPdf::W - 52, $y + 31, $isCredit ? $L('credit_of') . ' ' . ($snap['credit_of'] ?? '') : fdate($b['starts']) . ($b['ends'] !== $b['starts'] ? ' - ' . fdate($b['ends']) : ''), 9.5, false, $ink, 'r');
+    $pdf->text(52, $y + 16, $L('booking') . ' ' . $b['ref'], 9.5, true, $var);
+    $pdf->text(52, $y + 31, $L('code') . ' ' . ($b['code'] !== '' ? $b['code'] : '-'), 9.5, false, $var);
+    $pdf->text(SvPdf::W - 52, $y + 16, $b['label'], 9.5, false, $var, 'r');
+    $pdf->text(SvPdf::W - 52, $y + 31, $isCredit ? $L('credit_of') . ' ' . ($snap['credit_of'] ?? '') : fdate($b['starts']) . ($b['ends'] !== $b['starts'] ? ' - ' . fdate($b['ends']) : ''), 9.5, false, $var, 'r');
     $y += 66;
     // tabla
     $x0 = 40; $x1 = SvPdf::W - 40;
@@ -197,26 +198,26 @@ function invoice_pdf(array $snap): string {
     $y += 22;
     foreach ($snap['lines'] as $ln) {
         $wr = $pdf->wrap($ln['desc'], 262, 9.5); $h = max(26, count($wr) * 12 + 14);
-        $ty = $y + 17; foreach ($wr as $w) { $pdf->text($x0 + 8, $ty, $w, 9.5, false, $ink); $ty += 12; }
+        $ty = $y + 17; foreach ($wr as $w) { $pdf->text($x0 + 8, $ty, $w, 9.5, false, $var); $ty += 12; }
         $qty = max(1, (int)$ln['qty']); $unit = (int)round($ln['ht_c'] / $qty);
-        $pdf->text($cols['q'], $y + 17, (string)$qty, 9.5, false, $ink, 'r');
-        $pdf->text($cols['u'], $y + 17, $m($unit), 9.5, false, $ink, 'r');
-        $pdf->text($cols['v'], $y + 17, rtrim(rtrim(number_format((float)$ln['rate'], 2, ',', ''), '0'), ',') . ' %', 9.5, false, $ink, 'r');
-        $pdf->text($cols['a'] - 8, $y + 17, $m((int)$ln['ht_c']), 9.5, true, $ink, 'r');
+        $pdf->text($cols['q'], $y + 17, (string)$qty, 9.5, false, $var, 'r');
+        $pdf->text($cols['u'], $y + 17, $m($unit), 9.5, false, $var, 'r');
+        $pdf->text($cols['v'], $y + 17, rtrim(rtrim(number_format((float)$ln['rate'], 2, ',', ''), '0'), ',') . ' %', 9.5, false, $var, 'r');
+        $pdf->text($cols['a'] - 8, $y + 17, $m((int)$ln['ht_c']), 9.5, true, $var, 'r');
         $y += $h; $pdf->line($x0, $y, $x1, $y, [215, 210, 198]);
     }
     $y += 18;
     // totales (derecha)
     $totTop = $y;
-    $t = $snap['totals']; $tx = 340; $row = function (string $l, string $v, bool $bold = false, float $size = 10) use (&$y, $pdf, $tx, $x1, $ink) {
-        $pdf->text($tx, $y, $l, $size, $bold, $ink); $pdf->text($x1 - 8, $y, $v, $size, $bold, $ink, 'r'); $y += $size + 7; };
+    $t = $snap['totals']; $tx = 340; $row = function (string $l, string $v, bool $bold = false, float $size = 10) use (&$y, $pdf, $tx, $x1, $ink, $var) {
+        $pdf->text($tx, $y, $l, $size, $bold, $ink); $pdf->text($x1 - 8, $y, $v, $size, $bold, $var, 'r'); $y += $size + 7; };
     $row($L('total_ht'), $m($t['ht_c']));
     $rate = (float)($snap['lines'][0]['rate'] ?? 0);
     $row($L('vat_line') . ' ' . rtrim(rtrim(number_format($rate, 2, ',', ''), '0'), ',') . ' %', $m($t['vat_c']));
     if ($t['tourist_c'] != 0) $row($L('tourist'), $m($t['tourist_c']));
     $pdf->line($tx, $y - 4, $x1, $y - 4, [150, 150, 140]); $y += 6;
     $pdf->rect($tx - 8, $y - 15, $x1 - $tx + 8, 28, $paper, null);
-    $pdf->text($tx, $y + 3, $L('total_ttc'), 11, true, $ink); $pdf->text($x1 - 8, $y + 3, $m($t['ttc_c']), 12, true, $ink, 'r'); $y += 30;
+    $pdf->text($tx, $y + 3, $L('total_ttc'), 11, true, $ink); $pdf->text($x1 - 8, $y + 3, $m($t['ttc_c']), 12, true, $var, 'r'); $y += 30;
     if (!$isCredit) {
         $total = (int)$b['total_c']; $paidTot = (int)$b['paid_before_c'] + (int)$t['ttc_c'];
         if ($total > 0 && $total !== (int)$t['ttc_c']) {
@@ -235,10 +236,10 @@ function invoice_pdf(array $snap): string {
     }
     $startY = $totTop - 4;
     $pdf->text(40, $startY, mb_strtoupper($L('payment')), 8, true, $soft); $startY += 14;
-    foreach ($left as $l) foreach ($pdf->wrap($l[0] . ' : ' . $l[1], 270, 9.5) as $w) { $pdf->text(40, $startY, $w, 9.5, false, $ink); $startY += 12; }
+    foreach ($left as $l) foreach ($pdf->wrap($l[0] . ' : ' . $l[1], 270, 9.5) as $w) { $pdf->text(40, $startY, $w, 9.5, false, $var); $startY += 12; }
     $noteY = max($y, $startY) + 8;
     $notes = array_filter([$snap['vat_note'] ?: ($rate <= 0 ? $L('vat_none') : ''), $p['note']]);
-    foreach ($notes as $nt) foreach ($pdf->wrap($nt, SvPdf::W - 80, 8.5) as $w) { $pdf->text(40, $noteY, $w, 8.5, false, $soft); $noteY += 11; }
+    foreach ($notes as $nt) foreach ($pdf->wrap($nt, SvPdf::W - 80, 8.5) as $w) { $pdf->text(40, $noteY, $w, 8.5, false, $hl && $nt !== $L('vat_none') ? $edt : $soft); $noteY += 11; }
     if (!empty($snap['test'])) $pdf->text(SvPdf::W / 2, 640, $L('test'), 30, true, [238, 214, 206], 'c');
     // pie legal
     $ids = [];
@@ -247,9 +248,11 @@ function invoice_pdf(array $snap): string {
     $fl = array_merge($pdf->wrap($foot, SvPdf::W - 80, 8), $pdf->wrap(implode(' · ', $ids), SvPdf::W - 80, 8), $s['footer_extra'] ? $pdf->wrap($s['footer_extra'], SvPdf::W - 80, 8) : []);
     $fy = 806 - count($fl) * 10;
     $pdf->line(40, $fy - 8, SvPdf::W - 40, $fy - 8, [200, 195, 180]);
-    foreach ($fl as $w) { $pdf->text(SvPdf::W / 2, $fy, $w, 8, false, $soft, 'c'); $fy += 10; }
-    return $pdf->output($title . ' ' . ($snap['number'] ?? ''));
+    foreach ($fl as $w) { $pdf->text(SvPdf::W / 2, $fy, $w, 8, false, $hl ? $edt : $soft, 'c'); $fy += 10; }
+    $pdf->title = $title . ' ' . ($snap['number'] ?? '');
+    return $pdf;
 }
+function invoice_pdf(array $snap): string { unset($snap['_hl']); $d = invoice_draw($snap); return $d->output($d->title); }
 function invoice_filename(array $row): string { return $row['number'] . '.pdf'; }
 function send_pdf(string $pdf, string $name, bool $inline = false): never {
     header('Content-Type: application/pdf'); header('Content-Length: ' . strlen($pdf)); header('Cache-Control: private, no-store');
@@ -266,12 +269,13 @@ function invoice_mail_customer(array $b, array $row, bool $withVoucher): bool {
     $intro = $withVoucher ? $T['voucher_intro'] : ($isCredit ? $T['credit_intro'] : $T['invoice_intro']);
     $rows = $withVoucher ? voucher_lines($b) : [[il($lang, $isCredit ? 'AV' : 'FA'), $row['number']], [$T['ref'], $b['ref']]];
     if ($withVoucher) { $rows[] = [il($lang, 'code'), (string)($b['code'] ?? '')]; $rows[] = [il($lang, 'FA'), $row['number']]; }
-    $inner = '<p style="margin:0 0 8px">' . h($T['hello']) . ' ' . h($b['customer_name']) . ',</p><p style="margin:0">' . h($intro) . '</p>' . mail_table($rows)
+    $V = mail_vars_real($b, $row); $titleH = h(mail_fill_text($title, $V));
+    $inner = '<p style="margin:0 0 8px">' . h($T['hello']) . ' ' . h($b['customer_name']) . ',</p><p style="margin:0">' . mail_fill($intro, $V) . '</p>' . mail_table($rows)
       . '<p style="margin:14px 0 0"><a href="' . h(public_base() . '/#annulation') . '" style="color:#1F6B4F">' . h($T['btn_policy']) . '</a></p>'
       . ($test ? '<p style="background:#fff3cd;padding:10px;border-radius:8px">TEST : aucun paiement réel.</p>' : '');
-    $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . $intro . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n";
-    $text .= "\n" . $T['closing'] . "\n" . $T['footer_note'] . "\n";
-    $ok = mailer_send($b['email'], ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']), $text, mail_layout($title, $inner, $lang), ['attach' => invoice_attach($row), 'replyTo' => bureau_get('fiscal')['email']]);
+    $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . mail_fill_text($intro, $V) . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n";
+    $text .= "\n" . mail_fill_text($T['closing'], $V) . "\n" . mail_fill_text($T['footer_note'], $V) . "\n"; $title = mail_fill_text($title, $V);
+    $ok = mailer_send($b['email'], ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']), $text, mail_layout($title, $inner, $lang, $V, false, $titleH), ['attach' => invoice_attach($row), 'replyTo' => bureau_get('fiscal')['email']]);
     if ($ok) q('UPDATE invoices SET mailed_at=? WHERE id=?', [now_utc(), $row['id']]);
     else audit('email_erreur', null, 'booking', $b['ref'], 'Facture ' . $row['number'] . ' : ' . mail_error());
     return $ok;

@@ -10,6 +10,7 @@ require __DIR__ . '/src/pdf.php';
 require __DIR__ . '/src/bureau.php';
 require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
+require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
