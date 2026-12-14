@@ -109,12 +109,17 @@ function tarif_conf(): array {
         $a = norm_txt((string)($p['a'] ?? '')); $b = norm_txt((string)($p['b'] ?? '')); $km = (int)round((float)($p['km'] ?? 0));
         if ($a !== '' && $b !== '' && $km > 0) $pairs[] = ['a' => $a, 'b' => $b, 'km' => $km];
     }
-    $rates = [];
-    foreach (is_array($c['rates'] ?? null) ? $c['rates'] : [['city' => 'Marrakech', 'rate' => 7.7]] as $r0) {
-        $cn = norm_txt((string)($r0['city'] ?? '')); $rv = (float)str_replace(',', '.', (string)($r0['rate'] ?? 0));
-        if ($cn !== '' && $rv > 0 && $rv < 1000) $rates[$cn] = $rv;
+    /* tableau des villes : tarif au km et délais de la ville de DÉPART ; vide = valeurs par défaut */
+    $cities = [];
+    $src = is_array($c['cities'] ?? null) ? $c['cities'] : (is_array($c['rates'] ?? null) ? array_map(fn($r) => ['city' => $r['city'] ?? '', 'rate' => $r['rate'] ?? ''], $c['rates']) : [['city' => 'Marrakech', 'rate' => 7.7, 'lead_out' => 60, 'lead_city' => 30]]);
+    $num = fn($v) => ($v === '' || $v === null) ? null : (float)str_replace(',', '.', (string)$v);
+    foreach ($src as $r0) {
+        $cn = norm_txt((string)($r0['city'] ?? '')); if ($cn === '') continue;
+        $rv = $num($r0['rate'] ?? null); $lc = $num($r0['lead_city'] ?? null); $lo = $num($r0['lead_out'] ?? null);
+        $cities[$cn] = ['rate' => $rv !== null && $rv > 0 && $rv < 1000 ? $rv : null,
+                        'lead_city' => $lc !== null && $lc >= 0 ? (int)min(10080, round($lc)) : null, 'lead_out' => $lo !== null && $lo >= 0 ? (int)min(10080, round($lo)) : null];
     }
-    return ['rates' => $rates, 'lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
+    return ['cities' => $cities, 'lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
             'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs];
 }
 /** Ville d'un point, d'après les lieux connus du serveur (pas d'après ce que dit le navigateur) : le lieu le plus proche à moins de 50 km, sinon ''. */
@@ -176,15 +181,16 @@ function road_fetch(array $a, array $b): ?array {
 }
 /** Un trajet : kilomètres par la route, minutes, source, hors de Marrakech (oui/non) et délai minimum en minutes. Même calcul pour l'affichage du site et pour la réservation. */
 /** Tarif au km selon la ville d'ORIGINE (les prestataires changent d'une ville à l'autre) ; à défaut, le tarif par défaut. */
-function rate_for(string $city, array $conf): float { return $conf['rates'][norm_txt($city)] ?? $conf['rate']; }
+function rate_for(string $city, array $conf): float { return $conf['cities'][norm_txt($city)]['rate'] ?? $conf['rate']; }
 function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $conf = tarif_conf();
     [$km, $min, $src] = road_km($la1, $ln1, $la2, $ln2);
     $c1 = norm_txt(city_of($la1, $ln1)); $c2 = norm_txt(city_of($la2, $ln2));
     $inter = $c1 === '' || $c2 === '' || $c1 !== $c2;        /* d'une ville X à une ville Y : tarif au km (aéroport↔ville et même ville gardent leurs tranches fixes) */
-    $notRak = $c1 !== 'marrakech' || $c2 !== 'marrakech';     /* sert au délai minimum */
-    /* délai : aéroport de Marrakech ; sinon hors de Marrakech (hors de la ville ou à partir de out_km) ; sinon Marrakech centre */
-    $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air'] : ($notRak || $km >= $conf['out_km'] ? $conf['lead_out'] : $conf['lead_city']);
+    /* délai : aéroport de Marrakech ; sinon selon la ville de DÉPART : en ville (même ville, moins de out_km) ou hors de la ville */
+    $own = $conf['cities'][$c1] ?? [];
+    $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air']
+          : ($inter || $km >= $conf['out_km'] ? ($own['lead_out'] ?? $conf['lead_out']) : ($own['lead_city'] ?? $conf['lead_city']));
     return ['rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead];
 }
 /** Prix d'un trajet, en dirhams entiers. Aéroport↔ville ou même ville : tranches fixes ; d'une ville à une autre (ou au-delà de la dernière tranche) : km × tarif au km entre villes. */

@@ -26,10 +26,11 @@ const DEF={lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7};
 const PAIRS=[['Marrakech','Casablanca',230],['Marrakech','Fès',550]];
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{},n=k=>{const v=parseFloat(String(c[k]).replace(',','.'));return isFinite(v)&&v>=0?v:DEF[k]};
-  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,rates:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7}],pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
+  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 const leadTxt=m=>m>=60&&m%60===0?(m/60)+' h':m+' min';
-const rateFor=(city,c)=>{const r=c.rates.find(x=>nrm(x.city)===nrm(city)),v=r?parseFloat(String(r.rate).replace(',','.')):0;return v>0?v:c.rate};
+const cityRow=(city,c)=>c.cities.find(x=>nrm(x.city)===nrm(city))||{},num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0&&v!==''&&v!=null?x:null};
+const rateFor=(city,c)=>{const v=num(cityRow(city,c).rate);return v>0?v:c.rate};
 function one(v,t,back){
   t=t||trip();
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b)return +((b.p||{})[v.id])||0}
@@ -41,8 +42,8 @@ function estimate(){
   const c=conf(),A=T.from,B=T.to;let k=Loc.km(A,B);
   const area=x=>{x=nrm(x);return ['agafay','ourika','imlil','oukaimeden','lalla takerkoust'].includes(x)?'marrakech':x},na=area(A.city),nb=area(B.city),pr=na&&nb&&na!==nb&&c.pairs.find(p=>(nrm(p.a)===na&&nrm(p.b)===nb)||(nrm(p.a)===nb&&nrm(p.b)===na));
   if(pr)k=+pr.km;
-  const notRak=na!=='marrakech'||nb!=='marrakech',inter=!na||!nb||na!==nb,rak=A.id==='rak'||B.id==='rak';
-  return {k,m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:notRak||k>=c.out_km?c.lead_out:c.lead_city,est:true};
+  const inter=!na||!nb||na!==nb,rak=A.id==='rak'||B.id==='rak';
+  return {k,m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
 }
 function trip(){
   const key=tripKey();if(T.dist&&T.dist.key===key)return T.dist;
@@ -94,7 +95,7 @@ function barHTML(){
    '<div class="tb-f tb-n"><label><span>Passagers</span><select data-k="n">'+pax+'</select></label></div>'+
    '<button class="btn tb-go">Rechercher</button></div></div><p class="tb-err" role="alert" hidden></p>';
 }
-function leadHint(){const c=conf();return 'Réservation au moins '+leadTxt(c.lead_air)+' à l\'avance pour l\'aéroport de Marrakech, '+leadTxt(c.lead_city)+' pour Marrakech, '+leadTxt(c.lead_out)+' pour les trajets hors de Marrakech (à partir de '+c.out_km+' km).'}
+function leadHint(){const c=conf(),r=cityRow('Marrakech',c);return 'Réservation au moins '+leadTxt(c.lead_air)+' à l\'avance pour l\'aéroport de Marrakech, '+leadTxt(num(r.lead_city)??c.lead_city)+' pour Marrakech, '+leadTxt(num(r.lead_out)??c.lead_out)+' pour les trajets hors de Marrakech (à partir de '+c.out_km+' km).'}
 function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
   const redraw=()=>{f.innerHTML=barHTML()};

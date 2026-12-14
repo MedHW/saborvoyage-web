@@ -147,5 +147,7 @@ function km(a,b){
   return Math.max(3,Math.round(2*6371*Math.asin(Math.sqrt(h))*1.3));
 }
 function minutes(k){return Math.round(k<25?k/0.42+6:k<80?k/0.9+10:k/1.15+10)}
-window.Loc={search,km,minutes,LABEL,zones:()=>base.filter(b=>b.type==='zone'||b.type==='site'),get:id=>all().find(l=>l.id===id)};
+/* une ligne par ville (hors sites de la région de Marrakech et logements Sabor) : pour le tableau des villes de l'admin */
+const cities=()=>{const m=new Map(),N=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();base.forEach(b=>{if(b.type==='sabor'||['agafay','ourika','imlil','oukaimeden','lalla takerkoust'].includes(N(b.city)))return;const c=m.get(b.city);if(!c||(b.type==='zone'&&c.t!=='zone'))m.set(b.city,{city:b.city,lat:b.lat,lng:b.lng,t:b.type})});return [...m.values()]};
+window.Loc={search,km,minutes,LABEL,cities,zones:()=>base.filter(b=>b.type==='zone'||b.type==='site'),get:id=>all().find(l=>l.id===id)};
 })();
