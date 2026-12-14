@@ -83,7 +83,7 @@ Les données de réservation sont conservées pendant la durée exigée par la l
 ## Vos droits
 Conformément à la loi n° 09-08 relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel, vous pouvez consulter, corriger ou faire supprimer vos données en écrivant à {mail}.
 ## Mesure d'audience
-Pour améliorer le site, nous comptons de façon anonyme les pages vues, le temps passé, les étapes de réservation atteintes et les erreurs rencontrées. Aucun nom, e-mail, téléphone ni adresse saisie n'est enregistré, l'adresse IP n'est pas conservée et aucun cookie n'est déposé : l'identifiant de visite est aléatoire et disparaît à la fermeture de l'onglet. Ces données sont gardées 13 mois au maximum et ne sont jamais partagées. Vous pouvez refuser en un clic avec le lien « Mesure d'audience » en bas de page ; l'option « Ne pas suivre » de votre navigateur est respectée.
+Pour améliorer le site, nous comptons de façon anonyme les pages vues, le temps passé, les étapes de réservation atteintes et les erreurs rencontrées. Aucun nom, e-mail, téléphone ni adresse saisie n'est enregistré, l'adresse IP n'est pas conservée et aucun cookie n'est déposé : l'identifiant de visite est aléatoire et disparaît à la fermeture de l'onglet. Ces données sont gardées 13 mois au maximum et ne sont jamais partagées. L'option « Ne pas suivre » de votre navigateur est respectée ; pour ne pas être compté, vous pouvez aussi nous écrire à {mail}.
 ## Cookies
 Le site n'utilise aucun cookie publicitaire ni de suivi. Seuls les éléments nécessaires au fonctionnement du site et à la réservation sont utilisés.`;
 const pages={
