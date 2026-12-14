@@ -72,6 +72,11 @@ function badge(array $b): string {
 }
 function balance_c(array $b): int { return $b['status'] === 'paid' && !$b['balance_paid_at'] ? max(0, (int)$b['total_c'] - (int)$b['paid_c']) : 0; }
 
+function fr_day(string $d, bool $year = true): string {
+    static $M = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $d, $m)) return $d;
+    return (int)$m[3] . ' ' . $M[(int)$m[2]] . ($year ? ' ' . $m[1] : '');
+}
 /* ---------- Textos del historial (compartidos con la page Activité) ---------- */
 /** accion => [etiqueta, tono: ok|warn|bad|info, categoria] */
 const RS_ACT = [
@@ -116,7 +121,8 @@ function resa_list(array $u): never {
         $rows .= '<a class="rs-row s-' . h($sk) . '" href="/reservations/' . h($b['ref']) . '">'
           . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
           . '<div class="c-cli"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></div>'
-          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b><small>' . h($when) . '</small></div>'
+          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b></div>'
+          . '<div class="c-dat"><b>' . h(fr_day($b['starts_on'], $b['ends_on'] === $b['starts_on'])) . '</b>' . ($b['ends_on'] !== $b['starts_on'] ? '<small>→ ' . h(fr_day($b['ends_on'])) . '</small>' : '') . '</div>'
           . '<div class="c-amt"><b>' . h(rs_mad((int)$b['total_c'])) . '</b><i class="rs-bar"><u style="width:' . $pct . '%"></u></i><small>' . ((int)$b['refunded_c'] > 0 ? 'remboursé ' . h(rs_mad((int)$b['refunded_c'])) : ((int)$b['paid_c'] > 0 ? 'payé ' . h(rs_mad((int)$b['paid_c'])) : 'rien payé')) . ($bal ? ' · <em>reste ' . h(rs_mad($bal)) . '</em>' : '') . '</small></div>'
           . '<div class="c-st">' . badge($b) . ($sn ? '<small>' . h($sn) . '</small>' : '') . '</div></a>';
     }
@@ -150,11 +156,11 @@ function resa_list(array $u): never {
       . '<nav class="rs-tabs" aria-label="État">' . $tabs . '</nav>'
       . '<form class="rs-flt" method="get">' . ($f['s'] !== '' ? '<input type="hidden" name="s" value="' . h($f['s']) . '">' : '')
       . '<input class="q" type="search" name="q" placeholder="Rechercher : nom, référence, téléphone, e-mail…" value="' . h($f['q']) . '"><select name="k" aria-label="Type">' . $opt(B_KIND, $f['k'], 'Tous les services') . '</select>'
-      . '<label>Du <input type="date" name="from" value="' . h($f['from']) . '"></label><label>au <input type="date" name="to" value="' . h($f['to']) . '"></label>'
-      . '<label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn">Filtrer</button>'
-      . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '') . '</form>'
+      . '<button class="sv-btn">Filtrer</button>'
+      . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '')
+      . '<details class="rs-more"' . ($f['from'] !== '' || $f['to'] !== '' || $f['test'] ? ' open' : '') . '><summary>Plus de filtres</summary><div class="rs-dates"><label>Créée du <input type="date" name="from" value="' . h($f['from']) . '"></label><label>au <input type="date" name="to" value="' . h($f['to']) . '"></label><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label></div></details></form>'
       . '<p class="rs-count">' . $tot . ' réservation' . ($tot > 1 ? 's' : '') . '</p>'
-      . ($tot ? '<div class="rs-list"><div class="rs-hd"><span>Réservation</span><span>Client</span><span>Service</span><span>Montant</span><span>État</span></div>' . $rows . '</div>' : $empty) . $pager . '</div>' . rs_js());
+      . ($tot ? '<div class="rs-list"><div class="rs-hd"><span>Réservation</span><span>Client</span><span>Service</span><span>Date</span><span>Montant</span><span>État</span></div>' . $rows . '</div>' : $empty) . $pager . '</div>' . rs_js());
 }
 function rs_js(): string {
     return '<script>document.addEventListener("submit",function(e){var f=e.target,c=f.getAttribute("data-c");if(c&&!confirm(c)){e.preventDefault();return}var b=f.querySelector("button");if(b&&!e.defaultPrevented)setTimeout(function(){b.disabled=true},0)});</script>';
