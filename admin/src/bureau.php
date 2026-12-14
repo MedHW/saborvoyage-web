@@ -262,15 +262,19 @@ function mail_texts(string $lang, bool $defaults = false): array {
         'fr' => ['voucher_title' => 'Réservation confirmée', 'voucher_intro' => 'Merci pour votre confiance. Votre paiement est bien reçu : voici votre bon de réservation. Votre facture est jointe à ce message en PDF.',
                  'invoice_title' => 'Votre facture', 'invoice_intro' => 'Veuillez trouver ci-joint votre document en PDF. Il reste aussi disponible depuis la page de votre réservation.',
                  'closing' => 'Une question ? Répondez simplement à ce message ou écrivez-nous sur WhatsApp. Nous sommes là avant, pendant et après votre voyage.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
-                 'btn_policy' => 'Annulation et remboursement', 'ref' => 'Référence', 'hello' => 'Bonjour', 'balance' => 'Reste à régler sur place', 'credit_title' => 'Votre avoir', 'credit_intro' => 'Votre remboursement a été enregistré. Vous trouverez l\'avoir correspondant en pièce jointe.'],
+                 'btn_policy' => 'Annulation et remboursement', 'btn_invoice' => 'Télécharger ma facture (PDF)', 'ref' => 'Référence', 'hello' => 'Bonjour', 'balance' => 'Reste à régler sur place', 'credit_title' => 'Votre avoir', 'credit_intro' => 'Votre remboursement a été enregistré. Vous trouverez l\'avoir correspondant en pièce jointe.'],
         'en' => ['voucher_title' => 'Booking confirmed', 'voucher_intro' => 'Thank you for trusting us. Your payment has been received: here is your booking voucher. Your invoice is attached to this message as a PDF.',
                  'invoice_title' => 'Your invoice', 'invoice_intro' => 'Please find your document attached as a PDF. It also stays available from your booking page.',
                  'closing' => 'A question? Just reply to this message or write to us on WhatsApp. We are here before, during and after your trip.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
-                 'btn_policy' => 'Cancellation and refunds', 'ref' => 'Reference', 'hello' => 'Hello', 'balance' => 'Balance to pay on site', 'credit_title' => 'Your credit note', 'credit_intro' => 'Your refund has been recorded. The matching credit note is attached.'],
+                 'btn_policy' => 'Cancellation and refunds', 'btn_invoice' => 'Download my invoice (PDF)', 'ref' => 'Reference', 'hello' => 'Hello', 'balance' => 'Balance to pay on site', 'credit_title' => 'Your credit note', 'credit_intro' => 'Your refund has been recorded. The matching credit note is attached.'],
         'es' => ['voucher_title' => 'Reserva confirmada', 'voucher_intro' => 'Gracias por su confianza. Hemos recibido su pago: aquí tiene su bono de reserva. Su factura va adjunta a este mensaje en PDF.',
                  'invoice_title' => 'Su factura', 'invoice_intro' => 'Adjuntamos su documento en PDF. También sigue disponible desde la página de su reserva.',
                  'closing' => '¿Alguna duda? Responda a este mensaje o escríbanos por WhatsApp. Estamos con usted antes, durante y después del viaje.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
-                 'btn_policy' => 'Cancelación y reembolso', 'ref' => 'Referencia', 'hello' => 'Hola', 'balance' => 'Pendiente de pago en destino', 'credit_title' => 'Su abono', 'credit_intro' => 'Hemos registrado su reembolso. Adjuntamos el abono correspondiente.'],
+                 'btn_policy' => 'Cancelación y reembolso', 'btn_invoice' => 'Descargar mi factura (PDF)', 'ref' => 'Referencia', 'hello' => 'Hola', 'balance' => 'Pendiente de pago en destino', 'credit_title' => 'Su abono', 'credit_intro' => 'Hemos registrado su reembolso. Adjuntamos el abono correspondiente.'],
+        'ar' => ['voucher_title' => 'تم تأكيد الحجز', 'voucher_intro' => 'شكراً على ثقتكم. تم استلام دفعتكم، وهذا هو قسيمة الحجز. فاتورتكم مرفقة بهذه الرسالة بصيغة PDF.',
+                 'invoice_title' => 'فاتورتكم', 'invoice_intro' => 'تجدون المستند مرفقاً بصيغة PDF. وهو متاح أيضاً من صفحة حجزكم.',
+                 'closing' => 'هل لديكم سؤال؟ ما عليكم سوى الرد على هذه الرسالة أو مراسلتنا عبر واتساب. نحن معكم قبل الرحلة وأثناءها وبعدها.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
+                 'btn_policy' => 'الإلغاء والاسترداد', 'btn_invoice' => 'تحميل الفاتورة (PDF)', 'ref' => 'المرجع', 'hello' => 'مرحباً', 'balance' => 'المبلغ المتبقي للدفع في عين المكان', 'credit_title' => 'إشعار الدائن', 'credit_intro' => 'تم تسجيل استرداد مبلغكم. تجدون إشعار الدائن مرفقاً.'],
     ];
     $lang = isset($D[$lang]) ? $lang : 'fr';
     $edit = $defaults ? [] : (bureau_get('mail')[$lang] ?? []);
@@ -312,6 +316,30 @@ function mail_ed(string $html, bool $hl): string { return $hl ? '<span style="ba
 /** Variables desconocidas en un texto (para avisar al guardar). */
 function mail_unknown_vars(string $s): array { preg_match_all('/\{([a-z_]{1,20})\}/', $s, $m); return array_values(array_unique(array_filter($m[1], fn($k) => !isset(MAIL_VARS[$k])))); }
 
+/** Fecha legible y localizada: «samedi 19 décembre 2026». */
+function ldate(string $ymd, string $lang = 'fr'): string {
+    static $M = ['fr' => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+                 'en' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+                 'es' => ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+                 'ar' => ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر']];
+    static $W = ['fr' => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], 'en' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+                 'es' => ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], 'ar' => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']];
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $ymd, $m)) return $ymd;
+    $lang = isset($M[$lang]) ? $lang : 'fr';
+    $ts = gmmktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]); $day = (int)$m[3]; $mon = $M[$lang][(int)$m[2] - 1]; $wd = $W[$lang][(int)gmdate('w', $ts)]; $y = $m[1];
+    return match ($lang) { 'en' => "$wd, $mon $day, $y", 'es' => "$wd $day de $mon de $y", 'ar' => "$wd $day $mon $y", default => ($day === 1 ? "$wd 1er $mon $y" : "$wd $day $mon $y") };
+}
+/** Fecha + hora: «samedi 19 décembre 2026 à 15:15». */
+function ldatetime(string $ymd, string $hm, string $lang = 'fr'): string {
+    $at = ['fr' => 'à', 'en' => 'at', 'es' => 'a las', 'ar' => 'الساعة'][$lang] ?? 'à';
+    return ldate($ymd, $lang) . ($hm !== '' ? " $at $hm" : '');
+}
+/** Boton de correo que funciona en Gmail y Outlook (tabla con relleno, no CSS moderno). */
+function mail_button(string $url, string $label, bool $primary = true): string {
+    $bg = $primary ? '#8F3B1F' : '#ffffff'; $fg = $primary ? '#ffffff' : '#8F3B1F';
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:4px 8px 4px 0"><tr><td bgcolor="' . $bg . '" style="background:' . $bg . ';border:1px solid #8F3B1F;border-radius:6px">'
+      . '<a href="' . h($url) . '" style="display:inline-block;padding:12px 22px;font:600 14px Arial,Helvetica,sans-serif;color:' . $fg . ';text-decoration:none;letter-spacing:.02em">' . h($label) . '</a></td></tr></table>';
+}
 /** Envoltorio comun de todos los correos: cabecera con logo, contenido, pie con datos de contacto. */
 function mail_layout(string $title, string $inner, string $lang = 'fr', array $vars = [], bool $hl = false, ?string $titleHtml = null): string {
     $f = bureau_get('fiscal'); $T = mail_texts($lang);
@@ -319,19 +347,28 @@ function mail_layout(string $title, string $inner, string $lang = 'fr', array $v
     $ed = fn(string $x) => mail_ed($x, $hl);
     $foot = $ed(h(trim($f['raison'] . ' · ' . $f['adresse'], ' ·')));
     $ids = []; foreach (['ice' => 'ICE', 'rc' => 'RC', 'if' => 'IF'] as $k => $l) if ($f[$k] !== '') $ids[] = $l . ' ' . $ed(h($f[$k]));
-    return '<!doctype html><html><body style="margin:0;background:#F4EFE6;font:15px/1.55 Arial,Helvetica,sans-serif;color:#1d2420">'
-      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EFE6"><tr><td align="center" style="padding:20px 10px">'
-      . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden">'
-      . '<tr><td style="background:#10201A;padding:18px 24px"><img src="' . h($logo) . '" alt="Sabor Voyages" width="120" style="display:block;border:0;height:auto"></td></tr>'
-      . '<tr><td style="padding:26px 24px 8px"><h1 style="margin:0 0 10px;font-size:22px;color:#10201A">' . ($titleHtml !== null ? $titleHtml : h($title)) . '</h1>' . $inner . '</td></tr>'
-      . '<tr><td style="padding:8px 24px 24px"><p style="margin:14px 0 0;color:#56625C;font-size:14px">' . $ed(mail_fill($T['closing'], $vars, $hl)) . '</p></td></tr>'
-      . '<tr><td style="background:#10201A;color:#d8d4c6;padding:16px 24px;font-size:12.5px;line-height:1.6">'
-      . '<b style="color:#F4B52E">' . $ed(mail_fill($T['footer_note'], $vars, $hl)) . '</b><br>' . $foot
-      . ($f['tel'] ? '<br>' . $ed(h($f['tel'])) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#F4B52E;text-decoration:none">' . $ed(h($f['email'])) . '</a>' : '')
-      . ($ids ? '<br>' . implode(' · ', $ids) : '') . '</td></tr></table></td></tr></table></body></html>';
+    $rtl = $lang === 'ar'; $dir = $rtl ? 'rtl' : 'ltr'; $al = $rtl ? 'right' : 'left';
+    $ff = 'font-family:Arial,Helvetica,sans-serif';
+    return '<!doctype html><html lang="' . h($lang) . '" dir="' . $dir . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>' . h($title) . '</title></head>'
+      . '<body style="margin:0;padding:0;background:#EFE8DE;' . $ff . ';font-size:15px;line-height:1.6;color:#1A1512;text-align:' . $al . '">'
+      . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFE8DE" style="background:#EFE8DE"><tr><td align="center" style="padding:24px 10px">'
+      . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FBF8F3;border:1px solid #E2D9CC;border-radius:4px">'
+      . '<tr><td align="center" bgcolor="#1A1512" style="background:#1A1512;padding:30px 24px 26px;border-radius:4px 4px 0 0">'
+      . '<img src="' . h($logo) . '" alt="Sabor Voyages" width="150" height="78" style="display:block;border:0;outline:none;width:150px;height:auto;max-width:150px;margin:0 auto"></td></tr>'
+      . '<tr><td height="3" bgcolor="#C9A46A" style="background:#C9A46A;height:3px;line-height:3px;font-size:3px">&nbsp;</td></tr>'
+      . '<tr><td style="padding:36px 32px 6px"><h1 style="margin:0 0 14px;font:400 28px/1.25 Georgia,\'Times New Roman\',serif;color:#1A1512;letter-spacing:-.005em">' . ($titleHtml !== null ? $titleHtml : h($title)) . '</h1>' . $inner . '</td></tr>'
+      . '<tr><td style="padding:6px 32px 32px"><p style="margin:18px 0 0;padding-top:18px;border-top:1px solid #E2D9CC;color:#6F655C;font-size:14px">' . $ed(mail_fill($T['closing'], $vars, $hl)) . '</p></td></tr>'
+      . '<tr><td bgcolor="#1A1512" style="background:#1A1512;color:#BFB6A8;padding:22px 32px;font-size:12.5px;line-height:1.7;border-radius:0 0 4px 4px">'
+      . '<span style="color:#C9A46A;font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:bold">' . $ed(mail_fill($T['footer_note'], $vars, $hl)) . '</span><br>' . $foot
+      . ($f['tel'] ? '<br>' . $ed(h($f['tel'])) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#C9A46A;text-decoration:none">' . $ed(h($f['email'])) . '</a>' : '')
+      . ($ids ? '<br><span style="color:#8d8579">' . implode(' · ', $ids) . '</span>' : '') . '</td></tr></table></td></tr></table></body></html>';
 }
 function mail_table(array $rows, bool $hl = false): string {
-    $o = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:12px 0;border-collapse:collapse">';
-    foreach ($rows as $r) $o .= '<tr><td style="padding:7px 12px 7px 0;color:#6b756f;vertical-align:top;border-bottom:1px solid #eee">' . h($r[0]) . '</td><td style="padding:7px 0;border-bottom:1px solid #eee"><b>' . ($hl ? '<span style="background:#dbe8ff;color:#0b3f9a;border-radius:3px;padding:0 2px">' . h($r[1]) . '</span>' : h($r[1])) . '</b></td></tr>';
-    return $o . '</table>';
+    $o = '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="#F5F1EA" style="width:100%;margin:18px 0;border-collapse:separate;background:#F5F1EA;border:1px solid #E2D9CC;border-radius:4px"><tr><td style="padding:8px 18px">'
+      . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;border-collapse:collapse">';
+    $n = count($rows); $i = 0;
+    foreach ($rows as $r) { $i++; $bd = $i < $n ? 'border-bottom:1px solid #E2D9CC;' : '';
+        $o .= '<tr><td valign="top" style="padding:11px 14px 11px 0;' . $bd . 'color:#6F655C;font-size:12px;letter-spacing:.08em;text-transform:uppercase;width:38%">' . h($r[0]) . '</td><td valign="top" style="padding:10px 0;' . $bd . 'color:#1A1512;font-size:15px"><b style="font-weight:600">'
+          . ($hl ? '<span style="background:#dbe8ff;color:#0b3f9a;border-radius:3px;padding:0 2px">' . h($r[1]) . '</span>' : h($r[1])) . '</b></td></tr>'; }
+    return $o . '</table></td></tr></table>';
 }

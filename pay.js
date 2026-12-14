@@ -23,7 +23,7 @@ function page(ref,k){
   const V=document.getElementById('view');let n=0;clearTimeout(timer);
   const shell=(ic,h,body,cls)=>{V.innerHTML='<div class="wrap tp"><section class="tcard tdone '+(cls||'')+'"><div class="k-tick" aria-hidden="true">'+ic+'</div><h2>'+h+'</h2>'+body+'</section></div>'};
   const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b>'+(d.code?'<br>Code <b>'+esc(d.code)+'</b>':'')+'<br>'+esc(d.label)+'</p>';
-  const docs=d=>(d.invoices&&d.invoices.length)?'<p class="tdone-a">'+d.invoices.map(i=>'<a class="btn ghost" href="'+esc(i.url)+'" target="_blank" rel="noopener">'+'<span>'+(i.type==='AV'?'Télécharger l\'avoir':'Télécharger ma facture')+'</span> <small>'+esc(i.n)+'</small></a>').join(' ')+'</p>':'';
+  const docs=d=>(d.invoices&&d.invoices.length)?'<div class="tdone-docs">'+d.invoices.map(i=>'<a class="btn" href="'+esc(i.url)+'" target="_blank" rel="noopener" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>'+(i.type==='AV'?'Télécharger l\'avoir':'Télécharger ma facture')+'</span><small>'+esc(i.n)+' · PDF</small></a>').join('')+'</div>':'';
   const back='<a class="btn" href="/">Retour à l\'accueil</a>';
   const msg=d=>d.test?'<p class="note"><b>Mode test.</b> Aucun paiement réel n\'a eu lieu.</p>':'';
   const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';

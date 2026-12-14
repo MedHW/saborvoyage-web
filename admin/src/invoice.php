@@ -267,22 +267,37 @@ function send_pdf(string $pdf, string $name, bool $inline = false): never {
 
 /* ---------- Correos ligados a las facturas ---------- */
 function invoice_attach(array $row): array { return [[invoice_filename($row), 'application/pdf', invoice_pdf(invoice_snap($row))]]; }
-function invoice_mail_customer(array $b, array $row, bool $withVoucher): bool {
-    $lang = in_array($b['lang'], ['fr', 'en', 'es'], true) ? $b['lang'] : 'fr'; $T = mail_texts($lang); $test = $b['gateway'] === 'sandbox';
-    $isCredit = $row['type'] === 'AV';
+function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
+    $il = fn(string $l, string $k) => ($l === 'ar' ? ['code' => 'الرمز', 'FA' => 'الفاتورة', 'AV' => 'إشعار الدائن'][$k] ?? null : null) ?? il($l, $k);
+    $lang = in_array($b['lang'], ['fr', 'en', 'es', 'ar'], true) ? $b['lang'] : 'fr'; $T = mail_texts($lang); $test = $b['gateway'] === 'sandbox';
+    $isCredit = $row && $row['type'] === 'AV';
     $title = $withVoucher ? $T['voucher_title'] : ($isCredit ? $T['credit_title'] : $T['invoice_title']);
     $intro = $withVoucher ? $T['voucher_intro'] : ($isCredit ? $T['credit_intro'] : $T['invoice_intro']);
-    $rows = $withVoucher ? voucher_lines($b) : [[il($lang, $isCredit ? 'AV' : 'FA'), $row['number']], [$T['ref'], $b['ref']]];
-    if ($withVoucher) { $rows[] = [il($lang, 'code'), (string)($b['code'] ?? '')]; $rows[] = [il($lang, 'FA'), $row['number']]; }
+    // sin factura (error al emitirla) el cliente recibe igualmente el bono, sin la frase que promete un adjunto
+    if ($withVoucher && !$row) $intro = preg_replace('/\s*[^.!?。]*(PDF)[^.!?。]*[.!?。]?\s*$/u', '', $intro) ?: $intro;
+    $rows = $withVoucher ? voucher_lines($b, $lang) : [[$il($lang, $isCredit ? 'AV' : 'FA'), $row['number']], [$T['ref'], $b['ref']]];
+    if ($withVoucher) { if (!empty($b['code'])) $rows[] = [$il($lang, 'code'), (string)$b['code']]; if ($row) $rows[] = [$il($lang, 'FA'), $row['number']]; }
     $V = mail_vars_real($b, $row); $titleH = h(mail_fill_text($title, $V));
-    $inner = '<p style="margin:0 0 8px">' . h($T['hello']) . ' ' . h($b['customer_name']) . ',</p><p style="margin:0">' . mail_fill($intro, $V) . '</p>' . mail_table($rows)
-      . '<p style="margin:14px 0 0"><a href="' . h(public_base() . '/#annulation') . '" style="color:#1F6B4F">' . h($T['btn_policy']) . '</a></p>'
-      . ($test ? '<p style="background:#fff3cd;padding:10px;border-radius:8px">TEST : aucun paiement réel.</p>' : '');
+    $k = book_k($b['ref']);
+    $btns = '';
+    if ($row) $btns .= mail_button(admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k, $T['btn_invoice'] ?? 'PDF');
+    $inner = '<p style="margin:0 0 10px">' . h($T['hello']) . ' ' . h($b['customer_name']) . ',</p><p style="margin:0">' . mail_fill($intro, $V) . '</p>' . mail_table($rows)
+      . ($btns !== '' ? '<p style="margin:20px 0 6px">' . $btns . '</p>' : '')
+      . '<p style="margin:14px 0 0;font-size:14px"><a href="' . h(public_base() . '/annulation') . '" style="color:#8F3B1F">' . h($T['btn_policy']) . '</a></p>'
+      . ($test ? '<p style="background:#fff3cd;color:#5c4a00;padding:10px 14px;border-radius:4px;font-size:13px;margin:16px 0 0">TEST : aucun paiement réel.</p>' : '');
     $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . mail_fill_text($intro, $V) . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n";
+    if ($row) $text .= "\n" . ($T['btn_invoice'] ?? 'PDF') . ' : ' . admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k . "\n";
     $text .= "\n" . mail_fill_text($T['closing'], $V) . "\n" . mail_fill_text($T['footer_note'], $V) . "\n"; $title = mail_fill_text($title, $V);
-    $ok = mailer_send($b['email'], ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']), $text, mail_layout($title, $inner, $lang, $V, false, $titleH), ['attach' => invoice_attach($row), 'replyTo' => bureau_get('fiscal')['email']]);
-    if ($ok) q('UPDATE invoices SET mailed_at=? WHERE id=?', [now_utc(), $row['id']]);
-    else audit('email_erreur', null, 'booking', $b['ref'], 'Facture ' . $row['number'] . ' : ' . mail_error());
+    $subject = ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']);
+    $html = mail_layout($title, $inner, $lang, $V, false, $titleH);
+    $reply = bureau_get('fiscal')['email'] ?: manager_mail();
+    $ok = mailer_send($b['email'], $subject, $text, $html, ['attach' => $row ? invoice_attach($row) : [], 'replyTo' => $reply]);
+    if (!$ok && $row && $withVoucher) { // el adjunto puede ser lo que bloquea el envio: se reenvia sin PDF (el boton de descarga sigue en el cuerpo)
+        audit('email_erreur', null, 'booking', $b['ref'], 'Envoi avec PDF refusé (' . mail_error() . '), nouvel essai sans pièce jointe.');
+        $ok = mailer_send($b['email'], $subject, $text, $html, ['replyTo' => $reply]);
+    }
+    if ($ok && $row) q('UPDATE invoices SET mailed_at=? WHERE id=?', [now_utc(), $row['id']]);
+    elseif (!$ok) audit('email_erreur', null, 'booking', $b['ref'], ($row ? 'Facture ' . $row['number'] : 'Bon') . ' : ' . mail_error());
     return $ok;
 }
 function invoice_mail_team(array $b, array $row): void {
@@ -305,7 +320,7 @@ function invoice_after_payment(array $b, string $stage = 'pay'): void {
         audit('facture_emise', null, 'booking', $b['ref'], $row['number'] . ' · ' . fmoney((int)$row['ttc_c'], $row['currency']));
     } catch (Throwable $e) {
         audit('facture_erreur', null, 'booking', $b['ref'], mb_substr($e->getMessage(), 0, 400));
-        if ($stage === 'pay') { try { send_voucher($b); } catch (Throwable $e2) {} } // sin factura el cliente recibe igualmente su bono
+        if ($stage === 'pay') send_voucher($b); // sin factura el cliente recibe igualmente su bono
     }
 }
 /** Tras un reembolso: abono por todo lo facturado y no abonado. */

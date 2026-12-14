@@ -505,39 +505,40 @@ function trip_info(array $b): string {
     foreach ($d['notes'] ?? [] as $a) $o .= 'Note : ' . $a . "\n";
     return $o;
 }
-function voucher_lines(array $b): array {
-    $d = $b['d'];
-    $L = [['Référence', $b['ref']], ['Service', B_KIND[$b['kind']] . ' · ' . $b['item_label']]];
+function voucher_lines(array $b, string $lang = 'fr'): array {
+    static $W = [
+        'fr' => ['ref' => 'Référence', 'service' => 'Service', 'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'veh' => 'Véhicule', 'pax' => 'passager(s)', 'seat' => 'siège(s) enfant', 'flight' => 'Vol', 'stay' => 'Séjour', 'nights' => 'nuit(s)',
+                 'date' => 'Date', 'ppl' => 'personne(s)', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion']],
+        'en' => ['ref' => 'Reference', 'service' => 'Service', 'pickup' => 'Pick-up', 'dest' => 'Destination', 'ret' => 'Return', 'veh' => 'Vehicle', 'pax' => 'passenger(s)', 'seat' => 'child seat(s)', 'flight' => 'Flight', 'stay' => 'Stay', 'nights' => 'night(s)',
+                 'date' => 'Date', 'ppl' => 'guest(s)', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion']],
+        'es' => ['ref' => 'Referencia', 'service' => 'Servicio', 'pickup' => 'Recogida', 'dest' => 'Destino', 'ret' => 'Regreso', 'veh' => 'Vehículo', 'pax' => 'pasajero(s)', 'seat' => 'silla(s) infantil(es)', 'flight' => 'Vuelo', 'stay' => 'Estancia', 'nights' => 'noche(s)',
+                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión']],
+        'ar' => ['ref' => 'المرجع', 'service' => 'الخدمة', 'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'veh' => 'السيارة', 'pax' => 'راكب', 'seat' => 'مقعد أطفال', 'flight' => 'الرحلة الجوية', 'stay' => 'الإقامة', 'nights' => 'ليلة',
+                 'date' => 'التاريخ', 'ppl' => 'شخص', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة']],
+    ];
+    $l = isset($W[$lang]) ? $lang : 'fr'; $w = $W[$l]; $d = $b['d'];
+    $L = [[$w['ref'], $b['ref']], [$w['service'], mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label']]];
     if ($b['kind'] === 'transfer') {
-        $L[] = ['Prise en charge', $d['from']['name'] . ', ' . $d['date'] . ' à ' . $d['time']];
-        $L[] = ['Destination', $d['to']['name']];
-        if ($d['trip'] === 'ret') $L[] = ['Retour', $d['rdate'] . ' à ' . $d['rtime']];
-        $L[] = ['Véhicule', $d['vehicle_label'] . ' · ' . $d['passengers'] . ' passager(s)' . ($d['child_seats'] ? ' · ' . $d['child_seats'] . ' siège(s) enfant' : '')];
-        if ($d['flight']) $L[] = ['Vol', $d['flight']];
+        $L[] = [$w['pickup'], $d['from']['name'] . ' · ' . ldatetime((string)$d['date'], (string)$d['time'], $l)];
+        $L[] = [$w['dest'], $d['to']['name']];
+        if ($d['trip'] === 'ret') $L[] = [$w['ret'], ldatetime((string)$d['rdate'], (string)$d['rtime'], $l)];
+        $L[] = [$w['veh'], $d['vehicle_label'] . ' · ' . $d['passengers'] . ' ' . $w['pax'] . ($d['child_seats'] ? ' · ' . $d['child_seats'] . ' ' . $w['seat'] : '')];
+        if ($d['flight']) $L[] = [$w['flight'], $d['flight']];
     } elseif ($b['kind'] === 'acc') {
-        $L[] = ['Séjour', 'du ' . $b['starts_on'] . ' au ' . $b['ends_on'] . ' (' . $d['nights'] . ' nuit(s))'];
+        $L[] = [$w['stay'], ldate($b['starts_on'], $l) . ' → ' . ldate($b['ends_on'], $l) . ' (' . $d['nights'] . ' ' . $w['nights'] . ')'];
     } else {
-        $L[] = ['Date', $b['starts_on'] . ' · ' . $d['people'] . ' personne(s)'];
-        if (!empty($d['hotel'])) $L[] = ['Prise en charge', $d['hotel']];
+        $L[] = [$w['date'], ldate($b['starts_on'], $l) . ' · ' . $d['people'] . ' ' . $w['ppl']];
+        if (!empty($d['hotel'])) $L[] = [$w['pickup'], $d['hotel']];
     }
-    $L[] = ['Total', money((int)$b['total_c'])];
-    $L[] = ['Payé en ligne', money((int)$b['paid_c'])];
+    $L[] = [$w['total'], money((int)$b['total_c'])];
+    $L[] = [$w['paid'], money((int)$b['paid_c'])];
     $bal = (int)$b['total_c'] - (int)$b['paid_c'];
-    if ($bal > 0) $L[] = ['Reste à régler sur place', money($bal)];
+    if ($bal > 0) $L[] = [$w['rest'], money($bal)];
     return $L;
 }
-function send_voucher(array $b): void {
-    $test = $b['gateway'] === 'sandbox';
-    $site = doc_get('site', 'main') ?? [];
-    $L = voucher_lines($b);
-    $text = ($test ? "[TEST - aucun paiement réel]\n\n" : '') . "Bonjour {$b['customer_name']},\n\nVotre réservation est confirmée. Voici votre bon.\n\n";
-    foreach ($L as $l) $text .= $l[0] . ' : ' . $l[1] . "\n";
-    $text .= "\nUne question ? WhatsApp " . ($site['tel1'] ?? '') . "\nAnnulation et remboursement : " . public_base() . "/annulation\n\nSabor Voyages · Keep travel simple\n";
-    $rows = ''; foreach ($L as $l) $rows .= '<tr><td style="padding:6px 12px 6px 0;color:#666">' . h($l[0]) . '</td><td style="padding:6px 0"><b>' . h($l[1]) . '</b></td></tr>';
-    $html = '<div style="font:15px/1.5 Arial,sans-serif;max-width:560px;margin:auto;color:#222">' . ($test ? '<p style="background:#fff3cd;padding:10px;border-radius:8px">MODE TEST : aucun paiement réel.</p>' : '')
-      . '<h2 style="color:#10201A">Réservation confirmée</h2><p>Bonjour ' . h($b['customer_name']) . ', voici votre bon de réservation.</p><table>' . $rows . '</table>'
-      . '<p>Une question ? WhatsApp ' . h($site['tel1'] ?? '') . '<br><a href="' . h(public_base()) . '/annulation">Annulation et remboursement</a></p><p style="color:#888">Sabor Voyages · Keep travel simple</p></div>';
-    mail_send($b['email'], ($test ? '[TEST] ' : '') . 'Votre réservation ' . $b['ref'] . ' est confirmée', $text, $html, manager_mail());
+/** Bono de reserva por correo (siempre se envia; con PDF adjunto si hay factura). */
+function send_voucher(array $b, ?array $row = null): bool {
+    try { return invoice_mail_customer($b, $row, true); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $b['ref'], 'Bon : ' . mb_substr($e->getMessage(), 0, 300)); return false; }
 }
 function voucher_text(array $b): string {
     $t = "Sabor Voyages · réservation confirmée\n";
