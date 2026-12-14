@@ -27,6 +27,11 @@ function badge(array $b): string {
 }
 function balance_c(array $b): int { return $b['status'] === 'paid' && !$b['balance_paid_at'] ? max(0, (int)$b['total_c'] - (int)$b['paid_c']) : 0; }
 
+function fr_day(string $d, bool $year = true): string {
+    static $M = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $d, $m)) return $d;
+    return (int)$m[3] . ' ' . $M[(int)$m[2]] . ($year ? ' ' . $m[1] : '');
+}
 function resa_list(array $u): never {
     [$f, $W, $P] = resa_filters();
     $per = 50; $pg = max(1, (int)($_GET['p'] ?? 1));
@@ -35,26 +40,35 @@ function resa_list(array $u): never {
     $rows = '';
     foreach ($rs->fetchAll() as $b) {
         $b['d'] = json_decode((string)$b['details'], true) ?: [];
-        $rows .= '<tr><td><a href="/reservations/' . h($b['ref']) . '"><b>' . h($b['ref']) . '</b></a>' . (!empty($b['code']) ? '<br><small>' . h($b['code']) . '</small>' : '') . '<br><small>' . h(substr($b['created_at'], 0, 16)) . ' UTC</small></td>'
-          . '<td>' . h(B_KIND[$b['kind']] ?? $b['kind']) . '<br><small>' . h($b['item_label']) . '</small></td>'
-          . '<td>' . h($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? '<br><small>→ ' . h($b['ends_on']) . '</small>' : '') . '</td>'
-          . '<td>' . h($b['customer_name']) . '<br><small>' . h($b['phone']) . '</small></td>'
-          . '<td class="num">' . h(money((int)$b['total_c'])) . '</td><td class="num">' . h(money((int)$b['paid_c'])) . '</td><td class="num">' . (balance_c($b) ? '<b>' . h(money(balance_c($b))) . '</b>' : '—') . '</td>'
-          . '<td>' . badge($b) . '</td></tr>';
+        $when = $b['starts_on'] !== '' ? fr_day($b['starts_on'], $b['ends_on'] === $b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . fr_day($b['ends_on']) : '') : '—';
+        $paid = (int)$b['paid_c']; $bal = balance_c($b);
+        $money = '<b>' . h(money((int)$b['total_c'])) . '</b>'
+          . ($paid > 0 && $paid < (int)$b['total_c'] ? '<small>payé ' . h(money($paid)) . '</small>' : '')
+          . ($bal ? '<small class="due">solde à encaisser ' . h(money($bal)) . '</small>' : '');
+        $rows .= '<tr><td data-l="Réservation"><a class="rf" href="/reservations/' . h($b['ref']) . '">' . h($b['ref']) . '</a><small>' . h(fr_day($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></td>'
+          . '<td data-l="Client"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></td>'
+          . '<td data-l="Service">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '<small>' . h($b['item_label']) . '</small></td>'
+          . '<td data-l="Date">' . h($when) . '</td>'
+          . '<td class="num" data-l="Montant">' . $money . '</td>'
+          . '<td data-l="État">' . badge($b) . '</td></tr>';
     }
-    // totales sobre lo filtrado, sin pruebas (a menos que se pidan)
     $T = q("SELECT COALESCE(SUM(paid_c),0) paid, COALESCE(SUM(refunded_c),0) refd, COALESCE(SUM(CASE WHEN status='paid' AND balance_paid_at IS NULL THEN total_c-paid_c ELSE 0 END),0) bal, COALESCE(SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END),0) np FROM bookings$W", $P)->fetch();
     $qs = http_build_query(array_filter(['q' => $f['q'], 's' => $f['s'], 'k' => $f['k'], 'from' => $f['from'], 'to' => $f['to'], 'test' => $f['test'] ? 1 : '']));
     $opt = fn(array $o, string $cur, string $all) => '<option value="">' . $all . '</option>' . implode('', array_map(fn($k, $v) => '<option value="' . h((string)$k) . '"' . ($cur === (string)$k ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($o), $o));
     $gw = pay_cfg()['gateway'];
     $banner = $gw === 'none' ? '<p class="sv-err">Le paiement en ligne est <b>fermé</b> : le site n\'accepte aucune réservation payante. Voir LISEZMOI.md pour l\'ouvrir.</p>'
-      : ($gw === 'sandbox' ? '<p class="sv-warn"><b>Mode TEST</b> : la passerelle est simulée, aucun argent réel. Les réservations de test sont masquées sauf si vous cochez « Afficher les tests ».</p>' : '');
-    shell($u, 'resa', 'Réservations', '<h1>Réservations et paiements</h1>' . $banner
-      . '<div class="kp"><div><small>Encaissé en ligne</small><b>' . h(money((int)$T['paid'])) . '</b></div><div><small>Soldes à encaisser sur place</small><b>' . h(money((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(money((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
-      . '<form class="flt" method="get"><input name="q" placeholder="Référence, code, nom, e-mail, téléphone" value="' . h($f['q']) . '"><select name="s">' . $opt(B_STATUS + ['balance' => 'Solde à encaisser'], $f['s'], 'Tous les états') . '</select><select name="k">' . $opt(B_KIND, $f['k'], 'Tous les types') . '</select>'
-      . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn ghost">Filtrer</button> ' . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
-      . '<p class="hint">' . $tot . ' réservation(s). Les montants sont en dirhams (MAD) ; les totaux portent sur le filtre en cours.</p>'
-      . '<div class="tw"><table class="lg"><thead><tr><th>Référence</th><th>Service</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th><th>État</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8">Aucune réservation.</td></tr>') . '</tbody></table></div>'
+      : ($gw === 'sandbox' ? '<p class="sv-warn"><b>Mode TEST</b> : paiement simulé, aucun argent réel. Les réservations de test sont masquées, sauf si vous ouvrez « Plus de filtres » et cochez « Afficher les tests ».</p>' : '');
+    $more = $f['from'] !== '' || $f['to'] !== '' || $f['test'];
+    $filtered = $qs !== '';
+    shell($u, 'resa', 'Réservations', '<h1>Réservations</h1>' . $banner
+      . '<div class="kp"><div><small>Encaissé en ligne</small><b>' . h(money((int)$T['paid'])) . '</b></div><div><small>À encaisser sur place</small><b>' . h(money((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(money((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
+      . '<form class="flt rsf" method="get"><input type="search" name="q" placeholder="Rechercher : nom, référence, e-mail, téléphone" value="' . h($f['q']) . '" aria-label="Rechercher">'
+      . '<select name="s" aria-label="État">' . $opt(B_STATUS + ['balance' => 'Solde à encaisser'], $f['s'], 'Tous les états') . '</select><select name="k" aria-label="Type">' . $opt(B_KIND, $f['k'], 'Tous les types') . '</select>'
+      . '<button class="sv-btn">Filtrer</button>' . ($filtered ? '<a class="rs-clear" href="/reservations">Effacer</a>' : '')
+      . (can_edit($u) ? '<a class="sv-btn ghost rs-csv" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter en CSV</a>' : '')
+      . '<details class="rs-more"' . ($more ? ' open' : '') . '><summary>Plus de filtres</summary><div class="rs-dates"><label>Créée du <input type="date" name="from" value="' . h($f['from']) . '"></label><label>au <input type="date" name="to" value="' . h($f['to']) . '"></label><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label></div></details></form>'
+      . '<p class="hint">' . $tot . ' réservation' . ($tot > 1 ? 's' : '') . ($filtered ? ' avec ce filtre' : '') . '. Montants en dirhams (MAD).</p>'
+      . '<div class="tw"><table class="lg rs"><thead><tr><th>Réservation</th><th>Client</th><th>Service</th><th>Date</th><th class="num">Montant</th><th>État</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="6" class="rs-none">Aucune réservation' . ($filtered ? ' ne correspond à ce filtre.' : ' pour le moment.') . '</td></tr>') . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');
 }
 
