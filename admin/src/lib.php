@@ -88,6 +88,7 @@ function audit(string $action, ?array $u, string $kind = '', string $ref = '', s
 }
 function flat($v, string $p = ''): array {
     $o = [];
+    if (is_object($v)) $v = (array)$v;   // px_clean() renvoie les prix par jour sous forme d'objet
     if (is_array($v)) {
         $isList = array_is_list($v);
         if ($isList && $v && is_array($v[0]) && isset($v[0]['id'])) {
@@ -274,7 +275,8 @@ function px_clean(array $d): array {
     $dt = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
     $pr = fn($v) => is_numeric($v) && (float)$v > 0 && (float)$v < 100000 ? round((float)$v, 2) : null;
     $days = [];
-    foreach ((array)($d['days'] ?? []) as $k => $v) if ($dt($k) && ($p = $pr($v)) !== null && count($days) < 1500) $days[$k] = $p;
+    $old = gmdate('Y-m-d', time() - 90 * 86400); // les jours passés depuis plus de 90 jours ne servent plus : on les oublie pour ne jamais atteindre la limite
+    foreach ((array)($d['days'] ?? []) as $k => $v) if ($dt($k) && $k >= $old && ($p = $pr($v)) !== null && count($days) < 1500) $days[$k] = $p;
     ksort($days);
     $ss = [];
     foreach ((array)($d['seasons'] ?? []) as $s) {
