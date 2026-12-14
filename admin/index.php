@@ -471,22 +471,7 @@ if ($path === '/users') {
       . '<label class="sv-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="sv-btn">Créer</button></form>');
 }
 
-if ($path === '/log') {
-    $per = 60; $pg = max(1, (int)($_GET['p'] ?? 1)); $uf = trim((string)($_GET['u'] ?? '')); $af = trim((string)($_GET['a'] ?? ''));
-    $w = []; $p = [];
-    if ($uf !== '') { $w[] = 'username=?'; $p[] = $uf; }
-    if ($af !== '') { $w[] = 'action=?'; $p[] = $af; }
-    $W = $w ? ' WHERE ' . implode(' AND ', $w) : '';
-    $tot = (int)q("SELECT COUNT(*) c FROM audit$W", $p)->fetch()['c'];
-    $rs = db()->prepare("SELECT * FROM audit$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($p);
-    $rows = '';
-    foreach ($rs->fetchAll() as $r) $rows .= '<tr><td>' . h($r['ts']) . '</td><td>' . h($r['username'] ?: '—') . '</td><td>' . h($r['action']) . '</td><td>' . h(trim($r['kind'] . ' ' . $r['ref'])) . '</td><td class="dt">' . nl2br(h($r['detail'])) . '</td><td>' . h($r['ip']) . '</td></tr>';
-    $us = ''; foreach (q('SELECT username FROM users ORDER BY username')->fetchAll() as $r) $us .= '<option' . ($uf === $r['username'] ? ' selected' : '') . '>' . h($r['username']) . '</option>';
-    shell($u, 'log', 'Activité', '<h1>Activité</h1><p class="hint">Qui a fait quoi, et quand (heure UTC). ' . $tot . ' événements.</p>'
-      . '<form class="flt" method="get"><select name="u"><option value="">Tous les utilisateurs</option>' . $us . '</select><input name="a" placeholder="Action (ex. modification)" value="' . h($af) . '"><button class="sv-btn ghost">Filtrer</button></form>'
-      . '<div class="tw"><table class="lg"><thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Sur</th><th>Détail</th><th>IP</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
-      . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&u=' . urlencode($uf) . '&a=' . urlencode($af) . '">Plus ancien →</a>' : '') . '</p>');
-}
+if ($path === '/log') activity_page($u);
 
 http_response_code(404);
 shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>');

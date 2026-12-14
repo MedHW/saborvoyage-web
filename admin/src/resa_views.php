@@ -1,61 +1,163 @@
 <?php
 declare(strict_types=1);
-/* Paginas del admin: lista de reservas y pagos, detalle, acciones, exportacion CSV, pagina de pago de pruebas. */
+/* Paginas del admin: reservas y pagos (lista, detalle, acciones, CSV, pagina de pago de pruebas) y registro de actividad. */
 
-function resa_filters(): array {
+/* ---------- Formato legible ---------- */
+/** Fecha/hora UTC de la base -> hora de Marruecos, «14/12/2026 18:32» */
+function rs_dt(?string $utc, bool $time = true): string {
+    if (!$utc) return '—';
+    try { $d = new DateTime($utc, new DateTimeZone('UTC')); $d->setTimezone(new DateTimeZone('Africa/Casablanca')); } catch (Throwable $e) { return h($utc); }
+    return $d->format($time ? 'd/m/Y H:i' : 'd/m/Y');
+}
+/** «2027-01-10» -> «10/01/2027» */
+function rs_d(?string $ymd): string { return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$ymd, $m) ? "$m[3]/$m[2]/$m[1]" : (string)$ymd; }
+/** Importe en dirhams sin decimales inutiles: «1 200 MAD», «975,50 MAD» */
+function rs_mad(int $c, string $cur = 'MAD'): string {
+    $s = number_format($c / 100, $c % 100 === 0 ? 0 : 2, ',', "\u{202F}");
+    return $s . "\u{00A0}" . ($cur === 'EUR' ? '€' : $cur);
+}
+
+/* ---------- Filtros ---------- */
+const RS_TABS = ['' => 'Toutes', 'balance' => 'Solde à encaisser', 'check' => 'À vérifier', 'pending' => 'En attente', 'paid' => 'Payées', 'failed' => 'Échecs', 'closed' => 'Annulées'];
+const RS_CHECK_SQL = "(note LIKE '%DOUBLE%' OR note LIKE '%ANOMALIE%' OR note LIKE '%CONFLIT%' OR details LIKE '%\"alerts\":[\"%')";
+const RS_BAL_SQL = "(status='paid' AND paid_c<total_c AND balance_paid_at IS NULL)";
+
+/** Condicion SQL de una pestana/estado. Los valores salen de listas cerradas; el limite de caducidad es una fecha generada aqui. */
+function rs_state_sql(string $s): string {
+    $exp = db()->quote(gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['expire_minutes']));
+    return match ($s) {
+        'balance' => RS_BAL_SQL,
+        'check' => RS_CHECK_SQL,
+        'pending' => "(status='pending' AND created_at>=$exp)",
+        'paid' => "status='paid'",
+        'failed' => "(status='failed' OR (status='pending' AND created_at<$exp))",
+        'expired' => "(status='pending' AND created_at<$exp)",
+        'closed' => "status IN ('cancelled','refunded')",
+        'cancelled', 'refunded' => "status='$s'",
+        default => '',
+    };
+}
+function resa_filters(bool $withState = true): array {
     $f = ['q' => trim((string)($_GET['q'] ?? '')), 's' => (string)($_GET['s'] ?? ''), 'k' => (string)($_GET['k'] ?? ''), 'from' => (string)($_GET['from'] ?? ''), 'to' => (string)($_GET['to'] ?? ''), 'test' => !empty($_GET['test'])];
     $w = []; $p = [];
-    if ($f['q'] !== '') { $w[] = '(ref LIKE ? OR code LIKE ? OR customer_name LIKE ? OR email LIKE ? OR phone LIKE ? OR item_label LIKE ?)'; $l = '%' . str_replace(['%', '_'], ['\%', '\_'], $f['q']) . '%'; array_push($p, $l, $l, $l, $l, $l, $l); }
-    if (isset(B_KIND[$f['k']])) { $w[] = 'kind=?'; $p[] = $f['k']; }
-    $exp = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['expire_minutes']);
-    if ($f['s'] === 'expired') { $w[] = "status='pending' AND created_at<?"; $p[] = $exp; }
-    elseif ($f['s'] === 'pending') { $w[] = "status='pending' AND created_at>=?"; $p[] = $exp; }
-    elseif ($f['s'] === 'balance') { $w[] = "status='paid' AND paid_c<total_c AND balance_paid_at IS NULL"; }
-    elseif (isset(B_STATUS[$f['s']])) { $w[] = 'status=?'; $p[] = $f['s']; }
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['from'])) { $w[] = 'created_at>=?'; $p[] = $f['from'] . ' 00:00:00'; }
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['to'])) { $w[] = 'created_at<=?'; $p[] = $f['to'] . ' 23:59:59'; }
+    if ($f['q'] !== '') { $w[] = '(ref LIKE ? OR code LIKE ? OR customer_name LIKE ? OR email LIKE ? OR phone LIKE ? OR item_label LIKE ?)'; $l = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr($f['q'], 0, 80)) . '%'; array_push($p, $l, $l, $l, $l, $l, $l); }
+    if (isset(B_KIND[$f['k']])) { $w[] = 'kind=?'; $p[] = $f['k']; } else $f['k'] = '';
+    $c = rs_state_sql($f['s']);
+    if ($c === '') $f['s'] = ''; elseif ($withState) $w[] = $c;
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['from'])) { $w[] = 'created_at>=?'; $p[] = $f['from'] . ' 00:00:00'; } else $f['from'] = '';
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['to'])) { $w[] = 'created_at<=?'; $p[] = $f['to'] . ' 23:59:59'; } else $f['to'] = '';
     if (!$f['test']) $w[] = "gateway<>'sandbox'";
     return [$f, $w ? ' WHERE ' . implode(' AND ', $w) : '', $p];
 }
-function badge(array $b): string {
+
+/* ---------- Estado visible ---------- */
+/** [clave css, etiqueta, nota corta] */
+function rs_state(array $b): array {
     $st = booking_view_status($b);
-    $lbl = B_STATUS[$st] ?? $st;
-    if ($st === 'paid' && (int)$b['paid_c'] < (int)$b['total_c']) $lbl = $b['balance_paid_at'] ? 'Payée (solde encaissé)' : 'Acompte payé';
-    elseif ($st === 'paid' && $b['balance_paid_at']) $lbl = 'Payée';
-    $chk = !empty($b['d']['alerts']) || stripos((string)$b['note'], 'DOUBLE') !== false || stripos((string)$b['note'], 'ANOMALIE') !== false || stripos((string)$b['note'], 'CONFLIT') !== false;
-    return '<span class="bd bd-' . h($st) . '">' . h($lbl) . '</span>' . ($chk ? ' <span class="bd bd-failed">À VÉRIFIER</span>' : '') . ($b['gateway'] === 'sandbox' ? ' <span class="bd bd-test">TEST</span>' : '');
+    $part = (int)$b['paid_c'] < (int)$b['total_c'];
+    if ($st === 'paid') {
+        if (!$part) return ['paid', 'Payée', ''];
+        return $b['balance_paid_at'] ? ['paid', 'Payée', 'solde encaissé sur place'] : ['due', 'Acompte payé', 'solde à encaisser'];
+    }
+    return [$st, B_STATUS[$st] ?? $st, ''];
+}
+function rs_needs_check(array $b): bool {
+    $d = $b['d'] ?? (json_decode((string)($b['details'] ?? ''), true) ?: []);
+    $n = (string)($b['note'] ?? '');
+    return !empty($d['alerts']) || stripos($n, 'DOUBLE') !== false || stripos($n, 'ANOMALIE') !== false || stripos($n, 'CONFLIT') !== false;
+}
+function badge(array $b): string {
+    [$k, $lbl] = rs_state($b);
+    return '<span class="bd bd-' . h($k) . '">' . h($lbl) . '</span>' . (rs_needs_check($b) ? ' <span class="bd bd-failed">À vérifier</span>' : '') . ($b['gateway'] === 'sandbox' ? ' <span class="bd bd-test">TEST</span>' : '');
 }
 function balance_c(array $b): int { return $b['status'] === 'paid' && !$b['balance_paid_at'] ? max(0, (int)$b['total_c'] - (int)$b['paid_c']) : 0; }
 
+/* ---------- Textos del historial (compartidos con la page Activité) ---------- */
+/** accion => [etiqueta, tono: ok|warn|bad|info, categoria] */
+const RS_ACT = [
+    'reservation_creee' => ['Réservation créée', 'info', 'pay'], 'paiement_ok' => ['Paiement confirmé', 'ok', 'pay'], 'paiement_refuse' => ['Paiement refusé par la banque', 'bad', 'pay'],
+    'paiement_nouvel_essai' => ['Nouvel essai de paiement', 'info', 'pay'], 'paiement_double' => ['Paiement reçu en double', 'bad', 'pay'], 'paiement_anomalie' => ['Paiement incohérent (montant ou devise)', 'bad', 'pay'],
+    'paiement_sur_annulee' => ['Paiement reçu sur une réservation annulée', 'bad', 'pay'], 'passerelle_erreur' => ['Erreur de la passerelle Payzone', 'bad', 'pay'], 'conflit_dates' => ['Dates déjà occupées', 'bad', 'pay'],
+    'solde_encaisse' => ['Solde encaissé sur place', 'ok', 'pay'], 'reservation_annulee' => ['Réservation annulée', 'warn', 'pay'], 'remboursement_note' => ['Remboursement enregistré', 'warn', 'pay'],
+    'note' => ['Note interne modifiée', 'info', 'pay'], 'export_csv' => ['Export CSV des réservations', 'info', 'pay'],
+    'facture_emise' => ['Facture émise', 'ok', 'bill'], 'facture_renvoyee' => ['Facture renvoyée', 'info', 'bill'], 'avoir_emis' => ['Avoir émis', 'warn', 'bill'], 'facture_erreur' => ['Erreur de facturation', 'bad', 'bill'],
+    'email_erreur' => ['E-mail non envoyé', 'bad', 'bill'], 'email_test' => ['E-mail de test', 'info', 'bill'], 'bureau_fiscal' => ['Données fiscales modifiées', 'info', 'bill'], 'bureau_emails' => ['Modèles d\'e-mails modifiés', 'info', 'bill'],
+    'bureau_equipe_emails' => ['E-mails de l\'équipe modifiés', 'info', 'bill'], 'bureau_destinataires' => ['Destinataires modifiés', 'info', 'bill'], 'bureau_codes' => ['Codes de réservation modifiés', 'info', 'bill'],
+    'login' => ['Connexion', 'info', 'sec'], 'logout' => ['Déconnexion', 'info', 'sec'], 'login_echec' => ['Connexion échouée', 'bad', 'sec'], 'login_bloque' => ['Connexion bloquée (trop d\'essais)', 'bad', 'sec'],
+    '2fa_echec' => ['Code de vérification refusé', 'bad', 'sec'], '2fa_regen' => ['Codes de secours régénérés', 'warn', 'sec'], '2fa_regen_echec' => ['Régénération des codes refusée', 'bad', 'sec'],
+    'mdp_change' => ['Mot de passe changé', 'warn', 'sec'], 'mdp_echec' => ['Changement de mot de passe refusé', 'bad', 'sec'], 'user_cree' => ['Utilisateur créé', 'warn', 'sec'], 'user_role' => ['Rôle modifié', 'warn', 'sec'],
+    'user_mdp_reset' => ['Mot de passe réinitialisé', 'warn', 'sec'], 'user_2fa_reset' => ['Double authentification réinitialisée', 'warn', 'sec'], 'installation' => ['Installation de l\'administration', 'info', 'sec'],
+    'modification' => ['Contenu modifié', 'info', 'content'], 'suppression' => ['Élément mis à la corbeille', 'warn', 'content'], 'suppression_definitive' => ['Suppression définitive', 'warn', 'content'],
+    'restauration' => ['Élément restauré', 'info', 'content'], 'restauration_origine' => ['Version d\'origine restaurée', 'info', 'content'], 'photo_ajout' => ['Photo ajoutée', 'info', 'content'], 'photo_suppr' => ['Photo supprimée', 'info', 'content'],
+    'import_avis' => ['Avis importés', 'info', 'content'], 'ical_sync' => ['Synchronisation iCal', 'info', 'content'], 'ical_import' => ['Import iCal', 'info', 'content'], 'ical_bloc' => ['Dates bloquées', 'info', 'content'], 'ical_retrait' => ['Dates libérées', 'info', 'content'],
+];
+const RS_CATS = ['' => 'Tout', 'alert' => 'À surveiller', 'pay' => 'Paiements', 'bill' => 'Factures et e-mails', 'sec' => 'Connexions', 'content' => 'Contenu du site'];
+function rs_act(string $a): array { return RS_ACT[$a] ?? [$a, 'info', 'content']; }
+
+/* ---------- Mensajes entre peticiones (evita reenviar un formulario al recargar) ---------- */
+function rs_flash(?string $ok = null, ?string $err = null): void { start_session(); $_SESSION['rs_flash'] = ['ok' => $ok, 'err' => $err]; }
+function rs_flash_take(): array { start_session(); $f = $_SESSION['rs_flash'] ?? ['ok' => null, 'err' => null]; unset($_SESSION['rs_flash']); return $f; }
+
+/* ---------- Lista ---------- */
 function resa_list(array $u): never {
     [$f, $W, $P] = resa_filters();
-    $per = 50; $pg = max(1, (int)($_GET['p'] ?? 1));
+    [, $W0, $P0] = resa_filters(false);
+    $per = 40; $pg = max(1, (int)($_GET['p'] ?? 1));
     $tot = (int)q("SELECT COUNT(*) c FROM bookings$W", $P)->fetch()['c'];
+    $pg = min($pg, max(1, (int)ceil($tot / $per)));
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($P);
     $rows = '';
     foreach ($rs->fetchAll() as $b) {
         $b['d'] = json_decode((string)$b['details'], true) ?: [];
-        $rows .= '<tr><td><a href="/reservations/' . h($b['ref']) . '"><b>' . h($b['ref']) . '</b></a>' . (!empty($b['code']) ? '<br><small>' . h($b['code']) . '</small>' : '') . '<br><small>' . h(substr($b['created_at'], 0, 16)) . ' UTC</small></td>'
-          . '<td>' . h(B_KIND[$b['kind']] ?? $b['kind']) . '<br><small>' . h($b['item_label']) . '</small></td>'
-          . '<td>' . h($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? '<br><small>→ ' . h($b['ends_on']) . '</small>' : '') . '</td>'
-          . '<td>' . h($b['customer_name']) . '<br><small>' . h($b['phone']) . '</small></td>'
-          . '<td class="num">' . h(money((int)$b['total_c'])) . '</td><td class="num">' . h(money((int)$b['paid_c'])) . '</td><td class="num">' . (balance_c($b) ? '<b>' . h(money(balance_c($b))) . '</b>' : '—') . '</td>'
-          . '<td>' . badge($b) . '</td></tr>';
+        [$sk, , $sn] = rs_state($b);
+        $bal = balance_c($b);
+        $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
+        $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
+        $rows .= '<a class="rs-row s-' . h($sk) . '" href="/reservations/' . h($b['ref']) . '">'
+          . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
+          . '<div class="c-cli"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></div>'
+          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b><small>' . h($when) . '</small></div>'
+          . '<div class="c-amt"><b>' . h(rs_mad((int)$b['total_c'])) . '</b><i class="rs-bar"><u style="width:' . $pct . '%"></u></i><small>' . ((int)$b['refunded_c'] > 0 ? 'remboursé ' . h(rs_mad((int)$b['refunded_c'])) : ((int)$b['paid_c'] > 0 ? 'payé ' . h(rs_mad((int)$b['paid_c'])) : 'rien payé')) . ($bal ? ' · <em>reste ' . h(rs_mad($bal)) . '</em>' : '') . '</small></div>'
+          . '<div class="c-st">' . badge($b) . ($sn ? '<small>' . h($sn) . '</small>' : '') . '</div></a>';
     }
-    // totales sobre lo filtrado, sin pruebas (a menos que se pidan)
-    $T = q("SELECT COALESCE(SUM(paid_c),0) paid, COALESCE(SUM(refunded_c),0) refd, COALESCE(SUM(CASE WHEN status='paid' AND balance_paid_at IS NULL THEN total_c-paid_c ELSE 0 END),0) bal, COALESCE(SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END),0) np FROM bookings$W", $P)->fetch();
-    $qs = http_build_query(array_filter(['q' => $f['q'], 's' => $f['s'], 'k' => $f['k'], 'from' => $f['from'], 'to' => $f['to'], 'test' => $f['test'] ? 1 : '']));
+    $T = q("SELECT COALESCE(SUM(paid_c-refunded_c),0) paid, COALESCE(SUM(refunded_c),0) refd, COALESCE(SUM(CASE WHEN " . RS_BAL_SQL . " THEN total_c-paid_c ELSE 0 END),0) bal, COALESCE(SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END),0) np FROM bookings$W", $P)->fetch();
+    // compteurs des onglets : memes filtres (recherche, type, dates), sans l'etat
+    $sel = []; foreach (array_keys(RS_TABS) as $t) $sel[] = $t === '' ? 'COUNT(*) n_all' : 'COALESCE(SUM(CASE WHEN ' . rs_state_sql($t) . ' THEN 1 ELSE 0 END),0) n_' . $t;
+    $N = q('SELECT ' . implode(',', $sel) . " FROM bookings$W0", $P0)->fetch();
+    $keep = array_filter(['q' => $f['q'], 'k' => $f['k'], 'from' => $f['from'], 'to' => $f['to'], 'test' => $f['test'] ? 1 : '']);
+    $tabs = '';
+    foreach (RS_TABS as $t => $lbl) {
+        $n = (int)$N['n_' . ($t === '' ? 'all' : $t)];
+        $q2 = http_build_query($keep + ($t !== '' ? ['s' => $t] : []));
+        $hot = in_array($t, ['balance', 'check'], true) && $n > 0;
+        $tabs .= '<a class="rs-tab' . ($f['s'] === $t ? ' on' : '') . ($hot ? ' hot' : '') . '" href="/reservations' . ($q2 ? '?' . h($q2) : '') . '">' . h($lbl) . ' <span>' . $n . '</span></a>';
+    }
+    $qs = http_build_query($keep + ($f['s'] !== '' ? ['s' => $f['s']] : []));
     $opt = fn(array $o, string $cur, string $all) => '<option value="">' . $all . '</option>' . implode('', array_map(fn($k, $v) => '<option value="' . h((string)$k) . '"' . ($cur === (string)$k ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($o), $o));
     $gw = pay_cfg()['gateway'];
-    $banner = $gw === 'none' ? '<p class="sv-err">Le paiement en ligne est <b>fermé</b> : le site n\'accepte aucune réservation payante. Voir LISEZMOI.md pour l\'ouvrir.</p>'
-      : ($gw === 'sandbox' ? '<p class="sv-warn"><b>Mode TEST</b> : la passerelle est simulée, aucun argent réel. Les réservations de test sont masquées sauf si vous cochez « Afficher les tests ».</p>' : '');
-    shell($u, 'resa', 'Réservations', '<h1>Réservations et paiements</h1>' . $banner
-      . '<div class="kp"><div><small>Encaissé en ligne</small><b>' . h(money((int)$T['paid'])) . '</b></div><div><small>Soldes à encaisser sur place</small><b>' . h(money((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(money((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
-      . '<form class="flt" method="get"><input name="q" placeholder="Référence, code, nom, e-mail, téléphone" value="' . h($f['q']) . '"><select name="s">' . $opt(B_STATUS + ['balance' => 'Solde à encaisser'], $f['s'], 'Tous les états') . '</select><select name="k">' . $opt(B_KIND, $f['k'], 'Tous les types') . '</select>'
-      . '<input type="date" name="from" value="' . h($f['from']) . '" aria-label="Du"><input type="date" name="to" value="' . h($f['to']) . '" aria-label="Au"><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn ghost">Filtrer</button> ' . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
-      . '<p class="hint">' . $tot . ' réservation(s). Les montants sont en dirhams (MAD) ; les totaux portent sur le filtre en cours.</p>'
-      . '<div class="tw"><table class="lg"><thead><tr><th>Référence</th><th>Service</th><th>Date</th><th>Client</th><th>Total</th><th>Payé</th><th>Solde</th><th>État</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8">Aucune réservation.</td></tr>') . '</tbody></table></div>'
-      . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');
+    $banner = $gw === 'none' ? '<p class="rs-note bad"><b>Paiement en ligne fermé.</b> Le site n\'accepte aucune réservation payante pour le moment. Voir LISEZMOI.md pour l\'ouvrir.</p>'
+      : ($gw === 'sandbox' ? '<p class="rs-note warn"><b>Mode TEST.</b> La passerelle est simulée : aucun argent réel n\'est débité. Les réservations de test sont masquées sauf si vous cochez « Afficher les tests ».</p>' : '');
+    $filtered = $f['q'] !== '' || $f['k'] !== '' || $f['from'] !== '' || $f['to'] !== '' || $f['s'] !== '';
+    $empty = '<div class="rs-empty"><b>' . ($filtered ? 'Aucune réservation pour ce filtre' : 'Aucune réservation pour l\'instant') . '</b><span>'
+      . ($filtered ? '<a href="/reservations">Effacer les filtres</a>' : 'Dès qu\'un client réserve sur le site, sa réservation apparaît ici, avec son état de paiement.') . '</span></div>';
+    $pager = '';
+    if ($tot > $per) {
+        $pager = '<nav class="rs-pg">' . ($pg > 1 ? '<a href="?' . h($qs . '&p=' . ($pg - 1)) . '">← Plus récentes</a>' : '<span></span>') . '<small>Page ' . $pg . ' sur ' . (int)ceil($tot / $per) . '</small>' . ($pg * $per < $tot ? '<a href="?' . h($qs . '&p=' . ($pg + 1)) . '">Plus anciennes →</a>' : '<span></span>') . '</nav>';
+    }
+    shell($u, 'resa', 'Réservations', '<div class="rs"><header class="rs-h"><h1>Réservations et paiements</h1><p>Tout ce que vos clients ont réservé et payé sur le site, en dirhams (MAD). Cliquez sur une ligne pour voir le détail.</p></header>' . $banner
+      . '<div class="rs-kp"><div><small>Encaissé en ligne (net)</small><b>' . h(rs_mad((int)$T['paid'])) . '</b></div><div class="' . ((int)$T['bal'] > 0 ? 'hot' : '') . '"><small>Soldes à encaisser sur place</small><b>' . h(rs_mad((int)$T['bal'])) . '</b></div><div><small>Remboursé</small><b>' . h(rs_mad((int)$T['refd'])) . '</b></div><div><small>Réservations payées</small><b>' . (int)$T['np'] . '</b></div></div>'
+      . '<p class="rs-sub">Ces chiffres suivent les filtres choisis ci-dessous.</p>'
+      . '<nav class="rs-tabs" aria-label="État">' . $tabs . '</nav>'
+      . '<form class="rs-flt" method="get">' . ($f['s'] !== '' ? '<input type="hidden" name="s" value="' . h($f['s']) . '">' : '')
+      . '<input class="q" type="search" name="q" placeholder="Rechercher : nom, référence, téléphone, e-mail…" value="' . h($f['q']) . '"><select name="k" aria-label="Type">' . $opt(B_KIND, $f['k'], 'Tous les services') . '</select>'
+      . '<label>Du <input type="date" name="from" value="' . h($f['from']) . '"></label><label>au <input type="date" name="to" value="' . h($f['to']) . '"></label>'
+      . '<label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn">Filtrer</button>'
+      . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '') . '</form>'
+      . '<p class="rs-count">' . $tot . ' réservation' . ($tot > 1 ? 's' : '') . '</p>'
+      . ($tot ? '<div class="rs-list"><div class="rs-hd"><span>Réservation</span><span>Client</span><span>Service</span><span>Montant</span><span>État</span></div>' . $rows . '</div>' : $empty) . $pager . '</div>' . rs_js());
+}
+function rs_js(): string {
+    return '<script>document.addEventListener("submit",function(e){var f=e.target,c=f.getAttribute("data-c");if(c&&!confirm(c)){e.preventDefault();return}var b=f.querySelector("button");if(b&&!e.defaultPrevented)setTimeout(function(){b.disabled=true},0)});</script>';
 }
 
 function resa_csv(array $u): never {
@@ -66,7 +168,7 @@ function resa_csv(array $u): never {
     $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
     $safe = fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") ? "'" . $v : $v;
     $put = fn(array $r) => fputcsv($o, array_map($safe, $r), ';');
-    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total (devise de la réservation)', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Note']);
+    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Note']);
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC"); $rs->execute($P);
     $n = fn(int $c) => number_format($c / 100, 2, ',', '');
     foreach ($rs as $b) $put([$b['ref'], $b['created_at'], B_KIND[$b['kind']] ?? $b['kind'], $b['item_label'], $b['starts_on'], $b['ends_on'], $b['customer_name'], $b['email'], $b['phone'], B_STATUS[booking_view_status($b)] ?? $b['status'], $b['pay_mode'] === 'dep' ? 'Acompte' : 'Total',
@@ -74,74 +176,107 @@ function resa_csv(array $u): never {
     exit;
 }
 
+
+/* ---------- Detalle ---------- */
 function resa_detail(array $u, string $ref): never {
     $b = booking_get($ref);
-    if (!$b) { http_response_code(404); shell($u, 'resa', 'Introuvable', '<h1>Réservation introuvable</h1><p><a href="/reservations">← Retour</a></p>'); }
-    $msg = ''; $err = '';
+    if (!$b) { http_response_code(404); shell($u, 'resa', 'Introuvable', '<div class="rs"><h1>Réservation introuvable</h1><p><a href="/reservations">← Retour aux réservations</a></p></div>'); }
+    $err = '';
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
+        $a = (string)($_POST['do'] ?? ''); $ok = null; $now = now_utc();
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page et recommencez.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
-        else {
-            $a = $_POST['do'] ?? '';
-            if ($a === 'balance' && $b['status'] === 'paid' && !$b['balance_paid_at'] && (int)$b['paid_c'] < (int)$b['total_c']) {
-                q('UPDATE bookings SET balance_paid_at=?, updated_at=? WHERE id=?', [now_utc(), now_utc(), $b['id']]);
-                audit('solde_encaisse', $u, 'booking', $ref, money((int)$b['total_c'] - (int)$b['paid_c']) . ' encaissés sur place'); $msg = 'Solde marqué comme encaissé.';
-                try { ensure_bureau_schema(); invoice_after_payment(booking_get($ref), 'balance'); $msg .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $msg .= ' (La facture de solde n\'a pas pu être émise : voir Bureaucratie.)'; }
-            } elseif ($a === 'cancel' && in_array($b['status'], ['pending', 'failed', 'paid'], true)) {
-                q("UPDATE bookings SET status='cancelled', updated_at=? WHERE id=?", [now_utc(), $b['id']]);
+        elseif ($a === 'balance') {
+            $n = q("UPDATE bookings SET balance_paid_at=?, updated_at=? WHERE id=? AND status='paid' AND balance_paid_at IS NULL AND paid_c<total_c", [$now, $now, $b['id']])->rowCount();
+            if ($n) {
+                audit('solde_encaisse', $u, 'booking', $ref, rs_mad((int)$b['total_c'] - (int)$b['paid_c']) . ' encaissés sur place'); $ok = 'Solde marqué comme encaissé.';
+                try { ensure_bureau_schema(); invoice_after_payment(booking_get($ref), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
+            } else $err = 'Rien à encaisser : le solde est déjà marqué comme encaissé.';
+        } elseif ($a === 'cancel') {
+            $n = q("UPDATE bookings SET status='cancelled', updated_at=? WHERE id=? AND status IN ('pending','failed','paid')", [$now, $b['id']])->rowCount();
+            if ($n) { unblock_calendar($b); audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $ok = 'Réservation annulée, les dates sont libérées.' . ($b['status'] === 'paid' ? ' Pensez à rembourser le client dans l\'espace Payzone, puis à le noter ici.' : ''); }
+            else $err = 'Cette réservation ne peut plus être annulée.';
+        } elseif ($a === 'refund') {
+            $n = q("UPDATE bookings SET status='refunded', refunded_c=paid_c, updated_at=? WHERE id=? AND status IN ('paid','cancelled') AND paid_c>0", [$now, $b['id']])->rowCount();
+            if ($n) {
                 unblock_calendar($b);
-                audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $msg = 'Réservation annulée' . ($b['status'] === 'paid' ? ' : pensez à rembourser le client puis à le marquer ici.' : '.') ;
-            } elseif ($a === 'refund' && in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) {
-                q("UPDATE bookings SET status='refunded', refunded_c=paid_c, updated_at=? WHERE id=?", [now_utc(), $b['id']]);
-                unblock_calendar($b);
-                audit('remboursement_note', $u, 'booking', $ref, money((int)$b['paid_c']) . ' (remboursement effectué dans l\'espace Payzone)'); $msg = 'Remboursement enregistré. Le virement lui-même se fait dans l\'espace Payzone.';
-                try { ensure_bureau_schema(); invoice_after_refund(booking_get($ref), $u); $msg .= ' Les avoirs correspondants sont émis.'; } catch (Throwable $e) {}
-            } elseif ($a === 'note') {
-                q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [s_clean($_POST['note'] ?? '', 1000), now_utc(), $b['id']]); audit('note', $u, 'booking', $ref, 'Note modifiée'); $msg = 'Note enregistrée.';
-            } elseif ($a === 'check' && in_array($b['status'], ['pending', 'failed'], true)) {
-                $s0 = $b['status']; try { $s1 = booking_reconcile($b); } catch (Throwable $e) { $s1 = $s0; }
-                $msg = $s1 === 'paid' ? 'Payzone confirme le paiement.' : 'Payzone ne confirme pas de paiement pour l\'instant.';
-            } else $err = 'Action impossible dans cet état.';
-        }
-        $b = booking_get($ref);
+                audit('remboursement_note', $u, 'booking', $ref, rs_mad((int)$b['paid_c']) . ' remboursés (virement fait dans l\'espace Payzone)'); $ok = 'Remboursement enregistré. Le virement lui-même se fait dans l\'espace Payzone.';
+                try { ensure_bureau_schema(); invoice_after_refund(booking_get($ref), $u); $ok .= ' L\'avoir correspondant est émis.'; } catch (Throwable $e) {}
+            } else $err = 'Aucun remboursement à enregistrer pour cette réservation.';
+        } elseif ($a === 'note') {
+            q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [s_clean($_POST['note'] ?? '', 1000), $now, $b['id']]); audit('note', $u, 'booking', $ref, 'Note modifiée'); $ok = 'Note enregistrée.';
+        } elseif ($a === 'check' && in_array($b['status'], ['pending', 'failed'], true)) {
+            $s0 = $b['status']; try { $s1 = booking_reconcile($b); } catch (Throwable $e) { $s1 = $s0; }
+            $ok = $s1 === 'paid' ? 'Payzone confirme le paiement : la réservation est maintenant payée.' : 'Payzone ne confirme aucun paiement pour l\'instant.';
+        } else $err = 'Action impossible dans l\'état actuel.';
+        rs_flash($err ? null : $ok, $err ?: null);
+        header('Location: /reservations/' . $ref, true, 303); exit;
     }
-    $ed = can_edit($u);
-    $f = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post" class="inl"' . ($conf ? ' onsubmit="return confirm(\'' . h($conf) . '\')"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
+    $fl = rs_flash_take();
+    $ed = can_edit($u); $d = $b['d'];
+    [$sk, $slbl, $snote] = rs_state($b);
+    $bal = balance_c($b);
+    $btn = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post"' . ($conf ? ' data-c="' . h($conf) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
     $acts = '';
     if ($ed) {
-        if ($b['status'] === 'paid' && !$b['balance_paid_at'] && (int)$b['paid_c'] < (int)$b['total_c']) $acts .= $f('balance', 'Solde encaissé sur place', 'sv-btn');
-        if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $f('check', 'Vérifier auprès de Payzone');
-        if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $f('cancel', 'Annuler la réservation', 'sv-btn danger', 'Annuler cette réservation et libérer les dates ?');
-        if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $f('refund', 'Marquer comme remboursée', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans Payzone ?');
+        if ($bal > 0) $acts .= $btn('balance', 'Marquer le solde comme encaissé (' . h(rs_mad($bal)) . ')', 'sv-btn', 'Confirmer que le client a bien payé ' . rs_mad($bal) . ' sur place ? Une facture de solde sera envoyée.');
+        if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
+        if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
+        if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
     }
-    $rows = ''; foreach (voucher_lines($b) as $l) $rows .= '<tr><th>' . h($l[0]) . '</th><td>' . h($l[1]) . '</td></tr>';
-    if (!empty($b['code'])) $rows = '<tr><th>Code</th><td><b>' . h($b['code']) . '</b></td></tr>' . $rows;
-    try { ensure_bureau_schema(); $iv = ''; foreach (invoices_of($b) as $i0) $iv .= '<a href="/bureaucratie/facture/' . h($i0['number']) . '">' . h($i0['number']) . '</a> (' . h(fmoney((int)$i0['ttc_c'], $i0['currency'])) . ') '; if ($iv) $rows .= '<tr><th>Factures</th><td>' . $iv . '</td></tr>'; } catch (Throwable $e) {}
-    $d = $b['d'];
-    if ($b['kind'] === 'transfer') {
-        $rows .= '<tr><th>Distance retenue</th><td>' . (int)($d['km'] ?? 0) . ' km (' . ($d['tkind'] === 'city' ? 'tarif ville' : 'tarif aéroport') . ') · <a href="' . h($d['map'] ?? '#') . '" target="_blank" rel="noopener">voir le trajet sur la carte</a><br><small>Départ : ' . h($d['from']['name'] . ' (' . $d['from']['city'] . ', ' . $d['from']['src'] . ')') . ' · Arrivée : ' . h($d['to']['name'] . ' (' . $d['to']['city'] . ', ' . $d['to']['src'] . ')') . '</small></td></tr>';
-        foreach ($d['alerts'] ?? [] as $al) $rows .= '<tr><th>À vérifier</th><td class="warnc">' . h($al) . '</td></tr>';
-        foreach ($d['notes'] ?? [] as $al) $rows .= '<tr><th>Note</th><td>' . h($al) . '</td></tr>';
+    if ($b['status'] === 'paid') $acts .= '<a class="sv-btn ghost" href="https://wa.me/' . preg_replace('/\D/', '', $b['phone']) . '?text=' . rawurlencode(voucher_text($b)) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>';
+    // lo que hay que hacer, dicho en una frase
+    $todo = '';
+    if ($sk === 'due') $todo = 'Le client a payé l\'acompte en ligne. Il reste <b>' . h(rs_mad($bal)) . '</b> à encaisser sur place.';
+    elseif ($sk === 'pending') $todo = 'Le client n\'a pas encore payé. Si le paiement a été fait, utilisez « Vérifier auprès de Payzone ».';
+    elseif ($sk === 'expired') $todo = 'Le client n\'a pas payé dans le délai : les dates ne sont plus retenues.';
+    elseif ($sk === 'failed') $todo = 'La banque a refusé le paiement. Le client peut réessayer depuis le site.';
+    elseif ($b['status'] === 'cancelled' && (int)$b['paid_c'] > 0) $todo = 'Réservation annulée après paiement : <b>' . h(rs_mad((int)$b['paid_c'])) . '</b> à rembourser au client dans l\'espace Payzone.';
+    $alerts = ''; foreach ($d['alerts'] ?? [] as $al) $alerts .= '<li>' . h((string)$al) . '</li>';
+    $dl = function(array $L): string { $o = ''; foreach ($L as $l) $o .= '<dt>' . h($l[0]) . '</dt><dd>' . $l[1] . '</dd>'; return '<dl class="rs-dl">' . $o . '</dl>'; };
+    $svc = [];
+    foreach (voucher_lines($b) as $l) { if (in_array($l[0], ['Référence', 'Service', 'Total', 'Payé en ligne', 'Reste à régler sur place'], true)) continue; $svc[] = [$l[0], h($l[1])]; }
+    if ($b['kind'] === 'transfer' && !empty($d['from'])) {
+        $svc[] = ['Trajet retenu', (int)($d['km'] ?? 0) . ' km · ' . (($d['tkind'] ?? '') === 'city' ? 'tarif ville' : 'tarif aéroport') . (!empty($d['map']) && str_starts_with((string)$d['map'], 'http') ? ' · <a href="' . h($d['map']) . '" target="_blank" rel="noopener">voir la carte</a>' : '')
+          . '<small>Départ : ' . h(($d['from']['name'] ?? '') . ' (' . ($d['from']['city'] ?? '') . ', ' . ($d['from']['src'] ?? '') . ')') . '<br>Arrivée : ' . h(($d['to']['name'] ?? '') . ' (' . ($d['to']['city'] ?? '') . ', ' . ($d['to']['src'] ?? '') . ')') . '</small>'];
     }
-    $rows .= '<tr><th>Client</th><td>' . h($b['customer_name']) . '<br><a href="mailto:' . h($b['email']) . '">' . h($b['email']) . '</a> · <a href="tel:' . h(preg_replace('/[^+\d]/', '', $b['phone'])) . '">' . h($b['phone']) . '</a></td></tr>';
-    $rows .= '<tr><th>Paiement demandé</th><td>' . ($b['pay_mode'] === 'dep' ? 'Acompte' : 'Totalité') . ' : ' . h(money((int)$b['due_c'])) . ($b['charge_currency'] !== $b['currency'] ? ' (débité ' . h(money((int)$b['charge_c'], $b['charge_currency'])) . ')' : '') . '</td></tr>';
-    $rows .= '<tr><th>Passerelle</th><td>' . h($b['gateway']) . ($b['gw_tx'] ? ' · transaction ' . h($b['gw_tx']) : '') . '</td></tr>';
-    if ($b['note']) $rows .= '<tr><th>Note</th><td class="warnc">' . nl2br(h($b['note'])) . '</td></tr>';
-    $wa = 'https://wa.me/' . preg_replace('/\D/', '', $b['phone']) . '?text=' . rawurlencode(voucher_text($b));
+    foreach ($d['notes'] ?? [] as $nt) $svc[] = ['Remarque', h((string)$nt)];
+    $cli = [['Nom', h($b['customer_name'])], ['E-mail', '<a href="mailto:' . h($b['email']) . '">' . h($b['email']) . '</a>'], ['Téléphone', '<a href="tel:' . h(preg_replace('/[^+\d]/', '', $b['phone'])) . '">' . h($b['phone']) . '</a>'], ['Langue', h(strtoupper((string)$b['lang']))]];
+    $pct = (int)$b['total_c'] > 0 ? (int)max(0, min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c']))) : 0;
+    $pay = [['Formule choisie', $b['pay_mode'] === 'dep' ? 'Acompte en ligne, solde sur place' : 'Totalité en ligne'], ['Demandé en ligne', h(rs_mad((int)$b['due_c']))]];
+    if ($b['charge_currency'] !== $b['currency']) $pay[] = ['Débité', h(rs_mad((int)$b['charge_c'], $b['charge_currency']))];
+    $pay[] = ['Passerelle', h($b['gateway'] === 'sandbox' ? 'Simulation (TEST)' : ucfirst($b['gateway'])) . ($b['gw_tx'] ? '<small>Transaction ' . h($b['gw_tx']) . '</small>' : '')];
+    if ($b['paid_at']) $pay[] = ['Payée le', h(rs_dt($b['paid_at']))];
+    if ($b['balance_paid_at']) $pay[] = ['Solde encaissé le', h(rs_dt($b['balance_paid_at']))];
+    $iv = '';
+    try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) $iv .= '<a href="/bureaucratie/facture/' . h($i0['number']) . '">' . h($i0['number']) . '</a> <small>' . h(fmoney((int)$i0['ttc_c'], $i0['currency'])) . '</small><br>'; } catch (Throwable $e) {}
+    $pay[] = ['Factures', $iv ?: '<span class="mute">Aucune pour l\'instant</span>'];
+    $tx = '';
+    $PS = ['success' => ['Accepté', 'ok'], 'failed' => ['Refusé', 'bad'], 'sbx' => ['Simulation', 'mute'], 'pznotif' => ['Avis de Payzone reçu', 'mute'], 'pending' => ['En cours', 'warn']];
+    foreach (q('SELECT * FROM payments WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll() as $p) {
+        [$pl, $pt] = $PS[$p['status']] ?? [$p['status'], 'mute'];
+        $tx .= '<tr><td>' . h(rs_dt($p['created_at'])) . '</td><td><span class="tg ' . $pt . '">' . h($pl) . '</span></td><td class="num">' . ((int)$p['amount_c'] ? h(rs_mad((int)$p['amount_c'], $p['currency'] ?: 'MAD')) : '—') . '</td><td class="tx">' . h($p['tx']) . '</td></tr>';
+    }
     $ev = '';
-    foreach (q("SELECT * FROM audit WHERE kind='booking' AND ref=? ORDER BY id", [$ref])->fetchAll() as $e)
-        $ev .= '<li><small>' . h($e['ts']) . ' UTC' . ($e['username'] ? ' · ' . h($e['username']) : ' · automatique') . '</small><b>' . h($e['action']) . '</b>' . ($e['detail'] ? '<span>' . h($e['detail']) . '</span>' : '') . '</li>';
-    $pm = '';
-    foreach (q('SELECT * FROM payments WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll() as $p)
-        $pm .= '<tr><td>' . h($p['created_at']) . '</td><td>' . h($p['gateway']) . '</td><td>' . h($p['status']) . '</td><td class="num">' . h(money((int)$p['amount_c'], $p['currency'] ?: 'MAD')) . '</td><td>' . h($p['tx']) . '</td></tr>';
-    shell($u, 'resa', $ref, '<p><a href="/reservations">← Toutes les réservations</a></p><h1>' . h($ref) . ' ' . badge($b) . '</h1>'
-      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '')
-      . '<div class="sv-card flat"><table class="dt2">' . $rows . '</table></div>'
-      . '<div class="acts2">' . $acts . ($b['status'] === 'paid' ? '<a class="sv-btn ghost" href="' . h($wa) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>' : '') . '</div>'
-      . (!$ed ? '<p class="hint">Rôle lecture seule : vous pouvez consulter mais pas modifier.</p>' : '')
-      . ($ed ? '<form method="post" class="sv-card flat"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><label class="sv-f"><span>Note interne</span><textarea name="note" rows="3" maxlength="1000">' . h($b['note']) . '</textarea></label><button class="sv-btn ghost">Enregistrer la note</button></form>' : '')
-      . '<h2>Paiements reçus de la passerelle</h2><div class="tw"><table class="lg"><thead><tr><th>Date (UTC)</th><th>Passerelle</th><th>État</th><th>Montant</th><th>Transaction</th></tr></thead><tbody>' . ($pm ?: '<tr><td colspan="5">Aucun retour de la passerelle.</td></tr>') . '</tbody></table></div>'
-      . '<h2>Historique</h2><ul class="tl2">' . ($ev ?: '<li>Aucun événement.</li>') . '</ul>');
+    foreach (q("SELECT * FROM audit WHERE kind='booking' AND ref=? ORDER BY id", [$ref])->fetchAll() as $e) {
+        [$al, $at] = rs_act($e['action']);
+        $ev .= '<li class="t-' . $at . '"><time>' . h(rs_dt($e['ts'])) . '</time><b>' . h($al) . '</b>' . ($e['detail'] && $e['detail'] !== $al ? '<span>' . h($e['detail']) . '</span>' : '') . '<small>' . ($e['username'] ? 'par ' . h($e['username']) : 'automatique') . '</small></li>';
+    }
+    shell($u, 'resa', $ref, '<div class="rs"><p class="rs-back"><a href="/reservations">← Toutes les réservations</a></p>'
+      . '<header class="rs-top"><div><h1>' . h($ref) . '</h1><p>' . h(B_KIND[$b['kind']] ?? '') . ' · ' . h($b['item_label']) . '<br><small>Créée le ' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · code ' . h($b['code']) : '') . '</small></p></div><div class="rs-stt">' . badge($b) . '</div></header>'
+      . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
+      . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
+      . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
+      . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
+      . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
+      . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'
+      . '<i class="rs-bar big"><u style="width:' . $pct . '%"></u></i>' . $dl($pay) . '</section>'
+      . '<section class="rs-card"><h2>Réservation</h2>' . $dl($svc) . '</section>'
+      . '<section class="rs-card"><h2>Client</h2>' . $dl($cli) . '</section></div>'
+      . ($ed ? '<form method="post" class="rs-card rs-notef"><h2>Note interne</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><textarea name="note" rows="3" maxlength="1000" placeholder="Visible seulement par l\'équipe">' . h($b['note']) . '</textarea><button class="sv-btn ghost">Enregistrer la note</button></form>'
+        : ($b['note'] ? '<section class="rs-card"><h2>Note interne</h2><p>' . nl2br(h($b['note'])) . '</p></section>' : ''))
+      . '<section class="rs-card"><h2>Ce que la passerelle a renvoyé</h2><div class="tw"><table class="rs-tx"><thead><tr><th>Date</th><th>Résultat</th><th class="num">Montant</th><th>Transaction</th></tr></thead><tbody>' . ($tx ?: '<tr><td colspan="4" class="mute">Aucun retour de la passerelle pour l\'instant.</td></tr>') . '</tbody></table></div></section>'
+      . '<section class="rs-card"><h2>Historique</h2><ol class="rs-tl">' . ($ev ?: '<li><span>Aucun événement.</span></li>') . '</ol></section></div>' . rs_js());
 }
 
 /** Pagina de pago simulada. Rotulada TEST de forma imposible de confundir con una real. */
@@ -152,4 +287,44 @@ function sandbox_page(array $b): never {
       . '<h1>' . h(money((int)$b['charge_c'], $b['charge_currency'])) . '</h1><p>Réservation ' . h($b['ref']) . '<br>' . h($b['item_label']) . '</p>'
       . '<input type="hidden" name="ref" value="' . h($b['ref']) . '"><input type="hidden" name="k" value="' . h($k) . '"><input type="hidden" name="t" value="' . h((string)($_GET['t'] ?? '')) . '">'
       . '<button class="sv-btn" name="res" value="success">Simuler un paiement réussi</button> <button class="sv-btn ghost" name="res" value="fail">Simuler un refus de la banque</button> <button class="sv-txt" name="res" value="cancel">Annuler</button></form></div>', '', preg_replace('#^(https?://[^/]+).*#', '$1', public_base()));
+}
+
+
+/* ---------- Registro de actividad (solo propietario) ---------- */
+function activity_page(array $u): never {
+    $per = 50; $pg = max(1, (int)($_GET['p'] ?? 1));
+    $uf = trim((string)($_GET['u'] ?? '')); $cat = (string)($_GET['c'] ?? ''); $qf = trim((string)($_GET['q'] ?? ''));
+    if (!isset(RS_CATS[$cat])) $cat = '';
+    $w = []; $p = [];
+    if ($uf !== '') { $w[] = 'username=?'; $p[] = $uf; }
+    if ($qf !== '') { $l = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr($qf, 0, 80)) . '%'; $w[] = '(ref LIKE ? OR detail LIKE ? OR action LIKE ?)'; array_push($p, $l, $l, $l); }
+    $inList = fn(array $a) => "action IN ('" . implode("','", $a) . "')";
+    $bad = array_keys(array_filter(RS_ACT, fn($x) => $x[1] === 'bad'));
+    if ($cat === 'alert') $w[] = $inList($bad);
+    elseif ($cat !== '') $w[] = $inList(array_keys(array_filter(RS_ACT, fn($x) => $x[2] === $cat)));
+    $W = $w ? ' WHERE ' . implode(' AND ', $w) : '';
+    $tot = (int)q("SELECT COUNT(*) c FROM audit$W", $p)->fetch()['c'];
+    $pg = min($pg, max(1, (int)ceil($tot / $per)));
+    $rs = db()->prepare("SELECT * FROM audit$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($p);
+    $nb = (int)q("SELECT COUNT(*) c FROM audit WHERE " . $inList($bad) . " AND ts>=?", [gmdate('Y-m-d H:i:s', time() - 7 * 86400)])->fetch()['c'];
+    $rows = '';
+    foreach ($rs->fetchAll() as $r) {
+        [$al, $at] = rs_act($r['action']);
+        $on = '';
+        if ($r['kind'] === 'booking' && preg_match('/^SV-[A-Z0-9]{7}$/', $r['ref'])) $on = '<a href="/reservations/' . h($r['ref']) . '">' . h($r['ref']) . '</a>';
+        elseif ($r['ref'] !== '' || ($r['kind'] !== '' && $r['kind'] !== 'booking')) $on = h(trim($r['kind'] . ' ' . $r['ref']));
+        $rows .= '<li class="ac t-' . $at . '"><time>' . h(rs_dt($r['ts'])) . '</time><div><b>' . h($al) . '</b>' . ($on ? ' <span class="on">' . $on . '</span>' : '') . ($r['detail'] && !in_array($r['detail'], [$al, 'Réservation créée', 'Note modifiée', 'Export des réservations', 'Annulée'], true) ? '<p>' . nl2br(h(mb_substr((string)$r['detail'], 0, 600))) . '</p>' : '')
+          . '<small>' . ($r['username'] ? h($r['username']) : 'automatique') . ($r['ip'] ? ' · ' . h($r['ip']) : '') . '</small></div></li>';
+    }
+    $us = ''; foreach (q('SELECT username FROM users ORDER BY username')->fetchAll() as $r) $us .= '<option' . ($uf === $r['username'] ? ' selected' : '') . '>' . h($r['username']) . '</option>';
+    $keep = array_filter(['u' => $uf, 'q' => $qf]);
+    $tabs = ''; foreach (RS_CATS as $k => $lbl) $tabs .= '<a class="rs-tab' . ($cat === $k ? ' on' : '') . ($k === 'alert' && $nb ? ' hot' : '') . '" href="/log' . ($keep + ($k !== '' ? ['c' => $k] : []) ? '?' . h(http_build_query($keep + ($k !== '' ? ['c' => $k] : []))) : '') . '">' . h($lbl) . ($k === 'alert' && $nb ? ' <span>' . $nb . '</span>' : '') . '</a>';
+    $qs = http_build_query($keep + ($cat !== '' ? ['c' => $cat] : []));
+    shell($u, 'log', 'Activité', '<div class="rs"><header class="rs-h"><h1>Activité</h1><p>Le registre de tout ce qui se passe : paiements, factures, connexions, modifications du site. Heure du Maroc. Réservé au propriétaire.</p></header>'
+      . ($nb ? '<p class="rs-note warn"><b>' . $nb . ' événement' . ($nb > 1 ? 's' : '') . ' à surveiller ces 7 derniers jours</b> (échecs de connexion, paiements incohérents, e-mails non envoyés…). Onglet « À surveiller ».</p>' : '')
+      . '<nav class="rs-tabs">' . $tabs . '</nav>'
+      . '<form class="rs-flt" method="get">' . ($cat !== '' ? '<input type="hidden" name="c" value="' . h($cat) . '">' : '') . '<input class="q" type="search" name="q" placeholder="Rechercher : référence, détail…" value="' . h($qf) . '"><select name="u" aria-label="Utilisateur"><option value="">Tous les utilisateurs</option>' . $us . '</select><button class="sv-btn">Filtrer</button></form>'
+      . '<p class="rs-count">' . $tot . ' événement' . ($tot > 1 ? 's' : '') . '</p>'
+      . ($rows ? '<ol class="rs-log">' . $rows . '</ol>' : '<div class="rs-empty"><b>Aucun événement pour ce filtre</b><span><a href="/log">Effacer les filtres</a></span></div>')
+      . ($tot > $per ? '<nav class="rs-pg">' . ($pg > 1 ? '<a href="?' . h($qs . '&p=' . ($pg - 1)) . '">← Plus récents</a>' : '<span></span>') . '<small>Page ' . $pg . ' sur ' . (int)ceil($tot / $per) . '</small>' . ($pg * $per < $tot ? '<a href="?' . h($qs . '&p=' . ($pg + 1)) . '">Plus anciens →</a>' : '<span></span>') . '</nav>' : '') . '</div>');
 }
