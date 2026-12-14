@@ -173,6 +173,22 @@ details.sv-card summary{cursor:pointer;margin-bottom:10px}.rc{margin-top:12px}.s
 .sv-acts a.w{display:inline-flex;align-items:center;text-decoration:none}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Réservations : liste */
+.rsf{align-items:center}.rsf input[type=search]{flex:1 1 280px;min-width:0}
+.rsf .sv-btn{min-height:44px}.rs-clear{color:#56625C;font-size:14px;padding:0 6px}.rs-csv{margin-left:auto}
+.rs-more{flex:0 0 100%}.rs-more summary{cursor:pointer;color:#56625C;font-size:14px;padding:4px 0}
+.rs-dates{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:8px 0}.rs-dates label{display:flex;align-items:center;gap:8px;font-size:14px;color:#56625C}
+.lg.rs td b{display:block}.lg.rs td small{display:block;margin-top:2px}.lg.rs td small.due{color:#9A4A00;font-weight:700}
+.lg.rs .rf{font-weight:800;color:#15201B;text-decoration:none;border-bottom:2px solid #1F6B4F}.lg.rs tbody tr:hover{background:#FAF8F2}
+.lg.rs td.num{text-align:right}.rs-none{text-align:center;color:#6b756f;padding:28px !important}
+@media(max-width:760px){
+ .rs-csv{margin-left:0}
+ .lg.rs thead{display:none}.lg.rs,.lg.rs tbody,.lg.rs tr,.lg.rs td{display:block;width:100%;box-sizing:border-box}
+ .lg.rs tr{padding:12px 14px;border-bottom:1px solid #E3E1DA}.lg.rs td{border:0;padding:3px 0;text-align:left !important}
+ .lg.rs td::before{content:attr(data-l);display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#8A948E}
+ .lg.rs td:first-child::before,.lg.rs td:last-child::before{display:none}
+}
 /* ---------- Éditeur avec aperçu en direct (Bureaucratie > Facture et société, E-mails) ---------- */
 :root{--ed-v:#165cd6;--ed-vbg:#dbe8ff;--ed-e:#c45408;--ed-ebg:#ffe9d2}
 .ed-tabs{display:none;gap:6px;margin:0 0 12px;position:sticky;top:0;z-index:5;background:#F4EFE6;padding:6px 0}
