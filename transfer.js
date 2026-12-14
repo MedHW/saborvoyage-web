@@ -221,14 +221,13 @@ function pay(){
    '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+payAmt(amt)+'</button></div></section>';
 }
-/* Les 4 garanties du transfert (accueil + page de réservation) */
+/* Les 3 étapes du transfert (accueil + page de réservation) */
 const SI=d=>'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
 const STEPS=[
- [SI('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12.2l1.8 1.8 3.4-3.6M10.5 18.5h3"/>'),'Réservez en ligne','Recevez votre confirmation tout de suite, par e-mail et WhatsApp.'],
+ [SI('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12.2l1.8 1.8 3.4-3.6M10.5 18.5h3"/>'),'Réservez en ligne','Recevez votre confirmation tout de suite, par e-mail et WhatsApp.','Pensez à indiquer votre numéro de vol : nous le suivons.'],
  [SI('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 1.6M9.5 2.5h5"/>'),'Retrouvez votre chauffeur','En cas de retard, il vous attend jusqu\'à une heure, sans frais supplémentaires.'],
- [SI('<path d="M10.2 13.8 3 11.5l1.4-1.4 7.6.4 4.6-4.6a2 2 0 0 1 2.9 2.9L14.9 13.4l.4 7.6-1.4 1.4-2.3-7.2-3.3 3.1.2 2.3-1.1 1.1-1.6-3.2-3.2-1.6 1.1-1.1 2.3.2z"/>'),'Suivi de vol','Nous suivons votre vol pour coordonner l\'accueil, même s\'il change d\'horaire.'],
  [SI('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20c0 1.2-1.6 1.8-4 1.8"/>'),'Service 24h/24, 7j/7','Une équipe joignable à toute heure, avant et pendant votre trajet.']];
-function steps(c){return '<ol class="tsteps'+(c?' c':'')+'">'+STEPS.map((x,i)=>'<li><span class="ti">'+x[0]+'</span><span><b>'+x[1]+'</b><small>'+x[2]+'</small></span></li>').join('')+'</ol>'}
+function steps(c){return '<ol class="tsteps'+(c?' c':'')+'">'+STEPS.map((x,i)=>'<li><span class="ti">'+x[0]+'</span><span><b>'+x[1]+'</b><small>'+x[2]+'</small>'+(x[3]?'<small class="tnote">'+x[3]+'</small>':'')+'</span></li>').join('')+'</ol>'}
 function page(){
   const V=document.getElementById('view');
   const ready=T.from&&T.to;
