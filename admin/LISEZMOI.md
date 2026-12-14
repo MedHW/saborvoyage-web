@@ -28,9 +28,8 @@ Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail
     'merchant_account' => '…',   // nom du compte marchand
     'paywall_secret'   => '…',   // clé secrète de signature du paiement
     'notification_key' => '…',   // clé de vérification des notifications
-    'api_base'         => '…',   // serveur de l'API (ex. https://payment-sandbox.payzone.ma)
-    'caller_name'      => '…',   // identifiant de l'API
-    'caller_password'  => '…',   // mot de passe de l'API
+    // facultatif (section « API » du PDF : relecture de l'état, remboursement) ; sans eux, la notification signée suffit
+    // 'api_base' => '…', 'caller_name' => '…', 'caller_password' => '…',
   ],
 ],
 'notify_email' => 'saborvoyage@gmail.com', 'mail_from' => 'noreply@saborvoyage.com',
@@ -40,7 +39,7 @@ Pour tester sans Payzone : `'gateway' => 'sandbox'`. Une fausse page de paiement
 
 ### Payzone PayWall (document « Payzone PayWall – step by step tutorial »)
 
-Le serveur signe le paiement (SHA-256 de `paywall_secret` + JSON) et `/pay/go/<réf>` envoie le POST au paywall ; la clé ne quitte jamais le serveur. Notification : `POST /pay/notify/payzone`, signature HMAC-SHA256 vérifiée (`X-callback-signature`), puis l'état est relu via `GET /api/v3/charges/{chargeId}` (en-têtes HMAC). Seul `CHARGED` confirme ; le montant (MAD) et la devise sont contrôlés. Carte de test : 4111 1111 1111 1111, date future, CVV 000. À vérifier au premier essai : format de `price` (« 120.00 »), nom du `skin`.
+Le serveur signe le paiement (SHA-256 de `paywall_secret` + JSON) et `/pay/go/<réf>` envoie le POST au paywall ; la clé ne quitte jamais le serveur. Notification : `POST /pay/notify/payzone` (réponse HTTP 200), signature HMAC-SHA256 vérifiée (`X-Callback-Signature`). Seul `CHARGED` avec une transaction `APPROVED` et `resultCode` 0 confirme ; si `api_base`/`caller_*` sont renseignés, l'état est en plus relu via `GET /api/v3/charges/{chargeId}`. le montant (MAD) et la devise sont contrôlés. Carte de test : 4111 1111 1111 1111, date future, CVV 000. À vérifier au premier essai : format de `price` (« 120.00 »), nom du `skin`.
 
 ### Seguridad de las reservas (revisión del PR 10)
 

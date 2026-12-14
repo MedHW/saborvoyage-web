@@ -63,14 +63,15 @@ function gw_sandbox_record(array $b, string $result, string $token): void {
 /* ---------- Payzone PayWall (documento «Payzone PayWall – step by step tutorial») ----------
    Cobro: el servidor firma un payload JSON (SHA-256 de paywall_secret + json) y el NAVEGADOR lo envia por POST a paywall_url
    (pagina /pay/go/<ref>, que se autoenvia). Aviso servidor-a-servidor: firma HMAC-SHA256 en X-callback-signature (notification_key).
-   Estado: GET /api/v3/charges/{chargeId} con cabeceras HMAC (caller_name / caller_password). chargeId = token del intento.
+   Estado: con api_base + caller_name + caller_password (OPCIONALES) se relee GET /api/v3/charges/{chargeId} con cabeceras HMAC.
+   Sin ellos, el pago se confirma solo con la notificacion firmada (guardada en payments, status 'pznotif'). chargeId = token del intento.
    Los valores de la cuenta (paywall_url, merchant_account, claves, api_base) vienen del fichero «launch credentials» de Payzone
    y se ponen SOLO en config.local.php del servidor:
    'payments' => ['gateway' => 'payzone', 'payzone' => ['paywall_url' => '…', 'merchant_account' => '…', 'paywall_secret' => '…',
-       'notification_key' => '…', 'api_base' => 'https://payment-sandbox.payzone.ma', 'caller_name' => '…', 'caller_password' => '…']] */
+       'notification_key' => '…'  (+ opcional: 'api_base', 'caller_name', 'caller_password')]] */
 function gw_payzone_cfg(): array {
     $c = (pay_cfg()['payzone'] ?? []) + ['paywall_url' => '', 'merchant_account' => '', 'paywall_secret' => '', 'notification_key' => '', 'api_base' => '', 'caller_name' => '', 'caller_password' => '', 'skin' => 'vps-1-vue'];
-    foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key', 'api_base', 'caller_name', 'caller_password'] as $k)
+    foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k)
         if ($c[$k] === '') throw new RuntimeException("Payzone : paramètre « $k » non renseigné dans config.local.php");
     return $c;
 }
@@ -131,18 +132,34 @@ function gw_payzone_notify_ok(string $raw): bool {
     $h = (string)($_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? '');
     return $h !== '' && hash_equals(strtolower(hash_hmac('sha256', $raw, $c['notification_key'])), strtolower($h));
 }
+function gw_payzone_api_on(): bool { $c = pay_cfg()['payzone'] ?? []; return !empty($c['api_base']) && !empty($c['caller_name']) && !empty($c['caller_password']); }
+/** Guarda una notificacion YA verificada por firma. */
+function gw_payzone_store_notice(array $b, string $chargeId, string $raw): void {
+    q('INSERT INTO payments (booking_id,gateway,status,amount_c,currency,tx,raw,created_at) VALUES (?,?,?,?,?,?,?,?)',
+      [$b['id'], 'payzone', 'pznotif', 0, 'MAD', 'pzn:' . mb_substr($chargeId, 0, 70), mb_substr($raw, 0, 8000), now_utc()]);
+}
+/** Interpreta un cargo (de una notificacion o de la API): solo CHARGED + transaccion APPROVED con resultCode 0 confirma. */
+function gw_payzone_interpret(array $j): array {
+    $st = (string)($j['status'] ?? '');
+    $li = $j['lineItem'] ?? [];
+    $amount = isset($li['amount']) ? (int)round(((float)$li['amount']) * 100) : -1;
+    $tx = ''; $rc = null;
+    foreach ($j['transactions'] ?? [] as $t) if (($t['state'] ?? '') === 'APPROVED') { $tx = (string)($t['gatewayProvidedId'] ?? ''); $rc = $t['resultCode'] ?? null; }
+    $out = ['amount_c' => $amount, 'currency' => (string)($li['currency'] ?? ''), 'tx' => $tx ?: (string)($j['internalId'] ?? ''), 'raw' => $j, 'code' => $st];
+    if ($st === 'CHARGED') return ['final' => true, 'ok' => ($rc === 0 || $rc === '0') && $tx !== ''] + $out;
+    if (in_array($st, ['DECLINED', 'CANCELLED', 'ERROR', 'AUTH_REVERSED'], true)) return ['final' => true, 'ok' => false] + $out;
+    return ['final' => false, 'ok' => false] + $out; // pendiente (CHARGE_PENDING, AUTHORIZED…)
+}
 function gw_payzone_status(array $b): ?array {
     if ($b['gw_token'] === '') return null;
+    if (!gw_payzone_api_on()) { // sin API: ultima notificacion firmada de ese intento
+        $r = q("SELECT raw FROM payments WHERE booking_id=? AND gateway='payzone' AND status='pznotif' AND tx=? ORDER BY id DESC LIMIT 1", [$b['id'], 'pzn:' . $b['gw_token']])->fetch();
+        $j = $r ? json_decode((string)$r['raw'], true) : null;
+        return is_array($j) ? gw_payzone_interpret($j) : ['final' => false, 'ok' => false];
+    }
     try { $r = gw_payzone_api('GET', '/api/v3/charges/' . rawurlencode($b['gw_token'])); } catch (Throwable $e) { return null; }
     $j = $r['json'];
     if ($r['code'] === 404 || (is_array($j) && ($j['errorCode'] ?? '') === 'entity_not_found_error')) return ['final' => false, 'ok' => false, 'raw' => $j]; // el cliente aun no ha llegado a pagar
     if ($r['code'] !== 200 || !is_array($j) || !isset($j['status'])) return null;
-    $st = (string)$j['status'];
-    $li = $j['lineItem'] ?? [];
-    $amount = isset($li['amount']) ? (int)round(((float)$li['amount']) * 100) : -1;
-    $tx = ''; foreach ($j['transactions'] ?? [] as $t) if (($t['type'] ?? '') === 'CHARGE' && ($t['state'] ?? '') === 'APPROVED') $tx = (string)($t['gatewayProvidedId'] ?? '');
-    $out = ['amount_c' => $amount, 'currency' => (string)($li['currency'] ?? ''), 'tx' => $tx ?: (string)($j['internalId'] ?? ''), 'raw' => $j, 'code' => $st];
-    if ($st === 'CHARGED') return ['final' => true, 'ok' => true] + $out;            // capturado: unico estado que confirma
-    if (in_array($st, ['DECLINED', 'CANCELLED', 'ERROR', 'AUTH_REVERSED'], true)) return ['final' => true, 'ok' => false] + $out;
-    return ['final' => false, 'ok' => false] + $out;                                   // pendiente (CHARGE_PENDING, AUTHORIZED…)
+    return gw_payzone_interpret($j);
 }

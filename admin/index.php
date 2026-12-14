@@ -162,6 +162,7 @@ if ($path === '/pay/notify/payzone' && $method === 'POST') {
     if (!$b && is_array($j) && preg_match('#^(SV-[A-Z0-9]{7})$#', (string)($j['orderId'] ?? ''))) $b = booking_get((string)$j['orderId']);
     if (!$b) json_out(['status' => 'KO', 'message' => 'unknown'], 404);
     // la pasarela se consulta siempre; si no responde, no-2xx para que Payzone reintente
+    gw_payzone_store_notice($b, $tok, $raw); // firma ya verificada
     $bb = booking_get($b['ref']);
     $probe = $bb; $probe['gw_token'] = $tok !== '' ? $tok : $bb['gw_token'];
     $r = gw_status($probe);
