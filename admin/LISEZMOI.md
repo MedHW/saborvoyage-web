@@ -23,13 +23,14 @@ Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail
   'eur_mad'  => 10.8,       // sert uniquement à convertir une seule fois d'anciens prix saisis en euros
   'deposit_pct' => 30,
   'payzone'  => [
-    'originator' => '000000',            // identifiant marchand à 6 chiffres donné par Payzone
-    'password'   => '…',                 // mot de passe API donné par Payzone
-    'base_url'   => 'https://paiement.payzone.ma',
-    'create_path'  => '…',               // chemin de « création de paiement » (à demander à Payzone)
-    'redirect_tpl' => '…{customerToken}…', // URL de la page de paiement, avec {customerToken} / {merchantToken}
-    'status_path'  => '/{merchantToken}/status',
-    'amount_unit'  => 'minor',           // 'minor' (centimes) ou 'major' (unités) selon Payzone
+    // valeurs du fichier « launch credentials » de Payzone (compte de test d'abord)
+    'paywall_url'      => '…',   // URL du paywall
+    'merchant_account' => '…',   // nom du compte marchand
+    'paywall_secret'   => '…',   // clé secrète de signature du paiement
+    'notification_key' => '…',   // clé de vérification des notifications
+    'api_base'         => '…',   // serveur de l'API (ex. https://payment-sandbox.payzone.ma)
+    'caller_name'      => '…',   // identifiant de l'API
+    'caller_password'  => '…',   // mot de passe de l'API
   ],
 ],
 'notify_email' => 'saborvoyage@gmail.com', 'mail_from' => 'noreply@saborvoyage.com',
@@ -37,9 +38,9 @@ Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail
 
 Pour tester sans Payzone : `'gateway' => 'sandbox'`. Une fausse page de paiement « TEST » s'ouvre, les e-mails sont marqués [TEST], et ces réservations sont cachées des totaux. **Ne jamais laisser `sandbox` en production publique.**
 
-### À faire valider avec la documentation / le bac à sable Payzone
+### Payzone PayWall (document « Payzone PayWall – step by step tutorial »)
 
-La documentation publique (developers.payzone.ma/PaymentPageAPI) ne donnait pas : l'URL de création, les noms exacts des champs de la requête, l'URL de la page de paiement, ni le chemin du code résultat dans la réponse d'état. Ces points sont marqués « A VALIDAR » dans `src/pay.php` ; tant que `create_path` et `redirect_tpl` sont vides, le pilote Payzone refuse de fonctionner (il ne simule jamais un paiement). URL à enregistrer chez Payzone : notification `https://admin.saborvoyage.com/pay/notify/payzone` ; retour `https://admin.saborvoyage.com/pay/return/<réf>` (envoyé à chaque paiement).
+Le serveur signe le paiement (SHA-256 de `paywall_secret` + JSON) et `/pay/go/<réf>` envoie le POST au paywall ; la clé ne quitte jamais le serveur. Notification : `POST /pay/notify/payzone`, signature HMAC-SHA256 vérifiée (`X-callback-signature`), puis l'état est relu via `GET /api/v3/charges/{chargeId}` (en-têtes HMAC). Seul `CHARGED` confirme ; le montant (MAD) et la devise sont contrôlés. Carte de test : 4111 1111 1111 1111, date future, CVV 000. À vérifier au premier essai : format de `price` (« 120.00 »), nom du `skin`.
 
 ### Seguridad de las reservas (revisión del PR 10)
 
