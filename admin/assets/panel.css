@@ -167,3 +167,10 @@ details.sv-card summary{cursor:pointer;margin-bottom:10px}.rc{margin-top:12px}.s
 .rv-hd{margin-bottom:6px}
 @media(prefers-reduced-motion:reduce){.rv-row,.rv-box{transition:none}}
 .rv-top2{align-items:start}
+/* Avis : import par favori */
+.rv-imp .rv-bm{display:inline-block;margin:4px 6px 4px 0;cursor:grab;text-decoration:none;user-select:none}
+.rv-imp small{color:#7a867f}
+.rv-paste{margin-top:12px;font-size:14px}.rv-paste summary{cursor:pointer;font-weight:700;color:#56625C}
+.rv-paste textarea{width:100%;margin:8px 0;font:13px/1.4 ui-monospace,monospace;border:1px solid #D9D6CC;border-radius:10px;padding:8px}
+.rv-src{font-size:12px;color:#7a867f;margin:4px 0 0}.rv-neg i{font-style:normal;font-weight:700;color:#7a867f}
+.sv-acts a.w{display:inline-flex;align-items:center;text-decoration:none}

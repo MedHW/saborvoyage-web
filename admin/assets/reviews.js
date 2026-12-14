@@ -1,14 +1,15 @@
 /* Onglet «Avis» : les avis Booking.com de chaque appartement.
-   Booking n'autorise pas la lecture automatique de ses pages (conditions d'utilisation, et ses pages bloquent les robots) :
-   l'admin garde donc le lien de l'annonce, l'équipe copie les avis qu'elle veut montrer, puis coche ceux qui s'affichent
-   et choisit leur ordre. Un document «rev» par appartement (id = résidence--appartement) :
-   {url, score (/10), count, items:[{id, name, country, date:'AAAA-MM', score (/10), title, text, show}]}.
+   Booking bloque les robots côté serveur (mur anti-bot) et son API d'avis est réservée aux partenaires de connexion :
+   l'import se fait donc depuis le navigateur de l'équipe. Un marque-page (bk-import.js) lit la page Booking de l'appartement,
+   page d'avis après page d'avis, et l'envoie ici en un clic ; les textes ne sont ni modifiés ni traduits.
+   Un document «rev» par appartement (id = résidence--appartement) :
+   {url, room, synced, score (/10), count, items:[{id, name, country, date:'AAAA-MM', score (/10), title, text, neg, room, src:'bk'|'', show}]}.
    Sur le site, les étoiles sont la note sur 10 divisée par 2. */
 (function(){
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SV=()=>window.SV;
 const clone=o=>JSON.parse(JSON.stringify(o));
-const R={key:null,work:null,dirty:false,edit:null,form:null};
+const R={key:null,work:null,dirty:false,edit:null,form:null,paste:''};
 const key=(a,u)=>a.id+'--'+u.id;
 const fmt=n=>(Math.round(n*10)/10).toFixed(1).replace('.',',');
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -23,7 +24,7 @@ function when(d){
 }
 function docOf(k){
   const d=(SV().rev||[]).find(x=>x.id===k);
-  return clone({url:'',score:null,count:null,items:[],...(d||{})});
+  return clone({url:'',room:'',synced:'',score:null,count:null,items:[],...(d||{})});
 }
 function units(){
   const out=[];
@@ -31,6 +32,16 @@ function units(){
   return out;
 }
 function shown(d){return (d.items||[]).filter(x=>x.show)}
+const B=()=>(window.SVBOOT||{}).avis||{};
+function ago(iso){
+  if(!iso)return '';const t=Date.parse(iso);if(!t)return '';
+  const d=Math.floor((Date.now()-t)/864e5);
+  return d<1?'aujourd\'hui':d===1?'hier':'il y a '+d+' jours';
+}
+function bookmarklet(){
+  const b=B();if(!b.u||!window.BK_READER)return '';
+  return 'javascript:'+encodeURIComponent('('+window.BK_READER.toString()+')('+JSON.stringify({u:b.u,t:b.t})+')');
+}
 
 /* ---------- liste des appartements ---------- */
 function view(){
@@ -39,14 +50,19 @@ function view(){
     const rows=a.units.map(u=>{
       const k=key(a,u),d=(SV().rev||[]).find(x=>x.id===k)||{items:[]},n=(d.items||[]).length,s=shown(d).length;
       const info=n?'<b>'+s+'</b> avis affiché'+(s>1?'s':'')+' sur '+n+(d.score?' · note Booking '+fmt(d.score)+' / 10':''):'Aucun avis pour le moment';
-      return '<li class="sv-item noimg"><div class="sv-it"><b>'+esc(u.n)+'</b><span>'+info+'</span>'+(d.url?'<span class="rv-ok">Lien Booking enregistré</span>':'<span class="rv-no">Pas encore de lien Booking</span>')+'</div>'+
-        '<div class="sv-acts"><button class="w" data-rv="open" data-k="'+esc(k)+'">'+(n?'Gérer les avis':'Ajouter des avis')+'</button></div></li>';
+      return '<li class="sv-item noimg"><div class="sv-it"><b>'+esc(u.n)+'</b><span>'+info+'</span>'+(d.url?'<span class="rv-ok">Lien Booking enregistré'+(d.synced?' · dernier import '+ago(d.synced):' · jamais importé')+'</span>':'<span class="rv-no">Pas encore de lien Booking</span>')+'</div>'+
+        '<div class="sv-acts">'+(d.url?'<a class="w" href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">Ouvrir sur Booking ↗</a>':'')+'<button class="w" data-rv="open" data-k="'+esc(k)+'">'+(d.url?'Gérer les avis':'Ajouter le lien')+'</button></div></li>';
     }).join('');
     return '<h3 class="rv-res">'+esc(a.name)+'</h3><ul class="sv-list">'+rows+'</ul>';
   }).join('');
+  const bm=bookmarklet();
   return '<div class="sv-head"><h2>Avis des voyageurs</h2></div>'+
-   '<ol class="rv-steps"><li><b>Le lien</b> Collez l\'adresse Booking.com de l\'appartement.</li><li><b>Les avis</b> Copiez ceux que vous voulez montrer.</li><li><b>Le choix</b> Cochez ceux qui s\'affichent et réglez leur ordre.</li></ol>'+
-   '<p class="sv-hint">Booking ne laisse pas un site lire automatiquement ses avis : c\'est pourquoi vous les copiez vous-même. Ça vous laisse aussi choisir lesquels vous montrez. Sur le site, ils apparaissent sur la page du logement, avec les étoiles.</p>'+
+   '<section class="sv-sec rv-imp"><h3>Importer les avis en un clic</h3>'+
+   '<ol class="rv-steps"><li><b>Une fois</b> Glissez ce bouton dans votre barre de favoris : '+(bm?'<a class="sv-btn rv-bm" href="'+esc(bm)+'" data-rv="bm">Importer les avis Booking</a>':'<span class="rv-no">(bouton indisponible : rechargez la page)</span>')+' <small>(barre cachée ? Ctrl + Maj + B)</small></li>'+
+   '<li><b>Pour chaque appartement</b> Collez ci-dessous l\'adresse de sa page Booking, puis ouvrez cette page avec le bouton « Ouvrir sur Booking ».</li>'+
+   '<li><b>Un clic</b> Sur la page Booking, cliquez sur le favori « Importer les avis Booking ». Il lit tous les avis (quelques secondes) et les envoie ici. Rien à copier à la main.</li></ol>'+
+   '<p class="sv-hint">Pourquoi ce bouton ? Booking bloque la lecture par un serveur et réserve son API d\'avis aux logiciels de gestion agréés. Le favori lit la page depuis votre navigateur, comme vous la voyez, sans rien changer aux textes. Relancez-le quand vous voulez : les avis déjà importés ne sont pas dupliqués et gardent leur case cochée. Airbnb : pas encore pris en charge.</p>'+
+   '<details class="rv-paste"><summary>Le favori n\'a pas pu envoyer ? Coller les avis</summary><p class="sv-hint">Dans ce cas, le favori a copié les avis : collez-les ici (Ctrl + V).</p><textarea id="rv-paste" rows="3" placeholder="Ctrl + V"></textarea><button type="button" class="sv-btn" data-rv="paste"'+(canEdit()?'':' disabled')+'>Importer ce qui est collé</button></details></section>'+
    (groups||'<p class="sv-empty">Ajoutez d\'abord un logement dans l\'onglet Logements.</p>');
 }
 
@@ -62,9 +78,9 @@ function editor(){
       '<label class="rv-tick"><input type="checkbox" data-rv-show'+(x.show?' checked':'')+dis+'><span class="rv-box" aria-hidden="true">'+(r||'')+'</span><span class="rv-lab">'+(x.show?'Affiché':'Masqué')+'</span></label>'+
       '<div class="rv-main"><div class="rv-top">'+(x.score?stars(x.score)+'<b>'+fmt(x.score)+'</b>':'<span class="rv-none">Sans note</span>')+
         '<span class="rv-who">'+esc([x.name,x.country,when(x.date)].filter(Boolean).join(' · '))+'</span></div>'+
-        (x.title?'<p class="rv-t">'+esc(x.title)+'</p>':'')+'<p class="rv-x">'+esc(x.text)+'</p></div>'+
+        (x.title?'<p class="rv-t">'+esc(x.title)+'</p>':'')+'<p class="rv-x">'+esc(x.text)+'</p>'+(x.neg?'<p class="rv-x rv-neg"><i>Moins aimé :</i> '+esc(x.neg)+'</p>':'')+(x.src==='bk'?'<p class="rv-src">Importé de Booking.com · texte d\'origine, non modifiable'+(x.room?' · '+esc(x.room):'')+'</p>':'')+'</div>'+
       '<div class="sv-acts rv-acts"><button data-rv="up" aria-label="Monter" '+(i&&ed?'':'disabled')+'>↑</button><button data-rv="down" aria-label="Descendre" '+(i<n-1&&ed?'':'disabled')+'>↓</button>'+
-      '<button class="w" data-rv="edit"'+dis+'>Modifier</button><button class="w x" data-rv="del"'+dis+'>Supprimer</button></div></li>';
+      (x.src==='bk'?'':'<button class="w" data-rv="edit"'+dis+'>Modifier</button>')+'<button class="w x" data-rv="del"'+dis+'>Supprimer</button></div></li>';
   }).join('');
   const fld=(l,id,v,o)=>{o=o||{};return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+l+'</span>'+(o.area?'<textarea id="'+id+'" rows="'+o.area+'" maxlength="1500"'+dis+'>'+esc(v)+'</textarea>':'<input id="'+id+'" '+(o.type?'type="'+o.type+'" ':'')+(o.attr||'')+' value="'+esc(v)+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+dis+'>')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>'};
   const prev=sel.slice(0,3).map(x=>'<div class="rv-pc"><div class="rv-top">'+stars(x.score||10)+'<b>'+(x.score?fmt(x.score):'')+'</b></div>'+(x.title?'<p class="rv-t">'+esc(x.title)+'</p>':'')+'<p class="rv-x full">'+esc(x.text)+'</p><span class="rv-who">'+esc([x.name,x.country,when(x.date)].filter(Boolean).join(' · '))+'</span></div>').join('');
@@ -72,9 +88,11 @@ function editor(){
    '<h2 class="rv-h2">'+esc(U.a.name)+' · '+esc(U.u.n)+'</h2>'+
    '<section class="sv-sec"><h3><i class="rv-n">1</i>Lien Booking.com</h3>'+
     '<div class="rv-link">'+fld('Adresse de la page de cet appartement sur Booking','rv-url',d.url,{type:'url',ph:'https://www.booking.com/hotel/ma/…',cls:'grow'})+(d.url?'<a class="sv-btn ghost" href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">Ouvrir sur Booking ↗</a>':'')+'</div>'+
+    (d.url?'<p class="sv-hint">'+(d.synced?'Dernier import : <b>'+esc(new Date(d.synced).toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'}))+'</b> ('+ago(d.synced)+'). ':'Pas encore importé. ')+'Ouvrez la page Booking avec le bouton ci-dessus, puis cliquez sur le favori « Importer les avis Booking ».</p>':'<p class="sv-hint">Collez l\'adresse, enregistrez, puis ouvrez la page pour importer.</p>')+
+    fld('Nom de la chambre sur Booking (facultatif)','rv-room',d.room||'',{ph:'Appartement Rachadi',hint:'À remplir seulement si plusieurs appartements du site partagent la même page Booking : seuls les avis dont la chambre contient ce mot arrivent ici.'})+
     '<div class="sv-2 rv-top2">'+fld('Note globale Booking (sur 10)','rv-score',d.score==null?'':fmt(d.score),{attr:'inputmode="decimal"',ph:'9,1',hint:'Facultatif. Affichée en haut des avis.'})+fld('Nombre d\'avis sur Booking','rv-count',d.count??'',{attr:'inputmode="numeric"',ph:'124'})+'</div></section>'+
-   '<section class="sv-sec"><h3><i class="rv-n">2</i>'+(R.edit?'Modifier l\'avis':'Ajouter un avis')+'</h3>'+
-    '<p class="sv-hint">Ouvrez la page Booking, copiez un avis, collez-le ici. Le texte reste dans sa langue d\'origine.</p>'+
+   '<section class="sv-sec"><h3><i class="rv-n">2</i>'+(R.edit?'Modifier l\'avis':'Ajouter un avis à la main (secours)')+'</h3>'+
+    '<p class="sv-hint">Inutile en temps normal : l\'import ramène les avis tout seul. Réservé à un avis que vous voulez ajouter vous-même (il sera affiché tout de suite).</p>'+
     '<div id="rv-form">'+fld('Texte de l\'avis','rv-text',f.text,{area:4})+
     '<div class="sv-2">'+fld('Prénom du voyageur','rv-name',f.name,{ph:'Sophie'})+fld('Pays','rv-country',f.country,{ph:'France'})+'</div>'+
     '<div class="sv-2">'+fld('Note de l\'avis (sur 10)','rv-sc',f.score,{attr:'inputmode="decimal"',ph:'9'})+fld('Mois du séjour','rv-date',f.date,{type:'month'})+'</div>'+
@@ -102,7 +120,7 @@ function readForm(){
 }
 function syncTop(){
   const g=id=>document.getElementById(id);if(!g('rv-url'))return;
-  R.work.url=g('rv-url').value.trim();R.work.score=num(g('rv-score').value);R.work.count=num(g('rv-count').value);
+  R.work.url=g('rv-url').value.trim();R.work.room=(g('rv-room')||{value:''}).value.trim();R.work.score=num(g('rv-score').value);R.work.count=num(g('rv-count').value);
 }
 function mark(root){R.dirty=true;const m=root.querySelector('.rv-st-msg'),s=root.querySelector('[data-rv=save]');if(m){m.textContent='Modifications non enregistrées';m.classList.add('d')}if(s&&canEdit())s.disabled=false}
 let bound=null;
@@ -111,7 +129,7 @@ function bind(root){
   root.addEventListener('input',e=>{
     if(!R.key||!e.target.closest('#rv-root'))return;
     const id=e.target.id;
-    if(id==='rv-url'||id==='rv-score'||id==='rv-count'){syncTop();mark(root)}
+    if(id==='rv-url'||id==='rv-score'||id==='rv-count'||id==='rv-room'){syncTop();mark(root)}
     else if(id&&id.startsWith('rv-'))R.form=readForm();
   });
   root.addEventListener('change',e=>{
@@ -122,6 +140,16 @@ function bind(root){
   root.addEventListener('click',async e=>{
     const b=e.target.closest('[data-rv]');if(!b||!root.contains(b))return;
     const a=b.dataset.rv;
+    if(a==='bm'){e.preventDefault();toast(root,'Ne cliquez pas ici : glissez ce bouton dans la barre de favoris du navigateur.');return}
+    if(a==='paste'){
+      const ta=document.getElementById('rv-paste'),raw=(ta&&ta.value||'').trim();
+      if(!raw){toast(root,'Collez d\'abord les avis copiés par le favori (Ctrl + V).');return}
+      let p;try{p=JSON.parse(raw);p.t=B().t}catch(x){toast(root,'Ce texte n\'est pas celui du favori. Relancez le favori sur Booking, puis collez.');return}
+      try{const r=await fetch(B().u,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(p)});const j=await r.json().catch(()=>({}));
+        if(j.ok){toast(root,'Importé. La page se recharge…');setTimeout(()=>location.reload(),900)}
+        else toast(root,j.error==='unknown'?'Aucun appartement n\'a ce lien Booking. Collez-le d\'abord sur l\'appartement concerné.':'Import impossible ('+(j.error||r.status)+').')}
+      catch(x){toast(root,'Import impossible : '+x.message)}
+      return}
     if(a==='open'){R.key=b.dataset.k;R.work=docOf(R.key);R.dirty=false;R.edit=null;R.form=blank();paint(root);scrollTo(0,0);return}
     if(a==='back'){
       if(R.dirty&&!confirm('Quitter sans enregistrer les changements ?'))return;
@@ -135,9 +163,9 @@ function bind(root){
       const sc=num(f.score);if(f.score&&(sc===null||sc<1||sc>10)){toast(root,'La note doit être entre 1 et 10.');document.getElementById('rv-sc').focus();return}
       const it={name:f.name,country:f.country,date:f.date,score:sc,title:f.title,text:f.text};
       if(R.edit){const x=R.work.items.find(y=>y.id===R.edit);if(x)Object.assign(x,it);R.edit=null}
-      else R.work.items.push({id:uid(),show:false,...it});
+      else R.work.items.push({id:uid(),show:true,...it});
       R.form=blank();mark(root);paint(root);
-      toast(root,'Avis ajouté à la liste. Cochez-le pour l\'afficher.');
+      toast(root,'Avis ajouté et coché. Cliquez sur Enregistrer pour le publier.');
       return}
     if(a==='cancel'){R.edit=null;R.form=blank();paint(root);return}
     if(a==='edit'&&I>=0){const x=R.work.items[I];R.edit=x.id;R.form={text:x.text,name:x.name||'',country:x.country||'',score:x.score??'',date:x.date||'',title:x.title||''};paint(root);document.getElementById('rv-form').scrollIntoView({behavior:'smooth',block:'center'});return}
@@ -145,11 +173,12 @@ function bind(root){
     if((a==='up'||a==='down')&&I>=0){const J=a==='up'?I-1:I+1;if(J<0||J>=R.work.items.length)return;const L=R.work.items;[L[I],L[J]]=[L[J],L[I]];mark(root);paint(root);
       const moved=root.querySelector('.rv-row[data-id="'+L[J].id+'"]');if(moved){const bt=moved.querySelector('[data-rv='+a+']:not(:disabled)');(bt||moved).focus&&bt&&bt.focus()}return}
     if(a==='save'){
-      const ok=await Store.save('rev',R.key,{url:R.work.url,score:R.work.score,count:R.work.count,items:R.work.items});
+      const ok=await Store.save('rev',R.key,{url:R.work.url,room:R.work.room||'',synced:R.work.synced||'',score:R.work.score,count:R.work.count,items:R.work.items});
       if(ok){R.dirty=false;
         /* el servidor limpia el documento: se vuelve a leer lo guardado */
         const d=(SV().rev||[]).find(x=>x.id===R.key);if(d)R.work=clone({url:'',score:null,count:null,items:[],...d})}
-      toast(root,ok?'Enregistré. Les avis cochés sont sur le site.':'Échec de l\'enregistrement. Rechargez la page et réessayez.');
+      const n=ok?shown(R.work).length:0;
+      toast(root,!ok?'Échec de l\'enregistrement. Rechargez la page et réessayez.':n?'Enregistré : '+n+' avis affiché'+(n>1?'s':'')+' sur la page du logement (visible d\'ici une minute).':'Enregistré, mais aucun avis n\'est coché : rien ne s\'affiche sur le site. Cochez ceux à montrer, puis Enregistrer.');
       paint(root)}
   });
 }

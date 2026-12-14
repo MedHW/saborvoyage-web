@@ -254,7 +254,8 @@ function catalogue(): array {
     $d['rev'] = array_values(array_filter(array_map(function ($r) {
         $it = array_values(array_filter($r['items'] ?? [], fn($x) => !empty($x['show'])));
         if (!$it) return null;
-        return ['id' => $r['id'], 'url' => $r['url'] ?? '', 'score' => $r['score'] ?? null, 'count' => $r['count'] ?? null, 'items' => $it];
+        return ['id' => $r['id'], 'url' => $r['url'] ?? '', 'score' => $r['score'] ?? null, 'count' => $r['count'] ?? null, 'synced' => $r['synced'] ?? '',
+            'items' => array_map(fn($x) => array_diff_key($x, ['neg' => 1, 'room' => 1, 'src' => 1, 'show' => 1]), $it)];
     }, $d['rev'] ?? [])));
     return $d;
 }
@@ -289,7 +290,7 @@ function rev_clean(array $d): array {
     $host = strtolower((string)parse_url($url, PHP_URL_HOST));
     if (!preg_match('#^https://#i', $url) || !preg_match('/(^|\.)booking\.com$/', $host)) $url = '';
     $items = [];
-    foreach (array_slice((array)($d['items'] ?? []), 0, 200) as $x) {
+    foreach (array_slice((array)($d['items'] ?? []), 0, 600) as $x) {
         if (!is_array($x)) continue;
         $text = $t($x['text'] ?? '', 1500);
         if ($text === '') continue;
@@ -297,10 +298,13 @@ function rev_clean(array $d): array {
         $items[] = ['id' => preg_replace('/[^a-z0-9]/i', '', (string)($x['id'] ?? '')) ?: bin2hex(random_bytes(4)),
             'name' => $t($x['name'] ?? '', 60), 'country' => $t($x['country'] ?? '', 60),
             'date' => preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $date) ? $date : '',
-            'score' => $num($x['score'] ?? null, 1, 10), 'title' => $t($x['title'] ?? '', 120), 'text' => $text, 'show' => !empty($x['show'])];
+            'score' => $num($x['score'] ?? null, 1, 10), 'title' => $t($x['title'] ?? '', 120), 'text' => $text, 'show' => !empty($x['show'])]
+            + (($x['src'] ?? '') === 'bk' ? ['src' => 'bk', 'neg' => $t($x['neg'] ?? '', 1500), 'room' => $t($x['room'] ?? '', 120)] : []);
     }
     $cnt = $num($d['count'] ?? null, 0, 100000);
-    return ['url' => $url, 'score' => $num($d['score'] ?? null, 1, 10), 'count' => $cnt === null ? null : (int)$cnt, 'items' => $items];
+    $sy = (string)($d['synced'] ?? '');
+    return ['url' => $url, 'room' => $t($d['room'] ?? '', 80), 'score' => $num($d['score'] ?? null, 1, 10), 'count' => $cnt === null ? null : (int)$cnt,
+        'synced' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $sy) ? $sy : '', 'items' => $items];
 }
 
 function json_out($v, int $code = 200): never {

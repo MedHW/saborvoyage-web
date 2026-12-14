@@ -3,6 +3,8 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+"Avis copiés tels quels depuis Booking.com":"تقييمات منسوخة كما هي من Booking.com",
+"Vérifier sur Booking.com":"تحقق على Booking.com",
 "Mesure d'audience désactivée par votre navigateur":"قياس الزيارات معطّل من متصفحك",
 "Mesure d'audience anonyme : désactivée. Activer":"قياس الزيارات المجهول: معطّل. تفعيل",
 "Mesure d'audience anonyme : activée. Désactiver":"قياس الزيارات المجهول: مفعّل. إيقاف",

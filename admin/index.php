@@ -12,6 +12,7 @@ require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
+require __DIR__ . '/src/avis.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -80,6 +81,19 @@ if ($path === '/api/distance') {
     if (!$res || $res[0] <= 0) json_out(['error' => 'route'], 502);
     q('INSERT INTO dist_cache (k, km, mins, src, ts) VALUES (?,?,?,?,?)', [$key, $res[0], $res[1], $res[2], gmdate('Y-m-d H:i:s')]);
     json_out(['km' => $res[0], 'min' => $res[1], 'src' => $res[2]]);
+}
+
+/* ---------- Avis Booking : le marque-page de l'équipe envoie ici ce qu'il a lu dans la page Booking (jeton secret, sans session) ---------- */
+if ($path === '/api/avis/import') {
+    if ($origin && preg_match('#^https://([a-z0-9-]+\.)*booking\.com$#i', $origin)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); header('Access-Control-Allow-Methods: POST, OPTIONS'); header('Access-Control-Allow-Headers: Content-Type'); }
+    if ($method === 'OPTIONS') { http_response_code(204); exit; }
+    if ($method !== 'POST') json_out(['error' => 'method'], 405);
+    $raw = file_get_contents('php://input');
+    $p = strlen($raw) < 4_000_000 ? json_decode($raw, true) : null;
+    if (!is_array($p)) json_out(['ok' => false, 'error' => 'json'], 400);
+    $r = rev_import($p); $code = $r['_code'] ?? 200; unset($r['_code']);
+    if (!empty($r['ok'])) audit('import_avis', null, 'rev', implode(', ', $r['units']), $r['added'] . ' nouveaux');
+    json_out($r, $code);
 }
 
 /* ---------- Estadisticas anonimas: la web publica envia eventos aqui (sin cookies ni datos personales) ---------- */
