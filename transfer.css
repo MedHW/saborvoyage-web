@@ -191,3 +191,7 @@
 .ph-hint.ok{color:#2E7D4F}
 .ph-hint.bad{color:#B42318;font-weight:600}
 .ttel input[aria-invalid=true]{border-color:#B42318}
+
+.tdone-docs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0 6px}
+.tdone-docs .btn{padding:10px 26px;row-gap:0;display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:center;text-decoration:none}
+.tdone-docs .btn small{flex-basis:100%;font-size:11px;letter-spacing:.06em;opacity:.75;font-weight:500;margin-top:-2px}
