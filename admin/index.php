@@ -143,16 +143,26 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
               'total' => $b['total_c'] / 100, 'paid' => $b['paid_c'] / 100, 'balance' => ($b['paid_c'] ? $b['total_c'] - $b['paid_c'] : 0) / 100, 'due' => $b['due_c'] / 100,
               'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on'], 'code' => (string)($b['code'] ?? ''), 'invoices' => $st === 'paid' || $st === 'refunded' || $st === 'cancelled' ? book_invoice_links($b) : []]);
 }
-/* Notificacion servidor-a-servidor de Payzone: el cuerpo NO se cree, solo sirve para saber que reserva consultar */
+/* Pagina que firma y envia el pago al paywall de Payzone (el navegador solo recibe payload + firma, nunca la clave) */
+if (preg_match('#^/pay/go/(SV-[A-Z0-9]{7})$#', $path, $m) && $method === 'GET') {
+    ensure_booking_schema();
+    $b = booking_get($m[1]); $tk = (string)($_GET['t'] ?? '');
+    if (!$b || $b['gateway'] !== 'payzone' || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? '')) || !q('SELECT 1 FROM pay_tokens WHERE booking_id=? AND token=?', [$b['id'], $tk])->fetch()) { http_response_code(404); exit('Introuvable'); }
+    if (!in_array(booking_view_status($b), ['pending', 'failed', 'expired'], true)) { header('Location: ' . public_base() . '/paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit; }
+    try { gw_payzone_go($b, $tk); } catch (Throwable $e) { http_response_code(502); exit('Service de paiement indisponible'); }
+}
+/* Notificacion servidor-a-servidor de Payzone: firma HMAC comprobada; el cuerpo NO se cree, solo dice que cargo consultar (su «id» es nuestro chargeId) */
 if ($path === '/pay/notify/payzone' && $method === 'POST') {
     ensure_booking_schema();
-    $j = json_decode((string)file_get_contents('php://input'), true);
-    $tok = is_array($j) ? (string)($j['merchantToken'] ?? $j['paymentToken'] ?? '') : '';
-    $cd = is_array($j) ? explode('|', (string)($j['ctrlCustomData'] ?? '')) : [];
+    $raw = (string)file_get_contents('php://input');
+    try { if (!gw_payzone_notify_ok($raw)) json_out(['status' => 'KO', 'message' => 'signature'], 401); } catch (Throwable $e) { json_out(['status' => 'KO', 'message' => 'config'], 503); }
+    $j = json_decode($raw, true);
+    $tok = is_array($j) ? (string)($j['id'] ?? '') : '';
     $b = booking_by_token($tok);
-    if (!$b && count($cd) === 2 && hash_equals(book_k($cd[0]), $cd[1])) $b = booking_get($cd[0]);
+    if (!$b && is_array($j) && preg_match('#^(SV-[A-Z0-9]{7})$#', (string)($j['orderId'] ?? ''))) $b = booking_get((string)$j['orderId']);
     if (!$b) json_out(['status' => 'KO', 'message' => 'unknown'], 404);
     // la pasarela se consulta siempre; si no responde, no-2xx para que Payzone reintente
+    gw_payzone_store_notice($b, $tok, $raw); // firma ya verificada
     $bb = booking_get($b['ref']);
     $probe = $bb; $probe['gw_token'] = $tok !== '' ? $tok : $bb['gw_token'];
     $r = gw_status($probe);

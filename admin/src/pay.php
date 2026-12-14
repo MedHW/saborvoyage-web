@@ -60,50 +60,106 @@ function gw_sandbox_record(array $b, string $result, string $token): void {
       [$b['id'], 'sandbox', 'sbx', (int)$b['charge_c'], $b['charge_currency'], 'sbx:' . $token, json_encode(['sandbox_result' => $result]), now_utc()]);
 }
 
-/* ---------- Payzone (Payment Page API) ----------
-   Documentacion: developers.payzone.ma/PaymentPageAPI (creacion de pago, notificaciones del servidor, consulta de estado).
-   Autenticacion: HTTP Basic con el «originator» (6 cifras) y la contrasena que da Payzone al aprobar la cuenta.
-   Lo marcado «A VALIDAR» no figura en la documentacion publica que se pudo leer: se confirma con Payzone / en su sandbox
-   y se corrige aqui o por configuracion. Hasta que 'create_path' y 'redirect_tpl' esten rellenados, el driver se niega a funcionar
-   (nunca simula un pago). */
+/* ---------- Payzone PayWall (documento «Payzone PayWall – step by step tutorial») ----------
+   Cobro: el servidor firma un payload JSON (SHA-256 de paywall_secret + json) y el NAVEGADOR lo envia por POST a paywall_url
+   (pagina /pay/go/<ref>, que se autoenvia). Aviso servidor-a-servidor: firma HMAC-SHA256 en X-callback-signature (notification_key).
+   Estado: con api_base + caller_name + caller_password (OPCIONALES) se relee GET /api/v3/charges/{chargeId} con cabeceras HMAC.
+   Sin ellos, el pago se confirma solo con la notificacion firmada (guardada en payments, status 'pznotif'). chargeId = token del intento.
+   Los valores de la cuenta (paywall_url, merchant_account, claves, api_base) vienen del fichero «launch credentials» de Payzone
+   y se ponen SOLO en config.local.php del servidor:
+   'payments' => ['gateway' => 'payzone', 'payzone' => ['paywall_url' => '…', 'merchant_account' => '…', 'paywall_secret' => '…',
+       'notification_key' => '…'  (+ opcional: 'api_base', 'caller_name', 'caller_password')]] */
 function gw_payzone_cfg(): array {
-    $c = (pay_cfg()['payzone'] ?? []) + ['base_url' => 'https://paiement.payzone.ma', 'originator' => '', 'password' => '', 'create_path' => '', 'redirect_tpl' => '',
-        'status_path' => '/{merchantToken}/status', 'api_version' => '002.50', 'amount_unit' => 'minor'];
-    foreach (['originator', 'password', 'create_path', 'redirect_tpl'] as $k) if ($c[$k] === '') throw new RuntimeException("Payzone : paramètre « $k » non renseigné dans config.local.php");
+    $c = (pay_cfg()['payzone'] ?? []) + ['paywall_url' => '', 'merchant_account' => '', 'paywall_secret' => '', 'notification_key' => '', 'api_base' => '', 'caller_name' => '', 'caller_password' => '', 'skin' => 'vps-1-vue'];
+    foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k)
+        if ($c[$k] === '') throw new RuntimeException("Payzone : paramètre « $k » non renseigné dans config.local.php");
     return $c;
 }
-function gw_payzone_amount(array $c, int $cents): int|float { return $c['amount_unit'] === 'major' ? $cents / 100 : $cents; }
+/** Intento de pago: solo reserva un chargeId unico; la firma y el envio al paywall se hacen en /pay/go (gw_payzone_form). */
 function gw_payzone_create(array $b): array {
+    gw_payzone_cfg();
+    $id = $b['ref'] . '-' . bin2hex(random_bytes(4));
+    return ['token' => $id, 'ctoken' => '', 'url' => admin_base() . '/pay/go/' . $b['ref'] . '?k=' . book_k($b['ref']) . '&t=' . rawurlencode($id)];
+}
+/** Payload firmado para el paywall. */
+function gw_payzone_payload(array $b, string $chargeId): array {
     $c = gw_payzone_cfg();
-    $body = [ // A VALIDAR: nombres exactos de los campos segun la tabla «Accepted parameters» de Payzone
-        'apiVersion' => $c['api_version'],
-        'paymentMode' => 'Single',
-        'paymentMethod' => 'CreditCard',
-        'ctrlCallbackURL' => gw_notify_url('payzone'),
-        'ctrlRedirectURL' => gw_return_url($b, 'back'),
-        'ctrlCustomData' => $b['ref'] . '|' . book_k($b['ref']),
-        'order' => ['orderID' => $b['ref'], 'amount' => gw_payzone_amount($c, (int)$b['charge_c']), 'currency' => $b['charge_currency'], 'description' => mb_substr('Sabor Voyages ' . $b['ref'], 0, 100)],
-        'shopper' => ['name' => $b['customer_name'], 'email' => $b['email']],
+    $loc = ['fr' => 'fr_FR', 'en' => 'en_US', 'es' => 'es_ES', 'ar' => 'ar_EG'][$b['lang'] ?? 'fr'] ?? 'fr_FR';
+    $p = [
+        'merchantAccount' => $c['merchant_account'], 'timestamp' => time(), 'skin' => $c['skin'],
+        'customerId' => 'c' . substr(hash('sha256', mb_strtolower((string)$b['email'])), 0, 24),
+        'customerCountry' => 'MA', 'customerLocale' => $loc,
+        'customerName' => mb_substr((string)$b['customer_name'], 0, 100), 'customerEmail' => (string)$b['email'],
+        'chargeId' => $chargeId, 'orderId' => $b['ref'],
+        'price' => number_format((int)$b['charge_c'] / 100, 2, '.', ''), 'currency' => 'MAD',
+        'description' => mb_substr('Sabor Voyages ' . $b['ref'], 0, 100),
+        'mode' => 'DEEP_LINK', 'paymentMethod' => 'CREDIT_CARD', 'showPaymentProfiles' => false,
+        'callbackUrl' => gw_notify_url('payzone'),
+        'successUrl' => gw_return_url($b, 'success'), 'failureUrl' => gw_return_url($b, 'fail'), 'cancelUrl' => gw_return_url($b, 'cancel'),
     ];
-    $r = http_call('POST', rtrim($c['base_url'], '/') . '/' . ltrim($c['create_path'], '/'), $body, $c['originator'] . ':' . $c['password']);
-    $j = $r['json'];
-    if ($r['code'] !== 200 || !is_array($j) || (string)($j['code'] ?? '') !== '200' || empty($j['merchantToken'])) throw new RuntimeException('Payzone a refusé la création (HTTP ' . $r['code'] . ', ' . mb_substr((string)($j['message'] ?? $r['body']), 0, 160) . ')');
-    $url = str_replace(['{customerToken}', '{merchantToken}'], [rawurlencode((string)($j['customerToken'] ?? '')), rawurlencode((string)$j['merchantToken'])], $c['redirect_tpl']);
-    return ['token' => (string)$j['merchantToken'], 'ctoken' => (string)($j['customerToken'] ?? ''), 'url' => $url];
+    $json = json_encode($p, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return ['url' => $c['paywall_url'], 'payload' => $json, 'signature' => hash('sha256', $c['paywall_secret'] . $json)];
+}
+/** Pagina que envia el POST al paywall. El secreto nunca sale del servidor; solo el payload y su firma. */
+function gw_payzone_go(array $b, string $chargeId): never {
+    $f = gw_payzone_payload($b, $chargeId);
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paiement sécurisé</title>'
+       . '<body style="font:16px system-ui;text-align:center;padding:48px 16px;color:#2a1a12"><p>Redirection vers le paiement sécurisé Payzone…</p>'
+       . '<form id="f" method="POST" action="' . htmlspecialchars($f['url'], ENT_QUOTES) . '"><input type="hidden" name="payload" value="' . htmlspecialchars($f['payload'], ENT_QUOTES) . '">'
+       . '<input type="hidden" name="signature" value="' . $f['signature'] . '"><noscript><button>Continuer</button></noscript></form><script>document.getElementById("f").submit()</script>';
+    exit;
+}
+/** Cabeceras HMAC de la API (X-MerchantAccount, X-CallerName, X-HMAC-Timestamp, X-HMAC-Signature). */
+function gw_payzone_api(string $method, string $path, ?array $body = null): array {
+    $c = gw_payzone_cfg();
+    $raw = $body === null ? '' : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $ts = (string)time();
+    $sig = hash_hmac('sha256', $c['caller_name'] . $c['merchant_account'] . $ts . $path . $raw, $c['caller_password']);
+    $hdr = ['Accept: application/json', 'Content-Type: application/json', 'User-Agent: SaborVoyages/1.0 (+https://saborvoyage.com)', 'X-MerchantAccount: ' . $c['merchant_account'],
+            'X-CallerName: ' . $c['caller_name'], 'X-HMAC-Timestamp: ' . $ts, 'X-HMAC-Signature: ' . $sig];
+    $ch = curl_init(rtrim($c['api_base'], '/') . $path);
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $hdr,
+        CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2]);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $raw);
+    $r = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
+    if ($r === false) throw new RuntimeException('Réseau : ' . $err);
+    return ['code' => $code, 'json' => json_decode((string)$r, true), 'body' => (string)$r];
+}
+/** Valida la firma de una notificacion: HMAC-SHA256 del cuerpo con notification_key == cabecera X-callback-signature. */
+function gw_payzone_notify_ok(string $raw): bool {
+    $c = gw_payzone_cfg();
+    $h = (string)($_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? '');
+    return $h !== '' && hash_equals(strtolower(hash_hmac('sha256', $raw, $c['notification_key'])), strtolower($h));
+}
+function gw_payzone_api_on(): bool { $c = pay_cfg()['payzone'] ?? []; return !empty($c['api_base']) && !empty($c['caller_name']) && !empty($c['caller_password']); }
+/** Guarda una notificacion YA verificada por firma. */
+function gw_payzone_store_notice(array $b, string $chargeId, string $raw): void {
+    q('INSERT INTO payments (booking_id,gateway,status,amount_c,currency,tx,raw,created_at) VALUES (?,?,?,?,?,?,?,?)',
+      [$b['id'], 'payzone', 'pznotif', 0, 'MAD', 'pzn:' . mb_substr($chargeId, 0, 70), mb_substr($raw, 0, 8000), now_utc()]);
+}
+/** Interpreta un cargo (de una notificacion o de la API): solo CHARGED + transaccion APPROVED con resultCode 0 confirma. */
+function gw_payzone_interpret(array $j): array {
+    $st = (string)($j['status'] ?? '');
+    $li = $j['lineItem'] ?? [];
+    $amount = isset($li['amount']) ? (int)round(((float)$li['amount']) * 100) : -1;
+    $tx = ''; $rc = null;
+    foreach ($j['transactions'] ?? [] as $t) if (($t['state'] ?? '') === 'APPROVED') { $tx = (string)($t['gatewayProvidedId'] ?? ''); $rc = $t['resultCode'] ?? null; }
+    $out = ['amount_c' => $amount, 'currency' => (string)($li['currency'] ?? ''), 'tx' => $tx ?: (string)($j['internalId'] ?? ''), 'raw' => $j, 'code' => $st];
+    if ($st === 'CHARGED') return ['final' => true, 'ok' => ($rc === 0 || $rc === '0') && $tx !== ''] + $out;
+    if (in_array($st, ['DECLINED', 'CANCELLED', 'ERROR', 'AUTH_REVERSED'], true)) return ['final' => true, 'ok' => false] + $out;
+    return ['final' => false, 'ok' => false] + $out; // pendiente (CHARGE_PENDING, AUTHORIZED…)
 }
 function gw_payzone_status(array $b): ?array {
     if ($b['gw_token'] === '') return null;
-    $c = gw_payzone_cfg();
-    $path = str_replace('{merchantToken}', rawurlencode($b['gw_token']), $c['status_path']);
-    try { $r = http_call('GET', rtrim($c['base_url'], '/') . '/' . ltrim($path, '/') . '?apiVersion=' . rawurlencode($c['api_version']), null, $c['originator'] . ':' . $c['password']); }
-    catch (Throwable $e) { return null; }
+    if (!gw_payzone_api_on()) { // sin API: ultima notificacion firmada de ese intento
+        $r = q("SELECT raw FROM payments WHERE booking_id=? AND gateway='payzone' AND status='pznotif' AND tx=? ORDER BY id DESC LIMIT 1", [$b['id'], 'pzn:' . $b['gw_token']])->fetch();
+        $j = $r ? json_decode((string)$r['raw'], true) : null;
+        return is_array($j) ? gw_payzone_interpret($j) : ['final' => false, 'ok' => false];
+    }
+    try { $r = gw_payzone_api('GET', '/api/v3/charges/' . rawurlencode($b['gw_token'])); } catch (Throwable $e) { return null; }
     $j = $r['json'];
-    if ($r['code'] !== 200 || !is_array($j)) return null;
-    // A VALIDAR: ruta exacta del codigo de resultado ("000" = pagado) y del importe en la respuesta de estado
-    $code = (string)($j['lastInitialTransaction']['resultCode'] ?? $j['resultCode'] ?? $j['code'] ?? '');
-    $amount = $j['order']['amount'] ?? $j['amount'] ?? null;
-    $cur = (string)($j['order']['currency'] ?? $j['currency'] ?? '');
-    if ($code === '') return ['final' => false, 'ok' => false, 'raw' => $j];
-    $cents = $amount === null ? -1 : (int)round(((float)$amount) * ($c['amount_unit'] === 'major' ? 100 : 1));
-    return ['final' => true, 'ok' => $code === '000', 'code' => $code, 'amount_c' => $cents, 'currency' => $cur ?: $b['charge_currency'], 'tx' => (string)($j['lastInitialTransaction']['transactionID'] ?? ''), 'raw' => $j];
+    if ($r['code'] === 404 || (is_array($j) && ($j['errorCode'] ?? '') === 'entity_not_found_error')) return ['final' => false, 'ok' => false, 'raw' => $j]; // el cliente aun no ha llegado a pagar
+    if ($r['code'] !== 200 || !is_array($j) || !isset($j['status'])) return null;
+    return gw_payzone_interpret($j);
 }
