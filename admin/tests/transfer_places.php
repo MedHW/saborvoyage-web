@@ -20,12 +20,13 @@ $price = function (array $f, array $t, string $kind = 'city') use ($veh, $day) {
 };
 $L = loc_base();
 $pl = fn(string $id) => ['id' => $id, 'name' => $L[$id]['name'], 'city' => $L[$id]['city'], 'type' => $L[$id]['type'], 'lat' => $L[$id]['lat'], 'lng' => $L[$id]['lng']];
-/* 1. le bug : texte libre « Marrakech centre-ville » avec les coordonnées d'Ouarzazate → refusé, jamais facturé 130 MAD */
-$bad = ['id' => 'free', 'name' => 'Marrakech centre-ville', 'city' => 'Ouarzazate', 'type' => 'autre', 'lat' => $L['oz-centre']['lat'], 'lng' => $L['oz-centre']['lng']];
-try { $r = $price($pl('oz-centre'), $bad); ok(false, 'texte libre Marrakech placé à Ouarzazate accepté à ' . $r['total_c'] / 100 . ' MAD'); } catch (BookingError $e) { ok(true, 'texte libre « Marrakech… » placé à Ouarzazate refusé'); }
-/* 2. texte libre correctement placé à Marrakech : prix de ~190 km */
-$good = ['id' => 'free', 'name' => 'Marrakech centre-ville', 'city' => 'Marrakech', 'type' => 'autre', 'lat' => $L['mk-centre']['lat'], 'lng' => $L['mk-centre']['lng']];
-$r = $price($pl('oz-centre'), $good); ok($r['total_c'] / 100 > 1000, 'Ouarzazate → texte libre Marrakech : ' . $r['total_c'] / 100 . ' MAD');
+/* 1. le bug : plus d'adresse libre. Tout « texte libre » (id free), même bien placé, est refusé : il faut un lieu du catalogue, de Google ou d'OSM */
+foreach ([['Marrakech centre-ville', 'Ouarzazate', 'oz-centre'], ['Marrakech centre-ville', 'Marrakech', 'mk-centre']] as [$nm, $ct, $zid]) {
+    $free = ['id' => 'free', 'name' => $nm, 'city' => $ct, 'type' => 'autre', 'lat' => $L[$zid]['lat'], 'lng' => $L[$zid]['lng']];
+    try { $r = $price($pl('oz-centre'), $free); ok(false, "id free ($ct) accepté à " . $r['total_c'] / 100 . ' MAD'); } catch (BookingError $e) { ok(true, "id free ($ct) refusé"); }
+}
+/* 2. un identifiant inventé est refusé aussi */
+try { $price($pl('oz-centre'), ['id' => 'zz', 'name' => 'X', 'city' => 'Marrakech', 'lat' => 31.6, 'lng' => -8.0]); ok(false, 'id inconnu accepté'); } catch (BookingError $e) { ok(true, 'id inconnu refusé'); }
 /* 3. paires de villes, dans les deux sens : prix identique ou voisin, km réalistes */
 $min = ['oz-centre|mk-centre' => 150, 'ca-centre|mk-centre' => 200, 'fe-ville|mk-centre' => 400, 'es-medina|mk-centre' => 120, 'ag-centre|mk-centre' => 200, 'oz-centre|ag-centre' => 300, 'ca-centre|fe-ville' => 200];
 foreach ($min as $k => $km0) { [$a, $b] = explode('|', $k);
@@ -34,8 +35,20 @@ foreach ($min as $k => $km0) { [$a, $b] = explode('|', $k);
 /* 4. coordonnées du navigateur falsifiées pour un lieu de la base : le serveur garde celles de la base */
 $f = $pl('mk-centre'); $f['lat'] = $L['oz-centre']['lat']; $f['lng'] = $L['oz-centre']['lng'];
 $r = $price($pl('oz-centre'), $f); ok($r['details']['to']['lat'] == $L['mk-centre']['lat'] && $r['details']['km'] > 150, 'coordonnées falsifiées ignorées : ' . $r['details']['km'] . ' km');
-/* 5. deux villes différentes à quelques km : refusé (point mal résolu) */
-$x = ['id' => 'free', 'name' => 'Mon riad', 'city' => 'Marrakech', 'type' => 'autre', 'lat' => $L['mk-centre']['lat'], 'lng' => $L['mk-centre']['lng']];
-$y = $pl('oz-centre'); $y['id'] = 'oz-centre'; /* base : coordonnées imposées, donc trajet réel */
-$r = $price($y, $x); ok($r['details']['km'] > 150, 'oz-centre → free Marrakech : ' . $r['details']['km'] . ' km');
+/* 6. TOUTES les paires de lieux de la base, dans les deux sens, en choisissant dans la liste :
+      aucun refus injustifié, et jamais un prix « de ville » (< 300 MAD) entre deux villes éloignées de plus de 100 km à vol d'oiseau. */
+$ids = array_keys($L); $n = 0; $bad = [];
+foreach ($ids as $a) foreach ($ids as $b) { if ($a === $b) continue; $fa = $L[$a]; $fb = $L[$b];
+    $raw = haversine_km([$fa['lat'], $fa['lng']], [$fb['lat'], $fb['lng']]) / 1.3; if ($fa['city'] === $fb['city']) continue;
+    foreach ([[$pl($a), $pl($b)]] as [$x, $y]) {
+        try { $r = $price($x, $y); $n++; if ($raw > 100 && $r['total_c'] / 100 < 300) $bad[] = "{$a}→{$b} " . $r['total_c'] / 100; }
+        catch (BookingError $e) { if ($raw > 15 && !str_contains($e->getMessage(), 'trop long')) $bad[] = "{$a}→{$b} refusé : " . $e->getMessage(); } } }
+ok(!$bad, "$n trajets entre villes testés" . ($bad ? ' ; anormaux : ' . implode(' | ', array_slice($bad, 0, 8)) : ''));
+/* 7. le garde-fou lui-même */
+$s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 31.63, 'lng' => -7.98, 'name' => 'B'], 3, 130, 7.7, 1.0);
+ok($s['reject'] !== null, 'distance 3 km pour 140 km de ligne droite : refusé');
+$s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 31.63, 'lng' => -7.98, 'name' => 'B'], 170, 300, 7.7, 1.0);
+ok($s['reject'] !== null, 'prix 300 MAD pour 170 km : refusé');
+$s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 31.63, 'lng' => -7.98, 'name' => 'B'], 170, 1000, 7.7, 1.0);
+ok($s['reject'] === null && $s['alerts'], 'prix bas mais plausible : créé avec alerte rouge');
 echo $fail ? "\n$fail échec(s)\n" : "\nOK\n"; exit($fail ? 1 : 0);

@@ -348,17 +348,7 @@ function resolve_place($p, string $which): array {
         }
         $set($ll[0], $ll[1], 'osm'); return $o;
     }
-    if ($id === 'free') {
-        // «otra direccion»: el punto es el centro de una zona conocida; tiene que coincidir con una fila de la base
-        $z = null; foreach ($base as $b0) if (abs($b0['lat'] - $cl[0]) < 0.0002 && abs($b0['lng'] - $cl[1]) < 0.0002 && $b0['city'] === $o['city']) { $z = $b0; break; }
-        if (!$z) throw new BookingError('Adresse invalide : sélectionnez-la de nouveau.');
-        $o['lat'] = $z['lat']; $o['lng'] = $z['lng']; $o['src'] = 'libre';
-        $o['note'][] = 'Adresse saisie à la main : le prix est calculé depuis le centre de ' . $z['city'] . '. Confirmer l\'adresse exacte avec le client.';
-        $nn = ' ' . norm_txt($name) . ' ';
-        foreach (array_unique(array_column($base, 'city')) as $city) if ($city !== $z['city'] && strlen(norm_txt($city)) >= 3 && str_contains($nn, ' ' . norm_txt($city) . ' '))
-            throw new BookingError('L\'adresse « ' . $name . ' » cite ' . $city . ' mais le point retenu est à ' . $z['city'] . ' : sélectionnez le lieu dans la liste.');
-        return $o;
-    }
+    /* plus d'adresse libre : tout lieu vient du catalogue (coordonnées du serveur), de Google (g:) ou d'OpenStreetMap (o:), vérifiés ci-dessus */
     throw new BookingError('Lieu inconnu : rechargez la page.');
 }
 function map_link(array $a, array $b): string { return 'https://www.google.com/maps/dir/?api=1&origin=' . $a['lat'] . ',' . $a['lng'] . '&destination=' . $b['lat'] . ',' . $b['lng']; }
@@ -385,6 +375,21 @@ function px_stay(?array $doc, float $base, string $a, string $b): array {
     return ['total_c' => $c, 'nights_c' => $L];
 }
 
+/** Garde-fous sur un trajet : distance et prix doivent être compatibles avec la ligne droite entre les deux points.
+ *  reject = on ne crée PAS la réservation (point mal résolu, prix trop bas) ; alerts = réservation créée mais signalée en rouge dans l'admin (« À vérifier », Accueil, Activité). */
+function transfer_sanity(array $from, array $to, int $km, int $price, float $rate, float $mult, string $src = ''): array {
+    $raw = haversine_km([$from['lat'], $from['lng']], [$to['lat'], $to['lng']]) / 1.3;   /* ligne droite en km */
+    $res = ['reject' => null, 'alerts' => []];
+    $mal = 'Ce trajet ne peut pas être calculé de façon fiable (' . $from['name'] . ' → ' . $to['name'] . '). Choisissez de nouveau les lieux dans la liste, ou contactez-nous.';
+    if ($raw >= 20 && $src !== 'pair' && $km < $raw * 0.85) return ['reject' => $mal, 'alerts' => []];                    /* la route ne peut pas être plus courte que la ligne droite */
+    if ($raw >= 20 && $km > $raw * 2.6) $res['alerts'][] = 'Distance par la route (' . $km . ' km) très supérieure à la ligne droite (' . round($raw) . ' km) : vérifier l\'itinéraire.';
+    if ($km >= 40) {                                                                                      /* prix plancher : au moins la moitié du tarif au km */
+        $floor = $km * $rate * $mult * 0.5;
+        if ($price < $floor) return ['reject' => $mal, 'alerts' => []];
+        if ($price < $km * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
+    }
+    return $res;
+}
 function price_booking(array $in): array {
     $kind = (string)($in['kind'] ?? '');
     $today = today_ma();
@@ -439,6 +444,9 @@ function price_booking(array $in): array {
         $p = transfer_leg_price($bands, $v, $km, $out, $ti['rate'], $ti['short'], $vm);
         $pb = transfer_leg_price($bands, $v, $km, $out, $ti['rate_back'], $ti['short'], $vm); /* retour : l'origine est l'autre ville */
         if ($p <= 0) throw new BookingError('Ce véhicule n\'est pas proposé sur ce trajet.');
+        $san = transfer_sanity($from, $to, $km, $p, $ti['rate'], $vm, (string)$ti['src']);
+        if ($san['reject']) throw new BookingError($san['reject'], 400, ['code' => 'place']);
+        $from['alert'] = array_merge($from['alert'], $san['alerts']);
         $one = (int)round($p * 100); $back = (int)round($pb * 100);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one + ($ret ? $back : 0),
@@ -715,7 +723,7 @@ function booking_test_credit(array $b, ?array $u): array {
 function mail_send(string $to, string $subject, string $text, string $html, string $replyTo = ''): bool {
     return mailer_send($to, $subject, $text, $html, ['replyTo' => $replyTo]);
 }
-function manager_mail(): string { return company_mail(); }
+function manager_mail(): string { return (string)(cfg()['notify_email'] ?? (doc_get('site', 'main')['mail'] ?? '')); }
 function notify_manager(array $b, string $title, string $msg, string $event = 'alert'): void {
     $to = recipients_for($b, $event); if (!$to) return;
     $t = (b_test($b) ? '[TEST] ' : '') . $title . ' · ' . $b['ref'];

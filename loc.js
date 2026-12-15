@@ -126,6 +126,7 @@ function ed1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;
   return d+(a.length-i)+(b.length-j)<=1}
 const fz=(h,t)=>t.length>=4&&h.split(' ').some(w=>w.length>=4&&(ed1(w,t)||(t.length>=5&&w.startsWith(t.slice(0,t.length-1)))));
 function search(q,ctxCity,skipId,mode,fuzzy){
+  const qn=' '+nz(q)+' ',cited=[...new Set(base.map(b=>nz(b.city)))].filter(c=>c.length>=3&&qn.includes(' '+c+' ')).sort((a,b)=>b.length-a.length)[0]||'';
   const toks=nz(q).split(' ').filter(Boolean),L=all().filter(l=>l.id!==skipId&&(mode==='air'?l.type==='air':mode==='city'?l.type!=='air':true));let out=[];
   for(const l of L){
     let s=PRIOR[l.type]||0,ok=true;const h=hay(l),n=' '+nz(l.name),c=nz(l.city);
@@ -135,7 +136,7 @@ function search(q,ctxCity,skipId,mode,fuzzy){
       if(n.startsWith(' '+t))s+=9;else if(n.includes(' '+t))s+=6;else if(c.startsWith(t))s+=5;else if(h.includes(' '+t))s+=3;else if(t.length>3&&h.includes(t))s+=1;else if(fuzzy&&fz(h,t))s+=1;else{ok=false;break}
     }
     if(!ok)continue;
-    if(ctxCity&&l.city===ctxCity)s+=8;
+    if(cited){if(nz(l.city)===cited)s+=30}else if(ctxCity&&l.city===ctxCity)s+=8;/* une ville citée dans le texte prime sur la ville de l'autre bout */
     if(!toks.length&&!ctxCity&&l.type!=='air'&&l.city!=='Marrakech')continue;
     if(!toks.length&&!ctxCity&&l.city==='Marrakech')s+=5;
     out.push({l,s});
@@ -143,12 +144,6 @@ function search(q,ctxCity,skipId,mode,fuzzy){
   if(!out.length&&!fuzzy&&toks.some(t=>t.length>=4))return search(q,ctxCity,skipId,mode,true);
   out.sort((a,b)=>b.s-a.s||a.l.rank-b.l.rank);
   out=out.slice(0,toks.length?8:7).map(x=>x.l);
-  if(mode!=='air'&&toks.length&&String(q).trim().length>=3){
-    /* la ville citée dans le texte prime (« Marrakech centre-ville » depuis Ouarzazate = Marrakech, jamais la ville de l'autre bout) */
-    const qn=' '+nz(q)+' ',cited=[...new Set(base.map(b=>b.city))].filter(c=>nz(c).length>=3&&qn.includes(' '+nz(c)+' ')).sort((a,b)=>nz(b).length-nz(a).length)[0];
-    const city=cited||ctxCity||(out[0]&&out[0].city)||'Marrakech',z=base.find(b=>b.city===city&&b.type==='zone')||base.find(b=>b.city===city)||base[3];
-    out.push({id:'free',name:String(q).trim().slice(0,80),city,type:'autre',lat:z.lat,lng:z.lng,free:true});
-  }
   return out;
 }
 function km(a,b){

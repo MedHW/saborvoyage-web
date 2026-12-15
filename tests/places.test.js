@@ -16,7 +16,7 @@ const has=(arr,re)=>arr.some(n=>re.test(n));
     const r=names(q,'','','');assert(has(r.filter(x=>!/^.*$/.test('')),re)||has(r,re),q+' → '+r);}
   ok('villes, quartiers, gares, hôtels, fautes de frappe');
   for(const q of ['RAK','CMN','aeroport marrakech','airport casablanca','OZZ','menara']){const r=names(q,'','','air');assert(r.length&&has(r,/Aéroport/),q+' → '+r)}ok('aéroports par code ou nom');
-  assert(!Loc.search('zzzqq','','','').some(x=>!x.free)&&Loc.search('zzzqq','','','').length===1,'texte absurde : seulement « autre adresse »');ok('texte absurde : entrée libre seulement');
+  assert.strictEqual(Loc.search('zzzqq','','','').length,0,'texte absurde : aucune proposition inventée');ok('texte absurde : aucune proposition (jamais de point inventé)');
 }
 
 /* ---------- B. places.php avec un faux Google ---------- */
@@ -82,10 +82,9 @@ const st=await p.evaluate(()=>({kind:Transfer.state.kind,from:Transfer.state.fro
 await p.evaluate(()=>{const T=Transfer.state;T.from=Loc.get('rak');T.to=null;T.kind='air'});await p.evaluate(()=>SVgo('transfert'));await p.waitForSelector('[data-ac=to]');
 await typeIn('to','marrakech');o=await opts('to');assert(o.length&&!o.some(x=>/Aéroport/.test(x)),o.join('|'));ok('depuis un aéroport : destination sans aéroports');
 
-{ /* bug « Ouarzazate → Marrakech centre-ville à 130 MAD » : l'entrée libre prend la ville CITÉE dans le texte, pas celle de l'autre bout */
-  const f=Loc.search('Marrakech centre-ville','Ouarzazate','oz-centre','').find(x=>x.free);assert(f&&f.city==='Marrakech'&&Math.abs(f.lat-31.6295)<.01,'entrée libre mal placée : '+JSON.stringify(f));
-  const g=Loc.search('mon riad','Ouarzazate','oz-centre','').find(x=>x.free);assert(g.city==='Ouarzazate','sans ville citée : ville de l\'autre bout');
-  const h=Loc.search('Hotel Atlas Essaouira','Marrakech','mk-centre','').find(x=>x.free);assert(h.city==='Essaouira');ok('entrée libre : la ville du texte prime');
+{ /* bug « Ouarzazate → Marrakech centre-ville à 130 MAD » : plus aucune entrée libre, jamais de point hérité de l'autre bout */
+  for(const q of ['Marrakech centre-ville','mon riad','Hotel Atlas Essaouira','zzz']){const r=Loc.search(q,'Ouarzazate','oz-centre','');assert(!r.some(x=>x.free||x.id==='free'),q+' : entrée libre présente');}
+  const r=Loc.search('Marrakech centre-ville','Ouarzazate','oz-centre','');assert.strictEqual(r[0].id,'mk-centre');ok('« Marrakech centre-ville » depuis Ouarzazate = le vrai point de Marrakech, sans entrée libre');
 }
 /* ---------- D. l'image d'accueil seulement quand le départ est un aéroport ---------- */
 const greetCount=async(from,to)=>{await p.evaluate(([f,t])=>{const T=Transfer.state;T.dist=null;T.from=Loc.get(f);T.to=Loc.get(t);T.kind=Loc.get(f).type==='air'||Loc.get(t).type==='air'?'air':'city';T.step='pay';T.veh=SV.fleet[0];T.c.fn='Ana';T.c.ln='Lopez';Transfer.page()},[from,to]);await p.waitForTimeout(700);return p.evaluate(()=>{return {sec:document.querySelectorAll('.tgreet').length,img:document.querySelectorAll('img[src*="accueil-chauffeur"],.tg-ph img').length,pancarte:/pancarte/i.test(document.getElementById('view').innerText)}})};
@@ -93,5 +92,14 @@ let g=await greetCount('rak','mk-gueliz');assert.strictEqual(g.sec,1);assert(g.i
 g=await greetCount('mk-gueliz','rak');assert.strictEqual(g.sec,0);assert.strictEqual(g.img,0);ok('ville → aéroport : pas d\'image');
 g=await greetCount('oz-centre','mk-gueliz');assert.strictEqual(g.sec,0);assert.strictEqual(g.img,0);ok('Ouarzazate → Marrakech : pas d\'image');
 await p.evaluate(()=>{Transfer.state.step='opt';Transfer.page()});const txt=await p.evaluate(()=>document.getElementById('view').innerText);assert(!/pancarte/i.test(txt),'« pancarte » hors aéroport');ok('aucune mention de pancarte hors aéroport');
+/* ---------- E. texte tapé SANS choisir dans la liste : jamais de point hérité de l'autre bout ---------- */
+for(const [fa,fb,q] of [['oz-centre','mk-centre','Marrakech centre-ville'],['mk-centre','oz-centre','Ouarzazate centre'],['ca-centre','mk-centre','marrakech'],['es-medina','ag-centre','agadir centre'],['fe-ville','mk-centre','marrakech centre']]){
+  const r=await p.evaluate(async([fa,fb,q])=>{const T=Transfer.state;T.dist=null;T.from=Loc.get(fa);T.to=null;T.kind='city';Transfer.redraw&&Transfer.redraw();
+    const f=document.querySelector('.tb-row')&&document.querySelector('form')||document;const i=document.querySelector('[data-ac=to]');const a=document.querySelector('[data-ac=from]');if(a)a.value=Loc.get(fa).name;i.value=q;
+    i.closest('form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));await new Promise(r=>setTimeout(r,600));
+    const t=Transfer.state.to;return t?{id:t.id,lat:t.lat,lng:t.lng,city:t.city}:null},[fa,fb,q]);
+  assert(r&&r.id===fb&&r.id!=='free',fa+' → « '+q+' » : '+JSON.stringify(r));
+  const a=await p.evaluate(id=>Loc.get(id),fa);assert(Math.hypot(r.lat-a.lat,r.lng-a.lng)>.5,'destination collée à l\'origine : '+JSON.stringify(r));}
+ok('texte tapé sans choisir : résolu vers le bon lieu, jamais hérité (5 paires)');
 assert.deepStrictEqual(errs,[]);await b.close();console.log('OK ('+log.length+' vérifications)');
 })().catch(e=>{cleanup();console.error(e);process.exit(1)});
