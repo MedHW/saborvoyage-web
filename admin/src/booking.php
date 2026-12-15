@@ -711,7 +711,7 @@ function booking_test_credit(array $b, ?array $u): array {
 function mail_send(string $to, string $subject, string $text, string $html, string $replyTo = ''): bool {
     return mailer_send($to, $subject, $text, $html, ['replyTo' => $replyTo]);
 }
-function manager_mail(): string { return (string)(cfg()['notify_email'] ?? (doc_get('site', 'main')['mail'] ?? '')); }
+function manager_mail(): string { return company_mail(); }
 function notify_manager(array $b, string $title, string $msg, string $event = 'alert'): void {
     $to = recipients_for($b, $event); if (!$to) return;
     $t = (b_test($b) ? '[TEST] ' : '') . $title . ' · ' . $b['ref'];

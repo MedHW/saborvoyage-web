@@ -12,7 +12,7 @@ Flux : le visiteur confirme sur saborvoyage.com → `POST /api/booking` (le serv
 
 États : `pending` (en attente, devient « expirée » après 2 h) → `paid` (acompte ou total payé ; le solde se marque « encaissé sur place » dans l'admin) · `failed` · `cancelled` · `refunded`. Admin : **Réservations** (liste, filtres, export CSV, détail, historique, note). Propriétaire et gestionnaire modifient ; « Lecture seule » consulte.
 
-Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail au gestionnaire (`notify_email`), dates bloquées dans le calendrier du logement (flux iCal public `https://admin.saborvoyage.com/ical/<résidence>-<appart>.ics`, à donner à Airbnb/Booking), lien WhatsApp du bon dans le détail.
+Après paiement : bon par e-mail (PHP `mail()`, expéditeur `mail_from`), e-mail à la société (réglable dans Bureaucratie > Destinataires, par défaut saborvoyage@gmail.com ; `notify_email` n'est plus utilisé), dates bloquées dans le calendrier du logement (flux iCal public `https://admin.saborvoyage.com/ical/<résidence>-<appart>.ics`, à donner à Airbnb/Booking), lien WhatsApp du bon dans le détail.
 
 ### Réglage dans `config.local.php` (le serveur, jamais Git)
 
@@ -64,7 +64,7 @@ Menu **Bureaucratie** dans l'admin : Factures · Données fiscales · Codes de r
 - **Règles** : numérotation séquentielle **sans trou**, par série et par année (`FA-2026-000001`, avoirs `AV-…`), prise dans la même transaction que l'insertion ; une facture émise ne se modifie ni ne se supprime jamais (empreinte SHA-256 vérifiée) ; correction = **avoir** (total ou partiel, depuis la fiche de la facture) puis nouvelle facture. Un remboursement marqué dans Réservations émet les avoirs tout seul. Documents de paiements de test : série `TEST-…`, séparée, masquée par défaut.
 - **Données fiscales** (propriétaire) : raison sociale, ICE (15 chiffres), IF, RC, patente, CNSS, licence, adresse, TVA par activité (prix du site = TTC, la facture en déduit le HT), taxe de séjour par personne et nuit (incluse, hors base de TVA), mention de TVA, conditions. **Les taux de TVA sont à valider avec le comptable** ; tant que ce n'est pas coché, un rappel s'affiche.
 - **Code de réservation** (« plaque ») : `SV-<type><ville>-<service>-<AAMMJJ>-<n°>`, ex. `SV-LMR-MAJ1-261223-001`. Tables de correspondance (type, ville, service, année, mois) éditables ; le code est **figé** à la réservation. Recherche par code dans Réservations et Factures ; « Décoder » dans la page Codes. La référence `SV-L…` des liens ne change pas.
-- **Destinataires** : adresses e-mail des membres de l'équipe, puis pour chaque logement / excursion / type de transfert qui reçoit : nouvelle réservation, copie des factures, alertes. Sans réglage : `notify_email` du serveur.
+- **Destinataires** : adresses e-mail des membres de l'équipe, puis pour chaque logement / excursion / type de transfert qui reçoit : nouvelle réservation, copie des factures, alertes. L'e-mail de la société reçoit toujours tous les avis ; les choix par service s'ajoutent.
 - **Modèles d'e-mail** : même cadre (logo, coordonnées, mentions légales) pour tous les e-mails ; textes modifiables en FR/EN/ES ; aperçu et e-mail de test.
 - **Envoi** : par défaut `mail()` du serveur (`mail_from`). Pour plus de fiabilité, section optionnelle dans `config.local.php` : `'smtp' => ['host' => 'smtp.hostinger.com', 'port' => 465, 'secure' => 'ssl', 'user' => 'saborvoyage@saborvoyage.com', 'pass' => '…']` (`secure` : `ssl`, `tls` ou vide). Le bouton « Envoyer un e-mail de test » vérifie le tout.
 
