@@ -87,6 +87,16 @@ ok(str_contains($tp, '1 000,00 MAD') && str_contains($tp, '300,00 MAD') && str_c
 $sends0 = $sends();
 $GLOBALS['x'] = 1;
 
+/* 4d. Historico: solo reales pagados, una vez, sin duplicar los ya avisados */
+$h1 = $mk('exc', 'Hist Un', ['people' => 2, 'hotel' => 'Riad X'], '2027-04-01', '2027-04-01', 'payzone', 20000);
+q("UPDATE bookings SET status='paid', paid_c=due_c, paid_at=? WHERE ref=?", [now_utc(), $h1]);
+$h2 = $mk('exc', 'Hist Test', [], '2027-04-02', '2027-04-02', 'payzone', 20000); q("UPDATE bookings SET status='paid', paid_c=due_c, paid_at=?, is_test=1 WHERE ref=?", [now_utc(), $h2]);
+$pend = array_column(tg_history_pending(), 'ref');
+ok(in_array($h1, $pend, true) && !in_array($h2, $pend, true) && !in_array($re, $pend, true), 'histórico: incluye el pagado real, excluye TEST y lo ya avisado');
+$b0 = $sends(); $r = tg_history_send(50);
+ok(!$r['err'] && $r['left'] === 0 && $sends() > $b0 && str_contains(file_get_contents($log), 'historique'), 'histórico enviado');
+$b1 = $sends(); $r = tg_history_send(50);
+ok($r['sent'] === 0 && $sends() === $b1 && !in_array($h1, array_column(tg_history_pending(), 'ref'), true), 'segundo envío del histórico: nada nuevo');
 /* 4e. Detalle de cada envio de prueba y error exacto de Telegram */
 $mid = tg_send('x', 'trf'); ok($mid > 0 || $mid === 0, 'tg_send devuelve el n.º de mensaje');
 file_put_contents($mode, 'fail');
