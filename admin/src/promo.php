@@ -11,7 +11,7 @@ declare(strict_types=1);
    - limite de intentos fallidos por IP (y global) contra fuerza bruta;
    - todo queda en el registro de actividad. */
 
-const PROMO_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sin 0/O/1/I para poder dictarlos
+const PROMO_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 31 simbolos: mayusculas y cifras sin 0, O, 1, I ni L (no se confunden al dictar o teclear)
 const PROMO_SCOPES = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions'];
 const PROMO_MIN_PAY_C = 1000;                              // el cliente paga siempre al menos 10 MAD
 
@@ -49,10 +49,10 @@ function promo_bind_col(): void {
 
 /* ---------- Codigos ---------- */
 function promo_new_code(): string {
-    $s = ''; for ($i = 0; $i < 12; $i++) $s .= PROMO_ALPHA[random_int(0, 31)];
+    $s = ''; for ($i = 0; $i < 12; $i++) $s .= PROMO_ALPHA[random_int(0, strlen(PROMO_ALPHA) - 1)];
     return $s;
 }
-function promo_show(string $c): string { return implode('-', str_split($c, 4)); }
+function promo_show(string $c): string { return $c; }   // sin guiones: se muestra tal cual esta guardado
 function promo_norm($v): string { return substr(preg_replace('/[^A-Z0-9]/', '', strtoupper((string)$v)), 0, 16); }
 
 /** Genera un codigo para una campana (reintenta si la clave UNIQUE choca; es practicamente imposible). */
