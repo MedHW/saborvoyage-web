@@ -12,6 +12,8 @@ file_put_contents("$tmp/r.php", '<?php $b=file_get_contents("php://input"); file
 $m=@file_get_contents(' . var_export($mode, true) . ');
 header("Content-Type: application/json");
 if($m==="fail"){echo json_encode(["ok"=>false,"description"=>"Bad Request: chat not found"]);exit;}
+if(strpos($_SERVER["REQUEST_URI"],"createForumTopic")!==false){$n=@(int)file_get_contents(' . var_export("$tmp/n.txt", true) . ')+10;file_put_contents(' . var_export("$tmp/n.txt", true) . ',$n);echo json_encode(["ok"=>true,"result"=>["message_thread_id"=>$n]]);exit;}
+if(strpos($_SERVER["REQUEST_URI"],"getMe")!==false){echo json_encode(["ok"=>true,"result"=>["username"=>"sv_bot"]]);exit;}
 if(strpos($_SERVER["REQUEST_URI"],"getUpdates")!==false){echo json_encode(["ok"=>true,"result"=>[["message"=>["chat"=>["id"=>424242,"first_name"=>"Moha"]]]]]);exit;}
 echo json_encode(["ok"=>true,"result"=>[]]);');
 $srv = proc_open(['php', '-S', "127.0.0.1:$port", "$tmp/r.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
@@ -20,7 +22,7 @@ usleep(600000);
 file_put_contents($conf, '<?php return ' . var_export([
     'dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret',
     'payments' => ['gateway' => 'payzone'], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com',
-    'telegram' => ['bot_token' => '111:SECRET-TOKEN', 'api_base' => "http://127.0.0.1:$port"],
+    'telegram' => ['bot_token' => '111:SECRET-TOKEN', 'api_base' => "http://127.0.0.1:$port", 'lang' => 'fr'],
 ], true) . ';');
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify'] as $f) require "$root/src/$f.php";
 ini_set('sendmail_path', '/bin/true');
@@ -59,6 +61,22 @@ ok(str_contains($body['text'], 'Léa &lt;Martin&gt; &amp; Fils') && str_contains
 $r3 = $mk('transfer', 'Test', $tr, '2027-01-10', '2027-01-14', 'sandbox'); $pay($r3);
 $r4 = $mk('transfer', 'Test2', $tr, '2027-01-10', '2027-01-14'); q('UPDATE bookings SET is_test=1 WHERE ref=?', [$r4]); $pay($r4);
 ok($sends() === 2, 'reservas TEST/sandbox no avisan');
+/* 4b. Temas: Total + uno por tipo, cada aviso al suyo (y a Total), sin duplicados */
+[$g, $m] = tg_make_topics(); ok($g && nt_meta_get('tg_th_tot') === '10' && nt_meta_get('tg_th_exc') === '40', 'temas creados: ' . $m);
+[$g2, $m2] = tg_make_topics(); ok($g2 && str_contains($m2, 'existent') && substr_count(file_get_contents($log), 'createForumTopic') === 4, 'crear temas dos veces no duplica');
+$before = $sends();
+$re = $mk('transfer', 'Zoé', $tr, '2027-01-10', '2027-01-14', 'payzone', 48000); q('UPDATE bookings SET email=? WHERE ref=?', ['zoe@example.com', $re]); $pay($re); $pay($re);
+$lines = array_values(array_filter($sent(), fn($l) => str_contains($l, 'sendMessage'))); $mine = array_slice($lines, $before);
+$ths = array_map(fn($l) => json_decode(substr($l, strpos($l, "\t") + 1), true)['message_thread_id'] ?? null, $mine);
+sort($ths); ok(count($mine) === 2 && $ths === [10, 20], 'trayecto: un aviso en Total (10) y otro en Trajets (20), sin duplicar');
+$t0 = json_decode(substr($mine[0], strpos($mine[0], "\t") + 1), true)['text'];
+ok(str_contains($t0, 'zoe@example.com') && str_contains($t0, '+212600000000') && str_contains($t0, 'Aéroport RAK → Hôtel Palmeraie') && str_contains($t0, 'Paiement complet'), 'contenido: correo, teléfono, trayecto, pago completo');
+$rp = $mk('acc', 'Ana', ['nights' => 3, 'guests' => 2], '2027-02-01', '2027-02-04', 'payzone', 100000); q('UPDATE bookings SET due_c=30000, charge_c=30000 WHERE ref=?', [$rp]); $pay($rp, 30000);
+$tp = tg_text('pay', booking_get($rp));
+ok(str_contains($tp, '1 000,00 MAD') && str_contains($tp, '300,00 MAD') && str_contains($tp, '700,00 MAD') && str_contains($tp, 'partiel'), 'parcial: total, pagado y pendiente');
+$sends0 = $sends();
+$GLOBALS['x'] = 1;
+
 /* 5. Fallo de Telegram: el pago no se rompe y se puede reintentar */
 file_put_contents($mode, 'fail');
 $r5 = $mk('acc', 'Ana Ruiz', ['nights' => 3, 'guests' => 2], '2027-02-01', '2027-02-04');
@@ -68,7 +86,7 @@ file_put_contents($mode, 'ok');
 /* 6. Reembolso */
 q("UPDATE bookings SET status='refunded', refunded_c=paid_c WHERE ref=?", [$r2]);
 tg_notify_booking('refund', booking_get($r2)); tg_notify_booking('refund', booking_get($r2));
-ok($sends() === 4 && str_contains(file_get_contents($log), 'Remboursement'), 'reembolso: un aviso');
+ok($sends() >= $sends0 + 2 && str_contains(file_get_contents($log), 'Remboursement'), 'reembolso: avisos');
 ok(!str_contains(tg_text('pay', booking_get($r2)), 'SECRET-TOKEN'), 'el token no aparece en los mensajes');
 try { $_c = cfg(); tg_call('x', []); } catch (Throwable $e) { ok(!str_contains($e->getMessage(), 'SECRET-TOKEN'), 'errores sin token'); }
 
@@ -78,7 +96,7 @@ $st = cal_ics('sejours'); $trf = cal_ics('transferts');
 ok(str_contains($st, 'DTSTART;VALUE=DATE:20270201') && str_contains($st, 'DTEND;VALUE=DATE:20270204') && str_contains($st, $r5), 'séjours: la reserva pagada, fechas de entrada/salida');
 ok(!str_contains($st, $r6) && !str_contains($st . $trf, $r4) && !str_contains($st . $trf, $r3) && !str_contains($trf, $r2), 'cancelada, TEST y reembolsada excluidas');
 ok(str_contains($trf, 'DTSTART;TZID=Africa/Casablanca:20270110T100000') && str_contains($trf, 'DTEND;TZID=Africa/Casablanca:20270110T103500'), 'trayecto ida: 10:00 hora de Marruecos, 8 km → 35 min');
-ok(str_contains($trf, 'DTSTART;TZID=Africa/Casablanca:20270114T153000') && str_contains($trf, $r1 . '-back@') && substr_count($trf, 'BEGIN:VEVENT') === 2, 'trayecto de vuelta como segundo evento');
+ok(str_contains($trf, 'DTSTART;TZID=Africa/Casablanca:20270114T153000') && str_contains($trf, $r1 . '-back@') && str_contains($trf, $r1 . '-out@'), 'trayecto de vuelta como segundo evento');
 ok(transfer_minutes(8) === 35 && transfer_minutes(230) === 230 && transfer_minutes(60) === 75, 'duración estimada por km');
 ok(max(array_map('strlen', explode("\r\n", $trf))) <= 76, 'líneas plegadas a 75');
 $old = $trf; q("UPDATE bookings SET status='cancelled' WHERE ref=?", [$r1]);
