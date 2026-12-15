@@ -86,5 +86,22 @@ must(fn() => q("SELECT COUNT(*) c FROM bookings WHERE code LIKE ? ESCAPE '!'", [
 /* 6. Guardia estatica: ESCAPE '\' (una sola barra) es un error de sintaxis en MariaDB */
 foreach (glob("$root/src/*.php") as $f) { $bad = []; foreach (file($f) as $i => $l) if (preg_match('/ESCAPE\s+\'\\\\{1,2}\'/', $l)) $bad[] = $i + 1; ok(!$bad, basename($f) . ' sans ESCAPE avec barre inverse' . ($bad ? ' (lignes ' . implode(',', $bad) . ')' : '')); }
 
+/* 7. Estadisticas: trayectos con el nombre del lugar elegido, agrupados sin importar mayusculas/acentos, y los datos antiguos intactos */
+must(function () {
+    ensure_stats_schema();
+    $d = st_local()->format('Y-m-d');
+    $ins = fn($sid, $x) => q("INSERT INTO st_ev (d,h,sid,t,k,s,v,x) VALUES (?,?,?,?,?,?,?,?)", [$d, 1, $sid, 'se', 'tr', 'air', 1, $x]);
+    $long = 'Riad ' . str_repeat('Z', 40) . '|Marrakech > Hôtel Mamounia|Marrakech';
+    $ins('aaaaaaaa1', 'Riad Dar Zitoun|Marrakech > Aéroport Marrakech-Menara (RAK)|Marrakech');
+    $ins('aaaaaaaa2', 'riad dar zitoun|marrakech > Aeroport Marrakech Menara (RAK)|Marrakech');
+    $ins('aaaaaaaa3', 'Aéroport Marrakech-Menara (RAK) > Autre adresse Marrakech');
+    $ins('aaaaaaaa4', $long);
+    $r = st_routes($d, $d);
+    ok(count($r) === 3, 'trois trajets distincts (' . count($r) . ')');
+    ok(($r[0]['n'] ?? 0) === 2 && $r[0]['from'] === 'Riad Dar Zitoun' && $r[0]['toCity'] === 'Marrakech', 'même lieu regroupé (casse/accents) avec nom précis');
+    $old = array_values(array_filter($r, fn($x) => $x['fromCity'] === ''))[0] ?? null;
+    ok($old && $old['to'] === 'Autre adresse Marrakech', 'ancien trajet générique conservé tel quel');
+}, 'stats : trajets spécifiques');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

@@ -202,7 +202,13 @@ function funnel(d){
 }
 function bars(rows,opt){
   opt=opt||{};const mx=Math.max(1,...rows.map(r=>r.n));
-  return `<div class="hb">`+rows.map(r=>`<div class="hb-r ${opt.oc?'oc':''}"><span class="l" title="${esc(r.label)}">${esc(r.label)}</span><span class="n">${N(r.n)}</span><span class="t"><i style="width:${Math.max(2,100*r.n/mx)}%"></i></span>${r.sub?`<span class="s">${r.sub}</span>`:''}</div>`).join('')+`</div>`;
+  return `<div class="hb">`+rows.map(r=>`<div class="hb-r ${opt.oc?'oc':''} ${opt.rt?'rt':''}"><span class="l" title="${esc(r.tip||r.label)}">${r.raw?r.label:esc(r.label)}</span><span class="n">${N(r.n)}</span><span class="t"><i style="width:${Math.max(2,100*r.n/mx)}%"></i></span>${r.sub?`<span class="s">${r.sub}</span>`:''}</div>`).join('')+`</div>`;
+}
+/* trayecto específico: lugares elegidos arriba, ciudades (zona) como dato secundario; los datos antiguos se muestran tal cual */
+function routeRow(r){
+  const same=(n,c)=>!c||n.toLowerCase().includes(c.toLowerCase());
+  const city=(r.fromCity||r.toCity)&&!(same(r.from,r.fromCity)&&same(r.to,r.toCity))?esc(r.fromCity&&r.fromCity===r.toCity?r.fromCity:(r.fromCity||'?')+' → '+(r.toCity||'?')):'';
+  return {label:esc(r.from||'?')+' <em>→</em> '+esc(r.to||'?'),raw:1,tip:(r.from||'?')+' → '+(r.to||'?')+(r.fromCity||r.toCity?' ('+(r.fromCity||'?')+' → '+(r.toCity||'?')+')':''),n:r.n,sub:city};
 }
 function why(d){
   const s=d.stop,tot=s.total;
@@ -240,7 +246,7 @@ function transfers(d){
   const fn=`<div class="fn">${keys.map((k,i)=>{const v=f[k],w=Math.max(v?2:0,100*v/base),inside=w>18;return `<div class="fn-r"><div class="fn-l">${t('tf_'+k)}</div><div class="fn-b"><span style="width:${w}%"></span><b class="${inside?'':'out'}" style="${inside?'':`left:calc(${w}% + 10px)`}">${N(v)}</b></div></div>`}).join('')}</div>`;
   const kinds=bars([{label:t('tr_air'),n:T.kinds.air},{label:t('tr_city'),n:T.kinds.city}]);
   return `<section class="st-sec"><header><div><h2>${t('tr_t')}</h2><p>${t('tr_p')}</p></div></header><div class="st-grid st-g2"><div class="st-card">${fn}${T.far?`<p class="st-note" style="margin-top:12px">${t('tr_far',N(T.far))}</p>`:''}</div>
-   <div class="st-card"><h3>${t('tr_routes')}</h3>${T.routes.length?bars(T.routes.map(r=>({label:r.name,n:r.n}))):`<p class="st-note">${t('tr_none')}</p>`}</div>
+   <div class="st-card"><h3>${t('tr_routes')}</h3>${T.routes.length?bars(T.routes.map(routeRow),{rt:1}):`<p class="st-note">${t('tr_none')}</p>`}</div>
    <div class="st-card"><h3>${t('tr_kinds')}</h3>${kinds}</div><div class="st-card"><h3>${t('tr_veh')}</h3>${T.veh.length?bars(T.veh.map(r=>({label:r.name,n:r.n}))):`<p class="st-note">—</p>`}</div></div></section>`;
 }
 function audience(d){

@@ -130,9 +130,14 @@ function err(msg,o){
 }
 function bo(k,i,u){ctx={k,i:i||'',u:u||''};push({t:'bo',k,i:i||'',u:u||''})}
 function step(s,o){o=o||{};const c=ctx||{k:cur?cur.k:'',i:cur?cur.i:'',u:''};push({t:'st',s,k:o.k||c.k,i:o.i!=null?o.i:c.i,u:o.u!=null?o.u:c.u});if(s==='go')send(false)}
-/* búsqueda de transfer: solo lugares del catálogo por su nombre; direcciones libres o de mapa solo por ciudad */
-function place(l){if(!l)return '?';return l.free||l.ext?'Autre adresse · '+(l.city||'?'):(l.name||'?')}
-function search(T){push({t:'se',k:'tr',s:T.kind==='city'?'city':'air',v:+T.n||0,x:(place(T.from)+' > '+place(T.to)).slice(0,90)})}
+/* búsqueda de transfer: guarda el LUGAR elegido de la lista (hotel, riad, calle, barrio, ciudad) y su ciudad, nunca lo que se ha escrito a mano:
+   una dirección libre sin elegir se guarda solo como « Autre adresse » + ciudad. Formato por extremo : « lugar|ciudad ». */
+const cl=s=>String(s||'').replace(/[|>]/g,' ').replace(/\s+/g,' ').trim();
+function place(l){if(!l)return '?|?';const c=cl(l.city).slice(0,20)||'?';
+  if(l.free)return 'Autre adresse|'+c;
+  const n=cl(String(l.name||'').split(',')[0].replace(/^\d+\s*(bis|ter)?[\s,\-]+/i,'')).slice(0,44);
+  return (n||'?')+'|'+c}
+function search(T){push({t:'se',k:'tr',s:T.kind==='city'?'city':'air',v:+T.n||0,x:(place(T.from)+' > '+place(T.to)).slice(0,200)})}
 /* al crear la reserva el navegador entrega su identificador anónimo: el servidor une así el pago confirmado a la visita */
 function pay(p){p.sid=sid;p.sd=dev;p.sr=src;return p}
 
