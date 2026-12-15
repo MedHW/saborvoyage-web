@@ -49,7 +49,7 @@ function render(){
   '<div class="flt">'+seg('term',TERMS,S.term,fT)+seg('state',STATES,S.state,fS)+'</div><div class="list">';
   if(!shown.length)h+='<div class="empty">'+(S.tasks.length?'No task matches these filters.':'No tasks yet. Add the first one above.')+'</div>';
   shown.forEach(function(t){
-    h+='<div class="row '+t.state+'" data-id="'+t.id+'"><div class="tx"><div class="t" data-edit="'+t.id+'">'+
+    h+='<div class="row '+t.state+'" data-id="'+t.id+'"><button class="ic '+t.state+'" data-cyc="'+t.id+'" aria-label="Change status" title="Click to change status"></button><div class="tx"><div class="t" data-edit="'+t.id+'">'+
     (S.edit===t.id?'<input id="ei" maxlength="300" value="'+esc(t.text)+'">':esc(t.text))+'</div>'+
     '<div class="m"><span class="tag '+t.term+'">'+TERMS[t.term]+'</span><span>'+esc(t.by)+' · '+ago(t.at)+'</span></div></div>'+
     '<select class="st '+t.state+'" data-st="'+t.id+'" aria-label="Status">'+opts(STATES,t.state)+'</select>'+
@@ -68,6 +68,8 @@ app.addEventListener('click',function(e){
   if(b.id==='out'){api('logout').then(function(){login();});return;}
   if(b.dataset.term){S.term=b.dataset.term;render();return;}
   if(b.dataset.state){S.state=b.dataset.state;render();return;}
+  if(b.dataset.cyc){var tk=S.tasks.filter(function(x){return x.id===b.dataset.cyc;})[0],o=['todo','doing','done'];
+    api('upd',{id:tk.id,state:o[(o.indexOf(tk.state)+1)%3]}).then(load);return;}
   if(b.dataset.del){if(confirm('Delete this task?'))api('del',{id:b.dataset.del}).then(load);return;}
   if(b.dataset.edit&&S.edit!==b.dataset.edit){S.edit=b.dataset.edit;render();}
 });

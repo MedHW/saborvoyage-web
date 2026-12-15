@@ -55,3 +55,13 @@ h1{font-size:25px;font-weight:600;margin:2px 0 18px}
   .row{flex-wrap:wrap}.row .tx{flex:1 1 100%}.row .st{flex:1}
   .top .who{display:none}
 }
+
+/* Estados bien distintos: barra de color + icono cuadrado */
+.row{border-left:3px solid #B9B3A3}
+.row.doing{border-left-color:var(--warn);background:#FBF6E8}
+.row.done{border-left-color:var(--ok)}
+.ic{flex:0 0 22px;width:22px;height:22px;margin-top:1px;border:2px solid #8B8574;background:var(--surface);padding:0;position:relative;min-height:0}
+.ic.doing{border-color:var(--warn);background:linear-gradient(90deg,var(--warn) 50%,var(--surface) 50%)}
+.ic.done{border-color:var(--ok);background:var(--ok)}
+.ic.done::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.row.done .m,.row.done .tag{opacity:.6}

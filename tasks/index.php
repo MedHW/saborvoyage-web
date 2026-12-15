@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /* tasks.saborvoyage.com : liste de tâches partagée (Mohamed + Badr). Un seul fichier de données JSON, verrouillé à l'écriture. */
 $users = require __DIR__ . '/users.php';
-$DATA = __DIR__ . '/data/tasks.json';
+$DATA = $GLOBALS['DATA'] = __DIR__ . '/data/tasks.json';
 $FAILS = __DIR__ . '/data/fails.json';
 const TERMS = ['short', 'medium', 'long'];
 const STATES = ['todo', 'doing', 'done'];
@@ -19,6 +19,8 @@ function with_file(string $f, callable $fn) {
     $h = fopen($f, 'c+'); if (!$h) out(['error' => 'storage'], 500);
     flock($h, LOCK_EX);
     $raw = stream_get_contents($h); $d = $raw ? json_decode($raw, true) : null;
+    // première utilisation : on charge les macro-tâches de départ (seed.json), une seule fois
+    if ($f === $GLOBALS['DATA'] && !$d && is_file(__DIR__ . '/seed.json')) $d = json_decode((string)file_get_contents(__DIR__ . '/seed.json'), true);
     $res = $fn($d ?: []);
     [$new, $ret] = $res;
     if ($new !== null) { ftruncate($h, 0); rewind($h); fwrite($h, json_encode($new, JSON_UNESCAPED_UNICODE)); fflush($h); }
