@@ -1,7 +1,7 @@
 /* Apparence de l'administration : sobre, dense, lisible.
    Papier chaud, encre, une seule couleur d'accent (arcille). Rayons de 3 px, pas d'ombres, pas de dégradés, pas de pastilles rondes.
    Chargé en dernier : il reprend les pages existantes sans toucher à leur logique.
-   Deux variantes à l'essai (?ui=a | ?ui=b) : A = menu latéral, B = menu en haut. */
+   Menu latéral (bureau) et barre d'onglets en bas (mobile). */
 body.ui{
   --paper:#F5F2EB;--surface:#FFFEFB;--ink:#1C1B18;--mute:#6A665C;--line:#DDD8CB;--line2:#ECE8DD;--clay:#A8512D;--clay-bg:#F6E9E1;
   --ok:#3E6B4E;--ok-bg:#E6EEE7;--warn:#8C6212;--warn-bg:#F5ECD6;--bad:#9B3326;--bad-bg:#F5E3DF;
@@ -32,12 +32,7 @@ body.ui .hint,body.ui small{color:var(--mute)}
 .nv-s kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);font:12px ui-monospace,monospace;color:#8B8574;border:1px solid #4A4739;padding:0 5px;pointer-events:none}
 .nv-t,.nv-t2{font:inherit;cursor:pointer}
 .tabbar{display:none}
-.pv{position:fixed;right:12px;bottom:12px;z-index:95;display:flex;align-items:center;gap:2px;background:var(--ink);color:#C9C3B4;padding:4px;font-size:12.5px;border:1px solid #4A4739}
-.pv span{padding:0 8px;color:#8B8574;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
-.pv a{color:#C9C3B4;text-decoration:none;padding:6px 10px}
-.pv a.on{background:#fff;color:var(--ink);font-weight:700}
-
-/* A : menu latéral (bureau) */
+/* Menu latéral (bureau) */
 @media(min-width:900px){
   body.ui-a{--top:0px;padding-left:var(--side)}
   .ui-a .sv-top{position:fixed;left:0;top:0;bottom:0;width:var(--side);height:auto;flex-direction:column;align-items:stretch;gap:0;padding:20px 14px 18px;overflow-y:auto;z-index:40;box-sizing:border-box}
@@ -52,26 +47,6 @@ body.ui .hint,body.ui small{color:var(--mute)}
   .ui-a .nv .g:last-child{margin-top:auto}
   .ui-a .nv .g a.out{margin-top:6px;border-top:1px solid #34322B;padding-top:12px}
   .ui-a .pn,.ui-a .st{margin-left:0}
-}
-/* B : menu en haut (bureau) */
-@media(min-width:900px){
-  body.ui-b{--top:52px}
-  .ui-b .sv-top{position:sticky;top:0;z-index:40;height:52px;display:flex;align-items:center;gap:26px;padding:0 24px}
-  .ui-b .nv-t{display:none}
-  .ui-b .nv{display:flex;align-items:center;gap:6px;flex:1;height:100%}
-  .ui-b .nv .nv-s{order:9;width:240px;margin-left:auto}
-  .ui-b .nv .g{display:flex;align-items:center;gap:2px;position:relative;height:100%}
-  .ui-b .nv .g:first-of-type a{height:100%;padding:0 12px;border-bottom:2px solid transparent;margin-bottom:-0px;border-radius:0 !important}
-  .ui-b .nv .g:first-of-type a.on{border-bottom-color:var(--clay)}
-  .ui-b .nv .g:not(:first-of-type) .gl{cursor:pointer;padding:0 10px;height:100%;display:flex;align-items:center;color:#C9C3B4;font-size:14.5px;letter-spacing:0;text-transform:none}
-  .ui-b .nv .g:not(:first-of-type) .gl::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);margin-left:8px}
-  .ui-b .nv .g:not(:first-of-type) a{display:none;position:absolute;top:100%;right:0;width:190px;background:var(--ink);padding:10px 14px;border:1px solid #3A3830;border-top:0}
-  .ui-b .nv .g:not(:first-of-type):hover a,.ui-b .nv .g:not(:first-of-type):focus-within a{display:flex}
-  .ui-b .nv .g:not(:first-of-type) a:nth-of-type(2){top:calc(100% + 40px)}
-  .ui-b .nv .g:not(:first-of-type) a:nth-of-type(3){top:calc(100% + 80px)}
-  .ui-b .nv .g:not(:first-of-type) a:nth-of-type(4){top:calc(100% + 120px)}
-  .ui-b .nv .g:not(:first-of-type) a:nth-of-type(5){top:calc(100% + 160px)}
-  .ui-b .pn,.ui-b .st{margin-left:auto;margin-right:auto}
 }
 /* Mobile : barre fixe en haut + (A) barre d'onglets en bas */
 @media(max-width:899px){
@@ -91,8 +66,6 @@ body.ui .hint,body.ui small{color:var(--mute)}
   .tabbar a.on{color:var(--ink);font-weight:700}
   .tabbar a.on::before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--clay)}
   .tabbar .nb{position:absolute;top:5px;left:calc(50% + 6px);margin:0}
-  .pv{bottom:calc(68px + env(safe-area-inset-bottom,0px));right:8px}
-  .ui-b .pv{bottom:12px}
   body.nv-open .tabbar{z-index:61}
 }
 
@@ -100,7 +73,6 @@ body.ui .hint,body.ui small{color:var(--mute)}
 .pn{max-width:1060px;padding:28px 24px 80px}
 @media(max-width:640px){.pn{padding:18px 14px 60px}}
 .pn h1,.pg-h h1{font-size:25px;font-weight:600;margin:2px 0 6px}
-.ui-b .pn h1,.ui-b .pg-h h1{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:16px}
 .pg-k{margin:0;color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.09em}
 .pn h2{font-size:15px;font-weight:600}
 .rs h1{font-size:25px;font-weight:600}
@@ -276,7 +248,7 @@ body.ui input:not([type=checkbox]):not([type=radio]):not([type=file]),body.ui se
 .sv-acts button{border:1px solid #BDB7A8;background:var(--surface)}
 .sv-acts .x,.sv-txt.x{color:var(--bad) !important}
 .sv-save{background:rgba(245,242,235,.97);border-top:1px solid var(--line)}
-@media(max-width:899px){.sv-save{bottom:calc(56px + env(safe-area-inset-bottom,0px))}.ui-b .sv-save{bottom:0}.sv-toast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:899px){.sv-save{bottom:calc(56px + env(safe-area-inset-bottom,0px))}.sv-toast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}}
 .sv-chip{background:var(--surface)}.sv-chip.on{border-color:var(--ink);background:var(--line2)}
 .sv-ph figure.cov{border-color:var(--ink)}.sv-ph em{background:var(--ink)}
 .sv-add{border-color:#8F8A7C;color:var(--ink)}

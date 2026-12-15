@@ -34,17 +34,8 @@ function totp_page(array $u, string $err = ''): never {
       . field('Code', 'code', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="8" required autofocus')
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . '<button class="sv-btn">Valider</button><a class="sv-back" href="/logout">Annuler</a></form></div>');
 }
-/* Apparence : ?ui=a|b choisit une des deux variantes à l'essai (mémorisée 30 jours dans ce navigateur). A est la recommandée. */
-function ui_variant(): string {
-    static $v = null;
-    if ($v !== null) return $v;
-    $v = (string)($_COOKIE['svui'] ?? 'a');
-    if (isset($_GET['ui']) && in_array($_GET['ui'], ['a', 'b'], true)) {
-        $v = (string)$_GET['ui'];
-        if (!headers_sent()) setcookie('svui', $v, ['expires' => time() + 30 * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => is_https()]);
-    }
-    return in_array($v, ['a', 'b'], true) ? $v : 'a';
-}
+/* Apparence de l'administration : menu latéral (chargé depuis assets/ui.css). */
+function ui_variant(): string { return 'a'; }
 function ui_css(): string { return '<link rel="stylesheet" href="/assets/ui.css?v=' . av('ui.css') . '">'; }
 function ui_body(string $extra = ''): string { return trim($extra . ' ui ui-' . ui_variant()); }
 /** Pastille du menu : réservations à regarder (paiement à vérifier ou solde à encaisser). */
@@ -70,14 +61,8 @@ function topbar(array $u, string $cur = ''): string {
       . '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Rechercher une réservation" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>'
       . '<div class="g">' . $main . '</div><div class="g"><span class="gl">Gestion</span>' . $mgmt . '</div><div class="g"><span class="gl">Compte</span>' . $acct . '</div>'
       . '</nav></header>'
-      . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>' . ui_preview()
+      . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>'
       . '<script>(function(){var b=document.body,t=document.querySelector(".nv-t"),t2=document.querySelector(".nv-t2");function o(v){b.classList.toggle("nv-open",v);t.setAttribute("aria-expanded",v)}t.onclick=function(){o(!b.classList.contains("nv-open"))};t2.onclick=t.onclick;document.addEventListener("keydown",function(e){if(e.key==="Escape")o(false);var a=document.activeElement,f=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(e.key==="/"&&!f&&!a.isContentEditable){e.preventDefault();var s=document.querySelector(".nv-s input");if(s){o(true);s.focus()}}})})()</script>';
-}
-/** Aperçu des deux apparences : disparaît dès que Mohamed a choisi. */
-function ui_preview(): string {
-    $v = ui_variant(); $q = $_GET; unset($q['ui']);
-    $href = fn($x) => h(strtok($_SERVER['REQUEST_URI'], '?') . '?' . http_build_query($q + ['ui' => $x]));
-    return '<div class="pv"><span>Aperçu</span><a href="' . $href('a') . '"' . ($v === 'a' ? ' class="on"' : '') . '>A · Latérale</a><a href="' . $href('b') . '"' . ($v === 'b' ? ' class="on"' : '') . '>B · Horizontale</a></div>';
 }
 function shell(array $u, string $cur, string $title, string $inner): never {
     page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>', 'pn-page');
