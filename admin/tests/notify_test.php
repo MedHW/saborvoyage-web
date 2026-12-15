@@ -87,6 +87,11 @@ ok(str_contains($tp, '1 000,00 MAD') && str_contains($tp, '300,00 MAD') && str_c
 $sends0 = $sends();
 $GLOBALS['x'] = 1;
 
+/* 4e. Detalle de cada envio de prueba y error exacto de Telegram */
+$mid = tg_send('x', 'trf'); ok($mid > 0 || $mid === 0, 'tg_send devuelve el n.º de mensaje');
+file_put_contents($mode, 'fail');
+try { tg_send('x', 'acc'); ok(false, 'error de Telegram visible'); } catch (Throwable $e) { ok(str_contains($e->getMessage(), 'chat not found') && !str_contains($e->getMessage(), 'SECRET'), 'error exacto de Telegram, sin token'); }
+file_put_contents($mode, 'ok');
 /* 5. Fallo de Telegram: el pago no se rompe y se puede reintentar */
 file_put_contents($mode, 'fail');
 $r5 = $mk('acc', 'Ana Ruiz', ['nights' => 3, 'guests' => 2], '2027-02-01', '2027-02-04');
