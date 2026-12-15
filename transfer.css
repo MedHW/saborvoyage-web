@@ -195,3 +195,11 @@
 .tdone-docs{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:20px 0 6px}
 .tdone-docs .btn{padding:10px 26px;row-gap:0;display:inline-flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:center;text-decoration:none}
 .tdone-docs .btn small{flex-basis:100%;font-size:11px;letter-spacing:.06em;opacity:.75;font-weight:500;margin-top:-2px}
+
+/* aviso de antelación mínima */
+.tb-late{display:flex;gap:14px;align-items:center;margin:12px 4px 0;padding:14px 16px;border:1px solid var(--line,#E2D9CC);border-left:3px solid var(--acc,#8F3B1F);border-radius:6px;background:var(--soft,#EFE8DE);color:var(--ink,#1A1512)}
+.tb-late .tb-clk{flex:none;color:var(--acc,#8F3B1F)}
+.tb-late b{display:block;font-size:15px;font-weight:600;margin-bottom:2px}
+.tb-late p{margin:0;font-size:14px;line-height:1.45;color:var(--mut,#6F655C)}
+.tb-late-slot:empty{display:none}
+@media(max-width:520px){.tb-late{gap:12px;padding:12px 14px}.tb-late .tb-clk{width:38px;height:38px}}

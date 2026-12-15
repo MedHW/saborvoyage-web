@@ -72,6 +72,7 @@ function leadErr(){
   return lead>0&&T.date+' '+T.time<f(Date.now()+lead*6e4)?'Réservation en ligne possible au moins '+leadTxt(lead)+' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.':'';
 }
 
+function lateNow(){try{if(T.from&&T.to&&T.date&&(T.dist||(T.from.lat!=null&&T.to.lat!=null))){const m=leadErr();return m?lateHTML(m):''}}catch(e){}return ''}
 /* which places a field may offer: an airport transfer has an airport at one end, a city transfer has none */
 const isAir=l=>l&&l.type==='air';
 const KIC={
@@ -85,7 +86,7 @@ function barHTML(){
   const ac=(k,lab,ph)=>'<div class="tb-f tb-ac"><label><span>'+lab+'</span><input data-ac="'+k+'" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" placeholder="'+ph+'" value="'+esc(T[k]?NM(T[k]):'')+'"></label><ul class="tb-list" role="listbox" hidden></ul></div>';
   const air=T.kind==='air';
   return '<div class="tb-kind" role="radiogroup" aria-label="Type de transfert"><label'+(air?' class="on"':'')+'><input type="radio" name="tb-kind" value="air"'+(air?' checked':'')+'>'+KIC.air+'<span>Transfert aéroport</span></label><label'+(air?'':' class="on"')+'><input type="radio" name="tb-kind" value="city"'+(air?'':' checked')+'>'+KIC.city+'<span>Transfert ville</span></label></div>'+
-   '<p class="tb-sub">'+(air?'Depuis ou vers un aéroport, avec suivi de votre vol.':'Dans une ville ou entre deux villes, de porte à porte.')+'</p><p class="tb-sub tb-lead">'+leadHint()+'</p>'+
+   '<p class="tb-sub">'+(air?'Depuis ou vers un aéroport, avec suivi de votre vol.':'Dans une ville ou entre deux villes, de porte à porte.')+'</p>'+
    '<div class="tb-trip" role="radiogroup" aria-label="Aller simple ou aller-retour"><label><input type="radio" name="tb-trip" value="one"'+(T.trip==='one'?' checked':'')+'>Aller simple</label><label><input type="radio" name="tb-trip" value="ret"'+(T.trip==='ret'?' checked':'')+'>Aller-retour</label></div>'+
    '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'"><div class="tb-pl">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
    '<button type="button" class="tb-swap" aria-label="Inverser départ et destination"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></button>'+
@@ -93,12 +94,15 @@ function barHTML(){
    '<div class="tb-f tb-d"><label><span>Date et heure</span><span class="tb-dt">'+Cal.date('data-k="date"',T.date,{min:today()})+Cal.time('data-k="time"',T.time)+'</span></label></div>'+
    (T.trip==='ret'?'<div class="tb-f tb-d"><label><span>Retour</span><span class="tb-dt">'+Cal.date('data-k="rdate"',T.rdate,{min:T.date})+Cal.time('data-k="rtime"',T.rtime)+'</span></label></div>':'')+
    '<div class="tb-f tb-n"><label><span>Passagers</span><select data-k="n">'+pax+'</select></label></div>'+
-   '<button class="btn tb-go">Rechercher</button></div></div><p class="tb-err" role="alert" hidden></p>';
+   '<button class="btn tb-go">Rechercher</button></div></div><p class="tb-err" role="alert" hidden></p><div class="tb-late-slot">'+lateNow()+'</div>';
 }
-function leadHint(){const c=conf(),r=cityRow('Marrakech',c);return 'Réservation au moins '+leadTxt(c.lead_air)+' à l\'avance pour l\'aéroport de Marrakech, '+leadTxt(num(r.lead_city)??c.lead_city)+' pour Marrakech, '+leadTxt(num(r.lead_out)??c.lead_out)+' pour les trajets hors de Marrakech (à partir de '+c.out_km+' km).'}
+/* sober clock drawn by hand (Nim had no credits): ring, 12 ticks, hands a few minutes from the hour */
+const CLOCK='<svg class="tb-clk" viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke-width="1.6"/><path d="M24 6.500v3M24 38.500v3M6.500 24h3M38.500 24h3" stroke-width="1.6"/><path d="M24 24V13M24 24l7.500 4.200" stroke-width="2.200"/><circle cx="24" cy="24" r="1.600" fill="currentColor" stroke="none"/></svg>';
+const lateHTML=m=>'<div class="tb-late" role="status">'+CLOCK+'<div><b>Départ trop proche</b><p>'+esc(m)+'</p></div></div>';
 function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
   const redraw=()=>{f.innerHTML=barHTML()};
+  const late=()=>{const e=f.querySelector('.tb-late-slot');if(e)e.innerHTML=lateNow()};
   const err=t=>{const e=f.querySelector('.tb-err');e.textContent=t;e.hidden=!t;if(t&&window.Stats)Stats.err(t,{k:'tr',i:'',u:'',x:'search'})};
   const other=k=>k==='from'?T.to:T.from;
   function show(inp){
@@ -129,7 +133,7 @@ function mount(el){
     const room=Math.floor(h-top-12);if(room>0&&room<340)ul.style.maxHeight=Math.max(room,150)+'px'}
   function pick(inp,l){
     if(l.g&&l.lat==null){inp.value=l.name;hide(inp);Geo.resolve(l).then(x=>{if(inp.value===l.name)pick(inp,x)}).catch(()=>err('Adresse introuvable, essayez une autre proposition.'));return}
-    T[inp.dataset.ac]=l;inp.value=NM(l);hide(inp);err('');
+    T[inp.dataset.ac]=l;inp.value=NM(l);hide(inp);err('');if(T.from&&T.to)dist().then(late,late);late();
     if(isAir(l)&&T.kind==='city'){T.kind='air';redraw();const n=f.querySelector('[data-ac='+(inp.dataset.ac==='from'?'to':'from')+']');if(!T[n.dataset.ac])n.focus();return}
     if(inp.dataset.ac==='from'&&!T.to){const n=f.querySelector('[data-ac=to]');n.focus()}}
   f.addEventListener('focusin',e=>{if(e.target.dataset.ac){e.target.select();show(e.target)}});
@@ -151,7 +155,7 @@ function mount(el){
     const t=e.target;
     if(t.name==='tb-kind'){T.kind=t.value;if(T.kind==='city'){if(isAir(T.from))T.from=null;if(isAir(T.to))T.to=null}else if(!isAir(T.from)&&!isAir(T.to))T.from=null;T.veh=null;T.step='opt';redraw();if(document.querySelector('.tp'))page()}
     else if(t.name==='tb-trip'){T.trip=t.value;if(T.trip==='ret'&&(!T.rdate||T.rdate<T.date))T.rdate=iso(addDays(new Date(T.date+'T12:00'),7));redraw();if(document.querySelector('.tp'))page()}
-    else if(t.dataset.k){T[t.dataset.k]=t.dataset.k==='n'?+t.value:t.value;if(t.dataset.k==='date'&&T.rdate&&T.rdate<T.date){T.rdate=T.date;redraw()}}
+    else if(t.dataset.k){T[t.dataset.k]=t.dataset.k==='n'?+t.value:t.value;if(t.dataset.k==='date'&&T.rdate&&T.rdate<T.date){T.rdate=T.date;redraw()}else late()}
   });
   f.addEventListener('click',e=>{if(e.target.closest('.tb-swap')){[T.from,T.to]=[T.to,T.from];redraw()}});
   f.addEventListener('submit',e=>{
@@ -265,7 +269,7 @@ function page(){
   const wait=ready&&road()||(ready&&T.pend===tripKey());
   V.innerHTML='<div class="wrap tp"><div class="crumb"><a href="/">Accueil</a> / '+(T.kind==='air'?'Transfert aéroport':'Transfert ville')+'</div>'+
    (T.step==='opt'?'<div class="tp-bar" id="tp-bar"></div>':'')+
-   (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready&&T.step==='opt'&&leadErr()?'<div class="tcard thint"><h2>Départ trop proche</h2><p>'+esc(leadErr())+'</p></div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():'')+'</div><aside class="tside">'+journey()+'</aside></div>'
+   (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready&&T.step==='opt'&&leadErr()?'<div class="tcard thint">'+lateHTML(leadErr())+'</div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():'')+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';
   const b=document.getElementById('tp-bar');if(b)mount(b);
   fitSigns(V);
