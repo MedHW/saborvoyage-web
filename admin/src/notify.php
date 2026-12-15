@@ -168,16 +168,37 @@ function tg_notify_booking(string $kind, array $b): void {
 function tg_detect_chat(): array {
     if (tg_token() === '') return [false, 'Ajoutez d\'abord le jeton du bot dans sabor-private/config.php.'];
     try {
-        $j = tg_call('getUpdates', ['limit' => 100, 'timeout' => 0]);
-        $id = ''; $name = '';
+        /* un webhook actif empêche getUpdates : on le retire (les avis n'en ont pas besoin) */
+        try { $wh = tg_call('getWebhookInfo')['result'] ?? []; if (!empty($wh['url'])) tg_call('deleteWebhook', ['drop_pending_updates' => false]); } catch (Throwable $e) {}
+        $all = ['message', 'edited_message', 'channel_post', 'edited_channel_post', 'my_chat_member', 'chat_member', 'callback_query'];
+        $j = tg_call('getUpdates', ['limit' => 100, 'timeout' => 0, 'allowed_updates' => $all]);
+        $best = null; $seen = [];
         foreach (array_reverse($j['result'] ?? []) as $u) {
-            $m = $u['message'] ?? $u['channel_post'] ?? $u['my_chat_member'] ?? null;
-            if (is_array($m) && isset($m['chat']['id'])) { $id = (string)$m['chat']['id']; $name = (string)($m['chat']['title'] ?? $m['chat']['first_name'] ?? $m['chat']['username'] ?? ''); break; }
+            foreach ($u as $k => $m) {
+                if (!is_array($m)) continue;
+                $c = $m['chat'] ?? ($m['message']['chat'] ?? null);
+                if (!is_array($c) || !isset($c['id'])) continue;
+                $seen[(string)$c['id']] = 1;
+                $grp = in_array($c['type'] ?? '', ['group', 'supergroup', 'channel'], true);
+                if ($best === null || ($grp && !$best['grp'])) $best = ['id' => (string)$c['id'], 'grp' => $grp, 'name' => (string)($c['title'] ?? $c['first_name'] ?? $c['username'] ?? '')];
+                if ($best['grp']) break 2;   // la discusión de grupo más reciente gana sobre un chat privado
+            }
         }
-        if ($id === '') return [false, 'Aucun message trouvé. Ouvrez le bot dans Telegram, écrivez-lui « /start » (ou ajoutez-le au groupe et écrivez un message), puis recliquez.'];
-        nt_meta_set('tg_chat', $id);
-        return [true, 'Discussion détectée' . ($name !== '' ? ' : ' . $name : '') . '. Envoyez maintenant le message de test.'];
+        if ($best === null) return [false, 'Aucun message trouvé (Telegram ne renvoie aucune mise à jour pour ce bot). ' . tg_diag_line() . ' Dans le groupe, écrivez « /start@' . (tg_me()['username'] ?? 'votre_bot') . ' » puis recliquez ; vérifiez aussi que le bot du groupe est bien celui de ce jeton.'];
+        nt_meta_set('tg_chat', $best['id']);
+        return [true, 'Discussion détectée' . ($best['name'] !== '' ? ' : ' . $best['name'] : '') . ($best['grp'] ? '' : ' (conversation privée, pas un groupe)') . '. Envoyez maintenant le message de test.'];
     } catch (Throwable $e) { return [false, $e->getMessage()]; }
+}
+function tg_me(): array { try { return tg_call('getMe')['result'] ?? []; } catch (Throwable $e) { return []; } }
+/** Diagnóstico en una línea: bot del jeton, webhook, mensajes pendientes. */
+function tg_diag_line(): string {
+    if (tg_token() === '') return 'Jeton : manquant.';
+    $o = [];
+    try { $me = tg_call('getMe')['result'] ?? []; $o = ['Bot du jeton : @' . ($me['username'] ?? '?') . ' (lit tous les messages de groupe : ' . (!empty($me['can_read_all_group_messages']) ? 'oui' : 'non — OK si le bot est administrateur') . ')']; }
+    catch (Throwable $e) { return 'Jeton refusé par Telegram : ' . $e->getMessage(); }
+    try { $w = tg_call('getWebhookInfo')['result'] ?? []; $o[] = 'Webhook : ' . (!empty($w['url']) ? 'actif (retiré à la détection)' : 'aucun') . ' · mises à jour en attente : ' . (int)($w['pending_update_count'] ?? 0) . (!empty($w['last_error_message']) ? ' · dernière erreur : ' . mb_substr((string)$w['last_error_message'], 0, 80) : ''); } catch (Throwable $e) {}
+    $o[] = 'Discussion enregistrée : ' . (tg_chat() !== '' ? tg_chat() : 'aucune');
+    return implode(' · ', $o) . '.';
 }
 
 /* ---------- Calendarios de reservas ---------- */
@@ -265,6 +286,7 @@ function telegram_page(array $u): never {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
         elseif (($_POST['do'] ?? '') === 'detect') { [$good, $m] = tg_detect_chat(); $good ? $ok = $m : $err = $m; audit('telegram_detect', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
+        elseif (($_POST['do'] ?? '') === 'diag') { $ok = tg_diag_line(); }
         elseif (($_POST['do'] ?? '') === 'topics') { [$good, $m] = tg_make_topics(); $good ? $ok = $m : $err = $m; audit('telegram_themes', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'test') {
             $sent = []; $bad = [];
@@ -286,7 +308,7 @@ function telegram_page(array $u): never {
     $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok)
       . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
       . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant (fichier sabor-private/config.php)') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
-      . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
+      . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('diag', 'Diagnostic', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
       . '<h2>Mise en place</h2>' . $steps;
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
