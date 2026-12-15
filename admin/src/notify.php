@@ -331,18 +331,15 @@ function telegram_page(array $u): never {
     $tok = tg_token(); $chat = tg_chat();
     $st = fn(bool $x, string $a, string $b) => '<span class="bd ' . ($x ? 'bd-paid' : 'bd-pending') . '">' . h($x ? $a : $b) . '</span>';
     $btn = fn($do, $t, $cls) => can_edit($u) ? '<form method="post" style="display:inline"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="sv-btn ' . $cls . '">' . h($t) . '</button></form> ' : '';
-    $th = []; foreach (TG_DEST as $d => $name) $th[] = $st((bool)tg_target($d) && (!empty((tg_cfg()['chats'] ?? [])[$d]) || nt_meta_get('tg_th_' . $d) !== null), $name . ' ✓', $name . ' —');
-    $steps = '<ol><li>Dans Telegram, ouvrez <b>@BotFather</b>, envoyez <code>/newbot</code>, choisissez un nom puis un identifiant finissant par « bot ». BotFather donne un <b>jeton</b> : il ne se saisit jamais ici, mais dans le fichier privé du serveur <code>sabor-private/config.php</code> (ligne <code>\'telegram_token\' =&gt; \'…\'</code>).</li>'
-      . '<li>Créez un <b>groupe</b> Telegram (« Sabor Voyages »), ajoutez les personnes de l\'équipe, puis ouvrez ses réglages → <b>Thèmes</b> (activer).</li>'
-      . '<li>Ajoutez votre bot au groupe et nommez-le <b>administrateur</b> (droit « Gérer les thèmes »). Écrivez un message dans le groupe.</li>'
-      . '<li>Ici : <b>Détecter la discussion</b> → <b>Créer les thèmes</b> (Total, Trajets, Logements, Excursions) → <b>Envoyer un message de test</b>.</li></ol>'
-      . '<p class="hint">Variante sans thèmes : un groupe par catégorie, à déclarer dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'chats\' =&gt; [\'tot\' =&gt; \'-100…\', \'trf\' =&gt; \'-100…\', \'acc\' =&gt; …, \'exc\' =&gt; …]]</code>. Langue des avis : anglais par défaut ; <code>\'lang\' =&gt; \'fr\'</code> ou <code>\'es\'</code> pour changer.</p>';
+    $th = []; $missing = false;
+    foreach (TG_DEST as $d => $name) { $has = (bool)tg_target($d) && (!empty((tg_cfg()['chats'] ?? [])[$d]) || nt_meta_get('tg_th_' . $d) !== null); if (!$has) $missing = true; $th[] = $st($has, $name, $name . ' ✗'); }
+    $ready = tg_ready() && !$missing;
+    $hp = $ready && can_edit($u) ? count(tg_history_pending()) : 0;
     $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok) . $testHtml
-      . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
-      . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant (fichier sabor-private/config.php)') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
-      . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('diag', 'Diagnostic', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
-      . (tg_ready() && can_edit($u) ? (($hp = count(tg_history_pending())) ? '<p class="hint">' . $hp . ' paiement(s) réel(s) déjà encaissé(s) n\'ont pas encore été annoncés (hors TEST). Envoi par lots de 12, du plus ancien au plus récent, sans doublon.</p><p>' . $btn('history', 'Envoyer les paiements déjà encaissés', 'ghost') . '</p>' : '<p class="hint">Tous les paiements déjà encaissés ont été annoncés.</p>') : '')
-      . '<h2>Mise en place</h2>' . $steps;
+      . '<p>' . $st($tok !== '', 'Bot connecté', 'Jeton manquant') . ' ' . $st($chat !== '', 'Groupe connu', 'Groupe non détecté') . ' ' . implode(' ', $th) . '</p>'
+      . ($ready ? '<p>' . $btn('test', 'Envoyer un message de test', '') . '</p>'
+                : '<p class="hint">Connexion incomplète : écrivez un message dans le groupe, puis lancez les deux étapes. Le jeton se met dans <code>sabor-private/config.php</code>.</p><p>' . $btn('detect', 'Détecter le groupe', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('diag', 'Diagnostic', 'ghost') . '</p>')
+      . ($hp ? '<p class="hint">' . $hp . ' paiement(s) déjà encaissé(s) pas encore annoncé(s).</p><p>' . $btn('history', 'Envoyer les paiements déjà encaissés', 'ghost') . '</p>' : '');
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
 
