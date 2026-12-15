@@ -6,6 +6,14 @@ const LS=(()=>{try{return localStorage}catch(e){return {getItem(){return null},s
 let L=LS.getItem('st_lang');if(!['fr','en','es'].includes(L))L='fr';
 const LI={fr:0,en:1,es:2},LOC={fr:'fr-FR',en:'en-GB',es:'es-ES'};
 const D={
+rl_t:['Réel · services payés','Real · paid services','Real · servicios pagados'],rl_p:['Chiffres tirés des réservations vérifiées auprès de Payzone, pas des visites. Les paiements de test sont exclus.','Figures from bookings verified with Payzone, not from visits. Test payments are excluded.','Cifras de reservas verificadas con Payzone, no de visitas. Los pagos de prueba están excluidos.'],
+rl_a:['Réservations payées','Paid bookings','Reservas pagadas'],rl_b:['Revenu encaissé (net des remboursements)','Revenue collected (net of refunds)','Ingreso cobrado (neto de reembolsos)'],rl_c:['dont {0} réalisée(s)','{0} fulfilled','{0} realizada(s)'],
+rl_k:['Par service','By service','Por servicio'],rl_pr:['Codes promo utilisés : {0} · remises {1}','Promo codes used: {0} · discounts {1}','Códigos promo usados: {0} · descuentos {1}'],rl_last:['Dernières réservations payées','Latest paid bookings','Últimas reservas pagadas'],rl_none:['Aucun paiement réel sur la période.','No real payment in this period.','Ningún pago real en el periodo.'],
+cl_t:['Terminées, annulées, remboursées','Completed, cancelled, refunded','Cumplidas, canceladas, reembolsadas'],cl_p:['États finaux des réservations réellement payées. Marquez un service comme réalisé depuis la fiche réservation.','Final states of really paid bookings. Mark a service as fulfilled from the booking page.','Estados finales de reservas realmente pagadas. Marca un servicio como realizado desde la ficha de la reserva.'],
+cl_d:['Service réalisé','Service fulfilled','Servicio cumplido'],cl_c:['Annulée, à rembourser','Cancelled, to refund','Cancelada, por reembolsar'],cl_r:['Remboursée','Refunded','Reembolsada'],
+sx_t:['Recherches seules · sans paiement','Searches only · no payment','Solo búsquedas · sin pago'],sx_p:['Visites qui ont cherché ou commencé à réserver. Ce n\'est pas de l\'argent encaissé.','Visits that searched or started a booking. This is not money collected.','Visitas que buscaron o empezaron a reservar. No es dinero cobrado.'],
+sx_s:['Visites avec recherche','Visits with a search','Visitas con búsqueda'],sx_w:['Sans aucun paiement','With no payment','Sin ningún pago'],sx_cv:['Recherche → paiement réel','Search → real payment','Búsqueda → pago real'],sx_ab:['Paiements commencés mais non finis : {0}','Payments started but not completed: {0}','Pagos empezados sin terminar: {0}'],
+rs_pending:['en attente','pending','pendientes'],rs_failed:['refusés','declined','rechazados'],rs_expired:['expirés','expired','caducados'],
 title:['Statistiques','Statistics','Estadísticas'],
 sub:['Du {0} au {1} · mesure anonyme, sans cookies · variations vs période précédente','{0} to {1} · anonymous, cookie-free · changes vs previous period','Del {0} al {1} · medición anónima, sin cookies · variaciones vs periodo anterior'],
 p1:['Aujourd\'hui','Today','Hoy'],p7:['7 jours','7 days','7 días'],p30:['30 jours','30 days','30 días'],p90:['90 jours','90 days','90 días'],p365:['12 mois','12 months','12 meses'],
@@ -278,6 +286,20 @@ function head(d){
   const [a,b]=d?d.range:['',''];
   return `<div class="st-hd"><div><h1>${t('title')}</h1><p class="st-sub">${d?t('sub',fd(a,{day:'numeric',month:'long'}),fd(b,{day:'numeric',month:'long',year:'numeric'})):''}</p></div></div>`;
 }
+const KL={acc:['Logement','Stay','Alojamiento'],exc:['Excursion','Excursion','Excursión'],transfer:['Transfert','Transfer','Traslado']};
+const mad=n=>N(Math.round(n*100)/100)+' MAD';
+function realBlocks(d){
+  const R=d.real;if(!R)return '';const P=R.paid,C=R.closed,S=R.searches;
+  const kinds=Object.entries(P.kinds).map(([k,v])=>`<span class="rl-k"><b>${esc((KL[k]||[k,k,k])[LI[L]])}</b> ${v.n} · ${mad(v.amount)}</span>`).join('');
+  const rows=P.last.map(r=>`<li><span class="rl-l"><b>${esc((KL[r.kind]||[r.kind,r.kind,r.kind])[LI[L]])}</b> ${esc(r.label||r.ref)}</span><span class="rl-a">${mad(r.amount)}${r.promo?` <em>${esc(r.promo)} −${N(r.disc)}</em>`:''}</span><small>${esc(r.paid_on)} · ${esc(r.ref)}${r.done?' · ✓ '+t('cl_d'):''}${r.status==='refunded'?' · '+t('cl_r'):r.status==='cancelled'?' · '+t('cl_c'):''}${r.test?' · TEST':''}</small></li>`).join('');
+  const ab=Object.entries(S.abandoned).map(([k,v])=>v+' '+t('rs_'+k)).join(', ');
+  return `<section class="st-sec rl"><header><div><h2>${t('rl_t')}</h2><p>${t('rl_p')}</p></div></header>
+  <div class="rl-g"><div class="st-card rl-main"><div class="rl-big"><div><small>${t('rl_a')}</small><b>${N(P.n)}</b>${P.done?`<i>${t('rl_c',P.done)}</i>`:''}</div><div><small>${t('rl_b')}</small><b>${mad(P.amount)}</b></div></div>
+  ${kinds?`<div class="rl-ks"><h3>${t('rl_k')}</h3>${kinds}</div>`:''}${P.promo_n?`<p class="st-note">${t('rl_pr',P.promo_n,mad(P.promo_amount))}</p>`:''}
+  ${rows?`<h3>${t('rl_last')}</h3><ul class="rl-ls">${rows}</ul>`:`<p class="st-note">${t('rl_none')}</p>`}</div>
+  <div class="st-card"><h3>${t('cl_t')}</h3><p class="st-note">${t('cl_p')}</p><div class="rl-st"><div><b>${N(C.done_n)}</b><span>${t('cl_d')}</span><small>${mad(C.done_amount)}</small></div><div><b>${N(C.cancelled_n)}</b><span>${t('cl_c')}</span><small>${mad(C.to_refund)}</small></div><div><b>${N(C.refunded_n)}</b><span>${t('cl_r')}</span><small>${mad(C.refunded_amount)}</small></div></div></div>
+  <div class="st-card rl-sx"><h3>${t('sx_t')}</h3><p class="st-note">${t('sx_p')}</p><div class="rl-st"><div><b>${N(S.sessions)}</b><span>${t('sx_s')}</span></div><div><b>${N(S.without_payment)}</b><span>${t('sx_w')}</span></div><div><b>${S.conversion}%</b><span>${t('sx_cv')}</span></div></div>${ab?`<p class="st-note">${t('sx_ab',ab)}</p>`:''}</div></div></section>`;
+}
 function render(){
   const B=window.STBOOT||{};
   let h=head(DATA)+controls();
@@ -288,7 +310,7 @@ function render(){
   if(d.funnel.v<30)h+=`<div class="st-ban">${t('low',d.funnel.v)}</div>`;
   const adv=advice(d);
   h+=`<div class="st-lead"><h2>${t('lead')}</h2><ul>${adv.map(a=>`<li class="${a.tone}"><i>${a.tone==='warn'?'!':a.tone==='good'?'✓':'i'}</i><span>${a.h}</span></li>`).join('')}</ul></div>`;
-  h+=kpis(d)+dailyChart(d)+funnel(d)+why(d)+items(d)+(Q.k===''||Q.k==='tr'?transfers(d):'')+audience(d)+heat(d)+journey(d);
+  h+=realBlocks(d)+kpis(d)+dailyChart(d)+funnel(d)+why(d)+items(d)+(Q.k===''||Q.k==='tr'?transfers(d):'')+audience(d)+heat(d)+journey(d);
   h+=`<p class="st-foot">${t('foot','<code>'+site+'</code>')}</p>`;
   root.innerHTML=h;bind();drawDaily(d);
 }

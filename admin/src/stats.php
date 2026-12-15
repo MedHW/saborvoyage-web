@@ -347,7 +347,7 @@ function stats_data(): array {
                   'conv' => [st_pct($f['paid'], $f['v']), st_pct($fp['paid'], $fp['v'])], 'contacts' => [$ct, $ctp], 'dwell' => $dwell['med']],
         'funnel' => $f, 'funnelPrev' => $fp, 'daily' => array_values($daily), 'items' => $items, 'units' => $units, 'dwell' => $dwell,
         'stop' => $stop + ['silent' => $silent, 'total' => array_sum($stop)], 'reasons' => $reasons, 'tr' => $tr, 'aud' => $aud, 'heat' => $heat, 'sec' => $sec, 'ct' => $ctw, 'pages' => $pages,
-        'bookings' => $bk, 'now' => gmdate('c')];
+        'bookings' => $bk, 'real' => st_real($a, $b, $kind, $test), 'now' => gmdate('c')];
 }
 
 /* ====================== Pagina ====================== */
@@ -361,4 +361,58 @@ function stats_page(array $u): never {
        . '<body class="pn-page st-page">' . topbar($u, 'stats') . '<main class="st" id="st"><noscript>JavaScript est nécessaire pour afficher les statistiques.</noscript></main>'
        . '<script>window.STBOOT=' . $boot . ';</script><script src="/assets/stats.js?v=' . av('stats.js') . '"></script></body></html>';
     exit;
+}
+
+
+/* ====================== Real vs. busquedas (cifras del servidor, nunca del navegador) ====================== */
+
+/** Columna bookings.done_at : fecha en que el servicio se marcó como realizado (NULL = aún no). No cambia el estado de pago. */
+function ensure_done_column(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    try { db()->query('SELECT done_at FROM bookings LIMIT 1'); } catch (Throwable $e) {
+        try { db()->exec('ALTER TABLE bookings ADD COLUMN done_at VARCHAR(19) NULL'); } catch (Throwable $e2) {}
+    }
+}
+/**
+ * Tres bloques a partir de bookings (verificado con Payzone), sin eventos de track.js, y sin pruebas (sandbox) salvo que se pidan:
+ *  - paid:      reservas pagadas (status paid) con dinero cobrado, ingreso neto, por tipo, descuentos de promo, últimas.
+ *  - closed:    servicios realizados (done_at), cancelados (pendientes de reembolso) y reembolsados (importe devuelto).
+ *  - searches:  visitas con búsqueda/inicio de reserva sin ningún pago real, intentos de pago abandonados, y conversión búsqueda → pago real.
+ */
+function st_real(string $a, string $b, string $kind, bool $test): array {
+    ensure_done_column();
+    $kk = ['acc' => 'acc', 'exc' => 'exc', 'tr' => 'transfer'][$kind] ?? '';
+    $sb = $test ? '' : " AND gateway<>'sandbox'";
+    $kw = $kk ? ' AND kind=?' : ''; $kp = $kk ? [$kk] : [];
+    $money = fn($c) => (int)$c / 100;
+    $base = "SUBSTR(paid_at,1,10) BETWEEN ? AND ? AND paid_c>0$sb$kw";
+    $pr = [$a, $b, ...$kp];
+    // por estado final
+    $by = [];
+    foreach (q("SELECT status, COUNT(*) n, COALESCE(SUM(paid_c),0) paid, COALESCE(SUM(refunded_c),0) ref, SUM(CASE WHEN done_at IS NOT NULL THEN 1 ELSE 0 END) done, COALESCE(SUM(CASE WHEN done_at IS NOT NULL THEN paid_c-refunded_c ELSE 0 END),0) done_c FROM bookings WHERE $base GROUP BY status", $pr)->fetchAll() as $r) $by[$r['status']] = $r;
+    $g = fn($st, $f) => (int)($by[$st][$f] ?? 0);
+    $paidN = $g('paid', 'n'); $paidC = $g('paid', 'paid') - $g('paid', 'ref');
+    // por tipo (solo las pagadas vigentes)
+    $kinds = [];
+    foreach (q("SELECT kind, COUNT(*) n, COALESCE(SUM(paid_c-refunded_c),0) c FROM bookings WHERE status='paid' AND $base GROUP BY kind", $pr)->fetchAll() as $r) $kinds[$r['kind']] = ['n' => (int)$r['n'], 'amount' => $money($r['c'])];
+    $pm = q("SELECT COUNT(*) n, COALESCE(SUM(promo_c),0) c FROM bookings WHERE status='paid' AND promo_code<>'' AND $base", $pr)->fetch();
+    $last = [];
+    foreach (q("SELECT ref, kind, item_label, starts_on, paid_c, refunded_c, promo_code, promo_c, status, done_at, SUBSTR(paid_at,1,10) pd, gateway FROM bookings WHERE $base ORDER BY paid_at DESC LIMIT 8", $pr)->fetchAll() as $r)
+        $last[] = ['ref' => $r['ref'], 'kind' => $r['kind'], 'label' => $r['item_label'], 'on' => $r['starts_on'], 'amount' => $money((int)$r['paid_c'] - (int)$r['refunded_c']), 'promo' => $r['promo_code'], 'disc' => $money($r['promo_c'] ?? 0), 'status' => $r['status'], 'done' => $r['done_at'] !== null, 'paid_on' => $r['pd'], 'test' => $r['gateway'] === 'sandbox'];
+    // búsquedas: visitas que buscaron o empezaron a reservar
+    $tk = $kind !== '' ? ' AND k=?' : '';
+    $kpe = $kind !== '' ? [$kind] : [];
+    $intent = st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t IN ('se','bo')$tk", [$a, $b, ...$kpe]);
+    $paidSids = st_n("SELECT COUNT(DISTINCT e.sid) FROM st_ev e WHERE e.d BETWEEN ? AND ? AND e.t IN ('se','bo')$tk AND e.sid IN (SELECT sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.paid_c>0" . ($test ? '' : " AND b.gateway<>'sandbox'") . ')', [$a, $b, ...$kpe]);
+    $aband = [];
+    foreach (q("SELECT status, COUNT(*) n FROM bookings WHERE status IN ('pending','failed','expired') AND SUBSTR(created_at,1,10) BETWEEN ? AND ?$sb$kw GROUP BY status", $pr)->fetchAll() as $r) $aband[$r['status']] = (int)$r['n'];
+    $realN = array_sum(array_map(fn($r) => (int)$r['n'], $by));
+    return [
+        'paid' => ['n' => $paidN, 'amount' => $money($paidC), 'done' => $g('paid', 'done'), 'kinds' => $kinds, 'promo_n' => (int)$pm['n'], 'promo_amount' => $money($pm['c']), 'last' => $last],
+        'closed' => ['done_n' => $g('paid', 'done'), 'done_amount' => $money($g('paid', 'done_c')),
+                     'cancelled_n' => $g('cancelled', 'n'), 'to_refund' => $money($g('cancelled', 'paid') - $g('cancelled', 'ref')),
+                     'refunded_n' => $g('refunded', 'n'), 'refunded_amount' => $money($g('refunded', 'ref'))],
+        'searches' => ['sessions' => $intent, 'without_payment' => max(0, $intent - $paidSids), 'abandoned' => $aband, 'real' => $realN, 'conversion' => $intent ? round(100 * min($realN, $intent) / $intent, 1) : 0.0],
+        'currency' => 'MAD',
+    ];
 }

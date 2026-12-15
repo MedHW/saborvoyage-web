@@ -212,6 +212,11 @@ function resa_detail(array $u, string $ref): never {
                 audit('remboursement_note', $u, 'booking', $ref, rs_mad((int)$b['paid_c']) . ' remboursés (virement fait dans l\'espace Payzone)'); $ok = 'Remboursement enregistré. Le virement lui-même se fait dans l\'espace Payzone.';
                 try { ensure_bureau_schema(); invoice_after_refund(booking_get($ref), $u); $ok .= ' L\'avoir correspondant est émis.'; } catch (Throwable $e) {}
             } else $err = 'Aucun remboursement à enregistrer pour cette réservation.';
+        } elseif ($a === 'done' || $a === 'undone') {
+            ensure_done_column();
+            $n = $a === 'done' ? q("UPDATE bookings SET done_at=?, updated_at=? WHERE id=? AND status='paid' AND done_at IS NULL", [$now, $now, $b['id']])->rowCount() : q("UPDATE bookings SET done_at=NULL, updated_at=? WHERE id=? AND done_at IS NOT NULL", [$now, $b['id']])->rowCount();
+            if ($n) { audit($a === 'done' ? 'service_realise' : 'service_realise_annule', $u, 'booking', $ref, $a === 'done' ? 'Service marqué comme réalisé' : 'Service remis « à réaliser »'); $ok = $a === 'done' ? 'Service marqué comme réalisé : il compte dans les statistiques « réel ».' : 'Le service est de nouveau « à réaliser ».'; }
+            else $err = 'Action impossible dans l\'état actuel.';
         } elseif ($a === 'note') {
             q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [s_clean($_POST['note'] ?? '', 1000), $now, $b['id']]); audit('note', $u, 'booking', $ref, 'Note modifiée'); $ok = 'Note enregistrée.';
         } elseif ($a === 'check' && in_array($b['status'], ['pending', 'failed'], true)) {
@@ -229,6 +234,7 @@ function resa_detail(array $u, string $ref): never {
     $acts = '';
     if ($ed) {
         if ($bal > 0) $acts .= $btn('balance', 'Marquer le solde comme encaissé (' . h(rs_mad($bal)) . ')', 'sv-btn', 'Confirmer que le client a bien payé ' . rs_mad($bal) . ' sur place ? Une facture de solde sera envoyée.');
+        if ($b['status'] === 'paid') { ensure_done_column(); $dn = q('SELECT done_at FROM bookings WHERE id=?', [$b['id']])->fetch()['done_at'] ?? null; $acts .= $dn === null ? $btn('done', 'Marquer le service comme réalisé', 'sv-btn', 'Confirmer que le service (séjour, excursion ou transfert) a bien été effectué ?') : $btn('undone', 'Service réalisé le ' . h(substr((string)$dn, 0, 10)) . ' · annuler', 'sv-btn ghost', 'Remettre ce service « à réaliser » ?'); }
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
         if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
         if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
