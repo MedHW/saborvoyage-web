@@ -415,6 +415,8 @@ function booking_create(array $in): array {
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? '');
     if ($pcode !== '') {
+        // la même personne qui réessaie après un paiement abandonné ou refusé retrouve son code : on libère la retenue de ses essais encore en attente
+        try { promo_ensure(); foreach (q("SELECT ref FROM bookings WHERE status='pending' AND promo_code=? AND LOWER(email)=?", [$pcode, mb_strtolower($mail)])->fetchAll() as $old) promo_release($old['ref']); } catch (Throwable $e) {}
         [$promo, $disc] = promo_validate($pcode, $p['kind'], $mail, $p['total_c']);
         $p['details']['promo'] = ['code' => $pcode, 'before_c' => $p['total_c'], 'disc_c' => $disc];
         $p['total_c'] -= $disc;
@@ -429,6 +431,8 @@ function booking_create(array $in): array {
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
+    if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
+        throw new BookingError('Le montant à payer a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
     $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
     $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
     $ref = new_ref($p['kind']);

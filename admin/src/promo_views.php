@@ -21,7 +21,7 @@ function pr_row(array $c, array $camp, bool $edit, string $self): string {
     [$k, $lbl] = pr_state($c, $camp);
     $acts = '';
     if ($edit && in_array($c['status'], ['issued', 'held'], true)) {
-        if ($c['email'] !== '') $acts .= pr_form($self, '<input type="hidden" name="do" value="send"><input type="hidden" name="cid" value="' . $c['id'] . '"><button class="sv-txt">' . ($c['emailed_at'] ? 'Renvoyer' : 'Envoyer') . '</button>');
+        if (false && $c['email'] !== '') $acts .= pr_form($self, '<input type="hidden" name="do" value="send"><input type="hidden" name="cid" value="' . $c['id'] . '"><button class="sv-txt">' . ($c['emailed_at'] ? 'Renvoyer' : 'Envoyer') . '</button>');
         $acts .= pr_form($self, '<input type="hidden" name="do" value="void"><input type="hidden" name="cid" value="' . $c['id'] . '"><button class="sv-txt x">Annuler</button>', 'Annuler ce code ? Il ne fonctionnera plus.');
     }
     $use = '';
@@ -35,7 +35,7 @@ function pr_row(array $c, array $camp, bool $edit, string $self): string {
         $use .= '</div>';
     }
     return '<li class="pr-code"><div><code>' . h(promo_show($c['code'])) . '</code> <span class="bd bd-' . h($k) . '">' . h($lbl) . '</span>' . (isset($c['camp_name']) ? ' <a class="pr-cn" href="/promos/c/' . (int)$c['campaign_id'] . '">' . h($c['camp_name']) . '</a>' : '') . '</div>'
-      . '<small>' . ($c['email'] !== '' ? h(trim($c['name'] . ' · ' . $c['email'], ' ·')) : 'Sans destinataire : à qui vous voulez') . ($c['emailed_at'] ? ' · envoyé le ' . h(rs_dt($c['emailed_at'])) : '') . '</small>'
+      . '<small>' . ($c['email'] !== '' ? h(trim($c['name'] . ' · ' . $c['email'], ' ·')) : 'Code à distribuer') . ($c['emailed_at'] ? ' · envoyé le ' . h(rs_dt($c['emailed_at'])) : '') . '</small>'
       . $use . ($acts ? '<div class="acts">' . $acts . '</div>' : '') . '</li>';
 }
 function pr_offer(array $c): string {
@@ -81,7 +81,7 @@ function promo_home_post(array $u): never {
         $val = (float)str_replace(',', '.', (string)($_POST['value'] ?? '0'));
         $scope = array_values(array_intersect(array_keys(PROMO_SCOPES), (array)($_POST['scope'] ?? [])));
         $exp = (string)($_POST['expires_on'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)) $exp = '';
-        $dest = (string)($_POST['dest'] ?? 'anon'); $list = (int)($_POST['list_id'] ?? 0); $count = (int)($_POST['count'] ?? 0);
+        $dest = 'anon'; $list = 0; $count = (int)($_POST['count'] ?? 0);
         $err = '';
         if ($name === '') $err = 'Donnez un nom à la campagne.';
         elseif ($type === 'pct' && ($val < 1 || $val > 100 || $val != floor($val))) $err = 'Le pourcentage doit être un nombre entier entre 1 et 100.';
@@ -137,10 +137,7 @@ function promo_home(array $u): never {
       . field('Valeur (20 = 20 % ou 20 MAD)', 'value', 'text', 'required inputmode="decimal" placeholder="20"')
       . '<fieldset class="sv-f"><span>Valable pour</span><div class="pr-chk">' . $sc . '</div></fieldset>'
       . field('Valable jusqu\'au (facultatif)', 'expires_on', 'date')
-      . '<label class="sv-f"><span>Pour qui ?</span><select name="dest"><option value="anon">Des codes à distribuer vous-même (le plus simple)</option><option value="list">Un code par personne d\'une liste (pour les envoyer par e-mail)</option></select></label>'
-      . '<label class="sv-f"><span>Liste (seulement si « un code par personne »)</span><select name="list_id">' . $opts . '</select></label>'
-      . field('Nombre de codes (si à distribuer vous-même)', 'count', 'number', 'min="1" max="500" value="10"')
-      . '<label class="chk"><input type="checkbox" name="bind" value="1"> Réserver chaque code à l\'e-mail de son destinataire (sinon, quiconque a le code peut l\'utiliser une fois)</label>'
+      . field('Nombre de codes à générer', 'count', 'number', 'min="1" max="500" value="10" required')
       . '<p class="hint">Le client paie toujours au moins 10 MAD. Chaque code ne peut servir qu\'une seule fois, même si la réservation est annulée ensuite.</p>'
       . '<button class="sv-btn">Créer et générer les codes</button></form></details>' : '';
     $forms2 = $edit ? '<details class="sv-card flat pr-new"><summary class="sv-btn ghost">Nouvelle liste</summary>'
@@ -151,10 +148,10 @@ function promo_home(array $u): never {
       . field('Au moins … réservations payées', 'min_n', 'number', 'min="1" value="1"') . field('Et au moins … MAD dépensés (0 = peu importe)', 'min_mad', 'number', 'min="0" value="0"')
       . '<label class="sv-f"><span>Service</span><select name="skind"><option value="">Tous</option>' . implode('', array_map(fn($k, $v) => '<option value="' . $k . '">' . h($v) . '</option>', array_keys(B_KIND), B_KIND)) . '</select></label>'
       . '<button class="sv-btn">Créer la liste</button></form></details>' : '';
-    shell($u, 'promos', 'Codes promo', '<div class="rs"><header class="rs-h"><h1>Codes promotionnels</h1><p>Chaque code est unique, impossible à deviner et ne sert qu\'une seule fois. On crée une <b>campagne</b> (la remise), on choisit à qui l\'envoyer (une <b>liste</b>), et le site génère un code personnel par personne.</p></header>'
+    shell($u, 'promos', 'Codes promo', '<div class="rs"><header class="rs-h"><h1>Codes promotionnels</h1><p>Chaque code est unique, impossible à deviner et ne sert qu\'une seule fois. On crée une <b>campagne</b> (la remise, les services, la date de fin) et le site génère le nombre de codes voulu : vous les donnez à qui vous voulez.</p></header>'
       . pr_flash_html() . $forms
       . '<p><a class="sv-btn ghost" href="/promos/codes">Voir tous les codes et leur utilisation</a></p><h2 class="pr-h">Campagnes</h2>' . ($camps ? '<ul class="pr-l">' . $camps . '</ul>' : '<div class="rs-empty"><b>Aucune campagne</b><span>Créez-en une pour générer vos premiers codes.</span></div>')
-      . $forms2 . '<h2 class="pr-h">Listes de destinataires</h2>' . ($lists ? '<ul class="pr-l">' . $lists . '</ul>' : '<div class="rs-empty"><b>Aucune liste</b><span>Créez une liste manuelle ou une liste tirée de vos clients.</span></div>') . '</div>' . rs_js());
+      . '</div>' . rs_js());
 }
 
 /* ---------- Campana ---------- */
@@ -223,15 +220,15 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
     $act = '';
     if ($edit) {
         $toSend = (int)q("SELECT COUNT(*) c FROM promo_codes WHERE campaign_id=? AND status='issued' AND email<>'' AND emailed_at IS NULL", [$id])->fetch()['c'];
-        if ($toSend) $act .= pr_form($self, '<input type="hidden" name="do" value="send_all"><button class="sv-btn">Envoyer par e-mail à ' . $toSend . ' personne' . ($toSend > 1 ? 's' : '') . '</button>', 'Envoyer maintenant ' . $toSend . ' e-mail(s) avec leur code personnel ?');
+        if (false && $toSend) $act .= pr_form($self, '<input type="hidden" name="do" value="send_all"><button class="sv-btn">Envoyer par e-mail à ' . $toSend . ' personne' . ($toSend > 1 ? 's' : '') . '</button>', 'Envoyer maintenant ' . $toSend . ' e-mail(s) avec leur code personnel ?');
         $act .= '<a class="sv-btn ghost" href="' . $self . '.csv">Exporter (CSV)</a>';
-        if ((int)$camp['list_id']) $act .= pr_form($self, '<input type="hidden" name="do" value="more"><button class="sv-btn ghost">Codes pour les nouveaux de la liste</button>');
-        else $act .= pr_form($self, '<input type="hidden" name="do" value="add_anon"><input type="number" name="count" min="1" max="500" value="10" aria-label="Nombre"><button class="sv-btn ghost">Ajouter des codes</button>');
+        if (false) $act .= pr_form($self, '<input type="hidden" name="do" value="more"><button class="sv-btn ghost">Codes pour les nouveaux de la liste</button>');
+        $act .= pr_form($self, '<input type="hidden" name="do" value="add_anon"><input type="number" name="count" min="1" max="500" value="10" aria-label="Nombre"><button class="sv-btn ghost">Générer d\'autres codes</button>');
         $act .= pr_form($self, '<input type="hidden" name="do" value="toggle"><button class="sv-btn ghost' . ((int)$camp['active'] ? ' danger-o' : '') . '">' . ((int)$camp['active'] ? 'Arrêter la campagne' : 'Réactiver') . '</button>', (int)$camp['active'] ? 'Arrêter la campagne ? Aucun de ses codes ne fonctionnera plus.' : '');
     }
-    shell($u, 'promos', $camp['name'], '<div class="rs"><p class="pr-back"><a href="/promos">← Codes promo</a></p><header class="rs-h"><h1>' . h($camp['name']) . '</h1><p><b>−' . h(pr_offer($camp)) . '</b> sur ' . h(mb_strtolower(pr_scope($camp['scope']))) . ($camp['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($camp['expires_on'])) : ' · sans date de fin') . ($listName ? ' · liste « ' . h($listName) . ' »' : '') . '. Un code ne peut servir qu\'une seule fois' . ((int)$camp['bind'] ? ', et seulement avec l\'e-mail de son destinataire' : ', par n\'importe quel client') . '.</p></header>'
+    shell($u, 'promos', $camp['name'], '<div class="rs"><p class="pr-back"><a href="/promos">← Codes promo</a></p><header class="rs-h"><h1>' . h($camp['name']) . '</h1><p><b>−' . h(pr_offer($camp)) . '</b> sur ' . h(mb_strtolower(pr_scope($camp['scope']))) . ($camp['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($camp['expires_on'])) : ' · sans date de fin') . '. Un code ne peut servir qu\'une seule fois' . ((int)$camp['bind'] ? ', et seulement avec l\'e-mail de son destinataire' : ', par n\'importe quel client') . '.</p></header>'
       . pr_flash_html() . (!(int)$camp['active'] ? '<p class="rs-note warn">Cette campagne est arrêtée : ses codes ne fonctionnent plus.</p>' : '')
-      . '<div class="rs-kp"><div><small>Codes</small><b>' . $n['all'] . '</b></div><div><small>Disponibles</small><b>' . ($n['issued'] + $n['held']) . '</b></div><div><small>Utilisés</small><b>' . $n['redeemed'] . '</b></div><div><small>Envoyés par e-mail</small><b>' . $n['mailed'] . '</b></div></div>'
+      . '<div class="rs-kp"><div><small>Codes</small><b>' . $n['all'] . '</b></div><div><small>Disponibles</small><b>' . ($n['issued'] + $n['held']) . '</b></div><div><small>Utilisés</small><b>' . $n['redeemed'] . '</b></div></div>'
       . '<div class="pr-act">' . $act . '</div><nav class="rs-tabs">' . $tabs . '</nav>'
       . '<form class="rs-flt" method="get"><input type="hidden" name="s" value="' . h($st) . '"><input class="q" type="search" name="q" placeholder="Rechercher : code, nom, e-mail, réservation" value="' . h($q) . '"><button class="sv-btn">Chercher</button></form>'
       . ($rows ? '<ul class="pr-codes">' . $rows . '</ul>' : '<div class="rs-empty"><b>Aucun code</b><span>Rien ne correspond à ce filtre.</span></div>') . '</div>' . rs_js());
