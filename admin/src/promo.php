@@ -4,7 +4,7 @@ declare(strict_types=1);
 
    Reglas de fiabilidad (todo se decide en el servidor; el navegador solo muestra):
    - codigos aleatorios de 60 bits (random_bytes), unicos en la base (UNIQUE), imposibles de adivinar a mano;
-   - un codigo puede estar atado al e-mail del destinatario;
+   - por defecto vale para cualquiera que lo tenga (UNA vez); opcionalmente la campana lo ata al e-mail del destinatario;
    - al reservar, el codigo se «retiene» con un UPDATE condicional (atomico): dos reservas a la vez no pueden retener el mismo;
    - solo se CONSUME cuando el pago se confirma (booking_apply_result); si el pago falla o caduca, vuelve a estar libre;
    - un codigo canjeado nunca vuelve a estar libre, ni siquiera si la reserva se anula o reembolsa;
@@ -20,7 +20,7 @@ function promo_ensure(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT promo_c FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM promo_codes LIMIT 1'); return; } catch (Throwable $e) {}
+    try { db()->query('SELECT promo_c FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM promo_codes LIMIT 1'); promo_bind_col(); return; } catch (Throwable $e) {}
     $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $txt = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
     $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
@@ -29,7 +29,7 @@ function promo_ensure(): void {
         $p->exec("CREATE TABLE IF NOT EXISTS promo_lists (id $ai, name VARCHAR(80) NOT NULL, kind VARCHAR(8) NOT NULL DEFAULT 'manual', rule $txt, created_at VARCHAR(19) NOT NULL)$eng");
         $p->exec("CREATE TABLE IF NOT EXISTS promo_members (id $ai, list_id INT NOT NULL, name VARCHAR(120) NOT NULL DEFAULT '', email VARCHAR(160) NOT NULL, lang VARCHAR(2) NOT NULL DEFAULT 'fr', created_at VARCHAR(19) NOT NULL, UNIQUE (list_id, email))$eng");
         $p->exec("CREATE TABLE IF NOT EXISTS promo_campaigns (id $ai, name VARCHAR(100) NOT NULL, list_id INT NOT NULL DEFAULT 0, type VARCHAR(5) NOT NULL, value INT NOT NULL, scope VARCHAR(40) NOT NULL,
-          expires_on VARCHAR(10) NOT NULL DEFAULT '', active TINYINT NOT NULL DEFAULT 1, created_at VARCHAR(19) NOT NULL, created_by VARCHAR(40) NOT NULL DEFAULT '')$eng");
+          expires_on VARCHAR(10) NOT NULL DEFAULT '', active TINYINT NOT NULL DEFAULT 1, bind TINYINT NOT NULL DEFAULT 0, created_at VARCHAR(19) NOT NULL, created_by VARCHAR(40) NOT NULL DEFAULT '')$eng");
         $p->exec("CREATE TABLE IF NOT EXISTS promo_codes (id $ai, campaign_id INT NOT NULL, code VARCHAR(16) NOT NULL UNIQUE, email VARCHAR(160) NOT NULL DEFAULT '', name VARCHAR(120) NOT NULL DEFAULT '', lang VARCHAR(2) NOT NULL DEFAULT 'fr',
           status VARCHAR(10) NOT NULL DEFAULT 'issued', held_ref VARCHAR(20) NOT NULL DEFAULT '', held_until VARCHAR(19) NULL, redeemed_ref VARCHAR(20) NOT NULL DEFAULT '', redeemed_at VARCHAR(19) NULL,
           emailed_at VARCHAR(19) NULL, created_at VARCHAR(19) NOT NULL)$eng");
@@ -40,6 +40,11 @@ function promo_ensure(): void {
         try { $p->exec("ALTER TABLE bookings ADD COLUMN promo_code VARCHAR(16) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
         try { $p->exec('ALTER TABLE bookings ADD COLUMN promo_c INT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {}
     }
+}
+
+/** Columna «bind» de las campanas: 1 = el codigo solo vale con el e-mail del destinatario. Por defecto 0 (cualquiera con el codigo lo canjea UNA vez). */
+function promo_bind_col(): void {
+    try { db()->query('SELECT bind FROM promo_campaigns LIMIT 1'); } catch (Throwable $e) { try { db()->exec('ALTER TABLE promo_campaigns ADD COLUMN bind TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
 }
 
 /* ---------- Codigos ---------- */
@@ -83,7 +88,7 @@ function promo_free_sql(string $ref = ''): array {
 function promo_find(string $code, string $ref = ''): ?array {
     if (strlen($code) < 8) return null;
     [$free, $fp] = promo_free_sql($ref);
-    $r = q("SELECT c.*, k.type, k.value, k.scope, k.expires_on, k.active, k.name camp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=? AND $free", array_merge([$code], $fp))->fetch();
+    $r = q("SELECT c.*, k.type, k.value, k.scope, k.expires_on, k.active, k.bind, k.name camp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=? AND $free", array_merge([$code], $fp))->fetch();
     return $r ?: null;
 }
 function promo_discount_c(array $row, int $totalC): int {
@@ -96,7 +101,7 @@ function promo_validate(string $code, string $kind, string $email, int $totalC, 
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code, $ref);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();
-    if ($r['email'] !== '' && mb_strtolower(trim($email)) !== $r['email']) promo_fail();
+    if ((int)$r['bind'] && $r['email'] !== '' && mb_strtolower(trim($email)) !== $r['email']) promo_fail();
     $d = promo_discount_c($r, $totalC);
     if ($d <= 0) throw new BookingError('Ce code ne s\'applique pas à une réservation aussi basse.', 422, ['code' => 'promo']);
     return [$r, $d];
@@ -194,11 +199,10 @@ function promo_api_check(array $in): array {
     promo_ensure();
     $code = promo_norm($in['code'] ?? ''); $kind = (string)($in['kind'] ?? ''); $email = s_clean($in['email'] ?? '', 160);
     if (!isset(B_KIND[$kind])) throw new BookingError('Type de réservation inconnu.');
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new BookingError('Vérifiez d\'abord votre adresse e-mail.', 422, ['code' => 'promo_mail']);
     if (strlen($code) < 8) promo_fail();
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();
-    if ($r['email'] !== '' && mb_strtolower($email) !== $r['email']) promo_fail();
+    if ((int)$r['bind'] && $r['email'] !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strtolower($email) !== $r['email'])) promo_fail();
     return ['ok' => true, 'code' => promo_show($code), 'type' => $r['type'], 'value' => (int)$r['value'], 'scope' => explode(',', $r['scope']), 'min_pay' => PROMO_MIN_PAY_C / 100];
 }
