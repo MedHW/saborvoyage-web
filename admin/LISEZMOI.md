@@ -74,3 +74,8 @@ Un document `rev` par appartement (id `résidence--appartement`) : lien Booking,
 
 ## Statistiques (/stats)
 Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (track.js) ; les paiements « payé » et « refusé » sont notés par le serveur après vérification Payzone. Tables créées toute seules : `st_ev`, `st_bk`, `st_rl`. Conservation 13 mois. Options dans `config.local.php` : `'stats' => ['enabled' => true, 'retention_days' => 395]`. Pour exclure un appareil : ouvrir `https://saborvoyage.com/?stats=off` une fois.
+
+## Avis Telegram et calendriers de réservations
+
+- Telegram : ajouter dans `config.local.php` `'telegram' => ['bot_token' => '<jeton de @BotFather>']` (facultatif : `'chat_id'`, `'lang' => 'es'`). Puis, dans l'admin, page **Avis Telegram** : « Détecter la discussion » (après avoir écrit `/start` au bot) et « Envoyer un message de test ». Un message part par paiement réellement confirmé (pas TEST, pas de doublon) et par remboursement enregistré ; une panne de Telegram n'affecte jamais le paiement.
+- Calendriers : page **Calendriers**. Deux flux iCal `/cal/sejours.ics?t=…` et `/cal/transferts.ics?t=…` (lien secret ; réservations payées réelles seulement ; transferts avec l'heure de prise en charge et une durée estimée d'après les km). « Régénérer les liens » invalide les anciens. Le flux public par appartement (`/ical/<résidence>-<appart>.ics`) n'est pas modifié.

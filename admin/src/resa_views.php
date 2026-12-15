@@ -211,6 +211,7 @@ function resa_detail(array $u, string $ref): never {
                 unblock_calendar($b);
                 audit('remboursement_note', $u, 'booking', $ref, rs_mad((int)$b['paid_c']) . ' remboursés (virement fait dans l\'espace Payzone)'); $ok = 'Remboursement enregistré. Le virement lui-même se fait dans l\'espace Payzone.';
                 try { ensure_bureau_schema(); invoice_after_refund(booking_get($ref), $u); $ok .= ' L\'avoir correspondant est émis.'; } catch (Throwable $e) {}
+                tg_notify_booking('refund', booking_get($ref));
             } else $err = 'Aucun remboursement à enregistrer pour cette réservation.';
         } elseif ($a === 'done' || $a === 'undone') {
             ensure_done_column();
