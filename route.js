@@ -60,7 +60,7 @@ const PLANE='<path d="M21.500 15.500v-1.800l-7.500-4.700V4.200a2 2 0 0 0-4 0V9l-
 function pinA(p){
   const e=document.createElement('div');e.className='lm-m lm-ma';
   e.innerHTML='<div class="lm-pin"><i class="lm-halo"></i><svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#fff"/><circle cx="15" cy="15" r="13" fill="none" stroke="'+OCRE+'" stroke-width="2.500"/>'+
-   (p&&p.type==='air'?'<circle cx="15" cy="15" r="9.500" fill="'+INK+'"/><g transform="translate(1.500 1.500)">'+PLANE.replace('translate(2 2) scale(.83)','translate(3.600 3.600) scale(.58)')+'</g>':'<circle cx="15" cy="15" r="6.500" fill="'+INK+'"/>')+'</svg><em class="lm-t"></em></div>';
+   (p&&p.type==='air'?'<circle cx="15" cy="15" r="9.500" fill="'+INK+'"/>'+PLANE.replace('translate(2 2) scale(.83)','translate(8.040 8.300) scale(.58)')+'':'<circle cx="15" cy="15" r="6.500" fill="'+INK+'"/>')+'</svg><em class="lm-t"></em></div>';
   return e}
 function pinB(){
   const e=document.createElement('div');e.className='lm-m lm-mb';
@@ -151,7 +151,7 @@ function mk(opt){
     if(old&&old._pid===p.lat+','+p.lng){return}
     if(old)old.remove();
     const el=k==='a'?pinA(p):pinB();el.querySelector('.lm-t').textContent=p.name||'';
-    const m=new S.gl.Marker({element:el,anchor:k==='a'?'center':'bottom'}).setLngLat(ll).addTo(S.map);m._pid=p.lat+','+p.lng;S.mk[k]=m}
+    const m=new S.gl.Marker({element:el,anchor:k==='a'?'center':'bottom',offset:k==='a'?[0,0]:[0,1.5]}).setLngLat(ll).addTo(S.map);m._pid=p.lat+','+p.lng;S.mk[k]=m}
   function tags(){/* les noms près des repères seulement si la carte est assez large et les repères assez éloignés */
     const m=S.map,A=S.mk.a,B=S.mk.b;let close=false;
     if(m&&A&&B){try{const p=m.project(A.getLngLat()),q=m.project(B.getLngLat());close=Math.hypot(p.x-q.x,p.y-q.y)<190}catch(e){}}

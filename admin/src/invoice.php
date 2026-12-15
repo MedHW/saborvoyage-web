@@ -167,7 +167,7 @@ function invoice_draw(array $snap): SvPdf {
     $hl = !empty($snap['_hl']); $G = [86, 98, 92]; $ink = [30, 36, 33]; $var = $hl ? [22, 92, 214] : $ink; $edt = $hl ? [196, 84, 8] : $ink; $gold = [244, 181, 46]; $soft = [96, 108, 101]; $paper = [244, 239, 230];
     $pdf = new SvPdf(); $pdf->addPage();
     $pdf->rect(0, 0, SvPdf::W, 100, [16, 32, 26], null);
-    if ($lg = pdf_logo_jpeg()) $pdf->image($lg['d'], $lg['w'], $lg['h'], 40, 22, 96, 96 * $lg['h'] / $lg['w']);
+    if ($lg = pdf_logo_jpeg()) $pdf->image($lg['d'], $lg['w'], $lg['h'], 40, 50 - 48 * $lg['h'] / $lg['w'], 96, 96 * $lg['h'] / $lg['w']);
     $pdf->text(SvPdf::W - 40, 48, $title, 22, true, $gold, 'r');
     $pdf->text(SvPdf::W - 40, 68, $L('number') . ' ' . ($snap['number'] ?? 'SPECIMEN'), 11, true, $hl ? [150, 196, 255] : [255, 255, 255], 'r');
     $pdf->text(SvPdf::W - 40, 84, $L('date') . ' ' . fdate($snap['issued_date'] ?? gmdate('Y-m-d')), 10, false, $hl ? [150, 196, 255] : [220, 220, 210], 'r');
