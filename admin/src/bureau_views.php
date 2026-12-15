@@ -57,9 +57,10 @@ function bu_invoices(array $u): never {
     $per = 50; $pg = max(1, (int)($_GET['p'] ?? 1));
     $tot = (int)q("SELECT COUNT(*) c FROM invoices$W", $P)->fetch()['c'];
     $rs = db()->prepare("SELECT * FROM invoices$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($P);
-    $rows = '';
-    foreach ($rs->fetchAll() as $r) {
-        $rows .= '<tr><td><a href="/bureaucratie/facture/' . h($r['number']) . '"><b>' . h($r['number']) . '</b></a>' . ($r['type'] === 'AV' ? ' <span class="bd bd-cancelled">Avoir</span>' : '') . ($r['test'] ? ' <span class="bd bd-test">TEST</span>' : '') . '<br><small>' . h(fdate($r['issued_date'])) . '</small></td>'
+    $rows = ''; $all = $rs->fetchAll(); $tb = [];
+    if ($all) { try { $in = implode(',', array_fill(0, count($all), '?')); foreach (q("SELECT ref FROM bookings WHERE (NOT (" . SV_SQL_REAL . ")) AND ref IN ($in)", array_map(fn($x) => $x['booking_ref'], $all))->fetchAll() as $x) $tb[$x['ref']] = true; } catch (Throwable $e) {} }
+    foreach ($all as $r) {
+        $rows .= '<tr><td><a href="/bureaucratie/facture/' . h($r['number']) . '"><b>' . h($r['number']) . '</b></a>' . ($r['type'] === 'AV' ? ' <span class="bd bd-cancelled">Avoir</span>' : '') . ($r['test'] ? ' <span class="bd bd-test">TEST</span>' : (!empty($tb[$r['booking_ref']]) ? ' <span class="bd bd-test" title="Réservation de test : facture de la série réelle, à annuler par avoir">RÉSA TEST</span>' : '')) . '<br><small>' . h(fdate($r['issued_date'])) . '</small></td>'
           . '<td><a href="/reservations/' . h($r['booking_ref']) . '">' . h($r['booking_ref']) . '</a><br><small>' . h($r['code']) . '</small></td>'
           . '<td>' . h($r['client_name']) . '<br><small>' . h($r['client_email']) . '</small></td>'
           . '<td>' . h($r['item_label']) . '<br><small>' . h($r['city']) . '</small></td>'

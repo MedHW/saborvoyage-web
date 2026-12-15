@@ -61,7 +61,7 @@ function inv_build(array $b, string $stage): array {
     $cur = strtoupper($b['charge_currency'] ?: 'MAD'); $fac = inv_factor($b);
     $totalInv = (int)round((int)$b['total_c'] * $fac);
     if ($stage === 'balance') { $gross = (int)round(((int)$b['total_c'] - (int)$b['paid_c']) * $fac); $method = 'onsite'; }
-    else { $gross = (int)$b['charge_c']; $method = $b['gateway'] === 'sandbox' ? 'test' : 'card'; }
+    else { $gross = (int)$b['charge_c']; $method = b_test($b) ? 'test' : 'card'; }
     $paidBefore = $stage === 'balance' ? (int)$b['charge_c'] : 0;
     $rate = inv_rate($b);
     $tTotal = inv_tourist_total($b, $cur, $fac);
@@ -133,7 +133,7 @@ function invoice_issue(array $b, string $stage = 'pay'): ?array {
     ensure_bureau_schema();
     $b = booking_get($b['ref']); if (!$b) return null;
     if (empty($b['code'])) { $b['code'] = booking_code_assign($b); }
-    return inv_store(inv_build($b, $stage), $b, 'FA:' . $b['id'] . ':' . $stage, null, $b['gateway'] === 'sandbox');
+    return inv_store(inv_build($b, $stage), $b, 'FA:' . $b['id'] . ':' . $stage, null, b_test($b));
 }
 /** Abono sobre una factura: importe en centimos TTC (positivo), 0 = todo lo que queda. */
 function invoice_credit(array $inv, int $amount, string $reason): array {
@@ -271,7 +271,7 @@ function send_pdf(string $pdf, string $name, bool $inline = false): never {
 function invoice_attach(array $row): array { return [[invoice_filename($row), 'application/pdf', invoice_pdf(invoice_snap($row))]]; }
 function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
     $il = fn(string $l, string $k) => ($l === 'ar' ? ['code' => 'الرمز', 'FA' => 'الفاتورة', 'AV' => 'إشعار الدائن'][$k] ?? null : null) ?? il($l, $k);
-    $lang = in_array($b['lang'], ['fr', 'en', 'es', 'ar'], true) ? $b['lang'] : 'fr'; $T = mail_texts($lang); $test = $b['gateway'] === 'sandbox';
+    $lang = in_array($b['lang'], ['fr', 'en', 'es', 'ar'], true) ? $b['lang'] : 'fr'; $T = mail_texts($lang); $test = b_test($b);
     $isCredit = $row && $row['type'] === 'AV';
     $title = $withVoucher ? $T['voucher_title'] : ($isCredit ? $T['credit_title'] : $T['invoice_title']);
     $intro = $withVoucher ? $T['voucher_intro'] : ($isCredit ? $T['credit_intro'] : $T['invoice_intro']);
