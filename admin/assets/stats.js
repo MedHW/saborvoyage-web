@@ -15,7 +15,7 @@ cl_d:['Service réalisé','Service fulfilled','Servicio cumplido'],cl_c:['Annul�
 sx_t:['Recherches seules · sans paiement','Searches only · no payment','Solo búsquedas · sin pago'],sx_p:['Visites qui ont cherché ou commencé à réserver. Ce n\'est pas de l\'argent encaissé.','Visits that searched or started a booking. This is not money collected.','Visitas que buscaron o empezaron a reservar. No es dinero cobrado.'],
 sx_s:['Visites avec recherche','Visits with a search','Visitas con búsqueda'],sx_w:['Sans aucun paiement','With no payment','Sin ningún pago'],sx_cv:['Recherche → paiement réel','Search → real payment','Búsqueda → pago real'],sx_ab:['Paiements commencés mais non finis : {0}','Payments started but not completed: {0}','Pagos empezados sin terminar: {0}'],
 rs_pending:['en attente','pending','pendientes'],rs_failed:['refusés','declined','rechazados'],rs_expired:['expirés','expired','caducados'],
-title:['Statistiques','Statistics','Estadísticas'],
+title:['Statistiques','Statistics','Estadísticas'],j_ov:['Aperçu','Overview','Resumen'],j_pay:['Cobros','Payments','Cobros'],j_fn:['Parcours','Funnel','Recorrido'],j_it:['Fiches','Listings','Fichas'],j_tr:['Transferts','Transfers','Traslados'],j_au:['Audience','Audience','Audiencia'],
 sub:['Du {0} au {1} · mesure anonyme, sans cookies · variations vs période précédente','{0} to {1} · anonymous, cookie-free · changes vs previous period','Del {0} al {1} · medición anónima, sin cookies · variaciones vs periodo anterior'],
 p1:['Aujourd\'hui','Today','Hoy'],p7:['7 jours','7 days','7 días'],p30:['30 jours','30 days','30 días'],p90:['90 jours','90 days','90 días'],p365:['12 mois','12 months','12 meses'],
 kall:['Tout','All','Todo'],kacc:['Logements','Stays','Alojamientos'],kexc:['Excursions','Excursions','Excursiones'],ktr:['Transferts','Transfers','Traslados'],
@@ -123,7 +123,7 @@ function spark(vals,color){
   const W=140,H=30,m=Math.max(1,...vals);if(vals.length<2)return '';
   const pts=vals.map((v,i)=>[i*(W/(vals.length-1)),H-2-(H-6)*v/m]);
   const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${line}L${W} ${H}L0 ${H}Z" fill="${color}" opacity=".12"/><path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${line}" fill="none" stroke="${color}" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 /* ---------- datos -> consejos ---------- */
@@ -166,36 +166,36 @@ function kpis(d){
   const T=(label,val,cur,prev,sub,col,spk,cls,pts)=>`<div class="st-k ${cls||''}"><small>${label}</small><strong>${val}</strong>${delta(cur,prev,pts)}${sub?`<span class="st-note">${sub}</span>`:''}${spk?spark(spk,col):''}</div>`;
   const ctn=(d.ct.wa||0)+(d.ct.tel||0)+(d.ct.mail||0);
   return `<div class="st-kpis">`+
-   T(t('k_vis'),N(k.visitors[0]),k.visitors[0],k.visitors[1],'', '#1F6B4F',dl.map(x=>x.v))+
-   T(t('k_bo'),N(k.bo[0]),k.bo[0],k.bo[1],'', '#1F6B4F',dl.map(x=>x.bo))+
-   T(t('k_paid'),N(k.paid[0]),k.paid[0],k.paid[1],'', '#C8741C',dl.map(x=>x.paid))+
-   T(t('k_conv'),P(k.conv[0]),k.conv[0],k.conv[1],t('k_conv_h'),'#C8741C',null,'hero',true)+
-   T(t('k_rev'),EUR(k.rev[0]),k.rev[0],k.rev[1],'', '#C8741C',dl.map(x=>x.rev))+
-   T(t('k_ct'),N(ctn),ctn,k.contacts[1],t('k_ct_h'),'#1F6B4F',null)+`</div>`;
+   T(t('k_vis'),N(k.visitors[0]),k.visitors[0],k.visitors[1],'', '#1C1B18',dl.map(x=>x.v))+
+   T(t('k_bo'),N(k.bo[0]),k.bo[0],k.bo[1],'', '#1C1B18',dl.map(x=>x.bo))+
+   T(t('k_paid'),N(k.paid[0]),k.paid[0],k.paid[1],'', '#A8512D',dl.map(x=>x.paid))+
+   T(t('k_conv'),P(k.conv[0]),k.conv[0],k.conv[1],t('k_conv_h'),'#A8512D',null,'hero',true)+
+   T(t('k_rev'),EUR(k.rev[0]),k.rev[0],k.rev[1],'', '#A8512D',dl.map(x=>x.rev))+
+   T(t('k_ct'),N(ctn),ctn,k.contacts[1],t('k_ct_h'),'#1C1B18',null)+`</div>`;
 }
 function dailyChart(d){
   const dl=d.daily;if(!dl.length)return '';
-  return `<section class="st-sec"><header><div><h2>${t('ch_t')}</h2><p>${t('ch_p')}</p></div></header><div class="st-card"><div class="st-leg"><span><i style="background:#9CC7B2"></i>${t('lg_vis')}</span><span><i style="background:#1F6B4F;border-radius:50%"></i>${t('lg_bo')}</span><span><i style="background:#C8741C;border-radius:50%"></i>${t('lg_paid')}</span></div><div class="st-chart" id="dchart"></div></div></section>`;
+  return `<section class="st-sec"><header><div><h2>${t('ch_t')}</h2><p>${t('ch_p')}</p></div></header><div class="st-card"><div class="st-leg"><span><i class="l1"></i>${t('lg_vis')}</span><span><i class="l2"></i>${t('lg_bo')}</span><span><i class="l3"></i>${t('lg_paid')}</span></div><div class="st-chart" id="dchart"></div></div></section>`;
 }
 function drawDaily(d){
   const box=$('#dchart');if(!box)return;const dl=d.daily,W=Math.max(300,box.clientWidth),H=W<520?210:260,m={l:34,r:8,t:10,b:26};
   const iw=W-m.l-m.r,ih=H-m.t-m.b,n=dl.length,max=Math.max(4,...dl.map(x=>x.v)),nice=(()=>{const p=Math.pow(10,Math.floor(Math.log10(max))),r=max/p;return (r<=1?1:r<=2?2:r<=5?5:10)*p})();
   const bw=iw/n,y=v=>m.t+ih-ih*v/nice,x=i=>m.l+bw*i+bw/2;
   let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(t('ch_t'))}">`;
-  for(let g=0;g<=4;g++){const v=nice*g/4;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#EEEBE3"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#5B665F">${N(v)}</text>`}
-  const bwid=Math.max(2,Math.min(26,bw*.7));
-  dl.forEach((r,i)=>{s+=`<rect x="${x(i)-bwid/2}" y="${y(r.v)}" width="${bwid}" height="${Math.max(0,m.t+ih-y(r.v))}" rx="3" fill="#9CC7B2"/>`});
-  const line=(key,col)=>{const pts=dl.map((r,i)=>[x(i),y(r[key])]);if(!dl.some(r=>r[key]))return '';return `<path d="${pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round"/>`+(n<=45?pts.map((p,i)=>dl[i][key]?`<circle cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${col}" stroke="#fff" stroke-width="1.5"/>`:'').join(''):'')};
-  s+=line('bo','#1F6B4F');
-  dl.forEach((r,i)=>{if(r.paid)s+=`<circle cx="${x(i)}" cy="${y(Math.min(nice,r.paid))}" r="6" fill="#C8741C" stroke="#fff" stroke-width="2"/>`});
-  const every=Math.ceil(n/(W<520?5:9));dl.forEach((r,i)=>{if(i%every===0&&(n-1-i>=every*.6||i===n-1)||(i===n-1&&(n-1)%every===0))s+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#5B665F">${fd(r.d)}</text>`});
+  for(let g=0;g<=3;g++){const v=nice*g/3;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#E6E1D5" stroke-width="1"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#6A665C">${N(Math.round(v))}</text>`}
+  const path=key=>dl.map((r,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(r[key]).toFixed(1)).join('');
+  if(dl.some(r=>r.bo))s+=`<path d="${path('bo')}" fill="none" stroke="#8F8A7C" stroke-width="1.25" stroke-dasharray="4 3" stroke-linejoin="round"/>`;
+  s+=`<path d="${path('v')}" fill="none" stroke="#1C1B18" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  dl.forEach((r,i)=>{if(r.paid)s+=`<circle cx="${x(i)}" cy="${y(Math.min(nice,r.paid))}" r="3.5" fill="#A8512D"/>`});
+  s+=`<line id="dguide" y1="${m.t}" y2="${m.t+ih}" stroke="#1C1B18" stroke-width="1" opacity="0"/>`;
+  const every=Math.ceil(n/(W<520?5:9));dl.forEach((r,i)=>{if(i%every===0&&(n-1-i>=every*.6||i===n-1)||(i===n-1&&(n-1)%every===0))s+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#6A665C">${fd(r.d)}</text>`});
   s+=`<rect id="dhit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg><div class="st-tip" id="dtip" hidden></div>`;
   box.innerHTML=s;
   const tip=$('#dtip'),hit=$('#dhit');
   const show=e=>{const r=hit.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(n-1,Math.floor(px/(r.width/n)))),q=dl[i];
-    tip.hidden=false;tip.innerHTML=`<b>${fd(q.d,{weekday:'short',day:'numeric',month:'long'})}</b>${N(q.v)} ${t('tip_vis')}<br>${N(q.bo)} ${t('tip_bo')}<br>${N(q.paid)} ${t('tip_paid')}${q.rev?' · '+EUR(q.rev):''}`;
+    const gd=$('#dguide');gd.setAttribute('x1',x(i));gd.setAttribute('x2',x(i));gd.setAttribute('opacity','.25');tip.hidden=false;tip.innerHTML=`<b>${fd(q.d,{weekday:'short',day:'numeric',month:'long'})}</b>${N(q.v)} ${t('tip_vis')}<br>${N(q.bo)} ${t('tip_bo')}<br>${N(q.paid)} ${t('tip_paid')}${q.rev?' · '+EUR(q.rev):''}`;
     const bx=box.getBoundingClientRect();tip.style.left=Math.max(70,Math.min(bx.width-70,x(i)))+'px';tip.style.top=Math.max(40,y(q.v)-6)+'px'};
-  hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',()=>tip.hidden=true);
+  hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',()=>{tip.hidden=true;const gd=$('#dguide');if(gd)gd.setAttribute('opacity','0')});
 }
 function funnel(d){
   const f=d.funnel,fp=d.funnelPrev,keys=['v','view','bo','contact','go','paid'],base=Math.max(1,f.v);
@@ -267,7 +267,7 @@ function audience(d){
 }
 function heat(d){
   const H=d.heat,mx=Math.max(1,...H.flat());let g=`<div class="hm"><span></span>`+Array.from({length:24},(_,h)=>`<span class="h">${h%3===0?h:''}</span>`).join('');
-  H.forEach((row,di)=>{g+=`<span class="dn">${D.days[LI[L]][di]}</span>`+row.map((v,h)=>`<span class="c" title="${D.days[LI[L]][di]} ${h}h : ${v}" style="${v?`background:rgba(31,107,79,${(.15+.85*Math.sqrt(v/mx)).toFixed(2)})`:''}"></span>`).join('')});
+  H.forEach((row,di)=>{g+=`<span class="dn">${D.days[LI[L]][di]}</span>`+row.map((v,h)=>`<span class="c" title="${D.days[LI[L]][di]} ${h}h : ${v}" style="${v?`background:rgba(168,81,45,${(.12+.88*Math.sqrt(v/mx)).toFixed(2)})`:''}"></span>`).join('')});
   return `<section class="st-sec"><header><div><h2>${t('hm_t')}</h2><p>${t('hm_p')}</p></div></header><div class="st-card">${g}</div></section>`;
 }
 function journey(d){
@@ -315,8 +315,11 @@ function render(){
   if(!d.first){h+=`<div class="st-empty"><h2>${t('em_t')}</h2><p>${t('em_p1')}</p><p>${t('em_p2','<code>'+site+'</code>')}</p></div>`;root.innerHTML=h;return bind()}
   if(d.funnel.v<30)h+=`<div class="st-ban">${t('low',d.funnel.v)}</div>`;
   const adv=advice(d);
-  h+=`<div class="st-lead"><h2>${t('lead')}</h2><ul>${adv.map(a=>`<li class="${a.tone}"><i>${a.tone==='warn'?'!':a.tone==='good'?'✓':'i'}</i><span>${a.h}</span></li>`).join('')}</ul></div>`;
-  h+=realBlocks(d)+kpis(d)+dailyChart(d)+funnel(d)+why(d)+items(d)+(Q.k===''||Q.k==='tr'?transfers(d):'')+audience(d)+heat(d)+journey(d);
+  const A=(id,x)=>x?`<div class="st-anchor" id="s-${id}">${x}</div>`:'';
+  const jump=[['ov','j_ov'],['pay','j_pay'],['fn','j_fn'],['it','j_it'],['tr','j_tr'],['au','j_au']].map(([i,l])=>`<a href="#s-${i}">${t(l)}</a>`).join('');
+  h+=A('ov',kpis(d)+`<div class="st-lead"><h2>${t('lead')}</h2><ul>${adv.map(a=>`<li class="${a.tone}"><i>${a.tone==='warn'?'!':a.tone==='good'?'✓':'i'}</i><span>${a.h}</span></li>`).join('')}</ul></div>`+dailyChart(d));
+  h+=`<nav class="st-jump" aria-label="Sections">${jump}</nav>`;
+  h+=A('pay',realBlocks(d))+A('fn',funnel(d)+why(d))+A('it',items(d))+A('tr',Q.k===''||Q.k==='tr'?transfers(d):'')+A('au',audience(d)+heat(d)+journey(d));
   h+=`<p class="st-foot">${t('foot','<code>'+site+'</code>')}</p>`;
   root.innerHTML=h;bind();drawDaily(d);
 }
