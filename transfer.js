@@ -17,7 +17,7 @@ const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').match
 const dfr=d=>new Date(d+'T12:00').toLocaleDateString(window.I18N?I18N.LOC:'fr-FR',{weekday:'short',day:'numeric',month:'short'});
 const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
-const sub=l=>l.ext?(l.kind?l.kind+' · ':'')+(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
+const sub=l=>l.ext?(l.kind?l.kind+' · ':'')+(l.sub||l.city):(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
 /* ---------- price ----------
    Airport to city and same city: fixed price by distance band, per vehicle (admin: Transferts > Tarifs, one table for airport
    transfers and one for city transfers). City X to city Y: distance by road x price per km (admin: Prix au km). The distance, the "outside Marrakech" flag and the minimum notice all come from the server
@@ -133,7 +133,7 @@ function mount(el){
   const other=k=>k==='from'?T.to:T.from;
   function show(inp){
     const k=inp.dataset.ac,ul=inp.closest('.tb-ac').querySelector('.tb-list'),o=other(k);
-    const md=modeFor(k,!T[k]&&!!inp.value.trim()),res=Loc.search(T[k]?'':inp.value,o&&md!=='air'?o.city:'',o&&o.id!=='free'?o.id:'',md);
+    const md=modeFor(k,!T[k]&&!!inp.value.trim()),res=Loc.search(T[k]?'':inp.value,o&&md!=='air'?o.city:'',o?o.id:'',md);
     const q=inp.value.trim(),ext=!T[k]&&q.length>=3&&md!=='air'&&!!window.Geo;
     const head=!inp.value||T[k]?'<li class="tb-h" role="presentation">'+(md==='air'?'Aéroports':o?'Lieux fréquents à '+esc(o.city):'Lieux fréquents')+'</li>':'';
     draw(ul,res,head,-1,ext);inp.setAttribute('aria-expanded',String(!ul.hidden));
@@ -141,15 +141,15 @@ function mount(el){
     /* autres adresses (OpenStreetMap ou Google) : hôtels, riads, villas, rues de tout le Maroc */
     inp._t=setTimeout(()=>{Geo.search(q,o&&o.lat!=null?{lat:o.lat,lng:o.lng}:null).then(x=>{
       if(inp.value.trim()!==q||T[k]||document.activeElement!==inp)return;
-      const seen=new Set(res.filter(r=>!r.free).map(r=>r.name.toLowerCase()));/* l'entrée libre ne doit pas masquer le vrai lieu du même nom */x=x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6);
-      const free=res.find(r=>r.free),loc=res.filter(r=>!r.free);
+      const seen=new Set(res.map(r=>r.name.toLowerCase()));x=x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6);
+      const loc=res;
       /* l'entrée libre garde le centre de sa zone (le serveur n'accepte que celui-là) : on ne la déplace jamais vers un résultat de recherche */
-      draw(ul,[...loc,...x,...(free?[free]:[])],head,x.length?loc.length:-1,false);inp.setAttribute('aria-expanded',String(!ul.hidden));
+      draw(ul,[...loc,...x],head,x.length?loc.length:-1,false);inp.setAttribute('aria-expanded',String(!ul.hidden));
     }).catch(()=>{if(inp.value.trim()===q)draw(ul,res,head,-1,false)})},220);
   }
   function draw(ul,res,head,extAt,wait){
     ul._res=res;ul._i=-1;const src=Geo&&Geo.mode()==='google'?'Google':'© OpenStreetMap';
-    ul.innerHTML=head+res.map((l,i)=>(i===extAt?'<li class="tb-h" role="presentation">Autres adresses <span class="tb-src">'+src+'</span></li>':'')+'<li role="option" data-i="'+i+'">'+ico(l.type)+'<span><b>'+(l.free?'« '+esc(l.name)+' »':esc(l.name))+'</b><small>'+esc(sub(l))+'</small></span></li>').join('')+(wait?'<li class="tb-h tb-wait" role="presentation">Recherche d\'autres adresses…</li>':'');
+    ul.innerHTML=head+res.map((l,i)=>(i===extAt?'<li class="tb-h" role="presentation">Autres adresses <span class="tb-src">'+src+'</span></li>':'')+'<li role="option" data-i="'+i+'">'+ico(l.type)+'<span><b>'+esc(l.name)+'</b><small>'+esc(sub(l))+'</small></span></li>').join('')+(wait?'<li class="tb-h tb-wait" role="presentation">Recherche d\'autres adresses…</li>':'');
     ul.hidden=!res.length&&!wait;fitList(ul);
   }
   function hide(inp){const ul=inp.closest('.tb-ac').querySelector('.tb-list');ul.hidden=true;inp.setAttribute('aria-expanded','false');document.body.classList.remove('ac-on')}
@@ -187,14 +187,19 @@ function mount(el){
     else if(t.dataset.k){T[t.dataset.k]=t.dataset.k==='n'?+t.value:t.value;if(t.dataset.k==='n')sync();if(t.dataset.k==='date'&&T.rdate&&T.rdate<T.date){T.rdate=T.date;redraw()}else late()}
   });
   f.addEventListener('click',e=>{if(e.target.closest('.tb-swap')){[T.from,T.to]=[T.to,T.from];redraw()}});
-  f.addEventListener('submit',e=>{
+  f.addEventListener('submit',async e=>{
     e.preventDefault();
-    for(const k of ['from','to']){const i=f.querySelector('[data-ac='+k+']');if(!T[k]&&i.value.trim()){const o=other(k),md=modeFor(k,true),r=Loc.search(i.value,o&&md!=='air'?o.city:'',o?o.id:'',md);if(r[0]){T[k]=r[0];i.value=NM(r[0])}}}
+    /* texte tapé sans choisir dans la liste : on prend la meilleure proposition (liste du site, sinon Google/OSM) ; rien de trouvé = on demande de choisir. Jamais de point hérité ni inventé. */
+    for(const k of ['from','to']){const i=f.querySelector('[data-ac='+k+']'),q=i.value.trim();if(!T[k]&&q){const o=other(k),md=modeFor(k,true),r=Loc.search(q,o&&md!=='air'?o.city:'',o?o.id:'',md);
+      let pickd=r[0];
+      if(!pickd&&window.Geo){try{const x=await Geo.search(q,null);pickd=x[0]&&(x[0].lat!=null?x[0]:await Geo.resolve(x[0]))}catch(_){}}
+      if(!pickd){err('Lieu introuvable : choisissez une proposition dans la liste.');i.focus();return}
+      T[k]=pickd;i.value=NM(pickd)}}
     if(!T.from){err('Indiquez le lieu de prise en charge.');f.querySelector('[data-ac=from]').focus();return}
     if(!T.to){err('Indiquez la destination.');f.querySelector('[data-ac=to]').focus();return}
     if(isAir(T.from)||isAir(T.to))T.kind='air';
     if(T.kind==='air'&&!isAir(T.from)&&!isAir(T.to)){err('Pour un transfert aéroport, le départ ou la destination doit être un aéroport.');return}
-    if(!T.from.free&&T.from.id===T.to.id){err('Le départ et la destination sont identiques.');return}
+    if(T.from.id===T.to.id){err('Le départ et la destination sont identiques.');return}
     if(!T.date||T.date<today()){err('Choisissez une date à venir.');return}
     if(T.trip==='ret'&&(T.rdate+T.rtime)<=(T.date+T.time)){err('Le retour doit être après l\'aller.');return}
     const go=f.querySelector('.tb-go');go.disabled=true;
@@ -214,7 +219,7 @@ function sideDue(){
    '<p class="trow tot"><span>À payer maintenant</span><span>'+payAmt(S.due)+'</span></p>'+(S.rest>0?'<p class="trow"><span>Au chauffeur</span><span>'+payAmt(S.rest)+'</span></p>':'');
 }
 function journey(){
-  const {k,m}=trip(),leg=(d,t,a,b)=>'<ol class="tl"><li><small>'+dfr(d)+' · '+t+'</small><b>'+esc(a.name)+'</b><span>'+esc(a.free?a.city:sub(a))+'</span></li><li><small>'+dfr(d)+' · '+plus(t,m)+'</small><b>'+esc(b.name)+'</b><span>'+esc(b.free?b.city:sub(b))+'</span></li></ol>';
+  const {k,m}=trip(),leg=(d,t,a,b)=>'<ol class="tl"><li><small>'+dfr(d)+' · '+t+'</small><b>'+esc(a.name)+'</b><span>'+esc(sub(a))+'</span></li><li><small>'+dfr(d)+' · '+plus(t,m)+'</small><b>'+esc(b.name)+'</b><span>'+esc(sub(b))+'</span></li></ol>';
   let h='<section class="tcard"><h3>Votre trajet</h3><div class="troute" data-route></div>'+leg(T.date,T.time,T.from,T.to)+(T.trip==='ret'?'<h4>Retour</h4>'+leg(T.rdate,T.rtime,T.to,T.from):'')+
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
