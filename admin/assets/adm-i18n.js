@@ -40,13 +40,13 @@ function start(){
     else if(mu.type==='attributes')el(mu.target)}})
    .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title','alt']});
   const ti=document.querySelector('title');if(ti)ti.textContent=t(ti.textContent)}
-/* sélecteur : dans le menu (ordinateur, mobile) ou flottant sur la page de connexion */
+/* sélecteur : à droite du logo, très discret ; flottant sur la page de connexion */
 function switcher(){
   if(document.querySelector('.adm-lang'))return;
   const names={fr:['FR','Français'],en:['EN','English'],es:['ES','Español']};
   const h='<div class="adm-lang notranslate" role="group" aria-label="Langue">'+['fr','en','es'].map(l=>'<button type="button" data-l="'+l+'" title="'+names[l][1]+'"'+(l===L?' aria-pressed="true"':'')+'>'+names[l][0]+'</button>').join('')+'</div>';
-  const nv=document.querySelector('#nv .g:last-child');
-  if(nv)nv.insertAdjacentHTML('beforebegin','<div class="g adm-lg">'+h+'</div>');
+  const br=document.querySelector('.sv-top .brand');
+  if(br)br.insertAdjacentHTML('afterend',h);
   else document.body.insertAdjacentHTML('beforeend','<div class="adm-lang-f">'+h+'</div>');
   document.querySelectorAll('.adm-lang button').forEach(b=>b.onclick=()=>{
     document.cookie='adm_lang='+b.dataset.l+'; path=/; max-age=31536000; samesite=lax'+(location.protocol==='https:'?'; secure':'');
