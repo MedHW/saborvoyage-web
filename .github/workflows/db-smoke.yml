@@ -39,6 +39,13 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/pay_e2e.php
+      - name: Avisos Telegram (servidor simulado) y calendarios de reservas
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: '1'
+        run: php admin/tests/notify_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

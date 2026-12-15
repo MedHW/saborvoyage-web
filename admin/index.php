@@ -16,6 +16,7 @@ require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/promo_views.php';
 require __DIR__ . '/src/home.php';
+require __DIR__ . '/src/notify.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -183,6 +184,8 @@ if ($path === '/ical/sync') {
     $done = ical_sync_due(max(60, (int)($_GET['age'] ?? 600)), 45);
     echo 'ok ' . count($done) . " calendrier(s) lu(s)\n"; exit;
 }
+/* Calendarios de reservas confirmadas (equipo): URL secreta con token, ver src/notify.php */
+if (preg_match('#^/cal/([a-z]+)\.ics$#', $path, $m)) cal_serve($m[1]);
 /* Calendario iCal publico (lo leen Airbnb, Booking u otros): todas las fechas ocupadas; ?for= omite las de esa plataforma */
 if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
     $key = $m[1] . '--' . $m[2];
@@ -405,6 +408,8 @@ if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_
 
 if ($path === '/bureaucratie' || str_starts_with($path, '/bureaucratie/')) { ensure_bureau_schema(); bureau_route($u, $path, $method); }
 
+if ($path === '/calendriers') calendars_page($u);
+if ($path === '/telegram') telegram_page($u);
 if ($path === '/trash') handle_trash($u, $method);
 
 /* ---------- Solo propietario ---------- */
