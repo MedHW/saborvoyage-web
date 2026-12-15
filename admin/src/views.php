@@ -52,7 +52,7 @@ function panel_page(array $u): never {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
     $pub = h(rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'));
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: $pub; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: $pub https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tiles.openfreemap.org; worker-src blob:; child-src blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration · Sabor Voyages</title>'
        . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"></head><body class="adm-on">'
        . topbar($u, 'panel') . '<div id="adm"></div>'

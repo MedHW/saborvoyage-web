@@ -244,3 +244,13 @@ details.sv-card summary{cursor:pointer;margin-bottom:10px}.rc{margin-top:12px}.s
 .tx textarea{font-weight:400}
 .ed-sec .g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .ed-stage img{cursor:zoom-in}.ed-stage img.zoom{width:220%;max-width:none;cursor:zoom-out}
+
+.sv-cm{height:340px;border-radius:10px;overflow:hidden;border:1px solid var(--line,#ddd);margin:10px 0 14px;background:#eee}
+.sv-pin{width:18px;height:18px;border-radius:50%;border:2px solid #fff;background:#8a8a8a;box-shadow:0 1px 4px rgba(0,0,0,.4);padding:0;cursor:pointer}
+.sv-pin.on{background:#1E8E4E}
+.sv-ct{display:grid;gap:6px}
+.sv-cr{display:grid;grid-template-columns:minmax(110px,1.3fr) repeat(3,minmax(70px,1fr));gap:8px;align-items:center;padding:4px 6px;border-radius:8px}
+.sv-cr.h{font-size:12.5px;font-weight:700;opacity:.7}
+.sv-cr input{min-height:40px;width:100%;box-sizing:border-box}
+.sv-cr.hl{background:rgba(237,183,74,.35)}
+@media(max-width:600px){.sv-cr{grid-template-columns:1fr 1fr 1fr}.sv-cr>b,.sv-cr.h>span:first-child{grid-column:1/-1}.sv-cr.h span+span{display:none}.sv-cm{height:260px}}
