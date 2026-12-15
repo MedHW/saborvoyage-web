@@ -61,11 +61,37 @@ function ensure_test_column(): void {
         try { db()->exec('ALTER TABLE bookings ADD COLUMN is_test TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {}
     }
 }
+/** Migracion UNICA pedida por el propietario (15-dic-2026): tres reservas del 14-dic pagadas con las claves de TEST de Payzone.
+    Solo esos tres codigos exactos. Si alguna tiene factura de la serie REAL (FA-), se anula con un avoir completo (FA + AV = 0: numeracion correlativa intacta, sin ingreso real); sin correo al cliente. Idempotente: el marcador `test_mark_20261215`
+    de la tabla meta impide repetirla, asi que si luego se quita la marca a mano, no vuelve a ponerse. */
+const TEST_MARK_REFS = ['SV-THPB8AP', 'SV-TXQ3EXV', 'SV-T9TS7P3'];
+function test_mark_migrate(): void {
+    static $done = false; if ($done) return; $done = true;
+    try {
+        $txt = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $txt NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['test_mark_20261215'])->fetch()) return;
+        $in = implode(',', array_fill(0, count(TEST_MARK_REFS), '?'));
+        $rows = q("SELECT id, ref, is_test, gateway FROM bookings WHERE ref IN ($in)", TEST_MARK_REFS)->fetchAll();
+        if (!$rows) return;   // esta base aun no las tiene: se vuelve a mirar mas tarde
+        $n = 0;
+        foreach ($rows as $r) {
+            if ((int)$r['is_test'] === 1 || $r['gateway'] === 'sandbox') continue;
+            if (q('UPDATE bookings SET is_test=1, updated_at=? WHERE id=? AND is_test=0', [now_utc(), $r['id']])->rowCount() < 1) continue;
+            try { q('UPDATE st_ev SET x=? WHERE x=?', [$r['ref'] . '|test', $r['ref']]); } catch (Throwable $e) {}
+            audit('reservation_marquee_test', null, 'booking', $r['ref'], 'Marquée TEST par le système à la demande du propriétaire (paiement avec les identifiants de test de Payzone).');
+            try { if (function_exists('invoice_credit')) { $rs = booking_test_credit(booking_get($r['ref']), null); if (isset($rs['err']) && !str_contains($rs['err'], 'Aucune facture')) error_log('test_mark_migrate ' . $r['ref'] . ': ' . $rs['err']); } } catch (Throwable $e) { error_log('test_mark_migrate avoir ' . $r['ref'] . ': ' . $e->getMessage()); }
+            $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['test_mark_20261215', gmdate('Y-m-d H:i:s') . ' · ' . $n . '/' . count(TEST_MARK_REFS)]);
+    } catch (Throwable $e) { error_log('test_mark_migrate: ' . $e->getMessage()); }
+}
 function ensure_booking_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
     ensure_test_column();
+    register_shutdown_function('test_mark_migrate');   // al final de la peticion: nunca retrasa ni rompe una reserva o un pago
     try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); promo_ensure(); return; } catch (Throwable $e) {}
     try { create_booking_schema(); } catch (Throwable $e) { /* indice ya existente en carrera: ignorar */ }
     promo_ensure();
