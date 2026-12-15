@@ -6,6 +6,7 @@ const LS=(()=>{try{return localStorage}catch(e){return {getItem(){return null},s
 let L=LS.getItem('st_lang');if(!['fr','en','es'].includes(L))L='fr';
 const LI={fr:0,en:1,es:2},LOC={fr:'fr-FR',en:'en-GB',es:'es-ES'};
 const D={
+ex_t:['Exporter','Export','Exportar'],ex_ev:['Événements (CSV)','Events (CSV)','Eventos (CSV)'],ex_se:['Recherches de transfert (CSV)','Transfer searches (CSV)','Búsquedas de traslado (CSV)'],ex_all:['Tout, avec dictionnaire (JSON)','Everything, with data dictionary (JSON)','Todo, con diccionario (JSON)'],ex_n:['Période affichée · données anonymes · schéma v2','Period shown · anonymous data · schema v2','Periodo mostrado · datos anónimos · esquema v2'],
 title:['Statistiques','Statistics','Estadísticas'],
 sub:['Du {0} au {1} · mesure anonyme, sans cookies · variations vs période précédente','{0} to {1} · anonymous, cookie-free · changes vs previous period','Del {0} al {1} · medición anónima, sin cookies · variaciones vs periodo anterior'],
 p1:['Aujourd\'hui','Today','Hoy'],p7:['7 jours','7 days','7 días'],p30:['30 jours','30 days','30 días'],p90:['90 jours','90 days','90 días'],p365:['12 mois','12 months','12 meses'],
@@ -269,10 +270,15 @@ function journey(d){
   return `<section class="st-sec"><header><div><h2>${t('jr_t')}</h2><p>${t('jr_p')}</p></div></header><div class="st-grid st-g3"><div class="st-card">${bars(sec)}</div><div class="st-card">${bars(ct)}</div><div class="st-card">${pg.length?bars(pg):'<p class="st-note">—</p>'}</div></div></section>`;
 }
 
+function exportMenu(){
+  const B=window.STBOOT||{};if(!['owner','manager'].includes(B.role))return '';
+  const u=(tb,f)=>`/stats/export?table=${tb}&format=${f}&days=${Q.days}`;
+  return `<details class="st-exp"><summary>${t('ex_t')}</summary><div><a href="${u('events','csv')}">${t('ex_ev')}</a><a href="${u('transfer_searches','csv')}">${t('ex_se')}</a><a href="${u('all','json')}">${t('ex_all')}</a><small>${t('ex_n')}</small></div></details>`;
+}
 function controls(){
   const per=[1,7,30,90,365].map(n=>`<button data-days="${n}" class="${Q.days===n?'on':''}">${t('p'+n)}</button>`).join('');
   const kk=[['','kall'],['acc','kacc'],['exc','kexc'],['tr','ktr']].map(([k,l])=>`<button data-k="${k}" class="${Q.k===k?'on':''}">${t(l)}</button>`).join('');
-  return `<div class="st-bar"><div class="st-chips" role="group" aria-label="period">${per}</div><div class="st-chips" role="group" aria-label="type">${kk}</div><span class="sp"></span>${DATA&&DATA.anyTest?`<label class="st-chk"><input type="checkbox" id="stest" ${Q.test?'checked':''}> ${t('showtest')}</label>`:''}<div class="st-lang" role="group" aria-label="language">${['fr','en','es'].map(l=>`<button data-lang="${l}" class="${L===l?'on':''}">${l.toUpperCase()}</button>`).join('')}</div></div>`;
+  return `<div class="st-bar"><div class="st-chips" role="group" aria-label="period">${per}</div><div class="st-chips" role="group" aria-label="type">${kk}</div><span class="sp"></span>${exportMenu()}${DATA&&DATA.anyTest?`<label class="st-chk"><input type="checkbox" id="stest" ${Q.test?'checked':''}> ${t('showtest')}</label>`:''}<div class="st-lang" role="group" aria-label="language">${['fr','en','es'].map(l=>`<button data-lang="${l}" class="${L===l?'on':''}">${l.toUpperCase()}</button>`).join('')}</div></div>`;
 }
 function head(d){
   const [a,b]=d?d.range:['',''];

@@ -103,5 +103,24 @@ must(function () {
     ok($old && $old['to'] === 'Autre adresse Marrakech', 'ancien trajet générique conservé tel quel');
 }, 'stats : trajets spécifiques');
 
+/* 8. Esquema 2 : el diccionario cubre TODAS las columnas reales, la busqueda estructurada se guarda limpia y la exportacion sale completa */
+must(function () {
+    ensure_stats_schema();
+    $d = st_local()->format('Y-m-d');
+    st_save_search(['kd' => 'air', 'tr' => 'ret', 'n' => 3, 'dt' => $d, 'rd' => $d,
+        'f' => ['id' => 'g:ChIJabc', 'src' => 'google', 'name' => 'Riad Test', 'city' => 'Marrakech', 'type' => 'hotel', 'lat' => 31.62941, 'lng' => -7.98113],
+        't' => ['id' => 'x', 'src' => 'free', 'name' => 'Rue secrète 12', 'city' => 'Fès', 'lat' => 34.03312, 'lng' => -5.00123]], 'bbbbbbbb1', $d, 3, 'm', 'fr', 'direct');
+    $r = q('SELECT * FROM st_se WHERE sid=?', ['bbbbbbbb1'])->fetch(PDO::FETCH_ASSOC);
+    ok($r && (int)$r['sv'] === ST_SCHEMA, 'esquema v' . ST_SCHEMA . ' marcado');
+    ok($r && $r['from_id'] === 'g:ChIJabc' && abs((float)$r['from_lat'] - 31.63) < 0.001, 'lieu choisi : id Google + coordonnées arrondies à 2 décimales');
+    ok($r && $r['to_name'] === 'Autre adresse' && $r['to_id'] === '' && abs((float)$r['to_lat'] - 34.0) < 0.001, 'adresse libre : ni le texte saisi, ni id, coordonnées à 1 décimale');
+    foreach (st_export_tables() as $name => $tb) {
+        $real = db()->query("SELECT * FROM $tb LIMIT 0"); $n = $real->columnCount(); $have = [];
+        for ($i = 0; $i < $n; $i++) $have[] = $real->getColumnMeta($i)['name'];
+        $miss = array_diff($have, array_keys(st_dictionary()[$name])); $extra = array_diff(array_keys(st_dictionary()[$name]), $have);
+        ok(!$miss && !$extra, "diccionario $name = columnas reales" . ($miss ? ' (sin documentar: ' . implode(',', $miss) . ')' : '') . ($extra ? ' (no existen: ' . implode(',', $extra) . ')' : ''));
+    }
+}, 'stats : esquema 2');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

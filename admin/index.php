@@ -388,6 +388,8 @@ if ($path === '/account') {
 /* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */
 if ($path === '/stats') stats_page($u);
 if ($path === '/stats/data') json_out(stats_data());
+if ($path === '/stats/export') { if (!can_edit($u)) json_out(['error' => 'forbidden'], 403); stats_export(); }
+if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tables' => st_dictionary()]);
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
 if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {
