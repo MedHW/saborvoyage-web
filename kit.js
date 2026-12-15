@@ -156,7 +156,7 @@ body.addEventListener('click',e=>{
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
     return}
-  if(to===2){B.t0=Date.now();window.Stats&&Stats.step('contact')}
+  if(to===2){B.t0=Date.now();window.Stats&&(Stats.step('contact'),Stats.stay(B))}
   B.step=to;render();bk.querySelector('.k-bk-sheet').scrollTop=0;
 });
 body.addEventListener('change',e=>{

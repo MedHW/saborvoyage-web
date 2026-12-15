@@ -13,7 +13,7 @@ if(qs.get('stats')==='on'&&ls){ls.removeItem(KEY)}
 const optedOut=()=>{try{return ls&&ls.getItem(KEY)==='1'}catch(e){return false}};
 const dnt=navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl===true;
 const off=dnt||navigator.webdriver||optedOut()||!/^https?:$/.test(location.protocol)||/^(localhost|127\.|\[::1\])/.test(location.hostname);
-const NOOP={on:false,ev(){},err(){},step(){},search(){},bo(){},setCtx(){},pay:p=>p,view(){},optedOut,toggle(){return false},dnt};
+const NOOP={on:false,stay(){},ev(){},err(){},step(){},search(){},bo(){},setCtx(){},pay:p=>p,view(){},optedOut,toggle(){return false},dnt};
 if(off){window.Stats=NOOP;
   /* même désactivé, le lien du pied de page doit pouvoir réactiver la mesure */
   window.Stats.toggle=()=>{if(dnt)return false;try{ls.removeItem(KEY)}catch(e){}return true};return}
@@ -137,11 +137,18 @@ function place(l){if(!l)return '?|?';const c=cl(l.city).slice(0,20)||'?';
   if(l.free)return 'Autre adresse|'+c;
   const n=cl(String(l.name||'').split(',')[0].replace(/^\d+\s*(bis|ter)?[\s,\-]+/i,'')).slice(0,44);
   return (n||'?')+'|'+c}
-function search(T){push({t:'se',k:'tr',s:T.kind==='city'?'city':'air',v:+T.n||0,x:(place(T.from)+' > '+place(T.to)).slice(0,200)})}
+/* esquema 2: el lugar completo (id estable, nombre, ciudad, tipo, coordenadas) para poder analizar trayectos y migrar la web sin perder nada */
+function pl(l){if(!l)return {};const free=!!l.free;
+  return {id:free?'':String(l.id||'').slice(0,64),src:free?'free':l.ext?(l.g||/^g:/.test(l.id||'')?'google':'osm'):'catalog',name:free?'Autre adresse':cl(String(l.name||'').split(',')[0].replace(/^\d+\s*(bis|ter)?[\s,\-]+/i,'')).slice(0,80),city:cl(l.city).slice(0,40),type:String(l.type||'').slice(0,8),lat:free||l.lat==null?null:l.lat,lng:free||l.lng==null?null:l.lng}}
+function search(T){push({t:'se',k:'tr',s:T.kind==='city'?'city':'air',v:+T.n||0,x:(place(T.from)+' > '+place(T.to)).slice(0,200),
+  p:{kd:T.kind==='city'?'city':'air',tr:T.trip==='ret'?'ret':'one',n:+T.n||0,dt:T.date||'',rd:T.trip==='ret'?T.rdate||'':'',f:pl(T.from),t:pl(T.to)}})}
+/* fechas de estancia o excursión al pasar a los datos de contacto : « llegada|salida|personas » */
+function stay(B){if(!B)return;const k=B.kind==='tr'?'tr':B.kind;if(k==='acc')push({t:'sy',k:'acc',i:B.item&&B.item.id||'',u:B.unit&&B.unit.id||'',v:+B.n||0,x:[B.a,B.b,+B.n||0].join('|')});
+  else if(k==='exc')push({t:'sy',k:'exc',i:B.item&&B.item.id||'',v:+B.n||0,x:[B.d,'',+B.n||0].join('|')})}
 /* al crear la reserva el navegador entrega su identificador anónimo: el servidor une así el pago confirmado a la visita */
 function pay(p){p.sid=sid;p.sd=dev;p.sr=src;return p}
 
-window.Stats={on:true,sid,ev:(t,o)=>push(Object.assign({t},o||{})),err,step,search,pay,bo,view,optedOut,dnt,
+window.Stats={on:true,sid,stay,ev:(t,o)=>push(Object.assign({t},o||{})),err,step,search,pay,bo,view,optedOut,dnt,
   toggle(){try{if(optedOut())ls.removeItem(KEY);else ls.setItem(KEY,'1')}catch(e){}return !optedOut()},setCtx(c){ctx=c}};
 route();
 })();

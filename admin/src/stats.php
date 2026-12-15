@@ -6,7 +6,9 @@ declare(strict_types=1);
    - Los resultados de pago (pagado / rechazado) los anota el servidor, nunca el navegador.
    - Se conservan 13 meses como maximo. Respeta Do Not Track y Global Privacy Control (lo hace track.js). */
 
-const ST_TYPES = ['pv', 'dw', 'ph', 'sec', 'bo', 'st', 'er', 'se', 'ct', 'pd', 'pf'];
+/** Versión del esquema de datos. Sube cuando cambia el significado o el nombre de una columna; ver docs/DATA_DICTIONARY.md. */
+const ST_SCHEMA = 2;
+const ST_TYPES = ['pv', 'dw', 'ph', 'sec', 'bo', 'st', 'er', 'se', 'ct', 'pd', 'pf', 'sy'];
 const ST_KINDS = ['home', 'acc', 'exc', 'tr', 'legal', 'pay', 'other'];
 const ST_LEVELS = ['v', 'view', 'bo', 'contact', 'go', 'paid'];
 
@@ -26,10 +28,24 @@ function ensure_stats_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT 1 FROM st_ev LIMIT 1'); db()->query('SELECT 1 FROM st_bk LIMIT 1'); db()->query('SELECT 1 FROM st_rl LIMIT 1'); widen_stats_x(); return; } catch (Throwable $e) {}
-    try { create_stats_schema(); } catch (Throwable $e) {}
+    try { db()->query('SELECT 1 FROM st_ev LIMIT 1'); db()->query('SELECT 1 FROM st_bk LIMIT 1'); db()->query('SELECT 1 FROM st_rl LIMIT 1'); widen_stats_x(); stats_migrate(); return; } catch (Throwable $e) {}
+    try { create_stats_schema(); stats_migrate(); } catch (Throwable $e) {}
 }
 /** Los trayectos guardan ahora el nombre del lugar: x pasa de 90 a 200 caracteres (una sola vez, solo MySQL/MariaDB; SQLite no limita). */
+function stats_migrate(): void {
+    $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try { db()->query('SELECT sv FROM st_ev LIMIT 1'); } catch (Throwable $e) {
+        try { db()->exec("ALTER TABLE st_ev ADD COLUMN sv SMALLINT NOT NULL DEFAULT 1"); } catch (Throwable $e2) {} // filas antiguas = esquema 1
+    }
+    try { db()->query('SELECT 1 FROM st_se LIMIT 1'); } catch (Throwable $e) {
+        try {
+            $pl = fn($p) => "{$p}_id VARCHAR(64) NOT NULL DEFAULT '', {$p}_src VARCHAR(8) NOT NULL DEFAULT '', {$p}_name VARCHAR(80) NOT NULL DEFAULT '', {$p}_city VARCHAR(40) NOT NULL DEFAULT '', {$p}_type VARCHAR(8) NOT NULL DEFAULT '', {$p}_lat DECIMAL(8,2) NULL, {$p}_lng DECIMAL(8,2) NULL";
+            db()->exec("CREATE TABLE IF NOT EXISTS st_se (id $ai, sv SMALLINT NOT NULL DEFAULT " . ST_SCHEMA . ", d VARCHAR(10) NOT NULL, h TINYINT NOT NULL DEFAULT 0, sid VARCHAR(20) NOT NULL, kind VARCHAR(4) NOT NULL DEFAULT '', trip VARCHAR(3) NOT NULL DEFAULT '', pax TINYINT NOT NULL DEFAULT 0, travel_date VARCHAR(10) NOT NULL DEFAULT '', return_date VARCHAR(10) NOT NULL DEFAULT '', " . $pl('from') . ', ' . $pl('to') . ", dev CHAR(1) NOT NULL DEFAULT '', lg CHAR(2) NOT NULL DEFAULT '', src VARCHAR(12) NOT NULL DEFAULT '')$eng");
+            try { db()->exec('CREATE INDEX idx_se_d ON st_se (d)'); } catch (Throwable $e3) {}
+        } catch (Throwable $e2) {}
+    }
+}
 function widen_stats_x(): void {
     if (!is_mysql()) return;
     try {
@@ -43,6 +59,30 @@ function st_is_bot(string $ua): bool {
     if ($ua === '' || strlen($ua) < 12) return true;
     return (bool)preg_match('/bot|crawl|spider|slurp|headless|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|curl|wget|python|php\/|java\/|go-http|okhttp|axios|node-fetch|scrapy|facebookexternalhit|preview|whatsapp|telegram|discord|slack|archiver|feed|validator|phantom|selenium|puppeteer|playwright|httrack|semrush|ahrefs|mj12|dotbot|bytespider|petalbot|yandex|baidu|duckduck|gptbot|claude|anthropic|perplexity|ccbot/i', $ua);
 }
+/** Lugar de una búsqueda: solo datos del lugar (nunca lo escrito a mano). Coordenadas a 2 decimales (~1 km); direcciones libres a 1 decimal (~11 km). */
+function st_clean_place($p): array {
+    $p = is_array($p) ? $p : [];
+    $src = in_array($p['src'] ?? '', ['catalog', 'google', 'osm', 'free'], true) ? $p['src'] : '';
+    $free = $src === 'free';
+    $r = fn($v) => is_numeric($v) && abs((float)$v) <= 180 ? round((float)$v, $free ? 1 : 2) : null;
+    return [
+        'id' => $free ? '' : st_clip($p['id'] ?? '', 64, '/[^a-z0-9_\-:.]/i'), 'src' => $src,
+        'name' => $free ? 'Autre adresse' : st_clip($p['name'] ?? '', 80), 'city' => st_clip($p['city'] ?? '', 40),
+        'type' => st_clip($p['type'] ?? '', 8, '/[^a-z]/i'), 'lat' => $r($p['lat'] ?? null), 'lng' => $r($p['lng'] ?? null),
+    ];
+}
+/** Búsqueda de transfer estructurada (esquema 2). Se guarda además del evento 'se' simple, que sigue alimentando los paneles. */
+function st_save_search(array $p, string $sid, string $day, int $hour, string $dev, string $lg, string $src): void {
+    $dt = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$v) ? (string)$v : '';
+    $f = st_clean_place($p['f'] ?? []); $t = st_clean_place($p['t'] ?? []);
+    $cols = ['id', 'src', 'name', 'city', 'type', 'lat', 'lng'];
+    $vals = [ST_SCHEMA, $day, $hour, $sid, ($p['kd'] ?? '') === 'city' ? 'city' : 'air', ($p['tr'] ?? '') === 'ret' ? 'ret' : 'one', max(0, min(9, (int)($p['n'] ?? 0))), $dt($p['dt'] ?? ''), $dt($p['rd'] ?? '')];
+    foreach ([$f, $t] as $x) foreach ($cols as $c) $vals[] = $x[$c];
+    array_push($vals, $dev, $lg, $src);
+    $names = array_merge(['sv', 'd', 'h', 'sid', 'kind', 'trip', 'pax', 'travel_date', 'return_date'], array_map(fn($c) => "from_$c", $cols), array_map(fn($c) => "to_$c", $cols), ['dev', 'lg', 'src']);
+    q('INSERT INTO st_se (' . implode(',', $names) . ') VALUES (' . implode(',', array_fill(0, count($names), '?')) . ')', $vals);
+}
+
 function st_clip($v, int $n, string $re = '/[^\p{L}\p{N} _\-:.>\/|+()\'’,]/u'): string {
     $v = preg_replace($re, '', (string)$v) ?? '';
     return mb_substr(trim($v), 0, $n);
@@ -75,13 +115,14 @@ function stats_ingest(): never {
         $dev = in_array($j['d'] ?? '', ['m', 'd', 't'], true) ? $j['d'] : '';
         $lg = in_array($j['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $j['l'] : '';
         $src = in_array($j['r'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $j['r'] : '';
-        $ins = db()->prepare('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $ins = db()->prepare('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src,sv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,' . ST_SCHEMA . ')');
         $c = 0;
         foreach (array_slice($j['e'], 0, 25) as $e) {
             if (!is_array($e) || !in_array($e['t'] ?? '', ST_TYPES, true) || in_array($e['t'], ['pd', 'pf'], true)) continue; // pagos: solo el servidor
             $k = in_array($e['k'] ?? '', ST_KINDS, true) ? $e['k'] : '';
             $ins->execute([$day, $hour, $sid, $e['t'], $k, st_clip($e['i'] ?? '', 64, '/[^a-z0-9_\-:.]/i'), st_clip($e['u'] ?? '', 64, '/[^a-z0-9_\-:.]/i'),
                 st_clip($e['s'] ?? '', 24, '/[^a-z0-9_\-]/i'), max(0, min(3600, (int)($e['v'] ?? 0))), st_clip($e['x'] ?? '', 200), $dev, $lg, $src]);
+            if (($e['t'] ?? '') === 'se' && is_array($e['p'] ?? null)) st_save_search($e['p'], $sid, $day, $hour, $dev, $lg, $src);
             $c++;
         }
         if ($c) {
@@ -92,6 +133,7 @@ function stats_ingest(): never {
             q('DELETE FROM st_rl WHERE d<?', [$day]);
             $keep = max(30, (int)(cfg()['stats']['retention_days'] ?? 395));
             q('DELETE FROM st_ev WHERE d<?', [gmdate('Y-m-d', time() - 86400 * $keep)]);
+            q('DELETE FROM st_se WHERE d<?', [gmdate('Y-m-d', time() - 86400 * $keep)]);
         }
     } catch (Throwable $e) {}
     http_response_code(204); exit;
@@ -121,7 +163,7 @@ function stats_server_event(array $b, string $type): void {
         $k = ['acc' => 'acc', 'exc' => 'exc', 'transfer' => 'tr'][$b['kind']] ?? '';
         $dup = q('SELECT 1 FROM st_ev WHERE sid=? AND t=? AND x=?', [$l['sid'], $type, $b['ref'] . ($b['gateway'] === 'sandbox' ? '|test' : '')])->fetch();
         if ($dup) return;
-        q('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        q('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src,sv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,' . ST_SCHEMA . ')',
           [$now->format('Y-m-d'), (int)$now->format('G'), $l['sid'], $type, $k, mb_substr((string)$b['item_id'], 0, 64), mb_substr((string)$b['unit_id'], 0, 64), '', (int)round(((int)$b['paid_c'] ?: (int)$b['due_c']) / 100),
            $b['ref'] . ($b['gateway'] === 'sandbox' ? '|test' : ''), $l['dev'], $l['lg'], $l['src']]);
     } catch (Throwable $e) {}
@@ -364,6 +406,55 @@ function stats_page(array $u): never {
 }
 
 
+/* ====================== Exportación y diccionario de datos ====================== */
+
+/** Diccionario: tabla => [columna => descripción]. Espejo de docs/DATA_DICTIONARY.md; sube ST_SCHEMA si cambia el sentido de una columna. */
+function st_dictionary(): array {
+    $pl = fn($p, $w) => ["{$p}_id" => "$w : identifiant stable du lieu (catalogue, g:<Google placeId> ou o:<OSM>) ; vide pour une adresse libre", "{$p}_src" => "$w : origine (catalog, google, osm, free)", "{$p}_name" => "$w : nom du lieu choisi (« Autre adresse » si saisie libre)", "{$p}_city" => "$w : ville", "{$p}_type" => "$w : type (air, rail, port, zone, hotel, site, sabor, addr)", "{$p}_lat" => "$w : latitude arrondie à 2 décimales (1 pour une adresse libre)", "{$p}_lng" => "$w : longitude, même arrondi"];
+    return [
+        'events' => ['id' => 'identifiant de ligne', 'sv' => 'version du schéma (1 = avant la v2)', 'd' => 'date locale Maroc AAAA-MM-JJ', 'h' => 'heure locale 0-23', 'sid' => 'identifiant de visite aléatoire (disparaît à la fermeture de l\'onglet)', 't' => 'type d\'événement : pv vue de page, dw temps passé, ph photos, sec section vue, bo début de réservation, st étape, er erreur (code), se recherche transfert, sy dates de séjour/excursion, ct contact, pd paiement réussi, pf paiement refusé', 'k' => 'famille : home, acc, exc, tr, legal, pay, other', 'i' => 'identifiant produit', 'u' => 'identifiant unité (appartement)', 's' => 'sous-type / code', 'v' => 'valeur numérique (secondes, nombre de personnes, montant MAD)', 'x' => 'détail court : trajet « lieu|ville > lieu|ville » ; sy « arrivée|départ|personnes »', 'dev' => 'm mobile, t tablette, d ordinateur', 'lg' => 'langue de la page', 'src' => 'source du trafic : direct, search, social, ads, email, other, site'],
+        'transfer_searches' => array_merge(['id' => 'identifiant de ligne', 'sv' => 'version du schéma', 'd' => 'date locale', 'h' => 'heure locale', 'sid' => 'identifiant de visite aléatoire', 'kind' => 'air (aéroport) ou city (ville)', 'trip' => 'one (aller simple) ou ret (aller-retour)', 'pax' => 'passagers (9 = plus de 8)', 'travel_date' => 'date du trajet recherchée', 'return_date' => 'date du retour recherchée'], $pl('from', 'Départ'), $pl('to', 'Arrivée'), ['dev' => 'appareil', 'lg' => 'langue', 'src' => 'source du trafic']),
+    ];
+}
+function st_export_tables(): array { return ['events' => 'st_ev', 'transfer_searches' => 'st_se']; }
+
+/** GET /stats/export?table=events|transfer_searches|all&format=csv|json&days=…|from=…&to=… — lignes anonymes, sans aucune donnée personnelle. */
+function stats_export(): never {
+    ensure_stats_schema();
+    [$a, $b] = st_range();
+    $tables = st_export_tables(); $dict = st_dictionary();
+    $want = (string)($_GET['table'] ?? 'all');
+    $pick = $want === 'all' ? array_keys($tables) : (isset($tables[$want]) ? [$want] : []);
+    if (!$pick) json_out(['error' => 'table'], 400);
+    $json = ($_GET['format'] ?? 'csv') === 'json';
+    $fetch = function (string $name) use ($tables, $dict, $a, $b) {
+        $cols = array_keys($dict[$name]);
+        return [$cols, q('SELECT ' . implode(',', $cols) . ' FROM ' . $tables[$name] . ' WHERE d BETWEEN ? AND ? ORDER BY id', [$a, $b])];
+    };
+    $fn = "sabor-voyages-$want-$a-$b";
+    header('Cache-Control: no-store');
+    if ($json) {
+        header('Content-Type: application/json; charset=utf-8'); header("Content-Disposition: attachment; filename=\"$fn.json\"");
+        echo '{"schema_version":' . ST_SCHEMA . ',"exported_at":' . json_encode(gmdate('c')) . ',"timezone":"Africa/Casablanca","range":["' . $a . '","' . $b . '"],"tables":{';
+        $first = true;
+        foreach ($pick as $name) {
+            [$cols, $st] = $fetch($name);
+            echo ($first ? '' : ',') . json_encode($name) . ':{"columns":' . json_encode($dict[$name], JSON_UNESCAPED_UNICODE) . ',"rows":[';
+            $first = false; $f2 = true;
+            while ($r = $st->fetch(PDO::FETCH_ASSOC)) { echo ($f2 ? '' : ',') . json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); $f2 = false; }
+            echo ']}';
+        }
+        echo '}}'; exit;
+    }
+    if (count($pick) > 1) json_out(['error' => 'csv_one_table'], 400);
+    header('Content-Type: text/csv; charset=utf-8'); header("Content-Disposition: attachment; filename=\"$fn.csv\"");
+    [$cols, $st] = $fetch($pick[0]);
+    $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF"); // BOM : Excel lit bien l'UTF-8
+    fputcsv($o, $cols);
+    $safe = fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") !== false && !is_numeric($v) ? "'" . $v : $v; // contre l'injection de formules Excel
+    while ($r = $st->fetch(PDO::FETCH_ASSOC)) fputcsv($o, array_map($safe, array_values($r)));
+    fclose($o); exit;
+}
 /* ====================== Real vs. busquedas (cifras del servidor, nunca del navegador) ====================== */
 
 /** Columna bookings.done_at : fecha en que el servicio se marcó como realizado (NULL = aún no). No cambia el estado de pago. */
