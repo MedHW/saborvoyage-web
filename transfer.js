@@ -27,7 +27,7 @@ const DEF={lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_km:5,sh
 const PAIRS=[['Marrakech','Casablanca',230],['Marrakech','Fès',550]];
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{},n=k=>{const v=parseFloat(String(c[k]).replace(',','.'));return isFinite(v)&&v>=0?v:DEF[k]};
-  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,short_on:![false,0,'0','off','non'].includes(c.short_on),short_km:n('short_km')||5,short_price:n('short_price')||50,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
+  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,short_on:![false,0,'0','off','non'].includes(c.short_on),short_km:n('short_km')||5,short_price:n('short_price')||50,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],mult:c.mult&&typeof c.mult==='object'?c.mult:{},pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 const leadTxt=m=>m>=60&&m%60===0?(m/60)+' h':m+' min';
 const cityRow=(city,c)=>c.cities.find(x=>nrm(x.city)===nrm(city))||{},num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0&&v!==''&&v!=null?x:null};
@@ -38,11 +38,18 @@ function shortFare(A,B,k,c){
   if(!c.short_on||!na||na!==nb||k>=c.short_km||A.type==='air'||B.type==='air')return null;
   return num(cityRow(A.city,c).short)||c.short_price;
 }
+/* price coefficient of a vehicle on the per-km price: set in admin (Transferts > mult), else mean of vehicle price / first vehicle price over the fixed bands (rounded to 0.05); same rule as vehicle_mult() on the server */
+function vmult(v){
+  const c=conf(),m=num((c.mult||{})[v.id]);if(m>0)return m;
+  const F=SV.fleet||[],ref=F[0]&&F[0].id;if(!ref||ref===v.id)return 1;
+  let s=0,n=0;['air','city'].forEach(k=>bands(k).forEach(b=>{const a=+((b.p||{})[ref])||0,x=+((b.p||{})[v.id])||0;if(a>0&&x>0){s+=x/a;n++}}));
+  return n?Math.round(s/n*20)/20:1;
+}
 function one(v,t,back){
   t=t||trip();
   if(t.short!=null)return t.short;
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b)return +((b.p||{})[v.id])||0}
-  return Math.round(t.k*(back?t.rb:t.r));
+  return Math.round(t.k*(back?t.rb:t.r)*vmult(v));
 }
 const API=window.SV_API||'https://admin.saborvoyage.com';
 const tripKey=()=>T.from&&T.to?[T.from.lat,T.from.lng,T.to.lat,T.to.lng].join(','):'';

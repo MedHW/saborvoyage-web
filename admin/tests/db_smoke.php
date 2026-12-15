@@ -187,5 +187,26 @@ must(function () {
     q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
 }, 'court trajet en ville');
 
+/* Prix entre villes selon le véhicule : coefficient réglé, ou calculé d'après les tranches */
+must(function () {
+    $fleet = [['id' => 'a'], ['id' => 'b'], ['id' => 'c']];
+    $air = [['km' => 10, 'p' => ['a' => 160, 'b' => 220, 'c' => 290]], ['km' => 20, 'p' => ['a' => 240, 'b' => 320, 'c' => 430]]];
+    $city = [['km' => 10, 'p' => ['a' => 130, 'b' => 170]]];
+    q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
+    $conf = tarif_conf();
+    ok(vehicle_mult($conf, $fleet, [$air, $city], 'a') === 1.0, 'coef : premier véhicule = 1');
+    $mb = vehicle_mult($conf, $fleet, [$air, $city], 'b'); $mc = vehicle_mult($conf, $fleet, [$air, $city], 'c');
+    ok(abs($mb - 1.35) < 1e-9 && abs($mc - 1.8) < 1e-9, "coef : calculé d'après les tranches ($mb / $mc)");
+    ok(vehicle_mult($conf, $fleet, [[], []], 'b') === 1.0, 'coef : sans tranches = 1');
+    $v = ['id' => 'b'];
+    ok(transfer_leg_price([], $v, 230, true, 7.7, null, $mb) === (int)round(230 * 7.7 * 1.35), 'prix : 230 km véhicule b = 2 391');
+    ok(transfer_leg_price([], ['id' => 'a'], 230, true, 7.7, null, 1.0) === 1771, 'prix : 230 km base = 1 771');
+    doc_put('tarif', 'conf', ['mult' => ['b' => '1,5', 'c' => '0', 'x' => 'abc']], 'test');
+    $c3 = tarif_conf();
+    ok(vehicle_mult($c3, $fleet, [$air, $city], 'b') === 1.5 && vehicle_mult($c3, $fleet, [$air, $city], 'c') === 1.8, 'coef : valeur de l\'admin prioritaire, 0 ou texte = calculé');
+    ok(transfer_leg_price([], $v, 3, false, 7.7, 50, 1.5) === 50, 'prix : court trajet reste identique pour tous');
+    q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
+}, 'prix au km par véhicule');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);
