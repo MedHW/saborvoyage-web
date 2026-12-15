@@ -103,5 +103,25 @@ must(function () {
     ok($old && $old['to'] === 'Autre adresse Marrakech', 'ancien trajet générique conservé tel quel');
 }, 'stats : trajets spécifiques');
 
+/* 9. Panel "Réel" : solo dinero verificado del servidor; sandbox excluido; hecho / cancelado / reembolsado separados */
+must(function () use ($mk) {
+    $today = st_local()->format('Y-m-d'); $nw = gmdate('Y-m-d H:i:s');
+    $set = function (string $ref, array $f) { $sq = []; $v = []; foreach ($f as $k => $x) { $sq[] = "$k=?"; $v[] = $x; } $v[] = $ref; q('UPDATE bookings SET ' . implode(',', $sq) . ' WHERE ref=?', $v); };
+    $r1 = $mk('real1@example.com', 10000); $set($r1, ['status' => 'paid', 'paid_c' => 10000, 'paid_at' => $nw, 'gateway' => 'payzone', 'promo_code' => 'PROMO1', 'promo_c' => 1000]);
+    $r2 = $mk('real2@example.com', 20000); $set($r2, ['status' => 'paid', 'paid_c' => 20000, 'paid_at' => $nw, 'gateway' => 'payzone']);
+    ensure_done_column(); $set($r2, ['done_at' => $nw]);
+    $r3 = $mk('real3@example.com', 30000); $set($r3, ['status' => 'refunded', 'paid_c' => 30000, 'refunded_c' => 30000, 'paid_at' => $nw, 'gateway' => 'payzone']);
+    $r4 = $mk('real4@example.com', 40000); $set($r4, ['status' => 'cancelled', 'paid_c' => 40000, 'paid_at' => $nw, 'gateway' => 'payzone']);
+    $r5 = $mk('test5@example.com', 99900); $set($r5, ['status' => 'paid', 'paid_c' => 99900, 'paid_at' => $nw, 'gateway' => 'sandbox']);
+    $R = st_real($today, $today, '', false);
+    ok($R['paid']['n'] === 2 && abs($R['paid']['amount'] - 300.0) < 0.01, 'réel : 2 payées, 300 MAD (sandbox exclu) — obtenu ' . $R['paid']['n'] . ' / ' . $R['paid']['amount']);
+    ok($R['paid']['done'] === 1 && abs($R['closed']['done_amount'] - 200.0) < 0.01, 'service réalisé : 1, 200 MAD');
+    ok($R['closed']['cancelled_n'] === 1 && abs($R['closed']['to_refund'] - 400.0) < 0.01, 'annulée à rembourser : 400 MAD');
+    ok($R['closed']['refunded_n'] === 1 && abs($R['closed']['refunded_amount'] - 300.0) < 0.01, 'remboursée : 300 MAD');
+    ok($R['paid']['promo_n'] === 1 && abs($R['paid']['promo_amount'] - 10.0) < 0.01, 'promo : 1 code, 10 MAD de remise');
+    $T = st_real($today, $today, '', true);
+    ok($T['paid']['n'] >= $R['paid']['n'] + 1, 'avec les tests inclus : les paiements sandbox apparaissent');
+}, 'stats : bloc réel');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);
