@@ -394,6 +394,7 @@ addAr({
 "Redirection vers le paiement sécurisé":"جارٍ التحويل إلى الدفع الآمن",
 "Nous vous envoyons sur la page de paiement Payzone. Ne fermez pas cette fenêtre.":"نحوّلك إلى صفحة الدفع Payzone. لا تغلق هذه النافذة.",
 "Le paiement en ligne n'est pas encore ouvert. Écrivez-nous sur WhatsApp pour réserver.":"الدفع عبر الإنترنت غير مفتوح بعد. راسلنا على واتساب للحجز.",
+"Le paiement en ligne est momentanément indisponible. Rien n'a été débité. Réservez par WhatsApp, nous confirmons tout de suite :":"الدفع عبر الإنترنت غير متاح مؤقتًا. لم يُخصم أي مبلغ. احجز عبر واتساب وسنؤكد لك فورًا:",
 "Le service de paiement ne répond pas. Rien n'a été débité. Réessayez dans un instant.":"خدمة الدفع لا تستجيب. لم يُخصم أي مبلغ. أعد المحاولة بعد لحظات.",
 "La réservation n'a pas pu être enregistrée. Rien n'a été débité.":"تعذّر تسجيل الحجز. لم يُخصم أي مبلغ.",
 "Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.":"تتم معالجة الدفع بالبطاقة من طرف Payzone في صفحتها الآمنة، مع مصادقة 3-D Secure.",

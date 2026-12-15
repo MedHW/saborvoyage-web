@@ -451,8 +451,10 @@ function booking_create(array $in): array {
     try {
         $g = gw_create($b);
     } catch (Throwable $e) {
-        q("UPDATE bookings SET status='failed', note=?, updated_at=? WHERE id=?", ['Erreur passerelle : ' . mb_substr($e->getMessage(), 0, 300), now_utc(), $b['id']]);
-        audit('passerelle_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 500));
+        $why = get_class($e) . ' : ' . $e->getMessage() . ' [' . basename($e->getFile()) . ':' . $e->getLine() . ']' . gw_diag();   // motif exact, sans aucune clé
+        error_log('[saborvoyage] passerelle : ' . $why);
+        q("UPDATE bookings SET status='failed', note=?, updated_at=? WHERE id=?", ['Erreur passerelle : ' . mb_substr($why, 0, 300), now_utc(), $b['id']]);
+        audit('passerelle_erreur', null, 'booking', $ref, mb_substr($why, 0, 500));
         promo_release($ref);
         throw new BookingError('Le service de paiement ne répond pas. Réessayez dans un instant.', 502, ['code' => 'gateway']);
     }
