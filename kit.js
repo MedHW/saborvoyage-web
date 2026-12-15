@@ -8,6 +8,17 @@ const money=n=>window.CUR?CUR.show(n):mad(n);
 const curNote=()=>window.CUR?'<p class="k-note cur-note">'+CUR.note()+'</p>':'';
 const payAmt=n=>window.CUR?CUR.pay(n):mad(n);
 const img=id=>id&&String(id).startsWith('p:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.png':''):!id?'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==':String(id).startsWith('a:')?(window.SV_MEDIA||'/_blob/')+encodeURIComponent(id.slice(2))+(window.SV_MEDIA?'.jpg':''):(window.SV_IMG||'')+'img/'+encodeURIComponent(id)+'.jpg';
+/* Source unique des montants à payer (en centimes entiers, comme le serveur : acompte = round(net × 30 / 100)).
+   total = prix avant remise, disc = remise du code promo, mode = 'full' | 'dep'. */
+const DEP=30;
+function split(total,disc,mode){
+  const t=Math.round(total*100),d=Math.round((disc||0)*100),net=t-d,dep=Math.round(net*DEP/100),due=mode==='dep'?dep:net;
+  return {total:t/100,disc:d/100,net:net/100,dep:dep/100,due:due/100,rest:(net-due)/100,mode:mode==='dep'?'dep':'full'};
+}
+/* Bloc « à payer maintenant / solde » : se redessine avec le reste à chaque changement de formule */
+function dueBox(s,cls,restTxt){
+  return '<div class="'+cls+' k-due" data-due="'+s.due+'"><p class="k-drow"><span>À payer maintenant</span><b>'+payAmt(s.due)+'</b></p>'+(s.rest>0?'<p class="k-drow"><span>'+restTxt+'</span><b>'+payAmt(s.rest)+'</b></p>':'')+'</div>';
+}
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -60,7 +71,6 @@ function openBooking(kind,item,unit){
   B={kind,item,unit,step:1,n:2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
-  window.Promo&&Promo.reset();
   render();bk.hidden=false;document.body.classList.add('k-lock');
   window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
 }
@@ -68,13 +78,13 @@ function field(label,id,html){return '<label class="k-f" for="'+id+'"><span>'+la
 function summary(){
   const t=total();
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
-  const dep=Math.round(t*0.3*100)/100;
+  const dd0=window.Promo?Promo.disc(t,B.kind):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
    '<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' sur place</small></span></label></fieldset>'+curNote()+'</div>';
+   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' sur place</small></span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
 }
 function render(){
   const it=B.item,t=total();
@@ -102,11 +112,11 @@ function render(){
   }else if(B.step===2){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
-    const dd=t==null||!window.Promo?0:Promo.disc(t,B.kind),net=t==null?null:Math.round((t-dd)*100)/100;
-    const amt=net==null?null:(B.pay==='dep'?Math.round(net*0.3*100)/100:net);
+    const dd=t==null||!window.Promo?0:Promo.disc(t,B.kind),S2=t==null?null:split(t,dd,B.pay),net=S2&&S2.net,amt=S2&&S2.due;
     if(t!=null&&window.Promo){Promo.attach({kind:B.kind,email:()=>{const e=body.querySelector('#k-ml');return e?e.value:B.mail},redraw:()=>{readContact();render()}});
       h+=Promo.html(B.kind);
       if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
+    if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+payAmt(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
@@ -141,7 +151,7 @@ body.addEventListener('click',e=>{
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});return}
     if(window.Promo&&Promo.unapplied()){er.textContent='Appliquez votre code promo, ou videz le champ.';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
-    const P={kind:B.kind,pay:B.pay,expect:window.Promo?Math.round((total()-Promo.disc(total(),B.kind))*100)/100:total(),promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
+    const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
@@ -167,7 +177,7 @@ body.addEventListener('change',e=>{
 function allPhotos(r){return r.units.flatMap(u=>u.ph)}
 function findAcc(id){return SV.acc.find(r=>r.id===id)}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={split,dueBox,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');
