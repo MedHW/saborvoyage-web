@@ -39,7 +39,7 @@ function tg_chat(): string { $c = trim((string)(tg_cfg()['chat_id'] ?? '')); ret
 function tg_ready(): bool { return tg_token() !== '' && (tg_chat() !== '' || array_filter((array)(tg_cfg()['chats'] ?? [])) !== []); }
 /** Idioma de los avisos: ingles por defecto ('telegram_lang' / 'lang' => 'en'|'fr'|'es'). */
 function tg_lang(): string { $l = (string)(tg_cfg()['lang'] ?? 'en'); return in_array($l, ['fr', 'es'], true) ? $l : 'en'; }
-const TG_EN = ['Test Sabor Voyages' => 'Sabor Voyages test', 'Les avis de paiement arriveront ici.' => 'Payment alerts will arrive here.', 'Remboursement enregistré' => 'Refund recorded', 'Paiement reçu' => 'Payment received',
+const TG_EN = ['Test Sabor Voyages' => 'Sabor Voyages test', 'Les avis de paiement arriveront ici.' => 'Payment alerts will arrive here.', 'Remboursement enregistré' => 'Refund recorded', 'Paiement reçu' => 'Payment received', 'historique' => 'history',
     'Remboursé' => 'Refunded', 'Total' => 'Total', 'Payé' => 'Paid', 'Paiement complet' => 'Paid in full', 'Paiement partiel (acompte) · reste sur place' => 'Partial payment (deposit) · balance due on site',
     'Trajet' => 'Transfer', 'Départ' => 'Departure', 'Retour' => 'Return', 'Passagers' => 'Passengers', 'vol' => 'flight', 'Logement' => 'Accommodation', 'Séjour' => 'Stay', 'nuits' => 'nights', 'voyageurs' => 'guests', 'pers.' => 'ppl', 'prise en charge' => 'pickup'];
 /** Traduce un texto escrito en frances (con su version en espanol); en ingles usa TG_EN. */
@@ -125,13 +125,14 @@ function tg_concept(array $b): array {
 }
 
 /** Texto del aviso. $kind: 'pay' | 'refund' | 'test'. */
-function tg_text(string $kind, array $b = []): string {
+function tg_text(string $kind, array $b = [], bool $hist = false): string {
     $T = fn($fr, $esx) => tg_tr($fr, $esx);
     if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyages', 'Prueba Sabor Voyages') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
     $dt = fn(?string $utc) => $utc ? (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('d/m/Y H:i') : '—';
     $cur = (string)$b['currency']; $m = fn(int $c) => tg_h(money($c, $cur));
     $icon = ['transfer' => '🚐', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
-    $head = $kind === 'refund' ? '↩️ <b>' . $T('Remboursement enregistré', 'Reembolso registrado') . '</b>' : '💰 <b>' . $T('Paiement reçu', 'Pago recibido') . '</b>';
+    $hs = $hist ? ' · ' . $T('historique', 'histórico') : '';
+    $head = $kind === 'refund' ? '↩️ <b>' . $T('Remboursement enregistré', 'Reembolso registrado') . $hs . '</b>' : '💰 <b>' . $T('Paiement reçu', 'Pago recibido') . $hs . '</b>';
     $who = [tg_h((string)$b['customer_name'])];
     $o = $head . '  ' . $icon . "\n━━━━━━━━━━━━━━\n"
        . '👤 ' . tg_h((string)$b['customer_name']) . "\n"
@@ -149,19 +150,38 @@ function tg_text(string $kind, array $b = []): string {
 }
 
 /** Avisa de un cobro o reembolso real al destino «Total» y al de su tipo. Sin config, reserva TEST o aviso ya enviado: no hace nada. Nunca lanza. */
-function tg_notify_booking(string $kind, array $b): void {
+function tg_notify_booking(string $kind, array $b, bool $hist = false): array {
+    $res = ['sent' => 0, 'err' => false];
     try {
-        if (!tg_ready()) return;
-        if (b_test($b)) return;
-        $text = tg_text($kind, $b);
+        if (!tg_ready()) return $res;
+        if (b_test($b)) return $res;
+        $text = tg_text($kind, $b, $hist);
         foreach (array_unique(['tot', tg_kind_dest((string)$b['kind'])]) as $dest) {
             if (!tg_target($dest)) continue;
             $key = ($kind === 'refund' ? 'tgr:' : 'tgp:') . $b['ref'] . ($dest === 'tot' ? '' : ':' . $dest);
             if (!nt_claim($key)) continue;
-            try { tg_send($text, $dest); }
-            catch (Throwable $e) { nt_release($key); audit('telegram_erreur', null, 'booking', (string)$b['ref'], $dest . ' : ' . mb_substr($e->getMessage(), 0, 200)); }
+            try { tg_send($text, $dest); $res['sent']++; if ($hist) usleep(1200000); }   // Telegram limita ~20 mensajes/min por grupo
+            catch (Throwable $e) { $res['err'] = true; nt_release($key); audit('telegram_erreur', null, 'booking', (string)$b['ref'], $dest . ' : ' . mb_substr($e->getMessage(), 0, 200)); }
         }
-    } catch (Throwable $e) { error_log('tg_notify_booking: ' . $e->getMessage()); }
+    } catch (Throwable $e) { error_log('tg_notify_booking: ' . $e->getMessage()); $res['err'] = true; }
+    return $res;
+}
+/** Pagos reales ya cobrados cuyo aviso aun no salio (historico): [filas]. */
+function tg_history_pending(): array {
+    ensure_booking_schema(); nt_meta_table(); $o = [];
+    foreach (q("SELECT * FROM bookings WHERE status='paid' AND paid_c>0 AND " . SV_SQL_REAL . " ORDER BY paid_at, id LIMIT 3000")->fetchAll() as $b) {
+        $b['d'] = json_decode((string)$b['details'], true) ?: [];
+        $miss = false; foreach (array_unique(['tot', tg_kind_dest((string)$b['kind'])]) as $d) if (tg_target($d) && !nt_meta_get('tgp:' . $b['ref'] . ($d === 'tot' ? '' : ':' . $d))) $miss = true;
+        if ($miss) $o[] = $b;
+    }
+    return $o;
+}
+/** Envia un lote (max. $max reservas, de la mas antigua a la mas reciente). Mismas claves que los avisos en vivo: nunca hay duplicados. */
+function tg_history_send(int $max = 12): array {
+    @set_time_limit(120);
+    $todo = tg_history_pending(); $n = 0; $err = false;
+    foreach (array_slice($todo, 0, $max) as $b) { $r = tg_notify_booking('pay', $b, true); if ($r['err']) { $err = true; break; } $n++; }
+    return ['sent' => $n, 'left' => count($todo) - $n, 'err' => $err];
 }
 
 /** Busca el chat al que el usuario ha escrito al bot (getUpdates) y lo guarda. Devuelve [ok, mensaje]. */
@@ -265,6 +285,11 @@ function telegram_page(array $u): never {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
         elseif (($_POST['do'] ?? '') === 'detect') { [$good, $m] = tg_detect_chat(); $good ? $ok = $m : $err = $m; audit('telegram_detect', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
+        elseif (($_POST['do'] ?? '') === 'history') {
+            if (!tg_ready()) $err = 'Telegram n\'est pas prêt.';
+            else { $r = tg_history_send(); audit('telegram_historique', $u, 'telegram', '', $r['sent'] . ' envoyés, ' . $r['left'] . ' restants');
+                   $r['err'] ? $err = 'Envoi interrompu par Telegram après ' . $r['sent'] . ' paiement(s) ; patientez une minute et recliquez.' : $ok = $r['sent'] . ' paiement(s) envoyé(s).' . ($r['left'] ? ' Il en reste ' . $r['left'] . ' : recliquez pour envoyer la suite.' : ' Tout l\'historique est envoyé.'); }
+        }
         elseif (($_POST['do'] ?? '') === 'topics') { [$good, $m] = tg_make_topics(); $good ? $ok = $m : $err = $m; audit('telegram_themes', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'test') {
             $sent = []; $bad = [];
@@ -287,6 +312,7 @@ function telegram_page(array $u): never {
       . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
       . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant (fichier sabor-private/config.php)') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
       . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
+      . (tg_ready() && can_edit($u) ? (($hp = count(tg_history_pending())) ? '<p class="hint">' . $hp . ' paiement(s) réel(s) déjà encaissé(s) n\'ont pas encore été annoncés (hors TEST). Envoi par lots de 12, du plus ancien au plus récent, sans doublon.</p><p>' . $btn('history', 'Envoyer les paiements déjà encaissés', 'ghost') . '</p>' : '<p class="hint">Tous les paiements déjà encaissés ont été annoncés.</p>') : '')
       . '<h2>Mise en place</h2>' . $steps;
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
