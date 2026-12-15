@@ -356,7 +356,7 @@ function resolve_place($p, string $which): array {
         $o['note'][] = 'Adresse saisie à la main : le prix est calculé depuis le centre de ' . $z['city'] . '. Confirmer l\'adresse exacte avec le client.';
         $nn = ' ' . norm_txt($name) . ' ';
         foreach (array_unique(array_column($base, 'city')) as $city) if ($city !== $z['city'] && strlen(norm_txt($city)) >= 3 && str_contains($nn, ' ' . norm_txt($city) . ' '))
-            $o['alert'][] = 'L\'adresse cite « ' . $city . ' » mais la zone retenue est ' . $z['city'] . '.';
+            throw new BookingError('L\'adresse « ' . $name . ' » cite ' . $city . ' mais le point retenu est à ' . $z['city'] . ' : sélectionnez le lieu dans la liste.');
         return $o;
     }
     throw new BookingError('Lieu inconnu : rechargez la page.');
@@ -425,6 +425,10 @@ function price_booking(array $in): array {
         $conf = tarif_conf();
         $ti = transfer_info($from['lat'], $from['lng'], $to['lat'], $to['lng']);
         $km = $ti['km']; $dsrc = $ti['src']; $out = $ti['out'];
+        /* garde-fou : deux villes différentes de la base ne peuvent pas être à moins de 8 km l'une de l'autre (point mal résolu → prix faux) */
+        $known = array_map(fn($b) => norm_txt($b['city']), array_values(loc_base())); $cf = norm_txt($from['city']); $ct = norm_txt($to['city']);
+        if ($cf !== $ct && in_array($cf, $known, true) && in_array($ct, $known, true) && $km < 8)
+            throw new BookingError('Le lieu de départ et celui d\'arrivée semblent mal placés (' . $from['city'] . ' → ' . $to['city'] . ', ' . $km . ' km). Choisissez-les de nouveau dans la liste.', 400, ['code' => 'place']);
         if ($km > 1500) throw new BookingError('Trajet trop long : contactez-nous.', 400, ['code' => 'far']);
         $lead = $ti['lead'];
         $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify("+$lead minutes")->format('Y-m-d H:i');

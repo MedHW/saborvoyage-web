@@ -82,6 +82,11 @@ const st=await p.evaluate(()=>({kind:Transfer.state.kind,from:Transfer.state.fro
 await p.evaluate(()=>{const T=Transfer.state;T.from=Loc.get('rak');T.to=null;T.kind='air'});await p.evaluate(()=>SVgo('transfert'));await p.waitForSelector('[data-ac=to]');
 await typeIn('to','marrakech');o=await opts('to');assert(o.length&&!o.some(x=>/Aéroport/.test(x)),o.join('|'));ok('depuis un aéroport : destination sans aéroports');
 
+{ /* bug « Ouarzazate → Marrakech centre-ville à 130 MAD » : l'entrée libre prend la ville CITÉE dans le texte, pas celle de l'autre bout */
+  const f=Loc.search('Marrakech centre-ville','Ouarzazate','oz-centre','').find(x=>x.free);assert(f&&f.city==='Marrakech'&&Math.abs(f.lat-31.6295)<.01,'entrée libre mal placée : '+JSON.stringify(f));
+  const g=Loc.search('mon riad','Ouarzazate','oz-centre','').find(x=>x.free);assert(g.city==='Ouarzazate','sans ville citée : ville de l\'autre bout');
+  const h=Loc.search('Hotel Atlas Essaouira','Marrakech','mk-centre','').find(x=>x.free);assert(h.city==='Essaouira');ok('entrée libre : la ville du texte prime');
+}
 /* ---------- D. l'image d'accueil seulement quand le départ est un aéroport ---------- */
 const greetCount=async(from,to)=>{await p.evaluate(([f,t])=>{const T=Transfer.state;T.dist=null;T.from=Loc.get(f);T.to=Loc.get(t);T.kind=Loc.get(f).type==='air'||Loc.get(t).type==='air'?'air':'city';T.step='pay';T.veh=SV.fleet[0];T.c.fn='Ana';T.c.ln='Lopez';Transfer.page()},[from,to]);await p.waitForTimeout(700);return p.evaluate(()=>{return {sec:document.querySelectorAll('.tgreet').length,img:document.querySelectorAll('img[src*="accueil-chauffeur"],.tg-ph img').length,pancarte:/pancarte/i.test(document.getElementById('view').innerText)}})};
 let g=await greetCount('rak','mk-gueliz');assert.strictEqual(g.sec,1);assert(g.img>=1);ok('aéroport → ville : image avec pancarte');

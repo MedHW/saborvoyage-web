@@ -143,7 +143,7 @@ function mount(el){
       if(inp.value.trim()!==q||T[k]||document.activeElement!==inp)return;
       const seen=new Set(res.filter(r=>!r.free).map(r=>r.name.toLowerCase()));/* l'entrée libre ne doit pas masquer le vrai lieu du même nom */x=x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6);
       const free=res.find(r=>r.free),loc=res.filter(r=>!r.free);
-      const b=x[0];if(free&&b&&b.lat!=null&&(b.score>=.5||b.g)&&(b.km==null||b.km<80)){free.lat=b.lat;free.lng=b.lng;free.city=b.city}
+      /* l'entrée libre garde le centre de sa zone (le serveur n'accepte que celui-là) : on ne la déplace jamais vers un résultat de recherche */
       draw(ul,[...loc,...x,...(free?[free]:[])],head,x.length?loc.length:-1,false);inp.setAttribute('aria-expanded',String(!ul.hidden));
     }).catch(()=>{if(inp.value.trim()===q)draw(ul,res,head,-1,false)})},220);
   }

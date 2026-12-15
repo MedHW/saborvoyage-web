@@ -144,7 +144,9 @@ function search(q,ctxCity,skipId,mode,fuzzy){
   out.sort((a,b)=>b.s-a.s||a.l.rank-b.l.rank);
   out=out.slice(0,toks.length?8:7).map(x=>x.l);
   if(mode!=='air'&&toks.length&&String(q).trim().length>=3){
-    const city=ctxCity||(out[0]&&out[0].city)||'Marrakech',z=base.find(b=>b.city===city&&b.type==='zone')||base.find(b=>b.city===city)||base[3];
+    /* la ville citée dans le texte prime (« Marrakech centre-ville » depuis Ouarzazate = Marrakech, jamais la ville de l'autre bout) */
+    const qn=' '+nz(q)+' ',cited=[...new Set(base.map(b=>b.city))].filter(c=>nz(c).length>=3&&qn.includes(' '+nz(c)+' ')).sort((a,b)=>nz(b).length-nz(a).length)[0];
+    const city=cited||ctxCity||(out[0]&&out[0].city)||'Marrakech',z=base.find(b=>b.city===city&&b.type==='zone')||base.find(b=>b.city===city)||base[3];
     out.push({id:'free',name:String(q).trim().slice(0,80),city,type:'autre',lat:z.lat,lng:z.lng,free:true});
   }
   return out;
