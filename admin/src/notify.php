@@ -22,9 +22,19 @@ function nt_claim(string $k): bool { nt_meta_table(); try { q('INSERT INTO meta 
 function nt_release(string $k): void { try { q('DELETE FROM meta WHERE k=?', [$k]); } catch (Throwable $e) {} }
 
 /* ---------- Telegram ---------- */
-function tg_cfg(): array { $c = cfg()['telegram'] ?? []; return is_array($c) ? $c : []; }
-/** Jeton: config.local.php prioritario; si no, el guardado desde el admin por el propietario (tabla meta, nunca se muestra entero). */
-function tg_token(): string { $t = trim((string)(tg_cfg()['bot_token'] ?? '')); if ($t !== '') return $t; try { return trim((string)(nt_meta_get('tg_token') ?? '')); } catch (Throwable $e) { return ''; } }
+/** Config de Telegram: config.local.php (prioritaria) y, si falta algo, ~/sabor-private/config.php, el archivo privado fuera de public_html donde ya esta google_key:
+    <?php return ['google_key' => '…', 'telegram_token' => '123456:ABC…', 'telegram_lang' => 'fr'];   (opcional: 'telegram_chat_id', o 'telegram' => [...] con las mismas claves que en config.local.php) */
+function tg_cfg(): array {
+    static $c = null; if ($c !== null && !defined('SV_TG_NOCACHE')) return $c;
+    $a = cfg()['telegram'] ?? []; $a = is_array($a) ? $a : [];
+    $p = [];
+    foreach (private_dirs() as $d) if (is_file($d . '/config.php')) { $x = @include $d . '/config.php'; if (is_array($x)) { $p = $x; break; } }
+    $pa = is_array($p['telegram'] ?? null) ? $p['telegram'] : [];
+    foreach (['token' => 'bot_token', 'chat_id' => 'chat_id', 'lang' => 'lang'] as $flat => $k) if (isset($p['telegram_' . $flat]) && !isset($pa[$k])) $pa[$k] = $p['telegram_' . $flat];
+    return $c = $a + $pa;
+}
+/** Jeton: solo de archivos del servidor (nunca de una pagina del admin). */
+function tg_token(): string { return trim((string)(tg_cfg()['bot_token'] ?? ''), " \t\n\r'\""); }
 function tg_chat(): string { $c = trim((string)(tg_cfg()['chat_id'] ?? '')); return $c !== '' ? $c : trim((string)(nt_meta_get('tg_chat') ?? '')); }
 function tg_ready(): bool { return tg_token() !== '' && (tg_chat() !== '' || array_filter((array)(tg_cfg()['chats'] ?? [])) !== []); }
 function tg_lang(): string { return (tg_cfg()['lang'] ?? 'fr') === 'es' ? 'es' : 'fr'; }
@@ -151,7 +161,7 @@ function tg_notify_booking(string $kind, array $b): void {
 
 /** Busca el chat al que el usuario ha escrito al bot (getUpdates) y lo guarda. Devuelve [ok, mensaje]. */
 function tg_detect_chat(): array {
-    if (tg_token() === '') return [false, 'Ajoutez d\'abord le jeton du bot dans config.local.php.'];
+    if (tg_token() === '') return [false, 'Ajoutez d\'abord le jeton du bot dans sabor-private/config.php.'];
     try {
         $j = tg_call('getUpdates', ['limit' => 100, 'timeout' => 0]);
         $id = ''; $name = '';
@@ -249,13 +259,6 @@ function telegram_page(array $u): never {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
-        elseif (($_POST['do'] ?? '') === 'token') {
-            $t = trim((string)($_POST['tok'] ?? ''));
-            if ($u['role'] !== 'owner') $err = 'Seul le propriétaire peut enregistrer le jeton.';
-            elseif (!preg_match('/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/', $t)) $err = 'Jeton invalide : il ressemble à 123456789:AAH… (copiez-le tel quel depuis BotFather).';
-            else { try { nt_meta_set('tg_token', $t); $j = tg_call('getMe'); $ok = 'Jeton enregistré : bot @' . ($j['result']['username'] ?? '?') . ' reconnu.'; audit('telegram_jeton', $u, 'telegram', '', 'Jeton enregistré'); }
-                   catch (Throwable $e) { nt_meta_set('tg_token', ''); $err = 'Telegram refuse ce jeton : ' . $e->getMessage(); } }
-        }
         elseif (($_POST['do'] ?? '') === 'detect') { [$good, $m] = tg_detect_chat(); $good ? $ok = $m : $err = $m; audit('telegram_detect', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'topics') { [$good, $m] = tg_make_topics(); $good ? $ok = $m : $err = $m; audit('telegram_themes', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'test') {
@@ -270,17 +273,15 @@ function telegram_page(array $u): never {
     $st = fn(bool $x, string $a, string $b) => '<span class="bd ' . ($x ? 'bd-paid' : 'bd-pending') . '">' . h($x ? $a : $b) . '</span>';
     $btn = fn($do, $t, $cls) => can_edit($u) ? '<form method="post" style="display:inline"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="sv-btn ' . $cls . '">' . h($t) . '</button></form> ' : '';
     $th = []; foreach (TG_DEST as $d => $name) $th[] = $st((bool)tg_target($d) && (!empty((tg_cfg()['chats'] ?? [])[$d]) || nt_meta_get('tg_th_' . $d) !== null), $name . ' ✓', $name . ' —');
-    $tokForm = $u['role'] === 'owner' ? '<form method="post" autocomplete="off" class="ed-test"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="token">'
-        . '<label class="sv-f"><span>Jeton du bot (BotFather)</span><input name="tok" type="password" autocomplete="off" placeholder="' . ($tok !== '' ? 'enregistré (••••' . h(substr($tok, -4)) . ') : collez-en un autre pour le remplacer' : '123456789:AAH…') . '"></label><button class="sv-btn ghost">Enregistrer le jeton</button></form>' : '';
-    $steps = '<ol><li>Dans Telegram, ouvrez <b>@BotFather</b>, envoyez <code>/newbot</code>, choisissez un nom puis un identifiant finissant par « bot ». BotFather donne un <b>jeton</b> : collez-le ci-dessus (il reste sur le serveur).</li>'
+    $steps = '<ol><li>Dans Telegram, ouvrez <b>@BotFather</b>, envoyez <code>/newbot</code>, choisissez un nom puis un identifiant finissant par « bot ». BotFather donne un <b>jeton</b> : il ne se saisit jamais ici, mais dans le fichier privé du serveur <code>sabor-private/config.php</code> (ligne <code>\'telegram_token\' =&gt; \'…\'</code>).</li>'
       . '<li>Créez un <b>groupe</b> Telegram (« Sabor Voyages »), ajoutez les personnes de l\'équipe, puis ouvrez ses réglages → <b>Thèmes</b> (activer).</li>'
       . '<li>Ajoutez votre bot au groupe et nommez-le <b>administrateur</b> (droit « Gérer les thèmes »). Écrivez un message dans le groupe.</li>'
       . '<li>Ici : <b>Détecter la discussion</b> → <b>Créer les thèmes</b> (Total, Trajets, Logements, Excursions) → <b>Envoyer un message de test</b>.</li></ol>'
       . '<p class="hint">Variante sans thèmes : un groupe par catégorie, à déclarer dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'chats\' =&gt; [\'tot\' =&gt; \'-100…\', \'trf\' =&gt; \'-100…\', \'acc\' =&gt; …, \'exc\' =&gt; …]]</code>. Langue des avis : <code>\'lang\' =&gt; \'es\'</code> pour l\'espagnol.</p>';
     $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok)
       . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
-      . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
-      . $tokForm . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
+      . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant (fichier sabor-private/config.php)') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
+      . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
       . '<h2>Mise en place</h2>' . $steps;
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
