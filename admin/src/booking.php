@@ -619,14 +619,15 @@ function booking_apply_result(array $b, array $r): string {
     $b = booking_get($ref);
     /* el aviso trae el nombre de la cuenta comercial: si es de pruebas, la reserva se marca TEST ANTES de emitir factura (serie TEST, fuera de la contabilidad) */
     $ma = is_array($r['raw'] ?? null) ? (string)($r['raw']['merchantAccount'] ?? '') : '';
-    if (!b_test($b) && $ma !== '' && preg_match('/test|sandbox|demo|uat|staging/i', $ma)) {
-        q('UPDATE bookings SET is_test=1, updated_at=? WHERE id=?', [now_utc(), $b['id']]); audit('reservation_test_auto', null, 'booking', $ref, 'Cuenta comercial de pruebas (' . mb_substr($ma, 0, 40) . ') : réservation marquée TEST.'); $b = booking_get($ref);
+    $why = !b_test($b) ? gw_notice_test_reason(is_array($r['raw'] ?? null) ? $r['raw'] : []) : '';
+    if ($why !== '') {
+        q('UPDATE bookings SET is_test=1, updated_at=? WHERE id=?', [now_utc(), $b['id']]); audit('reservation_test_auto', null, 'booking', $ref, 'Paiement de test détecté (' . $why . ') : réservation marquée TEST.'); $b = booking_get($ref);
     }
     try { promo_redeem($b); } catch (Throwable $e) { audit('promo_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
     stats_server_event($b, 'pd');
     audit('paiement_ok', null, 'booking', $ref, money((int)$b['paid_c']) . ' encaissés (' . $b['gateway'] . ', transaction ' . ($b['gw_tx'] ?: '—') . ')');
     $conflict = false;
-    if ($b['kind'] === 'acc') $conflict = block_calendar($b);
+    if ($b['kind'] === 'acc' && !b_test($b)) $conflict = block_calendar($b);   // una reserva de prueba no bloquea fechas reales (ni iCal público)
     if ($conflict) {
         q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['CONFLIT DE DATES : ces dates sont aussi bloquées par une autre réservation. Contacter le client (relogement ou remboursement).', now_utc(), $b['id']]);
         audit('conflit_dates', null, 'booking', $ref, 'Paiement reçu mais dates déjà occupées.');
@@ -693,9 +694,10 @@ function booking_set_test(array $b, ?array $u, bool $on): array {
         $n = q("UPDATE bookings SET is_test=1, updated_at=? WHERE id=? AND is_test=0 AND gateway<>'sandbox'", [$now, $b['id']])->rowCount();
         if (!$n) return ['err' => 'Déjà marquée comme test.'];
         try { q('UPDATE st_ev SET x=? WHERE x=?', [$ref . '|test', $ref]); } catch (Throwable $e) {}
+        try { unblock_calendar($b); } catch (Throwable $e) {}   // libera las fechas del calendario/iCal
         audit('reservation_marquee_test', $u, 'booking', $ref, 'Marquée comme TEST (paiement avec les identifiants de test) : exclue de la comptabilité et des statistiques réelles');
         $ok = 'Réservation marquée comme TEST : elle n\'apparaît plus dans les totaux, les statistiques réelles ni les exports (sauf « Afficher les tests »).';
-        try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test']) { $ok .= ' Elle a une facture de la série réelle (' . $i0['number'] . ') : utilisez « Annuler les factures par avoir » pour garder la numérotation sans trou.'; break; } } catch (Throwable $e) {}
+        try { $rc = booking_test_credit(booking_get($ref), $u); if (isset($rc['ok'])) $ok .= ' ' . $rc['ok']; } catch (Throwable $e) {}   // factura real -> avoir automatico (FA + AV = 0)
         return ['ok' => $ok];
     }
     $has = false; try { ensure_bureau_schema(); $has = (bool)invoices_of($b); } catch (Throwable $e) {}

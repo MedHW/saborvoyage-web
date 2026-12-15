@@ -41,7 +41,7 @@ function ui_css(): string { return '<link rel="stylesheet" href="/assets/ui.css?
 function ui_body(string $extra = ''): string { return trim($extra . ' ui ui-' . ui_variant()); }
 /** Pastille du menu : réservations à regarder (paiement à vérifier ou solde à encaisser). */
 function nav_todo(): int {
-    try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE gateway<>\'sandbox\' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
+    try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
 }
 function topbar(array $u, string $cur = ''): string {
     $ic = [

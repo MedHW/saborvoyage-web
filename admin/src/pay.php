@@ -158,6 +158,15 @@ function gw_is_test(): bool {
     $host = (string)parse_url(trim((string)($c['paywall_url'] ?? '')), PHP_URL_HOST);
     return (bool)preg_match('/test|sandbox|demo|uat|staging/i', $host . ' ' . (string)($c['merchant_account'] ?? ''));
 }
+/** ¿El aviso/cargo verificado es de PRUEBA? Devuelve el motivo o ''. Cuenta comercial con aspecto de test, banderas de test del propio aviso o tarjeta de prueba conocida (BIN 411111, 424242, 555555, 510510). */
+function gw_notice_test_reason(array $raw): string {
+    $ma = (string)($raw['merchantAccount'] ?? '');
+    if ($ma !== '' && preg_match('/test|sandbox|demo|uat|staging/i', $ma)) return 'compte marchand ' . mb_substr($ma, 0, 40);
+    foreach (['test', 'testMode', 'isTest', 'sandbox'] as $k) if (!empty($raw[$k]) && $raw[$k] !== 'false' && $raw[$k] !== '0') return 'indicateur ' . $k;
+    if (array_key_exists('livemode', $raw) && ($raw['livemode'] === false || $raw['livemode'] === 'false' || $raw['livemode'] === 0)) return 'livemode=false';
+    if (preg_match('/(?<![0-9])(411111|424242|555555|510510)[0-9*xX. -]{6,}/', json_encode($raw, JSON_UNESCAPED_SLASHES) ?: '')) return 'carte de test';
+    return '';
+}
 function gw_payzone_api_on(): bool { $pc = pay_cfg(); $c = (is_array($pc['payzone'] ?? null) ? $pc['payzone'] : []) + $pc; return !empty($c['api_base']) && !empty($c['caller_name']) && !empty($c['caller_password']); }
 /** Guarda una notificacion YA verificada por firma. */
 function gw_payzone_store_notice(array $b, string $chargeId, string $raw): void {
