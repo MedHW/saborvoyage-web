@@ -41,6 +41,7 @@ function ensure_bureau_schema(): void {
 }
 
 /* ---------- Configuracion (tabla clave/valor, fuera del catalogo publico) ---------- */
+const COMPANY_MAIL_DEFAULT = 'saborvoyage@gmail.com';
 function bureau_defaults(): array {
     $site = []; try { $site = doc_get('site', 'main') ?? []; } catch (Throwable $e) {}
     $cut = fn($s) => trim((string)$s);
@@ -55,7 +56,7 @@ function bureau_defaults(): array {
         'numbering' => ['prefix_fa' => 'FA', 'prefix_av' => 'AV', 'digits' => 6],
         'codes' => ['prefix' => 'SV', 'basis' => 'service', 'types' => ['acc' => 'L', 'exc' => 'E', 'transfer' => 'T'], 'cities' => [], 'items' => [], 'years' => [], 'months' => []],
         'mail' => [],
-        'recipients' => ['scopes' => []],
+        'recipients' => ['scopes' => [], 'company_mail' => COMPANY_MAIL_DEFAULT],
     ];
 }
 function bureau_get(string $k): array {
@@ -170,13 +171,18 @@ function scope_keys(array $b): array {
     $m = booking_item_meta($b);
     return [$m['key'], 'k:' . $b['kind'], '*'];
 }
+/** Correo de empresa: recibe TODOS los avisos. Editable en Bureaucratie > Destinataires; no depende de config.local.php ni del correo de ningun usuario. */
+function company_mail(): string {
+    $m = '';
+    try { $m = trim((string)(bureau_get('recipients')['company_mail'] ?? '')); } catch (Throwable $e) {}
+    return filter_var($m, FILTER_VALIDATE_EMAIL) ? $m : COMPANY_MAIL_DEFAULT;
+}
 function recipients_for(array $b, string $event): array {
     $cfg = bureau_get('recipients')['scopes'] ?? [];
     $ids = null;
     foreach (scope_keys($b) as $k) if (isset($cfg[$k][$event]) && is_array($cfg[$k][$event])) { $ids = $cfg[$k][$event]; break; }
-    $mails = [];
+    $mails = [company_mail()];
     if ($ids !== null) foreach (team_users() as $u) if (in_array((int)$u['id'], array_map('intval', $ids), true) && filter_var($u['email'], FILTER_VALIDATE_EMAIL)) $mails[] = $u['email'];
-    if (!$mails && $ids === null) { $m = manager_mail(); if ($m) $mails[] = $m; }
     return array_values(array_unique($mails));
 }
 
