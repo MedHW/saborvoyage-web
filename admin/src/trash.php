@@ -67,7 +67,7 @@ function handle_trash(array $u, string $method): never {
                     if ($cur !== null) rev_save($r['kind'], $r['doc_id'], 'avant_restauration', $cur, $u['username']);
                     unset($d['id']);
                     doc_put($r['kind'], $r['doc_id'], $d, $u['username']);
-                    audit('restauration', $u, $r['kind'], $r['doc_id'], 'Version du ' . $r['ts'] . ' UTC');
+                    audit('restauration', $u, $r['kind'], $r['doc_id'], 'Version du ' . rs_dt($r['ts']));
                     $msg = 'Restauré : « ' . doc_title($r['kind'], $d, $r['doc_id']) . ' ». Visible sur le site en moins d\'une minute.';
                 }
             } elseif ($a === 'seed') {
@@ -90,7 +90,7 @@ function handle_trash(array $u, string $method): never {
     $rows = '';
     foreach (trash_items() as $r) {
         $d = json_decode($r['data'], true) ?: [];
-        $rows .= '<li class="uc"><div><b>' . h(doc_title($r['kind'], $d, $r['doc_id'])) . '</b><small>' . h(KIND_LABEL[$r['kind']] ?? $r['kind']) . ' · supprimé le ' . h($r['ts']) . ' UTC par ' . h($r['username'] ?: '—') . '</small></div><div class="acts">'
+        $rows .= '<li class="uc"><div><b>' . h(doc_title($r['kind'], $d, $r['doc_id'])) . '</b><small>' . h(KIND_LABEL[$r['kind']] ?? $r['kind']) . ' · supprimé le ' . h(rs_dt($r['ts'])) . ' par ' . h($r['username'] ?: '—') . '</small></div><div class="acts">'
           . ($edit ? $btn('restore', 'Restaurer', $hid('rev', $r['id']), 'sv-btn') : '')
           . ($u['role'] === 'owner' ? $btn('purge', 'Supprimer définitivement', $hid('kind', $r['kind']) . $hid('id', $r['doc_id']), 'sv-txt x', 'Supprimer définitivement « ' . doc_title($r['kind'], $d, $r['doc_id']) . ' » ? Cette action est irréversible.') : '') . '</div></li>';
     }
@@ -102,7 +102,7 @@ function handle_trash(array $u, string $method): never {
     $hist = '';
     foreach (q("SELECT * FROM revisions WHERE action<>'suppression' ORDER BY id DESC LIMIT 40")->fetchAll() as $r) {
         $d = json_decode($r['data'], true) ?: [];
-        $hist .= '<li class="uc"><div><b>' . h(doc_title($r['kind'], $d, $r['doc_id'])) . '</b><small>' . h(KIND_LABEL[$r['kind']] ?? $r['kind']) . ' · version du ' . h($r['ts']) . ' UTC, avant un changement de ' . h($r['username'] ?: '—') . '</small></div><div class="acts">'
+        $hist .= '<li class="uc"><div><b>' . h(doc_title($r['kind'], $d, $r['doc_id'])) . '</b><small>' . h(KIND_LABEL[$r['kind']] ?? $r['kind']) . ' · version du ' . h(rs_dt($r['ts'])) . ', avant un changement de ' . h($r['username'] ?: '—') . '</small></div><div class="acts">'
           . ($edit ? $btn('restore', 'Revenir à cette version', $hid('rev', $r['id']), 'sv-btn ghost', 'Revenir à cette version ? La version actuelle sera gardée dans l\'historique.') : '') . '</div></li>';
     }
     shell($u, 'trash', 'Corbeille', '<h1>Corbeille et historique</h1><p class="hint">Rien n\'est perdu : tout ce qui est supprimé arrive ici, et chaque modification garde la version précédente. Une restauration est visible sur le site en moins d\'une minute.</p>'
