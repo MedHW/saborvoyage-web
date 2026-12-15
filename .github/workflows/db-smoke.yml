@@ -25,7 +25,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_mysql, mbstring, curl, gd
       - name: Sintaxis PHP
-        run: for f in *.php admin/*.php admin/src/*.php admin/tests/*.php; do php -l "$f" >/dev/null || exit 1; done
+        run: for f in *.php admin/*.php admin/src/*.php admin/tests/*.php calendar/*.php; do php -l "$f" >/dev/null || exit 1; done
       - name: Servidor contra MariaDB real
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -48,6 +48,12 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/notify_test.php
+      - name: Calendrier d'équipe (comptes, connexion, événements, attribution)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/teamcal_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

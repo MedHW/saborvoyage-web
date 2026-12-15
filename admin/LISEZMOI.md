@@ -79,3 +79,7 @@ Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (tra
 
 - Telegram : ajouter dans `config.local.php` `'telegram' => ['bot_token' => '<jeton de @BotFather>']` (facultatif : `'chat_id'`, `'lang' => 'es'`). Puis, dans l'admin, page **Avis Telegram** : « Détecter la discussion » (après avoir écrit `/start` au bot) et « Envoyer un message de test ». Un message part par paiement réellement confirmé (pas TEST, pas de doublon) et par remboursement enregistré ; une panne de Telegram n'affecte jamais le paiement.
 - Calendriers : page **Calendriers**. Deux flux iCal `/cal/sejours.ics?t=…` et `/cal/transferts.ics?t=…` (lien secret ; réservations payées réelles seulement ; transferts avec l'heure de prise en charge et une durée estimée d'après les km). « Régénérer les liens » invalide les anciens. Le flux public par appartement (`/ical/<résidence>-<appart>.ics`) n'est pas modifié.
+
+## Calendrier d'équipe · calendar.saborvoyage.com
+
+Dossier `calendar/` (sous-domaine séparé, même base de données que l'admin ; il charge `../admin/src`). Trois calendriers : trajets, excursions, logements, alimentés par les réservations **payées** réelles. Comptes propres au calendrier (table `cal_users`), créés dans **Admin > Équipe > Accès au calendrier** : identifiant, mot de passe, calendriers visibles, niveau « Peut attribuer » ou « Lecture seule ». « Qui s'en occupe » est enregistré dans `cal_assign`. Sous-domaine Hostinger : dossier racine `public_html/calendar`. Facultatif : `'calendar_url'` dans `config.local.php`.
