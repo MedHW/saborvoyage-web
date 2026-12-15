@@ -274,3 +274,12 @@ body.ui input:not([type=checkbox]):not([type=radio]):not([type=file]),body.ui se
 .st-kpis{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}
 .st-k strong{font-size:22px}
 .st-k small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* sélecteur de langue FR · EN · ES */
+.adm-lang{display:inline-flex;gap:2px}
+.adm-lang button{font:inherit;font-size:12px;letter-spacing:.08em;padding:4px 9px;background:none;border:1px solid #4a473e;color:#B9B3A2;border-radius:3px;cursor:pointer;min-height:30px}
+.adm-lang button[aria-pressed=true]{background:var(--clay,#B5573A);border-color:var(--clay,#B5573A);color:#fff}
+.sv-top .nv .adm-lg{padding:6px 8px}
+.adm-lang-f{position:fixed;top:12px;right:12px;z-index:50}
+.adm-lang-f .adm-lang button{background:#fff;color:#444;border-color:#ccc}
+.adm-lang-f .adm-lang button[aria-pressed=true]{color:#fff}
