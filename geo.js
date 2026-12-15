@@ -8,6 +8,7 @@ const BBOX='-17.3,21.3,-0.9,35.95';
 const GURL=()=>(window.SV_IMG||'')+'places.php';
 let gOff=false;
 const mode=()=>gOff?'osm':'google';
+const lang=()=>{const l=window.I18N&&I18N.L||document.documentElement.lang||'fr';return /^(fr|en|es|ar)$/.test(l)?l:'fr'};
 const cache=new Map();let ctl=null,sess='';
 const HOT=['hotel','guest_house','hostel','apartment','motel','chalet','resort','camp_site'];
 const tokens=q=>String(q).trim().split(/[\s,]+/).filter(Boolean);
@@ -52,7 +53,8 @@ async function photon(q,near,signal){let out=[];
   return out.slice(0,6)}
 async function google(q,near,signal){
   if(!sess)sess=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2));
-  const r=await fetch(GURL()+'?s='+encodeURIComponent(sess)+'&q='+encodeURIComponent(q)+(near?'&lat='+near.lat+'&lng='+near.lng:''),{signal});
+  /* pas de position envoyée : Google classe par pertinence sur tout le Maroc (un biais autour de l'autre bout du trajet cachait la ville d'arrivée) */
+  const r=await fetch(GURL()+'?s='+encodeURIComponent(sess)+'&l='+lang()+'&q='+encodeURIComponent(q),{signal});
   if(r.status===503||r.status===404||r.status===403){const j=await r.json().catch(()=>({}));if(j.error!=='quota')gOff=true;throw new Error('off')}
   if(!r.ok)throw new Error('google');return ((await r.json()).r||[]).map(x=>({...x,ext:true,g:true}))}
 async function search(q,near){
@@ -67,7 +69,7 @@ async function search(q,near){
   return res}
 /* Google ne donne la position qu'au choix du lieu (une requête « détails » qui clôt la session) */
 async function resolve(l){if(!l||!l.g||l.lat!=null)return l;
-  const r=await fetch(GURL()+'?s='+encodeURIComponent(sess)+'&id='+encodeURIComponent(l.id.slice(2)));sess='';
+  const r=await fetch(GURL()+'?s='+encodeURIComponent(sess)+'&l='+lang()+'&id='+encodeURIComponent(l.id.slice(2)));sess='';
   if(!r.ok)throw new Error('place');const d=await r.json();return {...l,lat:d.lat,lng:d.lng,city:d.city||l.city}}
-window.Geo={search,resolve,mode};
+window.Geo={search,resolve,mode,_rank:rank,_variants:variants};
 })();

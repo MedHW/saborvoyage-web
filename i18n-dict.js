@@ -242,6 +242,8 @@ add({
 "On vous attend à la réception, avec un panneau":["We wait for you at reception, with a sign","Te esperamos en la recepción con un cartel"],
 "On vous attendra à la réception, avec ce panneau":["We will wait for you at reception, with this sign","Te esperaremos en la recepción con este cartel"],
 "Nous suivons votre vol. S'il a du retard, le chauffeur vous attend jusqu'à 1 h, sans frais en plus.":["We track your flight. If it is late, the driver waits up to 1 hour at no extra cost.","Seguimos tu vuelo. Si se retrasa, el conductor te espera hasta 1 h sin coste añadido."],
+"Chauffeur ponctuel":["Punctual driver","Conductor puntual"],
+"attente gratuite : 15 minutes":["free waiting time: 15 minutes","espera gratuita: 15 minutos"],
 "Le chauffeur arrive à l'heure prévue. Attente gratuite : 15 minutes.":["The driver arrives at the agreed time. Free waiting time: 15 minutes.","El conductor llega a la hora prevista. Espera gratuita: 15 minutos."],
 "Numéro valide":["Valid number","Número válido"],
 "sans le 0 du début":["without the leading 0","sin el 0 inicial"],

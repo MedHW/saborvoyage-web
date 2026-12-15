@@ -17,7 +17,7 @@ const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').match
 const dfr=d=>new Date(d+'T12:00').toLocaleDateString(window.I18N?I18N.LOC:'fr-FR',{weekday:'short',day:'numeric',month:'short'});
 const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
-const sub=l=>l.ext?(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
+const sub=l=>l.ext?(l.kind?l.kind+' · ':'')+(l.sub||l.city):l.free?'Autre adresse à '+l.city:(Loc.LABEL[l.type]||'Lieu')+' · '+l.city;
 /* ---------- price ----------
    Airport to city and same city: fixed price by distance band, per vehicle (admin: Transferts > Tarifs, one table for airport
    transfers and one for city transfers). City X to city Y: distance by road x price per km (admin: Prix au km). The distance, the "outside Marrakech" flag and the minimum notice all come from the server
@@ -80,7 +80,10 @@ const KIC={
  air:'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M21.5 15.500v-1.800l-7.500-4.700V4.200a2 2 0 0 0-4 0V9l-7.500 4.700v1.800l7.500-2.300v4.600l-2 1.500V21l4-1.100 4 1.100v-1.700l-2-1.500v-4.600z"/></svg>',
  city:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V8l6-3v16M11 21V11h7a1 1 0 0 1 1 1v9M8 10v.01M8 14v.01M8 18v.01M14.500 14.500v.01M14.500 18v.01"/></svg>'
 };
-function modeFor(k,typed){const o=k==='from'?T.to:T.from;if(isAir(o))return 'city';if(T.kind==='city')return typed?'':'city';if(o)return 'air';return typed?'':k==='from'?'air':'city'}
+/* Quels lieux proposer dans un champ. Si l'autre bout est un aéroport, l'autre champ propose tout sauf les aéroports.
+   Si l'autre bout est une ville ou un hôtel, on propose TOUT (ville, gare, hôtel, aéroport) : un trajet Ouarzazate → Marrakech est valable.
+   Ici, le type de transfert ne filtre jamais ce que le client peut chercher en tapant (bug : « Marrakech centre » n'apparaissait pas). */
+function modeFor(k,typed){const o=k==='from'?T.to:T.from;if(isAir(o))return 'city';if(o)return '';if(T.kind==='city')return typed?'':'city';return typed?'':k==='from'?'air':'city'}
 /* ---------- search bar ---------- */
 function barHTML(){
   const pax=Array.from({length:8},(_,i)=>'<option value="'+(i+1)+'"'+(T.n===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'<option value="9"'+(T.n>8?' selected':'')+'>Plus de 8</option>';
@@ -128,7 +131,7 @@ function mount(el){
       const free=res.find(r=>r.free),loc=res.filter(r=>!r.free);
       const b=x[0];if(free&&b&&b.lat!=null&&(b.score>=.5||b.g)&&(b.km==null||b.km<80)){free.lat=b.lat;free.lng=b.lng;free.city=b.city}
       draw(ul,[...loc,...x,...(free?[free]:[])],head,x.length?loc.length:-1,false);inp.setAttribute('aria-expanded',String(!ul.hidden));
-    }).catch(()=>{if(inp.value.trim()===q)draw(ul,res,head,-1,false)})},280);
+    }).catch(()=>{if(inp.value.trim()===q)draw(ul,res,head,-1,false)})},220);
   }
   function draw(ul,res,head,extAt,wait){
     ul._res=res;ul._i=-1;const src=Geo&&Geo.mode()==='google'?'Google':'© OpenStreetMap';
@@ -145,6 +148,7 @@ function mount(el){
     T[inp.dataset.ac]=l;inp.value=NM(l);hide(inp);err('');if(T.from&&T.to)dist().then(()=>{late();sync()},()=>{late();sync()});late();sync();
     /* mobile : une fois le trajet connu, le clavier se ferme pour laisser voir la carte se dessiner */
     if(T.from&&T.to){if(matchMedia('(pointer:coarse)').matches)inp.blur();setTimeout(()=>{const s=f.querySelector('.lm-slot');if(s&&s.isConnected)s.scrollIntoView({block:'nearest',behavior:still()?'auto':'smooth'})},380)}
+    if(T.from&&T.to&&!isAir(T.from)&&!isAir(T.to)&&T.kind==='air'){T.kind='city';redraw();return}
     if(isAir(l)&&T.kind==='city'){T.kind='air';redraw();const n=f.querySelector('[data-ac='+(inp.dataset.ac==='from'?'to':'from')+']');if(!T[n.dataset.ac])n.focus();return}
     if(inp.dataset.ac==='from'&&!T.to){const n=f.querySelector('[data-ac=to]');n.focus()}}
   f.addEventListener('focusin',e=>{if(e.target.dataset.ac){window.Route&&Route.warm();e.target.select();show(e.target)}});
@@ -200,7 +204,7 @@ function journey(){
   let h='<section class="tcard"><h3>Votre trajet</h3><div class="troute" data-route></div>'+leg(T.date,T.time,T.from,T.to)+(T.trip==='ret'?'<h4>Retour</h4>'+leg(T.rdate,T.rtime,T.to,T.from):'')+
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
-  h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>Accueil personnalisé</b>pancarte à votre nom à l\'aéroport</li></ul><a href="/conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
+  h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>'+(isAir(T.from)?'Accueil personnalisé</b>pancarte à votre nom à l\'aéroport':'Chauffeur ponctuel</b>attente gratuite : 15 minutes')+'</li></ul><a href="/conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
   if(T.veh){const p=one(T.veh),t=trip();h+='<section class="tcard"><h3>Détail du prix</h3>'+(t.out||!bands(T.kind).some(b=>k<=b.km)?'<p class="trow"><span>Tarif au kilomètre</span><span>'+k+' km × '+money(t.r)+' par km, tout compris</span></p>':'')+'<p class="trow"><span>Aller</span><span>'+money(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+money(one(T.veh,t,true))+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+payAmt(total(T.veh))+'</span></p>'+(T.step==='pay'?sideDue():'')+'</section>'}
   return h;
 }
@@ -217,7 +221,7 @@ function options(){
   h+='<section class="tcard"><h2>'+(T.trip==='ret'?'Aller-retour':'Aller simple')+' pour '+T.n+' passager'+(T.n>1?'s':'')+'</h2><p>Véhicule privé avec chauffeur. Le prix est fixé maintenant, il ne change pas sur place.</p>';
   if(!vs.length)h+='<p class="tempty">Pour un groupe de cette taille, écrivez-nous sur WhatsApp au '+esc(manager().watel)+' : nous préparons un devis avec plusieurs véhicules.</p>';
   vs.forEach((v,i)=>{
-    h+='<article class="tv"><div><h3>'+esc(v.n)+'</h3><p>'+esc(v.u||'')+'</p><p class="tv-m"><span>'+v.seats+' places</span><span>'+v.bags+' valises</span><span>Annulation gratuite</span><span>Accueil avec pancarte</span></p></div><div class="tv-p"><b>'+money(total(v))+'</b>'+(T.trip==='ret'?'<small>aller et retour</small>':'')+'<button class="btn" data-veh="'+esc(v.id)+'">Choisir</button></div></article>';
+    h+='<article class="tv"><div><h3>'+esc(v.n)+'</h3><p>'+esc(v.u||'')+'</p><p class="tv-m"><span>'+v.seats+' places</span><span>'+v.bags+' valises</span><span>Annulation gratuite</span>'+(isAir(T.from)?'<span>Accueil avec pancarte</span>':'')+'</p></div><div class="tv-p"><b>'+money(total(v))+'</b>'+(T.trip==='ret'?'<small>aller et retour</small>':'')+'<button class="btn" data-veh="'+esc(v.id)+'">Choisir</button></div></article>';
     if(i===0&&T.trip==='one')h+='<div class="tret"><p><b>Ajouter le retour</b>De '+esc(T.to.name)+' à '+esc(T.from.name)+'</p><div class="tret-f"><span class="tb-dt">'+Cal.date('data-t="rdate"',T.rdate||iso(addDays(new Date(T.date+'T12:00'),7)),{min:T.date})+Cal.time('data-t="rtime"',T.rtime)+'</span><button class="btn ghost" data-ret>Ajouter le retour</button></div></div>';
   });
   h+='</section><section class="tcard"><h2>Siège enfant <em>Gratuit</em></h2><p>Pour les bébés et les enfants jusqu\'à 11 ans.</p><div class="k-step tstep"><button type="button" data-seat="-1" aria-label="Un siège de moins">−</button><output>'+T.seat+'</output><button type="button" data-seat="1" aria-label="Un siège de plus">+</button></div></section>';
@@ -246,6 +250,8 @@ function fitSigns(root){
    Photo et position du panneau réglables dans Admin > Réglages ; sans position, le panneau s'affiche sous la photo. */
 const GREET_POS={x:38.5,y:51.6,w:21.2,h:16.6};
 function greet(done){
+  /* la photo du chauffeur avec la pancarte n'existe que pour une arrivée à l'aéroport */
+  if(!isAir(T.from))return '';
   const s=SV.site||{},own=!!s.greet,ph=own?K.img(s.greet):'img/accueil-chauffeur.jpg';
   const p=own?s.greetPos:GREET_POS,on=p&&+p.w>0&&+p.h>0;
   const fn=(T.c.fn||'').trim().toUpperCase(),ln=(T.c.ln||'').trim().toUpperCase(),arr=isAir(T.from);
