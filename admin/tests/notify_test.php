@@ -22,7 +22,7 @@ usleep(600000);
 file_put_contents($conf, '<?php return ' . var_export([
     'dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret',
     'payments' => ['gateway' => 'payzone'], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com',
-    'telegram' => ['bot_token' => '111:SECRET-TOKEN', 'api_base' => "http://127.0.0.1:$port"],
+    'telegram' => ['bot_token' => '111:SECRET-TOKEN', 'api_base' => "http://127.0.0.1:$port", 'lang' => 'fr'],
 ], true) . ';');
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify'] as $f) require "$root/src/$f.php";
 ini_set('sendmail_path', '/bin/true');
@@ -75,6 +75,7 @@ $rp = $mk('acc', 'Ana', ['nights' => 3, 'guests' => 2], '2027-02-01', '2027-02-0
 $tp = tg_text('pay', booking_get($rp));
 ok(str_contains($tp, '1 000,00 MAD') && str_contains($tp, '300,00 MAD') && str_contains($tp, '700,00 MAD') && str_contains($tp, 'partiel'), 'parcial: total, pagado y pendiente');
 $sends0 = $sends();
+$GLOBALS['x'] = 1;
 
 /* 5. Fallo de Telegram: el pago no se rompe y se puede reintentar */
 file_put_contents($mode, 'fail');

@@ -37,7 +37,13 @@ function tg_cfg(): array {
 function tg_token(): string { return trim((string)(tg_cfg()['bot_token'] ?? ''), " \t\n\r'\""); }
 function tg_chat(): string { $c = trim((string)(tg_cfg()['chat_id'] ?? '')); return $c !== '' ? $c : trim((string)(nt_meta_get('tg_chat') ?? '')); }
 function tg_ready(): bool { return tg_token() !== '' && (tg_chat() !== '' || array_filter((array)(tg_cfg()['chats'] ?? [])) !== []); }
-function tg_lang(): string { return (tg_cfg()['lang'] ?? 'fr') === 'es' ? 'es' : 'fr'; }
+/** Idioma de los avisos: ingles por defecto ('telegram_lang' / 'lang' => 'en'|'fr'|'es'). */
+function tg_lang(): string { $l = (string)(tg_cfg()['lang'] ?? 'en'); return in_array($l, ['fr', 'es'], true) ? $l : 'en'; }
+const TG_EN = ['Test Sabor Voyages' => 'Sabor Voyages test', 'Les avis de paiement arriveront ici.' => 'Payment alerts will arrive here.', 'Remboursement enregistré' => 'Refund recorded', 'Paiement reçu' => 'Payment received',
+    'Remboursé' => 'Refunded', 'Total' => 'Total', 'Payé' => 'Paid', 'Paiement complet' => 'Paid in full', 'Paiement partiel (acompte) · reste sur place' => 'Partial payment (deposit) · balance due on site',
+    'Trajet' => 'Transfer', 'Départ' => 'Departure', 'Retour' => 'Return', 'Passagers' => 'Passengers', 'vol' => 'flight', 'Logement' => 'Accommodation', 'Séjour' => 'Stay', 'nuits' => 'nights', 'voyageurs' => 'guests', 'pers.' => 'ppl', 'prise en charge' => 'pickup'];
+/** Traduce un texto escrito en frances (con su version en espanol); en ingles usa TG_EN. */
+function tg_tr(string $fr, string $es): string { $l = tg_lang(); return $l === 'fr' ? $fr : ($l === 'es' ? $es : (TG_EN[$fr] ?? $fr)); }
 
 /** Llamada a la API de Telegram con tiempos cortos (nunca bloquea un cobro). Devuelve el JSON o lanza. El token no sale en los errores. */
 function tg_call(string $method, array $p = [], int $timeout = 5): array {
@@ -102,7 +108,7 @@ function tg_make_topics(): array {
 
 /** Concepto legible: trayecto / alojamiento / excursion. */
 function tg_concept(array $b): array {
-    $d = $b['d'] ?? []; $es = tg_lang() === 'es'; $T = fn($fr, $esx) => $es ? $esx : $fr; $L = [];
+    $d = $b['d'] ?? []; $T = fn($fr, $esx) => tg_tr($fr, $esx); $L = [];
     if ($b['kind'] === 'transfer') {
         $L[] = $T('Trajet', 'Trayecto') . ' : ' . ($d['from']['name'] ?? '?') . ' → ' . ($d['to']['name'] ?? '?');
         $L[] = $T('Départ', 'Salida') . ' : ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '');
@@ -120,8 +126,7 @@ function tg_concept(array $b): array {
 
 /** Texto del aviso. $kind: 'pay' | 'refund' | 'test'. */
 function tg_text(string $kind, array $b = []): string {
-    $es = tg_lang() === 'es';
-    $T = fn($fr, $esx) => $es ? $esx : $fr;
+    $T = fn($fr, $esx) => tg_tr($fr, $esx);
     if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyages', 'Prueba Sabor Voyages') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
     $dt = fn(?string $utc) => $utc ? (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('d/m/Y H:i') : '—';
     $cur = (string)$b['currency']; $m = fn(int $c) => tg_h(money($c, $cur));
@@ -277,7 +282,7 @@ function telegram_page(array $u): never {
       . '<li>Créez un <b>groupe</b> Telegram (« Sabor Voyages »), ajoutez les personnes de l\'équipe, puis ouvrez ses réglages → <b>Thèmes</b> (activer).</li>'
       . '<li>Ajoutez votre bot au groupe et nommez-le <b>administrateur</b> (droit « Gérer les thèmes »). Écrivez un message dans le groupe.</li>'
       . '<li>Ici : <b>Détecter la discussion</b> → <b>Créer les thèmes</b> (Total, Trajets, Logements, Excursions) → <b>Envoyer un message de test</b>.</li></ol>'
-      . '<p class="hint">Variante sans thèmes : un groupe par catégorie, à déclarer dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'chats\' =&gt; [\'tot\' =&gt; \'-100…\', \'trf\' =&gt; \'-100…\', \'acc\' =&gt; …, \'exc\' =&gt; …]]</code>. Langue des avis : <code>\'lang\' =&gt; \'es\'</code> pour l\'espagnol.</p>';
+      . '<p class="hint">Variante sans thèmes : un groupe par catégorie, à déclarer dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'chats\' =&gt; [\'tot\' =&gt; \'-100…\', \'trf\' =&gt; \'-100…\', \'acc\' =&gt; …, \'exc\' =&gt; …]]</code>. Langue des avis : anglais par défaut ; <code>\'lang\' =&gt; \'fr\'</code> ou <code>\'es\'</code> pour changer.</p>';
     $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok)
       . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
       . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant (fichier sabor-private/config.php)') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
