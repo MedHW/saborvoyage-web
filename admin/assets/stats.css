@@ -77,6 +77,9 @@
 .hb-r.oc .t i{background:var(--oc)}
 .hb-r .s{grid-column:1/3;font-size:12.5px;color:var(--mu);margin-top:-1px}
 .hb-r .s b{color:var(--ink)}
+.hb-r.rt .l{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.3}
+.hb-r.rt .l em{font-style:normal;color:var(--mu);padding:0 2px}
+.hb-r.rt .s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hb-r .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .tip{display:block;font-size:12.5px;color:var(--mu);margin-top:2px;line-height:1.4}
 .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;background:var(--gx);color:var(--g2);white-space:nowrap}

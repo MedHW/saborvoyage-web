@@ -26,8 +26,16 @@ function ensure_stats_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT 1 FROM st_ev LIMIT 1'); db()->query('SELECT 1 FROM st_bk LIMIT 1'); db()->query('SELECT 1 FROM st_rl LIMIT 1'); return; } catch (Throwable $e) {}
+    try { db()->query('SELECT 1 FROM st_ev LIMIT 1'); db()->query('SELECT 1 FROM st_bk LIMIT 1'); db()->query('SELECT 1 FROM st_rl LIMIT 1'); widen_stats_x(); return; } catch (Throwable $e) {}
     try { create_stats_schema(); } catch (Throwable $e) {}
+}
+/** Los trayectos guardan ahora el nombre del lugar: x pasa de 90 a 200 caracteres (una sola vez, solo MySQL/MariaDB; SQLite no limita). */
+function widen_stats_x(): void {
+    if (!is_mysql()) return;
+    try {
+        $n = (int)(q("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='st_ev' AND COLUMN_NAME='x'")->fetch(PDO::FETCH_NUM)[0] ?? 200);
+        if ($n < 200) db()->exec("ALTER TABLE st_ev MODIFY x VARCHAR(200) NOT NULL DEFAULT ''");
+    } catch (Throwable $e) {}
 }
 
 function st_local(): DateTime { return new DateTime('now', new DateTimeZone('Africa/Casablanca')); }
@@ -73,7 +81,7 @@ function stats_ingest(): never {
             if (!is_array($e) || !in_array($e['t'] ?? '', ST_TYPES, true) || in_array($e['t'], ['pd', 'pf'], true)) continue; // pagos: solo el servidor
             $k = in_array($e['k'] ?? '', ST_KINDS, true) ? $e['k'] : '';
             $ins->execute([$day, $hour, $sid, $e['t'], $k, st_clip($e['i'] ?? '', 64, '/[^a-z0-9_\-:.]/i'), st_clip($e['u'] ?? '', 64, '/[^a-z0-9_\-:.]/i'),
-                st_clip($e['s'] ?? '', 24, '/[^a-z0-9_\-]/i'), max(0, min(3600, (int)($e['v'] ?? 0))), st_clip($e['x'] ?? '', 90), $dev, $lg, $src]);
+                st_clip($e['s'] ?? '', 24, '/[^a-z0-9_\-]/i'), max(0, min(3600, (int)($e['v'] ?? 0))), st_clip($e['x'] ?? '', 200), $dev, $lg, $src]);
             $c++;
         }
         if ($c) {
@@ -120,6 +128,37 @@ function stats_server_event(array $b, string $type): void {
 }
 
 /* ====================== Agregacion ====================== */
+
+/** « lugar|ciudad » -> [nombre, ciudad]. Los datos antiguos (sin '|') quedan como estaban: nombre genérico, sin ciudad. */
+function st_place(string $p): array {
+    $p = trim($p);
+    if (!str_contains($p, '|')) return [$p, ''];
+    [$n, $c] = array_map('trim', explode('|', $p, 2));
+    return [$n === '?' ? '' : $n, $c === '?' ? '' : $c];
+}
+function st_fold(string $s): string {
+    $s = mb_strtolower($s);
+    if (class_exists('Normalizer')) $s = preg_replace('/\p{Mn}/u', '', Normalizer::normalize($s, Normalizer::FORM_D)) ?? $s;
+    return trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $s) ?? $s);
+}
+/** Trayectos más buscados: el mismo lugar escrito distinto (mayúsculas, acentos, Google u OSM) se agrupa por nombre+ciudad normalizados. */
+function st_routes(string $a, string $b, int $limit = 10): array {
+    $g = [];
+    foreach (q("SELECT DISTINCT x, sid FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND x<>''", [$a, $b])->fetchAll() as $r) {
+        $parts = array_map('trim', explode(' > ', (string)$r['x'], 2));
+        $from = st_place($parts[0] ?? ''); $to = st_place($parts[1] ?? '');
+        $key = st_fold("$from[0] $from[1]") . '>' . st_fold("$to[0] $to[1]");
+        $g[$key]['sids'][$r['sid']] = 1;
+        $g[$key]['from'] ??= $from; $g[$key]['to'] ??= $to;
+    }
+    $out = [];
+    foreach ($g as $v) {
+        $f = $v['from']; $t = $v['to'];
+        $out[] = ['name' => $f[0] . ' > ' . $t[0], 'from' => $f[0], 'to' => $t[0], 'fromCity' => $f[1], 'toCity' => $t[1], 'n' => count($v['sids'])];
+    }
+    usort($out, fn($x, $y) => $y['n'] <=> $x['n']);
+    return array_slice($out, 0, $limit);
+}
 
 function st_range(): array {
     $to = (string)($_GET['to'] ?? ''); $from = (string)($_GET['from'] ?? '');
@@ -271,7 +310,7 @@ function stats_data(): array {
 
     // transferts
     $tr = ['routes' => [], 'kinds' => ['air' => 0, 'city' => 0], 'veh' => [], 'funnel' => []];
-    foreach (q("SELECT x, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND x<>'' GROUP BY x ORDER BY c DESC LIMIT 10", [$a, $b])->fetchAll() as $r) $tr['routes'][] = ['name' => $r['x'], 'n' => (int)$r['c']];
+    $tr['routes'] = st_routes($a, $b);
     foreach (q("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND s IN ('air','city') GROUP BY s", [$a, $b])->fetchAll() as $r) $tr['kinds'][$r['s']] = (int)$r['c'];
     $tr['funnel'] = [
         'se' => st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='se'", [$a, $b]),
