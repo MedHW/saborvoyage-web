@@ -61,7 +61,12 @@ if (isset($_GET['a'])) {
     if (!$me) out(['error' => 'auth'], 401);
 
     if ($act === 'list') {
-        $tasks = with_file($DATA, fn($d) => [null, $d['tasks'] ?? []]);
+        // Les tâches de départ (id « seedNN ») sont signées Claude, même si elles ont été chargées avant ce réglage
+        $tasks = with_file($DATA, function ($d) {
+            $t = $d['tasks'] ?? []; $ch = false;
+            foreach ($t as $i => $r) if (strpos($r['id'], 'seed') === 0 && ($r['by'] ?? '') !== 'Claude') { $t[$i]['by'] = 'Claude'; $ch = true; }
+            return [$ch ? ['tasks' => $t] : null, $t];
+        });
         out(['me' => $users[$me]['name'], 'tasks' => $tasks]);
     }
     if ($act === 'add' || $act === 'upd' || $act === 'del') {
