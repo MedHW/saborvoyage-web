@@ -141,5 +141,27 @@ must(function () use ($mk) {
     ok($T['paid']['n'] >= $R['paid']['n'] + 1, 'avec les tests inclus : les paiements sandbox apparaissent');
 }, 'stats : bloc réel');
 
+/* 10. Migracion puntual: marca SOLO las 3 reservas pedidas, una vez; anula por avoir la factura real; no toca nada mas */
+must(function () use ($mk) {
+    $mkref = function (string $ref) { q("INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,gateway,ip,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [$ref, 'transfer', 'expired', 'full', 'MAD', 35000, 35000, 'MAD', 35000, 'x', 'mig@example.com', '1', 'fr', 'payzone', '1', now_utc(), now_utc()]); };
+    $mkref(TEST_MARK_REFS[0]); $mkref(TEST_MARK_REFS[2]); $mkref('SV-TOTHER1');
+    $rr = $mk('mig2@example.com', 22000);   // reserva completa, pagada con claves de test: factura de la serie REAL
+    q("UPDATE bookings SET ref=?, status='paid', paid_c=22000, paid_at=?, gateway='payzone', gw_tx='tx-test' WHERE ref=?", [TEST_MARK_REFS[1], now_utc(), $rr]);
+    $inv = invoice_issue(booking_get(TEST_MARK_REFS[1]), 'pay'); ok($inv && !(int)$inv['test'] && str_starts_with($inv['number'], 'FA-'), 'preparación: factura de la serie real ' . ($inv['number'] ?? '?'));
+    $other = invoice_issue(booking_get($mk('mig3@example.com', 9000)), 'pay');
+    q("UPDATE bookings SET status='paid', paid_c=9000, paid_at=?, gateway='payzone' WHERE email='mig3@example.com'", [now_utc()]);
+    test_mark_migrate();
+    $m = q('SELECT ref, is_test FROM bookings WHERE ref IN (?,?,?,?)', [...TEST_MARK_REFS, 'SV-TOTHER1'])->fetchAll(PDO::FETCH_KEY_PAIR);
+    ok(count(array_filter(TEST_MARK_REFS, fn($r) => (int)$m[$r] === 1)) === 3 && (int)$m['SV-TOTHER1'] === 0, 'migración: marca las 3 reservas pedidas y ninguna otra');
+    ok((int)q('SELECT is_test FROM bookings WHERE email=?', ['mig3@example.com'])->fetch()['is_test'] === 0, 'migración: otra reserva real intacta');
+    ok(invoice_credited($inv['number']) === (int)$inv['ttc_c'], 'migración: la factura real queda anulada por un avoir completo');
+    ok(invoice_credited($other['number']) === 0, 'migración: la factura de otra reserva real no se toca');
+    ok(inv_gaps() === [], 'migración: numeración sin huecos');
+    ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='reservation_marquee_test' AND detail LIKE '%système%'")->fetch()['c'] === 3, 'migración: 3 entradas en Activité («par le système»)');
+    $av = (int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'];
+    q('UPDATE bookings SET is_test=0 WHERE ref=?', [TEST_MARK_REFS[0]]);
+    $marker = q("SELECT v FROM meta WHERE k='test_mark_20261215'")->fetch(); ok((bool)$marker, 'migración: marcador guardado (' . ($marker['v'] ?? '') . ')');
+}, 'migración puntual de reservas TEST');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);
