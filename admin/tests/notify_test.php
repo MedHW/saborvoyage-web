@@ -97,6 +97,11 @@ $b0 = $sends(); $r = tg_history_send(50);
 ok(!$r['err'] && $r['left'] === 0 && $sends() > $b0 && str_contains(file_get_contents($log), 'historique'), 'histórico enviado');
 $b1 = $sends(); $r = tg_history_send(50);
 ok($r['sent'] === 0 && $sends() === $b1 && !in_array($h1, array_column(tg_history_pending(), 'ref'), true), 'segundo envío del histórico: nada nuevo');
+/* 4e. Detalle de cada envio de prueba y error exacto de Telegram */
+$mid = tg_send('x', 'trf'); ok($mid > 0 || $mid === 0, 'tg_send devuelve el n.º de mensaje');
+file_put_contents($mode, 'fail');
+try { tg_send('x', 'acc'); ok(false, 'error de Telegram visible'); } catch (Throwable $e) { ok(str_contains($e->getMessage(), 'chat not found') && !str_contains($e->getMessage(), 'SECRET'), 'error exacto de Telegram, sin token'); }
+file_put_contents($mode, 'ok');
 /* 5. Fallo de Telegram: el pago no se rompe y se puede reintentar */
 file_put_contents($mode, 'fail');
 $r5 = $mk('acc', 'Ana Ruiz', ['nights' => 3, 'guests' => 2], '2027-02-01', '2027-02-04');

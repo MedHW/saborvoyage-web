@@ -81,11 +81,11 @@ function tg_target(string $dest): ?array {
     if (!$ok && $dest !== 'tot') return null;   // sin tema propio, el aviso solo va a «Total» (no se duplica en el mismo chat)
     return [$chat, $ok ? (int)$th : null];
 }
-function tg_send(string $html, string $dest = 'tot'): void {
+function tg_send(string $html, string $dest = 'tot'): int {
     $t = tg_target($dest); if (!$t) throw new RuntimeException('Aucune discussion pour « ' . (TG_DEST[$dest] ?? $dest) . ' ».');
     $p = ['chat_id' => $t[0], 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true];
     if ($t[1]) $p['message_thread_id'] = $t[1];
-    tg_call('sendMessage', $p);
+    return (int)(tg_call('sendMessage', $p)['result']['message_id'] ?? 0);
 }
 function tg_h(string $s): string { return htmlspecialchars($s, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
@@ -301,7 +301,7 @@ function cal_serve(string $feed): never {
 function nt_flash(string $err, string $ok): string { return ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($ok ? '<p class="sv-ok">' . h($ok) . '</p>' : ''); }
 
 function telegram_page(array $u): never {
-    $err = ''; $ok = '';
+    $err = ''; $ok = ''; $testHtml = '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
@@ -314,11 +314,18 @@ function telegram_page(array $u): never {
         }
         elseif (($_POST['do'] ?? '') === 'topics') { [$good, $m] = tg_make_topics(); $good ? $ok = $m : $err = $m; audit('telegram_themes', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'test') {
-            $sent = []; $bad = [];
-            foreach (TG_DEST as $d => $name) { if (!tg_target($d)) continue; try { tg_send(tg_text('test') . ' (' . $name . ')', $d); $sent[] = $name; } catch (Throwable $e) { $bad[] = $name . ' : ' . $e->getMessage(); } }
-            if ($bad) $err = 'Envoi impossible — ' . implode(' · ', $bad); if ($sent) $ok = 'Message de test envoyé dans : ' . implode(', ', $sent) . '.';
-            if (!$sent && !$bad) $err = 'Telegram n\'est pas prêt : jeton du bot et discussion requis.';
-            audit('telegram_test', $u, 'telegram', '', $bad ? 'échec' : 'ok');
+            /* un renglon por destino con la respuesta exacta de Telegram (chat, tema, n.º de mensaje o error) */
+            $lines = []; $nok = 0; $nbad = 0;
+            foreach (TG_DEST as $d => $name) {
+                $t = tg_target($d);
+                if (!$t) { $lines[] = [false, $name . ' : aucun thème enregistré (« Créer les thèmes » d\'abord).']; $nbad++; continue; }
+                $where = 'chat ' . $t[0] . ($t[1] ? ', thème ' . $t[1] : ', sans thème');
+                try { $mid = tg_send(tg_text('test') . ' (' . $name . ')', $d); $lines[] = [true, $name . ' : envoyé (' . $where . ', message n° ' . $mid . ').']; $nok++; }
+                catch (Throwable $e) { $lines[] = [false, $name . ' : ÉCHEC (' . $where . ') — ' . $e->getMessage()]; $nbad++; }
+            }
+            $tr = ''; foreach ($lines as [$g, $t]) $tr .= '<li class="' . ($g ? 'sv-ok' : 'sv-err') . '">' . h($t) . '</li>';
+            $testHtml = '<ul>' . $tr . '</ul>' . ($nok && !$nbad ? '<p class="hint">Si Telegram répond « envoyé » mais que rien n\'apparaît, vous regardez un autre groupe que le chat indiqué ci-dessus : relancez « Détecter la discussion » après avoir écrit dans le bon groupe.</p>' : '');
+            audit('telegram_test', $u, 'telegram', '', $nbad ? 'échec' : 'ok');
         }
     }
     $tok = tg_token(); $chat = tg_chat();
@@ -330,7 +337,7 @@ function telegram_page(array $u): never {
       . '<li>Ajoutez votre bot au groupe et nommez-le <b>administrateur</b> (droit « Gérer les thèmes »). Écrivez un message dans le groupe.</li>'
       . '<li>Ici : <b>Détecter la discussion</b> → <b>Créer les thèmes</b> (Total, Trajets, Logements, Excursions) → <b>Envoyer un message de test</b>.</li></ol>'
       . '<p class="hint">Variante sans thèmes : un groupe par catégorie, à déclarer dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'chats\' =&gt; [\'tot\' =&gt; \'-100…\', \'trf\' =&gt; \'-100…\', \'acc\' =&gt; …, \'exc\' =&gt; …]]</code>. Langue des avis : anglais par défaut ; <code>\'lang\' =&gt; \'fr\'</code> ou <code>\'es\'</code> pour changer.</p>';
-    $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok)
+    $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok) . $testHtml
       . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
       . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant (fichier sabor-private/config.php)') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
       . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('diag', 'Diagnostic', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
