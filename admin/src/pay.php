@@ -70,7 +70,10 @@ function gw_sandbox_record(array $b, string $result, string $token): void {
    'payments' => ['gateway' => 'payzone', 'payzone' => ['paywall_url' => '…', 'merchant_account' => '…', 'paywall_secret' => '…',
        'notification_key' => '…'  (+ opcional: 'api_base', 'caller_name', 'caller_password')]] */
 function gw_payzone_cfg(): array {
-    $c = (pay_cfg()['payzone'] ?? []) + ['paywall_url' => '', 'merchant_account' => '', 'paywall_secret' => '', 'notification_key' => '', 'api_base' => '', 'caller_name' => '', 'caller_password' => '', 'skin' => 'vps-1-vue'];
+    $pc = pay_cfg();
+    /* error frecuente al copiar: las claves quedan en 'payments' en vez de 'payments' => ['payzone' => [...]] ; se aceptan tambien ahi */
+    $loose = array_intersect_key($pc, array_flip(['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key', 'api_base', 'caller_name', 'caller_password', 'skin']));
+    $c = (is_array($pc['payzone'] ?? null) ? $pc['payzone'] : []) + $loose + ['paywall_url' => '', 'merchant_account' => '', 'paywall_secret' => '', 'notification_key' => '', 'api_base' => '', 'caller_name' => '', 'caller_password' => '', 'skin' => 'vps-1-vue'];
     foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k) {
         $c[$k] = trim((string)$c[$k]);   // un espace de copier-coller casserait la signature
         if ($c[$k] === '') throw new RuntimeException("Payzone : paramètre « $k » non renseigné dans config.local.php");
@@ -81,13 +84,13 @@ function gw_payzone_cfg(): array {
 function gw_diag(): string {
     $pc = pay_cfg(); $g = (string)($pc['gateway'] ?? '');
     if ($g !== 'payzone') return ' · gateway=' . $g;
-    $c = is_array($pc['payzone'] ?? null) ? $pc['payzone'] : [];
+    $c = (is_array($pc['payzone'] ?? null) ? $pc['payzone'] : []) + $pc;
     $miss = []; foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k) if (trim((string)($c[$k] ?? '')) === '') $miss[] = $k;
     $u = trim((string)($c['paywall_url'] ?? '')); $host = $u === '' ? '' : (string)parse_url($u, PHP_URL_HOST);
     $odd = []; foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k) { $v = (string)($c[$k] ?? ''); if ($v !== trim($v) || preg_match('/[\s\'"]/', trim($v))) $odd[] = $k; }
     if ($u !== '' && !preg_match('#^https://#i', $u)) $odd[] = 'paywall_url(sans https)';
     return ' · gateway=payzone · manquants: ' . ($miss ? implode(',', $miss) : 'aucun') . ' · hôte paywall: ' . ($host ?: '?') . ($odd ? ' · espaces/guillemets suspects: ' . implode(',', $odd) : '')
-         . (isset($pc['paywall_url']) || isset($pc['merchant_account']) ? ' · ATTENTION: clés placées dans payments au lieu de payments.payzone' : '');
+         . (isset($pc['paywall_url']) || isset($pc['merchant_account']) ? ' · note: clés lues dans payments (acceptées, mais le bon emplacement est payments.payzone)' : '');
 }
 /** Intento de pago: solo reserva un chargeId unico; la firma y el envio al paywall se hacen en /pay/go (gw_payzone_form). */
 function gw_payzone_create(array $b): array {
@@ -146,7 +149,7 @@ function gw_payzone_notify_ok(string $raw): bool {
     $h = (string)($_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? '');
     return $h !== '' && hash_equals(strtolower(hash_hmac('sha256', $raw, $c['notification_key'])), strtolower($h));
 }
-function gw_payzone_api_on(): bool { $c = pay_cfg()['payzone'] ?? []; return !empty($c['api_base']) && !empty($c['caller_name']) && !empty($c['caller_password']); }
+function gw_payzone_api_on(): bool { $pc = pay_cfg(); $c = (is_array($pc['payzone'] ?? null) ? $pc['payzone'] : []) + $pc; return !empty($c['api_base']) && !empty($c['caller_name']) && !empty($c['caller_password']); }
 /** Guarda una notificacion YA verificada por firma. */
 function gw_payzone_store_notice(array $b, string $chargeId, string $raw): void {
     q('INSERT INTO payments (booking_id,gateway,status,amount_c,currency,tx,raw,created_at) VALUES (?,?,?,?,?,?,?,?)',
@@ -158,7 +161,8 @@ function gw_payzone_interpret(array $j): array {
     $li = $j['lineItem'] ?? [];
     $amount = isset($li['amount']) ? (int)round(((float)$li['amount']) * 100) : -1;
     $tx = ''; $rc = null;
-    foreach ($j['transactions'] ?? [] as $t) if (($t['state'] ?? '') === 'APPROVED') { $tx = (string)($t['gatewayProvidedId'] ?? ''); $rc = $t['resultCode'] ?? null; }
+    /* solo cuenta la transaccion de COBRO aprobada: un REFUND/CREDIT aprobado (aviso de reembolso) no es un segundo cobro */
+    foreach ($j['transactions'] ?? [] as $t) if (($t['state'] ?? '') === 'APPROVED' && in_array(strtoupper((string)($t['type'] ?? 'CHARGE')), ['CHARGE', 'SALE', 'CAPTURE', ''], true)) { $tx = (string)($t['gatewayProvidedId'] ?? ''); $rc = $t['resultCode'] ?? null; }
     $out = ['amount_c' => $amount, 'currency' => (string)($li['currency'] ?? ''), 'tx' => $tx ?: (string)($j['internalId'] ?? ''), 'raw' => $j, 'code' => $st];
     if ($st === 'CHARGED') return ['final' => true, 'ok' => ($rc === 0 || $rc === '0') && $tx !== ''] + $out;
     if (in_array($st, ['DECLINED', 'CANCELLED', 'ERROR', 'AUTH_REVERSED'], true)) return ['final' => true, 'ok' => false] + $out;
@@ -166,10 +170,17 @@ function gw_payzone_interpret(array $j): array {
 }
 function gw_payzone_status(array $b): ?array {
     if ($b['gw_token'] === '') return null;
-    if (!gw_payzone_api_on()) { // sin API: ultima notificacion firmada de ese intento
-        $r = q("SELECT raw FROM payments WHERE booking_id=? AND gateway='payzone' AND status='pznotif' AND tx=? ORDER BY id DESC LIMIT 1", [$b['id'], 'pzn:' . $b['gw_token']])->fetch();
-        $j = $r ? json_decode((string)$r['raw'], true) : null;
-        return is_array($j) ? gw_payzone_interpret($j) : ['final' => false, 'ok' => false];
+    if (!gw_payzone_api_on()) { // sin API: avisos firmados de ese intento. Los avisos pueden llegar DESORDENADOS (reenvios): un «cobrado» gana siempre; si no, el ultimo estado final; si no, el ultimo.
+        $rows = q("SELECT raw FROM payments WHERE booking_id=? AND gateway='payzone' AND status='pznotif' AND tx=? ORDER BY id DESC", [$b['id'], 'pzn:' . $b['gw_token']])->fetchAll();
+        $final = null; $last = null;
+        foreach ($rows as $row) {
+            $j = json_decode((string)$row['raw'], true); if (!is_array($j)) continue;
+            $r = gw_payzone_interpret($j);
+            if (!empty($r['final']) && !empty($r['ok'])) return $r;
+            if ($last === null) $last = $r;
+            if ($final === null && !empty($r['final'])) $final = $r;
+        }
+        return $final ?? $last ?? ['final' => false, 'ok' => false];
     }
     try { $r = gw_payzone_api('GET', '/api/v3/charges/' . rawurlencode($b['gw_token'])); } catch (Throwable $e) { return null; }
     $j = $r['json'];

@@ -523,17 +523,17 @@ function booking_apply_result(array $b, array $r): string {
     }
     // importe y moneda tienen que coincidir exactamente con lo que se pidio
     if ((int)$r['amount_c'] !== (int)$b['charge_c'] || strtoupper((string)$r['currency']) !== strtoupper($b['charge_currency'])) {
-        q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['ANOMALIE : montant reçu ' . ($r['amount_c'] ?? '?') . ' ' . ($r['currency'] ?? '') . ' au lieu de ' . $b['charge_c'] . ' ' . $b['charge_currency'] . '. Vérifier dans Payzone.', now_utc(), $b['id']]);
+        q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['ANOMALIE : montant reçu ' . number_format((int)($r['amount_c'] ?? 0) / 100, 2, ',', ' ') . ' ' . ($r['currency'] ?? '') . ' au lieu de ' . number_format((int)$b['charge_c'] / 100, 2, ',', ' ') . ' ' . $b['charge_currency'] . '. Vérifier dans Payzone.', now_utc(), $b['id']]);
         audit('paiement_anomalie', null, 'booking', $ref, 'Montant ou devise différents de ceux demandés. Réservation NON confirmée.');
         notify_manager($b, 'ANOMALIE de paiement', 'Un paiement a été signalé pour ' . $ref . ' mais le montant ne correspond pas. Réservation non confirmée : vérifiez dans l\'espace Payzone.');
         return $b['status'];
     }
     $n = q("UPDATE bookings SET status='paid', paid_c=due_c, paid_at=?, gw_tx=?, updated_at=? WHERE id=? AND status IN ('pending','failed','expired')", [now_utc(), mb_substr((string)($r['tx'] ?? ''), 0, 80), now_utc(), $b['id']])->rowCount();
     if (!$n) {
-        $cur = q('SELECT status FROM bookings WHERE id=?', [$b['id']])->fetch()['status'];
+        $now = q('SELECT status, note, gw_tx FROM bookings WHERE id=?', [$b['id']])->fetch();   // estado ACTUAL: otra peticion simultanea pudo pagarla justo antes
+        $cur = $now['status']; $fresh = (string)$now['note'];
         $tx = (string)($r['tx'] ?? '');
-        $fresh = (string)q('SELECT note FROM bookings WHERE id=?', [$b['id']])->fetch()['note'];
-        if ($cur === 'paid' && $tx !== '' && $tx !== $b['gw_tx'] && !str_contains($fresh, $tx)) {
+        if ($cur === 'paid' && $tx !== '' && $tx !== (string)$now['gw_tx'] && !str_contains($fresh, $tx)) {
             q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [trim($fresh . "\nPAIEMENT EN DOUBLE : second débit (transaction $tx). Rembourser dans Payzone."), now_utc(), $b['id']]);
             audit('paiement_double', null, 'booking', $ref, "Second paiement reçu (transaction $tx). À rembourser.");
             notify_manager($b, 'PAIEMENT EN DOUBLE', "Le client a payé deux fois la réservation $ref (transaction $tx). Remboursez la seconde dans Payzone.");
