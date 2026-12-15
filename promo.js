@@ -7,7 +7,7 @@ const MIN_PAY=1000;
 const S={typed:'',ok:false,code:'',type:'',value:0,scope:[],kind:'',msg:'',busy:false};
 let bind=null;
 const norm=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16);
-const show=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+const show=c=>c;
 /* remise en dirhams pour un total en dirhams (mêmes arrondis que le serveur : au centime, moitié vers le haut) */
 function disc(total,kind){
   if(!S.ok||total==null||S.kind!==kind||S.scope.indexOf(kind)<0)return 0;
@@ -20,7 +20,7 @@ function offer(){return S.type==='pct'?S.value+' %':(S.value/100)+' MAD'}
 function html(kind){
   const on=S.ok&&S.kind===kind;
   return '<div class="k-promo" data-promo><label class="k-pl" for="k-promo-in">Code promo <small>(facultatif)</small></label>'+
-   '<div class="k-pr"><input id="k-promo-in" data-promo-in maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="XXXX-XXXX-XXXX" value="'+esc(on?show(S.code):S.typed)+'"'+(on?' readonly':'')+'>'+
+   '<div class="k-pr"><input id="k-promo-in" data-promo-in maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="" value="'+esc(on?show(S.code):S.typed)+'"'+(on?' readonly':'')+'>'+
    (on?'<button type="button" class="k-pb ghost" data-promo-off>Retirer</button>':'<button type="button" class="k-pb" data-promo-go'+(S.busy?' disabled':'')+'>Appliquer</button>')+'</div>'+
    '<p class="k-pm'+(on?' ok':S.msg?' bad':'')+'" role="status">'+(on?'Code appliqué : −'+esc(offer()):esc(S.msg))+'</p></div>';
 }
@@ -47,7 +47,7 @@ document.addEventListener('click',e=>{
   else if(e.target.closest('[data-promo-off]')){e.preventDefault();reset();S.typed='';if(bind)bind.redraw()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-promo-in]')){e.preventDefault();check()}});
-document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-promo-in]')){const v=e.target.value;S.typed=v;const n=norm(v),f=show(n);if(f!==v){e.target.value=f}}});
+document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-promo-in]'))S.typed=e.target.value});
 /* code à envoyer avec la réservation, et garde-fou si la personne a saisi un code sans l'appliquer */
 const code=kind=>(S.ok&&S.kind===kind)?S.code:'';
 const unapplied=()=>{const i=document.querySelector('[data-promo-in]');return !!(i&&!i.readOnly&&norm(i.value).length>0&&!S.ok)};
