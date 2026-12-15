@@ -17,6 +17,7 @@ require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/promo_views.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
+require __DIR__ . '/src/teamcal.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -421,7 +422,30 @@ if ($path === '/users') {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
         else {
             $a = $_POST['do'] ?? '';
-            if ($a === 'add') {
+            if (str_starts_with($a, 'cal_')) {
+                ensure_tc_schema();
+                if ($a === 'cal_add') {
+                    $un = mb_strtolower(trim((string)$_POST['username'])); $pw = (string)$_POST['password'];
+                    if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) $err = 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).';
+                    elseif ($e = pw_strong($pw)) $err = $e;
+                    elseif (q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) $err = 'Cet utilisateur du calendrier existe déjà.';
+                    elseif (tc_cals_clean($_POST['cals'] ?? []) === '') $err = 'Cochez au moins un calendrier.';
+                    else { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at) VALUES (?,?,?,?,?,?)', [$un, mb_substr(trim((string)$_POST['name']), 0, 80), pw_hash($pw), tc_cals_clean($_POST['cals']), isset(TC_LEVELS[$_POST['level'] ?? '']) ? $_POST['level'] : 'view', gmdate('Y-m-d H:i:s')]); audit('cal_user_cree', $u, 'user', 'cal:' . $un, 'Calendriers : ' . tc_cals_clean($_POST['cals'])); $msg = "Accès « $un » créé pour le calendrier."; }
+                } else {
+                    $t = q('SELECT * FROM cal_users WHERE id=?', [(int)($_POST['id'] ?? 0)])->fetch();
+                    if (!$t) $err = 'Introuvable.';
+                    elseif ($a === 'cal_toggle') { q('UPDATE cal_users SET active=? WHERE id=?', [$t['active'] ? 0 : 1, $t['id']]); audit($t['active'] ? 'cal_user_desactive' : 'cal_user_active', $u, 'user', 'cal:' . $t['username']); $msg = 'Accès mis à jour.'; }
+                    elseif ($a === 'cal_save') {
+                        $cs = tc_cals_clean($_POST['cals'] ?? []);
+                        if ($cs === '') $err = 'Cochez au moins un calendrier (ou désactivez l\'accès).';
+                        else { $lv = isset(TC_LEVELS[$_POST['level'] ?? '']) ? $_POST['level'] : 'view'; q('UPDATE cal_users SET cals=?, level=?, name=? WHERE id=?', [$cs, $lv, mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80), $t['id']]); audit('cal_user_modifie', $u, 'user', 'cal:' . $t['username'], "Calendriers : $cs · $lv"); $msg = 'Accès enregistré.'; }
+                    } elseif ($a === 'cal_pw') {
+                        $pw = (string)$_POST['password'];
+                        if ($e = pw_strong($pw)) $err = $e;
+                        else { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $t['id']]); audit('cal_user_mdp', $u, 'user', 'cal:' . $t['username']); $msg = 'Mot de passe changé.'; }
+                    } elseif ($a === 'cal_del') { q('DELETE FROM cal_users WHERE id=?', [$t['id']]); audit('cal_user_supprime', $u, 'user', 'cal:' . $t['username']); $msg = 'Accès supprimé.'; }
+                }
+            } elseif ($a === 'add') {
                 $un = mb_strtolower(trim((string)$_POST['username'])); $pw = (string)$_POST['password']; $role = (string)$_POST['role'];
                 if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) $err = 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).';
                 elseif (!isset(ROLES[$role])) $err = 'Rôle inconnu.';
@@ -456,11 +480,30 @@ if ($path === '/users') {
           . '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="setpw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="sv-txt">Changer</button></form></div></li>';
     }
     $ro = ''; foreach (ROLES as $k => $v) $ro .= '<option value="' . $k . '"' . ($k === 'manager' ? ' selected' : '') . '>' . h($v) . '</option>';
+    ensure_tc_schema();
+    $csrfH = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
+    $calRows = '';
+    foreach (q('SELECT * FROM cal_users ORDER BY id')->fetchAll() as $r) {
+        $mine = tc_user_cals($r); $cb = ''; foreach (TC_CALS as $k => $v) $cb .= '<label class="ck"><input type="checkbox" name="cals[]" value="' . $k . '"' . (in_array($k, $mine, true) ? ' checked' : '') . '> ' . h($v) . '</label> ';
+        $lv = ''; foreach (TC_LEVELS as $k => $v) $lv .= '<option value="' . $k . '"' . ($r['level'] === $k ? ' selected' : '') . '>' . h($v) . '</option>';
+        $calRows .= '<li class="uc' . ($r['active'] ? '' : ' off') . '"><div><b>' . h($r['username']) . '</b><small>' . ($r['active'] ? 'Actif' : 'Désactivé') . ' · dernière connexion ' . h($r['last_login'] ?: 'jamais') . ' UTC</small></div><div class="acts">'
+          . '<form method="post" class="inl">' . $csrfH . '<input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="cal_save"><input name="name" value="' . h($r['name']) . '" placeholder="Nom affiché" maxlength="80" aria-label="Nom affiché"> ' . $cb . '<select name="level" aria-label="Niveau">' . $lv . '</select> <button class="sv-txt">Enregistrer</button></form>'
+          . '<form method="post" class="inl">' . $csrfH . '<input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="cal_toggle"><button class="' . ($r['active'] ? 'sv-txt x' : 'sv-txt') . '">' . ($r['active'] ? 'Désactiver' : 'Réactiver') . '</button></form>'
+          . '<form method="post" class="inl">' . $csrfH . '<input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="cal_pw"><input name="password" type="password" placeholder="Nouveau mot de passe" autocomplete="new-password" required minlength="10"><button class="sv-txt">Changer</button></form>'
+          . '<form method="post" class="inl" onsubmit="return confirm(\'Supprimer cet accès ?\')">' . $csrfH . '<input type="hidden" name="id" value="' . $r['id'] . '"><input type="hidden" name="do" value="cal_del"><button class="sv-txt x">Supprimer</button></form></div></li>';
+    }
+    $cbNew = ''; foreach (TC_CALS as $k => $v) $cbNew .= '<label class="ck"><input type="checkbox" name="cals[]" value="' . $k . '" checked> ' . h($v) . '</label> ';
+    $lvNew = ''; foreach (TC_LEVELS as $k => $v) $lvNew .= '<option value="' . $k . '">' . h($v) . '</option>';
+    $calSec = '<h2 style="margin-top:34px">Accès au calendrier</h2><p class="hint">Calendrier de l\'équipe sur <a href="' . h(tc_base()) . '" target="_blank" rel="noopener">' . h(preg_replace('#^https?://#', '', tc_base())) . '</a> : trajets, excursions et logements. Chaque personne a son identifiant et son mot de passe, et voit seulement les calendriers cochés. « Peut attribuer » permet de dire qui s\'occupe d\'un trajet ; « Lecture seule » consulte sans modifier. Ces comptes n\'ouvrent pas l\'administration.</p>'
+      . '<ul class="ul">' . ($calRows ?: '<li class="hint">Aucun accès pour le moment.</li>') . '</ul>'
+      . '<form method="post" class="sv-card flat"><h2>Ajouter un accès au calendrier</h2>' . $csrfH . '<input type="hidden" name="do" value="cal_add">'
+      . field('Utilisateur', 'username', 'text', 'autocapitalize="none" required') . field('Nom affiché (ex. Badr)', 'name') . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password" required')
+      . '<div class="sv-f"><span>Calendriers visibles</span><div>' . $cbNew . '</div></div><label class="sv-f"><span>Niveau</span><select name="level">' . $lvNew . '</select></label><button class="sv-btn">Créer l\'accès</button></form>';
     shell($u, 'users', 'Équipe', '<h1>Équipe</h1><p class="hint"><b>Propriétaire</b> : tout, y compris équipe et activité. <b>Gestionnaire</b> : modifie logements, excursions, transferts, photos, prix. <b>Lecture seule</b> : consulte sans modifier.</p>'
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<ul class="ul">' . $rows . '</ul>'
       . '<form method="post" class="sv-card flat"><h2>Ajouter un utilisateur</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
       . field('Utilisateur', 'username', 'text', 'autocapitalize="none" required') . field('Nom (facultatif)', 'name') . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password" required')
-      . '<label class="sv-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="sv-btn">Créer</button></form>');
+      . '<label class="sv-f"><span>Rôle</span><select name="role">' . $ro . '</select></label><button class="sv-btn">Créer</button></form>' . $calSec);
 }
 
 if ($path === '/log') activity_page($u);
