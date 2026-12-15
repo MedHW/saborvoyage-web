@@ -23,9 +23,10 @@ function nt_release(string $k): void { try { q('DELETE FROM meta WHERE k=?', [$k
 
 /* ---------- Telegram ---------- */
 function tg_cfg(): array { $c = cfg()['telegram'] ?? []; return is_array($c) ? $c : []; }
-function tg_token(): string { return trim((string)(tg_cfg()['bot_token'] ?? '')); }
+/** Jeton: config.local.php prioritario; si no, el guardado desde el admin por el propietario (tabla meta, nunca se muestra entero). */
+function tg_token(): string { $t = trim((string)(tg_cfg()['bot_token'] ?? '')); if ($t !== '') return $t; try { return trim((string)(nt_meta_get('tg_token') ?? '')); } catch (Throwable $e) { return ''; } }
 function tg_chat(): string { $c = trim((string)(tg_cfg()['chat_id'] ?? '')); return $c !== '' ? $c : trim((string)(nt_meta_get('tg_chat') ?? '')); }
-function tg_ready(): bool { return tg_token() !== '' && tg_chat() !== ''; }
+function tg_ready(): bool { return tg_token() !== '' && (tg_chat() !== '' || array_filter((array)(tg_cfg()['chats'] ?? [])) !== []); }
 function tg_lang(): string { return (tg_cfg()['lang'] ?? 'fr') === 'es' ? 'es' : 'fr'; }
 
 /** Llamada a la API de Telegram con tiempos cortos (nunca bloquea un cobro). Devuelve el JSON o lanza. El token no sale en los errores. */
@@ -50,47 +51,101 @@ function tg_call(string $method, array $p = [], int $timeout = 5): array {
     if (empty($j['ok'])) throw new RuntimeException('Telegram : ' . mb_substr(str_replace($tok, '***', (string)($j['description'] ?? 'refusé')), 0, 160));
     return $j;
 }
-function tg_send(string $html): void {
-    tg_call('sendMessage', ['chat_id' => tg_chat(), 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true]);
+/* Destinos: 'tot' (todas las reservas) + uno por tipo. Un solo grupo con «Thèmes» (foros) y un tema por destino, que el propio bot crea;
+   o, si se prefiere, un chat distinto por destino en config.local.php: 'telegram' => ['chats' => ['tot' => '-100…', 'trf' => '-100…:7', 'acc' => …, 'exc' => …]] («chat» o «chat:tema»). */
+const TG_DEST = ['tot' => 'Total', 'trf' => 'Trajets', 'acc' => 'Logements', 'exc' => 'Excursions'];
+function tg_kind_dest(string $kind): string { return ['transfer' => 'trf', 'acc' => 'acc', 'exc' => 'exc'][$kind] ?? 'tot'; }
+/** [chat, tema|null] de un destino, o null si no hay chat. */
+function tg_target(string $dest): ?array {
+    $c = trim((string)((tg_cfg()['chats'] ?? [])[$dest] ?? ''));
+    if ($c !== '') { $p = explode(':', $c, 2); return [$p[0], isset($p[1]) && ctype_digit($p[1]) ? (int)$p[1] : null]; }
+    $chat = tg_chat(); if ($chat === '') return null;
+    $th = nt_meta_get('tg_th_' . $dest);
+    $ok = $th !== null && ctype_digit($th);
+    if (!$ok && $dest !== 'tot') return null;   // sin tema propio, el aviso solo va a «Total» (no se duplica en el mismo chat)
+    return [$chat, $ok ? (int)$th : null];
+}
+function tg_send(string $html, string $dest = 'tot'): void {
+    $t = tg_target($dest); if (!$t) throw new RuntimeException('Aucune discussion pour « ' . (TG_DEST[$dest] ?? $dest) . ' ».');
+    $p = ['chat_id' => $t[0], 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true];
+    if ($t[1]) $p['message_thread_id'] = $t[1];
+    tg_call('sendMessage', $p);
 }
 function tg_h(string $s): string { return htmlspecialchars($s, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+
+/** Crea (una vez) un tema por destino en el grupo con «Thèmes». Devuelve [ok, mensaje]. El bot debe ser administrador con permiso «Gérer les thèmes». */
+function tg_make_topics(): array {
+    $chat = tg_chat(); if (tg_token() === '' || $chat === '') return [false, 'Détectez d\'abord la discussion.'];
+    $n = 0; $made = [];
+    try {
+        foreach (TG_DEST as $d => $name) {
+            if (!empty((tg_cfg()['chats'] ?? [])[$d]) || nt_meta_get('tg_th_' . $d)) continue;
+            $j = tg_call('createForumTopic', ['chat_id' => $chat, 'name' => $name]);
+            $id = (int)($j['result']['message_thread_id'] ?? 0); if ($id < 1) throw new RuntimeException('Réponse inattendue de Telegram.');
+            nt_meta_set('tg_th_' . $d, (string)$id); $n++; $made[] = $name;
+        }
+    } catch (Throwable $e) {
+        return [false, 'Création des thèmes impossible : ' . $e->getMessage() . ' (activez les « Thèmes » dans le groupe et mettez le bot administrateur avec le droit « Gérer les thèmes »).'];
+    }
+    return [true, $n ? 'Thèmes créés : ' . implode(', ', $made) . '.' : 'Les thèmes existent déjà.'];
+}
+
+/** Concepto legible: trayecto / alojamiento / excursion. */
+function tg_concept(array $b): array {
+    $d = $b['d'] ?? []; $es = tg_lang() === 'es'; $T = fn($fr, $esx) => $es ? $esx : $fr; $L = [];
+    if ($b['kind'] === 'transfer') {
+        $L[] = $T('Trajet', 'Trayecto') . ' : ' . ($d['from']['name'] ?? '?') . ' → ' . ($d['to']['name'] ?? '?');
+        $L[] = $T('Départ', 'Salida') . ' : ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '');
+        if (($d['trip'] ?? '') === 'ret') $L[] = $T('Retour', 'Vuelta') . ' : ' . fdate((string)($d['rdate'] ?? '')) . ' ' . ($d['rtime'] ?? '');
+        $L[] = $T('Passagers', 'Pasajeros') . ' : ' . ($d['passengers'] ?? '?') . (!empty($d['vehicle_label']) ? ' · ' . $d['vehicle_label'] : '') . (!empty($d['flight']) ? ' · ' . $T('vol', 'vuelo') . ' ' . $d['flight'] : '');
+    } elseif ($b['kind'] === 'acc') {
+        $L[] = $T('Logement', 'Alojamiento') . ' : ' . $b['item_label'];
+        $L[] = $T('Séjour', 'Estancia') . ' : ' . fdate((string)$b['starts_on']) . ' → ' . fdate((string)$b['ends_on']) . ' (' . ($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on'])) . ' ' . $T('nuits', 'noches') . (!empty($d['guests']) ? ', ' . $d['guests'] . ' ' . $T('voyageurs', 'viajeros') : '') . ')';
+    } else {
+        $L[] = 'Excursion : ' . $b['item_label'];
+        $L[] = 'Date : ' . fdate((string)$b['starts_on']) . (!empty($d['people']) ? ' · ' . $d['people'] . ' ' . $T('pers.', 'pers.') : '') . (!empty($d['hotel']) ? ' · ' . $T('prise en charge', 'recogida') . ' : ' . $d['hotel'] : '');
+    }
+    return $L;
+}
 
 /** Texto del aviso. $kind: 'pay' | 'refund' | 'test'. */
 function tg_text(string $kind, array $b = []): string {
     $es = tg_lang() === 'es';
     $T = fn($fr, $esx) => $es ? $esx : $fr;
-    if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyages', 'Prueba Sabor Voyages') . '</b>' . "\n" . $T('Les avis de paiement arriveront dans cette discussion.', 'Los avisos de pago llegarán a este chat.');
+    if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyages', 'Prueba Sabor Voyages') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
     $dt = fn(?string $utc) => $utc ? (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('d/m/Y H:i') : '—';
-    $d = $b['d'] ?? [];
-    $when = $b['starts_on'] ?? '';
-    if ($b['kind'] === 'transfer' && !empty($d['time'])) $when = fdate((string)$b['starts_on']) . ' ' . $d['time'];
-    elseif ($b['kind'] === 'acc') $when = fdate((string)$b['starts_on']) . ' → ' . fdate((string)$b['ends_on']);
-    else $when = fdate((string)$b['starts_on']);
-    $concept = $b['ref'] . ' · ' . $b['item_label'] . ($when !== '' ? ' (' . $when . ')' : '');
-    if ($kind === 'refund') {
-        return '↩️ <b>' . $T('Remboursement enregistré', 'Reembolso registrado') . '</b>' . "\n"
-            . $T('Client', 'Cliente') . ' : ' . tg_h((string)$b['customer_name']) . "\n"
-            . 'Date : ' . $dt(gmdate('Y-m-d H:i:s')) . "\n"
-            . $T('Concept', 'Concepto') . ' : ' . tg_h($concept) . "\n"
-            . $T('Montant', 'Importe') . ' : <b>' . tg_h(money((int)$b['paid_c'], (string)$b['currency'])) . '</b>';
-    }
+    $cur = (string)$b['currency']; $m = fn(int $c) => tg_h(money($c, $cur));
+    $icon = ['transfer' => '🚐', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
+    $head = $kind === 'refund' ? '↩️ <b>' . $T('Remboursement enregistré', 'Reembolso registrado') . '</b>' : '💰 <b>' . $T('Paiement reçu', 'Pago recibido') . '</b>';
+    $who = [tg_h((string)$b['customer_name'])];
+    $o = $head . '  ' . $icon . "\n━━━━━━━━━━━━━━\n"
+       . '👤 ' . tg_h((string)$b['customer_name']) . "\n"
+       . '✉️ ' . tg_h((string)$b['email']) . "\n"
+       . '📞 ' . tg_h((string)$b['phone']) . "\n"
+       . '📅 ' . $dt($kind === 'refund' ? gmdate('Y-m-d H:i:s') : ($b['paid_at'] ?? null)) . "\n"
+       . '━━━━━━━━━━━━━━' . "\n"
+       . '🔖 <b>' . tg_h((string)$b['ref']) . '</b>' . "\n";
+    foreach (tg_concept($b) as $l) $o .= tg_h($l) . "\n";
+    $o .= '━━━━━━━━━━━━━━' . "\n";
+    if ($kind === 'refund') return $o . $T('Remboursé', 'Reembolsado') . ' : <b>' . $m((int)$b['paid_c']) . '</b>';
     $bal = (int)$b['total_c'] - (int)$b['paid_c'];
-    return '💰 <b>' . $T('Paiement reçu', 'Pago recibido') . '</b>' . "\n"
-        . $T('Client', 'Cliente') . ' : ' . tg_h((string)$b['customer_name']) . "\n"
-        . 'Date : ' . $dt($b['paid_at'] ?? null) . "\n"
-        . $T('Concept', 'Concepto') . ' : ' . tg_h($concept) . "\n"
-        . $T('Montant', 'Importe') . ' : <b>' . tg_h(money((int)$b['paid_c'], (string)$b['currency'])) . '</b>'
-        . ($bal > 0 ? "\n" . $T('Reste à payer sur place', 'Pendiente de pago en destino') . ' : ' . tg_h(money($bal, (string)$b['currency'])) : '');
+    $o .= $T('Total', 'Total') . ' : ' . $m((int)$b['total_c']) . "\n" . $T('Payé', 'Pagado') . ' : <b>' . $m((int)$b['paid_c']) . '</b>' . "\n";
+    return $o . ($bal > 0 ? '⏳ ' . $T('Paiement partiel (acompte) · reste sur place', 'Pago parcial (señal) · pendiente en destino') . ' : <b>' . $m($bal) . '</b>' : '✅ ' . $T('Paiement complet', 'Pago completo'));
 }
 
-/** Avisa de un cobro o reembolso real. Sin config, reserva TEST o aviso ya enviado: no hace nada. Nunca lanza. */
+/** Avisa de un cobro o reembolso real al destino «Total» y al de su tipo. Sin config, reserva TEST o aviso ya enviado: no hace nada. Nunca lanza. */
 function tg_notify_booking(string $kind, array $b): void {
     try {
-        if (!tg_ready() || b_test($b)) return;
-        $key = ($kind === 'refund' ? 'tgr:' : 'tgp:') . $b['ref'];
-        if (!nt_claim($key)) return;
-        try { tg_send(tg_text($kind, $b)); }
-        catch (Throwable $e) { nt_release($key); audit('telegram_erreur', null, 'booking', (string)$b['ref'], mb_substr($e->getMessage(), 0, 200)); }
+        if (!tg_ready()) return;
+        if (b_test($b)) return;
+        $text = tg_text($kind, $b);
+        foreach (array_unique(['tot', tg_kind_dest((string)$b['kind'])]) as $dest) {
+            if (!tg_target($dest)) continue;
+            $key = ($kind === 'refund' ? 'tgr:' : 'tgp:') . $b['ref'] . ($dest === 'tot' ? '' : ':' . $dest);
+            if (!nt_claim($key)) continue;
+            try { tg_send($text, $dest); }
+            catch (Throwable $e) { nt_release($key); audit('telegram_erreur', null, 'booking', (string)$b['ref'], $dest . ' : ' . mb_substr($e->getMessage(), 0, 200)); }
+        }
     } catch (Throwable $e) { error_log('tg_notify_booking: ' . $e->getMessage()); }
 }
 
@@ -194,24 +249,38 @@ function telegram_page(array $u): never {
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
+        elseif (($_POST['do'] ?? '') === 'token') {
+            $t = trim((string)($_POST['tok'] ?? ''));
+            if ($u['role'] !== 'owner') $err = 'Seul le propriétaire peut enregistrer le jeton.';
+            elseif (!preg_match('/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/', $t)) $err = 'Jeton invalide : il ressemble à 123456789:AAH… (copiez-le tel quel depuis BotFather).';
+            else { try { nt_meta_set('tg_token', $t); $j = tg_call('getMe'); $ok = 'Jeton enregistré : bot @' . ($j['result']['username'] ?? '?') . ' reconnu.'; audit('telegram_jeton', $u, 'telegram', '', 'Jeton enregistré'); }
+                   catch (Throwable $e) { nt_meta_set('tg_token', ''); $err = 'Telegram refuse ce jeton : ' . $e->getMessage(); } }
+        }
         elseif (($_POST['do'] ?? '') === 'detect') { [$good, $m] = tg_detect_chat(); $good ? $ok = $m : $err = $m; audit('telegram_detect', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
+        elseif (($_POST['do'] ?? '') === 'topics') { [$good, $m] = tg_make_topics(); $good ? $ok = $m : $err = $m; audit('telegram_themes', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'test') {
-            if (!tg_ready()) $err = 'Telegram n\'est pas prêt : jeton du bot et discussion requis.';
-            else { try { tg_send(tg_text('test')); $ok = 'Message de test envoyé. Regardez Telegram.'; audit('telegram_test', $u, 'telegram', '', 'ok'); } catch (Throwable $e) { $err = 'Envoi impossible : ' . $e->getMessage(); audit('telegram_test', $u, 'telegram', '', 'échec'); } }
+            $sent = []; $bad = [];
+            foreach (TG_DEST as $d => $name) { if (!tg_target($d)) continue; try { tg_send(tg_text('test') . ' (' . $name . ')', $d); $sent[] = $name; } catch (Throwable $e) { $bad[] = $name . ' : ' . $e->getMessage(); } }
+            if ($bad) $err = 'Envoi impossible — ' . implode(' · ', $bad); if ($sent) $ok = 'Message de test envoyé dans : ' . implode(', ', $sent) . '.';
+            if (!$sent && !$bad) $err = 'Telegram n\'est pas prêt : jeton du bot et discussion requis.';
+            audit('telegram_test', $u, 'telegram', '', $bad ? 'échec' : 'ok');
         }
     }
     $tok = tg_token(); $chat = tg_chat();
     $st = fn(bool $x, string $a, string $b) => '<span class="bd ' . ($x ? 'bd-paid' : 'bd-pending') . '">' . h($x ? $a : $b) . '</span>';
     $btn = fn($do, $t, $cls) => can_edit($u) ? '<form method="post" style="display:inline"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="sv-btn ' . $cls . '">' . h($t) . '</button></form> ' : '';
-    $steps = '<ol><li>Dans Telegram, cherchez <b>@BotFather</b> et écrivez-lui <code>/newbot</code>. Choisissez un nom, puis un identifiant finissant par « bot ».</li>'
-      . '<li>BotFather répond avec un <b>jeton</b> (du type <code>123456:ABC…</code>). Gardez-le secret : il se met dans <code>config.local.php</code> sur le serveur, jamais ici.</li>'
-      . '<li>Ouvrez votre nouveau bot et écrivez-lui <code>/start</code> (ou ajoutez-le à un groupe et écrivez un message).</li>'
-      . '<li>Revenez ici : <b>Détecter la discussion</b>, puis <b>Envoyer un message de test</b>.</li></ol>'
-      . '<p class="hint">Ajout dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'bot_token\' =&gt; \'VOTRE_JETON\'],</code> (facultatif : <code>\'chat_id\'</code>, <code>\'lang\' =&gt; \'es\'</code> pour recevoir les avis en espagnol).</p>';
+    $th = []; foreach (TG_DEST as $d => $name) $th[] = $st((bool)tg_target($d) && (!empty((tg_cfg()['chats'] ?? [])[$d]) || nt_meta_get('tg_th_' . $d) !== null), $name . ' ✓', $name . ' —');
+    $tokForm = $u['role'] === 'owner' ? '<form method="post" autocomplete="off" class="ed-test"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="token">'
+        . '<label class="sv-f"><span>Jeton du bot (BotFather)</span><input name="tok" type="password" autocomplete="off" placeholder="' . ($tok !== '' ? 'enregistré (••••' . h(substr($tok, -4)) . ') : collez-en un autre pour le remplacer' : '123456789:AAH…') . '"></label><button class="sv-btn ghost">Enregistrer le jeton</button></form>' : '';
+    $steps = '<ol><li>Dans Telegram, ouvrez <b>@BotFather</b>, envoyez <code>/newbot</code>, choisissez un nom puis un identifiant finissant par « bot ». BotFather donne un <b>jeton</b> : collez-le ci-dessus (il reste sur le serveur).</li>'
+      . '<li>Créez un <b>groupe</b> Telegram (« Sabor Voyages »), ajoutez les personnes de l\'équipe, puis ouvrez ses réglages → <b>Thèmes</b> (activer).</li>'
+      . '<li>Ajoutez votre bot au groupe et nommez-le <b>administrateur</b> (droit « Gérer les thèmes »). Écrivez un message dans le groupe.</li>'
+      . '<li>Ici : <b>Détecter la discussion</b> → <b>Créer les thèmes</b> (Total, Trajets, Logements, Excursions) → <b>Envoyer un message de test</b>.</li></ol>'
+      . '<p class="hint">Variante sans thèmes : un groupe par catégorie, à déclarer dans <code>config.local.php</code> : <code>\'telegram\' =&gt; [\'chats\' =&gt; [\'tot\' =&gt; \'-100…\', \'trf\' =&gt; \'-100…\', \'acc\' =&gt; …, \'exc\' =&gt; …]]</code>. Langue des avis : <code>\'lang\' =&gt; \'es\'</code> pour l\'espagnol.</p>';
     $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok)
-      . '<p class="hint">Un message part à chaque paiement réellement encaissé (nom, date, concept, montant en MAD) et à chaque remboursement enregistré. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
-      . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . $st(tg_ready(), 'Avis actifs', 'Avis inactifs') . '</p>'
-      . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
+      . '<p class="hint">Chaque paiement réellement encaissé (et chaque remboursement) arrive dans le thème « Total » et dans celui de son type : client (nom, e-mail, téléphone), trajet ou séjour, total, payé et reste à payer, acompte ou paiement complet. Les réservations TEST et les paiements refusés n\'envoient rien. Si Telegram est en panne, le paiement et la facture ne sont pas touchés.</p>'
+      . '<p>' . $st($tok !== '', 'Jeton du bot configuré', 'Jeton du bot manquant') . ' ' . $st($chat !== '', 'Discussion connue', 'Discussion non détectée') . ' ' . implode(' ', $th) . '</p>'
+      . $tokForm . '<p>' . $btn('detect', 'Détecter la discussion', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('test', 'Envoyer un message de test', '') . '</p>'
       . '<h2>Mise en place</h2>' . $steps;
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
