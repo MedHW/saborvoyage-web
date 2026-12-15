@@ -196,6 +196,12 @@ function bu_recipients(array $u): never {
     $err = ''; $msg = ''; $users = team_users(); $R = bureau_get('recipients');
     if (($g = bu_post($u, false)) !== null) {
         if ($g !== '') $err = $g;
+        elseif (($_POST['do'] ?? '') === 'company') {
+            $e = trim((string)($_POST['company_mail'] ?? ''));
+            if ($u['role'] !== 'owner') $err = 'Seul le propriétaire modifie l\'e-mail de la société.';
+            elseif (!filter_var($e, FILTER_VALIDATE_EMAIL) || strlen($e) > 160) $err = 'Adresse e-mail invalide.';
+            else { bureau_put('recipients', ['scopes' => $R['scopes'] ?? [], 'company_mail' => $e], $u['username']); audit('bureau_destinataires', $u, 'bureau', 'destinataires', 'E-mail de la société : ' . $e); $msg = 'E-mail de la société enregistré.'; $R = bureau_get('recipients'); }
+        }
         elseif (($_POST['do'] ?? '') === 'emails') {
             if ($u['role'] !== 'owner') $err = 'Seul le propriétaire modifie les adresses de l\'équipe.';
             else { foreach ($users as $x) { $e = trim((string)($_POST['email'][$x['id']] ?? '')); if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) { $err = 'Adresse invalide pour ' . $x['username'] . '.'; break; } }
@@ -206,7 +212,7 @@ function bu_recipients(array $u): never {
                 $k = (string)($r['key'] ?? ''); if ($k === '' || (empty($r['custom']) && $k !== '*')) continue;
                 foreach (array_keys(BUREAU_EVENTS) as $ev) $sc[$k][$ev] = array_values(array_intersect(array_map('intval', (array)($r['ev'][$ev] ?? [])), $valid));
             }
-            $R['scopes'] = $sc; bureau_put('recipients', ['scopes' => $sc], $u['username']); audit('bureau_destinataires', $u, 'bureau', 'destinataires', 'Destinataires modifiés'); $msg = 'Destinataires enregistrés.'; $R = bureau_get('recipients');
+            $R['scopes'] = $sc; bureau_put('recipients', ['scopes' => $sc, 'company_mail' => company_mail()], $u['username']); audit('bureau_destinataires', $u, 'bureau', 'destinataires', 'Destinataires modifiés'); $msg = 'Destinataires enregistrés.'; $R = bureau_get('recipients');
         }
     }
     $scopes = ['*' => 'Par défaut (tout ce qui n\'est pas précisé ci-dessous)', 'k:transfer' => 'Tous les transferts', 'transfer:air' => 'Transferts aéroport', 'transfer:city' => 'Transferts ville', 'k:acc' => 'Tous les logements', 'k:exc' => 'Toutes les excursions'];
@@ -226,7 +232,8 @@ function bu_recipients(array $u): never {
     }
     $ue = ''; foreach ($users as $x) $ue .= '<label class="sv-f"><span>' . h($x['name'] ?: $x['username']) . ' (' . h(ROLES[$x['role']] ?? $x['role']) . ')</span><input type="email" name="email[' . $x['id'] . ']" value="' . h($x['email']) . '" placeholder="adresse@exemple.com"' . ($u['role'] === 'owner' ? '' : ' disabled') . '></label>';
     bu_shell($u, 'destinataires', 'Destinataires', bu_msgs($err, $msg)
-      . '<p class="hint">Choisissez qui, dans l\'équipe, reçoit quoi, pour chaque logement, excursion ou type de transfert. Si rien n\'est configuré, tout part vers l\'adresse de notification du serveur (' . h(manager_mail() ?: 'aucune') . '). Un service sans réglage propre reprend d\'abord son type (tous les logements…), puis « par défaut ».</p>'
+      . '<p class="hint">Choisissez qui, dans l\'équipe, reçoit quoi, pour chaque logement, excursion ou type de transfert. L\'e-mail de la société (ci-dessus) reçoit toujours tous les avis ; les choix ci-dessous ajoutent des personnes. Un service sans réglage propre reprend d\'abord son type (tous les logements…), puis « par défaut ».</p>'
+      . '<form method="post" class="sv-card flat wide"><h2>E-mail de la société pour tous les avis</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="company"><label class="sv-f"><span>Nouvelles réservations payées, conflits de dates, copies de factures et d\'avoirs, alertes de paiement, avis iCal</span><input type="email" name="company_mail" value="' . h(company_mail()) . '" required' . ($u['role'] === 'owner' ? '' : ' disabled') . '></label>' . ($u['role'] === 'owner' ? '<button class="sv-btn">Enregistrer</button>' : '') . '</form>'
       . '<form method="post" class="sv-card flat wide"><h2>Adresses e-mail de l\'équipe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="emails">' . $ue . ($u['role'] === 'owner' ? '<button class="sv-btn ghost">Enregistrer les adresses</button>' : '') . '</form>'
       . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="scopes">' . $blocks . (can_edit($u) ? '<button class="sv-btn">Enregistrer les destinataires</button>' : '') . '</form>');
 }
