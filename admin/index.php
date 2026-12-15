@@ -15,6 +15,7 @@ require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/promo_views.php';
+require __DIR__ . '/src/home.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -237,7 +238,8 @@ if (!$u) {
     header('Location: /login'); exit;
 }
 
-if ($path === '/') { ical_lazy(); panel_page($u); }
+if ($path === '/') home_page($u);
+if ($path === '/contenu') { ical_lazy(); panel_page($u); }
 
 /* Diccionario de textos de la web publica (para la pestana «Textes»): se lee del sitio, no se duplica */
 if ($path === '/api/i18n-dict.js') {
