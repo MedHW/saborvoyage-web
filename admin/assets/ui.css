@@ -275,11 +275,14 @@ body.ui input:not([type=checkbox]):not([type=radio]):not([type=file]),body.ui se
 .st-k strong{font-size:22px}
 .st-k small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* sélecteur de langue FR · EN · ES */
-.adm-lang{display:inline-flex;gap:2px}
-.adm-lang button{font:inherit;font-size:12px;letter-spacing:.08em;padding:4px 9px;background:none;border:1px solid #4a473e;color:#B9B3A2;border-radius:3px;cursor:pointer;min-height:30px}
-.adm-lang button[aria-pressed=true]{background:var(--clay,#B5573A);border-color:var(--clay,#B5573A);color:#fff}
-.sv-top .nv .adm-lg{padding:6px 8px}
+/* sélecteur de langue FR · EN · ES : discret, à droite du logo */
+.adm-lang{display:inline-flex;gap:1px;opacity:.45;transition:opacity .2s}
+.adm-lang:hover,.adm-lang:focus-within{opacity:.9}
+.adm-lang button{font:inherit;font-size:10.5px;letter-spacing:.1em;padding:3px 5px;background:none;border:0;color:#C9C3B4;cursor:pointer;min-height:26px}
+.adm-lang button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.sv-top>.adm-lang{margin-left:12px}
+@media (min-width:900px){.ui-a .sv-top>.adm-lang{position:absolute;top:27px;right:12px;margin:0}}
+@media (max-width:899px){.sv-top>.adm-lang+.nv-t{margin-left:auto}}
 .adm-lang-f{position:fixed;top:12px;right:12px;z-index:50}
-.adm-lang-f .adm-lang button{background:#fff;color:#444;border-color:#ccc}
-.adm-lang-f .adm-lang button[aria-pressed=true]{color:#fff}
+.adm-lang-f .adm-lang button{color:#555}
+.adm-lang-f .adm-lang button[aria-pressed=true]{color:#000}
