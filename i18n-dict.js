@@ -322,8 +322,8 @@ add({
 "Studio avec Balcon":["Studio with balcony","Estudio con balcón"],
 "Chambre Double Deluxe – Vue Latérale sur Mer":["Deluxe double room – Side sea view","Habitación doble Deluxe – Vista lateral al mar"],
 "Chambre Double Deluxe - Vue Latérale sur Mer":["Deluxe double room – Side sea view","Habitación doble Deluxe – Vista lateral al mar"],
-"duplex 3 room":["Three-bedroom duplex","Dúplex de 3 dormitorios"],
-"2 chambre , parking ,wifi (bien équipé)":["2 bedrooms, parking, wifi (well equipped)","2 dormitorios, parking, wifi (bien equipado)"],
+"Duplex 3 chambres":["Three-bedroom duplex","Dúplex de 3 dormitorios"],
+"2 chambres, parking, wifi (bien équipé)":["2 bedrooms, parking, wifi (well equipped)","2 dormitorios, parking, wifi (bien equipado)"],
 "Piscine extérieure Connexion Wi-Fi gratuite Navette aéroport Chambres familiales Chambres non-fumeurs Terrasse Jardin Chauffage Climatisation":["Outdoor pool · Free wifi · Airport shuttle · Family rooms · Non-smoking rooms · Terrace · Garden · Heating · Air conditioning","Piscina exterior · Wifi gratis · Traslado al aeropuerto · Habitaciones familiares · Habitaciones para no fumadores · Terraza · Jardín · Calefacción · Aire acondicionado"],
 /* contenido: excursiones */
 "Désert d'Agafay":["Agafay Desert","Desierto de Agafay"],

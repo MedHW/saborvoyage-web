@@ -68,7 +68,7 @@ html.cal-open{overflow:hidden}
 .cal-w{display:block;min-width:0}
 .cal-b{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:30px;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:500;text-align:start;cursor:pointer;touch-action:manipulation}
 .cal-b svg{flex:none;color:var(--acc,#8F3B1F)}
-.cal-b .cal-v{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+.cal-b .cal-v{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-b .cal-v::first-letter{text-transform:uppercase}
 .cal-b.emp .cal-v{color:var(--mut,#6F655C)}
 .cal-b:focus{outline:0}
 .cal-b:focus-visible .cal-v{text-decoration:underline;text-underline-offset:3px}
