@@ -105,6 +105,7 @@ function inv_store(array $snap, array $b, ?string $uniq, ?string $creditOf, bool
     $local = new DateTime('now', new DateTimeZone('Africa/Casablanca')); $year = (int)$local->format('Y');
     $pre = ($test ? 'TEST-' : '') . ($type === 'AV' ? $nb['prefix_av'] : $nb['prefix_fa']);
     $series = $pre . '-' . $year;
+    try { q('INSERT INTO inv_seq (k,n) VALUES (?,0)', [$series]); } catch (Throwable $e) {}   // la ligne de la série existe avant la transaction : FOR UPDATE verrouille UNE ligne (sur une ligne absente, deux paiements simultanés se bloquent entre eux)
     $pdo = db(); $pdo->beginTransaction();
     try {
         if ($uniq !== null && ($ex = q('SELECT * FROM invoices WHERE uniq=?', [$uniq])->fetch())) { $pdo->rollBack(); return $ex; }

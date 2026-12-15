@@ -20,10 +20,10 @@ function db(): PDO {
     if ($pdo) return $pdo;
     $c = cfg();
     if (!$c) { http_response_code(503); exit('Installation requise.'); }
-    $pdo = new PDO($c['dsn'], $c['user'] ?? null, $c['pass'] ?? null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
+    $opt = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC];
+    /* rowCount() = filas ENCONTRADAS (como SQLite). Sin esto MariaDB cuenta solo las filas que CAMBIAN y un UPDATE idempotente parece «no hizo nada» */
+    if (str_starts_with($c['dsn'], 'mysql') && defined('PDO::MYSQL_ATTR_FOUND_ROWS')) $opt[PDO::MYSQL_ATTR_FOUND_ROWS] = true;
+    $pdo = new PDO($c['dsn'], $c['user'] ?? null, $c['pass'] ?? null, $opt);
     if (str_starts_with($c['dsn'], 'mysql')) $pdo->exec("SET NAMES utf8mb4");
     return $pdo;
 }
