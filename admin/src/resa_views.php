@@ -46,7 +46,7 @@ function resa_filters(bool $withState = true): array {
     if ($c === '') $f['s'] = ''; elseif ($withState) $w[] = $c;
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['from'])) { $w[] = 'created_at>=?'; $p[] = $f['from'] . ' 00:00:00'; } else $f['from'] = '';
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['to'])) { $w[] = 'created_at<=?'; $p[] = $f['to'] . ' 23:59:59'; } else $f['to'] = '';
-    if (!$f['test']) $w[] = SQL_REAL;
+    if (!$f['test']) $w[] = SV_SQL_REAL;
     return [$f, $w ? ' WHERE ' . implode(' AND ', $w) : '', $p];
 }
 

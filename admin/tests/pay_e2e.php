@@ -201,7 +201,7 @@ file_put_contents($conf, $cfgTxt);
 $day9 = $day;
 ok(!gw_is_test(), 'claves normales: no es test');
 q("INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,gateway,ip,created_at,updated_at,is_test) VALUES ('SV-TZZZZZ1','transfer','pending','full','MAD',100,100,'MAD',100,'x','x@example.com','1','fr','payzone','1',?,?,0)", [now_utc(), now_utc()]);
-$realCount = fn() => (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SQL_REAL)->fetch()['c'];
+$realCount = fn() => (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL)->fetch()['c'];
 $before = $realCount();
 $ra = row($ref); $r1 = booking_set_test(booking_get($ref), ['id' => 0, 'username' => 'test'], true);
 ok(isset($r1['ok']) && row($ref)['is_test'] == 1 && $realCount() === $before - 1, 'marcar como test: sale de las reservas reales');

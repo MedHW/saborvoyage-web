@@ -137,7 +137,7 @@ function promo_rule(array $l): array {
 /** Miembros de una lista: manual = los anadidos; automatica = clientes con reservas pagadas segun la regla. */
 function promo_members(array $l): array {
     if ($l['kind'] === 'manual') return q('SELECT id, name, email, lang FROM promo_members WHERE list_id=? ORDER BY name, email', [$l['id']])->fetchAll();
-    $r = promo_rule($l); $w = "status='paid' AND " . SQL_REAL; $p = [];
+    $r = promo_rule($l); $w = "status='paid' AND " . SV_SQL_REAL; $p = [];
     if (isset(B_KIND[$r['kind']])) { $w .= ' AND kind=?'; $p[] = $r['kind']; }
     $rows = q("SELECT LOWER(email) email, MAX(customer_name) name, MAX(lang) lang, COUNT(*) n, SUM(paid_c) s FROM bookings WHERE $w GROUP BY LOWER(email) HAVING COUNT(*)>=" . max(1, (int)$r['min_n']) . " AND SUM(paid_c)>=" . ((int)$r['min_mad'] * 100) . " ORDER BY SUM(paid_c) DESC", $p)->fetchAll();
     foreach ($rows as &$x) { $x['id'] = 0; $x['lang'] = in_array($x['lang'], ['fr', 'en', 'es'], true) ? $x['lang'] : 'fr'; } unset($x);
