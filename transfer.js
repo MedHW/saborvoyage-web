@@ -23,17 +23,24 @@ const sub=l=>l.ext?(l.kind?l.kind+' · ':'')+(l.sub||l.city):l.free?'Autre adres
    transfers and one for city transfers). City X to city Y: distance by road x price per km (admin: Prix au km). The distance, the "outside Marrakech" flag and the minimum notice all come from the server
    (/api/distance, same code as the booking), so the price shown is the price charged. If the server does not
    answer, an estimate is shown and the server has the last word at booking time. */
-const DEF={lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7};
+const DEF={lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_km:5,short_price:50};
 const PAIRS=[['Marrakech','Casablanca',230],['Marrakech','Fès',550]];
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{},n=k=>{const v=parseFloat(String(c[k]).replace(',','.'));return isFinite(v)&&v>=0?v:DEF[k]};
-  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
+  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,short_on:![false,0,'0','off','non'].includes(c.short_on),short_km:n('short_km')||5,short_price:n('short_price')||50,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 const leadTxt=m=>m>=60&&m%60===0?(m/60)+' h':m+' min';
 const cityRow=(city,c)=>c.cities.find(x=>nrm(x.city)===nrm(city))||{},num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0&&v!==''&&v!=null?x:null};
 const rateFor=(city,c)=>{const v=num(cityRow(city,c).rate);return v>0?v:c.rate};
+/* short trip inside one city (no airport): one fixed price for every vehicle; same rule as short_fare() on the server */
+function shortFare(A,B,k,c){
+  const na=nrm(A.city),nb=nrm(B.city);
+  if(!c.short_on||!na||na!==nb||k>=c.short_km||A.type==='air'||B.type==='air')return null;
+  return num(cityRow(A.city,c).short)||c.short_price;
+}
 function one(v,t,back){
   t=t||trip();
+  if(t.short!=null)return t.short;
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b)return +((b.p||{})[v.id])||0}
   return Math.round(t.k*(back?t.rb:t.r));
 }
@@ -44,7 +51,7 @@ function estimate(){
   const area=x=>{x=nrm(x);return ['agafay','ourika','imlil','oukaimeden','lalla takerkoust'].includes(x)?'marrakech':x},na=area(A.city),nb=area(B.city),pr=na&&nb&&na!==nb&&c.pairs.find(p=>(nrm(p.a)===na&&nrm(p.b)===nb)||(nrm(p.a)===nb&&nrm(p.b)===na));
   if(pr)k=+pr.km;
   const inter=!na||!nb||na!==nb,rak=A.id==='rak'||B.id==='rak';
-  return {k,m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
+  return {k,short:shortFare(A,B,k,c),m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
 }
 function trip(){
   const key=tripKey();if(T.dist&&T.dist.key===key)return T.dist;
@@ -54,7 +61,7 @@ function trip(){
 function dist(){
   const key=tripKey();if(!key||(T.dist&&T.dist.key===key))return Promise.resolve();
   return fetch(API+'/api/distance?a='+T.from.lat+','+T.from.lng+'&b='+T.to.lat+','+T.to.lng,{credentials:'omit'})
-   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!(+d.km>0))throw 0;T.dist={key,k:+d.km,m:+d.min,r:+d.rate||conf().rate,rb:+d.rate_back||conf().rate,out:!!d.out,lead:+d.lead}})
+   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!(+d.km>0))throw 0;T.dist={key,k:+d.km,m:+d.min,r:+d.rate||conf().rate,rb:+d.rate_back||conf().rate,out:!!d.out,lead:+d.lead,short:d.short==null?null:+d.short}})
    .catch(()=>{T.dist={...estimate(),key}});
 }
 function road(){
@@ -205,7 +212,7 @@ function journey(){
    '<p class="tfact"><b>Durée du trajet</b>Environ '+dur(m)+' · '+k+' km</p>';
   if(T.veh){h+='<p class="tfact"><b>Véhicule</b>'+esc(T.veh.n)+' · '+T.veh.seats+' places · '+T.veh.bags+' valises</p><p class="tfact"><b>Passagers</b>'+T.n+(T.seat?' · '+T.seat+' siège'+(T.seat>1?'s':'')+' enfant':'')+'</p>'}
   h+='</section><section class="tcard"><h3>Conditions</h3><ul class="tck"><li><b>Annulation gratuite</b>jusqu\'à 24 h avant la prise en charge</li><li><b>Prix fixe</b>chauffeur, carburant et péages compris</li><li><b>'+(isAir(T.from)?'Accueil personnalisé</b>pancarte à votre nom à l\'aéroport':'Chauffeur ponctuel</b>attente gratuite : 15 minutes')+'</li></ul><a href="/conditions" data-cgv class="tlink">Lire les conditions générales</a></section><section class="tcard"><h3>Comment ça se passe</h3>'+steps(true)+'</section>';
-  if(T.veh){const p=one(T.veh),t=trip();h+='<section class="tcard"><h3>Détail du prix</h3>'+(t.out||!bands(T.kind).some(b=>k<=b.km)?'<p class="trow"><span>Tarif au kilomètre</span><span>'+k+' km × '+money(t.r)+' par km, tout compris</span></p>':'')+'<p class="trow"><span>Aller</span><span>'+money(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+money(one(T.veh,t,true))+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+payAmt(total(T.veh))+'</span></p>'+(T.step==='pay'?sideDue():'')+'</section>'}
+  if(T.veh){const p=one(T.veh),t=trip();h+='<section class="tcard"><h3>Détail du prix</h3>'+(t.short!=null?'<p class="trow"><span>Court trajet en ville</span><span>Prix fixe</span></p>':t.out||!bands(T.kind).some(b=>k<=b.km)?'<p class="trow"><span>Tarif au kilomètre</span><span>'+k+' km × '+money(t.r)+' par km, tout compris</span></p>':'')+'<p class="trow"><span>Aller</span><span>'+money(p)+'</span></p>'+(T.trip==='ret'?'<p class="trow"><span>Retour</span><span>'+money(one(T.veh,t,true))+'</span></p>':'')+(T.seat?'<p class="trow"><span>Siège enfant</span><span>Gratuit</span></p>':'')+'<p class="trow tot"><span>Prix total<small>Taxes comprises</small></span><span>'+payAmt(total(T.veh))+'</span></p>'+(T.step==='pay'?sideDue():'')+'</section>'}
   return h;
 }
 function options(){

@@ -249,7 +249,7 @@ details.sv-card summary{cursor:pointer;margin-bottom:10px}.rc{margin-top:12px}.s
 .sv-pin{width:18px;height:18px;border-radius:50%;border:2px solid #fff;background:#8a8a8a;box-shadow:0 1px 4px rgba(0,0,0,.4);padding:0;cursor:pointer}
 .sv-pin.on{background:#1E8E4E}
 .sv-ct{display:grid;gap:6px}
-.sv-cr{display:grid;grid-template-columns:minmax(110px,1.3fr) repeat(3,minmax(70px,1fr));gap:8px;align-items:center;padding:4px 6px;border-radius:8px}
+.sv-cr{display:grid;grid-template-columns:minmax(110px,1.3fr) repeat(4,minmax(64px,1fr));gap:8px;align-items:center;padding:4px 6px;border-radius:8px}
 .sv-cr.h{font-size:12.5px;font-weight:700;opacity:.7}
 .sv-cr input{min-height:40px;width:100%;box-sizing:border-box}
 .sv-cr.hl{background:rgba(237,183,74,.35)}

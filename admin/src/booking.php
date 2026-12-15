@@ -154,12 +154,16 @@ function tarif_conf(): array {
     $num = fn($v) => ($v === '' || $v === null) ? null : (float)str_replace(',', '.', (string)$v);
     foreach ($src as $r0) {
         $cn = norm_txt((string)($r0['city'] ?? '')); if ($cn === '') continue;
+        $sp = $num($r0['short'] ?? null);
         $rv = $num($r0['rate'] ?? null); $lc = $num($r0['lead_city'] ?? null); $lo = $num($r0['lead_out'] ?? null);
-        $cities[$cn] = ['rate' => $rv !== null && $rv > 0 && $rv < 1000 ? $rv : null,
+        $cities[$cn] = ['short' => $sp !== null && $sp > 0 && $sp < 100000 ? (int)round($sp) : null, 'rate' => $rv !== null && $rv > 0 && $rv < 1000 ? $rv : null,
                         'lead_city' => $lc !== null && $lc >= 0 ? (int)min(10080, round($lc)) : null, 'lead_out' => $lo !== null && $lo >= 0 ? (int)min(10080, round($lo)) : null];
     }
     return ['cities' => $cities, 'lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
-            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs];
+            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs,
+            /* trajet très court dans une même ville (hors aéroport) : prix fixe unique, tous véhicules */
+            'short_on' => !in_array($c['short_on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'short_km' => max(1, min(50, (float)str_replace(',', '.', (string)($c['short_km'] ?? 5)) ?: 5)),
+            'short_price' => (int)max(1, min(100000, round((float)str_replace(',', '.', (string)($c['short_price'] ?? 50)) ?: 50)))];
 }
 /** Ville d'un point, d'après les lieux connus du serveur (pas d'après ce que dit le navigateur) : le lieu le plus proche à moins de 50 km, sinon ''. */
 function city_of(float $la, float $ln): string {
@@ -171,6 +175,13 @@ function city_of(float $la, float $ln): string {
     if ($bd > 50) return '';
     /* sites de la région de Marrakech : comptent comme Marrakech (leurs trajets gardent les tranches fixes) */
     return in_array(norm_txt($best), ['agafay', 'ourika', 'imlil', 'oukaimeden', 'lalla takerkoust'], true) ? 'Marrakech' : $best;
+}
+/** Un aéroport connu à moins de 3 km (par la route estimée) ? Ces trajets ne profitent jamais du prix « court trajet en ville ». */
+function near_airport(float $la, float $ln): bool { foreach (loc_base() as $b) if ($b['type'] === 'air' && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3) return true; return false; }
+/** Prix fixe d'un trajet de moins de short_km dans UNE ville (ni aéroport, ni entre villes), ou null. Réglable par ville, sinon valeur globale. */
+function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airport): ?int {
+    if (!$conf['short_on'] || $inter || $c1 === '' || $airport || $km >= $conf['short_km']) return null;
+    return $conf['cities'][$c1]['short'] ?? $conf['short_price'];
 }
 function near_rak_airport(float $la, float $ln): bool { $r = loc_base()['rak'] ?? null; return $r && haversine_km([$la, $ln], [$r['lat'], $r['lng']]) / 1.3 <= 3; }
 /** Kilomètres par la route. Ordre : tarif entre deux villes fixé dans l'admin, cache, Google/openrouteservice (clés), OSRM public, estimation sur la carte. Retourne [km, minutes, source]. */
@@ -230,10 +241,12 @@ function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $own = $conf['cities'][$c1] ?? [];
     $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air']
           : ($inter || $km >= $conf['out_km'] ? ($own['lead_out'] ?? $conf['lead_out']) : ($own['lead_city'] ?? $conf['lead_city']));
-    return ['rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead];
+    return ['rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
+            'short' => short_fare($conf, $c1, $inter, $km, near_airport($la1, $ln1) || near_airport($la2, $ln2))];
 }
 /** Prix d'un trajet, en dirhams entiers. Aéroport↔ville ou même ville : tranches fixes ; d'une ville à une autre (ou au-delà de la dernière tranche) : km × tarif au km entre villes. */
-function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate): int {
+function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate, ?int $short = null): int {
+    if ($short !== null) return $short;   /* court trajet dans une ville : prix fixe, prioritaire sur les tranches */
     usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
     if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
     return (int)round($km * $rate);
@@ -407,8 +420,8 @@ function price_booking(array $in): array {
         if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . lead_label($lead) . ' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $lead]);
         $bands = doc_get('tarif', $tk)['bands'] ?? [];
         if (!$out && !$bands) $out = true;
-        $p = transfer_leg_price($bands, $v, $km, $out, $ti['rate']);
-        $pb = transfer_leg_price($bands, $v, $km, $out, $ti['rate_back']); /* retour : l'origine est l'autre ville */
+        $p = transfer_leg_price($bands, $v, $km, $out, $ti['rate'], $ti['short']);
+        $pb = transfer_leg_price($bands, $v, $km, $out, $ti['rate_back'], $ti['short']); /* retour : l'origine est l'autre ville */
         if ($p <= 0) throw new BookingError('Ce véhicule n\'est pas proposé sur ce trajet.');
         $one = (int)round($p * 100); $back = (int)round($pb * 100);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,

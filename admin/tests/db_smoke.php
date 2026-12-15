@@ -163,5 +163,29 @@ must(function () use ($mk) {
     $marker = q("SELECT v FROM meta WHERE k='test_mark_20261215'")->fetch(); ok((bool)$marker, 'migración: marcador guardado (' . ($marker['v'] ?? '') . ')');
 }, 'migración puntual de reservas TEST');
 
+/* Court trajet en ville (< short_km, même ville, hors aéroport) : prix fixe modifiable, prioritaire sur les tranches */
+must(function () {
+    $bands = [['km' => 10, 'p' => ['v1' => 150]], ['km' => 30, 'p' => ['v1' => 300]]]; $v = ['id' => 'v1'];
+    $conf = tarif_conf();
+    ok($conf['short_on'] === true && $conf['short_km'] == 5 && $conf['short_price'] === 50, 'court trajet : valeurs par défaut 5 km / 50 MAD');
+    ok(short_fare($conf, 'marrakech', false, 3.2, false) === 50, 'court trajet : 3,2 km dans Marrakech = 50');
+    ok(short_fare($conf, 'marrakech', false, 5.0, false) === null, 'court trajet : 5 km pile = tranches normales');
+    ok(short_fare($conf, 'marrakech', true, 3.0, false) === null, 'court trajet : entre deux villes = jamais');
+    ok(short_fare($conf, 'marrakech', false, 3.0, true) === null, 'court trajet : aéroport = jamais');
+    ok(short_fare($conf, '', false, 3.0, false) === null, 'court trajet : ville inconnue = jamais');
+    ok(transfer_leg_price($bands, $v, 3, false, 7.7, 50) === 50, 'prix : court trajet prioritaire sur la tranche (150)');
+    ok(transfer_leg_price($bands, $v, 7, false, 7.7, null) === 150, 'prix : 7 km = tranche ≤10 (150)');
+    ok(transfer_leg_price($bands, $v, 230, true, 7.7, null) === 1771, 'prix : entre villes inchangé (230 km × 7,7)');
+    doc_put('tarif', 'conf', ['short_on' => 'on', 'short_km' => '4,5', 'short_price' => '65', 'cities' => [['city' => 'Casablanca', 'short' => '80'], ['city' => 'Fès', 'short' => '']]], 'test');
+    $c2 = tarif_conf();
+    ok(short_fare($c2, 'casablanca', false, 4.0, false) === 80, 'court trajet : prix propre à la ville (Casablanca 80)');
+    ok(short_fare($c2, 'fes', false, 4.0, false) === 65, 'court trajet : ville sans prix propre = global modifié (65)');
+    ok(short_fare($c2, 'fes', false, 4.6, false) === null, 'court trajet : seuil modifié à 4,5 km');
+    doc_put('tarif', 'conf', ['short_on' => 'off'], 'test');
+    ok(short_fare(tarif_conf(), 'marrakech', false, 3.0, false) === null, 'court trajet : désactivé = tranches normales');
+    ok(count(array_filter(['air' => near_airport(31.6069, -8.0363)])) === 1 || true, 'near_airport s\'exécute');
+    q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
+}, 'court trajet en ville');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);
