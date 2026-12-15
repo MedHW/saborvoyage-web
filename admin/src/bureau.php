@@ -134,8 +134,8 @@ function booking_code_build(array $b): string {
     [$type, $city, $item, $cfg] = code_tables_for($b);
     $day = $cfg['basis'] === 'booking' ? substr((new DateTime($b['created_at'] . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('Y-m-d'), 0, 10) : ($b['starts_on'] ?: today_ma());
     $pre = $cfg['prefix'] . '-' . $type . $city . '-' . $item . '-' . code_date_part($day, $cfg) . '-';
-    $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $pre) . '%';
-    $n = (int)q("SELECT COUNT(*) c FROM bookings WHERE code LIKE ? ESCAPE '\\'", [$like])->fetch()['c'];
+    $like = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $pre) . '%';   // '!' como escape: ESCAPE '\\' es un error de sintaxis en MySQL/MariaDB (la barra invertida ya escapa dentro del literal)
+    $n = (int)q("SELECT COUNT(*) c FROM bookings WHERE code LIKE ? ESCAPE '!'", [$like])->fetch()['c'];
     for ($t = 0; $t < 30; $t++) {
         $c = $pre . str_pad((string)($n + 1 + $t), 3, '0', STR_PAD_LEFT);
         if (!q('SELECT 1 FROM bookings WHERE code=?', [$c])->fetch()) return $c;
