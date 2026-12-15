@@ -7,7 +7,7 @@ function page(string $title, string $body, string $class = '', string $formActio
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self' " . $formAction . "; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyages</title>'
-       . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"><link rel="stylesheet" href="/assets/resa.css?v=' . av('resa.css') . '"></head>'
+       . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"><link rel="stylesheet" href="/assets/resa.css?v=' . av('resa.css') . '"><link rel="stylesheet" href="/assets/promo.css?v=' . av('promo.css') . '"></head>'
        . '<body class="' . h($class) . '">' . $body . '</body></html>';
     exit;
 }
@@ -37,7 +37,7 @@ function totp_page(array $u, string $err = ''): never {
 function topbar(array $u, string $cur = ''): string {
     $l = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $t . '</a>';
     return '<header class="sv-top"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><b>Administration</b>'
-      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . $l('/stats', 'Statistiques', 'stats') . $l('/bureaucratie', 'Bureaucratie', 'bureau') . $l('/trash', 'Corbeille', 'trash') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
+      . $l('/', 'Contenu', 'panel') . $l('/reservations', 'Réservations', 'resa') . $l('/promos', 'Codes promo', 'promos') . $l('/stats', 'Statistiques', 'stats') . $l('/bureaucratie', 'Bureaucratie', 'bureau') . $l('/trash', 'Corbeille', 'trash') . ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '')
       . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Sortir</a></header>';
 }
 function shell(array $u, string $cur, string $title, string $inner): never {

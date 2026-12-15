@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'failed' => 'Paiement refusé', 'expired' => 'Expirée', 'cancelled' => 'Annulée', 'refunded' => 'Remboursée'];
 const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion'];
+require_once __DIR__ . '/promo.php';
 
 function pay_cfg(): array {
     $c = cfg()['payments'] ?? [];
@@ -54,8 +55,9 @@ function ensure_booking_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); return; } catch (Throwable $e) {}
+    try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); promo_ensure(); return; } catch (Throwable $e) {}
     try { create_booking_schema(); } catch (Throwable $e) { /* indice ya existente en carrera: ignorar */ }
+    promo_ensure();
 }
 
 /* ---------- Utilidades ---------- */
@@ -410,6 +412,13 @@ function booking_create(array $in): array {
     if (empty($in['accepted'])) throw new BookingError('Il faut accepter les conditions générales de vente.');
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     $p = price_booking($in);
+    /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
+    $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? '');
+    if ($pcode !== '') {
+        [$promo, $disc] = promo_validate($pcode, $p['kind'], $mail, $p['total_c']);
+        $p['details']['promo'] = ['code' => $pcode, 'before_c' => $p['total_c'], 'disc_c' => $disc];
+        $p['total_c'] -= $disc;
+    }
     if (isset($in['expect']) && (int)round((float)$in['expect'] * 100) !== $p['total_c'])
         throw new BookingError('Le prix a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
     if ($p['kind'] === 'acc') {
@@ -423,19 +432,24 @@ function booking_create(array $in): array {
     $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
     $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
     $ref = new_ref($p['kind']);
+    if ($promo) promo_reserve($promo, $ref);   // atomico: si otra reserva lo retuvo antes, falla aqui, antes de crear nada
+    try {
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [$ref, $p['kind'], 'pending', $mode, 'MAD', $p['total_c'], $due, $cur, $charge, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
        json_encode($p['details'], JSON_UNESCAPED_UNICODE), $pc['gateway'], '', $ip, now_utc(), now_utc()]);
+    if ($promo) q('UPDATE bookings SET promo_code=?, promo_c=? WHERE ref=?', [$pcode, $disc, $ref]);
+    } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
     stats_link_booking($ref, $in);
     $b = booking_get($ref);
     try { ensure_bureau_schema(); booking_code_assign($b); } catch (Throwable $e) {}
-    audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name);
+    audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name . ($promo ? ' · code ' . promo_show($pcode) . ' −' . money($disc) : ''));
     try {
         $g = gw_create($b);
     } catch (Throwable $e) {
         q("UPDATE bookings SET status='failed', note=?, updated_at=? WHERE id=?", ['Erreur passerelle : ' . mb_substr($e->getMessage(), 0, 300), now_utc(), $b['id']]);
         audit('passerelle_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 500));
+        promo_release($ref);
         throw new BookingError('Le service de paiement ne répond pas. Réessayez dans un instant.', 502, ['code' => 'gateway']);
     }
     book_add_token($b, $g);
@@ -477,6 +491,11 @@ function booking_retry(array $b): array {
         if ($r === null || empty($r['final'])) throw new BookingError("Un paiement est peut-être en cours. Patientez $wait minutes avant de réessayer, ou écrivez-nous : nous vérifions pour vous.", 409, ['code' => 'wait']);
     }
     if ($b['kind'] === 'acc' && acc_clash($b['item_id'], $b['unit_id'], $b['starts_on'], $b['ends_on'], $b['ref'])) throw new BookingError('Ces dates ne sont plus disponibles.', 409, ['code' => 'dates']);
+    if (!empty($b['promo_code'])) { // la remise reste liee a cette reserva : on retient de nouveau le code, ou on refuse si quelqu'un d'autre l'a pris entre-temps
+        $pr = promo_find($b['promo_code'], $b['ref']);
+        if (!$pr) throw new BookingError('Le code promotionnel de cette réservation n\'est plus disponible. Faites une nouvelle réservation.', 409, ['code' => 'promo']);
+        promo_reserve($pr, $b['ref']);
+    }
     $g = gw_create($b);
     q("UPDATE bookings SET status='pending', updated_at=? WHERE id=? AND status<>'paid'", [now_utc(), $b['id']]);
     book_add_token($b, $g);
@@ -517,6 +536,7 @@ function booking_apply_result(array $b, array $r): string {
         return $cur; // ya pagada: notificacion duplicada, no se repite nada
     }
     $b = booking_get($ref);
+    try { promo_redeem($b); } catch (Throwable $e) { audit('promo_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
     stats_server_event($b, 'pd');
     audit('paiement_ok', null, 'booking', $ref, money((int)$b['paid_c']) . ' encaissés (' . $b['gateway'] . ', transaction ' . ($b['gw_tx'] ?: '—') . ')');
     $conflict = false;
@@ -605,13 +625,13 @@ function trip_info(array $b): string {
 function voucher_lines(array $b, string $lang = 'fr'): array {
     static $W = [
         'fr' => ['ref' => 'Référence', 'service' => 'Service', 'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'veh' => 'Véhicule', 'pax' => 'passager(s)', 'seat' => 'siège(s) enfant', 'flight' => 'Vol', 'stay' => 'Séjour', 'nights' => 'nuit(s)',
-                 'date' => 'Date', 'ppl' => 'personne(s)', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion']],
+                 'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion']],
         'en' => ['ref' => 'Reference', 'service' => 'Service', 'pickup' => 'Pick-up', 'dest' => 'Destination', 'ret' => 'Return', 'veh' => 'Vehicle', 'pax' => 'passenger(s)', 'seat' => 'child seat(s)', 'flight' => 'Flight', 'stay' => 'Stay', 'nights' => 'night(s)',
-                 'date' => 'Date', 'ppl' => 'guest(s)', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion']],
+                 'date' => 'Date', 'ppl' => 'guest(s)', 'promo' => 'Promo code', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion']],
         'es' => ['ref' => 'Referencia', 'service' => 'Servicio', 'pickup' => 'Recogida', 'dest' => 'Destino', 'ret' => 'Regreso', 'veh' => 'Vehículo', 'pax' => 'pasajero(s)', 'seat' => 'silla(s) infantil(es)', 'flight' => 'Vuelo', 'stay' => 'Estancia', 'nights' => 'noche(s)',
-                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión']],
+                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'promo' => 'Código promocional', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión']],
         'ar' => ['ref' => 'المرجع', 'service' => 'الخدمة', 'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'veh' => 'السيارة', 'pax' => 'راكب', 'seat' => 'مقعد أطفال', 'flight' => 'الرحلة الجوية', 'stay' => 'الإقامة', 'nights' => 'ليلة',
-                 'date' => 'التاريخ', 'ppl' => 'شخص', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة']],
+                 'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة']],
     ];
     $l = isset($W[$lang]) ? $lang : 'fr'; $w = $W[$l]; $d = $b['d'];
     $L = [[$w['ref'], $b['ref']], [$w['service'], mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label']]];
@@ -627,6 +647,7 @@ function voucher_lines(array $b, string $lang = 'fr'): array {
         $L[] = [$w['date'], ldate($b['starts_on'], $l) . ' · ' . $d['people'] . ' ' . $w['ppl']];
         if (!empty($d['hotel'])) $L[] = [$w['pickup'], $d['hotel']];
     }
+    if (!empty($b['promo_code']) && (int)$b['promo_c'] > 0) $L[] = [$w['promo'], promo_show($b['promo_code']) . ' · −' . money((int)$b['promo_c'])];
     $L[] = [$w['total'], money((int)$b['total_c'])];
     $L[] = [$w['paid'], money((int)$b['paid_c'])];
     $bal = (int)$b['total_c'] - (int)$b['paid_c'];

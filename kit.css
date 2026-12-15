@@ -71,3 +71,14 @@
   .pp-l{max-height:none;flex:1}
   html.pp-lock body{overflow:hidden}
 }
+/* code promo */
+.k-promo{margin:4px 0 14px}
+.k-pl{display:block;font-weight:600;font-size:15px;margin-bottom:6px}.k-pl small{font-weight:400;opacity:.7}
+.k-pr{display:flex;gap:8px}
+.k-pr input{flex:1;min-width:0;min-height:48px;padding:0 12px;border:1px solid var(--k-line,#cfc8bb);border-radius:10px;font-size:16px;letter-spacing:.08em;text-transform:uppercase;background:#fff;color:inherit}
+.k-pr input[readonly]{background:#f3efe6}
+.k-pb{flex:none;min-height:48px;padding:0 18px;border-radius:10px;border:0;background:var(--acc,#8F3B1F);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.k-pb.ghost{background:transparent;color:inherit;border:1px solid currentColor;opacity:.8}
+.k-pb:disabled{opacity:.5}
+.k-pm{margin:6px 0 0;font-size:14px;min-height:1.2em}.k-pm.ok{color:#14633a;font-weight:600}.k-pm.bad{color:#b3261e}
+.k-drow{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin:0 0 8px}.k-drow b{white-space:nowrap}.k-drow.d b{color:#14633a}

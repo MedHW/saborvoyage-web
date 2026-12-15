@@ -8,7 +8,7 @@ const wa=()=>{const t=String((SV.site||{}).wa||(SV.site||{}).tel1||'').replace(/
 const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:r.status,j:{}}));
 function start(payload){
   return fetch(API()+'/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit'}).then(J)
-   .then(r=>{if(r.ok&&r.j.pay_url){location.href=r.j.pay_url;return {ok:true}}return {ok:false,code:r.j.code||'',msg:r.j.error||'',total:r.j.total}})
+   .then(r=>{if(r.ok&&r.j.pay_url){location.href=r.j.pay_url;return {ok:true}}if(r.j.code==='promo'&&window.Promo)Promo.reset();return {ok:false,code:r.j.code||'',msg:r.j.error||'',total:r.j.total}})
    .catch(()=>({ok:false,code:'net'}));
 }
 function errText(r){

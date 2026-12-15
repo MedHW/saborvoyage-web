@@ -3,6 +3,23 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+/* code promotionnel */
+"Code promo":["Promo code","Código promocional"],
+"(facultatif)":["(optional)","(opcional)"],
+"Appliquer":["Apply","Aplicar"],
+"Retirer":["Remove","Quitar"],
+"Total":["Total","Total"],
+"Nouveau total":["New total","Nuevo total"],
+"Remise (code promo)":["Discount (promo code)","Descuento (código promocional)"],
+"Saisissez votre code en entier.":["Enter your full code.","Introduce el código completo."],
+"Indiquez d'abord votre adresse e-mail.":["Please enter your email address first.","Indica primero tu correo electrónico."],
+"Vérifiez d'abord votre adresse e-mail.":["Please check your email address first.","Revisa primero tu correo electrónico."],
+"Ce code n'est pas valable ou a déjà été utilisé.":["This code is not valid or has already been used.","Este código no es válido o ya se ha usado."],
+"Trop d'essais. Réessayez dans quelques minutes.":["Too many attempts. Please try again in a few minutes.","Demasiados intentos. Inténtalo de nuevo en unos minutos."],
+"Impossible de vérifier le code pour le moment. Réessayez.":["We can't check the code right now. Please try again.","No podemos comprobar el código ahora. Inténtalo de nuevo."],
+"Appliquez votre code promo, ou videz le champ.":["Apply your promo code, or clear the field.","Aplica tu código promocional o vacía el campo."],
+"Ce code ne s'applique pas à une réservation aussi basse.":["This code can't be used on such a low amount.","Este código no se puede usar con un importe tan bajo."],
+"Le code promotionnel de cette réservation n'est plus disponible. Faites une nouvelle réservation.":["The promo code for this booking is no longer available. Please make a new booking.","El código promocional de esta reserva ya no está disponible. Haz una nueva reserva."],
 /* en-tête, menu, pied */
 "Transferts":["Transfers","Traslados"],
 "Télécharger ma facture":["Download my invoice","Descargar mi factura"],
@@ -435,6 +452,7 @@ const rules=[
  [/^Ce logement est déjà réservé du (.+) au (.+)\. Choisissez d'autres dates ou un autre appartement\.$/,m=>['This apartment is already booked from '+m[1]+' to '+m[2]+'. Choose other dates or another apartment.','Este alojamiento ya está reservado del '+m[1]+' al '+m[2]+'. Elige otras fechas u otro apartamento.']],
  [/^(.+) × (\d+) nuits?$/,m=>[m[1]+' × '+m[2]+' night'+pl(m[2],'','s'),m[1]+' × '+m[2]+' noche'+pl(m[2],'','s')]],
  [/^(.+) × (\d+) personnes?$/,m=>[m[1]+' × '+m[2]+' '+pl(m[2],'person','people'),m[1]+' × '+m[2]+' persona'+pl(m[2],'','s')]],
+ [/^Code appliqué : −(.+)$/,m=>['Code applied: −'+m[1],'Código aplicado: −'+m[1]]],
  [/^Le prix a changé : le nouveau total est (.+)\. Rechargez la page pour le voir\.$/,m=>['The price has changed: the new total is '+m[1]+'. Reload the page to see it.','El precio ha cambiado: el nuevo total es '+m[1]+'. Recarga la página para verlo.']],
  [/^Réservation en ligne possible au moins (\d+ (?:min|h)) avant la prise en charge\. Pour un départ plus proche, écrivez-nous sur WhatsApp\.$/,m=>['Online booking is possible at least '+m[1]+' before pick-up. For an earlier departure, message us on WhatsApp.','Reserva en línea posible al menos '+m[1]+' antes de la recogida. Para una salida más próxima, escríbenos por WhatsApp.']],
  [/^Réservation au moins (\d+ (?:min|h)) à l'avance pour l'aéroport de Marrakech, (\d+ (?:min|h)) pour Marrakech, (\d+ (?:min|h)) pour les trajets hors de Marrakech \(à partir de (\d+) km\)\.$/,m=>['Book at least '+m[1]+' ahead for Marrakech airport, '+m[2]+' for Marrakech, '+m[3]+' for trips outside Marrakech (from '+m[4]+' km).','Reserva al menos '+m[1]+' antes para el aeropuerto de Marrakech, '+m[2]+' para Marrakech, '+m[3]+' para trayectos fuera de Marrakech (desde '+m[4]+' km).']],

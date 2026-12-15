@@ -11,17 +11,17 @@ const INV_LABELS = [
              'desc' => 'Désignation', 'qty' => 'Qté', 'unit' => 'P.U. HT', 'vat' => 'TVA', 'amount' => 'Montant HT', 'total_ht' => 'Total HT', 'vat_line' => 'TVA', 'tourist' => 'Taxe de séjour (incluse)', 'total_ttc' => 'Total TTC', 'paid' => 'Réglé', 'rest' => 'Reste à régler',
              'payment' => 'Paiement', 'method' => 'Mode', 'tx' => 'Transaction', 'status_paid' => 'Payée', 'page' => 'Page', 'credit_of' => 'Avoir sur la facture', 'reason' => 'Motif', 'booking_total' => 'Total de la réservation', 'already' => 'Déjà réglé',
              'card' => 'Carte bancaire (Payzone)', 'onsite' => 'Paiement sur place', 'testpay' => 'Paiement de test', 'test' => 'DOCUMENT DE TEST', 'vat_none' => 'TVA : non applicable', 'amounts' => 'Montants en', 'deposit' => 'Acompte', 'balance' => 'Solde',
-             'acc' => 'Hébergement', 'exc' => 'Excursion', 'transfer' => 'Transfert privé', 'from' => 'du', 'to' => 'au', 'nights' => 'nuit(s)', 'people' => 'personne(s)', 'pax' => 'passager(s)', 'return' => 'aller-retour', 'phone' => 'Tél.', 'mail' => 'E-mail'],
+             'acc' => 'Hébergement', 'exc' => 'Excursion', 'transfer' => 'Transfert privé', 'from' => 'du', 'to' => 'au', 'nights' => 'nuit(s)', 'people' => 'personne(s)', 'pax' => 'passager(s)', 'return' => 'aller-retour', 'phone' => 'Tél.', 'mail' => 'E-mail', 'promo' => 'Remise code'],
     'en' => ['FA' => 'INVOICE', 'AV' => 'CREDIT NOTE', 'ACOMPTE' => 'DEPOSIT INVOICE', 'SOLDE' => 'BALANCE INVOICE', 'number' => 'No.', 'date' => 'Date', 'issuer' => 'Issuer', 'client' => 'Customer', 'booking' => 'Booking', 'code' => 'Code', 'service' => 'Service',
              'desc' => 'Description', 'qty' => 'Qty', 'unit' => 'Unit price excl. VAT', 'vat' => 'VAT', 'amount' => 'Amount excl. VAT', 'total_ht' => 'Total excl. VAT', 'vat_line' => 'VAT', 'tourist' => 'Tourist tax (included)', 'total_ttc' => 'Total incl. tax', 'paid' => 'Paid', 'rest' => 'Balance due',
              'payment' => 'Payment', 'method' => 'Method', 'tx' => 'Transaction', 'status_paid' => 'Paid', 'page' => 'Page', 'credit_of' => 'Credit note for invoice', 'reason' => 'Reason', 'booking_total' => 'Booking total', 'already' => 'Already paid',
              'card' => 'Bank card (Payzone)', 'onsite' => 'Payment on site', 'testpay' => 'Test payment', 'test' => 'TEST DOCUMENT', 'vat_none' => 'VAT: not applicable', 'amounts' => 'Amounts in', 'deposit' => 'Deposit', 'balance' => 'Balance',
-             'acc' => 'Accommodation', 'exc' => 'Excursion', 'transfer' => 'Private transfer', 'from' => 'from', 'to' => 'to', 'nights' => 'night(s)', 'people' => 'person(s)', 'pax' => 'passenger(s)', 'return' => 'return trip', 'phone' => 'Tel.', 'mail' => 'Email'],
+             'acc' => 'Accommodation', 'exc' => 'Excursion', 'transfer' => 'Private transfer', 'from' => 'from', 'to' => 'to', 'nights' => 'night(s)', 'people' => 'person(s)', 'pax' => 'passenger(s)', 'return' => 'return trip', 'phone' => 'Tel.', 'mail' => 'Email', 'promo' => 'Discount code'],
     'es' => ['FA' => 'FACTURA', 'AV' => 'ABONO', 'ACOMPTE' => 'FACTURA DE SEÑAL', 'SOLDE' => 'FACTURA DE SALDO', 'number' => 'N.º', 'date' => 'Fecha', 'issuer' => 'Emisor', 'client' => 'Cliente', 'booking' => 'Reserva', 'code' => 'Código', 'service' => 'Servicio',
              'desc' => 'Concepto', 'qty' => 'Cant.', 'unit' => 'P. unit. sin IVA', 'vat' => 'IVA', 'amount' => 'Importe sin IVA', 'total_ht' => 'Total sin IVA', 'vat_line' => 'IVA', 'tourist' => 'Tasa turística (incluida)', 'total_ttc' => 'Total con impuestos', 'paid' => 'Pagado', 'rest' => 'Pendiente',
              'payment' => 'Pago', 'method' => 'Medio', 'tx' => 'Transacción', 'status_paid' => 'Pagada', 'page' => 'Página', 'credit_of' => 'Abono de la factura', 'reason' => 'Motivo', 'booking_total' => 'Total de la reserva', 'already' => 'Ya pagado',
              'card' => 'Tarjeta bancaria (Payzone)', 'onsite' => 'Pago en destino', 'testpay' => 'Pago de prueba', 'test' => 'DOCUMENTO DE PRUEBA', 'vat_none' => 'IVA: no aplicable', 'amounts' => 'Importes en', 'deposit' => 'Señal', 'balance' => 'Saldo',
-             'acc' => 'Alojamiento', 'exc' => 'Excursión', 'transfer' => 'Traslado privado', 'from' => 'del', 'to' => 'al', 'nights' => 'noche(s)', 'people' => 'persona(s)', 'pax' => 'pasajero(s)', 'return' => 'ida y vuelta', 'phone' => 'Tel.', 'mail' => 'Correo'],
+             'acc' => 'Alojamiento', 'exc' => 'Excursión', 'transfer' => 'Traslado privado', 'from' => 'del', 'to' => 'al', 'nights' => 'noche(s)', 'people' => 'persona(s)', 'pax' => 'pasajero(s)', 'return' => 'ida y vuelta', 'phone' => 'Tel.', 'mail' => 'Correo', 'promo' => 'Descuento código'],
 ];
 function il(string $lang, string $k): string { return INV_LABELS[$lang][$k] ?? INV_LABELS['fr'][$k] ?? $k; }
 function fdate(string $ymd): string { return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $ymd, $m) ? "$m[3]/$m[2]/$m[1]" : $ymd; }
@@ -52,6 +52,7 @@ function inv_description(array $b, string $lang, string $stage, int $pct): strin
     else $s = $L('transfer') . ' : ' . $b['item_label'] . ' · ' . fdate($d['date'] ?? $b['starts_on']) . ' ' . ($d['time'] ?? '') . ' · ' . ($d['vehicle_label'] ?? '') . ' · ' . ($d['passengers'] ?? '?') . ' ' . $L('pax');
     if ($stage === 'pay' && $b['pay_mode'] === 'dep') $s = $L('deposit') . ' ' . $pct . ' % : ' . $s;
     if ($stage === 'balance') $s = $L('balance') . ' : ' . $s;
+    if (!empty($b['promo_code']) && (int)($b['promo_c'] ?? 0) > 0) $s .= ' · ' . $L('promo') . ' ' . promo_show($b['promo_code']) . ' : -' . fmoney((int)$b['promo_c'], 'MAD');
     return $s;
 }
 /** Construye el snapshot de una factura de pago ('pay') o de saldo ('balance'). */
