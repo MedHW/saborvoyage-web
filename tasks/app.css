@@ -52,7 +52,7 @@ h1{font-size:25px;font-weight:600;margin:2px 0 18px}
   .wrap{padding-top:16px}
   .add{flex-wrap:wrap}.add input{flex:1 1 100%}.add select{flex:1}.add .btn{flex:0 0 auto}
   .flt{display:grid;gap:8px}.seg{width:100%}.seg button{flex:1;padding:0 4px}
-  .row{flex-wrap:wrap}.row .tx{flex:1 1 100%}.row .st{flex:1}
+  .row{flex-wrap:wrap}.row .tx{flex:1 1 calc(100% - 40px)}.row .st{margin-left:34px}.row .st{flex:1}
   .top .who{display:none}
 }
 
@@ -65,3 +65,7 @@ h1{font-size:25px;font-weight:600;margin:2px 0 18px}
 .ic.done{border-color:var(--ok);background:var(--ok)}
 .ic.done::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .row.done .m,.row.done .tag{opacity:.6}
+
+.by{display:inline-block;border:1px solid var(--line);background:var(--line2);padding:0 6px;font-size:12px;color:var(--ink)}
+.by.claude{background:var(--clay-bg);border-color:#E3BDA9;color:var(--clay)}
+.flt .lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
