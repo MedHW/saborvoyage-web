@@ -19,3 +19,6 @@ fieldset.sv-f{border:0;padding:0;margin:0}
 .pr-back{margin:0 0 6px;font-size:14px}.pr-back a{color:#56625C}
 .bd-due{background:#e2efff;color:#124a8a}
 @media(min-width:760px){.pr-act .sv-btn{min-height:44px}}
+.pr-use{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding:10px 12px;border-radius:10px;background:#E6F2EB;font-size:14px;color:#14573F}
+.pr-use span{color:#1d3a2d;word-break:break-word}.pr-use a{margin-top:4px;font-weight:700;color:#14573F}
+.pr-cn{font-size:13px;color:#56625C}

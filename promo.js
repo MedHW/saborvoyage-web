@@ -32,7 +32,6 @@ function check(){
   const code=norm(inp.value);S.typed=inp.value;
   if(code.length<8){S.msg='Saisissez votre code en entier.';bind.redraw();return}
   const email=(bind.email()||'').trim();
-  if(!/^\S+@\S+\.\S+$/.test(email)){S.msg='Indiquez d\'abord votre adresse e-mail.';bind.redraw();return}
   S.busy=true;S.msg='';bind.redraw();
   fetch(API()+'/api/promo/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,kind:bind.kind,email}),credentials:'omit'})
    .then(r=>r.json().then(j=>({ok:r.ok,j}),()=>({ok:false,j:{}})))
