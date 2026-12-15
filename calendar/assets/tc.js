@@ -213,7 +213,8 @@
     else { p1.classList.remove('on'); }
     if (e && !direct) { p2.innerHTML = detail(e, true); wire(p2, e); p2.classList.add('on'); } else p2.classList.remove('on');
     document.getElementById('bg').classList.toggle('on', !!(S.b1));
-    setTimeout(link, quiet ? 40 : 330);
+    var lk = document.getElementById('lk'); if (lk) lk.innerHTML = ''; /* el trazo se quita al instante; solo se dibuja de nuevo cuando el panel ya está abierto */
+    clearTimeout(S.lt); S.lt = setTimeout(link, quiet ? 40 : 330);
   }
   function detail(e, back) {
     var tr = B.cal === 'tr', ac = B.cal === 'ac', ex = B.cal === 'ex';
