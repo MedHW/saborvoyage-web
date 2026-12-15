@@ -71,9 +71,23 @@ function gw_sandbox_record(array $b, string $result, string $token): void {
        'notification_key' => '…'  (+ opcional: 'api_base', 'caller_name', 'caller_password')]] */
 function gw_payzone_cfg(): array {
     $c = (pay_cfg()['payzone'] ?? []) + ['paywall_url' => '', 'merchant_account' => '', 'paywall_secret' => '', 'notification_key' => '', 'api_base' => '', 'caller_name' => '', 'caller_password' => '', 'skin' => 'vps-1-vue'];
-    foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k)
+    foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k) {
+        $c[$k] = trim((string)$c[$k]);   // un espace de copier-coller casserait la signature
         if ($c[$k] === '') throw new RuntimeException("Payzone : paramètre « $k » non renseigné dans config.local.php");
+    }
     return $c;
+}
+/** Estado de la configuracion para el registro de errores: dice QUE falta o es raro, jamas el valor de una clave. */
+function gw_diag(): string {
+    $pc = pay_cfg(); $g = (string)($pc['gateway'] ?? '');
+    if ($g !== 'payzone') return ' · gateway=' . $g;
+    $c = is_array($pc['payzone'] ?? null) ? $pc['payzone'] : [];
+    $miss = []; foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k) if (trim((string)($c[$k] ?? '')) === '') $miss[] = $k;
+    $u = trim((string)($c['paywall_url'] ?? '')); $host = $u === '' ? '' : (string)parse_url($u, PHP_URL_HOST);
+    $odd = []; foreach (['paywall_url', 'merchant_account', 'paywall_secret', 'notification_key'] as $k) { $v = (string)($c[$k] ?? ''); if ($v !== trim($v) || preg_match('/[\s\'"]/', trim($v))) $odd[] = $k; }
+    if ($u !== '' && !preg_match('#^https://#i', $u)) $odd[] = 'paywall_url(sans https)';
+    return ' · gateway=payzone · manquants: ' . ($miss ? implode(',', $miss) : 'aucun') . ' · hôte paywall: ' . ($host ?: '?') . ($odd ? ' · espaces/guillemets suspects: ' . implode(',', $odd) : '')
+         . (isset($pc['paywall_url']) || isset($pc['merchant_account']) ? ' · ATTENTION: clés placées dans payments au lieu de payments.payzone' : '');
 }
 /** Intento de pago: solo reserva un chargeId unico; la firma y el envio al paywall se hacen en /pay/go (gw_payzone_form). */
 function gw_payzone_create(array $b): array {

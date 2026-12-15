@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+/* Prueba de humo del servidor contra una base REAL (MariaDB/MySQL en CI; SQLite en local).
+   Recorre: esquemas, reserva, codigo de reserva, pago (sandbox) + verificacion, factura, abono, notificacion repetida y codigos promo.
+   Existe porque un error de sintaxis solo MariaDB (ESCAPE '\') paso todas las pruebas en SQLite y rompio la facturacion en produccion.
+   Uso:  SV_DSN='mysql:host=127.0.0.1;dbname=sv;charset=utf8mb4' SV_USER=root SV_PASS=... php admin/tests/db_smoke.php
+         (sin variables: SQLite temporal). Escribe admin/config.local.php SOLO si no existe y lo borra al terminar. */
+$root = dirname(__DIR__);
+$conf = $root . '/config.local.php';
+if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe (serveur réel ?). Ne lancer que sur une copie de test.\n"); exit(2); }
+$dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_smoke_' . getmypid() . '.db';
+file_put_contents($conf, '<?php return ' . var_export([
+    'dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret',
+    'payments' => ['gateway' => 'sandbox'], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com',
+], true) . ';');
+register_shutdown_function(function () use ($conf) { @unlink($conf); });
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis'] as $f) require "$root/src/$f.php";
+ini_set('sendmail_path', '/bin/true');
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
+
+$fail = 0;
+function ok(bool $c, string $what): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $what . "\n"; if (!$c) $fail++; }
+function must(callable $f, string $what) { global $fail; try { $r = $f(); echo "  ok  $what\n"; return $r; } catch (Throwable $e) { echo " FAIL $what : " . get_class($e) . ' ' . $e->getMessage() . "\n"; $fail++; return null; } }
+echo 'Base : ' . (is_mysql() ? 'MySQL/MariaDB' : 'SQLite') . "\n";
+
+/* 1. Esquemas: los CREATE TABLE van dentro de try/catch silenciosos, asi que se comprueba que las tablas EXISTEN */
+must(function () { create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure(); }, 'creación de esquemas');
+foreach (['users', 'bookings', 'pay_tokens', 'payments', 'invoices', 'inv_seq', 'bureau_cfg', 'promo_codes', 'promo_campaigns', 'promo_lists', 'promo_members', 'promo_tries', 'geo_cache'] as $t)
+    ok((bool)must(fn() => db()->query("SELECT 1 FROM $t LIMIT 1")->fetchAll() !== null || true, "tabla $t"), "tabla $t existe");
+ok(count(db()->query('SELECT code FROM bookings LIMIT 1')->fetchAll()) >= 0, 'columna bookings.code');
+
+/* 2. Reserva (insertada como lo hace booking_create) + codigo de reserva */
+$mk = function (string $mail, int $c) {
+    $ref = new_ref('transfer');
+    q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [$ref, 'transfer', 'pending', 'full', 'MAD', $c, $c, 'MAD', $c, 'Test Client', $mail, '+212600000000', 'fr', 'tr', '', 'Aéroport → Hôtel', '2027-01-10', '2027-01-10', json_encode(['from' => ['name' => 'A', 'city' => 'Marrakech'], 'to' => ['name' => 'B', 'city' => 'Marrakech'], 'date' => '2027-01-10', 'time' => '10:00', 'trip' => 'one', 'rdate' => '', 'rtime' => '', 'vehicle_label' => 'Berline', 'passengers' => 2, 'child_seats' => 0, 'flight' => '']), 'sandbox', '', '127.0.0.1', now_utc(), now_utc()]);
+    return $ref;
+};
+$ref = $mk('t1@example.com', 4800);
+$b = booking_get($ref);
+$code = must(fn() => booking_code_assign($b), 'booking_code_assign (LIKE ... ESCAPE)');
+ok(is_string($code) && $code !== '', 'el código de reserva no está vacío');
+$ref2 = $mk('t2@example.com', 5000); $code2 = must(fn() => booking_code_assign(booking_get($ref2)), 'segundo código');
+ok($code !== $code2, 'dos reservas, dos códigos distintos');
+
+/* 3. Pago sandbox verificado en el servidor -> reserva pagada -> factura */
+$b = booking_get($ref);
+$g = must(fn() => gw_create($b), 'gw_create'); book_add_token($b, $g);
+$b = booking_get($ref); gw_sandbox_record($b, 'success', $b['gw_token']);
+$st = must(fn() => booking_reconcile(booking_get($ref)), 'booking_reconcile');
+ok($st === 'paid', 'la reserva queda pagada');
+$inv = invoices_of(booking_get($ref));
+ok(count($inv) === 1, 'se emitió exactamente una factura');
+ok($inv && preg_match('/^TEST-FA-\d{4}-\d{3,}$/', $inv[0]['number']) === 1, 'número de factura con serie');
+ok(count(db()->query("SELECT 1 FROM audit WHERE action='facture_erreur'")->fetchAll()) === 0, 'ningún «facture_erreur» en la actividad');
+must(fn() => booking_reconcile(booking_get($ref)), 'notificación repetida (idempotente)');
+ok(count(invoices_of(booking_get($ref))) === 1, 'sigue habiendo una sola factura');
+if ($inv) {
+    $av = must(fn() => invoice_credit($inv[0], 1000, 'test'), 'abono parcial');
+    ok($av && $av['type'] === 'AV' && (int)$av['ttc_c'] === -1000, 'abono de -10 MAD');
+    ok(inv_gaps() === [], 'numeración sin huecos');
+    must(fn() => invoice_pdf(invoice_snap($inv[0])), 'PDF de la factura');
+}
+
+/* 4. Codigos promo: emitir, retener (atomico), canjear una sola vez */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)", ['Test', 0, 'pct', 10, 'transfer,acc,exc', '', 1, 0, now_utc(), 'test']);
+$cid = (int)db()->lastInsertId();
+$pc = must(fn() => promo_issue($cid, '', '', 'fr'), 'promo_issue');
+$row = must(fn() => promo_find($pc), 'promo_find');
+ok((bool)$row, 'código encontrado');
+$ref3 = $mk('t3@example.com', 4000);
+if ($row) {
+    must(function () use ($row, $ref3) { promo_reserve($row, $ref3); }, 'promo_reserve');
+    ok(promo_find($pc) === null, 'retenido: otra reserva ya no lo ve libre');
+    promo_release($ref3); ok(promo_find($pc) !== null, 'liberado tras fallo de pago');
+    must(function () use ($row, $ref3) { promo_reserve($row, $ref3); }, 'promo_reserve otra vez');
+    q('UPDATE bookings SET promo_code=?, promo_c=? WHERE ref=?', [$pc, 400, $ref3]);
+    must(fn() => promo_redeem(booking_get($ref3)), 'promo_redeem');
+    ok(promo_find($pc) === null, 'canjeado: no vuelve a estar libre');
+}
+
+/* 5. Busquedas con LIKE de las pantallas (mismo patron que el admin) */
+must(fn() => q("SELECT COUNT(*) c FROM bookings WHERE code LIKE ? ESCAPE '!'", ['SV-%'])->fetch(), 'LIKE con ESCAPE portable');
+
+/* 6. Guardia estatica: ESCAPE '\' (una sola barra) es un error de sintaxis en MariaDB */
+foreach (glob("$root/src/*.php") as $f) { $bad = []; foreach (file($f) as $i => $l) if (preg_match('/ESCAPE\s+\'\\\\{1,2}\'/', $l)) $bad[] = $i + 1; ok(!$bad, basename($f) . ' sans ESCAPE avec barre inverse' . ($bad ? ' (lignes ' . implode(',', $bad) . ')' : '')); }
+
+echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
+exit($fail ? 1 : 0);

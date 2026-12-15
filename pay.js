@@ -14,7 +14,9 @@ function start(payload){
 function errText(r){
   if(r.code==='closed')return 'Le paiement en ligne n\'est pas encore ouvert. Écrivez-nous sur WhatsApp pour réserver.';
   if(r.code==='lead')return r.msg;
-  if(r.code==='net'||r.code==='gateway')return 'Le service de paiement ne répond pas. Rien n\'a été débité. Réessayez dans un instant.';
+  if(r.code==='net')return 'Le service de paiement ne répond pas. Rien n\'a été débité. Réessayez dans un instant.';
+  if(r.code==='gateway'){const T=x=>window.I18N?I18N.t(x):x,n=String((SV.site||{}).wa||(SV.site||{}).tel1||'').trim();
+    return T('Le paiement en ligne est momentanément indisponible. Rien n\'a été débité. Réservez par WhatsApp, nous confirmons tout de suite :')+(n?' '+n:'')}
   if(r.code==='price')return 'Le prix a changé : le nouveau total est '+payAmt(r.total)+'. Rechargez la page pour le voir.';
   return r.msg||'La réservation n\'a pas pu être enregistrée. Rien n\'a été débité.';
 }
