@@ -3,7 +3,7 @@
 (function(){
 const $=s=>document.querySelector(s),root=$('#st');
 const LS=(()=>{try{return localStorage}catch(e){return {getItem(){return null},setItem(){}}}})();
-let L=LS.getItem('st_lang');if(!['fr','en','es'].includes(L))L='fr';
+let L=(document.cookie.match(/(?:^|; )adm_lang=(fr|en|es)/)||[])[1]||LS.getItem('st_lang');if(!['fr','en','es'].includes(L))L='fr';
 const LI={fr:0,en:1,es:2},LOC={fr:'fr-FR',en:'en-GB',es:'es-ES'};
 const D={
 ex_t:['Exporter','Export','Exportar'],ex_ev:['Événements (CSV)','Events (CSV)','Eventos (CSV)'],ex_se:['Recherches de transfert (CSV)','Transfer searches (CSV)','Búsquedas de traslado (CSV)'],ex_all:['Tout, avec dictionnaire (JSON)','Everything, with data dictionary (JSON)','Todo, con diccionario (JSON)'],ex_n:['Période affichée · données anonymes · schéma v2','Period shown · anonymous data · schema v2','Periodo mostrado · datos anónimos · esquema v2'],
@@ -326,7 +326,7 @@ function render(){
 function bind(){
   root.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{Q.days=+b.dataset.days;load()});
   root.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{Q.k=b.dataset.k;load()});
-  root.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{L=b.dataset.lang;LS.setItem('st_lang',L);render()});
+  root.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{L=b.dataset.lang;LS.setItem('st_lang',L);document.cookie='adm_lang='+L+'; path=/; max-age=31536000; samesite=lax';location.reload()});
   root.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{const c=b.dataset.sort;sort=sort.c===c?{c,dir:-sort.dir}:{c,dir:c==='name'?1:-1};render()});
   const ck=$('#stest');if(ck)ck.onchange=()=>{Q.test=ck.checked?1:0;load()};
 }
