@@ -94,7 +94,7 @@ if (isset($_GET['diag'])) {
 if ($key === '') out(['error' => 'off'], 503);
 /* uniquement depuis le site (www et sans www comptent pour le même site) */
 $nw = fn(string $h): string => preg_replace('/^www\./', '', strtolower($h));
-$ref = (string)($_SERVER['HTTP_REFERER'] ?? ''); $host = (string)($_SERVER['HTTP_HOST'] ?? '');
+$ref = (string)($_SERVER['HTTP_REFERER'] ?? ''); $host = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
 if ($ref !== '' && $nw((string)parse_url($ref, PHP_URL_HOST)) !== $nw($host)) out(['error' => 'origin'], 403);
 $cache = "$dir/cache"; if (!is_dir($cache)) @mkdir($cache, 0700, true);
 $get = function (string $k, int $days) use ($cache) { $f = "$cache/" . sha1($k) . '.json';
@@ -109,36 +109,66 @@ $http = function (string $url, ?string $body, string $mask) use ($key): ?array {
     if (isset($j['error']) || $j === null) { $w = sv_why($j, $meta); out(['error' => 'google', 'why' => $w[0]], 502); }
     return $j; };
 $sess = preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['s'] ?? ''));
+/* Langue des résultats : celle de la page (fr, en, es, ar) */
+$lang = (string)($_GET['l'] ?? 'fr'); if (!in_array($lang, ['fr', 'en', 'es', 'ar'], true)) $lang = 'fr';
+/* Étiquette du type de lieu, dans la langue de la page (comme Uber : « Ville », « Gare », « Hôtel »…) */
+const SV_KIND = [
+    'city'  => ['fr' => 'Ville',       'en' => 'City',          'es' => 'Ciudad',        'ar' => 'مدينة'],
+    'zone'  => ['fr' => 'Quartier',    'en' => 'Neighbourhood', 'es' => 'Barrio',        'ar' => 'حي'],
+    'rail'  => ['fr' => 'Gare',        'en' => 'Station',       'es' => 'Estación',      'ar' => 'محطة'],
+    'port'  => ['fr' => 'Port',        'en' => 'Port',          'es' => 'Puerto',        'ar' => 'ميناء'],
+    'hotel' => ['fr' => 'Hôtel',       'en' => 'Hotel',         'es' => 'Hotel',         'ar' => 'فندق'],
+    'site'  => ['fr' => 'Site',        'en' => 'Place',         'es' => 'Lugar',         'ar' => 'موقع'],
+    'addr'  => ['fr' => 'Adresse',     'en' => 'Address',       'es' => 'Dirección',     'ar' => 'عنوان'],
+];
+/* Types Google → type du site. Un aéroport renvoie null : les aéroports viennent de notre liste, avec leur code. */
+function sv_type(array $t): ?string {
+    $has = fn(array $x) => (bool)array_intersect($t, $x);
+    if ($has(['airport', 'international_airport'])) return null;
+    if ($has(['train_station', 'transit_station', 'bus_station', 'subway_station', 'light_rail_station'])) return 'rail';
+    if ($has(['ferry_terminal', 'marina'])) return 'port';
+    if ($has(['lodging', 'hotel', 'guest_house', 'bed_and_breakfast', 'resort_hotel', 'hostel', 'motel', 'inn', 'extended_stay_hotel', 'campground', 'camping_cabin'])) return 'hotel';
+    if ($has(['locality', 'administrative_area_level_1', 'administrative_area_level_2', 'administrative_area_level_3'])) return 'city';
+    if ($has(['sublocality', 'sublocality_level_1', 'neighborhood', 'political'])) return 'zone';
+    if ($has(['tourist_attraction', 'point_of_interest', 'park', 'museum', 'establishment', 'natural_feature'])) return 'site';
+    return 'addr';
+}
 if (isset($_GET['q'])) {
-    $q = trim(mb_substr((string)$_GET['q'], 0, 120));
+    $q = trim(preg_replace('/\s+/u', ' ', mb_substr((string)$_GET['q'], 0, 120)));
     if (mb_strlen($q) < 3) out(['r' => []]);
-    $la = (float)($_GET['lat'] ?? 0); $ln = (float)($_GET['lng'] ?? 0);
-    $near = ($la > 20 && $la < 37 && $ln > -18 && $ln < 0) ? [round($la, 1), round($ln, 1)] : null;
-    $ck = 'a|' . mb_strtolower($q) . '|' . ($near ? implode(',', $near) : '');
+    /* Pas de biais autour de l'autre bout du trajet : pour « Ouarzazate → Marrakech », il repoussait Marrakech.
+       Google reste limité au Maroc (includedRegionCodes) et classe par pertinence. */
+    $ck = 'a2|' . $lang . '|' . mb_strtolower($q);
     if (($hit = $get($ck, 7)) !== null) out(['r' => $hit]);
     $spend();
-    $body = ['input' => $q, 'includedRegionCodes' => ['ma'], 'languageCode' => 'fr'];
+    $body = ['input' => $q, 'includedRegionCodes' => ['ma'], 'languageCode' => $lang, 'regionCode' => 'MA'];
     if ($sess) $body['sessionToken'] = $sess;
-    if ($near) $body['locationBias'] = ['circle' => ['center' => ['latitude' => $near[0], 'longitude' => $near[1]], 'radius' => 50000.0]];
-    $j = $http('https://places.googleapis.com/v1/places:autocomplete', json_encode($body), 'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types');
-        $r = [];
+    $j = $http(($cfg['places_base'] ?? 'https://places.googleapis.com') . '/v1/places:autocomplete', json_encode($body), 'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types');
+    $r = []; $seen = [];
     foreach ($j['suggestions'] ?? [] as $sg) { $p = $sg['placePrediction'] ?? null; if (!$p || empty($p['placeId'])) continue;
+        $type = sv_type($p['types'] ?? []); if ($type === null) continue;
+        $name = (string)($p['structuredFormat']['mainText']['text'] ?? ''); if ($name === '') continue;
         $sec = (string)($p['structuredFormat']['secondaryText']['text'] ?? '');
-        $parts = array_values(array_filter(array_map('trim', explode(',', $sec)), fn($x) => $x !== '' && !preg_match('/^(maroc|morocco|المغرب)$/iu', $x)));
-        $t = $p['types'] ?? [];
-        $r[] = ['id' => 'g:' . $p['placeId'], 'name' => (string)($p['structuredFormat']['mainText']['text'] ?? ''), 'sub' => implode(' · ', $parts),
-            'city' => $parts ? end($parts) : 'Maroc', 'type' => array_intersect($t, ['lodging', 'hotel', 'guest_house', 'bed_and_breakfast', 'resort_hotel']) ? 'hotel' : 'addr'];
+        $parts = array_values(array_filter(array_map('trim', explode(',', $sec)), fn($x) => $x !== '' && !preg_match('/^(maroc|morocco|marruecos|المغرب)$/iu', $x)));
+        $k = mb_strtolower($name . '|' . implode(',', $parts)); if (isset($seen[$k])) continue; $seen[$k] = 1;
+        $city = $type === 'city' ? $name : ($parts ? end($parts) : 'Maroc');
+        $r[] = ['id' => 'g:' . $p['placeId'], 'name' => $name, 'sub' => implode(' · ', $parts), 'city' => $city, 'type' => $type === 'hotel' ? 'hotel' : 'addr', 'kind' => SV_KIND[$type][$lang], 'k' => $type];
         if (count($r) >= 6) break; }
-    $put($ck, $r); out(['r' => $r]);
+    if ($r) $put($ck, $r);
+    out(['r' => $r]);
 }
 $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['id'] ?? ''));
 if ($id === '') out(['error' => 'id'], 400);
-if (($hit = $get('d|' . $id, 30)) !== null) out($hit);
+if (($hit = $get('d2|' . $id . '|' . ($_GET['l'] ?? 'fr'), 30)) !== null) out($hit);
 $spend();
-$j = $http('https://places.googleapis.com/v1/places/' . $id . '?languageCode=fr' . ($sess ? '&sessionToken=' . $sess : ''), null, 'location,addressComponents');
+$lang = (string)($_GET['l'] ?? 'fr'); if (!in_array($lang, ['fr', 'en', 'es', 'ar'], true)) $lang = 'fr';
+$j = $http(($cfg['places_base'] ?? 'https://places.googleapis.com') . '/v1/places/' . $id . '?languageCode=' . $lang . ($sess ? '&sessionToken=' . $sess : ''), null, 'location,addressComponents');
 $loc = $j['location'] ?? null;
 if (!$loc) out(['error' => 'google'], 502);
+/* la ville : « locality » d'abord, puis la préfecture seulement si Google ne donne pas de ville */
 $city = '';
-foreach ($j['addressComponents'] ?? [] as $ac) if (array_intersect($ac['types'] ?? [], ['locality', 'administrative_area_level_2'])) { $city = (string)($ac['longText'] ?? ''); break; }
+foreach (['locality', 'administrative_area_level_2', 'administrative_area_level_1'] as $want) {
+    foreach ($j['addressComponents'] ?? [] as $ac) if (in_array($want, $ac['types'] ?? [], true)) { $city = (string)($ac['longText'] ?? ''); break 2; } }
+$city = preg_replace('/^(Préfecture|Prefecture|Province|Prefectura|عمالة|إقليم)\s+(de |du |d\'|of )?/iu', '', $city);
 $res = ['lat' => round((float)$loc['latitude'], 6), 'lng' => round((float)$loc['longitude'], 6), 'city' => $city];
-$put('d|' . $id, $res); out($res);
+$put('d2|' . $id . '|' . ($_GET['l'] ?? 'fr'), $res); out($res);

@@ -184,6 +184,8 @@ addAr({
 "jusqu'à 24 h avant la prise en charge":"حتى 24 ساعة قبل الاستقبال",
 "chauffeur, carburant et péages compris":"السائق والوقود ورسوم الطريق مشمولة",
 "Accueil personnalisé":"استقبال شخصي",
+"Chauffeur ponctuel":"سائق ملتزم بالموعد",
+"attente gratuite : 15 minutes":"انتظار مجاني: 15 دقيقة",
 "pancarte à votre nom à l'aéroport":"لافتة باسمك في المطار",
 "Lire les conditions générales":"اقرأ الشروط العامة",
 "Calcul de l'itinéraire…":"جارٍ حساب المسار…",

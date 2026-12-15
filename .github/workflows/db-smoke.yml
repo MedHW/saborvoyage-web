@@ -39,3 +39,24 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/pay_e2e.php
+  places:
+    name: Buscador de lugares
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, curl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Navegador de pruebas
+        run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Búsqueda de lugares (lista local, proxy Google simulado, formulario, imagen de llegada)
+        env:
+          NODE_PATH: ${{ runner.temp }}/node_modules
+        run: |
+          php -S 127.0.0.1:8081 >/dev/null 2>&1 &
+          sleep 1
+          PORT=8081 node tests/places.test.js

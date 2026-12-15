@@ -4,6 +4,7 @@
 const R=[
 /* Marrakech */
 ['rak','Aéroport Marrakech-Menara (RAK)','Marrakech','air',31.6069,-8.0363,'airport menara'],
+['mk-centre','Marrakech centre-ville','Marrakech','zone',31.6295,-7.9811,'centre ville medina gueliz downtown'],
 ['mk-gare','Gare de Marrakech (ONCF)','Marrakech','rail',31.6308,-8.0166,'train station'],
 ['mk-ctm','Gare routière CTM / Supratours','Marrakech','rail',31.6290,-8.0190,'bus autocar'],
 ['mk-jemaa','Place Jemaa el-Fna, Médina','Marrakech','zone',31.6258,-7.9891,'jamaa fna medina riad centre souk koutoubia'],
@@ -118,14 +119,20 @@ function all(){
 }
 function hay(l){return l.h||(l.h=' '+nz(l.name+' '+l.city+' '+l.x+' '+(TYPE[l.type]||'')))}
 /* search: every typed word must be found; places in the city of the other end of the trip come first */
-function search(q,ctxCity,skipId,mode){
+/* une faute de frappe d'une lettre passe (marakech, casablanka) : une lettre en trop, en moins ou changée */
+function ed1(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;
+  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;
+    if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}
+  return d+(a.length-i)+(b.length-j)<=1}
+const fz=(h,t)=>t.length>=4&&h.split(' ').some(w=>w.length>=4&&(ed1(w,t)||(t.length>=5&&w.startsWith(t.slice(0,t.length-1)))));
+function search(q,ctxCity,skipId,mode,fuzzy){
   const toks=nz(q).split(' ').filter(Boolean),L=all().filter(l=>l.id!==skipId&&(mode==='air'?l.type==='air':mode==='city'?l.type!=='air':true));let out=[];
   for(const l of L){
     let s=PRIOR[l.type]||0,ok=true;const h=hay(l),n=' '+nz(l.name),c=nz(l.city);
     for(const t of toks){
       if((' '+nz(TYPE[l.type]||'')+' ').includes(' '+t+' '))s+=5;
       if(l.type==='air'&&t.length===3&&n.endsWith(' '+t))s+=25;
-      if(n.startsWith(' '+t))s+=9;else if(n.includes(' '+t))s+=6;else if(c.startsWith(t))s+=5;else if(h.includes(' '+t))s+=3;else if(t.length>3&&h.includes(t))s+=1;else{ok=false;break}
+      if(n.startsWith(' '+t))s+=9;else if(n.includes(' '+t))s+=6;else if(c.startsWith(t))s+=5;else if(h.includes(' '+t))s+=3;else if(t.length>3&&h.includes(t))s+=1;else if(fuzzy&&fz(h,t))s+=1;else{ok=false;break}
     }
     if(!ok)continue;
     if(ctxCity&&l.city===ctxCity)s+=8;
@@ -133,6 +140,7 @@ function search(q,ctxCity,skipId,mode){
     if(!toks.length&&!ctxCity&&l.city==='Marrakech')s+=5;
     out.push({l,s});
   }
+  if(!out.length&&!fuzzy&&toks.some(t=>t.length>=4))return search(q,ctxCity,skipId,mode,true);
   out.sort((a,b)=>b.s-a.s||a.l.rank-b.l.rank);
   out=out.slice(0,toks.length?8:7).map(x=>x.l);
   if(mode!=='air'&&toks.length&&String(q).trim().length>=3){
