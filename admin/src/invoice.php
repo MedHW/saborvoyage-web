@@ -321,7 +321,7 @@ function invoice_after_payment(array $b, string $stage = 'pay'): void {
         invoice_mail_team($b, $row);
         audit('facture_emise', null, 'booking', $b['ref'], $row['number'] . ' · ' . fmoney((int)$row['ttc_c'], $row['currency']));
     } catch (Throwable $e) {
-        audit('facture_erreur', null, 'booking', $b['ref'], mb_substr($e->getMessage(), 0, 400));
+        audit('facture_erreur', null, 'booking', $b['ref'], inv_err($e));
         if ($stage === 'pay') send_voucher($b); // sin factura el cliente recibe igualmente su bono
     }
 }
@@ -336,4 +336,46 @@ function invoice_after_refund(array $b, ?array $u): void {
             $bb = booking_get($b['ref']); invoice_mail_customer($bb, $av, false); invoice_mail_team($bb, $av);
         } catch (Throwable $e) { audit('facture_erreur', $u, 'booking', $b['ref'], 'Avoir : ' . mb_substr($e->getMessage(), 0, 300)); }
     }
+}
+
+/* ---------- Filet de securite : un paiement encaisse ne reste jamais sans facture ---------- */
+function inv_err(Throwable $e): string { return mb_substr(get_class($e) . ' : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')', 0, 600); }
+/** Reservas con dinero cobrado y sin la factura que les toca (pago, y saldo si ya se cobro). [[booking,stage], ...] */
+function invoices_missing(int $limit = 50): array {
+    ensure_bureau_schema(); $o = [];
+    $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.paid_c>0 AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='pay') ORDER BY b.id LIMIT " . (int)$limit)->fetchAll();
+    foreach ($rows as $b) $o[] = [booking_get($b['ref']) ?: $b, 'pay'];
+    $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.balance_paid_at IS NOT NULL AND b.paid_c<b.total_c AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='balance') ORDER BY b.id LIMIT " . (int)$limit)->fetchAll();
+    foreach ($rows as $b) $o[] = [booking_get($b['ref']) ?: $b, 'balance'];
+    return $o;
+}
+/** Emite (idempotente) las facturas que faltan y envia el correo si no salio. Devuelve [emitidas, fallos]. */
+function invoices_sweep(int $limit = 10, ?array $u = null): array {
+    $ok = 0; $ko = 0;
+    try { $list = invoices_missing($limit); } catch (Throwable $e) { audit('facture_erreur', $u, '', '', 'Contrôle des factures : ' . inv_err($e)); return [0, 1]; }
+    foreach ($list as [$b, $stage]) {
+        try {
+            $row = invoice_issue($b, $stage); if (!$row) { $ko++; continue; }
+            $bb = booking_get($b['ref']);
+            if (!$row['mailed_at']) invoice_mail_customer($bb, $row, $stage === 'pay');
+            invoice_mail_team($bb, $row);
+            audit('facture_emise', $u, 'booking', $b['ref'], $row['number'] . ' (rattrapage automatique)');
+            $ok++;
+        } catch (Throwable $e) { $ko++; audit('facture_erreur', $u, 'booking', $b['ref'], 'Rattrapage ' . $stage . ' : ' . inv_err($e)); }
+    }
+    return [$ok, $ko];
+}
+/** Bouton manuel: emite lo que falte para esta reserva y reenvia el correo si nunca salio. Devuelve un mensaje. */
+function invoice_regenerate(array $b, ?array $u): array {
+    ensure_bureau_schema(); $b = booking_get($b['ref']); $made = []; $err = '';
+    foreach (['pay' => $b['status'] === 'paid' && (int)$b['paid_c'] > 0, 'balance' => $b['status'] === 'paid' && !empty($b['balance_paid_at']) && (int)$b['paid_c'] < (int)$b['total_c']] as $stage => $due) {
+        if (!$due) continue;
+        try {
+            $had = (bool)q('SELECT 1 FROM invoices WHERE uniq=?', ['FA:' . $b['id'] . ':' . $stage])->fetch();
+            $row = invoice_issue($b, $stage);
+            if ($row && !$row['mailed_at']) invoice_mail_customer(booking_get($b['ref']), $row, $stage === 'pay');
+            if ($row && !$had) { invoice_mail_team(booking_get($b['ref']), $row); audit('facture_emise', $u, 'booking', $b['ref'], $row['number'] . ' (émise à la main)'); $made[] = $row['number']; }
+        } catch (Throwable $e) { $err = inv_err($e); audit('facture_erreur', $u, 'booking', $b['ref'], 'Bouton facture ' . $stage . ' : ' . $err); }
+    }
+    return $err !== '' ? ['err' => 'La facture n\'a pas pu être émise : ' . $err] : ['ok' => $made ? 'Facture émise et envoyée : ' . implode(', ', $made) . '.' : 'Toutes les factures existent déjà (rien à émettre). Le courriel au client a été renvoyé s\'il n\'était pas parti.'];
 }

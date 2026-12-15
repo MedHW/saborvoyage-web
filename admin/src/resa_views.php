@@ -220,6 +220,8 @@ function resa_detail(array $u, string $ref): never {
         } elseif ($a === 'mark_test' || $a === 'unmark_test' || $a === 'test_credit') {
             $res = $a === 'test_credit' ? booking_test_credit($b, $u) : booking_set_test($b, $u, $a === 'mark_test');
             $ok = $res['ok'] ?? null; $err = $res['err'] ?? '';
+        } elseif ($a === 'invoice') {
+            $res = invoice_regenerate($b, $u); $ok = $res['ok'] ?? null; $err = $res['err'] ?? '';
         } elseif ($a === 'note') {
             q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [s_clean($_POST['note'] ?? '', 1000), $now, $b['id']]); audit('note', $u, 'booking', $ref, 'Note modifiée'); $ok = 'Note enregistrée.';
         } elseif ($a === 'check' && in_array($b['status'], ['pending', 'failed'], true)) {
@@ -243,6 +245,7 @@ function resa_detail(array $u, string $ref): never {
         if (!b_test($b)) $acts .= $btn('mark_test', 'Marquer comme TEST', 'sv-btn ghost', 'Marquer cette réservation comme TEST (paiement fait avec les identifiants de test) ? Elle sortira de la comptabilité, des statistiques réelles et des exports.');
         elseif ($b['gateway'] !== 'sandbox') $acts .= $btn('unmark_test', 'Retirer la marque TEST', 'sv-btn ghost', 'Cette réservation redeviendra réelle et comptera dans la comptabilité. Confirmer ?');
         if (b_test($b)) { try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test'] && (int)$i0['ttc_c'] - invoice_credited($i0['number']) > 0) { $acts .= $btn('test_credit', 'Annuler les factures par avoir', 'sv-btn', 'Émettre un avoir pour la facture de la série réelle de cette réservation de test ? La facture et l\'avoir resteront dans la numérotation, sans trou. Action définitive.'); break; } } catch (Throwable $e) {} }
+        if ($b['status'] === 'paid') { $nInv = 0; try { ensure_bureau_schema(); $nInv = count(invoices_of($b)); } catch (Throwable $e) {} $acts .= $btn('invoice', $nInv ? 'Renvoyer / vérifier la facture' : 'Émettre la facture', $nInv ? 'sv-btn ghost' : 'sv-btn', $nInv ? '' : 'Émettre maintenant la facture de cette réservation payée et l\'envoyer au client ?'); }
         if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
     }
     if ($b['status'] === 'paid') $acts .= '<a class="sv-btn ghost" href="https://wa.me/' . preg_replace('/\D/', '', $b['phone']) . '?text=' . rawurlencode(voucher_text($b)) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>';

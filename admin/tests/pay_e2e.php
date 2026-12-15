@@ -227,5 +227,16 @@ $nb = json_decode(notify_body(tok($rt8['json']['pay_url']), $rf8, 'CHARGED', row
 ok(row($rf8)['is_test'] == 1 && str_starts_with((invoices_of(booking_get($rf8))[0]['number'] ?? ''), 'TEST-'), 'aviso de cuenta «TEST»: se marca TEST antes de facturar');
 ok(inv_gaps() === [], 'numeración sin huecos al final');
 
+/* filet de sécurité : un paiement encaissé sans facture est rattrapé tout seul, une seule fois */
+$bm = booking_get($rf8); q('DELETE FROM invoices WHERE booking_id=?', [$bm['id']]);
+ok(count(array_filter(invoices_missing(50), fn($m) => $m[0]['ref'] === $rf8 && $m[1] === 'pay')) === 1, 'paiement sans facture : détecté');
+[$sOk, $sKo] = invoices_sweep(10);
+ok($sOk >= 1 && $sKo === 0 && count(invoices_of(booking_get($rf8))) === 1, 'rattrapage : facture émise (' . $sOk . ' émise(s), ' . $sKo . ' échec)');
+ok(!array_filter(invoices_missing(50), fn($m) => $m[0]['ref'] === $rf8), 'plus rien de manquant après le rattrapage');
+[$s2, ] = invoices_sweep(10); ok(count(invoices_of(booking_get($rf8))) === 1, 'second passage : pas de doublon');
+$rg = invoice_regenerate(booking_get($rf8), null); ok(isset($rg['ok']) && count(invoices_of(booking_get($rf8))) === 1, 'bouton « facture » : idempotent');
+q('DELETE FROM invoices WHERE booking_id=?', [$bm['id']]); $rg = invoice_regenerate(booking_get($rf8), null);
+ok(isset($rg['ok']) && count(invoices_of(booking_get($rf8))) === 1, 'bouton « facture » : émet si elle manque (' . ($rg['ok'] ?? $rg['err'] ?? '?') . ')');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

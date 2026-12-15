@@ -22,6 +22,8 @@ function home_page(array $u): never {
     $nPend = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . rs_state_sql('pending'));
 
     $todo = [];
+    try { [$fOk, $fKo] = invoices_sweep(5); $miss = count(invoices_missing(50)); } catch (Throwable $e) { $miss = 0; }
+    if ($miss) array_unshift($todo, ['bad', $miss . ' paiement' . ($miss > 1 ? 's' : '') . ' sans facture', 'Émission automatique échouée : ouvrez la réservation et cliquez « Émettre la facture » (détail dans Activité).', '/reservations?s=paid']);
     if ($nChk) $todo[] = ['bad', $nChk . ' réservation' . ($nChk > 1 ? 's' : '') . ' à vérifier', 'Paiement double, montant incohérent ou dates déjà prises.', '/reservations?s=check'];
     if ($nBal) $todo[] = ['warn', 'Solde à encaisser sur place : ' . rs_mad($bal), $nBal . ' réservation' . ($nBal > 1 ? 's' : '') . ' avec acompte payé.', '/reservations?s=balance'];
     if ($nPend) $todo[] = ['', $nPend . ' en attente de paiement', 'Le client a commencé à payer : rien à faire, sauf s\'il appelle.', '/reservations?s=pending'];
