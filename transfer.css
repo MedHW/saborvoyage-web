@@ -134,21 +134,67 @@
 .tfar-a{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .btn.wa{background:#1E8E4E}.btn.wa:hover{background:#17733F}
 /* plan du trajet (route.js) */
-.troute{position:relative;margin:4px 0 16px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#FBF6EF}
-.rt-map{height:220px;width:100%}
-.rt-map svg{display:block;width:100%;height:100%}
-@media(min-width:700px){.rt-map{height:280px}}
-.rt-chip{position:absolute;top:12px;left:12px;z-index:2;display:flex;gap:8px;align-items:baseline;background:var(--earth,#2A1610);color:#fff;border-radius:999px;padding:7px 14px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
-.rt-chip span{color:#EDB74A;font-weight:600}
-.rt-ab{display:grid;gap:6px;padding:12px 14px;border-top:1px solid var(--line);background:#fff;font-size:14.5px;font-weight:600}
-.rt-ab p{margin:0;display:flex;gap:10px;align-items:center;min-width:0}
-.rt-ab i,.rt-pin i{font-style:normal;flex:none;display:grid;place-items:center;width:22px;height:22px;font-size:11px;font-weight:800;color:#fff;background:var(--earth,#2A1610);border-radius:50%}
-.rt-ab p:last-child i,.rt-b i{background:var(--acc,#B4532A);border-radius:5px}
-.rt-pin{display:flex;align-items:center;gap:6px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.3))}
-.rt-pin i{width:26px;height:26px;border:3px solid #fff;font-size:12px}
-.rt-b i{border-radius:7px}
-.rt-pin span{display:none}
-.troute .maplibregl-ctrl-attrib{font-size:10px}
+/* carte du trajet (route.js) : papier, encre, argile, ocre */
+.lm{display:grid;grid-template-rows:0fr;margin:0;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1),margin .45s;--lm-h:228px}
+.lm.on{grid-template-rows:1fr;margin:2px 0 6px}
+.lm-in{min-height:0;overflow:hidden;border-radius:16px}
+.lm.on .lm-in{border:1px solid var(--line);background:#F6EEE1}
+.lm-box{position:relative;height:var(--lm-h);overflow:hidden;background:#F6EEE1;isolation:isolate;touch-action:pan-y;contain:layout paint}
+.lm-map,.lm-map .maplibregl-map{position:absolute;inset:0;width:100%;height:100%}
+.lm-map canvas{touch-action:pan-y !important}
+.lm-map svg{display:block;width:100%;height:100%}
+.lm-nomap .lm-box{display:none}
+.lm-bar{position:absolute;left:0;top:0;height:2px;width:100%;z-index:3;opacity:0;background:linear-gradient(90deg,transparent,var(--acc,#B4532A),transparent);background-size:40% 100%;background-repeat:no-repeat;transition:opacity .3s}
+.lm-busy .lm-bar{opacity:1;animation:lmbar 1.2s linear infinite}
+@keyframes lmbar{from{background-position:-40% 0}to{background-position:140% 0}}
+.lm-chip{position:absolute;top:10px;left:10px;z-index:3;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;max-width:calc(100% - 20px);background:var(--earth,#2A1610);color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;line-height:1.25;box-shadow:0 6px 18px rgba(42,22,16,.28)}
+.lm-chip[hidden],.lm-msg[hidden]{display:none}
+.lm-chip b{font-weight:800}
+.lm-chip span{color:#EDB74A;font-weight:600}
+.lm-chip .lm-pr{color:#fff}
+.lm-chip em{font-style:normal;opacity:.7;font-weight:500}
+.lm-e{opacity:.8}
+.lm-msg{margin:0;padding:7px 14px;background:#FFFDF8;border-top:1px solid var(--line);color:var(--mut,#6B5444);font-size:13px;line-height:1.3}
+.lm-ab{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);background:#fff;border-top:1px solid var(--line)}
+.lm-ab:empty{display:none}
+.lm-ab li{display:flex;gap:12px;align-items:center;min-width:0;padding:9px 14px}
+.lm-ab li+li{border-top:1px solid var(--line)}
+.lm-ab span{min-width:0;display:flex;flex-direction:column}
+.lm-ab small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut,#6B5444)}
+.lm-ab b{font-size:15px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lm-k{flex:none;position:relative;width:18px;height:18px;border-radius:50%;border:2.5px solid #EDB74A;background:#fff;box-sizing:border-box}
+.lm-k::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--earth,#2A1610)}
+.lm-kb{border:0;border-radius:50% 50% 50% 0;transform:rotate(-45deg) scale(.9);background:var(--acc,#B4532A)}
+.lm-kb::after{inset:5px;background:#EDB74A}
+/* repères */
+.lm-m{pointer-events:none}
+.lm-pin{position:relative;display:block;filter:drop-shadow(0 3px 5px rgba(42,22,16,.35))}
+.lm-pin svg{display:block}
+.lm-mb .lm-pin{animation:lmdrop .55s cubic-bezier(.2,.9,.3,1.25) both;transform-origin:50% 100%}
+.lm-ma .lm-pin{animation:lmpop .4s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes lmdrop{from{opacity:0;transform:translateY(-22px) scale(.8)}to{opacity:1;transform:none}}
+@keyframes lmpop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+.lm-halo{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:#EDB74A;opacity:0;animation:lmhalo 2.4s ease-out .5s infinite;z-index:-1}
+@keyframes lmhalo{0%{transform:scale(.8);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+.lm-t{display:none;position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#FFFDF8;color:var(--earth,#2A1610);border-radius:8px;padding:4px 9px;font-style:normal;font-size:13px;font-weight:700;box-shadow:0 2px 8px rgba(42,22,16,.2)}
+.lm-mb .lm-t{top:36%}
+.lm-wide:not(.lm-close) .lm-t{display:block}
+.lm-wide{--lm-h:230px}
+@media(min-width:900px){.lm-wide{--lm-h:250px}}
+.lm-wide .lm-ab{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lm-wide .lm-ab li+li{border-top:0;border-left:1px solid var(--line)}
+.lm .maplibregl-ctrl-attrib{font-size:10px}
+.lm .maplibregl-ctrl-attrib-button{display:none}
+.lm .maplibregl-ctrl-attrib.maplibregl-compact{min-height:0;padding:0 4px}
+.lm .maplibregl-ctrl-attrib-inner{display:block}
+.lm-sd{stroke-dasharray:1;stroke-dashoffset:1;animation:lmdraw 1.4s .2s cubic-bezier(.5,0,.3,1) forwards}
+@keyframes lmdraw{to{stroke-dashoffset:0}}
+.lm-slot{grid-column:1/-1}
+@container (min-width:1180px){.tb-row:not(.ret) .lm-slot{grid-column:1/-1;grid-row:2}.tb-row:not(.ret) .tb-pl{grid-column:1;grid-row:1}.tb-row:not(.ret) .tb-wh{grid-column:2;grid-row:1}}
+@media(prefers-reduced-motion:reduce){.lm,.lm-bar,.lm-halo,.lm-pin,.lm-sd{animation:none !important;transition:none !important}.lm-sd{stroke-dashoffset:0}}
+.troute{position:relative;margin:4px 0 16px;border-radius:16px;overflow:hidden}
+.troute .lm{grid-template-rows:1fr;margin:0}
+.troute .lm .lm-in{border:1px solid var(--line)}
 
 /* « Voici ce que vous verrez » */
 .tgreet figure{margin:14px 0 0}

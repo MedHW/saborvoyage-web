@@ -13,6 +13,7 @@ const ICON={
 };
 const ico=t=>t==='addr'?ico('pin'):'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[t==='sabor'?'hotel':t]||ICON.pin)+'</svg>';
 const NM=l=>window.I18N?I18N.t(l.name):l.name;/* nom du lieu dans la langue de la page */
+const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 const dfr=d=>new Date(d+'T12:00').toLocaleDateString(window.I18N?I18N.LOC:'fr-FR',{weekday:'short',day:'numeric',month:'short'});
 const dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0');
 const plus=(t,m)=>{const [h,mi]=t.split(':').map(Number),x=(h*60+mi+m)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
@@ -90,7 +91,7 @@ function barHTML(){
    '<div class="tb-trip" role="radiogroup" aria-label="Aller simple ou aller-retour"><label><input type="radio" name="tb-trip" value="one"'+(T.trip==='one'?' checked':'')+'>Aller simple</label><label><input type="radio" name="tb-trip" value="ret"'+(T.trip==='ret'?' checked':'')+'>Aller-retour</label></div>'+
    '<div class="tb-row'+(T.trip==='ret'?' ret':'')+'"><div class="tb-pl">'+ac('from','Lieu de prise en charge',air?'Aéroport ou hôtel':'Hôtel, quartier, ville')+
    '<button type="button" class="tb-swap" aria-label="Inverser départ et destination"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg></button>'+
-   ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+'</div><div class="tb-wh">'+
+   ac('to','Destination',air?'Hôtel, riad ou aéroport':'Hôtel, quartier, ville')+'</div><div class="lm-slot"></div><div class="tb-wh">'+
    '<div class="tb-f tb-d"><label><span>Date et heure</span><span class="tb-dt">'+Cal.date('data-k="date"',T.date,{min:today()})+Cal.time('data-k="time"',T.time)+'</span></label></div>'+
    (T.trip==='ret'?'<div class="tb-f tb-d"><label><span>Retour</span><span class="tb-dt">'+Cal.date('data-k="rdate"',T.rdate,{min:T.date})+Cal.time('data-k="rtime"',T.rtime)+'</span></label></div>':'')+
    '<div class="tb-f tb-n"><label><span>Passagers</span><select data-k="n">'+pax+'</select></label></div>'+
@@ -101,7 +102,15 @@ const CLOCK='<svg class="tb-clk" viewBox="0 0 48 48" width="44" height="44" fill
 const lateHTML=m=>'<div class="tb-late" role="status">'+CLOCK+'<div><b>Départ trop proche</b><p>'+esc(m)+'</p></div></div>';
 function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
-  const redraw=()=>{f.innerHTML=barHTML()};
+  /* carte du trajet : une seule, replacée dans le formulaire à chaque redessin, mise à jour à chaque lieu choisi */
+  const mapInfo=()=>{if(!T.from||!T.to||T.from.lat==null||T.to.lat==null)return null;
+    const t=trip(),vs=(SV.fleet||[]).filter(v=>(+v.seats||0)>=T.n&&one(v,t)>0),p=vs.length?Math.min(...vs.map(total)):0;
+    return {time:dur(t.m),km:t.k+' km',est:!!t.est,price:p>0?payAmt(p):''}};
+  const sync=()=>{const s=f.querySelector('.lm-slot');if(!s||!window.Route)return;
+    const a=T.from&&T.from.lat!=null?T.from:null,b=T.to&&T.to.lat!=null?T.to:null;
+    const m=Route.live(s);m.set(a,b,mapInfo())};
+  const redraw=()=>{f.innerHTML=barHTML();sync()};
+  sync();
   const late=()=>{const e=f.querySelector('.tb-late-slot');if(e)e.innerHTML=lateNow()};
   const err=t=>{const e=f.querySelector('.tb-err');e.textContent=t;e.hidden=!t;if(t&&window.Stats)Stats.err(t,{k:'tr',i:'',u:'',x:'search'})};
   const other=k=>k==='from'?T.to:T.from;
@@ -133,11 +142,13 @@ function mount(el){
     const room=Math.floor(h-top-12);if(room>0&&room<340)ul.style.maxHeight=Math.max(room,150)+'px'}
   function pick(inp,l){
     if(l.g&&l.lat==null){inp.value=l.name;hide(inp);Geo.resolve(l).then(x=>{if(inp.value===l.name)pick(inp,x)}).catch(()=>err('Adresse introuvable, essayez une autre proposition.'));return}
-    T[inp.dataset.ac]=l;inp.value=NM(l);hide(inp);err('');if(T.from&&T.to)dist().then(late,late);late();
+    T[inp.dataset.ac]=l;inp.value=NM(l);hide(inp);err('');if(T.from&&T.to)dist().then(()=>{late();sync()},()=>{late();sync()});late();sync();
+    /* mobile : une fois le trajet connu, le clavier se ferme pour laisser voir la carte se dessiner */
+    if(T.from&&T.to){if(matchMedia('(pointer:coarse)').matches)inp.blur();setTimeout(()=>{const s=f.querySelector('.lm-slot');if(s&&s.isConnected)s.scrollIntoView({block:'nearest',behavior:still()?'auto':'smooth'})},380)}
     if(isAir(l)&&T.kind==='city'){T.kind='air';redraw();const n=f.querySelector('[data-ac='+(inp.dataset.ac==='from'?'to':'from')+']');if(!T[n.dataset.ac])n.focus();return}
     if(inp.dataset.ac==='from'&&!T.to){const n=f.querySelector('[data-ac=to]');n.focus()}}
-  f.addEventListener('focusin',e=>{if(e.target.dataset.ac){e.target.select();show(e.target)}});
-  f.addEventListener('input',e=>{const i=e.target;if(i.dataset.ac){T[i.dataset.ac]=null;show(i)}});
+  f.addEventListener('focusin',e=>{if(e.target.dataset.ac){window.Route&&Route.warm();e.target.select();show(e.target)}});
+  f.addEventListener('input',e=>{const i=e.target;if(i.dataset.ac){const had=T[i.dataset.ac];T[i.dataset.ac]=null;if(had)sync();show(i)}});
   f.addEventListener('focusout',e=>{const i=e.target;if(i.dataset.ac)setTimeout(()=>{if(document.activeElement!==i&&!(i.closest('.tb-ac').querySelector('.tb-list').matches(':active')))hide(i)},160)});
   /* souris : on choisit dès l'appui (l'input garde le focus). Tactile : on choisit au « click », sinon un
      glissement du doigt pour faire défiler la liste validait la première ligne et la fermait */
@@ -155,7 +166,7 @@ function mount(el){
     const t=e.target;
     if(t.name==='tb-kind'){T.kind=t.value;if(T.kind==='city'){if(isAir(T.from))T.from=null;if(isAir(T.to))T.to=null}else if(!isAir(T.from)&&!isAir(T.to))T.from=null;T.veh=null;T.step='opt';redraw();if(document.querySelector('.tp'))page()}
     else if(t.name==='tb-trip'){T.trip=t.value;if(T.trip==='ret'&&(!T.rdate||T.rdate<T.date))T.rdate=iso(addDays(new Date(T.date+'T12:00'),7));redraw();if(document.querySelector('.tp'))page()}
-    else if(t.dataset.k){T[t.dataset.k]=t.dataset.k==='n'?+t.value:t.value;if(t.dataset.k==='date'&&T.rdate&&T.rdate<T.date){T.rdate=T.date;redraw()}else late()}
+    else if(t.dataset.k){T[t.dataset.k]=t.dataset.k==='n'?+t.value:t.value;if(t.dataset.k==='n')sync();if(t.dataset.k==='date'&&T.rdate&&T.rdate<T.date){T.rdate=T.date;redraw()}else late()}
   });
   f.addEventListener('click',e=>{if(e.target.closest('.tb-swap')){[T.from,T.to]=[T.to,T.from];redraw()}});
   f.addEventListener('submit',e=>{
