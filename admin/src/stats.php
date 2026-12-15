@@ -161,11 +161,11 @@ function stats_server_event(array $b, string $type): void {
         if (!$l) return;
         $now = st_local();
         $k = ['acc' => 'acc', 'exc' => 'exc', 'transfer' => 'tr'][$b['kind']] ?? '';
-        $dup = q('SELECT 1 FROM st_ev WHERE sid=? AND t=? AND x=?', [$l['sid'], $type, $b['ref'] . ($b['gateway'] === 'sandbox' ? '|test' : '')])->fetch();
+        $dup = q('SELECT 1 FROM st_ev WHERE sid=? AND t=? AND x=?', [$l['sid'], $type, $b['ref'] . (b_test($b) ? '|test' : '')])->fetch();
         if ($dup) return;
         q('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src,sv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,' . ST_SCHEMA . ')',
           [$now->format('Y-m-d'), (int)$now->format('G'), $l['sid'], $type, $k, mb_substr((string)$b['item_id'], 0, 64), mb_substr((string)$b['unit_id'], 0, 64), '', (int)round(((int)$b['paid_c'] ?: (int)$b['due_c']) / 100),
-           $b['ref'] . ($b['gateway'] === 'sandbox' ? '|test' : ''), $l['dev'], $l['lg'], $l['src']]);
+           $b['ref'] . (b_test($b) ? '|test' : ''), $l['dev'], $l['lg'], $l['src']]);
     } catch (Throwable $e) {}
 }
 
@@ -232,7 +232,7 @@ function st_funnel(string $a, string $b, string $kind, bool $test): array {
 }
 function st_bookings(string $a, string $b, string $kind, bool $test): array {
     $kk = ['acc' => 'acc', 'exc' => 'exc', 'tr' => 'transfer'][$kind] ?? '';
-    $w = "status='paid' AND SUBSTR(paid_at,1,10) BETWEEN ? AND ?" . ($kk ? ' AND kind=?' : '') . ($test ? '' : " AND gateway<>'sandbox'");
+    $w = "status='paid' AND SUBSTR(paid_at,1,10) BETWEEN ? AND ?" . ($kk ? ' AND kind=?' : '') . ($test ? '' : ' AND ' . SQL_REAL);
     $p = [$a, $b]; if ($kk) $p[] = $kk;
     $r = q("SELECT COUNT(*) n, COALESCE(SUM(paid_c),0) rev, COALESCE(SUM(total_c),0) tot FROM bookings WHERE $w", $p)->fetch();
     return ['n' => (int)$r['n'], 'rev' => (int)$r['rev'] / 100, 'total' => (int)$r['tot'] / 100];
@@ -274,7 +274,7 @@ function stats_data(): array {
     foreach (q("SELECT d, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY d', [$a, $b, ...$kp])->fetchAll() as $r) if (isset($daily[$r['d']])) $daily[$r['d']]['v'] = (int)$r['c'];
     foreach (q("SELECT d, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'$kw GROUP BY d", [$a, $b, ...$kp])->fetchAll() as $r) if (isset($daily[$r['d']])) $daily[$r['d']]['bo'] = (int)$r['c'];
     $kk = ['acc' => 'acc', 'exc' => 'exc', 'tr' => 'transfer'][$kind] ?? '';
-    foreach (q("SELECT SUBSTR(paid_at,1,10) d, COUNT(*) c, COALESCE(SUM(paid_c),0) s FROM bookings WHERE status='paid' AND SUBSTR(paid_at,1,10) BETWEEN ? AND ?" . ($kk ? ' AND kind=?' : '') . ($test ? '' : " AND gateway<>'sandbox'") . ' GROUP BY SUBSTR(paid_at,1,10)', [$a, $b, ...($kk ? [$kk] : [])])->fetchAll() as $r)
+    foreach (q("SELECT SUBSTR(paid_at,1,10) d, COUNT(*) c, COALESCE(SUM(paid_c),0) s FROM bookings WHERE status='paid' AND SUBSTR(paid_at,1,10) BETWEEN ? AND ?" . ($kk ? ' AND kind=?' : '') . ($test ? '' : ' AND ' . SQL_REAL) . ' GROUP BY SUBSTR(paid_at,1,10)', [$a, $b, ...($kk ? [$kk] : [])])->fetchAll() as $r)
         if (isset($daily[$r['d']])) { $daily[$r['d']]['paid'] = (int)$r['c']; $daily[$r['d']]['rev'] = (int)$r['s'] / 100; }
 
     // fichas (alojamientos y excursiones): vistas, visitantes, tiempo, fotos, reservas
@@ -382,7 +382,7 @@ function stats_data(): array {
     $ctw = []; foreach (q("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='ct' GROUP BY s", [$a, $b])->fetchAll() as $r) $ctw[$r['s']] = (int)$r['c'];
     $pages = []; foreach (q("SELECT k, i, COUNT(*) n, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pv' AND k IN ('home','legal','pay') GROUP BY k, i ORDER BY n DESC LIMIT 12", [$a, $b])->fetchAll() as $r) $pages[] = ['k' => $r['k'], 'i' => $r['i'], 'n' => (int)$r['n'], 's' => (int)$r['s']];
     $firstDay = q('SELECT MIN(d) m FROM st_ev')->fetch()['m'] ?? null;
-    $anyTest = st_n("SELECT COUNT(*) FROM bookings WHERE gateway='sandbox'");
+    $anyTest = st_n("SELECT COUNT(*) FROM bookings WHERE NOT (" . SQL_REAL . ")");
 
     return ['range' => [$a, $b], 'prev' => [$pa, $pb], 'kind' => $kind, 'test' => $test, 'anyTest' => $anyTest > 0, 'first' => $firstDay,
         'kpi' => ['visitors' => [$f['v'], $fp['v']], 'views' => [$views, $viewsp], 'bo' => [$f['bo'], $fp['bo']], 'paid' => [$bk['n'], $bkp['n']], 'rev' => [$bk['rev'], $bkp['rev']],
@@ -460,6 +460,7 @@ function stats_export(): never {
 /** Columna bookings.done_at : fecha en que el servicio se marcó como realizado (NULL = aún no). No cambia el estado de pago. */
 function ensure_done_column(): void {
     static $ok = false; if ($ok) return; $ok = true;
+    ensure_test_column();
     try { db()->query('SELECT done_at FROM bookings LIMIT 1'); } catch (Throwable $e) {
         try { db()->exec('ALTER TABLE bookings ADD COLUMN done_at VARCHAR(19) NULL'); } catch (Throwable $e2) {}
     }
@@ -473,7 +474,7 @@ function ensure_done_column(): void {
 function st_real(string $a, string $b, string $kind, bool $test): array {
     ensure_done_column();
     $kk = ['acc' => 'acc', 'exc' => 'exc', 'tr' => 'transfer'][$kind] ?? '';
-    $sb = $test ? '' : " AND gateway<>'sandbox'";
+    $sb = $test ? '' : ' AND ' . SQL_REAL;
     $kw = $kk ? ' AND kind=?' : ''; $kp = $kk ? [$kk] : [];
     $money = fn($c) => (int)$c / 100;
     $base = "SUBSTR(paid_at,1,10) BETWEEN ? AND ? AND paid_c>0$sb$kw";
@@ -494,7 +495,7 @@ function st_real(string $a, string $b, string $kind, bool $test): array {
     $tk = $kind !== '' ? ' AND k=?' : '';
     $kpe = $kind !== '' ? [$kind] : [];
     $intent = st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t IN ('se','bo')$tk", [$a, $b, ...$kpe]);
-    $paidSids = st_n("SELECT COUNT(DISTINCT e.sid) FROM st_ev e WHERE e.d BETWEEN ? AND ? AND e.t IN ('se','bo')$tk AND e.sid IN (SELECT sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.paid_c>0" . ($test ? '' : " AND b.gateway<>'sandbox'") . ')', [$a, $b, ...$kpe]);
+    $paidSids = st_n("SELECT COUNT(DISTINCT e.sid) FROM st_ev e WHERE e.d BETWEEN ? AND ? AND e.t IN ('se','bo')$tk AND e.sid IN (SELECT sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.paid_c>0" . ($test ? '' : ' AND ' . sql_real('b')) . ')', [$a, $b, ...$kpe]);
     $aband = [];
     foreach (q("SELECT status, COUNT(*) n FROM bookings WHERE status IN ('pending','failed','expired') AND SUBSTR(created_at,1,10) BETWEEN ? AND ?$sb$kw GROUP BY status", $pr)->fetchAll() as $r) $aband[$r['status']] = (int)$r['n'];
     $realN = array_sum(array_map(fn($r) => (int)$r['n'], $by));

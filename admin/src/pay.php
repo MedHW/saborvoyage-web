@@ -149,6 +149,15 @@ function gw_payzone_notify_ok(string $raw): bool {
     $h = (string)($_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? '');
     return $h !== '' && hash_equals(strtolower(hash_hmac('sha256', $raw, $c['notification_key'])), strtolower($h));
 }
+/** Ajustes de Payzone tal cual (sin lanzar error si falta algo). */
+function gw_payzone_raw(): array { $pc = pay_cfg(); return (is_array($pc['payzone'] ?? null) ? $pc['payzone'] : []) + $pc; }
+/** ¿Los cobros de ahora son de PRUEBA? sandbox, 'test' => true en payments.payzone, o claves con aspecto de test (servidor o cuenta con «test/sandbox/demo/uat/staging»). */
+function gw_is_test(): bool {
+    $g = (string)(pay_cfg()['gateway'] ?? ''); if ($g === 'sandbox') return true; if ($g !== 'payzone') return false;
+    $c = gw_payzone_raw(); if (!empty($c['test'])) return true;
+    $host = (string)parse_url(trim((string)($c['paywall_url'] ?? '')), PHP_URL_HOST);
+    return (bool)preg_match('/test|sandbox|demo|uat|staging/i', $host . ' ' . (string)($c['merchant_account'] ?? ''));
+}
 function gw_payzone_api_on(): bool { $pc = pay_cfg(); $c = (is_array($pc['payzone'] ?? null) ? $pc['payzone'] : []) + $pc; return !empty($c['api_base']) && !empty($c['caller_name']) && !empty($c['caller_password']); }
 /** Guarda una notificacion YA verificada por firma. */
 function gw_payzone_store_notice(array $b, string $chargeId, string $raw): void {

@@ -46,7 +46,7 @@ function resa_filters(bool $withState = true): array {
     if ($c === '') $f['s'] = ''; elseif ($withState) $w[] = $c;
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['from'])) { $w[] = 'created_at>=?'; $p[] = $f['from'] . ' 00:00:00'; } else $f['from'] = '';
     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $f['to'])) { $w[] = 'created_at<=?'; $p[] = $f['to'] . ' 23:59:59'; } else $f['to'] = '';
-    if (!$f['test']) $w[] = "gateway<>'sandbox'";
+    if (!$f['test']) $w[] = SQL_REAL;
     return [$f, $w ? ' WHERE ' . implode(' AND ', $w) : '', $p];
 }
 
@@ -68,7 +68,7 @@ function rs_needs_check(array $b): bool {
 }
 function badge(array $b): string {
     [$k, $lbl] = rs_state($b);
-    return '<span class="bd bd-' . h($k) . '">' . h($lbl) . '</span>' . (rs_needs_check($b) ? ' <span class="bd bd-failed">À vérifier</span>' : '') . ($b['gateway'] === 'sandbox' ? ' <span class="bd bd-test">TEST</span>' : '');
+    return '<span class="bd bd-' . h($k) . '">' . h($lbl) . '</span>' . (rs_needs_check($b) ? ' <span class="bd bd-failed">À vérifier</span>' : '') . (b_test($b) ? ' <span class="bd bd-test">TEST</span>' : '');
 }
 function balance_c(array $b): int { return $b['status'] === 'paid' && !$b['balance_paid_at'] ? max(0, (int)$b['total_c'] - (int)$b['paid_c']) : 0; }
 
@@ -177,11 +177,11 @@ function resa_csv(array $u): never {
     $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
     $safe = fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") ? "'" . $v : $v;
     $put = fn(array $r) => fputcsv($o, array_map($safe, $r), ';');
-    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Note']);
+    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Test', 'Note']);
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC"); $rs->execute($P);
     $n = fn(int $c) => number_format($c / 100, 2, ',', '');
     foreach ($rs as $b) $put([$b['ref'], $b['created_at'], B_KIND[$b['kind']] ?? $b['kind'], $b['item_label'], $b['starts_on'], $b['ends_on'], $b['customer_name'], $b['email'], $b['phone'], B_STATUS[booking_view_status($b)] ?? $b['status'], $b['pay_mode'] === 'dep' ? 'Acompte' : 'Total',
-        $n((int)$b['total_c']), $n((int)$b['paid_c']), $n(balance_c($b)), $n((int)$b['refunded_c']), $n((int)$b['charge_c']), $b['charge_currency'], $b['gateway'], $b['gw_tx'], (string)$b['paid_at'], (string)$b['balance_paid_at'], (string)$b['note']]);
+        $n((int)$b['total_c']), $n((int)$b['paid_c']), $n(balance_c($b)), $n((int)$b['refunded_c']), $n((int)$b['charge_c']), $b['charge_currency'], $b['gateway'], $b['gw_tx'], (string)$b['paid_at'], (string)$b['balance_paid_at'], b_test($b) ? 'TEST' : '', (string)$b['note']]);
     exit;
 }
 
@@ -217,6 +217,9 @@ function resa_detail(array $u, string $ref): never {
             $n = $a === 'done' ? q("UPDATE bookings SET done_at=?, updated_at=? WHERE id=? AND status='paid' AND done_at IS NULL", [$now, $now, $b['id']])->rowCount() : q("UPDATE bookings SET done_at=NULL, updated_at=? WHERE id=? AND done_at IS NOT NULL", [$now, $b['id']])->rowCount();
             if ($n) { audit($a === 'done' ? 'service_realise' : 'service_realise_annule', $u, 'booking', $ref, $a === 'done' ? 'Service marqué comme réalisé' : 'Service remis « à réaliser »'); $ok = $a === 'done' ? 'Service marqué comme réalisé : il compte dans les statistiques « réel ».' : 'Le service est de nouveau « à réaliser ».'; }
             else $err = 'Action impossible dans l\'état actuel.';
+        } elseif ($a === 'mark_test' || $a === 'unmark_test' || $a === 'test_credit') {
+            $res = $a === 'test_credit' ? booking_test_credit($b, $u) : booking_set_test($b, $u, $a === 'mark_test');
+            $ok = $res['ok'] ?? null; $err = $res['err'] ?? '';
         } elseif ($a === 'note') {
             q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', [s_clean($_POST['note'] ?? '', 1000), $now, $b['id']]); audit('note', $u, 'booking', $ref, 'Note modifiée'); $ok = 'Note enregistrée.';
         } elseif ($a === 'check' && in_array($b['status'], ['pending', 'failed'], true)) {
@@ -237,6 +240,9 @@ function resa_detail(array $u, string $ref): never {
         if ($b['status'] === 'paid') { ensure_done_column(); $dn = q('SELECT done_at FROM bookings WHERE id=?', [$b['id']])->fetch()['done_at'] ?? null; $acts .= $dn === null ? $btn('done', 'Marquer le service comme réalisé', 'sv-btn', 'Confirmer que le service (séjour, excursion ou transfert) a bien été effectué ?') : $btn('undone', 'Service réalisé le ' . h(substr((string)$dn, 0, 10)) . ' · annuler', 'sv-btn ghost', 'Remettre ce service « à réaliser » ?'); }
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
         if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
+        if (!b_test($b)) $acts .= $btn('mark_test', 'Marquer comme TEST', 'sv-btn ghost', 'Marquer cette réservation comme TEST (paiement fait avec les identifiants de test) ? Elle sortira de la comptabilité, des statistiques réelles et des exports.');
+        elseif ($b['gateway'] !== 'sandbox') $acts .= $btn('unmark_test', 'Retirer la marque TEST', 'sv-btn ghost', 'Cette réservation redeviendra réelle et comptera dans la comptabilité. Confirmer ?');
+        if (b_test($b)) { try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test'] && (int)$i0['ttc_c'] - invoice_credited($i0['number']) > 0) { $acts .= $btn('test_credit', 'Annuler les factures par avoir', 'sv-btn', 'Émettre un avoir pour la facture de la série réelle de cette réservation de test ? La facture et l\'avoir resteront dans la numérotation, sans trou. Action définitive.'); break; } } catch (Throwable $e) {} }
         if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
     }
     if ($b['status'] === 'paid') $acts .= '<a class="sv-btn ghost" href="https://wa.me/' . preg_replace('/\D/', '', $b['phone']) . '?text=' . rawurlencode(voucher_text($b)) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>';
@@ -247,6 +253,7 @@ function resa_detail(array $u, string $ref): never {
     elseif ($sk === 'expired') $todo = 'Le client n\'a pas payé dans le délai : les dates ne sont plus retenues.';
     elseif ($sk === 'failed') $todo = 'La banque a refusé le paiement. Le client peut réessayer depuis le site.';
     elseif ($b['status'] === 'cancelled' && (int)$b['paid_c'] > 0) $todo = 'Réservation annulée après paiement : <b>' . h(rs_mad((int)$b['paid_c'])) . '</b> à rembourser au client dans l\'espace Payzone.';
+    if (b_test($b)) $todo = '<b>RÉSERVATION DE TEST.</b> Payée avec des identifiants de test : aucun argent réel, hors comptabilité et statistiques réelles.' . ($todo !== '' ? '<br>' . $todo : '');
     $alerts = ''; foreach ($d['alerts'] ?? [] as $al) $alerts .= '<li>' . h((string)$al) . '</li>';
     $dl = function(array $L): string { $o = ''; foreach ($L as $l) $o .= '<dt>' . h($l[0]) . '</dt><dd>' . $l[1] . '</dd>'; return '<dl class="rs-dl">' . $o . '</dl>'; };
     $svc = [];
@@ -260,7 +267,7 @@ function resa_detail(array $u, string $ref): never {
     $pct = (int)$b['total_c'] > 0 ? (int)max(0, min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c']))) : 0;
     $pay = [['Formule choisie', $b['pay_mode'] === 'dep' ? 'Acompte en ligne, solde sur place' : 'Totalité en ligne'], ['Demandé en ligne', h(rs_mad((int)$b['due_c']))]];
     if ($b['charge_currency'] !== $b['currency']) $pay[] = ['Débité', h(rs_mad((int)$b['charge_c'], $b['charge_currency']))];
-    $pay[] = ['Passerelle', h($b['gateway'] === 'sandbox' ? 'Simulation (TEST)' : ucfirst($b['gateway'])) . ($b['gw_tx'] ? '<small>Transaction ' . h($b['gw_tx']) . '</small>' : '')];
+    $pay[] = ['Passerelle', h($b['gateway'] === 'sandbox' ? 'Simulation (TEST)' : ucfirst($b['gateway']) . (b_test($b) ? ' · compte de TEST' : '')) . ($b['gw_tx'] ? '<small>Transaction ' . h($b['gw_tx']) . '</small>' : '')];
     if ($b['paid_at']) $pay[] = ['Payée le', h(rs_dt($b['paid_at']))];
     if ($b['balance_paid_at']) $pay[] = ['Solde encaissé le', h(rs_dt($b['balance_paid_at']))];
     $iv = '';

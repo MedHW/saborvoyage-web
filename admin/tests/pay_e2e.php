@@ -197,5 +197,35 @@ ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='passerelle_erreur' AND det
 ok(!str_contains($e['body'], 'fake-'), 'la respuesta no contiene claves');
 file_put_contents($conf, $cfgTxt);
 
+/* ---------- 9. reservas de PRUEBA: credenciales de test ---------- */
+$day9 = $day;
+ok(!gw_is_test(), 'claves normales: no es test');
+q("INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,gateway,ip,created_at,updated_at,is_test) VALUES ('SV-TZZZZZ1','transfer','pending','full','MAD',100,100,'MAD',100,'x','x@example.com','1','fr','payzone','1',?,?,0)", [now_utc(), now_utc()]);
+$realCount = fn() => (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SQL_REAL)->fetch()['c'];
+$before = $realCount();
+$ra = row($ref); $r1 = booking_set_test(booking_get($ref), ['id' => 0, 'username' => 'test'], true);
+ok(isset($r1['ok']) && row($ref)['is_test'] == 1 && $realCount() === $before - 1, 'marcar como test: sale de las reservas reales');
+ok(str_contains($r1['ok'], 'série réelle'), 'avisa de la factura de la serie real');
+$inv0 = invoices_of(booking_get($ref))[0]; $nAV0 = (int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'];
+$r2 = booking_test_credit(booking_get($ref), null); ok(isset($r2['ok']), 'anular por avoir: ' . ($r2['ok'] ?? $r2['err'] ?? ''));
+ok((int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'] === $nAV0 + 1 && invoice_credited($inv0['number']) === (int)$inv0['ttc_c'], 'la factura queda anulada por completo');
+ok(inv_gaps() === [], 'numeración sin huecos tras el avoir');
+ok(isset(booking_test_credit(booking_get($ref), null)['err']), 'segundo intento de avoir: nada que anular');
+ok(isset(booking_set_test(booking_get($ref), null, false)['err']), 'con documentos contables no se puede quitar la marca');
+ok(isset(booking_set_test(booking_get($ref), null, true)['err']), 'marcar dos veces: error claro');
+ok((int)q("SELECT COUNT(*) c FROM audit WHERE ref=? AND action='reservation_marquee_test'", [$ref])->fetch()['c'] === 1, 'queda registrado en Activité');
+$sb = booking_set_test(booking_get('SV-TZZZZZ1'), null, true); ok(isset($sb['ok']) && isset(booking_set_test(booking_get('SV-TZZZZZ1'), null, false)['ok']), 'sin facturas: marcar y desmarcar funcionan');
+/* claves de test: la reserva nace TEST, paga y su factura va a la serie TEST */
+$cfgT = file_get_contents($conf); file_put_contents($conf, str_replace("'paywall_url' => 'https://paywall.example/pay'", "'paywall_url' => 'https://paywall.example/pay', 'test' => true", $cfgT)); sleep(3);
+$rt9 = book($transfer); $rf9 = $rt9['json']['ref']; ok(row($rf9)['is_test'] == 1, 'claves de TEST: la reserva nace marcada TEST');
+notify(notify_body(tok($rt9['json']['pay_url']), $rf9, 'CHARGED', row($rf9)['charge_c'] / 100)); $iv9 = invoices_of(booking_get($rf9));
+ok(row($rf9)['status'] === 'paid' && $iv9 && str_starts_with($iv9[0]['number'], 'TEST-') && (int)$iv9[0]['test'] === 1, 'cobrada: factura en la serie TEST (' . ($iv9[0]['number'] ?? '?') . ')');
+file_put_contents($conf, $cfgT); sleep(3);
+/* aviso de una cuenta comercial de pruebas aunque la config diga lo contrario */
+$rt8 = book($transfer); $rf8 = $rt8['json']['ref']; ok(row($rf8)['is_test'] == 0, 'config normal: reserva real');
+$nb = json_decode(notify_body(tok($rt8['json']['pay_url']), $rf8, 'CHARGED', row($rf8)['charge_c'] / 100), true); $nb['merchantAccount'] = 'SABOR_TEST'; notify(json_encode($nb));
+ok(row($rf8)['is_test'] == 1 && str_starts_with((invoices_of(booking_get($rf8))[0]['number'] ?? ''), 'TEST-'), 'aviso de cuenta «TEST»: se marca TEST antes de facturar');
+ok(inv_gaps() === [], 'numeración sin huecos al final');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

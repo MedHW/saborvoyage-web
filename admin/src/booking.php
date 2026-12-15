@@ -42,7 +42,7 @@ function create_booking_schema(): void {
       customer_name VARCHAR(120) NOT NULL, email VARCHAR(160) NOT NULL, phone VARCHAR(40) NOT NULL, lang VARCHAR(2) NOT NULL DEFAULT 'fr',
       item_id VARCHAR(64) NOT NULL DEFAULT '', unit_id VARCHAR(64) NOT NULL DEFAULT '', item_label VARCHAR(200) NOT NULL DEFAULT '', starts_on VARCHAR(10) NOT NULL DEFAULT '', ends_on VARCHAR(10) NOT NULL DEFAULT '',
       details $txt, gateway VARCHAR(16) NOT NULL DEFAULT '', gw_token VARCHAR(80) NOT NULL DEFAULT '', gw_ctoken VARCHAR(80) NOT NULL DEFAULT '', gw_tx VARCHAR(80) NOT NULL DEFAULT '',
-      balance_paid_at VARCHAR(19) NULL, note $txt, ip VARCHAR(45) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, updated_at VARCHAR(19) NOT NULL, paid_at VARCHAR(19) NULL)$eng");
+      balance_paid_at VARCHAR(19) NULL, is_test TINYINT NOT NULL DEFAULT 0, note $txt, ip VARCHAR(45) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, updated_at VARCHAR(19) NOT NULL, paid_at VARCHAR(19) NULL)$eng");
     foreach (['CREATE INDEX idx_bookings_status ON bookings (status, created_at)', 'CREATE INDEX idx_bookings_tok ON bookings (gw_token)'] as $ix) { try { $p->exec($ix); } catch (Throwable $e) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, booking_id INT NOT NULL, gateway VARCHAR(16) NOT NULL, status VARCHAR(16) NOT NULL, amount_c INT NOT NULL DEFAULT 0, currency VARCHAR(3) NOT NULL DEFAULT 'EUR', tx VARCHAR(80) NOT NULL DEFAULT '', raw $txt, created_at VARCHAR(19) NOT NULL)$eng");
     try { $p->exec('CREATE INDEX idx_payments_b ON payments (booking_id)'); } catch (Throwable $e) {}
@@ -51,10 +51,21 @@ function create_booking_schema(): void {
     try { $p->exec('CREATE INDEX idx_pay_tokens_t ON pay_tokens (token)'); } catch (Throwable $e) {}
     $p->exec("CREATE TABLE IF NOT EXISTS geo_cache (k VARCHAR(80) NOT NULL PRIMARY KEY, lat DOUBLE NOT NULL, lng DOUBLE NOT NULL, ts VARCHAR(19) NOT NULL)$eng");
 }
+/** Reserva de PRUEBA: pasarela simulada (sandbox) o marcada como test (claves de test de Payzone, o a mano desde el admin). No cuenta en contabilidad ni estadisticas. */
+function b_test(array $b): bool { return ($b['gateway'] ?? '') === 'sandbox' || !empty($b['is_test']); }
+const SQL_REAL = "gateway<>'sandbox' AND is_test=0";   // condicion SQL: reservas REALES (en una consulta con alias: usar sql_real('b'))
+function sql_real(string $a = ''): string { $p = $a === '' ? '' : $a . '.'; return "{$p}gateway<>'sandbox' AND {$p}is_test=0"; }
+function ensure_test_column(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    try { db()->query('SELECT is_test FROM bookings LIMIT 1'); } catch (Throwable $e) {
+        try { db()->exec('ALTER TABLE bookings ADD COLUMN is_test TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {}
+    }
+}
 function ensure_booking_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
+    ensure_test_column();
     try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); promo_ensure(); return; } catch (Throwable $e) {}
     try { create_booking_schema(); } catch (Throwable $e) { /* indice ya existente en carrera: ignorar */ }
     promo_ensure();
@@ -443,6 +454,7 @@ function booking_create(array $in): array {
       [$ref, $p['kind'], 'pending', $mode, 'MAD', $p['total_c'], $due, $cur, $charge, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
        json_encode($p['details'], JSON_UNESCAPED_UNICODE), $pc['gateway'], '', $ip, now_utc(), now_utc()]);
     if ($promo) q('UPDATE bookings SET promo_code=?, promo_c=? WHERE ref=?', [$pcode, $disc, $ref]);
+    if (gw_is_test()) q('UPDATE bookings SET is_test=1 WHERE ref=?', [$ref]);   // claves de TEST de Payzone: nace marcada como prueba
     } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
     stats_link_booking($ref, $in);
     $b = booking_get($ref);
@@ -542,6 +554,11 @@ function booking_apply_result(array $b, array $r): string {
         return $cur; // ya pagada: notificacion duplicada, no se repite nada
     }
     $b = booking_get($ref);
+    /* el aviso trae el nombre de la cuenta comercial: si es de pruebas, la reserva se marca TEST ANTES de emitir factura (serie TEST, fuera de la contabilidad) */
+    $ma = is_array($r['raw'] ?? null) ? (string)($r['raw']['merchantAccount'] ?? '') : '';
+    if (!b_test($b) && $ma !== '' && preg_match('/test|sandbox|demo|uat|staging/i', $ma)) {
+        q('UPDATE bookings SET is_test=1, updated_at=? WHERE id=?', [now_utc(), $b['id']]); audit('reservation_test_auto', null, 'booking', $ref, 'Cuenta comercial de pruebas (' . mb_substr($ma, 0, 40) . ') : réservation marquée TEST.'); $b = booking_get($ref);
+    }
     try { promo_redeem($b); } catch (Throwable $e) { audit('promo_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
     stats_server_event($b, 'pd');
     audit('paiement_ok', null, 'booking', $ref, money((int)$b['paid_c']) . ' encaissés (' . $b['gateway'] . ', transaction ' . ($b['gw_tx'] ?: '—') . ')');
@@ -604,6 +621,40 @@ function booking_reconcile(array $b): string {
     return $b['status'];
 }
 
+/* ---------- Reservas de PRUEBA ---------- */
+/** Marca / desmarca una reserva como TEST (accion del admin, con registro en Activité). Devuelve ['ok'=>msg] o ['err'=>msg]. */
+function booking_set_test(array $b, ?array $u, bool $on): array {
+    ensure_test_column(); $ref = $b['ref']; $now = now_utc();
+    if ($on) {
+        $n = q("UPDATE bookings SET is_test=1, updated_at=? WHERE id=? AND is_test=0 AND gateway<>'sandbox'", [$now, $b['id']])->rowCount();
+        if (!$n) return ['err' => 'Déjà marquée comme test.'];
+        try { q('UPDATE st_ev SET x=? WHERE x=?', [$ref . '|test', $ref]); } catch (Throwable $e) {}
+        audit('reservation_marquee_test', $u, 'booking', $ref, 'Marquée comme TEST (paiement avec les identifiants de test) : exclue de la comptabilité et des statistiques réelles');
+        $ok = 'Réservation marquée comme TEST : elle n\'apparaît plus dans les totaux, les statistiques réelles ni les exports (sauf « Afficher les tests »).';
+        try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test']) { $ok .= ' Elle a une facture de la série réelle (' . $i0['number'] . ') : utilisez « Annuler les factures par avoir » pour garder la numérotation sans trou.'; break; } } catch (Throwable $e) {}
+        return ['ok' => $ok];
+    }
+    $has = false; try { ensure_bureau_schema(); $has = (bool)invoices_of($b); } catch (Throwable $e) {}
+    if ($b['gateway'] === 'sandbox') return ['err' => 'Réservation de la passerelle simulée : elle reste TEST.'];
+    if ($has) return ['err' => 'Cette réservation a déjà des documents comptables (série TEST ou avoirs) : la marque test ne peut plus être retirée.'];
+    $n = q('UPDATE bookings SET is_test=0, updated_at=? WHERE id=? AND is_test=1', [$now, $b['id']])->rowCount();
+    if (!$n) return ['err' => 'Cette réservation n\'est pas marquée test.'];
+    try { q('UPDATE st_ev SET x=? WHERE x=?', [$ref, $ref . '|test']); } catch (Throwable $e) {}
+    audit('reservation_test_retire', $u, 'booking', $ref, 'Marque TEST retirée : réservation de nouveau réelle');
+    return ['ok' => 'Marque TEST retirée : la réservation compte de nouveau dans la comptabilité.'];
+}
+/** Reserva de test con facturas de la serie REAL: avoir por el total (la numeracion no se toca: FA + AV, sin huecos). */
+function booking_test_credit(array $b, ?array $u): array {
+    if (!b_test($b)) return ['err' => 'Cette réservation n\'est pas marquée test.'];
+    ensure_bureau_schema(); $nn = 0;
+    foreach (invoices_of($b) as $inv) {
+        if ($inv['type'] !== 'FA' || $inv['test'] || (int)$inv['ttc_c'] - invoice_credited($inv['number']) <= 0) continue;
+        try { $av = invoice_credit($inv, 0, 'Réservation de test (identifiants Payzone TEST) : facture annulée'); $nn++; audit('avoir_emis', $u, 'booking', $b['ref'], $av['number'] . ' sur ' . $inv['number'] . ' (réservation de test)'); }
+        catch (Throwable $e) { audit('facture_erreur', $u, 'booking', $b['ref'], 'Avoir test : ' . mb_substr($e->getMessage(), 0, 300)); }
+    }
+    return $nn ? ['ok' => $nn . ' avoir(s) émis : la facture et son avoir s\'annulent, la numérotation reste sans trou.'] : ['err' => 'Aucune facture de la série réelle à annuler.'];
+}
+
 /* ---------- Correos ---------- */
 function mail_send(string $to, string $subject, string $text, string $html, string $replyTo = ''): bool {
     return mailer_send($to, $subject, $text, $html, ['replyTo' => $replyTo]);
@@ -611,7 +662,7 @@ function mail_send(string $to, string $subject, string $text, string $html, stri
 function manager_mail(): string { return (string)(cfg()['notify_email'] ?? (doc_get('site', 'main')['mail'] ?? '')); }
 function notify_manager(array $b, string $title, string $msg, string $event = 'alert'): void {
     $to = recipients_for($b, $event); if (!$to) return;
-    $t = ($b['gateway'] === 'sandbox' ? '[TEST] ' : '') . $title . ' · ' . $b['ref'];
+    $t = (b_test($b) ? '[TEST] ' : '') . $title . ' · ' . $b['ref'];
     $rows = [['Référence', $b['ref'] . (!empty($b['code']) ? ' · ' . $b['code'] : '')], [B_KIND[$b['kind']], $b['item_label']], ['Client', $b['customer_name'] . ' · ' . $b['phone'] . ' · ' . $b['email']],
              ['Total', money((int)$b['total_c']) . ' · payé en ligne ' . money((int)$b['paid_c'])]];
     if (($b['kind'] ?? '') === 'acc') $rows[] = ['Séjour', $b['starts_on'] . ' → ' . $b['ends_on']]; else $rows[] = ['Date', $b['starts_on']];
