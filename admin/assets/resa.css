@@ -71,8 +71,11 @@
 .rs-dl dt{color:var(--mute);padding-right:12px}.rs-dl dd{overflow-wrap:anywhere}.rs-dl dd small{display:block;margin-top:2px}.rs-dl .mute,.mute{color:var(--mute)}
 .rs-dl dt:first-of-type,.rs-dl dt:first-of-type+dd{border-top:0}
 .rs-notef textarea{width:100%;border:1px solid #C9C6BC;border-radius:12px;padding:10px;font:inherit;font-size:15px;margin-bottom:10px}
-.rs-tx{width:100%;border-collapse:collapse;font-size:14px}.rs-tx th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
-.rs-tx td{padding:9px 10px 9px 0;border-bottom:1px solid #F0EDE5}.rs-tx .num{text-align:right;font-variant-numeric:tabular-nums}.rs-tx .tx{color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}
+.rs-card .tw{border:0;background:none;border-radius:0;margin:0 -4px}
+.rs-tx{width:100%;border-collapse:collapse;font-size:14px}.rs-tx th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);padding:8px 14px 8px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.rs-tx td{padding:11px 14px 11px 4px;border-bottom:1px solid #F0EDE5;vertical-align:top}.rs-tx tr:last-child td{border-bottom:0}.rs-tx td:first-child{white-space:nowrap}.rs-tx th.num,.rs-tx td.num{text-align:right;white-space:nowrap}.rs-tx .tx{color:var(--mute);font-size:12.5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rs-tx td.mute{text-align:left;padding:14px 4px;color:var(--mute)}
+.lg td:first-child,.lg th:first-child{padding-left:14px}.lg td:last-child,.lg th:last-child{padding-right:14px}.lg td.mute{color:#5b665f;padding:16px 14px}
 .tg{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12.5px;font-weight:700;background:#EEE;color:#444}.tg.ok{background:#DCF0E5;color:#14573F}.tg.bad{background:#F8DDD3;color:#8a2a17}.tg.warn{background:#FFF0C9;color:#7a5300}
 .rs-tl{list-style:none;margin:0;padding:0}
 .rs-tl li{position:relative;padding:0 0 14px 22px;border-left:2px solid #E3E0D7;margin-left:5px;display:flex;flex-direction:column;gap:2px;font-size:14.5px}
