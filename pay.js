@@ -28,7 +28,7 @@ function page(ref,k){
   const msg=d=>d.test?'<p class="note"><b>Mode test.</b> Aucun paiement réel n\'a eu lieu.</p>':'';
   const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';
   function draw(d){
-    if(d.status==='paid'){
+    if(d.status==='paid'){window.Promo&&Promo.done();
       shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+payAmt(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+payAmt(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+docs(d)+msg(d)+back);
     }else if(d.status==='pending'&&n<14){
       shell('…','Confirmation du paiement',recap(d)+'<p>Nous attendons la confirmation de Payzone. Cela prend quelques secondes.</p>');
