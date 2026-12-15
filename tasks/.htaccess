@@ -1,0 +1,19 @@
+Options -Indexes
+DirectoryIndex index.php
+# Sous-domaine tasks : toutes les adresses passent par index.php (sauf fichiers réels)
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+<FilesMatch "^(users\.php)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|html|php)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "same-origin"
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>

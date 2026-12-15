@@ -22,3 +22,7 @@ admin/storage/*
 !admin/storage/.htaccess
 admin/uploads/*
 !admin/uploads/.htaccess
+
+# Tâches (tasks.saborvoyage.com) : données du serveur
+tasks/data/*
+!tasks/data/.htaccess

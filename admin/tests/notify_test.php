@@ -13,6 +13,10 @@ $m=@file_get_contents(' . var_export($mode, true) . ');
 header("Content-Type: application/json");
 if($m==="fail"){echo json_encode(["ok"=>false,"description"=>"Bad Request: chat not found"]);exit;}
 if(strpos($_SERVER["REQUEST_URI"],"createForumTopic")!==false){$n=@(int)file_get_contents(' . var_export("$tmp/n.txt", true) . ')+10;file_put_contents(' . var_export("$tmp/n.txt", true) . ',$n);echo json_encode(["ok"=>true,"result"=>["message_thread_id"=>$n]]);exit;}
+if(strpos($_SERVER["REQUEST_URI"],"getWebhookInfo")!==false){echo json_encode(["ok"=>true,"result"=>["url"=>$m==="groups"?"https://x.example/hook":"","pending_update_count"=>0]]);exit;}
+if(strpos($_SERVER["REQUEST_URI"],"deleteWebhook")!==false){echo json_encode(["ok"=>true,"result"=>true]);exit;}
+if(strpos($_SERVER["REQUEST_URI"],"getUpdates")!==false&&$m==="empty"){echo json_encode(["ok"=>true,"result"=>[]]);exit;}
+if(strpos($_SERVER["REQUEST_URI"],"getUpdates")!==false&&$m==="groups"){echo json_encode(["ok"=>true,"result"=>[["my_chat_member"=>["chat"=>["id"=>-100777,"type"=>"supergroup","title"=>"Sabor"]]],["message"=>["chat"=>["id"=>424242,"type"=>"private","first_name"=>"Moha"]]]]]);exit;}
 if(strpos($_SERVER["REQUEST_URI"],"getMe")!==false){echo json_encode(["ok"=>true,"result"=>["username"=>"sv_bot"]]);exit;}
 if(strpos($_SERVER["REQUEST_URI"],"getUpdates")!==false){echo json_encode(["ok"=>true,"result"=>[["message"=>["chat"=>["id"=>424242,"first_name"=>"Moha"]]]]]);exit;}
 echo json_encode(["ok"=>true,"result"=>[]]);');
@@ -50,6 +54,12 @@ ok($pay($r1) === 'paid' && !tg_ready() && $sends() === 0, 'sin chat_id: pago con
 /* 2. Detectar chat + test */
 [$g, $m] = tg_detect_chat(); ok($g && tg_chat() === '424242', 'detección del chat (' . $m . ')');
 tg_send(tg_text('test')); ok($sends() === 1, 'mensaje de test enviado');
+/* 2b. Detección robusta: webhook activo se retira, prefiere el grupo al chat privado, mensajes de tema, diagnóstico */
+file_put_contents($mode, 'groups');
+[$gg, $mm] = tg_detect_chat(); ok($gg && tg_chat() === '-100777' && str_contains(file_get_contents($log), 'deleteWebhook'), 'detección: grupo con tema gana al privado y se retira el webhook (' . $mm . ')');
+file_put_contents($mode, 'empty'); nt_meta_set('tg_chat', '');
+[$ge, $me] = tg_detect_chat(); ok(!$ge && str_contains($me, 'sv_bot') && str_contains($me, 'Webhook'), 'sin mensajes: diagnóstico con nombre del bot y webhook');
+file_put_contents($mode, 'ok'); [$g, $m] = tg_detect_chat();
 /* 3. Pago real: un aviso con nombre, fecha, concepto, importe; sin duplicado */
 $r2 = $mk('transfer', 'Léa <Martin> & Fils', $tr, '2027-01-10', '2027-01-14');
 $pay($r2); $pay($r2);

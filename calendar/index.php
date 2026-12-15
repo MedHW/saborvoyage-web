@@ -1,0 +1,75 @@
+<?php
+declare(strict_types=1);
+/* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
+   Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
+$A = __DIR__ . '/../admin';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal'] as $f) require $A . '/src/' . $f . '.php';
+if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
+
+$path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
+$method = $_SERVER['REQUEST_METHOD'];
+start_session();
+function tc_av(string $f): string { return (string)(@filemtime(__DIR__ . '/assets/' . $f) ?: 1); }
+function tc_page(string $title, string $body, string $boot = ''): never {
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
+       . '<title>' . h($title) . ' · Sabor Voyages</title><link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '</body></html>';
+    exit;
+}
+function tc_login_page(string $err = '', string $user = ''): never {
+    tc_page('Connexion', '<main class="lg"><form class="lg-c" method="post" action="/login"><img src="/assets/logo.png" alt="Sabor Voyages" width="150" height="78"><h1>Calendrier de l\'équipe</h1>'
+      . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+      . '<label class="f"><span>Utilisateur</span><input name="username" value="' . h($user) . '" autocomplete="username" autocapitalize="none" required autofocus></label>'
+      . '<label class="f"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>'
+      . ($err ? '<p class="er">' . h($err) . '</p>' : '') . '<button class="bt">Entrer</button></form></main>');
+}
+
+if ($path === '/assets/logo.png') { header('Content-Type: image/png'); header('Cache-Control: public, max-age=86400'); readfile($A . '/assets/logo.png'); exit; }
+if ($path === '/login' && $method === 'POST') {
+    if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
+    [$u, $err] = tc_login((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''));
+    if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
+    session_regenerate_id(true);
+    $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_seen'] = time();
+    audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
+    header('Location: /', true, 302); exit;
+}
+if ($path === '/logout') { unset($_SESSION['tc_uid']); header('Location: /login', true, 302); exit; }
+$u = tc_me();
+if (!$u) {
+    if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
+    tc_login_page();
+}
+$mine = tc_user_cals($u);
+$slug = ['trajets' => 'tr', 'excursions' => 'ex', 'logements' => 'ac'];
+
+if ($path === '/api/events') {
+    $c = (string)($_GET['c'] ?? ''); $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
+    $ok = fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
+    if (!in_array($c, $mine, true)) json_out(['error' => 'forbidden'], 403);
+    if (!$ok($a) || !$ok($b) || $b < $a || nights_between($a, $b) > 14) json_out(['error' => 'dates'], 400);
+    json_out(['events' => tc_events($c, $a, $b), 'people' => tc_people(), 'rows' => $c === 'ac' ? tc_rows() : [], 'now' => gmdate('c')]);
+}
+if ($path === '/api/assign' && $method === 'POST') {
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
+    if (!tc_can_edit($u)) json_out(['error' => 'Lecture seule : vous ne pouvez pas attribuer.'], 403);
+    $ev = (string)($in['ev'] ?? '');
+    if (str_ends_with($ev, '-out') || str_ends_with($ev, '-back')) $cal = 'tr';
+    else $cal = ((string)(q('SELECT kind FROM bookings WHERE ref=?', [$ev])->fetch()['kind'] ?? '') === 'exc') ? 'ex' : 'ac';
+    if (!in_array($cal, $mine, true)) json_out(['error' => 'forbidden'], 403);
+    [$ok, $r] = tc_assign($u, $ev, (string)($in['who'] ?? ''));
+    $ok ? json_out(['ok' => true, 'who' => $r, 'people' => tc_people()]) : json_out(['error' => $r], 400);
+}
+
+if (!$mine) tc_page('Calendrier', '<main class="lg"><div class="lg-c"><h1>Aucun calendrier</h1><p>Votre compte n\'a accès à aucun calendrier. Demandez au propriétaire de vous en donner un.</p><a class="bt" href="/logout">Se déconnecter</a></div></main>');
+$cal = $slug[trim($path, '/')] ?? null;
+if ($cal === null) { header('Location: /' . array_search($mine[0], $slug, true), true, 302); exit; }
+if (!in_array($cal, $mine, true)) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
+
+$tabs = ''; foreach ($mine as $k) { $s = array_search($k, $slug, true); $tabs .= '<a href="/' . $s . '"' . ($k === $cal ? ' class="on" aria-current="page"' : '') . '>' . h(TC_CALS[$k]) . '</a>'; }
+$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
+    JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
+tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs . '</nav>'
+  . '<div class="me"><span>' . h(tc_label($u)) . '</span><a href="/logout">Quitter</a></div></header><div id="app"></div>', $boot);

@@ -4,6 +4,9 @@ DirectoryIndex index.html
 
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# Ancien domaine sabor.voyage (et www) : redirection permanente vers saborvoyage.com en gardant le chemin
+RewriteCond %{HTTP_HOST} ^(www\.)?sabor\.voyage$ [NC]
+RewriteRule ^(.*)$ https://saborvoyage.com/$1 [L,R=301]
 # Forcer HTTPS
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
