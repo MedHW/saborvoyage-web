@@ -14,6 +14,7 @@ require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
+require __DIR__ . '/src/promo_views.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -94,6 +95,12 @@ function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
     try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
+/* Comprobar un codigo promocional (solo informa; el canje real se decide al reservar, en el servidor) */
+if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)) {
+    public_cors('POST, OPTIONS');
+    ensure_booking_schema();
+    try { header('Cache-Control: no-store'); json_out(promo_api_check(book_json_in())); } catch (BookingError $e) { book_fail($e); }
 }
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4}-\d{3,9})\.pdf$#', $path, $m)) {
     ensure_booking_schema(); ensure_bureau_schema();
@@ -389,6 +396,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     if (isset($rm[1])) resa_detail($u, $rm[1]);
     resa_list($u);
 }
+
+if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_schema(); promo_route($u, $path, $method); }
 
 if ($path === '/bureaucratie' || str_starts_with($path, '/bureaucratie/')) { ensure_bureau_schema(); bureau_route($u, $path, $method); }
 

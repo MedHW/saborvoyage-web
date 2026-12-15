@@ -88,6 +88,9 @@ const RS_ACT = [
     'facture_emise' => ['Facture émise', 'ok', 'bill'], 'facture_renvoyee' => ['Facture renvoyée', 'info', 'bill'], 'avoir_emis' => ['Avoir émis', 'warn', 'bill'], 'facture_erreur' => ['Erreur de facturation', 'bad', 'bill'],
     'email_erreur' => ['E-mail non envoyé', 'bad', 'bill'], 'email_test' => ['E-mail de test', 'info', 'bill'], 'bureau_fiscal' => ['Données fiscales modifiées', 'info', 'bill'], 'bureau_emails' => ['Modèles d\'e-mails modifiés', 'info', 'bill'],
     'bureau_equipe_emails' => ['E-mails de l\'équipe modifiés', 'info', 'bill'], 'bureau_destinataires' => ['Destinataires modifiés', 'info', 'bill'], 'bureau_codes' => ['Codes de réservation modifiés', 'info', 'bill'],
+    'promo_campagne' => ['Campagne de codes promo créée', 'info', 'promo'], 'promo_campagne_etat' => ['Campagne de codes promo modifiée', 'warn', 'promo'], 'promo_liste' => ['Liste de destinataires modifiée', 'info', 'promo'],
+    'promo_codes_generes' => ['Codes promo générés', 'info', 'promo'], 'promo_envoye' => ['Codes promo envoyés par e-mail', 'info', 'promo'], 'promo_code_annule' => ['Code promo annulé', 'warn', 'promo'], 'promo_export' => ['Export CSV des codes promo', 'info', 'promo'],
+    'promo_utilise' => ['Code promo utilisé', 'ok', 'promo'], 'promo_anomalie' => ['Code promo déjà utilisé (paiement reçu)', 'bad', 'promo'], 'promo_erreur' => ['Erreur sur un code promo', 'bad', 'promo'], 'promo_bloque' => ['Essais de codes promo bloqués', 'bad', 'promo'],
     'login' => ['Connexion', 'info', 'sec'], 'logout' => ['Déconnexion', 'info', 'sec'], 'login_echec' => ['Connexion échouée', 'bad', 'sec'], 'login_bloque' => ['Connexion bloquée (trop d\'essais)', 'bad', 'sec'],
     '2fa_echec' => ['Code de vérification refusé', 'bad', 'sec'], '2fa_regen' => ['Codes de secours régénérés', 'warn', 'sec'], '2fa_regen_echec' => ['Régénération des codes refusée', 'bad', 'sec'],
     'mdp_change' => ['Mot de passe changé', 'warn', 'sec'], 'mdp_echec' => ['Changement de mot de passe refusé', 'bad', 'sec'], 'user_cree' => ['Utilisateur créé', 'warn', 'sec'], 'user_role' => ['Rôle modifié', 'warn', 'sec'],
@@ -96,7 +99,7 @@ const RS_ACT = [
     'restauration' => ['Élément restauré', 'info', 'content'], 'restauration_origine' => ['Version d\'origine restaurée', 'info', 'content'], 'photo_ajout' => ['Photo ajoutée', 'info', 'content'], 'photo_suppr' => ['Photo supprimée', 'info', 'content'],
     'import_avis' => ['Avis importés', 'info', 'content'], 'ical_sync' => ['Synchronisation iCal', 'info', 'content'], 'ical_import' => ['Import iCal', 'info', 'content'], 'ical_bloc' => ['Dates bloquées', 'info', 'content'], 'ical_retrait' => ['Dates libérées', 'info', 'content'],
 ];
-const RS_CATS = ['' => 'Tout', 'alert' => 'À surveiller', 'pay' => 'Paiements', 'bill' => 'Factures et e-mails', 'sec' => 'Connexions', 'content' => 'Contenu du site'];
+const RS_CATS = ['' => 'Tout', 'alert' => 'À surveiller', 'pay' => 'Paiements', 'bill' => 'Factures et e-mails', 'promo' => 'Codes promo', 'sec' => 'Connexions', 'content' => 'Contenu du site'];
 function rs_act(string $a): array { return RS_ACT[$a] ?? [$a, 'info', 'content']; }
 
 /* ---------- Mensajes entre peticiones (evita reenviar un formulario al recargar) ---------- */
@@ -200,7 +203,7 @@ function resa_detail(array $u, string $ref): never {
             } else $err = 'Rien à encaisser : le solde est déjà marqué comme encaissé.';
         } elseif ($a === 'cancel') {
             $n = q("UPDATE bookings SET status='cancelled', updated_at=? WHERE id=? AND status IN ('pending','failed','paid')", [$now, $b['id']])->rowCount();
-            if ($n) { unblock_calendar($b); audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $ok = 'Réservation annulée, les dates sont libérées.' . ($b['status'] === 'paid' ? ' Pensez à rembourser le client dans l\'espace Payzone, puis à le noter ici.' : ''); }
+            if ($n) { unblock_calendar($b); if ($b['status'] !== 'paid') promo_release($ref); audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $ok = 'Réservation annulée, les dates sont libérées.' . ($b['status'] === 'paid' ? ' Pensez à rembourser le client dans l\'espace Payzone, puis à le noter ici.' : ''); }
             else $err = 'Cette réservation ne peut plus être annulée.';
         } elseif ($a === 'refund') {
             $n = q("UPDATE bookings SET status='refunded', refunded_c=paid_c, updated_at=? WHERE id=? AND status IN ('paid','cancelled') AND paid_c>0", [$now, $b['id']])->rowCount();

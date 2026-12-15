@@ -1,0 +1,56 @@
+/* Code promotionnel : le site vérifie le code auprès du serveur (qui décide seul), puis affiche la remise.
+   Le montant réellement débité est recalculé par le serveur au moment de réserver. */
+(function(){
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const API=()=>window.SV_API||'https://admin.saborvoyage.com';
+const MIN_PAY=1000;
+const S={typed:'',ok:false,code:'',type:'',value:0,scope:[],kind:'',msg:'',busy:false};
+let bind=null;
+const norm=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16);
+const show=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+/* remise en dirhams pour un total en dirhams (mêmes arrondis que le serveur : au centime, moitié vers le haut) */
+function disc(total,kind){
+  if(!S.ok||total==null||S.kind!==kind||S.scope.indexOf(kind)<0)return 0;
+  const c=Math.round(total*100);
+  const d=S.type==='pct'?Math.round(c*S.value/100):Math.min(S.value,c);
+  return Math.max(0,Math.min(d,c-MIN_PAY))/100;
+}
+function reset(){S.ok=false;S.code='';S.msg='';S.kind=''}
+function offer(){return S.type==='pct'?S.value+' %':(S.value/100)+' MAD'}
+function html(kind){
+  const on=S.ok&&S.kind===kind;
+  return '<div class="k-promo" data-promo><label class="k-pl" for="k-promo-in">Code promo <small>(facultatif)</small></label>'+
+   '<div class="k-pr"><input id="k-promo-in" data-promo-in maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="XXXX-XXXX-XXXX" value="'+esc(on?show(S.code):S.typed)+'"'+(on?' readonly':'')+'>'+
+   (on?'<button type="button" class="k-pb ghost" data-promo-off>Retirer</button>':'<button type="button" class="k-pb" data-promo-go'+(S.busy?' disabled':'')+'>Appliquer</button>')+'</div>'+
+   '<p class="k-pm'+(on?' ok':S.msg?' bad':'')+'" role="status">'+(on?'Code appliqué : −'+esc(offer()):esc(S.msg))+'</p></div>';
+}
+/* Appelé par la page qui affiche le bloc : où lire l'e-mail, quel type de réservation, comment redessiner */
+function attach(o){bind=o}
+function check(){
+  if(!bind||S.busy)return;
+  const root=document.querySelector('[data-promo]'),inp=root&&root.querySelector('[data-promo-in]');if(!inp)return;
+  const code=norm(inp.value);S.typed=inp.value;
+  if(code.length<8){S.msg='Saisissez votre code en entier.';bind.redraw();return}
+  const email=(bind.email()||'').trim();
+  if(!/^\S+@\S+\.\S+$/.test(email)){S.msg='Indiquez d\'abord votre adresse e-mail.';bind.redraw();return}
+  S.busy=true;S.msg='';bind.redraw();
+  fetch(API()+'/api/promo/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,kind:bind.kind,email}),credentials:'omit'})
+   .then(r=>r.json().then(j=>({ok:r.ok,j}),()=>({ok:false,j:{}})))
+   .then(r=>{
+     S.busy=false;
+     if(r.ok&&r.j.ok){Object.assign(S,{ok:true,code,type:r.j.type,value:r.j.value,scope:r.j.scope||[],kind:bind.kind,msg:'',typed:''})}
+     else{reset();S.msg=r.j.error||'Ce code n\'est pas valable ou a déjà été utilisé.'}
+     bind.redraw();
+   }).catch(()=>{S.busy=false;reset();S.msg='Impossible de vérifier le code pour le moment. Réessayez.';bind.redraw()});
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-promo-go]')){e.preventDefault();check()}
+  else if(e.target.closest('[data-promo-off]')){e.preventDefault();reset();S.typed='';if(bind)bind.redraw()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('[data-promo-in]')){e.preventDefault();check()}});
+document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-promo-in]')){const v=e.target.value;S.typed=v;const n=norm(v),f=show(n);if(f!==v){e.target.value=f}}});
+/* code à envoyer avec la réservation, et garde-fou si la personne a saisi un code sans l'appliquer */
+const code=kind=>(S.ok&&S.kind===kind)?S.code:'';
+const unapplied=()=>{const i=document.querySelector('[data-promo-in]');return !!(i&&!i.readOnly&&norm(i.value).length>0&&!S.ok)};
+window.Promo={html,attach,disc,code,unapplied,reset,state:S,show};
+})();

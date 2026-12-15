@@ -1,0 +1,21 @@
+/* Codes promo (admin) : pensé d'abord pour le téléphone */
+.pr-h{font-size:20px;margin:26px 0 8px}
+.pr-l,.pr-codes{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+.pr-c a{display:block;background:#fff;border:1px solid var(--line,#E3E1DA);border-radius:14px;padding:14px 16px;color:inherit;text-decoration:none}
+.pr-c a:hover{border-color:#8F3B1F}
+.pr-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}
+.pr-top b{font-size:17px}.pr-off{font-weight:800;font-size:18px;color:#8F3B1F;white-space:nowrap}
+.pr-c small{color:#56625C;font-size:13.5px}
+.pr-n{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:13.5px;color:#56625C}.pr-n b{color:#15201B;font-size:15px}
+.pr-new{max-width:none;margin:14px 0;padding:12px}.pr-new>summary{list-style:none;cursor:pointer;width:100%}.pr-new>summary::-webkit-details-marker{display:none}
+.pr-new[open]>summary{margin-bottom:12px}.pr-new form{display:flex;flex-direction:column;gap:12px}
+.pr-chk{display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:500}.pr-chk .chk{display:flex;align-items:center;gap:8px;min-height:40px}
+fieldset.sv-f{border:0;padding:0;margin:0}
+.pr-act{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 6px;align-items:center}.pr-act form{display:flex;gap:8px;align-items:center}.pr-act input[type=number]{width:84px;min-height:48px;border:1px solid #C9C6BC;border-radius:12px;padding:0 10px;font-size:16px}
+.pr-code{background:#fff;border:1px solid var(--line,#E3E1DA);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.pr-code code{font:700 17px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;word-break:break-all}
+.pr-code small{color:#56625C;font-size:13.5px;word-break:break-word}
+.pr-code .acts{display:flex;gap:14px;margin-top:6px}.pr-code .acts form{display:inline}
+.pr-back{margin:0 0 6px;font-size:14px}.pr-back a{color:#56625C}
+.bd-due{background:#e2efff;color:#124a8a}
+@media(min-width:760px){.pr-act .sv-btn{min-height:44px}}

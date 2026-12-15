@@ -60,6 +60,7 @@ function openBooking(kind,item,unit){
   B={kind,item,unit,step:1,n:2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
+  window.Promo&&Promo.reset();
   render();bk.hidden=false;document.body.classList.add('k-lock');
   window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
 }
@@ -101,7 +102,11 @@ function render(){
   }else if(B.step===2){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
-    const amt=t==null?null:(B.pay==='dep'?Math.round(t*0.3*100)/100:t);
+    const dd=t==null||!window.Promo?0:Promo.disc(t,B.kind),net=t==null?null:Math.round((t-dd)*100)/100;
+    const amt=net==null?null:(B.pay==='dep'?Math.round(net*0.3*100)/100:net);
+    if(t!=null&&window.Promo){Promo.attach({kind:B.kind,email:()=>{const e=body.querySelector('#k-ml');return e?e.value:B.mail},redraw:()=>{readContact();render()}});
+      h+=Promo.html(B.kind);
+      if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+payAmt(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
@@ -109,6 +114,12 @@ function render(){
     h+='<div class="k-done"><div class="k-tick" aria-hidden="true">…</div><h2 id="k-bk-h">Redirection vers le paiement sécurisé</h2><p>Nous vous envoyons sur la page de paiement Payzone. Ne fermez pas cette fenêtre.</p></div>';
   }
   body.innerHTML=h;
+}
+function readContact(){
+  const g=id=>body.querySelector(id);if(!g('#k-nm'))return;
+  B.name=g('#k-nm').value.trim();B.num=g('#k-tl').value.trim();
+  {const h=g('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}
+  B.mail=g('#k-ml').value.trim();const ok=g('#k-ok');if(ok)B.ok=ok.checked;
 }
 body.addEventListener('click',e=>{
   const rg=e.target.closest('[data-cal=range]');
@@ -122,14 +133,15 @@ body.addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;
   const to=+g.dataset.go;
-  if(B.step===2&&to===3){B.name=body.querySelector('#k-nm').value.trim();B.num=body.querySelector('#k-tl').value.trim();{const h=body.querySelector('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}B.mail=body.querySelector('#k-ml').value.trim();
-    const er=body.querySelector('.k-err');B.ok=body.querySelector('#k-ok').checked;
+  if(B.step===2&&to===3){readContact();
+    const er=body.querySelector('.k-err');
     const S=window.Stats;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;S&&Stats.err(B.name?'Indiquez un numéro de téléphone.':'Indiquez votre prénom et votre nom.',{x:'contact'});return}
     {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;S&&Stats.err(pb,{x:'contact'});return}}
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});return}
+    if(window.Promo&&Promo.unapplied()){er.textContent='Appliquez votre code promo, ou videz le champ.';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
-    const P={kind:B.kind,pay:B.pay,expect:total(),customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
+    const P={kind:B.kind,pay:B.pay,expect:window.Promo?Math.round((total()-Promo.disc(total(),B.kind))*100)/100:total(),promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
