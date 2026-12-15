@@ -198,6 +198,8 @@ addAr({
 "Tracé indicatif, la distance reste calculée par la route.":"المسار تقريبي فقط، والمسافة تُحتسب عبر الطريق.",
 "Estimation":"تقدير",
 "Tarif au kilomètre":"السعر للكيلومتر",
+"Court trajet en ville":"مشوار قصير داخل المدينة",
+"Prix fixe":"سعر ثابت",
 "Fixe · pas de WhatsApp":"هاتف أرضي · بدون واتساب",
 "Groupe de plus de 8 personnes":"مجموعة من أكثر من 8 أشخاص",
 "Nous organisons votre transfert de groupe":"ننظّم لك ترانسفير المجموعة",

@@ -207,6 +207,8 @@ add({
 "Tracé indicatif, la distance reste calculée par la route.":["Indicative line only. The distance is still measured by road.","Trazado orientativo. La distancia se sigue calculando por carretera."],
 "Estimation":["Estimate","Estimación"],
 "Tarif au kilomètre":["Price per kilometre","Tarifa por kilómetro"],
+"Court trajet en ville":["Short trip within the city","Trayecto corto dentro de la ciudad"],
+"Prix fixe":["Fixed price","Precio fijo"],
 "Fixe · pas de WhatsApp":["Landline · no WhatsApp","Fijo · sin WhatsApp"],
 "Groupe de plus de 8 personnes":["Group of more than 8 people","Grupo de más de 8 personas"],
 "Nous organisons votre transfert de groupe":["We organise your group transfer","Organizamos tu traslado de grupo"],
