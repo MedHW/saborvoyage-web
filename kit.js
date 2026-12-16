@@ -82,7 +82,7 @@ function summary(){
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
-   '<fieldset class="k-pay"><legend>Paiement</legend>'+
+   (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' sur place</small></span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
 }

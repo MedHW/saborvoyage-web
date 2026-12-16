@@ -26,6 +26,35 @@ function http_call(string $method, string $url, ?array $json, ?string $basic, ar
     return ['code' => $code, 'json' => json_decode((string)$r, true), 'body' => (string)$r];
 }
 
+/* ---------- Metodos de pago ofrecidos al cliente ----------
+   Lista propia en saborvoyage.com (circulos). Un metodo sale SOLO si (1) esta activado en Admin > Moyens de paiement y
+   (2) hay un proveedor listo detras (pay_method_ready). Hoy: tarjeta (Payzone). Google/Apple Pay se encienden cuando Payzone
+   los activa y nos da el codigo de PayWall (config payzone.method_codes). PayPal no tiene proveedor: sigue apagado.
+   Para enchufar un proveedor nuevo (Stripe/PayPal): anadir su adaptador en gw_create/gw_status y devolver true aqui. */
+const PAY_METHODS = ['card' => 'Carte bancaire', 'gpay' => 'Google Pay', 'apple' => 'Apple Pay', 'paypal' => 'PayPal'];
+function pay_method_code(string $m): string {
+    if ($m === 'card') return 'CREDIT_CARD';
+    $c = gw_payzone_raw()['method_codes'] ?? [];
+    return is_array($c) ? preg_replace('/[^A-Z_]/', '', strtoupper((string)($c[$m] ?? ''))) : '';
+}
+function pay_method_ready(string $m): bool {
+    $g = pay_cfg()['gateway'];
+    if ($g === 'none' || !isset(PAY_METHODS[$m])) return false;
+    if ($m === 'card') return true;
+    if ($g === 'sandbox') return $m !== 'paypal';       // simulacion para probar la lista; nunca mueve dinero
+    return $g === 'payzone' && in_array($m, ['gpay', 'apple'], true) && pay_method_code($m) !== '';
+}
+function pay_methods_on(): array {
+    $on = []; try { $on = json_decode((string)nt_meta_get('pay_methods'), true) ?: []; } catch (Throwable $e) {}
+    return ['card' => true, 'gpay' => !empty($on['gpay']), 'apple' => !empty($on['apple']), 'paypal' => !empty($on['paypal'])];
+}
+/** Metodos que el cliente puede elegir ahora, en orden. */
+function pay_methods_available(): array {
+    $on = pay_methods_on(); $o = [];
+    foreach (PAY_METHODS as $k => $_) if (!empty($on[$k]) && pay_method_ready($k)) $o[] = $k;
+    return $o;
+}
+
 function gw_create(array $b): array {
     $g = pay_cfg()['gateway'];
     if ($g === 'sandbox') return gw_sandbox_create($b);
@@ -110,7 +139,7 @@ function gw_payzone_payload(array $b, string $chargeId): array {
         'chargeId' => $chargeId, 'orderId' => $b['ref'],
         'price' => number_format((int)$b['charge_c'] / 100, 2, '.', ''), 'currency' => 'MAD',
         'description' => mb_substr('Sabor Voyages ' . $b['ref'], 0, 100),
-        'mode' => 'DEEP_LINK', 'paymentMethod' => 'CREDIT_CARD', 'showPaymentProfiles' => false,
+        'mode' => 'DEEP_LINK', 'paymentMethod' => (pay_method_code((string)($b['d']['pay_method'] ?? 'card')) ?: 'CREDIT_CARD'), 'showPaymentProfiles' => false,
         'callbackUrl' => gw_notify_url('payzone'),
         'successUrl' => gw_return_url($b, 'success'), 'failureUrl' => gw_return_url($b, 'fail'), 'cancelUrl' => gw_return_url($b, 'cancel'),
     ];
@@ -205,4 +234,33 @@ function gw_payzone_status(array $b): ?array {
     if ($r['code'] === 404 || (is_array($j) && ($j['errorCode'] ?? '') === 'entity_not_found_error')) return ['final' => false, 'ok' => false, 'raw' => $j]; // el cliente aun no ha llegado a pagar
     if ($r['code'] !== 200 || !is_array($j) || !isset($j['status'])) return null;
     return gw_payzone_interpret($j);
+}
+
+/* ---------- Admin: Moyens de paiement (activar u ocultar cada metodo) ---------- */
+function pay_methods_page(array $u): never {
+    $err = ''; $ok = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
+        elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
+        else {
+            $on = ['card' => true]; foreach (['gpay', 'apple', 'paypal'] as $k) $on[$k] = !empty($_POST['m'][$k]);
+            nt_meta_set('pay_methods', json_encode($on));
+            audit('moyens_paiement', $u, 'payment', '', implode(', ', array_keys(array_filter($on))));
+            $ok = 'Enregistré.';
+        }
+    }
+    $on = pay_methods_on(); $gw = pay_cfg()['gateway'];
+    $why = ['gpay' => 'Payzone doit d\'abord l\'activer sur votre compte, puis il faut renseigner son code dans la configuration du serveur.', 'apple' => 'Payzone doit d\'abord l\'activer sur votre compte (et vérifier le domaine saborvoyage.com), puis il faut renseigner son code dans la configuration du serveur.', 'paypal' => 'Aucun prestataire n\'est branché derrière PayPal : Payzone ne le traite pas.'];
+    $rows = '';
+    foreach (PAY_METHODS as $k => $label) {
+        $ready = pay_method_ready($k); $shown = $k === 'card' ? $gw !== 'none' : (!empty($on[$k]) && $ready);
+        $st = $k === 'card' ? ($gw === 'none' ? 'Fermé' : 'Toujours affiché') : (!$ready ? 'Pas encore possible' : (!empty($on[$k]) ? 'Affiché sur le site' : 'Masqué'));
+        $rows .= '<tr><td><label><input type="checkbox" name="m[' . $k . ']" value="1"' . (!empty($on[$k]) ? ' checked' : '') . ($k === 'card' || !can_edit($u) ? ' disabled' : '') . '> <b>' . h($label) . '</b></label>'
+            . (!$ready && $k !== 'card' ? '<br><small>' . h($why[$k]) . '</small>' : '') . '</td><td><span class="bd ' . ($shown ? 'bd-paid' : 'bd-pending') . '">' . h($st) . '</span></td></tr>';
+    }
+    $inner = '<h1>Moyens de paiement</h1>' . nt_flash($err, $ok)
+      . '<p>Choisissez ce que vos clients voient sur le site. Un moyen n\'apparaît que s\'il est coché <b>et</b> prêt côté prestataire ; sinon il reste caché, sans erreur.</p>'
+      . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div class="tw"><table><thead><tr><th>Moyen</th><th>État</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
+      . (can_edit($u) ? '<p><button class="sv-btn">Enregistrer</button></p>' : '') . '</form>';
+    shell($u, 'pm', 'Moyens de paiement', $inner);
 }

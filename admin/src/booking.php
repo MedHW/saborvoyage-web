@@ -484,8 +484,12 @@ function booking_create(array $in): array {
     if (!filter_var($mail, FILTER_VALIDATE_EMAIL)) throw new BookingError('Vérifiez l\'adresse e-mail.');
     if (strlen(preg_replace('/\D/', '', $tel)) < 6) throw new BookingError('Indiquez un numéro de téléphone.');
     if (empty($in['accepted'])) throw new BookingError('Il faut accepter les conditions générales de vente.');
+    /* metodo elegido: validado aqui; un metodo apagado o sin proveedor se rechaza (nunca cae en silencio a otro) */
+    $meth = (string)($in['method'] ?? 'card'); if ($meth === '') $meth = 'card';
+    if (!in_array($meth, pay_methods_available(), true)) throw new BookingError('Ce moyen de paiement n\'est pas disponible. Choisissez la carte bancaire.', 422, ['code' => 'method']);
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     $p = price_booking($in);
+    $p['details']['pay_method'] = $meth;
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? '');
     if ($pcode !== '') {

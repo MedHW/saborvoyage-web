@@ -84,3 +84,4 @@
 .k-drow{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin:0 0 8px}.k-drow b{white-space:nowrap}.k-drow.d b{color:#14633a}
 .k-duebox{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:rgba(143,59,31,.08);border:1px solid rgba(143,59,31,.22)}.k-duebox .k-drow:first-child b{font-size:18px}.k-duebox .k-drow:last-child{margin-bottom:0}
 .k-pm small{font-weight:400;opacity:.75}
+.k-meth .k-opt input{border-radius:50%}
