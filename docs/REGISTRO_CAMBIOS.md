@@ -97,7 +97,7 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #85, #86 Admin en FR·EN·ES con selector discreto a la derecha del logo.
 - #89 Tasks: filtro «Created by» y tareas iniciales firmadas por Claude.
 
-## 2026-12-16 (PRs #90-#96)
+## 2026-12-16 (PRs #90-#98)
 - #90 Pagos de prueba Payzone: detección automática de reservas TEST (cuenta de test, banderas del aviso o tarjeta de prueba conocida), TEST fuera de Accueil y del menú, una reserva TEST de alojamiento ya no bloquea fechas, «Marquer comme TEST» en un clic con avoir → los pagos de prueba de 220 y 350 MAD seguían saliendo en «Prochains services».
 - #91 Docs: este registro y `docs/MANIFIESTO.md` → traspaso a otro chat sin perder contexto.
 - #92 Admin: sección **Clientes** (`/clients`): una fila por persona (clave e-mail o teléfono), solo reservas pagadas y reales, filtros por umbral y botón para crear una lista promo → base de las promociones por fidelidad («tras 5 viajes, uno gratis», segunda fase sin hacer).
@@ -106,8 +106,12 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #96 Admin: login y 2FA a todo el ancho, sin franja blanca.
 - #95 Docs: este registro actualizado.
 
+- #97 **Lista de medios de pago** en la web (tarjeta, Google Pay, Apple Pay, PayPal): hoy solo sale tarjeta; un método aparece solo si está activado en Admin > Moyens de paiement y hay proveedor listo; `GET /api/pay/methods`; el servidor valida `method` y nunca cae en silencio a otro. PayPal sigue sin procesarlo Payzone.
+- #98 Docs: registro #94 y #96.
+
 ## Abierto
-- #97 Lista de medios de pago en la web (tarjeta, Google Pay, Apple Pay, PayPal). Ojo: PayPal no se mostraba porque Payzone no lo procesa; confirmar antes de fusionar.
+- #99 Equipo: etiqueta «Peut attribuer un chauffeur» (FR/EN/ES).
+- #100 Equipo por roles (Administradores, Soporte técnico, Coordinación, Chóferes, Gestores de alojamientos y de excursiones): cada persona ve solo lo suyo, filtrado en servidor (`tc_filter`, `tc_can_edit`, `sup_gate`).
 
 ## Notas sobre la reconstrucción
 - El PR #19 no figura en `main` (no se fusionó o se cerró). Las fechas son las del commit en `main` (UTC). La fuente de verdad es `git log`.
