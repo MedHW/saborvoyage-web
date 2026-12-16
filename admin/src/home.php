@@ -9,7 +9,7 @@ function home_page(array $u): never {
     $d0 = (clone $now)->setTime(0, 0);
     $utc = fn(DateTime $d) => (clone $d)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     $today = $now->format('Y-m-d'); $in7 = (clone $now)->modify('+7 days')->format('Y-m-d');
-    $real = "gateway<>'sandbox'";
+    $real = SV_SQL_REAL;   // sin sandbox ni reservas marcadas TEST
 
     $c = fn(string $sql, array $p = []) => (int)(q($sql, $p)->fetch(PDO::FETCH_NUM)[0] ?? 0);
     $paidToday = $c("SELECT COALESCE(SUM(paid_c),0) FROM bookings WHERE status='paid' AND $real AND paid_at>=?", [$utc($d0)]);

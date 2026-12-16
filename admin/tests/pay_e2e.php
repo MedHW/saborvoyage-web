@@ -205,10 +205,9 @@ $realCount = fn() => (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_RE
 $before = $realCount();
 $ra = row($ref); $r1 = booking_set_test(booking_get($ref), ['id' => 0, 'username' => 'test'], true);
 ok(isset($r1['ok']) && row($ref)['is_test'] == 1 && $realCount() === $before - 1, 'marcar como test: sale de las reservas reales');
-ok(str_contains($r1['ok'], 'série réelle'), 'avisa de la factura de la serie real');
-$inv0 = invoices_of(booking_get($ref))[0]; $nAV0 = (int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'];
-$r2 = booking_test_credit(booking_get($ref), null); ok(isset($r2['ok']), 'anular por avoir: ' . ($r2['ok'] ?? $r2['err'] ?? ''));
-ok((int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'] === $nAV0 + 1 && invoice_credited($inv0['number']) === (int)$inv0['ttc_c'], 'la factura queda anulada por completo');
+ok(str_contains($r1['ok'], 'avoir'), 'marcar como test emite el avoir automaticamente');
+$inv0 = invoices_of(booking_get($ref))[0];
+ok(invoice_credited($inv0['number']) === (int)$inv0['ttc_c'], 'la factura queda anulada por completo');
 ok(inv_gaps() === [], 'numeración sin huecos tras el avoir');
 ok(isset(booking_test_credit(booking_get($ref), null)['err']), 'segundo intento de avoir: nada que anular');
 ok(isset(booking_set_test(booking_get($ref), null, false)['err']), 'con documentos contables no se puede quitar la marca');
