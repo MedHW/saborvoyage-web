@@ -101,6 +101,11 @@ if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
     try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
 }
+/* Metodos de pago disponibles (circulos de la web): solo los activados Y con proveedor listo */
+if ($path === '/api/pay/methods') {
+    public_cors('GET, OPTIONS'); ensure_booking_schema();
+    json_out(['methods' => array_map(fn($k) => ['id' => $k, 'label' => PAY_METHODS[$k]], pay_methods_available())]);
+}
 /* Comprobar un codigo promocional (solo informa; el canje real se decide al reservar, en el servidor) */
 if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
@@ -415,6 +420,7 @@ if ($path === '/bureaucratie' || str_starts_with($path, '/bureaucratie/')) { ens
 
 if ($path === '/calendriers') calendars_page($u);
 if ($path === '/telegram') telegram_page($u);
+if ($path === '/moyens-paiement') pay_methods_page($u);
 if ($path === '/trash') handle_trash($u, $method);
 
 /* ---------- Solo propietario ---------- */

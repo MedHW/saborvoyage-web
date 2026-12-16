@@ -6,12 +6,25 @@ const {esc,money,payAmt}=K;
 const API=()=>window.SV_API||'https://admin.saborvoyage.com';
 const wa=()=>{const t=String((SV.site||{}).wa||(SV.site||{}).tel1||'').replace(/\D/g,'');return t?'https://wa.me/'+t:'/contact'};
 const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:r.status,j:{}}));
+/* Lista propia de metodos de pago (circulos). El servidor solo ofrece los activados y con proveedor listo; el elegido se vuelve a validar al reservar. */
+const LBL={card:['Carte bancaire','Visa, Mastercard, carte marocaine'],gpay:['Google Pay',''],apple:['Apple Pay',''],paypal:['PayPal','']};
+let M=['card'],sel='card';
+fetch(API()+'/api/pay/methods',{credentials:'omit'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(j&&Array.isArray(j.methods)&&j.methods.length){M=j.methods.map(m=>m.id).filter(id=>LBL[id]);if(!M.includes(sel))sel=M[0]||'card'}}).catch(()=>{});
+function methodsHtml(){
+  if(M.length<2)return '';
+  const T=x=>window.I18N?I18N.t(x):x;
+  return '<fieldset class="k-pay k-meth"><legend>'+T('Moyen de paiement')+'</legend>'+M.map(id=>'<label class="k-opt'+(sel===id?' on':'')+'"><input type="radio" name="pmeth" value="'+id+'"'+(sel===id?' checked':'')+'><span><b>'+T(LBL[id][0])+'</b>'+(LBL[id][1]?'<small>'+T(LBL[id][1])+'</small>':'')+'</span></label>').join('')+'</fieldset>';
+}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='pmeth'){sel=t.value;document.querySelectorAll('.k-meth .k-opt').forEach(l=>l.classList.toggle('on',l.contains(t)))}});
 function start(payload){
+  payload=Object.assign({method:sel},payload);
   return fetch(API()+'/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit'}).then(J)
    .then(r=>{if(r.ok&&r.j.pay_url){location.href=r.j.pay_url;return {ok:true}}if(r.j.code==='promo'&&window.Promo)Promo.reset();return {ok:false,code:r.j.code||'',msg:r.j.error||'',total:r.j.total}})
    .catch(()=>({ok:false,code:'net'}));
 }
 function errText(r){
+  if(r.code==='method')return 'Ce moyen de paiement n\'est pas disponible. Choisissez la carte bancaire.';
   if(r.code==='closed')return 'Le paiement en ligne n\'est pas encore ouvert. Écrivez-nous sur WhatsApp pour réserver.';
   if(r.code==='lead')return r.msg;
   if(r.code==='net')return 'Le service de paiement ne répond pas. Rien n\'a été débité. Réessayez dans un instant.';
@@ -51,5 +64,5 @@ function page(ref,k){
       if(r.ok&&r.j.pay_url)location.href=r.j.pay_url;else{e.target.disabled=false;alert(r.j.error||(window.I18N?I18N.t('Impossible de reprendre le paiement.'):'Impossible de reprendre le paiement.'))}})};
   shell('…','Un instant','<p>Vérification de votre réservation…</p>');poll();
 }
-window.Pay={start,errText,page};
+window.Pay={start,errText,page,methodsHtml};
 })();
