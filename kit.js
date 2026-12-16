@@ -78,7 +78,7 @@ function field(label,id,html){return '<label class="k-f" for="'+id+'"><span>'+la
 function summary(){
   const t=total();
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
-  const dd0=window.Promo?Promo.disc(t,B.kind):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
+  const dd0=window.Promo?Promo.disc(t,B.kind,B.pay):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
@@ -112,9 +112,9 @@ function render(){
   }else if(B.step===2){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
-    const dd=t==null||!window.Promo?0:Promo.disc(t,B.kind),S2=t==null?null:split(t,dd,B.pay),net=S2&&S2.net,amt=S2&&S2.due;
+    const dd=t==null||!window.Promo?0:Promo.disc(t,B.kind,B.pay),S2=t==null?null:split(t,dd,B.pay),net=S2&&S2.net,amt=S2&&S2.due;
     if(t!=null&&window.Promo){Promo.attach({kind:B.kind,email:()=>{const e=body.querySelector('#k-ml');return e?e.value:B.mail},redraw:()=>{readContact();render()}});
-      h+=Promo.html(B.kind);
+      h+=Promo.html(B.kind,B.pay);
       if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
     if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
@@ -150,8 +150,9 @@ body.addEventListener('click',e=>{
     {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;S&&Stats.err(pb,{x:'contact'});return}}
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});return}
     if(window.Promo&&Promo.unapplied()){er.textContent='Appliquez votre code promo, ou videz le champ.';er.hidden=false;return}
+    if(window.Promo&&Promo.blocked(B.pay)){er.textContent='Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
-    const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
+    const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});

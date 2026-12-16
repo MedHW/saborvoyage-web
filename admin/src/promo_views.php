@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/* Admin: codigos promocionales de un solo uso. Campanas (que descuento, a quien, hasta cuando) y listas de destinatarios
+/* Admin: codigos promocionales (un solo uso, o ilimitados para colaboradores con comision). Campanas (que descuento, a quien, hasta cuando) y listas de destinatarios
    (automaticas a partir de los clientes de la web, o manuales). Ver, para las reglas de fiabilidad, src/promo.php. */
 
 function pr_redirect(string $to, ?string $ok = null, ?string $err = null): never { rs_flash($ok, $err); header('Location: ' . $to); exit; }
@@ -9,6 +9,7 @@ function pr_state(array $c, array $camp): array {
     if ($c['status'] === 'void') return ['cancelled', 'Annulé'];
     if (!(int)$camp['active']) return ['expired', 'Campagne arrêtée'];
     if ($camp['expires_on'] !== '' && $camp['expires_on'] < today_ma()) return ['expired', 'Expiré'];
+    if ((int)($camp['unlimited'] ?? 0)) return ['due', 'Illimité'];
     if ($c['status'] === 'held' && ($c['held_until'] ?? '') > now_utc()) return ['pending', 'Paiement en cours'];
     return ['due', 'Disponible'];
 }
@@ -24,8 +25,13 @@ function pr_row(array $c, array $camp, bool $edit, string $self): string {
         if (false && $c['email'] !== '') $acts .= pr_form($self, '<input type="hidden" name="do" value="send"><input type="hidden" name="cid" value="' . $c['id'] . '"><button class="sv-txt">' . ($c['emailed_at'] ? 'Renvoyer' : 'Envoyer') . '</button>');
         $acts .= pr_form($self, '<input type="hidden" name="do" value="void"><input type="hidden" name="cid" value="' . $c['id'] . '"><button class="sv-txt x">Annuler</button>', 'Annuler ce code ? Il ne fonctionnera plus.');
     }
+    if ($edit && ((int)($camp['unlimited'] ?? 0) ? $c['status'] !== 'void' : $c['status'] === 'issued'))
+        $acts .= '<details class="pr-ren"><summary class="sv-txt">Renommer</summary>' . pr_form($self, '<input type="hidden" name="do" value="rename"><input type="hidden" name="cid" value="' . $c['id'] . '"><input name="newcode" maxlength="20" required autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="SABOR20" aria-label="Nouveau code"><button class="sv-btn ghost">Enregistrer</button>') . '</details>';
     $use = '';
-    if ($c['status'] === 'redeemed') {
+    if ((int)($camp['unlimited'] ?? 0)) {
+        $x = q("SELECT COUNT(*) n, COALESCE(SUM(total_c),0) s FROM bookings WHERE status='paid' AND promo_code=? AND " . SV_SQL_REAL, [$c['code']])->fetch();
+        $use = '<div class="pr-use"><b>' . (int)$x['n'] . ' réservation' . ((int)$x['n'] > 1 ? 's' : '') . ' payée' . ((int)$x['n'] > 1 ? 's' : '') . '</b>' . ((int)$x['n'] ? '<span>Total ' . h(rs_mad((int)$x['s'])) . '</span>' : '') . '</div>';
+    } elseif ($c['status'] === 'redeemed') {
         $b = $c['redeemed_ref'] !== '' ? q('SELECT ref, customer_name, email, total_c, promo_c, status, item_label, kind FROM bookings WHERE ref=?', [$c['redeemed_ref']])->fetch() : null;
         $use = '<div class="pr-use"><b>Utilisé le ' . h(rs_dt($c['redeemed_at'])) . '</b>';
         if ($b) $use .= '<span>Par ' . h($b['customer_name']) . ' · ' . h($b['email']) . '</span><span>' . h(B_KIND[$b['kind']] ?? $b['kind']) . ' : ' . h($b['item_label']) . '</span>'
@@ -35,7 +41,7 @@ function pr_row(array $c, array $camp, bool $edit, string $self): string {
         $use .= '</div>';
     }
     return '<li class="pr-code"><div><code>' . h(promo_show($c['code'])) . '</code> <span class="bd bd-' . h($k) . '">' . h($lbl) . '</span>' . (isset($c['camp_name']) ? ' <a class="pr-cn" href="/promos/c/' . (int)$c['campaign_id'] . '">' . h($c['camp_name']) . '</a>' : '') . '</div>'
-      . '<small>' . ($c['email'] !== '' ? h(trim($c['name'] . ' · ' . $c['email'], ' ·')) : 'Code à distribuer') . ($c['emailed_at'] ? ' · envoyé le ' . h(rs_dt($c['emailed_at'])) : '') . '</small>'
+      . '<small>' . ($c['email'] !== '' ? h(trim($c['name'] . ' · ' . $c['email'], ' ·')) : ((int)($camp['unlimited'] ?? 0) ? 'Code illimité à donner' : 'Code à distribuer')) . ($c['emailed_at'] ? ' · envoyé le ' . h(rs_dt($c['emailed_at'])) : '') . '</small>'
       . $use . ($acts ? '<div class="acts">' . $acts . '</div>' : '') . '</li>';
 }
 function pr_offer(array $c): string {
@@ -55,6 +61,21 @@ function pr_counts(int $camp): array {
 function pr_flash_html(): string {
     $f = rs_flash_take();
     return ($f['err'] ? '<p class="rs-note bad">' . h($f['err']) . '</p>' : '') . ($f['ok'] ? '<p class="rs-note ok">' . h($f['ok']) . '</p>' : '');
+}
+/** Comision en % (0 a 50, hasta 2 decimales) -> centesimas de %; null si no vale. */
+function pr_parse_comm($v): ?int {
+    $v = trim(str_replace(',', '.', (string)$v)); if ($v === '') return 0;
+    if (!is_numeric($v) || (float)$v < 0 || (float)$v > 50) return null;
+    return (int)round((float)$v * 100);
+}
+/** Frases (cada una en su propio elemento, para poder traducirlas) que resumen las reglas de una campana. */
+function pr_usage_html(array $c): string {
+    $l = [];
+    if ((int)$c['unlimited']) $l[] = 'Code illimité : il peut servir autant de fois que vous voulez.';
+    else $l[] = (int)$c['bind'] ? 'Un code ne peut servir qu\'une seule fois, et seulement avec l\'e-mail de son destinataire.' : 'Un code ne peut servir qu\'une seule fois, par n\'importe quel client.';
+    if ((int)$c['full_only']) $l[] = 'Valable seulement si le client paie la totalité maintenant.';
+    if ($c['partner'] !== '') $l[] = 'Collaborateur : ' . $c['partner'] . ((int)$c['comm_bp'] ? ' · commission ' . promo_comm_text((int)$c['comm_bp']) : '');
+    return implode('', array_map(fn($x) => '<span class="pr-s">' . h($x) . '</span>', $l));
 }
 function pr_csrf_ok(): bool { return csrf_ok($_POST['csrf'] ?? null); }
 function pr_form(string $action, string $inner, string $confirm = ''): string {
@@ -82,23 +103,32 @@ function promo_home_post(array $u): never {
         $scope = array_values(array_intersect(array_keys(PROMO_SCOPES), (array)($_POST['scope'] ?? [])));
         $exp = (string)($_POST['expires_on'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)) $exp = '';
         $dest = 'anon'; $list = 0; $count = (int)($_POST['count'] ?? 0);
+        $unl = ($_POST['usage'] ?? '') === 'unlimited'; $full = !empty($_POST['full_only']); $partner = s_clean($_POST['partner'] ?? '', 80);
+        $comm = pr_parse_comm($_POST['comm'] ?? ''); $custom = promo_norm($_POST['custom'] ?? '');
         $err = '';
         if ($name === '') $err = 'Donnez un nom à la campagne.';
         elseif ($type === 'pct' && ($val < 1 || $val > 100 || $val != floor($val))) $err = 'Le pourcentage doit être un nombre entier entre 1 et 100.';
         elseif ($type === 'fixed' && ($val < 1 || $val > 100000)) $err = 'Indiquez un montant en dirhams (par exemple 100).';
         elseif (!$scope) $err = 'Cochez au moins un service.';
         elseif ($exp !== '' && $exp < today_ma()) $err = 'La date de fin est déjà passée.';
+        elseif ($comm === null) $err = 'La commission doit être un pourcentage entre 0 et 50.';
+        elseif ($comm > 0 && $partner === '') $err = 'Indiquez le nom du collaborateur qui touche la commission.';
+        elseif ($custom !== '' && ($e2 = promo_custom_error($custom)) !== '') $err = $e2;
         $L = null;
         if (!$err && $dest === 'list') { $L = q('SELECT * FROM promo_lists WHERE id=?', [$list])->fetch(); if (!$L) $err = 'Choisissez une liste (ou des codes sans destinataire).'; }
-        if (!$err && $dest !== 'list' && ($count < 1 || $count > 500)) $err = 'Nombre de codes : entre 1 et 500.';
+        if (!$err && $dest !== 'list' && !$unl && $custom === '' && ($count < 1 || $count > 500)) $err = 'Nombre de codes : entre 1 et 500.';
         if ($err) pr_redirect('/promos', null, $err);
-        q('INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,created_at,created_by) VALUES (?,?,?,?,?,?,1,?,?,?)',
-          [$name, $L ? (int)$L['id'] : 0, $type, $type === 'pct' ? (int)$val : (int)round($val * 100), implode(',', $scope), $exp, !empty($_POST['bind']) && $L ? 1 : 0, now_utc(), $u['username']]);
+        q('INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?)',
+          [$name, $L ? (int)$L['id'] : 0, $type, $type === 'pct' ? (int)$val : (int)round($val * 100), implode(',', $scope), $exp, !empty($_POST['bind']) && $L ? 1 : 0, $unl ? 1 : 0, $full ? 1 : 0, $partner, (int)$comm, now_utc(), $u['username']]);
         $id = (int)db()->lastInsertId();
         $camp = q('SELECT * FROM promo_campaigns WHERE id=?', [$id])->fetch();
-        if ($L) $n = promo_generate_list($camp, $L); else { for ($i = 0; $i < $count; $i++) promo_issue($id, '', '', 'fr'); $n = $count; }
-        audit('promo_campagne', $u, 'promo', (string)$id, $name . ' · ' . pr_offer($camp) . ' · ' . pr_scope($camp['scope']) . ' · ' . $n . ' code(s) générés' . ($L ? ' pour la liste « ' . $L['name'] . ' »' : ''));
-        pr_redirect('/promos/c/' . $id, $n . ' code' . ($n > 1 ? 's' : '') . ' généré' . ($n > 1 ? 's' : '') . '. Chacun ne peut servir qu\'une seule fois.');
+        if ($L) $n = promo_generate_list($camp, $L);
+        elseif ($unl || $custom !== '') {
+            try { promo_issue($id, '', '', 'fr', $custom); $n = 1; }
+            catch (BookingError $e) { q('DELETE FROM promo_campaigns WHERE id=?', [$id]); pr_redirect('/promos', null, 'Ce code existe déjà. Choisissez-en un autre.'); }
+        } else { for ($i = 0; $i < $count; $i++) promo_issue($id, '', '', 'fr'); $n = $count; }
+        audit('promo_campagne', $u, 'promo', (string)$id, $name . ' · ' . pr_offer($camp) . ' · ' . pr_scope($camp['scope']) . ' · ' . $n . ' code(s) générés' . ($unl ? ' · illimité' : '') . ($full ? ' · paiement total obligatoire' : '') . ($partner !== '' ? ' · collaborateur ' . $partner . ' (' . promo_comm_text((int)$comm) . ')' : '') . ($L ? ' pour la liste « ' . $L['name'] . ' »' : ''));
+        pr_redirect('/promos/c/' . $id, $unl ? 'Code créé. Il peut servir un nombre illimité de fois.' : $n . ' code' . ($n > 1 ? 's' : '') . ' généré' . ($n > 1 ? 's' : '') . '. Chacun ne peut servir qu\'une seule fois.');
     }
     if ($a === 'new_list') {
         $name = s_clean($_POST['name'] ?? '', 80); $auto = ($_POST['kind'] ?? '') === 'auto';
@@ -119,6 +149,7 @@ function promo_home(array $u): never {
         $over = $c['expires_on'] !== '' && $c['expires_on'] < today_ma();
         $camps .= '<li class="pr-c"><a href="/promos/c/' . $c['id'] . '"><div class="pr-top"><b>' . h($c['name']) . '</b><span class="pr-off">−' . h(pr_offer($c)) . '</span></div>'
           . '<small>' . h(pr_scope($c['scope'])) . ($c['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($c['expires_on'])) : ' · sans date de fin') . '</small>'
+          . ((int)$c['unlimited'] || $c['partner'] !== '' ? '<small>' . h(implode(' · ', array_filter([(int)$c['unlimited'] ? 'Code illimité' : '', $c['partner'], (int)$c['comm_bp'] ? 'commission ' . promo_comm_text((int)$c['comm_bp']) : '']))) . '</small>' : '')
           . '<div class="pr-n"><span><b>' . $n['issued'] . '</b> disponibles</span><span><b>' . $n['held'] . '</b> en cours</span><span><b>' . $n['redeemed'] . '</b> utilisés</span></div>'
           . (!(int)$c['active'] ? '<span class="bd bd-cancelled">Arrêtée</span>' : ($over ? '<span class="bd bd-expired">Terminée</span>' : '')) . '</a></li>';
     }
@@ -137,8 +168,13 @@ function promo_home(array $u): never {
       . field('Valeur (20 = 20 % ou 20 MAD)', 'value', 'text', 'required inputmode="decimal" placeholder="20"')
       . '<fieldset class="sv-f"><span>Valable pour</span><div class="pr-chk">' . $sc . '</div></fieldset>'
       . field('Valable jusqu\'au (facultatif)', 'expires_on', 'date')
-      . field('Nombre de codes à générer', 'count', 'number', 'min="1" max="500" value="10" required')
-      . '<p class="hint">Le client paie toujours au moins 10 MAD. Chaque code ne peut servir qu\'une seule fois, même si la réservation est annulée ensuite.</p>'
+      . '<label class="sv-f"><span>Usage</span><select name="usage"><option value="single">Un seul usage par code</option><option value="unlimited">Illimité (un code, autant de fois que l\'on veut)</option></select></label>'
+      . field('Nombre de codes à générer (usage unique)', 'count', 'number', 'min="1" max="500" value="10"')
+      . field('Code personnalisé (facultatif, 4 à 16 lettres ou chiffres)', 'custom', 'text', 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="SABOR20"')
+      . '<label class="chk"><input type="checkbox" name="full_only" value="1"> Valable seulement si le client paie la totalité maintenant (pas avec l\'acompte de 30 %)</label>'
+      . field('Collaborateur (facultatif, pour suivre ses clients)', 'partner', 'text', 'maxlength="80" placeholder="Ex. Karim, guide"')
+      . field('Commission du collaborateur, en % (facultatif)', 'comm', 'text', 'inputmode="decimal" placeholder="10"')
+      . '<p class="hint">Le client paie toujours au moins 10 MAD. Un code à usage unique ne peut servir qu\'une fois, même si la réservation est annulée ensuite. Un code illimité sert à un collaborateur : chaque réservation payée avec ce code lui est attribuée. Avec un code personnalisé, un seul code est créé.</p>'
       . '<button class="sv-btn">Créer et générer les codes</button></form></details>' : '';
     $forms2 = $edit ? '<details class="sv-card flat pr-new"><summary class="sv-btn ghost">Nouvelle liste</summary>'
       . '<form method="post" action="/promos"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="new_list">'
@@ -161,6 +197,16 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
     $self = '/promos/c/' . $id; $edit = can_edit($u);
     if ($csv) {
         if (!$edit) { http_response_code(403); shell($u, 'promos', 'Accès refusé', '<h1>Accès refusé</h1><p>L\'export contient les codes et les e-mails : réservé au propriétaire et aux gestionnaires.</p>'); }
+        if (isset($_GET['r'])) {
+            audit('promo_export', $u, 'promo', (string)$id, 'Export CSV du rapport de « ' . $camp['name'] . ' »');
+            header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="rapport-promo-' . $id . '.csv"'); header('Cache-Control: no-store');
+            $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
+            $safe = fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") ? "'" . $v : $v;
+            fputcsv($o, ['Réservation', 'Payée le', 'Client', 'E-mail', 'Service', 'Détail', 'Code', 'Remise (MAD)', 'Total (MAD)', 'Commission (MAD)'], ';');
+            [$rr] = promo_report($id, (int)$camp['comm_bp']);
+            foreach ($rr as $x) fputcsv($o, array_map($safe, [$x['ref'], (string)$x['paid_at'], $x['customer_name'], $x['email'], B_KIND[$x['kind']] ?? $x['kind'], $x['item_label'], $x['promo_code'], number_format($x['promo_c'] / 100, 2, ',', ''), number_format($x['base_c'] / 100, 2, ',', ''), number_format($x['comm_c'] / 100, 2, ',', '')]), ';');
+            exit;
+        }
         audit('promo_export', $u, 'promo', (string)$id, 'Export CSV des codes de « ' . $camp['name'] . ' »');
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="codes-promo-' . $id . '.csv"'); header('Cache-Control: no-store');
         $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
@@ -201,6 +247,42 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
             if ($n) audit('promo_codes_generes', $u, 'promo', (string)$id, $n . ' code(s) pour les nouveaux de la liste');
             pr_redirect($self, $n ? $n . ' nouveau' . ($n > 1 ? 'x' : '') . ' code' . ($n > 1 ? 's' : '') . ' généré' . ($n > 1 ? 's' : '') . '.' : 'Tous les membres de la liste ont déjà un code.');
         }
+        if ($a === 'edit') {
+            $name = s_clean($_POST['name'] ?? '', 100); $partner = s_clean($_POST['partner'] ?? '', 80); $comm = pr_parse_comm($_POST['comm'] ?? '');
+            $val = (float)str_replace(',', '.', (string)($_POST['value'] ?? '0')); $pct = $camp['type'] === 'pct';
+            $exp = (string)($_POST['expires_on'] ?? ''); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)) $exp = '';
+            $err = '';
+            if ($name === '') $err = 'Donnez un nom à la campagne.';
+            elseif ($pct && ($val < 1 || $val > 100 || $val != floor($val))) $err = 'Le pourcentage doit être un nombre entier entre 1 et 100.';
+            elseif (!$pct && ($val < 1 || $val > 100000)) $err = 'Indiquez un montant en dirhams (par exemple 100).';
+            elseif ($comm === null) $err = 'La commission doit être un pourcentage entre 0 et 50.';
+            elseif ($comm > 0 && $partner === '') $err = 'Indiquez le nom du collaborateur qui touche la commission.';
+            if ($err) pr_redirect($self, null, $err);
+            $nv = $pct ? (int)$val : (int)round($val * 100); $full = !empty($_POST['full_only']) ? 1 : 0;
+            q('UPDATE promo_campaigns SET name=?, partner=?, comm_bp=?, value=?, expires_on=?, full_only=? WHERE id=?', [$name, $partner, (int)$comm, $nv, $exp, $full, $id]);
+            audit('promo_campagne_etat', $u, 'promo', (string)$id, 'Campagne modifiée : remise ' . ($pct ? $nv . ' %' : money($nv)) . ', commission ' . promo_comm_text((int)$comm) . ($partner !== '' ? ' (' . $partner . ')' : '') . ($full ? ', paiement total obligatoire' : '') . ($exp !== '' ? ', jusqu\'au ' . $exp : ', sans date de fin'));
+            pr_redirect($self, 'Modifications enregistrées. Elles comptent pour les prochaines réservations.');
+        }
+        if ($a === 'rename' && $row) {
+            $new = promo_norm($_POST['newcode'] ?? ''); $unl = (int)$camp['unlimited'];
+            if (!$unl && $row['status'] !== 'issued') pr_redirect($self, null, 'Seul un code encore libre peut être renommé.');
+            if ($row['status'] === 'void') pr_redirect($self, null, 'Ce code est annulé.');
+            if ($unl && (int)q("SELECT COUNT(*) c FROM bookings WHERE status='pending' AND promo_code=?", [$row['code']])->fetch()['c']) pr_redirect($self, null, 'Un client est en train de payer avec ce code : réessayez dans quelques minutes.');
+            if ($new === $row['code']) pr_redirect($self);
+            $e2 = promo_custom_error($new, (int)$row['id']); if ($e2 !== '') pr_redirect($self, null, $e2);
+            try {
+                q('UPDATE promo_codes SET code=? WHERE id=?', [$new, $cid]);
+                if ($unl) q('UPDATE bookings SET promo_code=? WHERE promo_code=?', [$new, $row['code']]);
+            } catch (PDOException $e) { pr_redirect($self, null, 'Ce code existe déjà. Choisissez-en un autre.'); }
+            audit('promo_code_renomme', $u, 'promo', $new, 'Code ' . $row['code'] . ' renommé en ' . $new);
+            pr_redirect($self, 'Code renommé : ' . $new . '.');
+        }
+        if ($a === 'add_custom') {
+            $new = promo_norm($_POST['newcode'] ?? ''); $e2 = promo_custom_error($new); if ($e2 !== '') pr_redirect($self, null, $e2);
+            try { promo_issue($id, '', '', 'fr', $new); } catch (BookingError $e) { pr_redirect($self, null, 'Ce code existe déjà. Choisissez-en un autre.'); }
+            audit('promo_codes_generes', $u, 'promo', (string)$id, 'Code personnalisé ' . $new);
+            pr_redirect($self, 'Code ' . $new . ' ajouté.');
+        }
         if ($a === 'add_anon') {
             $n = max(1, min(500, (int)($_POST['count'] ?? 0)));
             for ($i = 0; $i < $n; $i++) promo_issue($id, '', '', 'fr');
@@ -224,11 +306,34 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
         $act .= '<a class="sv-btn ghost" href="' . $self . '.csv">Exporter (CSV)</a>';
         if (false) $act .= pr_form($self, '<input type="hidden" name="do" value="more"><button class="sv-btn ghost">Codes pour les nouveaux de la liste</button>');
         $act .= pr_form($self, '<input type="hidden" name="do" value="add_anon"><input type="number" name="count" min="1" max="500" value="10" aria-label="Nombre"><button class="sv-btn ghost">Générer d\'autres codes</button>');
+        $act .= pr_form($self, '<input type="hidden" name="do" value="add_custom"><input name="newcode" maxlength="20" required autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="SABOR20" aria-label="Code personnalisé"><button class="sv-btn ghost">Ajouter ce code</button>');
         $act .= pr_form($self, '<input type="hidden" name="do" value="toggle"><button class="sv-btn ghost' . ((int)$camp['active'] ? ' danger-o' : '') . '">' . ((int)$camp['active'] ? 'Arrêter la campagne' : 'Réactiver') . '</button>', (int)$camp['active'] ? 'Arrêter la campagne ? Aucun de ses codes ne fonctionnera plus.' : '');
     }
-    shell($u, 'promos', $camp['name'], '<div class="rs"><p class="pr-back"><a href="/promos">← Codes promo</a></p><header class="rs-h"><h1>' . h($camp['name']) . '</h1><p><b>−' . h(pr_offer($camp)) . '</b> sur ' . h(mb_strtolower(pr_scope($camp['scope']))) . ($camp['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($camp['expires_on'])) : ' · sans date de fin') . '. Un code ne peut servir qu\'une seule fois' . ((int)$camp['bind'] ? ', et seulement avec l\'e-mail de son destinataire' : ', par n\'importe quel client') . '.</p></header>'
+    $edform = $edit ? '<details class="sv-card flat pr-new"><summary class="sv-btn ghost">Modifier la campagne</summary><form method="post" action="' . $self . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="edit">'
+      . field('Nom (pour vous)', 'name', 'text', 'required maxlength="100"', $camp['name'])
+      . field($camp['type'] === 'pct' ? 'Remise en %' : 'Remise en MAD', 'value', 'text', 'required inputmode="decimal"', $camp['type'] === 'pct' ? (string)(int)$camp['value'] : (string)((int)$camp['value'] / 100))
+      . field('Valable jusqu\'au (facultatif)', 'expires_on', 'date', '', (string)$camp['expires_on'])
+      . '<label class="chk"><input type="checkbox" name="full_only" value="1"' . ((int)$camp['full_only'] ? ' checked' : '') . '> Valable seulement si le client paie la totalité maintenant</label>'
+      . field('Collaborateur (facultatif)', 'partner', 'text', 'maxlength="80"', $camp['partner'])
+      . field('Commission du collaborateur, en %', 'comm', 'text', 'inputmode="decimal"', (int)$camp['comm_bp'] ? rtrim(rtrim(number_format((int)$camp['comm_bp'] / 100, 2, '.', ''), '0'), '.') : '')
+      . '<p class="hint">Les changements comptent pour les prochaines réservations. Les réservations déjà payées gardent leur remise ; la commission du rapport est recalculée avec le pourcentage actuel.</p><button class="sv-btn">Enregistrer</button></form></details>' : '';
+    $report = '';
+    if ((int)$camp['unlimited'] || $camp['partner'] !== '' || (int)$camp['comm_bp']) {
+        [$rr, $T] = promo_report($id, (int)$camp['comm_bp']); $rl = '';
+        foreach (array_slice($rr, 0, 100) as $x)
+            $rl .= '<li class="pr-code"><div><a href="/reservations/' . h($x['ref']) . '"><code>' . h($x['ref']) . '</code></a> <span class="bd bd-paid">' . h(rs_dt($x['paid_at'], false)) . '</span></div><small>' . h($x['customer_name']) . ' · ' . h($x['email']) . ' · ' . h(B_KIND[$x['kind']] ?? $x['kind']) . ' : ' . h($x['item_label']) . '</small>'
+              . '<small>Total ' . h(rs_mad($x['base_c'])) . ' · remise −' . h(rs_mad((int)$x['promo_c'])) . ((int)$camp['comm_bp'] ? ' · commission ' . h(rs_mad($x['comm_c'])) : '') . '</small></li>';
+        $report = '<h2 class="pr-h">Réservations apportées' . ($camp['partner'] !== '' ? ' par ' . h($camp['partner']) : '') . '</h2>'
+          . '<div class="rs-kp"><div><small>Réservations payées</small><b>' . $T['n'] . '</b></div><div><small>Clients</small><b>' . $T['clients'] . '</b></div><div><small>Chiffre d\'affaires</small><b>' . h(rs_mad($T['base_c'])) . '</b></div>'
+          . ((int)$camp['comm_bp'] ? '<div><small>Commission à verser</small><b>' . h(rs_mad($T['comm_c'])) . '</b></div>' : '') . '</div>'
+          . '<p class="hint">Seules les réservations payées et réelles comptent (pas les tests, les annulées ni les remboursées). La commission se calcule sur le total payé par le client, remise déduite' . ((int)$camp['comm_bp'] ? ', au taux de ' . h(promo_comm_text((int)$camp['comm_bp'])) : '') . '.</p>'
+          . ($edit && $rr ? '<p><a class="sv-btn ghost" href="' . $self . '.csv?r=1">Exporter le rapport (CSV)</a></p>' : '')
+          . ($rl ? '<ul class="pr-codes">' . $rl . '</ul>' : '<div class="rs-empty"><b>Aucune réservation pour le moment</b><span>Elles apparaîtront ici dès qu\'un client paie avec ce code.</span></div>');
+    }
+    shell($u, 'promos', $camp['name'], '<div class="rs"><p class="pr-back"><a href="/promos">← Codes promo</a></p><header class="rs-h"><h1>' . h($camp['name']) . '</h1><p><b>−' . h(pr_offer($camp)) . '</b> sur ' . h(mb_strtolower(pr_scope($camp['scope']))) . ($camp['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($camp['expires_on'])) : ' · sans date de fin') . '</p><p>' . pr_usage_html($camp) . '</p></header>'
       . pr_flash_html() . (!(int)$camp['active'] ? '<p class="rs-note warn">Cette campagne est arrêtée : ses codes ne fonctionnent plus.</p>' : '')
       . '<div class="rs-kp"><div><small>Codes</small><b>' . $n['all'] . '</b></div><div><small>Disponibles</small><b>' . ($n['issued'] + $n['held']) . '</b></div><div><small>Utilisés</small><b>' . $n['redeemed'] . '</b></div></div>'
+      . $edform . $report
       . '<div class="pr-act">' . $act . '</div><nav class="rs-tabs">' . $tabs . '</nav>'
       . '<form class="rs-flt" method="get"><input type="hidden" name="s" value="' . h($st) . '"><input class="q" type="search" name="q" placeholder="Rechercher : code, nom, e-mail, réservation" value="' . h($q) . '"><button class="sv-btn">Chercher</button></form>'
       . ($rows ? '<ul class="pr-codes">' . $rows . '</ul>' : '<div class="rs-empty"><b>Aucun code</b><span>Rien ne correspond à ce filtre.</span></div>') . '</div>' . rs_js());

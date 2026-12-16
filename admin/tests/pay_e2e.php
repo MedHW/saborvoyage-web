@@ -183,6 +183,15 @@ $rt2 = http('POST', "$base/api/booking/{$bp['ref']}/pay?k=" . book_k($bp['ref'])
 notify(notify_body(tok($rt2['json']['pay_url'] ?? ''), $bp['ref'], 'CHARGED', $bp['charge_c'] / 100)); ok(row($bp['ref'])['status'] === 'paid' && promo_find($code) === null, 'pagada: código canjeado para siempre');
 $rq = book($transfer + ['promo' => $code]); ok($rq['code'] >= 400, 'el código ya canjeado no vale (HTTP ' . $rq['code'] . ')');
 
+/* codigo ILIMITADO, personalizado y solo pago total: el servidor rechaza el acompte y deja usar el mismo codigo varias veces */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ['E2E socio', 0, 'pct', 20, 'transfer,acc,exc', '', 1, 0, 1, 1, 'Karim', 1000, now_utc(), 'test']);
+$ucode = promo_issue((int)db()->lastInsertId(), '', '', 'fr', 'SOCIOE2E');
+$rd = book($transfer + ['promo' => 'socio-e2e', 'pay' => 'dep']); ok($rd['code'] === 422 && ($rd['json']['code'] ?? '') === 'promo_full', 'solo pago total: reserva con acompte rechazada (HTTP ' . $rd['code'] . ')');
+$rf1 = book($transfer + ['promo' => 'socio-e2e', 'pay' => 'full']); $rf2 = book($transfer + ['promo' => 'SOCIOE2E', 'pay' => 'full']);
+ok($rf1['code'] === 200 && $rf2['code'] === 200, 'ilimitado: dos reservas con el mismo código (HTTP ' . $rf1['code'] . '/' . $rf2['code'] . ')');
+ok(promo_find($ucode) !== null, 'ilimitado: sigue libre tras reservar');
+$bf = row($rf1['json']['ref'] ?? ''); ok($bf && $bf['promo_code'] === 'SOCIOE2E' && (int)$bf['promo_c'] > 0, 'ilimitado: la reserva queda atada al código');
+
 /* ---------- 7. entradas hostiles ---------- */
 ok(book($transfer + ['expect' => 1])['code'] === 409, 'precio esperado distinto: 409');
 ok(http('POST', "$base/api/booking", '{"kind":"transfer"}', ['Content-Type: application/json'])['code'] >= 400, 'reserva incompleta: error, nunca 500');
