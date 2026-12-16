@@ -1,7 +1,7 @@
 # MANIFIESTO · Sabor Voyages (saborvoyage.com)
 
 > Documento de traspaso. Si empiezas un chat nuevo, lee esto ENTERO antes de tocar nada.
-> Escrito el 16-dic-2026 a partir del código del repo (rama `main`, commit `6c4b571`, PR #89) y del historial de PRs.
+> Escrito el 16-dic-2026 a partir del código del repo (rama `main` hasta el PR #89; después se añadió #90-#93 en el registro) y del historial de PRs.
 > Sin secretos: nunca los escribas aquí ni en ningún archivo del repo.
 > Historial cronológico: [REGISTRO_CAMBIOS.md](REGISTRO_CAMBIOS.md). Reglas para la IA del dueño: [../GUIA_PARA_IA.md](../GUIA_PARA_IA.md).
 
@@ -53,7 +53,7 @@ Web, admin y reservas de **Sabor Voyages**, agencia de **turismo y transporte** 
 - Pago: total, o señal **30 %** online y resto en el sitio (`deposit_pct`). Importes con una sola fuente (`K.split` en `kit.js`; céntimos enteros, señal = `round(neto×30/100)`); el servidor verifica el importe debido.
 - **Reservas TEST** (gateway `sandbox`): etiquetadas, **fuera de la contabilidad y de las estadísticas**, y con avoir si tenían factura real. **Nunca dejar `sandbox` en producción pública.** Pasarela `none` = cerrado.
 - **Facturas** (admin > Bureaucratie): numeración `FA-AAAA-000001` **sin huecos** (tabla `inv_seq`), snapshot inmutable, avoirs al reembolsar, serie `TEST-` en sandbox, rescate automático de pagos sin factura. Código de reserva `SV-<tipo><ciudad>-<servicio>-<AAMMDD>-<nº>`, fijado al crear; la ref de las URLs no cambia.
-- **Códigos promo**: 12 caracteres MAYÚSCULAS sin 0/O/1/I/L, sin guiones, genéricos de un solo uso; retención atómica al crear la reserva, consumo solo al confirmarse el pago; el cliente paga mínimo 10 MAD.
+- **Códigos promo** (el PR #94, en revisión, añade códigos personalizados, «solo pago total» e ilimitados con comisión: léelo si ya está fusionado): 12 caracteres MAYÚSCULAS sin 0/O/1/I/L, sin guiones, genéricos de un solo uso; retención atómica al crear la reserva, consumo solo al confirmarse el pago; el cliente paga mínimo 10 MAD.
 - Avisos y límites: antes de aceptar una reserva de alojamiento, el servidor relee los iCal; retención de fechas 15 min; límites por IP; pendiente caduca a las 2 h.
 - Requisitos Payzone/legales: la web tiene CGV, anulación/reembolso, confidencialidad y menciones legales (`legal.js`). **No inventar datos legales** (RC, ICE, IF, patente, licencia, CNDP): los rellena el dueño en admin.
 
@@ -85,7 +85,7 @@ Web, admin y reservas de **Sabor Voyages**, agencia de **turismo y transporte** 
 ## 8. Telegram, calendarios y equipo
 - Bot `@SaborVoyageBot` + **un grupo con 4 Temas**: Total, Trajets, Logements, Excursions (`TG_DEST` en `admin/src/notify.php`). Avisos de cobro/reembolso reales; **las reservas TEST nunca se envían**; avisos en inglés por defecto (`telegram_lang`). Botón «Envoyer les paiements déjà encaissés» (histórico, lotes de 12, sin TEST ni duplicados).
 - Calendarios: iCal público por apartamento (`/ical/<residencia>-<apto>.ics?t=<clave>&for=airbnb|booking|autre`), importación Airbnb/Booking cada 15 min por cron (comando en admin > Calendriers) y feeds de estancias/trayectos pagados. El calendario de equipo (`calendar.saborvoyage.com`) tiene accesos en Admin > Équipe.
-- **tasks.saborvoyage.com**: lista de tareas compartida de Mohamed y Badr, PHP sin BD, UI en inglés, 5 errores = bloqueo 15 min, datos en `tasks/data/tasks.json` (fuera de Git).
+- **Tareas**: desde el PR #93 las tareas viven en la pestaña «Tâches» de `calendar.saborvoyage.com` (tabla `cal_tasks`; permiso «Accès aux tâches» por persona en Admin > Équipe; Mohamed y Badr necesitan cuenta ahí). `tasks.saborvoyage.com` (PHP sin BD, `tasks/data/tasks.json` fuera de Git) fue la versión anterior; compruébalo en el código antes de tocarlo.
 - Admin: login con 2FA, roles (propietario, gestor, solo lectura), papelera, registro de actividad. Admin sin botón en la web pública.
 - Reseñas de Booking: copiadas a mano o importadas con un clic desde el navegador; **sin scraping** (Booking lo prohíbe).
 
@@ -99,10 +99,10 @@ Web, admin y reservas de **Sabor Voyages**, agencia de **turismo y transporte** 
 
 ## 10. Dónde seguir (pendientes abiertos)
 Del código y de las notas del proyecto a 16-dic-2026; Mohamed confirma el estado real.
-1. **Prueba real de pago con tarjeta** en Payzone (claves reales ya puestas en `config.local.php`; falta verificar formato de `price` «160.00» y `skin`). PR #90 (abierto): detección automática de pagos de prueba y TEST fuera de Accueil.
+1. **Prueba real de pago con tarjeta** en Payzone (claves reales ya puestas en `config.local.php`; falta verificar formato de `price` «160.00» y `skin`). Los pagos de prueba se detectan solos como TEST desde el PR #90.
 2. **Histórico Telegram**: pulsar «Envoyer les paiements déjà encaissés»; invitar a Badr al grupo.
 3. **Accesos del calendario** (`calendar.saborvoyage.com`): crearlos en Admin > Équipe.
-4. **Códigos de `tasks`**: alargar los actuales (los cortos son débiles) y cambiarlos.
+4. **Accesos a tareas**: crear las cuentas de Mohamed y Badr en Équipe > Calendrier & tâches con «Accès aux tâches» (el login antiguo de tasks ya no existe tras #93); usar códigos largos.
 5. **Datos fiscales** (ICE, IF, RC, patente) en Bureaucratie; **IVA/TVA** a validar con el contable (por defecto 0 %); **CNDP**: que un jurista confirme si hay que declarar las estadísticas y datos.
 6. **WhatsApp**: confirmar si +212 661 15 20 52 también es WhatsApp (pregunta a Badr).
 7. **Árabe**: revisión por un nativo.
