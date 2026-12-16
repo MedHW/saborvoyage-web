@@ -214,7 +214,7 @@ function mount(el){
 /* ---------- results and steps ---------- */
 /* Lignes du récapitulatif latéral : remise et montant dû selon la formule choisie (même calcul que l'étape paiement) */
 function sideDue(){
-  const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer'):0,S=K.split(t0,dd,T.pay);
+  const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer',T.pay):0,S=K.split(t0,dd,T.pay);
   return (dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+
    '<p class="trow tot"><span>À payer maintenant</span><span>'+payAmt(S.due)+'</span></p>'+(S.rest>0?'<p class="trow"><span>Au chauffeur</span><span>'+payAmt(S.rest)+'</span></p>':'');
 }
@@ -281,11 +281,11 @@ function greet(done){
    '<figure class="tg-ph'+(on?' ov':'')+'"'+(on?' style="--cx:'+(+p.x+p.w/2)+';--cy:'+(+p.y+p.h/2)+';--bx:'+(own?0:14)+'"':'')+'><div class="tg-in"><img src="'+ph+'" alt="Chauffeur Sabor Voyages avec un panneau au nom du client" loading="lazy" width="1400" height="1400">'+(on?sign:'')+'</div></figure>'+(on?'':sign)+'</section>';
 }
 function pay(){
-  const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer'):0,S=K.split(t0,dd,T.pay),t=S.net,dep=K.split(t0,dd,'dep').dep,amt=S.due;
+  const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer',T.pay):0,S=K.split(t0,dd,T.pay),t=S.net,dep=K.split(t0,dd,'dep').dep,amt=S.due;
   if(window.Promo)Promo.attach({kind:'transfer',email:()=>T.c.mail,redraw:()=>page()});
   return greet()+'<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
    '<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' au chauffeur</small></span></label></fieldset>'+curNote()+(window.Promo?Promo.html('transfer'):'')+(dd?'<p class="trow"><span>Total</span><span>'+payAmt(t0)+'</span></p><p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow tot"><span>Nouveau total</span><span>'+payAmt(t)+'</span></p>':'')+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+
+   '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' au chauffeur</small></span></label></fieldset>'+curNote()+(window.Promo?Promo.html('transfer',T.pay):'')+(dd?'<p class="trow"><span>Total</span><span>'+payAmt(t0)+'</span></p><p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow tot"><span>Nouveau total</span><span>'+payAmt(t)+'</span></p>':'')+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+
    '<ul class="tck"><li><b>Page sécurisée Payzone</b>vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site</li><li><b>Code de votre banque</b>chaque paiement est validé par 3-D Secure</li><li><b>Visa, Mastercard et cartes marocaines CMI</b></li></ul>'+
    '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+payAmt(amt)+'</button></div></section>';
@@ -340,10 +340,11 @@ V.addEventListener('click',e=>{
   if(T.step==='pay'&&to==='done'){
     if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
     if(window.Promo&&Promo.unapplied()){err('Appliquez votre code promo, ou videz le champ.');return}
+    if(window.Promo&&Promo.blocked(T.pay)){err('Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».');return}
     const lab=st.textContent,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
     btn.disabled=true;btn.textContent='Redirection vers le paiement sécurisé…';
     window.Stats&&Stats.step('go');
-    Pay.start((window.Stats||{pay:x=>x}).pay({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:K.split(total(T.veh),window.Promo?Promo.disc(total(T.veh),'transfer'):0,T.pay).net,expect_due:K.split(total(T.veh),window.Promo?Promo.disc(total(T.veh),'transfer'):0,T.pay).due,promo:window.Promo?Promo.code('transfer'):'',
+    Pay.start((window.Stats||{pay:x=>x}).pay({kind:'transfer',tkind:T.kind,from:pl(T.from),to:pl(T.to),d:T.date,t:T.time,trip:T.trip,rd:T.rdate,rt:T.rtime,n:T.n,vehicle:T.veh.id,flight:T.flight,seat:T.seat,pay:T.pay,expect:K.split(total(T.veh),window.Promo?Promo.disc(total(T.veh),'transfer',T.pay):0,T.pay).net,expect_due:K.split(total(T.veh),window.Promo?Promo.disc(total(T.veh),'transfer',T.pay):0,T.pay).due,promo:window.Promo?Promo.code('transfer'):'',
       customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(T.t0||Date.now()),website:''}))
      .then(r=>{if(!r.ok){btn.disabled=false;btn.textContent=lab;err(Pay.errText(r))}});
     return}

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/* Codigos promocionales de UN SOLO USO.
+/* Codigos promocionales: de UN SOLO USO (por defecto) o ILIMITADOS (colaboradores, con comision).
 
    Reglas de fiabilidad (todo se decide en el servidor; el navegador solo muestra):
    - codigos aleatorios de 60 bits (random_bytes), unicos en la base (UNIQUE), imposibles de adivinar a mano;
@@ -9,18 +9,23 @@ declare(strict_types=1);
    - solo se CONSUME cuando el pago se confirma (booking_apply_result); si el pago falla o caduca, vuelve a estar libre;
    - un codigo canjeado nunca vuelve a estar libre, ni siquiera si la reserva se anula o reembolsa;
    - limite de intentos fallidos por IP (y global) contra fuerza bruta;
+   - campana «solo pago total» (full_only): el servidor rechaza el codigo si la reserva es con acompte;
+   - campana ILIMITADA (unlimited): nunca se retiene ni se consume; cada reserva pagada queda atada al codigo (bookings.promo_code)
+     y de ahi sale el informe por colaborador (importe y comision);
+   - codigos PERSONALIZADOS (p. ej. SABOR20): 4-16 letras/cifras, unicos (UNIQUE) y normalizados a mayusculas;
    - todo queda en el registro de actividad. */
 
 const PROMO_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 31 simbolos: mayusculas y cifras sin 0, O, 1, I ni L (no se confunden al dictar o teclear)
 const PROMO_SCOPES = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions'];
-const PROMO_MIN_PAY_C = 1000;                              // el cliente paga siempre al menos 10 MAD
+const PROMO_MIN_PAY_C = 1000;
+const PROMO_MIN_LEN = 4;                                   // largo minimo de un codigo (los aleatorios tienen 12; los personalizados, de 4 a 16)                              // el cliente paga siempre al menos 10 MAD
 
 /* ---------- Esquema ---------- */
 function promo_ensure(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT promo_c FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM promo_codes LIMIT 1'); promo_bind_col(); return; } catch (Throwable $e) {}
+    try { db()->query('SELECT promo_c FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM promo_codes LIMIT 1'); promo_bind_col(); promo_extra_cols(); return; } catch (Throwable $e) {}
     $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $txt = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
     $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
@@ -36,6 +41,7 @@ function promo_ensure(): void {
         $p->exec("CREATE TABLE IF NOT EXISTS promo_tries (id $ai, ts VARCHAR(19) NOT NULL, ip VARCHAR(45) NOT NULL)$eng");
     } catch (Throwable $e) {}
     foreach (['CREATE INDEX idx_promo_codes_c ON promo_codes (campaign_id)', 'CREATE INDEX idx_promo_codes_held ON promo_codes (held_ref)', 'CREATE INDEX idx_promo_tries_ts ON promo_tries (ts, ip)'] as $ix) { try { $p->exec($ix); } catch (Throwable $e) {} }
+    promo_extra_cols();
     try { $p->query('SELECT promo_c FROM bookings LIMIT 1'); } catch (Throwable $e) {
         try { $p->exec("ALTER TABLE bookings ADD COLUMN promo_code VARCHAR(16) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
         try { $p->exec('ALTER TABLE bookings ADD COLUMN promo_c INT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {}
@@ -47,22 +53,40 @@ function promo_bind_col(): void {
     try { db()->query('SELECT bind FROM promo_campaigns LIMIT 1'); } catch (Throwable $e) { try { db()->exec('ALTER TABLE promo_campaigns ADD COLUMN bind TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
 }
 
+/** Columnas anadidas despues: unlimited (usos ilimitados), full_only (solo pago total), partner (colaborador) y comm_bp (comision en centesimas de %: 1500 = 15 %). */
+function promo_extra_cols(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    foreach (['unlimited TINYINT NOT NULL DEFAULT 0', 'full_only TINYINT NOT NULL DEFAULT 0', "partner VARCHAR(80) NOT NULL DEFAULT ''", 'comm_bp INT NOT NULL DEFAULT 0'] as $def) {
+        $col = strtok($def, ' ');
+        try { db()->query("SELECT $col FROM promo_campaigns LIMIT 1"); } catch (Throwable $e) { try { db()->exec("ALTER TABLE promo_campaigns ADD COLUMN $def"); } catch (Throwable $e2) {} }
+    }
+}
+
 /* ---------- Codigos ---------- */
 function promo_new_code(): string {
     $s = ''; for ($i = 0; $i < 12; $i++) $s .= PROMO_ALPHA[random_int(0, strlen(PROMO_ALPHA) - 1)];
     return $s;
 }
+/** Valida un codigo personalizado (ya normalizado). Devuelve el mensaje de error, o '' si vale. $selfId: el codigo que se esta renombrando. */
+function promo_custom_error(string $c, int $selfId = 0): string {
+    if (strlen($c) < PROMO_MIN_LEN || strlen($c) > 16) return 'Le code doit faire entre ' . PROMO_MIN_LEN . ' et 16 caractères (lettres et chiffres, sans espaces).';
+    $x = q('SELECT id FROM promo_codes WHERE code=?', [$c])->fetch();
+    if ($x && (int)$x['id'] !== $selfId) return 'Ce code existe déjà. Choisissez-en un autre.';
+    return '';
+}
 function promo_show(string $c): string { return $c; }   // sin guiones: se muestra tal cual esta guardado
 function promo_norm($v): string { return substr(preg_replace('/[^A-Z0-9]/', '', strtoupper((string)$v)), 0, 16); }
 
 /** Genera un codigo para una campana (reintenta si la clave UNIQUE choca; es practicamente imposible). */
-function promo_issue(int $campaign, string $email, string $name, string $lang): string {
+function promo_issue(int $campaign, string $email, string $name, string $lang, string $custom = ''): string {
     for ($i = 0; $i < 8; $i++) {
-        $code = promo_new_code();
+        $code = $custom !== '' ? $custom : promo_new_code();
         try {
             q('INSERT INTO promo_codes (campaign_id,code,email,name,lang,status,created_at) VALUES (?,?,?,?,?,?,?)', [$campaign, $code, mb_strtolower($email), $name, $lang, 'issued', now_utc()]);
             return $code;
-        } catch (PDOException $e) { if ($i === 7) throw $e; }
+        } catch (PDOException $e) { if ($custom !== '') throw new BookingError('Ce code existe déjà.', 409); if ($i === 7) throw $e; }
     }
     throw new RuntimeException('code');
 }
@@ -83,12 +107,13 @@ function promo_fail(string $why = ''): never {
 /* ---------- Validacion y calculo ---------- */
 /** Condicion SQL «el codigo esta libre»: emitido, o retenido por una reserva que ya no esta pendiente o cuya retencion caduco. */
 function promo_free_sql(string $ref = ''): array {
-    return ["(c.status='issued' OR (c.status='held' AND (c.held_until<? OR c.held_ref=? OR c.held_ref IN (SELECT ref FROM bookings WHERE status<>'pending'))))", [now_utc(), $ref]];
+    // los codigos de una campana ILIMITADA nunca se retienen ni se consumen: valen mientras no se anulen
+    return ["(c.status='issued' OR (c.status='held' AND (c.held_until<? OR c.held_ref=? OR c.held_ref IN (SELECT ref FROM bookings WHERE status<>'pending'))) OR (c.status<>'void' AND c.campaign_id IN (SELECT id FROM promo_campaigns WHERE unlimited=1)))", [now_utc(), $ref]];
 }
 function promo_find(string $code, string $ref = ''): ?array {
-    if (strlen($code) < 8) return null;
+    if (strlen($code) < PROMO_MIN_LEN) return null;
     [$free, $fp] = promo_free_sql($ref);
-    $r = q("SELECT c.*, k.type, k.value, k.scope, k.expires_on, k.active, k.bind, k.name camp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=? AND $free", array_merge([$code], $fp))->fetch();
+    $r = q("SELECT c.*, k.type, k.value, k.scope, k.expires_on, k.active, k.bind, k.unlimited, k.full_only, k.partner, k.comm_bp, k.name camp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=? AND $free", array_merge([$code], $fp))->fetch();
     return $r ?: null;
 }
 function promo_discount_c(array $row, int $totalC): int {
@@ -96,18 +121,21 @@ function promo_discount_c(array $row, int $totalC): int {
     return max(0, min($d, $totalC - PROMO_MIN_PAY_C));
 }
 /** Valida un codigo para una reserva. Devuelve [fila, descuento en centimos] o lanza BookingError generico. */
-function promo_validate(string $code, string $kind, string $email, int $totalC, string $ref = ''): array {
+function promo_validate(string $code, string $kind, string $email, int $totalC, string $ref = '', string $mode = ''): array {
     promo_ensure();
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code, $ref);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();
     if ((int)$r['bind'] && $r['email'] !== '' && mb_strtolower(trim($email)) !== $r['email']) promo_fail();
+    // «solo pago total»: el servidor decide, aunque el navegador ya lo avise
+    if ((int)$r['full_only'] && $mode === 'dep') throw new BookingError('Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».', 422, ['code' => 'promo_full']);
     $d = promo_discount_c($r, $totalC);
     if ($d <= 0) throw new BookingError('Ce code ne s\'applique pas à une réservation aussi basse.', 422, ['code' => 'promo']);
     return [$r, $d];
 }
 /** Retiene el codigo para una reserva de forma atomica: solo UNA peticion puede ganar. */
 function promo_reserve(array $row, string $ref): void {
+    if ((int)($row['unlimited'] ?? 0)) return;   // ilimitado: no hay nada que retener
     $hold = gmdate('Y-m-d H:i:s', time() + 60 * ((int)pay_cfg()['expire_minutes'] + 15));
     [$free, $fp] = promo_free_sql($ref);
     $n = q("UPDATE promo_codes AS c SET status='held', held_ref=?, held_until=? WHERE c.id=? AND $free", array_merge([$ref, $hold, $row['id']], $fp))->rowCount();
@@ -120,6 +148,8 @@ function promo_release(string $ref): void {
 function promo_redeem(array $b): void {
     if (empty($b['promo_code'])) return;
     $ref = $b['ref'];
+    $u = q('SELECT k.unlimited FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=?', [$b['promo_code']])->fetch();
+    if ($u && (int)$u['unlimited']) { audit('promo_utilise', null, 'promo', promo_show($b['promo_code']), 'Réservation ' . $ref . ' · remise ' . money((int)$b['promo_c']) . ' (code illimité)'); return; }
     $n = q("UPDATE promo_codes SET status='redeemed', redeemed_ref=?, redeemed_at=?, held_until=NULL WHERE code=? AND status IN ('issued','held') AND (held_ref=? OR status='issued' OR held_until<?)", [$ref, now_utc(), $b['promo_code'], $ref, now_utc()])->rowCount();
     if ($n) { audit('promo_utilise', null, 'promo', promo_show($b['promo_code']), 'Réservation ' . $ref . ' · remise ' . money((int)$b['promo_c'])); return; }
     $cur = q('SELECT status, redeemed_ref FROM promo_codes WHERE code=?', [$b['promo_code']])->fetch();
@@ -129,6 +159,23 @@ function promo_redeem(array $b): void {
     audit('promo_anomalie', null, 'promo', promo_show($b['promo_code']), 'Paiement reçu sur ' . $ref . ' mais le code était déjà utilisé ailleurs.');
     try { notify_manager($b, 'ANOMALIE code promo', 'Le code ' . promo_show($b['promo_code']) . ' a été utilisé deux fois (' . $ref . '). Vérifiez dans l\'administration.'); } catch (Throwable $e) {}
 }
+
+/* ---------- Informe por colaborador (atribucion) ---------- */
+/** Reservas PAGADAS (reales, no de prueba) hechas con los codigos de una campana. Base de la comision = total de la reserva (ya con la rebaja)
+    menos lo reembolsado; las reservas reembolsadas o anuladas del todo no cuentan. Comision en centesimas de % (comm_bp). */
+function promo_report(int $campId, int $commBp): array {
+    $rows = q("SELECT b.ref, b.customer_name, b.email, b.kind, b.item_label, b.total_c, b.promo_c, b.paid_c, b.refunded_c, b.paid_at, b.promo_code FROM bookings b
+               WHERE b.status='paid' AND " . sql_real('b') . " AND b.promo_code IN (SELECT code FROM promo_codes WHERE campaign_id=?) ORDER BY b.paid_at DESC, b.id DESC", [$campId])->fetchAll();
+    $t = ['n' => 0, 'clients' => 0, 'base_c' => 0, 'disc_c' => 0, 'comm_c' => 0]; $mails = [];
+    foreach ($rows as &$r) {
+        $r['base_c'] = max(0, (int)$r['total_c'] - (int)$r['refunded_c']);
+        $r['comm_c'] = intdiv($r['base_c'] * $commBp + 5000, 10000);
+        $t['n']++; $t['base_c'] += $r['base_c']; $t['disc_c'] += (int)$r['promo_c']; $t['comm_c'] += $r['comm_c']; $mails[mb_strtolower($r['email'])] = 1;
+    } unset($r);
+    $t['clients'] = count($mails);
+    return [$rows, $t];
+}
+function promo_comm_text(int $bp): string { return rtrim(rtrim(number_format($bp / 100, 2, ',', ''), '0'), ',') . ' %'; }
 
 /* ---------- Listas ---------- */
 function promo_rule(array $l): array {
@@ -197,12 +244,12 @@ function promo_send(array $code, array $camp): bool {
 /* ---------- API publica: comprobar un codigo (solo informa; el canje real se decide al reservar) ---------- */
 function promo_api_check(array $in): array {
     promo_ensure();
-    $code = promo_norm($in['code'] ?? ''); $kind = (string)($in['kind'] ?? ''); $email = s_clean($in['email'] ?? '', 160);
+    $code = promo_norm($in['code'] ?? ''); $kind = (string)($in['kind'] ?? ''); $email = s_clean($in['email'] ?? '', 160); $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     if (!isset(B_KIND[$kind])) throw new BookingError('Type de réservation inconnu.');
-    if (strlen($code) < 8) promo_fail();
+    if (strlen($code) < PROMO_MIN_LEN) promo_fail();
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();
     if ((int)$r['bind'] && $r['email'] !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strtolower($email) !== $r['email'])) promo_fail();
-    return ['ok' => true, 'code' => promo_show($code), 'type' => $r['type'], 'value' => (int)$r['value'], 'scope' => explode(',', $r['scope']), 'min_pay' => PROMO_MIN_PAY_C / 100];
+    return ['ok' => true, 'code' => promo_show($code), 'type' => $r['type'], 'value' => (int)$r['value'], 'full_only' => (int)$r['full_only'] === 1, 'scope' => explode(',', $r['scope']), 'min_pay' => PROMO_MIN_PAY_C / 100];
 }

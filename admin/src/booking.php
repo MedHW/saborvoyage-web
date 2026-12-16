@@ -491,7 +491,7 @@ function booking_create(array $in): array {
     if ($pcode !== '') {
         // la même personne qui réessaie après un paiement abandonné ou refusé retrouve son code : on libère la retenue de ses essais encore en attente
         try { promo_ensure(); foreach (q("SELECT ref FROM bookings WHERE status='pending' AND promo_code=? AND LOWER(email)=?", [$pcode, mb_strtolower($mail)])->fetchAll() as $old) promo_release($old['ref']); } catch (Throwable $e) {}
-        [$promo, $disc] = promo_validate($pcode, $p['kind'], $mail, $p['total_c']);
+        [$promo, $disc] = promo_validate($pcode, $p['kind'], $mail, $p['total_c'], '', $mode);
         $p['details']['promo'] = ['code' => $pcode, 'before_c' => $p['total_c'], 'disc_c' => $disc];
         $p['total_c'] -= $disc;
     }
@@ -575,6 +575,7 @@ function booking_retry(array $b): array {
     if (!empty($b['promo_code'])) { // la remise reste liee a cette reserva : on retient de nouveau le code, ou on refuse si quelqu'un d'autre l'a pris entre-temps
         $pr = promo_find($b['promo_code'], $b['ref']);
         if (!$pr) throw new BookingError('Le code promotionnel de cette réservation n\'est plus disponible. Faites une nouvelle réservation.', 409, ['code' => 'promo']);
+        if ((int)$pr['full_only'] && $b['pay_mode'] === 'dep') throw new BookingError('Ce code n\'est valable que si vous payez la totalité maintenant. Faites une nouvelle réservation.', 409, ['code' => 'promo_full']);
         promo_reserve($pr, $b['ref']);
     }
     $g = gw_create($b);
