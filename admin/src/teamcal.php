@@ -9,7 +9,7 @@ declare(strict_types=1);
 const TC_CALS = ['tr' => 'Trajets', 'ex' => 'Excursions', 'ac' => 'Logements'];
 /** Couleurs distinctes attribuées aux chauffeurs (une par personne, fixe tant qu'on ne la change pas). */
 const TC_PALETTE = ['#A8512D', '#2F5D7C', '#3E6B4E', '#6B4A7A', '#C08A12', '#1F7A7A', '#B03A5B', '#4B5FA8', '#7A8A2F', '#5C6B73', '#9C2F2F'];
-const TC_LEVELS = ['edit' => 'Peut attribuer', 'view' => 'Lecture seule'];
+const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture seule'];
 
 function ensure_tc_schema(): void {
     static $done = false; if ($done) return; $done = true;

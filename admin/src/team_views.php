@@ -163,7 +163,7 @@ function team_route(array $u, string $path, string $method): never {
         }
         $cbNew = ''; foreach (TC_CALS as $k => $v) $cbNew .= '<label class="ck"><input type="checkbox" name="cals[]" value="' . $k . '" checked> ' . h($v) . '</label> ';
         $lvNew = ''; foreach (TC_LEVELS as $k => $v) $lvNew .= '<option value="' . $k . '">' . h($v) . '</option>';
-        tm_page($u, '/users/calendrier', 'Chaque personne voit seulement ce qui est coché. « Peut attribuer » permet de dire qui s\'occupe d\'un trajet. Ces comptes n\'ouvrent pas l\'administration.',
+        tm_page($u, '/users/calendrier', 'Chaque personne voit seulement ce qui est coché. « Peut attribuer un chauffeur » permet de dire qui s\'occupe d\'un trajet. Ces comptes n\'ouvrent pas l\'administration.',
             '<p class="hint"><a href="' . h(tc_base()) . '" target="_blank" rel="noopener">' . h(preg_replace('#^https?://#', '', tc_base())) . '</a></p>' . '<ul class="sv-tm-l">' . ($rows ?: '<li class="hint">Aucun accès pour le moment.</li>') . '</ul><details class="sv-tm-add"><summary>Ajouter un accès</summary><form method="post" class="sv-card flat">' . tm_hidden('cal_add')
           . field('Utilisateur', 'username', 'text', 'autocapitalize="none" required') . field('Nom affiché (ex. Badr)', 'name') . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password" required')
           . '<div class="sv-f"><span>Calendriers visibles</span><div>' . $cbNew . '</div></div><label class="ck"><input type="checkbox" name="tasks" value="1"> Accès aux tâches</label>'
