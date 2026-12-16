@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/support.php';
 /* version por fecha del archivo: el navegador (y el CDN) recargan el CSS/JS en cuanto cambia */
 function av(string $f): string { return (string)(@filemtime(__DIR__ . '/../assets/' . $f) ?: 1); }
 function page(string $title, string $body, string $class = '', string $formAction = ''): never {

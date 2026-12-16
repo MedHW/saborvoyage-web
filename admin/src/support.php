@@ -1,0 +1,36 @@
+<?php
+declare(strict_types=1);
+/* Soutien technique : compte admin en lecture seule limité à certaines sections. Chargé par views.php (le menu en dépend). */
+const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendriers', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
+/** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
+function sup_section_of(string $path): string {
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/api' => 'contenu', '/promos' => 'promos', '/bureaucratie' => 'factures',
+        '/calendriers' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/users' => '#owner', '/log' => '#owner'];
+    if ($path === '/') return 'resa';
+    foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
+    return '#owner';
+}
+/** Sections visibles pour ce compte ; null = tout (propriétaire, gestionnaire, ou ancien compte lecture seule sans choix). */
+function sup_scope(array $u): ?array {
+    if (($u['role'] ?? '') !== 'viewer') return null;
+    $sc = $u['scope'] ?? null;
+    if ($sc === null || $sc === '') return null;
+    return array_values(array_filter(array_map('trim', explode(',', (string)$sc)), fn($x) => isset(SUP_SECTIONS[$x])));
+}
+function sup_allows(array $u, string $section): bool {
+    if ($section === '') return true;
+    if ($section === '#owner') return ($u['role'] ?? '') === 'owner';
+    $sc = sup_scope($u);
+    return $sc === null || in_array($section, $sc, true);
+}
+/** Barrière serveur : un compte de soutien ne lit rien hors de ses sections (pages, exports CSV, API, recherche). */
+function sup_gate(array $u, string $path): void {
+    if (sup_scope($u) === null) return;
+    $sec = sup_section_of($path);
+    if (sup_allows($u, $sec)) return;
+    if ($path === '/') { foreach (['/reservations' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/promos' => 'promos', '/bureaucratie' => 'factures', '/calendriers' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash'] as $h => $k) if (sup_allows($u, $k)) { header('Location: ' . $h, true, 302); exit; } header('Location: /account', true, 302); exit; }
+    if (str_starts_with($path, '/api/')) json_out(['error' => 'forbidden'], 403);
+    http_response_code(403);
+    shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>');
+}
+
