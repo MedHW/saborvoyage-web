@@ -12,6 +12,17 @@ ADM.add({
 /* menu */
 "Administration":["Administration","Administración"],"Menu":["Menu","Menú"],"Accueil":["Home","Inicio"],"Réservations":["Bookings","Reservas"],"Statistiques":["Statistics","Estadísticas"],"Contenu du site":["Site content","Contenido del sitio"],
 "Gestion":["Management","Gestión"],"Compte":["Account","Cuenta"],"Codes promo":["Promo codes","Códigos promo"],"Factures":["Invoices","Facturas"],"Calendriers":["Calendars","Calendarios"],"Avis Telegram":["Telegram alerts","Avisos de Telegram"],"Corbeille":["Trash","Papelera"],
+"Calendrier & tâches":["Calendar & tasks","Calendario y tareas"],"Chauffeurs":["Drivers","Conductores"],"Aucun accès":["No access","Sin acceso"],"Photo":["Photo","Foto"],"Changer la photo":["Change photo","Cambiar foto"],"Retirer la photo":["Remove photo","Quitar foto"],
+"Nom affiché":["Display name","Nombre visible"],"Nouveau mot de passe":["New password","Nueva contraseña"],"Accès aux tâches":["Access to tasks","Acceso a las tareas"],"Tâches":["Tasks","Tareas"],"Calendriers visibles":["Visible calendars","Calendarios visibles"],
+"Ajouter un utilisateur":["Add a user","Añadir un usuario"],"Ajouter un accès":["Add an access","Añadir un acceso"],"Ajouter un chauffeur":["Add a driver","Añadir un conductor"],"Créer l'accès":["Create access","Crear acceso"],"Ajouter":["Add","Añadir"],
+"Compte calendrier":["Calendar account","Cuenta de calendario"],"Nom libre":["Free name","Nombre libre"],"Retirer ce chauffeur ?":["Remove this driver?","¿Quitar este conductor?"],"Photo enregistrée.":["Photo saved.","Foto guardada."],"Photo retirée.":["Photo removed.","Foto quitada."],
+"2FA activée":["2FA on","2FA activada"],"2FA à configurer":["2FA to set up","2FA por configurar"],"jamais connecté":["never signed in","nunca ha entrado"],"Nom enregistré.":["Name saved.","Nombre guardado."],"Accès enregistré.":["Access saved.","Acceso guardado."],"Accès mis à jour.":["Access updated.","Acceso actualizado."],"Accès supprimé.":["Access deleted.","Acceso eliminado."],
+"Couleur enregistrée.":["Color saved.","Color guardado."],"Chauffeur retiré.":["Driver removed.","Conductor quitado."],"Ce nom existe déjà.":["This name already exists.","Este nombre ya existe."],"Nom manquant.":["Missing name.","Falta el nombre."],
+"Format accepté : JPG, PNG ou WebP.":["Accepted formats: JPG, PNG or WebP.","Formatos admitidos: JPG, PNG o WebP."],"Fichier invalide (8 Mo maximum).":["Invalid file (8 MB maximum).","Archivo no válido (máximo 8 MB)."],
+"Cochez au moins un calendrier ou les tâches.":["Tick at least one calendar or tasks.","Marque al menos un calendario o las tareas."],
+"Propriétaire : tout, y compris équipe et activité. Gestionnaire : modifie logements, excursions, transferts, photos, prix. Lecture seule : consulte sans modifier.":["Owner: everything, including team and activity. Manager: edits stays, tours, transfers, photos, prices. Read-only: views without editing.","Propietario: todo, incluido equipo y actividad. Gestor: edita alojamientos, excursiones, traslados, fotos y precios. Solo lectura: consulta sin modificar."],
+"Les noms proposés quand on attribue un trajet ou une excursion, et la couleur de chacun dans le calendrier. Chaque chauffeur garde sa couleur ; elle change ici seulement.":["The names offered when assigning a transfer or tour, and each one's color in the calendar. Each driver keeps their color; it only changes here.","Los nombres que se ofrecen al asignar un traslado o excursión, y el color de cada uno en el calendario. Cada conductor conserva su color; solo cambia aquí."],
+"Chaque personne voit seulement ce qui est coché. « Peut attribuer » permet de dire qui s'occupe d'un trajet. Ces comptes n'ouvrent pas l'administration.":["Each person only sees what is ticked. “Can assign” lets them say who handles a transfer. These accounts do not open the admin.","Cada persona solo ve lo marcado. «Puede asignar» permite indicar quién se encarga de un traslado. Estas cuentas no abren la administración."],"Aucun chauffeur pour le moment.":["No drivers yet.","Aún no hay conductores."],"Aucun accès pour le moment.":["No access yet.","Aún no hay accesos."],
 "Équipe":["Team","Equipo"],"Activité":["Activity","Actividad"],"Mon compte":["My account","Mi cuenta"],"Se déconnecter":["Sign out","Cerrar sesión"],"Stats":["Stats","Estadísticas"],"Contenu":["Content","Contenido"],"Plus":["More","Más"],
 "Rechercher une réservation":["Search a booking","Buscar una reserva"],"À regarder":["To check","Por revisar"],"Langue":["Language","Idioma"],
 /* accueil */
@@ -223,6 +234,8 @@ ADM.rule(/^(\d+) nuits?$/,r=>[r[1]+(r[1]==='1'?' night':' nights'),r[1]+(r[1]===
 ADM.rule(/^(\d+) photos?$/,r=>[r[1]+(r[1]==='1'?' photo':' photos'),r[1]+(r[1]==='1'?' foto':' fotos')]);
 ADM.rule(/^(\d+) places$/,r=>[r[1]+' seats',r[1]+' plazas']);
 ADM.rule(/^dès (.+)$/,r=>['from '+r[1],'desde '+r[1]]);
+ADM.rule(/^dernière connexion (.+) UTC$/,r=>['last sign-in '+r[1]+' UTC','último acceso '+r[1]+' UTC']);
+ADM.rule(/^(\d+) attributions?$/,r=>[r[1]+(r[1]==='1'?' assignment':' assignments'),r[1]+(r[1]==='1'?' asignación':' asignaciones')]);
 ADM.rule(/^Version du (.+)$/,r=>['Version of '+r[1],'Versión del '+r[1]]);
 ADM.rule(/^Connecté : (.+)$/,r=>['Signed in: '+r[1],'Conectado: '+r[1]]);
 })();

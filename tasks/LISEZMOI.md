@@ -1,6 +1,5 @@
-# tasks.saborvoyage.com
+# tasks.saborvoyage.com (ancien)
 
-Liste de tâches partagée (Mohamed + Badr). PHP sans base de données : `data/tasks.json` (hors Git).
-- `users.php` : empreintes bcrypt des codes (jamais en clair). 5 erreurs = blocage 15 min.
-- Sous-domaine Hostinger : racine du document = `public_html/tasks`.
-- `data/` doit être inscriptible par PHP et survit aux déploiements (ignoré par Git).
+La liste de tâches est maintenant l'onglet « Tâches » de **calendar.saborvoyage.com** (code : `calendar/assets/tk.js`, données en base : table `cal_tasks`).
+Ce dossier ne sert plus qu'à rediriger. `data/tasks.json` n'est lu qu'une fois, à la première ouverture de l'onglet, pour reprendre les tâches existantes.
+Les accès se règlent dans Admin > Équipe > Calendrier & tâches (case « Tâches »).

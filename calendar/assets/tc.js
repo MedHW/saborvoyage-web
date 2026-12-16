@@ -9,7 +9,7 @@
   var PAL = ['#A8512D', '#3E6B4E', '#2F5D7C', '#8C6212', '#6B4A7A', '#4F6B6B', '#7A3A4A', '#566B2F'];
   var LBL = { tr: { one: 'trajet', many: 'trajets', who: 'Chauffeur', empty: 'Aucun trajet ce jour' }, ex: { one: 'excursion', many: 'excursions', who: 'Guide / chauffeur', empty: 'Aucune excursion ce jour' }, ac: { one: 'séjour', many: 'séjours', who: 'Qui s\'en occupe', empty: '' } };
   var L = LBL[B.cal];
-  var S = { week: monday(B.today), day: B.today, ev: [], rows: [], people: [], bands: [], b1: null, e2: null, json: '', anim: true, loaded: '' };
+  var S = { colors: {}, photos: {}, week: monday(B.today), day: B.today, ev: [], rows: [], people: [], bands: [], b1: null, e2: null, json: '', anim: true, loaded: '' };
 
   /* ---------- dates ---------- */
   function pd(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -24,7 +24,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function plural(n, k) { return n + ' ' + (n === 1 ? L.one : L.many); }
   function days() { return MQ.matches ? [S.day] : [0, 1, 2, 3, 4, 5, 6].map(function (i) { return add(S.week, i); }); }
-  function col(name) { if (!name) return null; var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
+  function col(name) { if (!name) return null; if (S.colors[name]) return S.colors[name]; var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
   function evOn(d) { return S.ev.filter(function (e) { return e.date === d; }); }
 
   /* ---------- données ---------- */
@@ -37,7 +37,7 @@
     }).then(function (j) {
       if (key !== S.week) return;
       var js = JSON.stringify([j.events, j.rows]);
-      S.people = j.people || []; S.rows = j.rows || [];
+      S.people = j.people || []; S.colors = j.colors || S.colors; S.photos = j.photos || S.photos; S.rows = j.rows || [];
       if (silent && js === S.json) return;
       S.json = js; S.ev = j.events; S.loaded = key;
       render(silent);
@@ -193,7 +193,7 @@
   function key() { return this.day + '|' + this.list.map(function (e) { return e.id; }).join(','); }
 
   /* ---------- panneaux ---------- */
-  function who(e) { var c = col(e.who); return e.who ? '<span class="chip" style="--c:' + c + '">' + esc(e.who) + '</span>' : '<span class="chip un">À attribuer</span>'; }
+  function who(e) { var c = col(e.who), ph = S.photos[e.who]; return e.who ? '<span class="chip" style="--c:' + c + '">' + (ph ? '<img src="/assets/ph/' + esc(ph) + '.jpg" alt="" width="18" height="18">' : '') + esc(e.who) + '</span>' : '<span class="chip un">À attribuer</span>'; }
   function findBand() { return S.bands.filter(function (b) { return b.key() === S.b1; })[0]; }
   function findEv(id) { return S.ev.filter(function (e) { return e.id === id; })[0]; }
   function paintPanels(quiet) {
@@ -251,7 +251,7 @@
     ok.className = 'ok'; ok.textContent = 'Enregistrement…';
     fetch('/api/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ev: e.id, who: v, csrf: B.csrf }) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
-      .then(function (x) { if (!x[0]) { ok.className = 'ko'; ok.textContent = x[1].error || 'Échec.'; return; } e.who = x[1].who; S.people = x[1].people || S.people; S.json = ''; refresh(true); var o = document.querySelector('.pan.on .ok'); if (o) o.textContent = e.who ? 'Attribué à ' + e.who + '.' : 'Attribution retirée.'; })
+      .then(function (x) { if (!x[0]) { ok.className = 'ko'; ok.textContent = x[1].error || 'Échec.'; return; } e.who = x[1].who; S.people = x[1].people || S.people; S.colors = x[1].colors || S.colors; S.json = ''; refresh(true); var o = document.querySelector('.pan.on .ok'); if (o) o.textContent = e.who ? 'Attribué à ' + e.who + '.' : 'Attribution retirée.'; })
       .catch(function () { ok.className = 'ko'; ok.textContent = 'Connexion impossible.'; });
   }
   function refresh(keep) { render(true); }

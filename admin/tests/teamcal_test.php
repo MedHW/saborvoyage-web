@@ -54,5 +54,32 @@ ok(in_array('Youssef x', tc_people(), true) && in_array('Badr', tc_people(), tru
 [$g3] = tc_assign($u, 'SV-ZZZZZZZ-out', 'X'); ok(!$g3, 'réservation inconnue refusée');
 $testRef = q("SELECT ref FROM bookings WHERE gateway='sandbox'")->fetch()['ref'];
 [$g4] = tc_assign($u, $testRef . '-out', 'X'); ok(!$g4, 'réservation TEST refusée');
+
+/* couleurs : une teinte différente par chauffeur, stable */
+db()->exec('DELETE FROM cal_colors');
+$c1 = tc_colors(['Anna', 'Bruno', 'Chloé']);
+ok(count(array_unique($c1)) === 3, 'trois chauffeurs = trois couleurs différentes');
+ok(tc_colors(['Anna', 'Bruno', 'Chloé']) === $c1 && tc_colors(['Bruno'])['Bruno'] === $c1['Bruno'], 'les couleurs restent fixes');
+$many = []; for ($i = 0; $i < count(TC_PALETTE); $i++) $many[] = "D$i";
+ok(count(array_unique(tc_colors($many))) >= count(TC_PALETTE) - 3, 'jusqu\'à ' . count(TC_PALETTE) . ' chauffeurs : teintes toutes distinctes (hors les 3 déjà pris)');
+ok(in_array('Anna', tc_people(), true), 'un chauffeur ajouté sans compte est proposé dans les attributions');
+
+/* tâches : permission par personne, reprise unique */
+ok(!tc_can_tasks($u), 'tâches : refusées par défaut');
+q('UPDATE cal_users SET tasks=1'); $u = q('SELECT * FROM cal_users WHERE username=?', ['badr'])->fetch();
+ok(tc_can_tasks($u), 'tâches : accordées par la case cochée');
+db()->exec('DELETE FROM cal_tasks');
+$seedN = count(json_decode((string)file_get_contents($root . '/src/tasks_seed.json'), true)['tasks']);
+$l0 = tc_tasks_list(); ok(count($l0) >= 1 && $l0[0]['by'] !== '', 'première ouverture : tâches reprises (' . count($l0) . ')');
+[$ok1] = tc_tasks_do($u, 'add', ['text' => '  Appeler le garage ', 'term' => 'short']); [$ok2] = tc_tasks_do($u, 'add', ['text' => '', 'term' => 'short']); [$ok3] = tc_tasks_do($u, 'add', ['text' => 'x', 'term' => 'zzz']);
+ok($ok1 && !$ok2 && !$ok3, 'ajout : texte vide ou terme inconnu refusés');
+$mine1 = array_values(array_filter(tc_tasks_list(), fn($t) => $t['text'] === 'Appeler le garage'))[0] ?? null;
+ok($mine1 && $mine1['by'] === 'Badr' && $mine1['state'] === 'todo', 'tâche signée du nom affiché');
+[$ok4] = tc_tasks_do($u, 'upd', ['id' => $mine1['id'], 'state' => 'done']); [$ok5] = tc_tasks_do($u, 'upd', ['id' => $mine1['id'], 'state' => 'zzz']);
+ok($ok4 && !$ok5, 'changement d\'état : valeurs inconnues refusées');
+[$ok6] = tc_tasks_do($u, 'del', ['id' => '_boot']); ok(!$ok6, 'la ligne technique n\'est pas supprimable');
+[$ok7] = tc_tasks_do($u, 'del', ['id' => $mine1['id']]); ok($ok7 && count(tc_tasks_list()) === count($l0), 'suppression');
+$n = count(tc_tasks_list()); db()->exec("DELETE FROM cal_tasks WHERE id<>'_boot'"); ok(count(tc_tasks_list()) === 0, 'liste vidée : elle ne se remplit pas de nouveau toute seule');
+ok(photo_url('ph-0123456789abcdef', '/p/') === '/p/ph-0123456789abcdef.jpg' && photo_url('../etc/passwd') === '', 'photo : nom de fichier contrôlé');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon\n";
 exit($fail ? 1 : 0);
