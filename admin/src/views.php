@@ -52,7 +52,7 @@ function topbar(array $u, string $cur = ''): string {
     $todo = nav_todo();
     $l = fn($href, $t, $k, $extra = '') => '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $t . $extra . '</a>';
     $badge = $todo ? '<i class="nb" title="À regarder">' . $todo . '</i>' : '';
-    $main = $l('/', 'Accueil', 'home') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/stats', 'Statistiques', 'stats') . $l('/contenu', 'Contenu du site', 'panel');
+    $main = $l('/', 'Accueil', 'home') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/clients', 'Clients', 'clients') . $l('/stats', 'Statistiques', 'stats') . $l('/contenu', 'Contenu du site', 'panel');
     $mgmt = $l('/promos', 'Codes promo', 'promos') . $l('/bureaucratie', 'Factures', 'bureau') . $l('/calendriers', 'Calendriers', 'cal') . $l('/telegram', 'Avis Telegram', 'tg') . $l('/trash', 'Corbeille', 'trash');
     $acct = ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';

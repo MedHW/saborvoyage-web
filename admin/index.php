@@ -15,6 +15,7 @@ require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/promo_views.php';
+require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
 require __DIR__ . '/src/teamcal.php';
@@ -404,6 +405,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     if (isset($rm[1])) resa_detail($u, $rm[1]);
     resa_list($u);
 }
+
+if ($path === '/clients') clients_page($u);
 
 if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_schema(); promo_route($u, $path, $method); }
 
