@@ -249,6 +249,7 @@ if (!$u) {
     header('Location: /login'); exit;
 }
 
+sup_gate($u, $path);
 if ($path === '/') home_page($u);
 if ($path === '/contenu') { ical_lazy(); panel_page($u); }
 

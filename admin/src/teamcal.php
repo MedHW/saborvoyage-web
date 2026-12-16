@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 const TC_CALS = ['tr' => 'Trajets', 'ex' => 'Excursions', 'ac' => 'Logements'];
 /** Couleurs distinctes attribuées aux chauffeurs (une par personne, fixe tant qu'on ne la change pas). */
-const TC_PALETTE = ['#A8512D', '#2F5D7C', '#3E6B4E', '#6B4A7A', '#C08A12', '#1F7A7A', '#B03A5B', '#4B5FA8', '#7A8A2F', '#5C6B73', '#9C2F2F'];
-const TC_LEVELS = ['edit' => 'Peut attribuer', 'view' => 'Lecture seule'];
+const TC_PALETTE = ['#A8512D', '#2F5D7C', '#3E6B4E', '#6B4A7A', '#C08A12', '#1F7A7A', '#B03A5B', '#4B5FA8', '#7A8A2F', '#5C6B73', '#9C2F2F', '#D96C9E', '#2E9BD6', '#2B2B2B', '#7BB661', '#E0832F'];
+const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture seule'];
+/** Rôles des comptes du calendrier. coord = répartiteur (voit les calendriers cochés, peut attribuer les chauffeurs) ; les trois autres ne voient QUE ce qui leur est confié. */
+const TC_ROLES = ['coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TC_ROLE_CAL = ['driver' => 'tr', 'stays' => 'ac', 'tours' => 'ex'];
 
 function ensure_tc_schema(): void {
     static $done = false; if ($done) return; $done = true;
@@ -20,6 +23,11 @@ function ensure_tc_schema(): void {
     try { $p->query('SELECT photo FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT tasks FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN tasks TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT photo FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
+    try { $p->query('SELECT role FROM cal_users LIMIT 1'); } catch (Throwable $e) {
+        try { $p->exec("ALTER TABLE cal_users ADD COLUMN role VARCHAR(8) NOT NULL DEFAULT 'coord'"); } catch (Throwable $e2) {}
+        try { $p->exec("ALTER TABLE cal_users ADD COLUMN scope VARCHAR(1000) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
+    }
+    try { $p->query('SELECT scope FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE users ADD COLUMN scope VARCHAR(200) NULL'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS cal_colors (who VARCHAR(80) NOT NULL PRIMARY KEY, color VARCHAR(7) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS cal_tasks (id VARCHAR(16) NOT NULL PRIMARY KEY, txt VARCHAR(300) NOT NULL, term VARCHAR(8) NOT NULL DEFAULT 'short', state VARCHAR(8) NOT NULL DEFAULT 'todo', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts INT NOT NULL DEFAULT 0, up_ts INT NOT NULL DEFAULT 0)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS cal_assign (ev VARCHAR(64) NOT NULL PRIMARY KEY, who VARCHAR(80) NOT NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', updated_at VARCHAR(19) NOT NULL)$eng");
@@ -30,9 +38,15 @@ function tc_cals_clean($v): string {
     $a = is_array($v) ? $v : explode(',', (string)$v);
     return implode(',', array_values(array_filter(array_keys(TC_CALS), fn($k) => in_array($k, $a, true))));
 }
-function tc_user_cals(array $u): array { return array_values(array_filter(explode(',', (string)$u['cals']), fn($k) => isset(TC_CALS[$k]))); }
+function tc_role(array $u): string { return isset(TC_ROLES[$u['role'] ?? '']) ? (string)$u['role'] : 'coord'; }
+function tc_user_cals(array $u): array {
+    if (isset(TC_ROLE_CAL[tc_role($u)])) return [TC_ROLE_CAL[tc_role($u)]];
+    return array_values(array_filter(explode(',', (string)$u['cals']), fn($k) => isset(TC_CALS[$k])));
+}
+/** Éléments confiés à un gestionnaire (identifiants de logements ou d'excursions) ; '*' = tous. */
+function tc_scope(array $u): array { return array_values(array_filter(array_map('trim', explode(',', (string)($u['scope'] ?? ''))), fn($x) => $x !== '')); }
 function tc_can_tasks(array $u): bool { return !empty($u['tasks']); }
-function tc_can_edit(array $u): bool { return ($u['level'] ?? '') === 'edit'; }
+function tc_can_edit(array $u): bool { return tc_role($u) === 'coord' && ($u['level'] ?? '') === 'edit'; }
 function tc_label(array $u): string { return trim((string)$u['name']) !== '' ? trim((string)$u['name']) : (string)$u['username']; }
 
 function tc_me(): ?array {
@@ -51,6 +65,7 @@ function tc_login(string $username, string $password): array {
     $un = mb_strtolower(trim($username)); $key = mb_substr('tc:' . $un, 0, 40);
     if (throttled($key)) return [null, 'Trop d\'essais. Patientez un quart d\'heure.'];
     $u = q('SELECT * FROM cal_users WHERE username=? AND active=1', [$un])->fetch();
+    if ($u && $u['pass_hash'] === '') $u = null; // fiche sans accès (chauffeur sans connexion)
     $ok = password_verify($password, $u['pass_hash'] ?? '$2y$10$usesomesillystringforsaltuQyMmd0hx0b6gX2n1b8e9o3yCnqXe');
     note_attempt($key, $u && $ok);
     if (!$u || !$ok) return [null, 'Identifiant ou mot de passe incorrect.'];
@@ -67,7 +82,7 @@ function tc_assignments(array $uids): array {
     return $o;
 }
 /** Événements d'un calendrier entre deux dates (incluses), au format JSON consommé par assets/tc.js. */
-function tc_events(string $cal, string $from, string $to): array {
+function tc_events(string $cal, string $from, string $to, ?array $viewer = null): array {
     ensure_booking_schema(); ensure_tc_schema();
     $kind = ['tr' => 'transfer', 'ex' => 'exc', 'ac' => 'acc'][$cal] ?? '';
     if ($kind === '') return [];
@@ -93,30 +108,55 @@ function tc_events(string $cal, string $from, string $to): array {
         } elseif ($kind === 'exc') {
             $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'item' => (string)$b['item_id'], 'pax' => (int)($d['people'] ?? 0), 'hotel' => (string)($d['hotel'] ?? '')];
         } else {
-            $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'end' => (string)$b['ends_on'], 'row' => $b['item_id'] . '--' . $b['unit_id'], 'pax' => (int)($d['guests'] ?? 0),
+            $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'end' => (string)$b['ends_on'], 'item' => (string)$b['item_id'], 'row' => $b['item_id'] . '--' . $b['unit_id'], 'pax' => (int)($d['guests'] ?? 0),
                 'nights' => (int)($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on']))];
         }
     }
     $as = tc_assignments(array_column($out, 'id'));
     foreach ($out as &$e) $e['who'] = $as[$e['id']] ?? '';
-    return $out;
+    unset($e);
+    return $viewer ? tc_filter($viewer, $out, $cal) : $out;
+}
+/** Restriction côté serveur : un chauffeur ne reçoit QUE ses trajets, un gestionnaire QUE ses logements ou excursions. Les autres rôles voient tout ce que leur donne leur accès. */
+function tc_filter(array $u, array $events, string $cal): array {
+    $r = tc_role($u);
+    if ($r === 'driver') { $me = tc_label($u); return array_values(array_filter($events, fn($e) => $cal === 'tr' && ($e['who'] ?? '') === $me)); }
+    if ($r === 'stays' || $r === 'tours') {
+        if ($cal !== TC_ROLE_CAL[$r]) return [];
+        $sc = tc_scope($u); if (in_array('*', $sc, true)) return $events;
+        return array_values(array_filter($events, fn($e) => in_array((string)($e['item'] ?? ''), $sc, true)));
+    }
+    return $events;
 }
 /** Une ligne par appartement (même vide) pour le calendrier des logements. */
-function tc_rows(): array {
+function tc_rows(?array $viewer = null): array {
     $o = [];
-    foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $u) $o[] = ['key' => $r['id'] . '--' . ($u['id'] ?? ''), 'label' => (string)$r['name'], 'unit' => (string)($u['n'] ?? '')];
+    foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $u) if (!$viewer || tc_role($viewer) !== 'stays' || in_array('*', tc_scope($viewer), true) || in_array((string)$r['id'], tc_scope($viewer), true)) $o[] = ['key' => $r['id'] . '--' . ($u['id'] ?? ''), 'label' => (string)$r['name'], 'unit' => (string)($u['n'] ?? '')];
     return $o;
 }
 /** Noms proposés dans « Qui s'en occupe » : les comptes du calendrier + les noms déjà utilisés. */
-function tc_people(): array {
+function tc_people(): array { return array_column(tc_drivers(), 'name'); }
+/** Liste que voit la personne qui attribue : chauffeurs actifs (fiche avec photo, nom, couleur) puis anciens noms déjà utilisés dans des attributions. */
+function tc_drivers(): array {
     ensure_tc_schema();
-    $n = [];
-    foreach (q('SELECT username,name FROM cal_users WHERE active=1 ORDER BY name, username')->fetchAll() as $u) $n[] = tc_label($u);
-    foreach (q('SELECT DISTINCT who FROM cal_assign ORDER BY who LIMIT 100')->fetchAll() as $r) if ($r['who'] !== '') $n[] = (string)$r['who'];
-    foreach (q('SELECT who FROM cal_colors ORDER BY who LIMIT 200')->fetchAll() as $r) $n[] = (string)$r['who'];
-    return array_values(array_unique($n));
+    $o = []; $seen = [];
+    foreach (q("SELECT * FROM cal_users WHERE active=1 AND role='driver' ORDER BY name, username")->fetchAll() as $u) { $n = tc_label($u); $o[] = ['name' => $n, 'photo' => (string)$u['photo'], 'legacy' => false]; $seen[$n] = 1; }
+    foreach (q('SELECT DISTINCT who FROM cal_assign ORDER BY who LIMIT 100')->fetchAll() as $r) if ($r['who'] !== '' && !isset($seen[$r['who']])) { $o[] = ['name' => (string)$r['who'], 'photo' => '', 'legacy' => true]; $seen[$r['who']] = 1; }
+    $col = tc_colors(array_column($o, 'name'));
+    foreach ($o as &$d) $d['color'] = $col[$d['name']];
+    return $o;
 }
-/** Couleur de chaque nom : fixe, distincte tant qu'il reste des teintes libres. Les nouveaux noms reçoivent la première teinte inutilisée. */
+/** Change la couleur d'une personne. Une couleur déjà prise par quelqu'un d'autre est refusée. Retourne [ok, erreur]. */
+function tc_color_set(string $who, string $color): array {
+    $color = strtoupper($color);
+    if (!in_array($color, TC_PALETTE, true)) return [false, 'Couleur inconnue.'];
+    tc_colors([$who]);
+    $by = q('SELECT who FROM cal_colors WHERE color=? AND who<>? LIMIT 1', [$color, $who])->fetch();
+    if ($by) return [false, 'Cette couleur est déjà prise par ' . $by['who'] . '.'];
+    q('UPDATE cal_colors SET color=? WHERE who=?', [$color, $who]);
+    return [true, ''];
+}
+/** Couleur de chaque nom : fixe et unique tant qu'il reste des teintes libres (16). Un nouveau nom reçoit la première teinte inutilisée. */
 function tc_colors(array $names): array {
     ensure_tc_schema();
     $have = []; foreach (q('SELECT who,color FROM cal_colors')->fetchAll() as $r) $have[$r['who']] = $r['color'];
@@ -132,7 +172,7 @@ function tc_colors(array $names): array {
 /** Photos de profil des personnes qui ont un compte calendrier (nom affiché → fichier). */
 function tc_photos(): array {
     ensure_tc_schema(); $o = [];
-    foreach (q("SELECT username,name,photo FROM cal_users WHERE active=1 AND photo<>''")->fetchAll() as $u) $o[tc_label($u)] = $u['photo'];
+    foreach (q("SELECT username,name,photo FROM cal_users WHERE active=1 AND photo<>'' AND role='driver'")->fetchAll() as $u) $o[tc_label($u)] = $u['photo'];
     return $o;
 }
 /** Enregistre une photo de profil : carré 320 px, JPEG recodé (aucune métadonnée). Retourne [nom|null, erreur]. */
@@ -208,8 +248,11 @@ function tc_assign(array $u, string $ev, string $who): array {
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $b = booking_get($m[1]);
     if (!$b || $b['status'] !== 'paid' || b_test($b)) return [false, 'Réservation introuvable.'];
+    if (!tc_can_edit($u)) return [false, 'Lecture seule : vous ne pouvez pas attribuer.'];
     $who = trim(preg_replace('/\s+/u', ' ', strip_tags($who)));
     $who = mb_substr($who, 0, 60);
+    $cur = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
+    if ($who !== '' && $who !== $cur && !in_array($who, tc_people(), true)) return [false, 'Choisissez un chauffeur de la liste.'];
     if ($who === '') q('DELETE FROM cal_assign WHERE ev=?', [$ev]);
     elseif (q('SELECT 1 FROM cal_assign WHERE ev=?', [$ev])->fetch()) q('UPDATE cal_assign SET who=?, by_user=?, updated_at=? WHERE ev=?', [$who, $u['username'], gmdate('Y-m-d H:i:s'), $ev]);
     else q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, $who, $u['username'], gmdate('Y-m-d H:i:s')]);
