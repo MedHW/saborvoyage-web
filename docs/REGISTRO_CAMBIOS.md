@@ -4,7 +4,7 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 
 **Cómo mantenerlo**: en cada PR nuevo, añadir arriba (sección del día) una línea con n.º de PR, qué cambia y por qué; si cambia una regla, actualizar también el Manifiesto y la tarjeta de versión de `guideforyou/guide.html`.
 
-**Estado a 16-dic-2026**: `main` en `6c4b571` (#89). Abierto: #90 (pagos de prueba Payzone). Guía v2.13. `?v=20261215w`.
+**Estado a 16-dic-2026**: PRs #90-#93 fusionados; #94 (códigos promo) abierto al escribir esto. Los `?v=` y la versión de la guía cambian en cada PR: mira `index.html` y `guideforyou/guide.html`.
 
 ## Antes del repo (9–12-dic)
 - Web antigua `sabor.voyage` (WordPress + Astra): SEO flojo, sin pago online. Mohamed decide **recrearla desde cero**. Se rechazan el estilo Majorelle y los lienzos; se hacen 4 webs HTML navegables y se elige **V1 Palmeraie** (prototipo con admin en el artifact).
@@ -97,8 +97,14 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #85, #86 Admin en FR·EN·ES con selector discreto a la derecha del logo.
 - #89 Tasks: filtro «Created by» y tareas iniciales firmadas por Claude.
 
+## 2026-12-16 (PRs #90-#93)
+- #90 Pagos de prueba Payzone: detección automática de reservas TEST (cuenta de test, banderas del aviso o tarjeta de prueba conocida), TEST fuera de Accueil y del menú, una reserva TEST de alojamiento ya no bloquea fechas, «Marquer comme TEST» en un clic con avoir → los pagos de prueba de 220 y 350 MAD seguían saliendo en «Prochains services».
+- #91 Docs: este registro y `docs/MANIFIESTO.md` → traspaso a otro chat sin perder contexto.
+- #92 Admin: sección **Clientes** (`/clients`): una fila por persona (clave e-mail o teléfono), solo reservas pagadas y reales, filtros por umbral y botón para crear una lista promo → base de las promociones por fidelidad («tras 5 viajes, uno gratis», segunda fase sin hacer).
+- #93 **Equipo en 3 páginas** (Administración, Calendrier & tâches, Chauffeurs) con foto, **tareas dentro de calendar.saborvoyage.com** (pestaña «Tâches», permiso «Accès aux tâches» por persona, tabla `cal_tasks`) y color fijo por chófer → sustituye el login propio de tasks.saborvoyage.com.
+
 ## Abierto
-- #90 Pagos de prueba Payzone: detección automática y TEST fuera de Accueil (pendiente del OK de Mohamed).
+- #94 Códigos promo: personalizados (p. ej. SABOR20), solo pago total, ilimitados con colaborador y comisión (pendiente de fusionar al escribir esto).
 
 ## Notas sobre la reconstrucción
 - El PR #19 no figura en `main` (no se fusionó o se cerró). Las fechas son las del commit en `main` (UTC). La fuente de verdad es `git log`.
