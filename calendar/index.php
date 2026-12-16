@@ -50,8 +50,12 @@ if ($path === '/api/events') {
     $ok = fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
     if (!in_array($c, $mine, true)) json_out(['error' => 'forbidden'], 403);
     if (!$ok($a) || !$ok($b) || $b < $a || nights_between($a, $b) > 14) json_out(['error' => 'dates'], 400);
-    $ppl = tc_people();
-    json_out(['events' => tc_events($c, $a, $b), 'people' => $ppl, 'colors' => tc_colors($ppl), 'photos' => tc_photos(), 'rows' => $c === 'ac' ? tc_rows() : [], 'now' => gmdate('c')]);
+    $ev = tc_events($c, $a, $b, $u);
+    $names = array_values(array_unique(array_filter(array_column($ev, 'who'))));
+    /* la liste complète des chauffeurs (avec photo et couleur) n'est donnée qu'à qui peut attribuer ; les autres ne reçoivent que les noms de leurs propres événements */
+    $drv = tc_can_edit($u) ? tc_drivers() : [];
+    $ppl = $drv ? array_column($drv, 'name') : [];
+    json_out(['events' => $ev, 'people' => $ppl, 'drivers' => $drv, 'colors' => tc_colors(array_values(array_unique(array_merge($ppl, $names)))), 'photos' => tc_photos(), 'rows' => $c === 'ac' ? tc_rows($u) : [], 'now' => gmdate('c')]);
 }
 if ($path === '/api/assign' && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true);
@@ -62,8 +66,8 @@ if ($path === '/api/assign' && $method === 'POST') {
     else $cal = ((string)(q('SELECT kind FROM bookings WHERE ref=?', [$ev])->fetch()['kind'] ?? '') === 'exc') ? 'ex' : 'ac';
     if (!in_array($cal, $mine, true)) json_out(['error' => 'forbidden'], 403);
     [$ok, $r] = tc_assign($u, $ev, (string)($in['who'] ?? ''));
-    $ppl = tc_people();
-    $ok ? json_out(['ok' => true, 'who' => $r, 'people' => $ppl, 'colors' => tc_colors($ppl)]) : json_out(['error' => $r], 400);
+    $drv = tc_drivers();
+    $ok ? json_out(['ok' => true, 'who' => $r, 'people' => array_column($drv, 'name'), 'drivers' => $drv, 'colors' => tc_colors(array_column($drv, 'name'))]) : json_out(['error' => $r], 400);
 }
 if ($path === '/api/tasks') {
     if (!tc_can_tasks($u)) json_out(['error' => 'forbidden'], 403);
@@ -95,7 +99,7 @@ $cal = $slug[trim($path, '/')] ?? null;
 if ($cal === null) { header('Location: /' . $home, true, 302); exit; }
 if (!in_array($cal, $mine, true)) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
 
-$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
+$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'restricted' => tc_role($u) !== 'coord', 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
 tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs($cal) . '</nav>'
   . $meBox() . '</header><div id="app"></div>', $boot);

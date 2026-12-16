@@ -239,3 +239,12 @@ a{color:inherit;text-underline-offset:2px}
   .me.open a{display:block}
   .top .brand img{height:26px}
 }
+
+/* ---------- Liste des chauffeurs (attribution en un appui) ---------- */
+.dvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:2px 0 10px}
+.dv{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:left;min-height:52px}
+.dv:hover{border-color:var(--ink)}
+.dv .dvi{flex:0 0 auto;width:38px;height:38px;border-radius:50%;overflow:hidden;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center;border:3px solid var(--c);box-sizing:border-box}
+.dv .dvi img{width:100%;height:100%;object-fit:cover;display:block}.dv .dvi i{font:600 16px/1 system-ui,sans-serif}
+.dv b{font-weight:600;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dv.on{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c);background:var(--surface)}
