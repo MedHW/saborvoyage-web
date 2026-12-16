@@ -38,7 +38,7 @@ function totp_page(array $u, string $err = ''): never {
 function ui_variant(): string { return 'a'; }
 function adm_js(): string { return '<script src="/assets/adm-i18n.js?v=' . av('adm-i18n.js') . '"></script><script src="/assets/adm-dict.js?v=' . av('adm-dict.js') . '"></script>'; }
 function ui_css(): string { return '<link rel="stylesheet" href="/assets/ui.css?v=' . av('ui.css') . '">'; }
-function ui_body(string $extra = ''): string { return trim($extra . ' ui ui-' . ui_variant()); }
+function ui_body(string $extra = ''): string { return trim(($extra === '' ? 'sv-bare ' : '') . $extra . ' ui ui-' . ui_variant()); }
 /** Pastille du menu : réservations à regarder (paiement à vérifier ou solde à encaisser). */
 function nav_todo(): int {
     try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }

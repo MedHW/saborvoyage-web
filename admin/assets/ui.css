@@ -47,6 +47,8 @@ body.ui .hint,body.ui small{color:var(--mute)}
   .ui-a .nv .g:last-child{margin-top:auto}
   .ui-a .nv .g a.out{margin-top:6px;border-top:1px solid #34322B;padding-top:12px}
   .ui-a .pn,.ui-a .st{margin-left:0}
+  /* Écrans sans session (connexion, 2FA) : pas de menu, pleine largeur */
+  body.ui-a.sv-bare{padding-left:0}
 }
 /* Mobile : barre fixe en haut + (A) barre d'onglets en bas */
 @media(max-width:899px){
