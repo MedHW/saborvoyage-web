@@ -60,6 +60,8 @@ jobs:
         run: php admin/tests/teamcal_test.php
       - name: Moyens de paiement (liste, codes PayWall)
         run: php admin/tests/pay_methods_test.php
+      - name: Chauffeur privé (estimation de départ, sans écraser)
+        run: php admin/tests/chauf_prices_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest
