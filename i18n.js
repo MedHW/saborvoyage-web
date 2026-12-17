@@ -57,7 +57,7 @@ function switcher(){
   const G='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
   const C='<svg class="lg-c" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
   const h='<div class="lang notranslate"><button type="button" class="lg-b" aria-haspopup="true" aria-expanded="false" aria-controls="lg-m" aria-label="Langue : '+names[L]+'">'+G+'<span>'+code(L)+'</span>'+C+'</button><ul class="lg-m" id="lg-m" hidden>'+['fr','en','es','ar'].map(l=>'<li><a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'"'+(l===L?' aria-current="true"':'')+'>'+names[l]+'</a></li>').join('')+'</ul></div>';
-  const call=document.getElementById('call');if(call)call.insertAdjacentHTML('beforebegin',h);
+  const top=document.querySelector('.top .wrap');if(top)top.insertAdjacentHTML('beforeend',h);
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
   addEventListener('sv:nav',upd);addEventListener('popstate',upd);
   const box=()=>document.querySelector('.lang'),btn=()=>document.querySelector('.lg-b'),menu=()=>document.querySelector('.lg-m');
