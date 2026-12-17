@@ -38,16 +38,11 @@ function name(c){try{return new Intl.DisplayNames([LOC],{type:'currency'}).of(c)
 function build(){
   if(sel||!document.body)return;const lang=document.querySelector('.lang');if(!lang)return;
   const w=document.createElement('label');w.className='cur notranslate';w.title=note();
-  w.innerHTML='<span class="cur-l">'+(T.lab||'Monnaie')+'</span><select aria-label="'+(T.lab||'Monnaie')+'">'+LIST.map(c=>'<option value="'+c+'"'+(c===cur?' selected':'')+' title="'+name(c)+'">'+c+'</option>').join('')+'</select>';
+  w.innerHTML='<span class="cur-l">'+(T.lab||'Monnaie')+'</span><svg class="cur-i" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2 0 3 5.6 1.4 5.6 4.2 0 1.3-1.2 2.1-2.9 2.1-1.3 0-2.4-.5-3-1.4M12 6.5V8M12 16v1.5"/></svg><select aria-label="'+(T.lab||'Monnaie')+'">'+LIST.map(c=>'<option value="'+c+'"'+(c===cur?' selected':'')+' title="'+name(c)+'">'+c+'</option>').join('')+'</select>';
   sel=w.querySelector('select');sel.addEventListener('change',()=>C.set(sel.value));
   lang.insertAdjacentElement('beforebegin',w);
-  /* mobile : la monnaie flotte sous l'en-tête et défile avec la page (fixe, elle recouvrait les formulaires) */
-  const mq=matchMedia('(max-width:600px)'),put=()=>{if(mq.matches)document.body.appendChild(w);else lang.insertAdjacentElement('beforebegin',w)};
-  put();mq.addEventListener&&mq.addEventListener('change',put);
   const st=document.createElement('style');
-  st.textContent='.cur{display:inline-flex;align-items:center;margin-left:auto;margin-right:8px}.cur-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}'+
-   '.cur select{font:inherit;font-size:13px;font-weight:800;letter-spacing:.03em;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 10px;width:82px;cursor:pointer}'+
-   '.cur select option{color:#222;background:#fff}.cur+.lang{margin-left:0}@media(max-width:600px){.cur{position:absolute;right:10px;top:72px;margin:0;z-index:30}.cur select{width:66px;padding:6px 4px 6px 9px;font-size:12px;color:#2b1a12;background:#fff;border:1px solid rgba(0,0,0,.14);box-shadow:0 2px 10px rgba(0,0,0,.2)}}';
+  st.textContent='.cur{position:relative;display:inline-flex;align-items:center;margin:0}.cur-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.cur-i{position:absolute;left:11px;top:50%;margin-top:-7.5px;color:#fff;pointer-events:none;opacity:.9}.cur select{font:inherit;font-size:13px;font-weight:800;letter-spacing:.03em;color:#fff;background:none;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 8px 8px 30px;width:96px;cursor:pointer;line-height:1.2}.cur select:hover{border-color:rgba(255,255,255,.5)}.cur select option{color:#222;background:#fff}@media(max-width:600px){.cur select{width:78px;padding:9px 2px 9px 26px;font-size:12px}.cur-i{left:9px}}';
   document.head.appendChild(st);
 }
 function sync(){if(sel){sel.value=cur;sel.parentNode.title=note()}}
