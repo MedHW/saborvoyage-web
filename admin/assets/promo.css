@@ -24,3 +24,5 @@ fieldset.sv-f{border:0;padding:0;margin:0}
 .pr-cn{font-size:13px;color:#56625C}
 .pr-s{display:block}.pr-ren summary{cursor:pointer;display:inline}.pr-ren form{margin-top:6px;display:flex;gap:8px;flex-wrap:wrap}.pr-ren input{min-width:0;flex:1 1 140px}
 .pr-act form{display:inline-flex;gap:8px;flex-wrap:wrap}
+.pr-g{margin:22px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6F655C;font-weight:600}
+.pr-f{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.pr-f a{border:1px solid #E2D9CC;border-radius:999px;padding:6px 14px;font-size:13.5px;text-decoration:none;color:inherit;background:#fff}.pr-f a.on{background:#1A1512;color:#fff;border-color:#1A1512}

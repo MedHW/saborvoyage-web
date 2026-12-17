@@ -32,8 +32,8 @@ function clients_aggregate(): array {
         $key = $em !== '' ? $em : 'tel:' . preg_replace('/\D+/', '', $ph);
         if ($key === 'tel:') continue;
         $c = &$out[$key];
-        if (!isset($c)) $c = ['email' => $em, 'phone' => '', 'first' => '', 'last' => '', 'transfer' => 0, 'acc' => 0, 'exc' => 0, 'n' => 0, 'cents' => 0, 'since' => '', 'last_at' => ''];
-        if ($b['kind'] === 'transfer' || $b['kind'] === 'acc' || $b['kind'] === 'exc') $c[$b['kind']]++;
+        if (!isset($c)) $c = ['email' => $em, 'phone' => '', 'first' => '', 'last' => '', 'transfer' => 0, 'chauf' => 0, 'acc' => 0, 'exc' => 0, 'n' => 0, 'cents' => 0, 'since' => '', 'last_at' => ''];
+        if (isset($c[$b['kind']]) && in_array($b['kind'], ['transfer', 'chauf', 'acc', 'exc'], true)) $c[$b['kind']]++;
         $c['n']++;
         $c['cents'] += max(0, (int)$b['paid_c'] - (int)$b['refunded_c']);
         [$f, $l] = clients_split((string)$b['customer_name']);
@@ -63,7 +63,7 @@ function clients_segment(array $all, array $f): array {
 function clients_sort(array $rows, string $col, string $dir): array {
     $val = fn(array $c) => match ($col) {
         'name' => mb_strtolower($c['first'] . ' ' . $c['last']), 'phone' => preg_replace('/\D+/', '', $c['phone']), 'email' => $c['email'],
-        'transfer', 'acc', 'exc', 'n' => $c[$col], default => $c['cents'],
+        'transfer', 'chauf', 'acc', 'exc', 'n' => $c[$col], default => $c['cents'],
     };
     $m = $dir === 'asc' ? 1 : -1;
     usort($rows, fn($a, $b) => $m * ($val($a) <=> $val($b)) ?: strcmp($a['email'], $b['email']));

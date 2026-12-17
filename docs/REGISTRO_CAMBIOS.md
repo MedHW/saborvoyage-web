@@ -97,6 +97,9 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #85, #86 Admin en FR·EN·ES con selector discreto a la derecha del logo.
 - #89 Tasks: filtro «Created by» y tareas iniciales firmadas por Claude.
 
+## 2026-12-17
+- Chófer privado (4.º servicio, tipo de reserva `chauf`, ref `SV-C…`): rutas `/chauffeur-prive[/offre|/reservation]`, `chauf.js/css`, `i18n-chauf.js`, doc `tarif/chauf` (sin precios sembrados), admin `/chauffeur`, `/a-venir` (actualizaciones pendientes), `/taches` (tareas sincronizadas con calendar). Códigos promo con categoría obligatoria (`chauf` añadido; los antiguos pasan a «todos» por `promo_scope_migrate`). Política de horas/km extra y fin en otra ciudad: «por definir», no inventada.
+
 ## 2026-12-16 (PRs #90-#101)
 - #90 Pagos de prueba Payzone: detección automática de reservas TEST (cuenta de test, banderas del aviso o tarjeta de prueba conocida), TEST fuera de Accueil y del menú, una reserva TEST de alojamiento ya no bloquea fechas, «Marquer comme TEST» en un clic con avoir → los pagos de prueba de 220 y 350 MAD seguían saliendo en «Prochains services».
 - #91 Docs: este registro y `docs/MANIFIESTO.md` → traspaso a otro chat sin perder contexto.
@@ -105,14 +108,15 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #94 **Códigos promo**: personalizados (p. ej. SABOR20, 4-16 letras/cifras, únicos), casilla «solo pago total» (el servidor rechaza la señal con ese código) y campañas ilimitadas con colaborador y comisión % → pedido de Mohamed (tarea 5). Los códigos cortos son más fáciles de adivinar: los protege el límite por IP.
 - #96 Admin: login y 2FA a todo el ancho, sin franja blanca.
 - #95 Docs: este registro actualizado.
-- #97 **Lista de medios de pago** en la web (tarjeta, Google Pay, Apple Pay, PayPal): hoy solo sale tarjeta; un método aparece solo si está activado en Admin > Moyens de paiement y hay proveedor listo; `GET /api/pay/methods`; el servidor valida `method` y nunca cae en silencio a otro. PayPal sigue sin procesarlo Payzone.
+
+- #97 **Lista de medios de pago** en la web (tarjeta, Google Pay, Apple Pay, PayPal): hoy solo sale tarjeta; un método aparece solo si está activado en Admin > Moyens de paiement y hay proveedor listo; `GET /api/pay/methods`; el servidor valida `method`. PayPal sigue sin procesarlo Payzone.
 - #98 Docs: registro #94 y #96.
 - #100 **Équipe por roles**: una página ordenada por rol con foto; chófer y gestores de logements/excursions ven SOLO lo suyo (filtro en servidor: `tc_filter`), soporte técnico de solo lectura con secciones elegidas (`sup_gate`), lista de chóferes con foto/nombre/color para quien asigna, paleta de 16 colores únicos → Mohamed pidió más estructura y que cada persona vea solo lo suyo.
 - #101 Docs: registro #97 y #98.
 - #99 (etiqueta «Peut attribuer un chauffeur») se cerró sin fusionar.
 
 ## Abierto
-- Nada abierto al escribir esto; mira los PRs abiertos en GitHub.
+- Nada al escribir esto; mira los PRs abiertos en GitHub.
 
 ## Notas sobre la reconstrucción
 - El PR #19 no figura en `main` (no se fusionó o se cerró). Las fechas son las del commit en `main` (UTC). La fuente de verdad es `git log`.

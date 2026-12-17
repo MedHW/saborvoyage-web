@@ -8,7 +8,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
 const META={
   acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Mettre cette résidence et tous ses appartements à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
-  exc:{tab:'Excursions',add:'Ajouter une excursion',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
+  exc:{tab:'Excursions et attractions',add:'Ajouter une excursion ou une attraction',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
   fleet:{tab:'Transferts : véhicules et tarifs',add:'Ajouter un véhicule',neu:'Nouveau véhicule',del:'Mettre ce véhicule à la corbeille ? Il disparaît du site tout de suite, mais vous pourrez le restaurer depuis « Corbeille ».'}
 };
 const SRC={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel:'Bloqué à la main',site:'Réservé sur le site'};
@@ -33,6 +33,7 @@ function fld(label,path,val,o){o=o||{};
   const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
   return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
 }
+function sel(label,path,val,opts){return '<label class="sv-f"><span>'+label+'</span><select data-b="'+path+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>'}
 function grid(arr,o){o=o||{};const L=A.ed.lists.push(arr)-1;
   return '<div class="sv-ph">'+arr.map((p,i)=>'<figure'+(o.cover&&A.ed.d.cover===p?' class="cov"':'')+'><img src="'+img(p)+'" alt="Photo '+(i+1)+'" loading="lazy">'+
     (o.cover&&A.ed.d.cover===p?'<em>Couverture</em>':!o.cover&&i===0&&o.first?'<em>'+o.first+'</em>':'')+
@@ -60,7 +61,7 @@ function list(kind){
   const row=(x,i)=>{
     const th=kind==='acc'?x.cover:kind==='exc'?x.ph[0]:x.img;
     const t=kind==='acc'?x.name:x.n;
-    const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+money(x.from)+' / nuit':''):kind==='exc'?esc(x.d)+' · '+money(+x.p||0)+' / personne':x.seats+' places · '+x.bags+' valises';
+    const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+money(x.from)+' / nuit':''):kind==='exc'?(x.special?'★ Spéciale · ':'')+(x.t==='att'?'Attraction':'Excursion')+' · '+esc(x.d)+' · '+money(+x.p||0)+' / personne'+(x.promo&&x.promo.on?' · −'+(+x.promo.pct||0)+' %':''):x.seats+' places · '+x.bags+' valises';
     return '<li class="sv-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="sv-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
      '<div class="sv-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
      '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button><button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button></div></li>';
@@ -130,7 +131,7 @@ function editor(){
   h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
   else if(e.kind==='acc'){
-    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4})+
+    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
       '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
     d.units.forEach((u,i)=>{
       h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
@@ -140,7 +141,15 @@ function editor(){
     h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>';
   }else if(e.kind==='exc'){
     h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (MAD)','p',d.p||'',{num:1})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
+      sel('Type','t',d.t||'exc',[['exc','Excursion : le chauffeur emmène et ramène le client'],['att','Attraction : une activité sur place (quad, chameau, parapente…)']])+
+      '<div class="sv-2">'+fld('Nombre de personnes maximum','max',d.max||'',{num:1,ph:'20',hint:'Vide : 20. Excursion Spéciale : 4.'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
+      sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+
       fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
+      '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Valable pour tous les clients, sans code. Le prix barré, l\'étiquette rouge et le nouveau prix s\'affichent sur le site, et le paiement utilise le prix réduit. Pour la retirer : « Non ».</p>'+
+      sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
+      '<div class="sv-2">'+fld('Réduction (%)','promo.pct',(d.promo&&d.promo.pct)||'',{num:1,ph:'60'})+fld('Étiquette','promo.label',d.promo&&d.promo.label,{ph:'Offre de lancement'})+'</div>'+
+      '<div class="sv-2">'+fld('Début (facultatif)','promo.from',d.promo&&d.promo.from,{ph:'2026-12-20'})+fld('Fin (facultatif)','promo.to',d.promo&&d.promo.to,{ph:'2027-01-31'})+'</div>'+
+      '<p class="sv-hint">Dates au format AAAA-MM-JJ. Vides : la promotion dure tant qu\'elle est active.</p></section>'+
       '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
@@ -298,13 +307,22 @@ async function save(){
   if(e.kind==='acc'){
     if(!need(d.name,'Donnez un nom à la résidence.'))return;
     if(!d.units.length){toast('Ajoutez au moins un appartement.');return}
+    if(String(d.about||'').trim().length>320){toast('La présentation est trop longue : 320 caractères au maximum. Deux phrases suffisent.');return}
     if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
     const all=d.units.flatMap(u=>u.ph);
     data={o,name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),ph:u.ph}))};
     id=id||freeId('acc',d.name);
   }else if(e.kind==='exc'){
     if(!need(d.n,'Donnez un nom à l\'excursion.'))return;
-    data={o,n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
+    const pr=d.promo||{},pct=+pr.pct||0,dt=v=>String(v||'').trim(),okd=v=>!v||/^\d{4}-\d{2}-\d{2}$/.test(v);
+    if(pr.on){
+      if(!(pct>=1&&pct<=90)){toast('La réduction doit être entre 1 et 90 %.');return}
+      if(!okd(dt(pr.from))||!okd(dt(pr.to))){toast('Dates de promotion : AAAA-MM-JJ (par exemple 2026-12-31).');return}
+    }
+    const mx=Math.round(+d.max||0);
+    data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),
+      ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
+      n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
   }else if(e.kind==='tarif'){
     if(e.id==='conf'){
@@ -388,7 +406,7 @@ root.addEventListener('click',async e=>{
   const act=b.dataset.act,id=b.dataset.id,kind=A.tab,i=+b.dataset.i;
   if(act==='logout'){A.in=false;A.ed=null;try{sessionStorage.removeItem('sv-adm')}catch(x){}draw()}
   else if(act==='new'){
-    const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:{n:'',u:'',seats:'',bags:''};
+    const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{t:'exc',n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:{n:'',u:'',seats:'',bags:''};
     A.ed={kind,id:null,d,before:null};draw();scrollTo(0,0)}
   else if(act==='edit'){const x=SV()[kind].find(x=>x.id===id);if(x){const d=clone(x);delete d.id;delete d.from;A.ed={kind,id,d,before:clone(d)};draw();scrollTo(0,0)}}
   else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del,'Mettre à la corbeille')){const before=clone(x);const ok=await S.remove(kind,id);if(ok)await cleanup(kind,before);draw();saved(ok)}}

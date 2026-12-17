@@ -250,5 +250,18 @@ must(function () use ($mk) {
     q("UPDATE promo_codes SET status='void' WHERE code='SOCIO10'"); ok(promo_find('SOCIO10') === null, 'ilimitado anulado ya no vale');
 }, 'códigos promo: personalizado, solo pago total, ilimitado y comisión');
 
+/* Chauffeur privé : prix serveur par ville et durée, ville vérifiée par coordonnées, catégorie des codes promo */
+must(function () {
+    doc_put('tarif', 'chauf', ['on' => true, 'cities' => [['city' => 'Marrakech', 'p' => ['d2' => '600', 'd5' => '', 'd8' => '1800', 'd12' => '2500']]]], 'test');
+    $c = chauf_conf();
+    ok(chauf_price($c, 'Marrakech', 'd2') === 600, 'chauffeur : prix ville/durée');
+    ok(chauf_price($c, 'Marrakech', 'd5') === null, 'chauffeur : durée sans prix = non proposée');
+    ok(chauf_price($c, 'Fès', 'd2') === null, 'chauffeur : ville inconnue = non proposée');
+    $thrown = false; try { chauf_price_booking(['city' => 'Marrakech', 'dur' => 'd5']); } catch (BookingError $e) { $thrown = true; }
+    ok($thrown, 'chauffeur : durée sans prix refusée par le serveur');
+    ok(isset(PROMO_SCOPES['chauf']) && count(PROMO_SCOPES) === 4, 'promo : 4 catégories dont chauf');
+    q("DELETE FROM docs WHERE kind='tarif' AND id='chauf'");
+}, 'chauffeur privé');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

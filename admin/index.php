@@ -20,6 +20,7 @@ require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/team_views.php';
+require_once __DIR__ . '/src/chauf.php';
 
 if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
 
@@ -38,6 +39,17 @@ if ($path === '/api/catalogue') {
     http_response_code(200);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
+}
+
+/* ---------- API publica: disponibilidad de un apartamento (calendario de la ficha) ---------- */
+if ($path === '/api/avail') {
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    header('Cache-Control: no-store');
+    $acc = (string)($_GET['acc'] ?? ''); $unit = (string)($_GET['unit'] ?? ''); $ok = false;
+    foreach (doc_all()['acc'] as $r) if (($r['id'] ?? '') === $acc) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $unit) $ok = true;
+    if (!$ok) json_out(['error' => 'unknown'], 404);
+    json_out(avail_public($acc, $unit));
 }
 
 /* ---------- API publica: distancia por carretera para elegir el tramo de precio de los transfers ----------
@@ -260,6 +272,8 @@ if ($path === '/api/i18n-dict.js') {
     echo is_file($f) ? file_get_contents($f) : '/* sin diccionario */'; exit;
 }
 
+/* Tâches (liste partagée avec calendar.saborvoyage.com) : le jeton CSRF voyage dans le corps de la requête, comme sur le calendrier */
+if ($path === '/api/tasks') { ensure_tc_schema(); admin_tasks_api($u, $method); }
 /* ---------- API privada ---------- */
 if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
@@ -423,6 +437,9 @@ if ($path === '/calendriers') calendars_page($u);
 if ($path === '/telegram') telegram_page($u);
 if ($path === '/moyens-paiement') pay_methods_page($u);
 if ($path === '/trash') handle_trash($u, $method);
+if ($path === '/chauffeur') { ensure_booking_schema(); chauf_admin_page($u); }
+if ($path === '/a-venir') { pend_page($u); }
+if ($path === '/taches') { ensure_tc_schema(); admin_tasks_page($u); }
 
 /* ---------- Solo propietario ---------- */
 if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }

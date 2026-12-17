@@ -20,7 +20,7 @@ html.cal-open{overflow:hidden}
 .cal-d{position:relative;height:42px;border:0;background:transparent;font:inherit;font-size:15px;color:inherit;cursor:pointer;border-radius:0;padding:0;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .cal-d:hover:not(.off):not(.sel){background:var(--soft,#EFE8DE);border-radius:8px}
 .cal-d.now{font-weight:800;text-decoration:underline;text-underline-offset:4px}
-.cal-d.off{color:#B8AFA3;cursor:default}
+.cal-d.off{color:#B8AFA3;opacity:.55;cursor:default}
 .cal-d.busy{color:#B8AFA3;text-decoration:line-through;background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(26,21,18,.05) 5px 6px)}
 .cal-d.mid{background:#EADFD2;color:var(--ink,#1A1512)}
 .cal-d.sel{background:var(--acc,#8F3B1F);color:#fff;font-weight:700;border-radius:8px;text-decoration:none}
