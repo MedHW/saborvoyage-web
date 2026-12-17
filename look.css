@@ -218,3 +218,35 @@ html.anim .pm{animation:thump .5s cubic-bezier(.3,1.5,.5,1) 1.5s backwards}
  .hero.pc-on .find{position:relative;z-index:3}
  .hero.pck3 .pc{height:300px}
 }
+
+/* header controls: one family. Same height, radius, 1px outline, 13.5px/600 type, 17px icons, 10px gap.
+   Only «Chauffeur privé» is filled (clay). Everything else is a thin outline. */
+html .top{--hc-h:40px;--hc-line:rgba(255,255,255,.28);--hc-line-h:rgba(255,255,255,.6)}
+html .top .chbtn,html .top .call,html .top .hwa,html .top .lg-b,html .top .cur select{
+  box-sizing:border-box;height:var(--hc-h);min-height:0;margin:0;align-items:center;justify-content:center;gap:8px;
+  padding:0 16px;border:1px solid var(--hc-line);border-radius:999px;background:none;color:#fff;
+  font-family:inherit;font-size:13.5px;font-weight:600;letter-spacing:.02em;line-height:1;white-space:nowrap;
+  transition:border-color .15s,background .15s;-webkit-appearance:none;appearance:none}
+html .top .call:hover,html .top .hwa:hover,html .top .lg-b:hover,html .top .cur select:hover{border-color:var(--hc-line-h);background:rgba(255,255,255,.05)}
+html .top .call,html .top .hwa,html .top .lg-b,html .top .cur select{display:inline-flex}
+html .top .chbtn{background:var(--acc);border-color:var(--acc)}
+html .top .chbtn:hover,html .top .chbtn.on{background:#733017;border-color:#733017}
+html .top .chbtn svg,html .top .call svg,html .top .lg-b>svg:first-child,html .top .cur-i{width:17px;height:17px;stroke-width:1.7;flex:none;opacity:1}
+html .top .hwa{width:var(--hc-h);padding:0;flex:none}
+html .top .hwa svg{width:19px;height:19px;color:#fff}
+html .top .hwa:hover,html .top .hwa:focus-visible{background:rgba(255,255,255,.05)}
+html .top .lg-b .lg-c{width:12px;height:12px;opacity:.75}
+html .top .cur{display:inline-flex}
+html .top .cur select{width:auto;min-width:96px;padding:0 30px 0 38px;text-align:start;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-opacity='.75' stroke-width='2.2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+html .top .cur-i{left:13px;margin-top:-8.5px;color:#fff}
+html.rtl .top .cur select{padding:0 38px 0 30px;background-position:left 12px center}
+html.rtl .top .cur-i{left:auto;right:13px}
+html .top .wrap{gap:10px}
+html .top .nav{margin-inline:auto}
+@media(min-width:900px){html .top .wrap{gap:10px}html .top .chbtn{display:inline-flex}}
+@media(min-width:900px) and (max-width:1279px){html .top .call{width:var(--hc-h);padding:0}html .top .chbtn{padding:0 13px}html .top .wrap{gap:8px}}
+@media(max-width:600px){html .top{--hc-h:38px}html .top .call{width:var(--hc-h)!important;padding:0}html .top .lg-b{padding:0 11px;gap:5px}html .top .cur select{min-width:0;width:auto;padding:0 22px 0 33px;font-size:12.5px;background-position:right 8px center}html .top .cur-i{left:11px;width:15px;height:15px;margin-top:-7.5px}html.rtl .top .cur select{padding:0 33px 0 22px;background-position:left 8px center}html.rtl .top .cur-i{right:11px;left:auto}html .top .wrap{gap:6px}}
+/* floating WhatsApp: same family (dark disc, thin outline, white glyph) */
+html .wafab{background:#1A1512;color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+html .wafab:hover{background:#2A211B;transform:none;border-color:rgba(255,255,255,.6)}
+html .wafab:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:none}
