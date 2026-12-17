@@ -1,0 +1,221 @@
+<?php
+declare(strict_types=1);
+/* Voiture avec chauffeur privé (à l'heure) : réglages, prix, pages d'administration.
+   Les prix sont fixés dans l'admin (doc « tarif/chauf ») par ville et par durée ; aucun prix n'est inventé : sans prix, la durée n'est pas proposée en ligne.
+   Même règle que pour les autres services : le serveur recalcule tout, le navigateur n'envoie jamais un prix. */
+
+const CHAUF_DURS = ['d2' => 50, 'd5' => 100, 'd8' => 200, 'd12' => 500];            // identifiant => kilomètres inclus par défaut
+const CHAUF_HOURS = ['d2' => 2, 'd5' => 5, 'd8' => 8, 'd12' => 12];                  // heures maximum de chaque durée
+const CHAUF_LABEL = ['d2' => 'Jusqu\'à 2 h', 'd5' => '4 à 5 h', 'd8' => '7 à 8 h', 'd12' => 'Jusqu\'à 12 h'];
+const CHAUF_CITIES = ['Marrakech', 'Casablanca', 'Rabat', 'Fès', 'Tanger', 'Agadir', 'Essaouira', 'Ouarzazate'];
+const CHAUF_SLOGAN = 'Votre voiture, votre chauffeur, à l\'heure.';
+
+function chauf_num($v): ?float {
+    if ($v === '' || $v === null) return null;
+    $x = (float)str_replace([' ', ','], ['', '.'], (string)$v);
+    return $x > 0 && $x < 1000000 ? $x : null;
+}
+/** Réglages nettoyés : km par durée, prix de base par durée, tableau par ville, délai minimum, textes « à définir ». */
+function chauf_conf(): array {
+    $c = doc_get('tarif', 'chauf') ?? [];
+    $km = []; $base = [];
+    foreach (CHAUF_DURS as $id => $def) {
+        $k = chauf_num($c['km'][$id] ?? null); $km[$id] = $k !== null && $k <= 5000 ? (int)round($k) : $def;
+        $base[$id] = chauf_num($c['base'][$id] ?? null);
+    }
+    $cities = [];
+    foreach (is_array($c['cities'] ?? null) ? $c['cities'] : [] as $r) {
+        $name = s_clean($r['city'] ?? '', 60); if ($name === '') continue;
+        $p = []; foreach (CHAUF_DURS as $id => $_) $p[$id] = chauf_num($r['p'][$id] ?? null);
+        $cities[] = ['city' => $name, 'p' => $p];
+    }
+    return ['on' => !in_array($c['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'km' => $km, 'base' => $base, 'cities' => $cities,
+            'lead' => max(0, min(10080, (int)round((float)($c['lead'] ?? 60)))),
+            'over_h' => s_clean($c['over_h'] ?? '', 300), 'over_km' => s_clean($c['over_km'] ?? '', 300), 'end_city' => s_clean($c['end_city'] ?? '', 300),
+            'slogan' => s_clean($c['slogan'] ?? '', 120)];
+}
+/** Prix (MAD) d'une durée dans une ville : prix de la ville, sinon prix de base ; null = non proposé. */
+function chauf_price(array $conf, string $city, string $dur): ?int {
+    if (!isset(CHAUF_DURS[$dur])) return null;
+    foreach ($conf['cities'] as $r) if (norm_txt($r['city']) === norm_txt($city)) {
+        $p = $r['p'][$dur] ?? $conf['base'][$dur];
+        return $p !== null && $p > 0 ? (int)round($p) : null;
+    }
+    return null;
+}
+function chauf_dur_label(string $dur, string $lang = 'fr'): string {
+    static $L = ['fr' => ['d2' => 'jusqu\'à 2 h', 'd5' => '4 à 5 h', 'd8' => '7 à 8 h', 'd12' => 'jusqu\'à 12 h'], 'en' => ['d2' => 'up to 2 h', 'd5' => '4 to 5 h', 'd8' => '7 to 8 h', 'd12' => 'up to 12 h'],
+        'es' => ['d2' => 'hasta 2 h', 'd5' => '4 a 5 h', 'd8' => '7 a 8 h', 'd12' => 'hasta 12 h'], 'ar' => ['d2' => 'حتى ساعتين', 'd5' => 'من 4 إلى 5 ساعات', 'd8' => 'من 7 إلى 8 ساعات', 'd12' => 'حتى 12 ساعة']];
+    return ($L[$lang] ?? $L['fr'])[$dur] ?? $dur;
+}
+/** Réservation « chauffeur » : ville + durée + point de prise en charge (Google, vérifié par le serveur) + date et heure. */
+function chauf_price_booking(array $in): array {
+    $conf = chauf_conf();
+    if (!$conf['on']) throw new BookingError('Ce service n\'est pas ouvert à la réservation en ligne.', 400, ['code' => 'closed']);
+    $city = s_clean($in['city'] ?? '', 60); $dur = (string)($in['dur'] ?? '');
+    $price = chauf_price($conf, $city, $dur);
+    if ($price === null) throw new BookingError('Cette durée n\'est pas proposée dans cette ville. Écrivez-nous sur WhatsApp.', 400, ['code' => 'chauf']);
+    $row = null; foreach ($conf['cities'] as $r) if (norm_txt($r['city']) === norm_txt($city)) $row = $r;
+    $pick = resolve_place($in['pick'] ?? null, 'pick');
+    /* le point de prise en charge doit être dans la ville choisie : la ville vient des coordonnées du serveur, jamais du navigateur */
+    $cz = city_of((float)$pick['lat'], (float)$pick['lng']);
+    if ($cz === '' || norm_txt($cz) !== norm_txt($row['city'])) throw new BookingError('Le point de prise en charge doit se trouver à ' . $row['city'] . '. Choisissez-le de nouveau dans la liste.', 400, ['code' => 'place']);
+    $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
+    $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+' . $conf['lead'] . ' minutes')->format('Y-m-d H:i');
+    if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . lead_label($conf['lead']) . ' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $conf['lead']]);
+    $sign = s_clean($in['sign'] ?? '', 60);
+    return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $price * 100,
+        'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],
+            'date' => $d, 'time' => $t, 'sign' => $sign, 'notes' => s_clean($in['notes'] ?? '', 500), 'alerts' => $pick['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pick['lat'] . ',' . $pick['lng']]];
+}
+
+/* ---------- Administration : Chauffeur privé > Durées et kilomètres ---------- */
+function chauf_admin_page(array $u): never {
+    $err = ''; $ok = ''; $edit = can_edit($u);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
+        elseif (!$edit) $err = 'Votre rôle est en lecture seule.';
+        else {
+            $d = ['on' => !empty($_POST['on']), 'km' => [], 'base' => [], 'cities' => [], 'lead' => (int)($_POST['lead'] ?? 60), 'over_h' => s_clean($_POST['over_h'] ?? '', 300), 'over_km' => s_clean($_POST['over_km'] ?? '', 300),
+                  'end_city' => s_clean($_POST['end_city'] ?? '', 300), 'slogan' => s_clean($_POST['slogan'] ?? '', 120)];
+            foreach (CHAUF_DURS as $id => $def) {
+                $k = chauf_num($_POST['km'][$id] ?? null); $d['km'][$id] = $k !== null && $k <= 5000 ? (int)round($k) : $def;
+                $b = chauf_num($_POST['base'][$id] ?? null); $d['base'][$id] = $b !== null ? (int)round($b) : '';
+            }
+            $seen = [];
+            foreach ((array)($_POST['city'] ?? []) as $i => $name) {
+                $name = s_clean($name, 60); if ($name === '' || isset($seen[norm_txt($name)])) continue; $seen[norm_txt($name)] = 1;
+                if (!empty($_POST['rm'][$i])) continue;
+                $p = []; foreach (CHAUF_DURS as $id => $_) { $v = chauf_num($_POST['cp'][$i][$id] ?? null); $p[$id] = $v !== null ? (int)round($v) : ''; }
+                $d['cities'][] = ['city' => $name, 'p' => $p];
+            }
+            $nc = s_clean($_POST['new_city'] ?? '', 60);
+            if ($nc !== '' && !isset($seen[norm_txt($nc)])) $d['cities'][] = ['city' => $nc, 'p' => array_fill_keys(array_keys(CHAUF_DURS), '')];
+            $d['o'] = 99;
+            doc_put('tarif', 'chauf', $d, $u['username']);
+            audit('chauf_reglages', $u, 'tarif', 'chauf', 'Chauffeur privé : durées, kilomètres et prix mis à jour (' . count($d['cities']) . ' ville(s))');
+            $ok = 'Enregistré. Le site utilise ces prix tout de suite.';
+        }
+    }
+    $c = chauf_conf();
+    $rows = $c['cities'] ?: array_map(fn($n) => ['city' => $n, 'p' => array_fill_keys(array_keys(CHAUF_DURS), null)], CHAUF_CITIES);
+    $ro = $edit ? '' : ' disabled';
+    $inp = fn($n, $v, $ph = '') => '<input name="' . $n . '" inputmode="decimal" value="' . h($v === null ? '' : (string)(int)$v) . '" placeholder="' . h($ph) . '"' . $ro . '>';
+    $head = ''; foreach (CHAUF_DURS as $id => $_) $head .= '<th>' . h(CHAUF_LABEL[$id]) . '</th>';
+    $kmRow = ''; $baseRow = '';
+    foreach (CHAUF_DURS as $id => $_) { $kmRow .= '<td>' . $inp("km[$id]", $c['km'][$id]) . '</td>'; $baseRow .= '<td>' . $inp("base[$id]", $c['base'][$id], '—') . '</td>'; }
+    $cityRows = '';
+    foreach ($rows as $i => $r) {
+        $cityRows .= '<tr><td><input type="hidden" name="city[' . $i . ']" value="' . h($r['city']) . '"><b>' . h($r['city']) . '</b></td>';
+        foreach (CHAUF_DURS as $id => $_) $cityRows .= '<td>' . $inp("cp[$i][$id]", $r['p'][$id], $c['base'][$id] !== null ? (string)(int)$c['base'][$id] : '—') . '</td>';
+        $cityRows .= '<td>' . ($edit ? '<label class="chk"><input type="checkbox" name="rm[' . $i . ']" value="1"> retirer</label>' : '') . '</td></tr>';
+    }
+    $tx = fn($label, $name, $val, $hint = '') => '<label class="sv-f"><span>' . $label . '</span><input name="' . $name . '" value="' . h($val) . '" maxlength="300"' . $ro . ' placeholder="À définir">' . ($hint ? '<small>' . $hint . '</small>' : '') . '</label>';
+    $inner = '<h1>Chauffeur privé</h1>' . nt_flash($err, $ok)
+      . '<p>Voiture avec chauffeur à l\'heure, dans toutes les villes de la liste. Le client choisit la ville, la durée, le point de prise en charge, la date et l\'heure ; il voit un prix fixe par ville et par durée, sans choix de voiture. <b>Aucun prix n\'est prérempli : une durée sans prix n\'est pas proposée sur le site.</b></p>'
+      . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+      . '<label class="chk"><input type="checkbox" name="on" value="1"' . ($c['on'] ? ' checked' : '') . $ro . '> Service ouvert à la réservation en ligne</label>'
+      . '<h2>Durées et kilomètres</h2><div class="tw"><table><thead><tr><th></th>' . $head . '<th></th></tr></thead><tbody>'
+      . '<tr><td><b>Kilomètres inclus</b></td>' . $kmRow . '<td></td></tr>'
+      . '<tr><td><b>Prix de base (MAD)</b><br><small>Valable pour toutes les villes sans prix propre</small></td>' . $baseRow . '<td></td></tr></tbody></table></div>'
+      . '<h2>Prix par ville (MAD)</h2><p><small>Laissez vide pour utiliser le prix de base. Une ville absente de la liste n\'est pas proposée.</small></p>'
+      . '<div class="tw"><table><thead><tr><th>Ville</th>' . $head . '<th></th></tr></thead><tbody>' . $cityRows . '</tbody></table></div>'
+      . ($edit ? '<label class="sv-f"><span>Ajouter une ville</span><input name="new_city" maxlength="60" placeholder="Ex. Chefchaouen"></label>' : '')
+      . '<h2>Règles</h2>'
+      . '<label class="sv-f"><span>Délai minimum avant la prise en charge (minutes)</span><input name="lead" inputmode="numeric" value="' . (int)$c['lead'] . '"' . $ro . '></label>'
+      . $tx('Heures en plus (prix de l\'heure supplémentaire)', 'over_h', $c['over_h'], 'À définir avec l\'équipe. S\'affiche tel quel sur la page de l\'offre quand il est rempli.')
+      . $tx('Kilomètres en plus (prix du kilomètre supplémentaire)', 'over_km', $c['over_km'], 'À définir avec l\'équipe.')
+      . $tx('Fin de service dans une autre ville', 'end_city', $c['end_city'], 'Par défaut : le chauffeur dépose le client dans la même ville. Vide = même ville.')
+      . '<h2>Slogan de la page</h2>' . $tx('Phrase sous le formulaire (français ; traduite en EN, ES et AR si elle est connue)', 'slogan', $c['slogan'], 'Vide = « ' . h(CHAUF_SLOGAN) . ' »')
+      . ($edit ? '<p><button class="sv-btn">Enregistrer</button></p>' : '') . '</form>';
+    shell($u, 'chauf', 'Chauffeur privé', $inner);
+}
+
+/* ---------- Mises à jour en attente : tableau de cartes (capture + commentaire) ---------- */
+function pend_schema(): void {
+    static $done = false; if ($done) return; $done = true;
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    db()->exec("CREATE TABLE IF NOT EXISTS pend_updates (id VARCHAR(16) NOT NULL PRIMARY KEY, title VARCHAR(160) NOT NULL, note VARCHAR(1000) NOT NULL DEFAULT '', img VARCHAR(80) NOT NULL DEFAULT '', state VARCHAR(8) NOT NULL DEFAULT 'wait', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts INT NOT NULL DEFAULT 0)$eng");
+    if (!q("SELECT 1 FROM pend_updates WHERE id='seed-vehicules'")->fetch())
+        q('INSERT INTO pend_updates (id,title,note,img,state,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', ['seed-vehicules', 'Choix du véhicule (chauffeur privé)',
+            'Afficher les voitures avec leur prix, trier du moins cher au plus cher ou l\'inverse, filtrer par nombre de passagers et par Standard ou Premium. Les voitures se saisissent dans l\'admin avec des étiquettes à choix fermés. En attente : on ne sait pas encore quelles voitures seront disponibles.', 'assets/pend/vehicules.png', 'wait', 'Sabor Voyages', 1781700000]);
+}
+function pend_list(): array { pend_schema(); return q('SELECT * FROM pend_updates ORDER BY at_ts DESC, id')->fetchAll(); }
+function pend_img_url(string $img): string {
+    if (preg_match('/^assets\/pend\/[a-z0-9_-]+\.(png|jpg)$/', $img)) return '/' . $img;
+    if (preg_match('/^a:([a-f0-9]{20})$/', $img, $m)) return '/uploads/' . $m[1] . '.jpg';
+    return '';
+}
+function pend_save_image(): string {
+    $f = $_FILES['img'] ?? null;
+    if (!$f || ($f['error'] ?? 4) === UPLOAD_ERR_NO_FILE) return '';
+    if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) throw new BookingError('Capture trop lourde (8 Mo maximum).');
+    $info = @getimagesize($f['tmp_name']);
+    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 40_000_000) throw new BookingError('Image non reconnue (JPG, PNG ou WebP).');
+    $im = @imagecreatefromstring((string)file_get_contents($f['tmp_name']));
+    if (!$im) throw new BookingError('Image non reconnue.');
+    $w = imagesx($im); $hh = imagesy($im); $k = min(1, 1600 / max($w, $hh));
+    if ($k < 1) $im = imagescale($im, (int)round($w * $k), (int)round($hh * $k));
+    $name = bin2hex(random_bytes(10));
+    if (!is_dir(__DIR__ . '/../uploads')) mkdir(__DIR__ . '/../uploads', 0755, true);
+    imagejpeg($im, __DIR__ . "/../uploads/$name.jpg", 84);
+    return 'a:' . $name;
+}
+function pend_page(array $u): never {
+    $err = ''; $ok = ''; $edit = can_edit($u);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        pend_schema();
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
+        elseif (!$edit) $err = 'Votre rôle est en lecture seule.';
+        else try {
+            $do = (string)($_POST['do'] ?? '');
+            if ($do === 'add') {
+                $title = s_clean($_POST['title'] ?? '', 160); if ($title === '') throw new BookingError('Donnez un titre à la mise à jour.');
+                $img = pend_save_image();
+                q('INSERT INTO pend_updates (id,title,note,img,state,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [bin2hex(random_bytes(6)), $title, s_clean($_POST['note'] ?? '', 1000), $img, 'wait', mb_substr($u['username'], 0, 80), time()]);
+                audit('pend_ajout', $u, 'pend', '', $title); $ok = 'Ajouté.';
+            } else {
+                $id = (string)($_POST['id'] ?? ''); if (!preg_match('/^[a-z0-9-]{1,16}$/i', $id)) throw new BookingError('Introuvable.');
+                if ($do === 'done' || $do === 'wait') { q('UPDATE pend_updates SET state=? WHERE id=?', [$do, $id]); $ok = 'Mis à jour.'; }
+                elseif ($do === 'del') { q('DELETE FROM pend_updates WHERE id=?', [$id]); audit('pend_suppr', $u, 'pend', $id, ''); $ok = 'Supprimé.'; }
+                elseif ($do === 'note') { q('UPDATE pend_updates SET title=?, note=? WHERE id=?', [s_clean($_POST['title'] ?? '', 160) ?: 'Sans titre', s_clean($_POST['note'] ?? '', 1000), $id]); $ok = 'Enregistré.'; }
+            }
+        } catch (BookingError $e) { $err = $e->getMessage(); }
+    }
+    $cards = ''; $n = 0;
+    foreach (pend_list() as $r) {
+        $done = $r['state'] === 'done'; if (!$done) $n++;
+        $src = pend_img_url((string)$r['img']);
+        $cards .= '<article class="pn-card' . ($done ? ' done' : '') . '">' . ($src ? '<a href="' . h($src) . '" target="_blank" rel="noopener"><img src="' . h($src) . '" alt="" loading="lazy"></a>' : '<div class="pn-noimg">Pas de capture</div>')
+          . '<div class="pn-b"><span class="bd ' . ($done ? 'bd-paid' : 'bd-pending') . '">' . ($done ? 'Fait' : 'En attente') . '</span>'
+          . ($edit ? '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><input type="hidden" name="id" value="' . h($r['id']) . '"><input class="pn-t" name="title" value="' . h($r['title']) . '" maxlength="160" aria-label="Titre"><textarea name="note" rows="4" maxlength="1000" aria-label="Commentaire">' . h($r['note']) . '</textarea><button class="sv-btn ghost">Enregistrer le texte</button></form>'
+              . '<form method="post" class="pn-act"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="id" value="' . h($r['id']) . '"><button class="sv-btn ghost" name="do" value="' . ($done ? 'wait' : 'done') . '">' . ($done ? 'Remettre en attente' : 'Marquer comme fait') . '</button><button class="sv-btn ghost" name="do" value="del" onclick="return confirm(\'Supprimer cette carte ?\')">Supprimer</button></form>'
+            : '<h3>' . h($r['title']) . '</h3><p>' . nl2br(h($r['note'])) . '</p>') . '</div></article>';
+    }
+    $new = $edit ? '<details class="sv-card flat"><summary class="sv-btn">Ajouter une mise à jour</summary><form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
+      . '<label class="sv-f"><span>Titre</span><input name="title" required maxlength="160"></label><label class="sv-f"><span>Capture (JPG, PNG ou WebP)</span><input type="file" name="img" accept="image/jpeg,image/png,image/webp"></label>'
+      . '<label class="sv-f"><span>Commentaire</span><textarea name="note" rows="3" maxlength="1000"></textarea></label><button class="sv-btn">Ajouter</button></form></details>' : '';
+    $inner = '<h1>Mises à jour en attente</h1>' . nt_flash($err, $ok) . '<p>Ce qui est décidé mais pas encore construit : une capture et un commentaire par carte. ' . $n . ' en attente.</p>' . $new
+      . '<div class="pn-board">' . ($cards ?: '<p>Rien en attente.</p>') . '</div>'
+      . '<style>.pn-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:18px}.pn-card{background:#fff;border:1px solid var(--line,#E2D9CC);border-radius:3px;overflow:hidden;display:flex;flex-direction:column}.pn-card.done{opacity:.6}.pn-card img{display:block;width:100%;height:170px;object-fit:cover;object-position:top;background:#EFE8DE;border-bottom:1px solid var(--line,#E2D9CC)}.pn-noimg{height:170px;display:grid;place-items:center;color:#6F655C;background:#EFE8DE}.pn-b{padding:14px 16px;display:grid;gap:8px}.pn-t{font-weight:600;width:100%}.pn-b textarea{width:100%}.pn-act{display:flex;gap:8px;flex-wrap:wrap}.pn-b p{margin:0;white-space:pre-line}</style>';
+    shell($u, 'pend', 'Mises à jour en attente', $inner);
+}
+
+/* ---------- Tâches : la même liste que calendar.saborvoyage.com (table cal_tasks), à jour toutes les quelques secondes ---------- */
+function admin_tasks_label(array $u): string { return mb_substr((string)($u['username'] ?? 'admin'), 0, 80); }
+function admin_tasks_api(array $u, string $method): never {
+    tc_tasks_boot();
+    if ($method === 'GET') json_out(['me' => admin_tasks_label($u), 'tasks' => tc_tasks_list()]);
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
+    if (!can_edit($u)) json_out(['error' => 'forbidden'], 403);
+    $act = (string)($in['a'] ?? '');
+    if (!in_array($act, ['add', 'upd', 'del'], true)) json_out(['error' => 'unknown'], 404);
+    [$ok, $e] = tc_tasks_do(['name' => admin_tasks_label($u), 'username' => $u['username']], $act, $in);
+    $ok ? json_out(['ok' => true]) : json_out(['error' => $e], 400);
+}
+function admin_tasks_page(array $u): never {
+    $boot = '<script>window.TK=' . json_encode(['csrf' => csrf(), 'user' => admin_tasks_label($u), 'api' => '/api/tasks', 'poll' => 8000, 'ro' => !can_edit($u)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tk.js?v=' . av('tk.js') . '"></script>';
+    $inner = '<p>La même liste que dans l\'onglet « Tâches » de <b>calendar.saborvoyage.com</b> : ce que vous changez ici apparaît là-bas, et l\'inverse, en quelques secondes.</p><div id="app" class="tk"></div>' . $boot . '<link rel="stylesheet" href="/assets/tk.css?v=' . av('tk.css') . '">';
+    shell($u, 'tasks', 'Tâches', $inner);
+}

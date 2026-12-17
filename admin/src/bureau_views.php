@@ -151,8 +151,8 @@ function bu_codes(array $u): never {
             $new = $C; $bad = '';
             $new['prefix'] = $cl($_POST['prefix'] ?? 'SV', 4) ?: 'SV';
             $new['basis'] = ($_POST['basis'] ?? '') === 'booking' ? 'booking' : 'service';
-            $types = []; foreach (['acc', 'exc', 'transfer'] as $k) $types[$k] = $cl($_POST['type'][$k] ?? '', 1);
-            if (in_array('', $types, true) || count(array_unique($types)) < 3) $bad = 'Les trois types (logement, excursion, transfert) doivent avoir une lettre différente.';
+            $types = []; foreach (['acc', 'exc', 'transfer', 'chauf'] as $k) $types[$k] = $cl($_POST['type'][$k] ?? '', 1);
+            if (in_array('', $types, true) || count(array_unique($types)) < 4) $bad = 'Les quatre types (logement, excursion, transfert, chauffeur privé) doivent avoir une lettre différente.';
             $new['types'] = $types;
             $cities = []; foreach ((array)($_POST['city_n'] ?? []) as $i => $n) { $n = trim((string)$n); $c = $cl($_POST['city_c'][$i] ?? '', 2); if ($n !== '' && $c !== '') $cities[$n] = $c; }
             if (count(array_unique($cities)) < count($cities)) $bad = 'Deux villes ont le même code.';
@@ -173,7 +173,7 @@ function bu_codes(array $u): never {
     $itemRows = ''; $i = 0; foreach ($C['items'] as $k => $it) { $itemRows .= '<tr><td><input type="hidden" name="item_k[' . $i . ']" value="' . h($k) . '"><small>' . h($k) . '</small></td><td><input name="item_n[' . $i . ']" value="' . h((string)($it['name'] ?? '')) . '"' . $ro . '></td><td><input name="item_t[' . $i . ']" value="' . h((string)($it['city'] ?? '')) . '"' . $ro . '></td><td><input name="item_c[' . $i . ']" value="' . h($it['code']) . '" maxlength="4" size="5"' . $ro . '></td></tr>'; $i++; }
     $yrRows = ''; $i = 0; foreach (array_merge($C['years'], ['' => '']) as $y => $c) { $yrRows .= '<tr><td><input name="year_n[' . $i . ']" value="' . h((string)$y) . '" placeholder="Année, ex. 2027" maxlength="4" size="6"' . $ro . '></td><td><input name="year_c[' . $i . ']" value="' . h((string)$c) . '" maxlength="2" size="3"' . $ro . '></td></tr>'; $i++; }
     $moRows = ''; for ($m = 1; $m <= 12; $m++) $moRows .= '<tr><td>' . sprintf('%02d', $m) . '</td><td><input name="month_c[' . $m . ']" value="' . h((string)($C['months'][(string)$m] ?? '')) . '" maxlength="2" size="3" placeholder="' . sprintf('%02d', $m) . '"' . $ro . '></td></tr>';
-    $ty = ''; foreach (['acc' => 'Logement', 'exc' => 'Excursion', 'transfer' => 'Transfert'] as $k => $l) $ty .= '<label class="sv-f"><span>' . $l . '</span><input name="type[' . $k . ']" value="' . h($C['types'][$k]) . '" maxlength="1" size="2"' . $ro . '></label>';
+    $ty = ''; foreach (['acc' => 'Logement', 'exc' => 'Excursion', 'transfer' => 'Transfert', 'chauf' => 'Chauffeur privé'] as $k => $l) $ty .= '<label class="sv-f"><span>' . $l . '</span><input name="type[' . $k . ']" value="' . h($C['types'][$k] ?? 'C') . '" maxlength="1" size="2"' . $ro . '></label>';
     $explain = ''; $look = trim((string)($_GET['code'] ?? ''));
     if ($look !== '') { $bk = q('SELECT ref, customer_name FROM bookings WHERE code=?', [$look])->fetch(); $ex = code_explain($look);
         $explain = '<div class="sv-card flat"><b>' . h($look) . '</b>' . ($bk ? '<br>Réservation <a href="/reservations/' . h($bk['ref']) . '">' . h($bk['ref']) . '</a> · ' . h($bk['customer_name']) : '<br><small>Aucune réservation avec ce code.</small>') . ($ex ? '<ul>' . implode('', array_map(fn($k, $v) => '<li>' . h($k) . ' : ' . h((string)$v) . '</li>', array_keys($ex), $ex)) . '</ul>' : '') . '</div>'; }

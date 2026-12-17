@@ -49,7 +49,7 @@ function pr_offer(array $c): string {
 }
 function pr_scope(string $s): string {
     $k = array_values(array_filter(explode(',', $s)));
-    return count($k) >= 3 ? 'Tous les services' : implode(' · ', array_map(fn($x) => PROMO_SCOPES[$x] ?? $x, $k));
+    return count($k) >= count(PROMO_SCOPES) ? 'Tous les services' : implode(' · ', array_map(fn($x) => PROMO_SCOPES[$x] ?? $x, $k));
 }
 function pr_counts(int $camp): array {
     $o = ['issued' => 0, 'held' => 0, 'redeemed' => 0, 'void' => 0, 'all' => 0, 'mailed' => 0];
@@ -109,7 +109,7 @@ function promo_home_post(array $u): never {
         if ($name === '') $err = 'Donnez un nom à la campagne.';
         elseif ($type === 'pct' && ($val < 1 || $val > 100 || $val != floor($val))) $err = 'Le pourcentage doit être un nombre entier entre 1 et 100.';
         elseif ($type === 'fixed' && ($val < 1 || $val > 100000)) $err = 'Indiquez un montant en dirhams (par exemple 100).';
-        elseif (!$scope) $err = 'Cochez au moins un service.';
+        elseif (!$scope) $err = 'Choisissez pour quel service est ce code : un, plusieurs, ou tous.';
         elseif ($exp !== '' && $exp < today_ma()) $err = 'La date de fin est déjà passée.';
         elseif ($comm === null) $err = 'La commission doit être un pourcentage entre 0 et 50.';
         elseif ($comm > 0 && $partner === '') $err = 'Indiquez le nom du collaborateur qui touche la commission.';
@@ -143,16 +143,24 @@ function promo_home_post(array $u): never {
 }
 function promo_home(array $u): never {
     $edit = can_edit($u);
-    $camps = '';
+    $camps = ''; $groups = []; $cat = (string)($_GET['cat'] ?? '');
+    if ($cat !== '' && !isset(PROMO_SCOPES[$cat])) $cat = '';
     foreach (q('SELECT * FROM promo_campaigns ORDER BY id DESC')->fetchAll() as $c) {
         $n = pr_counts((int)$c['id']);
         $over = $c['expires_on'] !== '' && $c['expires_on'] < today_ma();
-        $camps .= '<li class="pr-c"><a href="/promos/c/' . $c['id'] . '"><div class="pr-top"><b>' . h($c['name']) . '</b><span class="pr-off">−' . h(pr_offer($c)) . '</span></div>'
+        $sk = array_values(array_intersect(array_keys(PROMO_SCOPES), explode(',', (string)$c['scope'])));
+        if ($cat !== '' && !in_array($cat, $sk, true)) continue;
+        $gk = implode(',', $sk);
+        $groups[$gk] = ($groups[$gk] ?? '') . '<li class="pr-c"><a href="/promos/c/' . $c['id'] . '"><div class="pr-top"><b>' . h($c['name']) . '</b><span class="pr-off">−' . h(pr_offer($c)) . '</span></div>'
           . '<small>' . h(pr_scope($c['scope'])) . ($c['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($c['expires_on'])) : ' · sans date de fin') . '</small>'
           . ((int)$c['unlimited'] || $c['partner'] !== '' ? '<small>' . h(implode(' · ', array_filter([(int)$c['unlimited'] ? 'Code illimité' : '', $c['partner'], (int)$c['comm_bp'] ? 'commission ' . promo_comm_text((int)$c['comm_bp']) : '']))) . '</small>' : '')
           . '<div class="pr-n"><span><b>' . $n['issued'] . '</b> disponibles</span><span><b>' . $n['held'] . '</b> en cours</span><span><b>' . $n['redeemed'] . '</b> utilisés</span></div>'
           . (!(int)$c['active'] ? '<span class="bd bd-cancelled">Arrêtée</span>' : ($over ? '<span class="bd bd-expired">Terminée</span>' : '')) . '</a></li>';
     }
+    /* une section par combinaison de services : « Tous », puis chaque service seul, puis les mélanges */
+    uksort($groups, function ($a, $b) { $ca = count(explode(',', $a)); $cb = count(explode(',', $b)); $fa = $ca === count(PROMO_SCOPES) ? 0 : ($ca === 1 ? 1 : 2); $fb = $cb === count(PROMO_SCOPES) ? 0 : ($cb === 1 ? 1 : 2); return [$fa, $a] <=> [$fb, $b]; });
+    foreach ($groups as $gk => $li) $camps .= '<h3 class="pr-g">' . h(pr_scope($gk)) . '</h3><ul class="pr-l">' . $li . '</ul>';
+    $chips = '<nav class="pr-f" aria-label="Filtrer par service"><a href="/promos"' . ($cat === '' ? ' class="on"' : '') . '>Tous</a>' . implode('', array_map(fn($k, $v) => '<a href="/promos?cat=' . $k . '"' . ($cat === $k ? ' class="on"' : '') . '>' . h($v) . '</a>', array_keys(PROMO_SCOPES), PROMO_SCOPES)) . '</nav>';
     $lists = '';
     foreach (q('SELECT * FROM promo_lists ORDER BY id DESC')->fetchAll() as $l) {
         $cnt = count(promo_members($l));
@@ -160,13 +168,14 @@ function promo_home(array $u): never {
     }
     $ls = q('SELECT id, name FROM promo_lists ORDER BY name')->fetchAll();
     $opts = '<option value="">—</option>'; foreach ($ls as $l) $opts .= '<option value="' . $l['id'] . '">' . h($l['name']) . '</option>';
-    $sc = ''; foreach (PROMO_SCOPES as $k => $v) $sc .= '<label class="chk"><input type="checkbox" name="scope[]" value="' . $k . '" checked> ' . h($v) . '</label>';
+    $sc = '<label class="chk"><input type="checkbox" id="pr-all"> <b>Tous les services</b></label>'; foreach (PROMO_SCOPES as $k => $v) $sc .= '<label class="chk"><input type="checkbox" class="pr-sc" name="scope[]" value="' . $k . '"> ' . h($v) . '</label>';
+    $sc .= '<script>(function(){var a=document.getElementById("pr-all"),s=document.querySelectorAll(".pr-sc");if(!a)return;a.onchange=function(){s.forEach(function(x){x.checked=a.checked})};s.forEach(function(x){x.onchange=function(){a.checked=[].every.call(s,function(y){return y.checked})}})})()</script>';
     $forms = $edit ? '<details class="sv-card flat pr-new"><summary class="sv-btn">Nouvelle campagne de codes</summary>'
       . '<form method="post" action="/promos"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="new_camp">'
       . field('Nom (pour vous)', 'name', 'text', 'required maxlength="100" placeholder="Ex. VIP Noël 2026"')
       . '<label class="sv-f"><span>Type de remise</span><select name="type"><option value="pct">Pourcentage (%)</option><option value="fixed">Montant fixe (MAD)</option></select></label>'
       . field('Valeur (20 = 20 % ou 20 MAD)', 'value', 'text', 'required inputmode="decimal" placeholder="20"')
-      . '<fieldset class="sv-f"><span>Valable pour</span><div class="pr-chk">' . $sc . '</div></fieldset>'
+      . '<fieldset class="sv-f"><span>Valable pour (obligatoire)</span><div class="pr-chk">' . $sc . '</div></fieldset>'
       . field('Valable jusqu\'au (facultatif)', 'expires_on', 'date')
       . '<label class="sv-f"><span>Usage</span><select name="usage"><option value="single">Un seul usage par code</option><option value="unlimited">Illimité (un code, autant de fois que l\'on veut)</option></select></label>'
       . field('Nombre de codes à générer (usage unique)', 'count', 'number', 'min="1" max="500" value="10"')
@@ -186,7 +195,7 @@ function promo_home(array $u): never {
       . '<button class="sv-btn">Créer la liste</button></form></details>' : '';
     shell($u, 'promos', 'Codes promo', '<div class="rs"><header class="rs-h"><h1>Codes promotionnels</h1><p>Chaque code est unique, impossible à deviner et ne sert qu\'une seule fois. On crée une <b>campagne</b> (la remise, les services, la date de fin) et le site génère le nombre de codes voulu : vous les donnez à qui vous voulez.</p></header>'
       . pr_flash_html() . $forms
-      . '<p><a class="sv-btn ghost" href="/promos/codes">Voir tous les codes et leur utilisation</a></p><h2 class="pr-h">Campagnes</h2>' . ($camps ? '<ul class="pr-l">' . $camps . '</ul>' : '<div class="rs-empty"><b>Aucune campagne</b><span>Créez-en une pour générer vos premiers codes.</span></div>')
+      . '<p><a class="sv-btn ghost" href="/promos/codes">Voir tous les codes et leur utilisation</a></p><h2 class="pr-h">Campagnes</h2>' . $chips . ($camps ?: '<div class="rs-empty"><b>Aucune campagne</b><span>' . ($cat !== '' ? 'Aucune campagne ne concerne ce service.' : 'Créez-en une pour générer vos premiers codes.') . '</span></div>')
       . '</div>' . rs_js());
 }
 

@@ -16,7 +16,7 @@ declare(strict_types=1);
    - todo queda en el registro de actividad. */
 
 const PROMO_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 31 simbolos: mayusculas y cifras sin 0, O, 1, I ni L (no se confunden al dictar o teclear)
-const PROMO_SCOPES = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions'];
+const PROMO_SCOPES = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions', 'chauf' => 'Chauffeur privé'];
 const PROMO_MIN_PAY_C = 1000;
 const PROMO_MIN_LEN = 4;                                   // largo minimo de un codigo (los aleatorios tienen 12; los personalizados, de 4 a 16)                              // el cliente paga siempre al menos 10 MAD
 
@@ -53,11 +53,24 @@ function promo_bind_col(): void {
     try { db()->query('SELECT bind FROM promo_campaigns LIMIT 1'); } catch (Throwable $e) { try { db()->exec('ALTER TABLE promo_campaigns ADD COLUMN bind TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
 }
 
+/** Una sola vez : las campañas existentes valían para «tous les services» (3 servicios) ; al nacer el cuarto (Chauffeur privé) pasan a «tous». Las de 1 o 2 servicios no cambian. */
+function promo_scope_migrate(): void {
+    try {
+        if (nt_meta_get('promo_scope4') === '1') return;
+        foreach (q('SELECT id, scope FROM promo_campaigns')->fetchAll() as $r) {
+            $k = array_values(array_filter(explode(',', (string)$r['scope'])));
+            if (count($k) === 3 && !array_diff(['transfer', 'acc', 'exc'], $k)) q('UPDATE promo_campaigns SET scope=? WHERE id=?', [implode(',', array_merge($k, ['chauf'])), $r['id']]);
+        }
+        nt_meta_set('promo_scope4', '1');
+    } catch (Throwable $e) {}
+}
+
 /** Columnas anadidas despues: unlimited (usos ilimitados), full_only (solo pago total), partner (colaborador) y comm_bp (comision en centesimas de %: 1500 = 15 %). */
 function promo_extra_cols(): void {
     static $done = false;
     if ($done) return;
     $done = true;
+    promo_scope_migrate();
     foreach (['unlimited TINYINT NOT NULL DEFAULT 0', 'full_only TINYINT NOT NULL DEFAULT 0', "partner VARCHAR(80) NOT NULL DEFAULT ''", 'comm_bp INT NOT NULL DEFAULT 0'] as $def) {
         $col = strtok($def, ' ');
         try { db()->query("SELECT $col FROM promo_campaigns LIMIT 1"); } catch (Throwable $e) { try { db()->exec("ALTER TABLE promo_campaigns ADD COLUMN $def"); } catch (Throwable $e2) {} }
@@ -209,13 +222,13 @@ function promo_mail_texts(string $l): array {
     static $T = [
         'fr' => ['subject' => 'Votre code promotionnel Sabor Voyages', 'title' => 'Un code pour vous', 'hello' => 'Bonjour', 'intro' => 'Voici votre code personnel : %s de remise sur %s.',
                  'code' => 'Votre code', 'until' => 'Valable jusqu\'au', 'once' => 'Il ne peut servir qu\'une seule fois. Saisissez-le à l\'étape de paiement.', 'btn' => 'Réserver', 'for' => 'Pour', 'all' => 'tous nos services',
-                 'scope' => ['transfer' => 'vos transferts', 'acc' => 'les logements', 'exc' => 'les excursions'], 'and' => ' et ', 'fixed' => '%s MAD'],
+                 'scope' => ['transfer' => 'vos transferts', 'acc' => 'les logements', 'exc' => 'les excursions', 'chauf' => 'le chauffeur privé'], 'and' => ' et ', 'fixed' => '%s MAD'],
         'en' => ['subject' => 'Your Sabor Voyages promo code', 'title' => 'A code for you', 'hello' => 'Hello', 'intro' => 'Here is your personal code: %s off %s.',
                  'code' => 'Your code', 'until' => 'Valid until', 'once' => 'It can be used only once. Enter it at the payment step.', 'btn' => 'Book now', 'for' => 'For', 'all' => 'all our services',
-                 'scope' => ['transfer' => 'transfers', 'acc' => 'stays', 'exc' => 'excursions'], 'and' => ' and ', 'fixed' => '%s MAD'],
+                 'scope' => ['transfer' => 'transfers', 'acc' => 'stays', 'exc' => 'excursions', 'chauf' => 'private driver'], 'and' => ' and ', 'fixed' => '%s MAD'],
         'es' => ['subject' => 'Tu código promocional de Sabor Voyages', 'title' => 'Un código para ti', 'hello' => 'Hola', 'intro' => 'Este es tu código personal: %s de descuento en %s.',
                  'code' => 'Tu código', 'until' => 'Válido hasta el', 'once' => 'Solo se puede usar una vez. Introdúcelo en el paso de pago.', 'btn' => 'Reservar', 'for' => 'Para', 'all' => 'todos nuestros servicios',
-                 'scope' => ['transfer' => 'traslados', 'acc' => 'alojamientos', 'exc' => 'excursiones'], 'and' => ' y ', 'fixed' => '%s MAD'],
+                 'scope' => ['transfer' => 'traslados', 'acc' => 'alojamientos', 'exc' => 'excursiones', 'chauf' => 'conductor privado'], 'and' => ' y ', 'fixed' => '%s MAD'],
     ];
     return $T[$l] ?? $T['fr'];
 }
@@ -225,7 +238,7 @@ function promo_offer_text(array $camp): string {
 function promo_send(array $code, array $camp): bool {
     $lang = in_array($code['lang'], ['fr', 'en', 'es'], true) ? $code['lang'] : 'fr'; $T = promo_mail_texts($lang);
     if ($code['email'] === '') return false;
-    $sc = array_values(array_filter(explode(',', $camp['scope']))); $scTxt = count($sc) >= 3 ? $T['all'] : implode($T['and'], array_map(fn($k) => $T['scope'][$k] ?? $k, $sc));
+    $sc = array_values(array_filter(explode(',', $camp['scope']))); $scTxt = count($sc) >= 4 ? $T['all'] : implode($T['and'], array_map(fn($k) => $T['scope'][$k] ?? $k, $sc));
     $off = $camp['type'] === 'pct' ? promo_offer_text($camp) : sprintf($T['fixed'], rtrim(rtrim(number_format((int)$camp['value'] / 100, 2, ',', ''), '0'), ','));
     $intro = sprintf($T['intro'], $off, $scTxt);
     $rows = [[$T['code'], promo_show($code['code'])]];

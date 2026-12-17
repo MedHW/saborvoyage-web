@@ -86,7 +86,7 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
     ensure_booking_schema(); ensure_tc_schema();
     $kind = ['tr' => 'transfer', 'ex' => 'exc', 'ac' => 'acc'][$cal] ?? '';
     if ($kind === '') return [];
-    $rows = q("SELECT * FROM bookings WHERE kind=? AND status='paid' AND " . SV_SQL_REAL . ' AND starts_on<=? AND ends_on>=? ORDER BY starts_on, id LIMIT 3000', [$kind, $to, $from])->fetchAll();
+    $rows = q("SELECT * FROM bookings WHERE kind IN (?,?) AND status='paid' AND " . SV_SQL_REAL . ' AND starts_on<=? AND ends_on>=? ORDER BY starts_on, id LIMIT 3000', [$kind, $kind === 'transfer' ? 'chauf' : $kind, $to, $from])->fetchAll();
     $out = [];
     foreach ($rows as $b) {
         $d = json_decode((string)$b['details'], true) ?: [];
@@ -94,7 +94,13 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
         $base = ['ref' => (string)$b['ref'], 'client' => (string)$b['customer_name'], 'phone' => (string)$b['phone'], 'email' => (string)$b['email'], 'label' => (string)$b['item_label'],
             'total' => money((int)$b['total_c'], (string)$b['currency']), 'paid' => money((int)$b['paid_c'], (string)$b['currency']),
             'rest' => ($rest > 0 && empty($b['balance_paid_at'])) ? money($rest, (string)$b['currency']) : '', 'note' => (string)($b['note'] ?? '')];
-        if ($kind === 'transfer') {
+        if ($b['kind'] === 'chauf') {
+            /* chauffeur à l'heure : un seul événement, au point de prise en charge, pour la durée réservée */
+            $p = $d['pick'] ?? [];
+            if (!preg_match('/^\d{2}:\d{2}$/', (string)($d['time'] ?? ''))) continue;
+            $out[] = $base + ['id' => (string)$b['ref'] . '-out', 'date' => (string)$b['starts_on'], 'time' => (string)$d['time'], 'min' => (int)(($d['hours'] ?? 2) * 60), 'from' => (string)($p['name'] ?? '?'), 'to' => 'Chauffeur privé · ' . chauf_dur_label((string)($d['dur'] ?? '')) . ' · ' . (int)($d['km_incl'] ?? 0) . ' km',
+                'back' => false, 'pax' => 0, 'vehicle' => '', 'flight' => '', 'seats' => 0, 'km' => (int)($d['km_incl'] ?? 0), 'sign' => (string)($d['sign'] ?? ''), 'map' => (string)($d['map'] ?? '')];
+        } elseif ($kind === 'transfer') {
             $mins = tc_round15(transfer_minutes((float)($d['km'] ?? 0)));
             $legs = [['out', (string)($d['date'] ?? $b['starts_on']), (string)($d['time'] ?? ''), $d['from'] ?? [], $d['to'] ?? []]];
             if (($d['trip'] ?? '') === 'ret') $legs[] = ['back', (string)($d['rdate'] ?? ''), (string)($d['rtime'] ?? ''), $d['to'] ?? [], $d['from'] ?? []];

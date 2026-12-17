@@ -1,0 +1,82 @@
+/* Voiture avec chauffeur privé : page sombre et sobre, la même palette que le reste du site (terre, arcille, papier). Préfixe .ch- */
+.ch-hero{position:relative;background:#14100D;color:#fff;overflow:hidden}
+.ch-ph{position:absolute;top:0;right:0;bottom:0;width:60%;background:url(img/chauffeur-prive.jpg?v=20261217a) 50% 18%/cover no-repeat}
+.ch-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#14100D 0%,rgba(20,16,13,.55) 22%,rgba(20,16,13,0) 55%),linear-gradient(0deg,rgba(20,16,13,.55),rgba(20,16,13,0) 30%)}
+.ch-in{position:relative;max-width:1240px;margin:0 auto;padding:44px 20px 64px;min-height:640px;display:flex;align-items:flex-start}
+.ch-card{background:#fff;color:var(--ink);border-radius:12px;padding:28px;width:100%;max-width:520px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px}
+.ch-kick{margin:0;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--acc)}
+.ch-card h1{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.2vw,46px);line-height:.98;margin:0;letter-spacing:-.01em}
+.ch-sub{margin:0 0 8px;color:var(--mut);font-size:14px}
+.ch-durs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ch-dur{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;text-align:start;cursor:pointer;display:block;width:100%;color:var(--ink)}
+.ch-dur b{display:block;font-weight:600;font-size:15px}.ch-dur small{color:var(--mut);font-size:12.5px}
+.ch-dur.on{background:var(--ink);border-color:var(--ink);color:#fff}.ch-dur.on small{color:rgba(255,255,255,.7)}
+.ch-dur:disabled{opacity:.45;cursor:not-allowed}
+.ch-dur:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ch-go{width:100%;min-height:54px;border-radius:12px}
+.ch-card .btn.wa{margin-top:6px}
+.ch-band{background:#1A1512;color:#fff;padding:64px 0}
+.ch-band h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.6vw,58px);line-height:1;margin:0 0 8px;letter-spacing:-.01em;max-width:18ch}
+.ch-band>.wrap>p{margin:0 0 34px;color:rgba(255,255,255,.65)}
+.ch-pts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(255,255,255,.14)}
+.ch-pts li{padding:22px 24px 0 0}.ch-pts b{display:block;font-weight:600;margin-bottom:4px}.ch-pts span{color:rgba(255,255,255,.62);font-size:14px}
+.ch-cities{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px}
+.ch-cities span{border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:6px 14px;font-size:13px;color:rgba(255,255,255,.8)}
+/* offre et réservation */
+.ch-pg{padding-top:22px;padding-bottom:90px;max-width:1100px}
+.ch-crumbs{display:flex;gap:14px;align-items:center;font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--mut);margin-bottom:20px;flex-wrap:wrap}
+.ch-crumbs span.on{color:var(--ink)}.ch-crumbs span.ok{color:var(--acc)}.ch-crumbs i{width:22px;height:1px;background:var(--line)}
+.ch-recap{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;background:#1A1512;color:#fff;border-radius:10px;padding:16px 20px;margin-bottom:26px;font-size:14px}
+.ch-recap small{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.55);font-weight:600}
+.ch-edit{margin-inline-start:auto;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:7px 14px;font-weight:600;font-size:13px;text-decoration:none}
+.ch-offer{background:#fff;border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:1.1fr 1fr;overflow:hidden}
+.ch-pic{min-height:260px;position:relative;display:flex;align-items:flex-end;padding:22px;color:#fff;background:#1A1512}
+.ch-pic::before{content:"";position:absolute;inset:0;background:url(img/chauffeur-prive.jpg?v=20261217a) 78% 40%/cover;opacity:.6}
+.ch-pic span{position:relative;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.ch-bd{padding:26px}
+.ch-bd h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:34px;line-height:1;margin:0 0 6px}
+.ch-mut{color:var(--mut);margin:0 0 6px;font-size:14.5px}
+.ch-specs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;margin:16px 0 0}.ch-specs div{padding:12px 14px}.ch-specs div+div{border-inline-start:1px solid var(--line)}
+.ch-specs small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);font-weight:600}.ch-specs b{font-size:17px}
+.ch-inc{list-style:none;padding:0;margin:16px 0;display:grid;gap:8px;font-size:14.5px}.ch-inc li{display:flex;gap:10px;align-items:flex-start}.ch-inc svg{flex:none;margin-top:3px;color:var(--acc)}
+.ch-over{list-style:none;padding:0;margin:0 0 12px;font-size:14px;color:var(--mut)}.ch-over b{color:var(--ink);margin-inline-end:6px}
+.ch-price{display:flex;align-items:baseline;gap:8px;border-top:1px solid var(--line);padding-top:16px}.ch-price b{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.ch-cta{width:100%;margin-top:14px;min-height:50px}
+.ch-ghost{border:1px dashed #C8BDAE;border-radius:10px;padding:14px 16px;color:var(--mut);font-size:13.5px;display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:22px}
+.ch-ghost b{color:var(--ink);font-weight:600}.ch-ghost span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;border:1px solid currentColor;border-radius:3px;padding:2px 6px;white-space:nowrap}
+.ch-book{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:40px;align-items:start}
+.ch-form h2{font-size:22px;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}
+.ch-form hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+.ch-form textarea{font:inherit;font-size:16px;font-weight:500;padding:12px;border:1px solid #BEBAAF;border-radius:12px;background:#fff;color:var(--ink);width:100%;resize:vertical}
+.ch-sign{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 14px;display:flex;gap:14px;align-items:center}
+.ch-board{flex:1;background:#fff;border:1px solid #CFC6BA;box-shadow:0 8px 20px -12px rgba(0,0,0,.4);padding:16px 10px;text-align:center;font-weight:700;border-radius:2px;min-height:62px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+.ch-board.e{color:#B8ADA0;font-weight:500}
+.ch-sign small{color:var(--mut);max-width:190px;line-height:1.35}
+.ch-sum{position:sticky;top:80px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px}
+.ch-sum h3{margin:0 0 12px;font-size:17px;font-weight:600}
+.ch-sum .trow{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;margin:0}
+.ch-sum .trow span:first-child{color:var(--mut)}.ch-sum .trow span:last-child{text-align:end;font-weight:500}
+.ch-due{margin-top:14px}.ch-due .trow:last-of-type{border-bottom:0}
+.ch-secure{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12.5px;margin:12px 0 0}
+.ch-cta svg{margin-inline-end:8px}
+/* accueil : quatrième bande */
+.chb{background:#1A1512;color:#fff}
+.chb-in{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+.chb h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.4vw,56px);line-height:1;margin:6px 0 10px}
+.chb p{color:rgba(255,255,255,.7);max-width:44ch;margin:0 0 22px}
+.chb .kick,.chb .kick i{color:#C9A46A}
+.chb img{width:100%;height:auto;border-radius:10px;aspect-ratio:3/2;object-fit:cover}
+@media(max-width:860px){
+ .ch-ph{inset:0 0 auto 0;width:100%;height:300px;background-position:50% 20%}
+ .ch-ph::after{background:linear-gradient(0deg,#14100D 0%,rgba(20,16,13,.15) 70%)}
+ .ch-in{padding:210px 14px 34px;min-height:0}
+ .ch-card{padding:20px 18px}
+ .ch-band{padding:44px 0}.ch-pts{grid-template-columns:1fr;border-top:0}.ch-pts li{padding:18px 0;border-top:1px solid rgba(255,255,255,.14)}
+ .ch-offer,.chb-in{grid-template-columns:1fr}.ch-pic{min-height:170px}
+ .ch-book{grid-template-columns:1fr;gap:0}.ch-sum{position:static;margin-top:26px}
+ .ch-pg{padding-bottom:140px}
+ .ch-crumbs{gap:8px;font-size:10.5px;letter-spacing:.06em;flex-wrap:nowrap}.ch-crumbs i{width:10px;flex:none}.ch-crumbs span{white-space:nowrap}
+ .ch-recap{padding:14px}.ch-edit{margin:0;width:100%;text-align:center}
+ .ch-sum .ch-cta{display:none}
+}
+@media(max-width:380px){.ch-durs{grid-template-columns:1fr}}

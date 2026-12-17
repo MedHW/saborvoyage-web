@@ -70,7 +70,7 @@ function tg_call(string $method, array $p = [], int $timeout = 5): array {
 /* Destinos: 'tot' (todas las reservas) + uno por tipo. Un solo grupo con «Thèmes» (foros) y un tema por destino, que el propio bot crea;
    o, si se prefiere, un chat distinto por destino en config.local.php: 'telegram' => ['chats' => ['tot' => '-100…', 'trf' => '-100…:7', 'acc' => …, 'exc' => …]] («chat» o «chat:tema»). */
 const TG_DEST = ['tot' => 'Total', 'trf' => 'Trajets', 'acc' => 'Logements', 'exc' => 'Excursions'];
-function tg_kind_dest(string $kind): string { return ['transfer' => 'trf', 'acc' => 'acc', 'exc' => 'exc'][$kind] ?? 'tot'; }
+function tg_kind_dest(string $kind): string { return ['transfer' => 'trf', 'chauf' => 'trf', 'acc' => 'acc', 'exc' => 'exc'][$kind] ?? 'tot'; }
 /** [chat, tema|null] de un destino, o null si no hay chat. */
 function tg_target(string $dest): ?array {
     $c = trim((string)((tg_cfg()['chats'] ?? [])[$dest] ?? ''));
@@ -114,6 +114,10 @@ function tg_concept(array $b): array {
         $L[] = $T('Départ', 'Salida') . ' : ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '');
         if (($d['trip'] ?? '') === 'ret') $L[] = $T('Retour', 'Vuelta') . ' : ' . fdate((string)($d['rdate'] ?? '')) . ' ' . ($d['rtime'] ?? '');
         $L[] = $T('Passagers', 'Pasajeros') . ' : ' . ($d['passengers'] ?? '?') . (!empty($d['vehicle_label']) ? ' · ' . $d['vehicle_label'] : '') . (!empty($d['flight']) ? ' · ' . $T('vol', 'vuelo') . ' ' . $d['flight'] : '');
+    } elseif ($b['kind'] === 'chauf') {
+        $L[] = $T('Chauffeur privé', 'Conductor privado') . ' : ' . ($d['city'] ?? '?') . ' · ' . chauf_dur_label((string)($d['dur'] ?? ''), 'fr') . ' · ' . ($d['km_incl'] ?? '?') . ' km';
+        $L[] = $T('Prise en charge', 'Recogida') . ' : ' . ($d['pick']['name'] ?? '?') . ' · ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '');
+        if (!empty($d['sign'])) $L[] = $T('Pancarte', 'Cartel') . ' : ' . $d['sign'];
     } elseif ($b['kind'] === 'acc') {
         $L[] = $T('Logement', 'Alojamiento') . ' : ' . $b['item_label'];
         $L[] = $T('Séjour', 'Estancia') . ' : ' . fdate((string)$b['starts_on']) . ' → ' . fdate((string)$b['ends_on']) . ' (' . ($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on'])) . ' ' . $T('nuits', 'noches') . (!empty($d['guests']) ? ', ' . $d['guests'] . ' ' . $T('voyageurs', 'viajeros') : '') . ')';
@@ -130,7 +134,7 @@ function tg_text(string $kind, array $b = [], bool $hist = false): string {
     if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyages', 'Prueba Sabor Voyages') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
     $dt = fn(?string $utc) => $utc ? (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('d/m/Y H:i') : '—';
     $cur = (string)$b['currency']; $m = fn(int $c) => tg_h(money($c, $cur));
-    $icon = ['transfer' => '🚐', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
+    $icon = ['transfer' => '🚐', 'chauf' => '🕴', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
     $hs = $hist ? ' · ' . $T('historique', 'histórico') : '';
     $head = $kind === 'refund' ? '↩️ <b>' . $T('Remboursement enregistré', 'Reembolso registrado') . $hs . '</b>' : '💰 <b>' . $T('Paiement reçu', 'Pago recibido') . $hs . '</b>';
     $who = [tg_h((string)$b['customer_name'])];

@@ -27,7 +27,7 @@ function bu_fiscal_clean(array $F, array $post): array {
     $new = $F;
     foreach (['raison', 'forme', 'capital', 'adresse', 'ville', 'pays', 'tel', 'email', 'site', 'ice', 'if', 'rc', 'rc_ville', 'patente', 'cnss', 'licence'] as $k) $new[$k] = $in($k);
     foreach (['vat_note', 'payment_note', 'footer_extra'] as $k) $new[$k] = $in($k, 400);
-    foreach (['vat_acc', 'vat_exc', 'vat_transfer', 'tourist_tax'] as $k) $new[$k] = max(0.0, min(100.0, (float)str_replace(',', '.', (string)($post[$k] ?? '0'))));
+    foreach (['vat_acc', 'vat_exc', 'vat_transfer', 'vat_chauf', 'tourist_tax'] as $k) $new[$k] = max(0.0, min(100.0, (float)str_replace(',', '.', (string)($post[$k] ?? '0'))));
     $new['vat_ok'] = !empty($post['vat_ok']);
     $nb = ['prefix_fa' => strtoupper($in('prefix_fa', 5)), 'prefix_av' => strtoupper($in('prefix_av', 5)), 'digits' => max(3, min(9, (int)($post['digits'] ?? 6)))];
     return [$new, $nb];
@@ -64,7 +64,7 @@ function bu_fiscal(array $u): never {
       . '<section class="ed-sec"><h2><b>3</b> Textes sous les totaux <small>facultatifs</small></h2>'
       . $tx('Mention de TVA', 'vat_note', 'Ex. « Régime de la marge bénéficiaire, TVA non récupérable ».') . $tx('Conditions de paiement', 'payment_note', 'Ex. « Payable à réception. »') . $tx('Ligne en pied de page', 'footer_extra', 'Ex. coordonnées bancaires ou pénalités de retard.') . '</section>'
       . '<section class="ed-sec"><h2><b>4</b> TVA et taxe de séjour <small>calcul des montants</small></h2><p class="hint">Les prix du site sont <b>toutes taxes comprises</b> : la facture en déduit le hors taxe. Demandez à votre comptable le taux de chaque activité.</p>'
-      . '<div class="g3">' . bu_in('TVA hébergement (%)', 'vat_acc', $pc('vat_acc'), 'inputmode="decimal"' . $ro) . bu_in('TVA excursions (%)', 'vat_exc', $pc('vat_exc'), 'inputmode="decimal"' . $ro) . bu_in('TVA transferts (%)', 'vat_transfer', $pc('vat_transfer'), 'inputmode="decimal"' . $ro) . '</div>'
+      . '<div class="g3">' . bu_in('TVA hébergement (%)', 'vat_acc', $pc('vat_acc'), 'inputmode="decimal"' . $ro) . bu_in('TVA excursions (%)', 'vat_exc', $pc('vat_exc'), 'inputmode="decimal"' . $ro) . bu_in('TVA transferts (%)', 'vat_transfer', $pc('vat_transfer'), 'inputmode="decimal"' . $ro) . bu_in('TVA chauffeur privé (%)', 'vat_chauf', $pc('vat_chauf'), 'inputmode="decimal"' . $ro) . '</div>'
       . bu_in('Taxe de séjour (MAD / personne / nuit, 0 = aucune)', 'tourist_tax', $pc('tourist_tax'), 'inputmode="decimal"' . $ro, 'text', 'Incluse dans le prix payé : montrée à part, hors TVA.')
       . '<label class="chk"><input type="checkbox" name="vat_ok" value="1"' . (!empty($F['vat_ok']) ? ' checked' : '') . $ro . '> Ces taux ont été validés par mon comptable</label></section>'
       . '<section class="ed-sec"><h2><b>5</b> Numérotation ' . ($lock ? '<span class="bd bd-paid">verrouillée</span>' : '') . '</h2><p class="hint">Séquentielle et sans trou, par année : <b>' . h($N['prefix_fa']) . '-' . (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y') . '-' . str_pad('1', (int)$N['digits'], '0', STR_PAD_LEFT) . '</b>. Elle se verrouille à la première facture réelle : une facture émise ne se modifie jamais, on la corrige par un avoir.</p>'
