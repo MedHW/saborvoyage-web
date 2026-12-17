@@ -1,6 +1,6 @@
 /* Voiture avec chauffeur privé : page sombre et sobre, la même palette que le reste du site (terre, arcille, papier). Préfixe .ch- */
 .ch-hero{position:relative;background:#14100D;color:#fff;overflow:hidden}
-.ch-ph{position:absolute;top:0;right:0;bottom:0;width:60%;background:url(img/chauffeur-prive.jpg?v=20261217a) 50% 18%/cover no-repeat}
+.ch-ph{position:absolute;top:0;right:0;bottom:0;width:60%;background:url(img/chauffeur-prive-v2.jpg) 50% 18%/cover no-repeat}
 .ch-ph::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#14100D 0%,rgba(20,16,13,.55) 22%,rgba(20,16,13,0) 55%),linear-gradient(0deg,rgba(20,16,13,.55),rgba(20,16,13,0) 30%)}
 .ch-in{position:relative;max-width:1240px;margin:0 auto;padding:44px 20px 64px;min-height:640px;display:flex;align-items:flex-start}
 .ch-card{background:#fff;color:var(--ink);border-radius:12px;padding:28px;width:100%;max-width:520px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px}
@@ -31,7 +31,7 @@
 .ch-edit{margin-inline-start:auto;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;padding:7px 14px;font-weight:600;font-size:13px;text-decoration:none}
 .ch-offer{background:#fff;border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:1.1fr 1fr;overflow:hidden}
 .ch-pic{min-height:260px;position:relative;display:flex;align-items:flex-end;padding:22px;color:#fff;background:#1A1512}
-.ch-pic::before{content:"";position:absolute;inset:0;background:url(img/chauffeur-prive.jpg?v=20261217a) 78% 40%/cover;opacity:.6}
+.ch-pic::before{content:"";position:absolute;inset:0;background:url(img/chauffeur-prive-v2.jpg) 78% 40%/cover;opacity:.6}
 .ch-pic span{position:relative;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
 .ch-bd{padding:26px}
 .ch-bd h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:34px;line-height:1;margin:0 0 6px}
