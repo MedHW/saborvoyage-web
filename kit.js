@@ -64,13 +64,14 @@ function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return
 function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
 function total(){
   if(B.kind==='acc')return PX.stay(pxDoc(),B.unit.p,B.a,B.b).total;
-  if(B.kind==='exc')return B.item.p*B.n;
+  if(B.kind==='exc')return eprice(B.item).price*B.n;
   return null;
 }
-function openBooking(kind,item,unit){
-  B={kind,item,unit,step:1,n:2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
+function openBooking(kind,item,unit,avail){
+  B={kind,item,unit,step:1,n:Math.min(2,kind==='exc'&&+item.max||2),pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
+  if(avail&&kind==='acc'&&window.Avail)B.step=0;
   render();bk.hidden=false;document.body.classList.add('k-lock');
   window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
 }
@@ -80,7 +81,7 @@ function summary(){
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
   const dd0=window.Promo?Promo.disc(t,B.kind,B.pay):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
-  const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(B.item.p)+' × '+B.n+' personne'+(B.n>1?'s':'');
+  const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
@@ -88,6 +89,7 @@ function summary(){
 }
 function render(){
   const it=B.item,t=total();
+  if(B.step===0){Avail.view(body,B,()=>{B.step=1;render();bk.querySelector('.k-bk-sheet').scrollTop=0});return}
   let h='';
   const title=B.kind==='acc'?it.name:B.kind==='exc'?it.n:'Transfert privé';
   if(B.step===1){
@@ -139,7 +141,7 @@ body.addEventListener('click',e=>{
       back:()=>body.querySelector('[data-cal=range][data-role='+role+']'),
       onDone:(a,b)=>{B.a=a;B.b=b;render()}});return}
   if(e.target.closest('.cal-w'))return;
-  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(1,Math.min(20,B.n+ +s.dataset.n));render();return}
+  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(1,Math.min(B.kind==='exc'?(+B.item.max||20):20,B.n+ +s.dataset.n));render();return}
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;
   const to=+g.dataset.go;
@@ -177,8 +179,15 @@ body.addEventListener('change',e=>{
 /* ---------- small helpers for the pages ---------- */
 function allPhotos(r){return r.units.flatMap(u=>u.ph)}
 function findAcc(id){return SV.acc.find(r=>r.id===id)}
+/* Prix d'une excursion ou attraction : la promotion fixe (sans code) s'applique si elle est activée et dans sa période.
+   Même règle que exc_price() côté serveur, qui est celle qui compte au paiement. */
+function eprice(x){
+  const base=+x.p||0,pr=x.promo||{},t=iso(new Date()),v=+pr.pct;
+  const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to);
+  return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
+}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={split,dueBox,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={eprice,split,dueBox,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');
@@ -189,7 +198,7 @@ document.addEventListener('click',e=>{
     return}
   const b=e.target.closest('[data-book]');
   if(b){e.preventDefault();const [k,id,u]=b.dataset.book.split(':');
-    if(k==='acc'){const r=findAcc(id);if(r&&r.units.length)openBooking('acc',r,u!=null?r.units[+u]:null)}
+    if(k==='acc'){const r=findAcc(id);if(r&&r.units.length)openBooking('acc',r,u!=null?r.units[+u]:null,b.hasAttribute('data-avail'))}
     else if(k==='exc')openBooking('exc',findExc(id));
     else openBooking('tr',{});
   }

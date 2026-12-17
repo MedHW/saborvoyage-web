@@ -41,6 +41,17 @@ if ($path === '/api/catalogue') {
     echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
 }
 
+/* ---------- API publica: disponibilidad de un apartamento (calendario de la ficha) ---------- */
+if ($path === '/api/avail') {
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    header('Cache-Control: no-store');
+    $acc = (string)($_GET['acc'] ?? ''); $unit = (string)($_GET['unit'] ?? ''); $ok = false;
+    foreach (doc_all()['acc'] as $r) if (($r['id'] ?? '') === $acc) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $unit) $ok = true;
+    if (!$ok) json_out(['error' => 'unknown'], 404);
+    json_out(avail_public($acc, $unit));
+}
+
 /* ---------- API publica: distancia por carretera para elegir el tramo de precio de los transfers ----------
    Calculo en src/booking.php (transfer_info): pares de ciudades del admin, cache, Google/ORS (claves del servidor, nunca salen), OSRM publico, estimacion.
    Respuesta: {km, min, src, out, lead}. Resultados en cache para no pagar dos veces el mismo trayecto. */

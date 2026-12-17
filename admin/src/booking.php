@@ -28,6 +28,19 @@ function admin_base(): string {
 }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
+/** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
+ *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
+function exc_price(array $x, string $today): array {
+    $base = (int)round((float)($x['p'] ?? 0) * 100);
+    $pr = $x['promo'] ?? [];
+    $pct = 0;
+    if (!empty($pr['on'])) {
+        $v = (float)($pr['pct'] ?? 0);
+        $from = (string)($pr['from'] ?? ''); $to = (string)($pr['to'] ?? '');
+        if ($v >= 1 && $v <= 90 && ($from === '' || $today >= $from) && ($to === '' || $today <= $to)) $pct = $v;
+    }
+    return ['base_c' => $base, 'pct' => $pct, 'price_c' => $pct ? (int)round($base * (100 - $pct) / 100) : $base];
+}
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
 
@@ -413,9 +426,11 @@ function price_booking(array $in): array {
         if (!$x || (float)($x['p'] ?? 0) <= 0) throw new BookingError('Excursion introuvable.', 404);
         $d = ok_date($in['d'] ?? ''); $n = (int)($in['n'] ?? 0);
         if ($d < $today) throw new BookingError('La date est passée.');
-        if ($n < 1 || $n > 20) throw new BookingError('Nombre de personnes invalide.');
+        $max = max(1, min(20, (int)($x['max'] ?? 20)));
+        if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
+        $e = exc_price($x, $today);
         return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'], 'starts' => $d, 'ends' => $d,
-                'total_c' => (int)round((float)$x['p'] * 100) * $n, 'details' => ['people' => $n, 'unit_price' => (float)$x['p'], 'hotel' => s_clean($in['hotel'] ?? '', 160)]];
+                'total_c' => $e['price_c'] * $n, 'details' => ['people' => $n, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)]];
     }
     if ($kind === 'chauf') return chauf_price_booking($in);
     if ($kind === 'transfer') {
