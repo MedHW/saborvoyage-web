@@ -431,7 +431,7 @@ function stats_export(): never {
         $cols = array_keys($dict[$name]);
         return [$cols, q('SELECT ' . implode(',', $cols) . ' FROM ' . $tables[$name] . ' WHERE d BETWEEN ? AND ? ORDER BY id', [$a, $b])];
     };
-    $fn = "sabor-voyages-$want-$a-$b";
+    $fn = "sabor-voyage-$want-$a-$b";
     header('Cache-Control: no-store');
     if ($json) {
         header('Content-Type: application/json; charset=utf-8'); header("Content-Disposition: attachment; filename=\"$fn.json\"");

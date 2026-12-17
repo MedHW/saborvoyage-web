@@ -118,6 +118,8 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 ## Abierto
 - Nada al escribir esto; mira los PRs abiertos en GitHub.
 
+- Marca unificada «Sabor Voyage» (singular, como saborvoyage.com) en web, legales FR/EN/ES/AR, correos, PDF, admin, Telegram, calendarios y logo (se quitó la «S» de «VOYAGES» del PNG). Migración `brand_sv` para los textos guardados en la BD; la raison sociale no se toca.
+
 ## Notas sobre la reconstrucción
 - El PR #19 no figura en `main` (no se fusionó o se cerró). Las fechas son las del commit en `main` (UTC). La fuente de verdad es `git log`.
 - Los pendientes de Mohamed están en [MANIFIESTO.md §10](MANIFIESTO.md).

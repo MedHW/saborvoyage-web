@@ -296,7 +296,7 @@ function cal_ics(string $feed): string {
 /** Ruta publica /cal/<feed>.ics?t=<token>. Token erroneo = 404 (sin pistas). */
 function cal_serve(string $feed): never {
     if (!isset(CAL_FEEDS[$feed]) || !hash_equals(cal_token($feed), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
-    header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="sabor-voyages-' . $feed . '.ics"');
+    header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="sabor-voyage-' . $feed . '.ics"');
     header('Cache-Control: private, no-store'); header('X-Robots-Tag: noindex, nofollow');
     echo cal_ics($feed); exit;
 }
