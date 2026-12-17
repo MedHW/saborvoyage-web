@@ -97,6 +97,9 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #85, #86 Admin en FR·EN·ES con selector discreto a la derecha del logo.
 - #89 Tasks: filtro «Created by» y tareas iniciales firmadas por Claude.
 
+## 2026-12-17
+- Chófer privado (4.º servicio, tipo de reserva `chauf`, ref `SV-C…`): rutas `/chauffeur-prive[/offre|/reservation]`, `chauf.js/css`, `i18n-chauf.js`, doc `tarif/chauf` (sin precios sembrados), admin `/chauffeur`, `/a-venir` (actualizaciones pendientes), `/taches` (tareas sincronizadas con calendar). Códigos promo con categoría obligatoria (`chauf` añadido; los antiguos pasan a «todos» por `promo_scope_migrate`). Política de horas/km extra y fin en otra ciudad: «por definir», no inventada.
+
 ## 2026-12-16 (nuevo)
 - Équipe por roles: una página ordenada por rol con foto; chófer y gestores de logements/excursions ven SOLO lo suyo (filtro en servidor: `tc_filter`), soporte técnico de solo lectura con secciones elegidas (`sup_gate`), lista de chóferes con foto/nombre/color para quien asigna, paleta de 16 colores únicos → Mohamed pidió más estructura y que cada persona vea solo lo suyo.
 

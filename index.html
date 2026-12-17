@@ -17,10 +17,11 @@
 <meta name="claude:search" content="Site d'agence de tourisme et de transport au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link id="lk-font" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css?v=20261216b">
-<link rel="stylesheet" href="transfer.css?v=20261216b">
-<link rel="stylesheet" href="look.css?v=20261216b">
-<link rel="stylesheet" href="cal.css?v=20261216b">
+<link rel="stylesheet" href="kit.css?v=20261217a">
+<link rel="stylesheet" href="transfer.css?v=20261217a">
+<link rel="stylesheet" href="look.css?v=20261217a">
+<link rel="stylesheet" href="cal.css?v=20261217a">
+<link rel="stylesheet" href="chauf.css?v=20261217a">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -66,8 +67,8 @@ button{font:inherit}
 .wafab:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #1E8E4E}
 @media(max-width:899px){.wafab{width:50px;height:50px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}.wafab svg{width:27px;height:27px}body.has-bar .wafab{bottom:calc(142px + env(safe-area-inset-bottom,0px))}body.ac-on .wafab{display:none}}
 .ct{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:4px}.ctl{font-size:13px;opacity:.7}.wab{font-size:13px;font-weight:700;color:#7FE0A4;border:1px solid rgba(127,224,164,.5);border-radius:999px;padding:2px 10px;text-decoration:none}.wab:hover{background:rgba(127,224,164,.15)}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:11.5px;font-weight:600;text-decoration:none;color:var(--mut);position:relative}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 0 8px;font-size:10.5px;font-weight:600;text-decoration:none;color:var(--mut);position:relative}
 .tabs a small{position:absolute;top:5px;left:calc(50% + 8px);font-size:9.5px;font-weight:800;color:var(--acc)}
 .tabs a.on{color:var(--acc)}
 .tabs a.book{color:#fff}
@@ -292,8 +293,8 @@ html.anim .rv.on{opacity:1;transform:none}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="Sabor Voyages, accueil"><img id="hlogo" src="img/logo.png?v=20261216b" alt="Sabor Voyages" width="85" height="44"></a>
-  <nav class="nav" aria-label="Menu"><a href="/transferts" data-t="transferts"><i>1</i>Transferts</a><a href="/logements" data-t="logements"><i>2</i>Logements</a><a href="/excursions" data-t="excursions"><i>3</i>Excursions</a><span class="sep" aria-hidden="true"></span><a href="/contact">Contact</a></nav>
+  <a class="logo" href="/" aria-label="Sabor Voyages, accueil"><img id="hlogo" src="img/logo.png?v=20261217a" alt="Sabor Voyages" width="85" height="44"></a>
+  <nav class="nav" aria-label="Menu"><a href="/transferts" data-t="transferts"><i>1</i>Transferts</a><a href="/logements" data-t="logements"><i>2</i>Logements</a><a href="/excursions" data-t="excursions"><i>3</i>Excursions</a><a href="/chauffeur-prive" data-t="chauffeur"><i>4</i>Chauffeur privé</a><span class="sep" aria-hidden="true"></span><a href="/contact">Contact</a></nav>
   <a class="call" id="call" href="/contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="cn"></span></a>
 </div></header>
 <main id="view"></main>
@@ -304,29 +305,32 @@ html.anim .rv.on{opacity:1;transform:none}
   <a href="/logements" data-t="logements"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11M8 20v-6h8v6"/></svg><small>2</small>Logement</a>
   <a href="/" class="book" data-find><span>Réserver</span></a>
   <a href="/excursions" data-t="excursions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19c3-6 6-9 9-9s6 3 9 9M7 8a2 2 0 1 0 0-.1"/></svg><small>3</small>Excursion</a>
+  <a href="/chauffeur-prive" data-t="chauffeur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0M12 11.5V15"/></svg><small>4</small>Chauffeur</a>
   <a href="/contact" data-t="contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Contact</a>
 </nav>
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
-<script src="i18n.js?v=20261216b"></script>
-<script src="i18n-dict.js?v=20261216b"></script>
-<script src="i18n-ar.js?v=20261216b"></script>
-<script src="i18n-legal.js?v=20261216b"></script>
-<script src="data.js?v=20261216b"></script>
-<script src="store.js?v=20261216b"></script>
-<script src="cur.js?v=20261216b"></script>
-<script src="track.js?v=20261216b"></script>
-<script src="px.js?v=20261216b"></script>
-<script src="cal.js?v=20261216b"></script>
-<script src="kit.js?v=20261216b"></script>
-<script src="loc.js?v=20261216b"></script>
-<script src="legal.js?v=20261216b"></script>
-<script src="phone.js?v=20261216b"></script>
-<script src="geo.js?v=20261216b"></script>
-<script src="route.js?v=20261216b"></script>
-<script src="transfer.js?v=20261216b"></script>
-<script src="look.js?v=20261216b"></script>
-<script src="promo.js?v=20261216b"></script>
-<script src="pay.js?v=20261216b"></script>
+<script src="i18n.js?v=20261217a"></script>
+<script src="i18n-dict.js?v=20261217a"></script>
+<script src="i18n-ar.js?v=20261217a"></script>
+<script src="i18n-legal.js?v=20261217a"></script>
+<script src="i18n-chauf.js?v=20261217a"></script>
+<script src="data.js?v=20261217a"></script>
+<script src="store.js?v=20261217a"></script>
+<script src="cur.js?v=20261217a"></script>
+<script src="track.js?v=20261217a"></script>
+<script src="px.js?v=20261217a"></script>
+<script src="cal.js?v=20261217a"></script>
+<script src="kit.js?v=20261217a"></script>
+<script src="loc.js?v=20261217a"></script>
+<script src="legal.js?v=20261217a"></script>
+<script src="phone.js?v=20261217a"></script>
+<script src="geo.js?v=20261217a"></script>
+<script src="route.js?v=20261217a"></script>
+<script src="transfer.js?v=20261217a"></script>
+<script src="chauf.js?v=20261217a"></script>
+<script src="look.js?v=20261217a"></script>
+<script src="promo.js?v=20261217a"></script>
+<script src="pay.js?v=20261217a"></script>
 <script>
 {
 const {esc,money,img,allPhotos,findAcc,findExc}=K;
@@ -334,7 +338,7 @@ const V=document.getElementById('view');
 /* liens propres : /transferts, /logement/ID… ; /en/… et /es/… pour les autres langues */
 const PRE=(location.pathname.match(/^\/(en|es|ar)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
 const here=()=>decodeURIComponent(location.pathname.slice(PRE.length)).replace(/^\/+|\/+$/g,'');
-const ROUTE=/^(transferts|logements|excursions|contact|transfert|conditions|annulation|confidentialite|mentions-legales|logement\/[^\/]+|excursion\/[^\/]+|paiement\/SV-[A-Z0-9]+\/[a-f0-9]+)$/;
+const ROUTE=/^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive\/(?:offre|reservation)|conditions|annulation|confidentialite|mentions-legales|logement\/[^\/]+|excursion\/[^\/]+|paiement\/SV-[A-Z0-9]+\/[a-f0-9]+)$/;
 /* anciens liens avec # (e-mails, favoris) : on les convertit */
 {const o=location.hash.slice(1).replace(/^(logement|excursion)-/,'$1/');if(o&&ROUTE.test(o))history.replaceState(null,'',U(o)+location.search)}
 const ic={ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>'};
@@ -353,7 +357,7 @@ function home(){
   const logo=`<h1 class="brand in1"><img src="${LOGO()}" alt="Sabor Voyage" width="900" height="467" fetchpriority="high"></h1>`;
   const slogan='<p class="slogan in2">Keep travel <em>simple</em>.</p>';
   const find=`<div class="find in4" id="find"><div class="find-h"><span><i class="n1">1</i>Votre arrivée : où allez-vous ?</span><small>Prix fixe</small></div><div id="fg"></div></div>
-    <div class="next in4"><a href="/logements"><i>2</i>Votre logement ${arrow}</a><a href="/excursions"><i>3</i>Vos excursions ${arrow}</a></div>`;
+    <div class="next in4"><a href="/logements"><i>2</i>Votre logement ${arrow}</a><a href="/excursions"><i>3</i>Vos excursions ${arrow}</a><a href="/chauffeur-prive"><i>4</i>Votre chauffeur ${arrow}</a></div>`;
   const sl=(c.slides||[]).filter(Boolean),slides=sl.length?`<div class="slides" aria-hidden="true">${sl.map((p,i)=>`<img src="${img(p)}" alt=""${i?' loading="lazy"':' fetchpriority="high" class="on"'} decoding="async">`).join('')}</div>${sl.length>1?`<div class="dots" role="group" aria-label="Photos">${sl.map((p,i)=>`<button type="button" data-sl="${i}" aria-label="Photo ${i+1}"${i?'':' class="on"'}></button>`).join('')}</div>`:''}`:'';
   const hero=st==='b'
     ?`<section class="hero hB">${slides}<div class="wrap"><div class="top2"><h1 class="name in1"><span>Sabor</span><span>Voyage</span></h1>${slogan}</div><p class="svc in3">${svc}</p>${find}</div></section>`
@@ -375,6 +379,7 @@ function home(){
    <div class="row">${SV.acc.map((r,i)=>accCard(r).replace('class="card"',`class="card rv" style="--i:${i%4}"`)).join('')}</div></div></section>
   <section class="band sand" id="excursions"><div class="wrap"><div class="head rv"><div><span class="kick"><i>3</i>Explorer</span><h2>Excursions au Maroc</h2><p>Prise en charge à votre hôtel, guide et transport compris.</p></div></div>
    <div class="row three">${SV.exc.map((x,i)=>excCard(x).replace('class="card"',`class="card rv" style="--i:${i%3}"`)).join('')}</div></div></section>
+  <section class="band chb" id="chauffeur-prive"><div class="wrap"><div class="chb-in rv"><div><span class="kick"><i>4</i>Chauffeur</span><h2>Voiture avec chauffeur privé</h2><p>Une voiture, un chauffeur, votre rythme. Partout au Maroc.</p><a class="btn" href="/chauffeur-prive">Voir les offres</a></div><img src="img/chauffeur-prive.jpg?v=20261217a" alt="" loading="lazy" width="900" height="600"></div></div></section>
   <section class="band"><div class="wrap"><div class="cta rv"><h2>Une question ? On vous répond sur WhatsApp.</h2><a class="btn" href="${esc(m.wa)}" target="_blank" rel="noopener">${esc(m.watel)}</a></div></div></section>`;
   Transfer.mount(document.getElementById('fg'));
   carousel();
@@ -453,7 +458,7 @@ function exc(x){
   document.querySelector('.mos').style.gridTemplateColumns=x.ph.length>1?'2fr 1fr':'1fr';
 }
 /* logo: el que se sube en Admin > Réglages, si no el original */
-const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo.png?v=20261216b';
+const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo.png?v=20261217a';
 function chrome(){
   const c=SV.site,hl=document.getElementById('hlogo');if(hl&&hl.getAttribute('src')!==LOGO())hl.src=LOGO();
   const tel=t=>'tel:'+String(t).replace(/[^+\d]/g,''),wa=t=>'https://wa.me/'+String(t).replace(/\D/g,'');
@@ -465,7 +470,7 @@ function chrome(){
     <div><b>Nous joindre</b>${c.wa?`<span class="ct"><a href="${wa(c.wa)}" target="_blank" rel="noopener">${esc(c.wa)}</a><span class="wab">WhatsApp</span></span>`:''}${c.tel1?`<span class="ct"><a href="${tel(c.tel1)}">${esc(c.tel1)}</a><span class="ctl">Téléphone</span></span>`:''}${c.tel2?`<span class="ct"><a href="${tel(c.tel2)}">${esc(c.tel2)}</a><span class="ctl">Fixe · pas de WhatsApp</span></span>`:''}${esc(c.mail)}</div>
     <div><b>Réserver en confiance</b>Paiement sécurisé Payzone, 3-D Secure<br>Acompte de 30 % possible<br><a href="/conditions">Conditions générales de vente</a><br><a href="/annulation">Annulation et remboursement</a><br><a href="/confidentialite">Confidentialité</a><br><a href="/mentions-legales">Mentions légales</a></div>
   </div>
-  <div class="pays" aria-label="Moyens de paiement acceptés"><img src="img/payzone-securise.png?v=20261216b" width="569" height="60" alt="Ce site web est sécurisé 3D Secure. Paiement par Payzone, Visa et Mastercard"><span class="pchip" title="Cartes bancaires marocaines CMI"><b>CMI</b></span></div>
+  <div class="pays" aria-label="Moyens de paiement acceptés"><img src="img/payzone-securise.png?v=20261217a" width="569" height="60" alt="Ce site web est sécurisé 3D Secure. Paiement par Payzone, Visa et Mastercard"><span class="pchip" title="Cartes bancaires marocaines CMI"><b>CMI</b></span></div>
   <p class="small">© Sabor Voyages · Keep travel simple</p>`;
 }
 let sig='';
@@ -477,12 +482,13 @@ function route(force){
   if(h.startsWith('logement/')&&findAcc(h.slice(9))){acc(findAcc(h.slice(9)));if(force!==true)scrollTo(0,0)}
   else if(h.startsWith('excursion/')&&findExc(h.slice(10))){exc(findExc(h.slice(10)));if(force!==true)scrollTo(0,0)}
   else if(/^paiement\/SV-[A-Z0-9]+\/[a-f0-9]+$/.test(h)){const p=h.split('/');Pay.page(p[1],p[2]);scrollTo(0,0)}
+  else if(h==='chauffeur-prive'||h.startsWith('chauffeur-prive/')){Chauf.page(h.slice(15).replace(/^\//,'')||'search');if(force!==true)scrollTo(0,0)}
   else if(h==='transfert'){Transfer.page();if(force!==true)scrollTo(0,0)}
   else if(Legal.pages[h]){Legal.page(V,h);if(force!==true)scrollTo(0,0)}
   else{if(force===true||was||!document.getElementById('find'))home();if(force!==true){const t=h&&document.getElementById(h);if(t)t.scrollIntoView();else if(!h)scrollTo(0,0)}}
-  const tab=h.startsWith('logement')?'logements':h.startsWith('excursion')?'excursions':h.startsWith('transfert')?'transferts':h==='contact'?'contact':'';
+  const tab=h.startsWith('chauffeur')?'chauffeur':h.startsWith('logement')?'logements':h.startsWith('excursion')?'excursions':h.startsWith('transfert')?'transferts':h==='contact'?'contact':'';
   document.querySelectorAll('.tabs a[data-t],.nav a[data-t]').forEach(a=>a.classList.toggle('on',a.dataset.t===tab));
-  document.body.classList.toggle('has-bar',h.startsWith('logement/')||h.startsWith('excursion/'));
+  document.body.classList.toggle('has-bar',h.startsWith('logement/')||h.startsWith('excursion/')||h==='chauffeur-prive/reservation');
   reveal();
 }
 function fresh(){const n=JSON.stringify([SV.acc,SV.exc,SV.fleet,SV.site]);if(n===sig)return false;sig=n;return true}

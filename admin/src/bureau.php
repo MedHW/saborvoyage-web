@@ -50,11 +50,11 @@ function bureau_defaults(): array {
             'raison' => $cut($site['raison'] ?? 'Sabor Voyages'), 'forme' => '', 'capital' => '', 'adresse' => $cut($site['addr'] ?? ''), 'ville' => 'Marrakech', 'pays' => 'Maroc',
             'tel' => $cut($site['tel1'] ?? ''), 'email' => 'saborvoyage@gmail.com', 'site' => 'saborvoyage.com',
             'ice' => $cut($site['ice'] ?? ''), 'if' => '', 'rc' => $cut($site['rc'] ?? ''), 'rc_ville' => 'Marrakech', 'patente' => '', 'cnss' => '', 'licence' => $cut($site['licence'] ?? ''),
-            'vat_acc' => 0.0, 'vat_exc' => 0.0, 'vat_transfer' => 0.0, 'vat_note' => '', 'vat_ok' => false, 'tourist_tax' => 0.0,
+            'vat_acc' => 0.0, 'vat_exc' => 0.0, 'vat_transfer' => 0.0, 'vat_chauf' => 0.0, 'vat_note' => '', 'vat_ok' => false, 'tourist_tax' => 0.0,
             'payment_note' => '', 'footer_extra' => '',
         ],
         'numbering' => ['prefix_fa' => 'FA', 'prefix_av' => 'AV', 'digits' => 6],
-        'codes' => ['prefix' => 'SV', 'basis' => 'service', 'types' => ['acc' => 'L', 'exc' => 'E', 'transfer' => 'T'], 'cities' => [], 'items' => [], 'years' => [], 'months' => []],
+        'codes' => ['prefix' => 'SV', 'basis' => 'service', 'types' => ['acc' => 'L', 'exc' => 'E', 'transfer' => 'T', 'chauf' => 'C'], 'cities' => [], 'items' => [], 'years' => [], 'months' => []],
         'mail' => [],
         'recipients' => ['scopes' => [], 'company_mail' => COMPANY_MAIL_DEFAULT],
     ];
@@ -98,6 +98,7 @@ function booking_item_meta(array $b): array {
         $city = $agency; foreach (doc_all()['exc'] as $r) if ($r['id'] === $b['item_id']) $city = trim((string)($r['city'] ?? '')) ?: $agency;
         return ['key' => 'exc:' . $b['item_id'], 'city' => $city, 'name' => $b['item_label']];
     }
+    if ($b['kind'] === 'chauf') return ['key' => 'chauf:' . $b['item_id'], 'city' => trim((string)($d['city'] ?? '')) ?: $agency, 'name' => 'Chauffeur privé · ' . chauf_dur_label((string)$b['item_id'])];
     $tk = ($d['tkind'] ?? 'air') === 'city' ? 'city' : 'air';
     return ['key' => 'transfer:' . $tk, 'city' => trim((string)($d['from']['city'] ?? '')) ?: $agency, 'name' => $tk === 'city' ? 'Transfert ville' : 'Transfert aéroport'];
 }
@@ -114,7 +115,8 @@ function code_tables_for(array $b): array {
     }
     $item = $cfg['items'][$m['key']]['code'] ?? null;
     if (!$item) {
-        if ($b['kind'] === 'transfer') $item = $m['key'] === 'transfer:city' ? 'VIL' : 'AER';
+        if ($b['kind'] === 'chauf') $item = strtoupper(substr((string)$b['item_id'], 1)) . 'H';   // D2 → 2H… (clé stable par durée)
+        elseif ($b['kind'] === 'transfer') $item = $m['key'] === 'transfer:city' ? 'VIL' : 'AER';
         elseif ($b['kind'] === 'acc') {
             $w = preg_split('/\s+/', trim($m['name'])); $base = substr(ascii_up(end($w) ?: $m['name']) . 'XXX', 0, 3);
             $n = 0; foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $i => $u) if (($u['id'] ?? '') === $b['unit_id']) $n = $i + 1;

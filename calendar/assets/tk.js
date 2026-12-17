@@ -9,7 +9,7 @@
   function api(a, body) {
     var o = { credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' } };
     if (a) { o.method = 'POST'; var b = body || {}; b.a = a; b.csrf = B.csrf; o.body = JSON.stringify(b); }
-    return fetch('/api/tasks', o).then(function (r) { if (r.status === 401) { location.href = '/login'; throw 0; } return r.json().then(function (j) { j._s = r.status; return j; }); });
+    return fetch(B.api || '/api/tasks', o).then(function (r) { if (r.status === 401) { location.href = '/login'; throw 0; } return r.json().then(function (j) { j._s = r.status; return j; }); });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function opts(map, sel) { return Object.keys(map).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + map[k] + '</option>'; }).join(''); }
@@ -69,7 +69,7 @@
     e.target.querySelector('.btn').disabled = true;
     api('add', { text: v, term: document.getElementById('nterm').value }).then(load).then(function () { var n = document.getElementById('nt'); if (n) n.focus(); });
   });
-  setInterval(function () { if (!S.edit && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.id === 'nt' && document.activeElement.value)) load(); }, 15000);
+  setInterval(function () { if (!S.edit && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.id === 'nt' && document.activeElement.value)) load(); }, B.poll || 8000);
   document.addEventListener('visibilitychange', function () { if (!S.edit && document.visibilityState === 'visible') load(); });
   load();
 })();
