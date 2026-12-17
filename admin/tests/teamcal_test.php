@@ -45,14 +45,69 @@ ok(tc_cals_clean(['ac', 'tr', 'zzz']) === 'tr,ac', 'liste de calendriers nettoy�
 q('UPDATE cal_users SET active=0'); [$u4] = tc_login('badr', 'motdepasse123'); ok($u4 === null, 'compte désactivé refusé'); q('UPDATE cal_users SET active=1');
 db()->exec('DELETE FROM attempts');
 
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,role,created_at) VALUES (?,?,?,?,?,?,?)', ['drv1', 'Youssef x', '', 'tr', 'view', 'driver', gmdate('Y-m-d H:i:s')]);
+[$bad] = tc_assign($u, $r1 . '-out', 'Inconnu'); ok(!$bad, 'attribution : un nom hors de la liste des chauffeurs est refusé');
 [$good, $who] = tc_assign($u, $r1 . '-out', '  Youssef <b>x</b> ');
 ok($good && $who === 'Youssef x', 'attribution (HTML retiré)');
 $ev = tc_events('tr', $day, $day); $one = array_values(array_filter($ev, fn($e) => $e['id'] === $r1 . '-out'))[0];
 ok($one['who'] === 'Youssef x', 'l\'attribution ressort dans l\'événement');
-ok(in_array('Youssef x', tc_people(), true) && in_array('Badr', tc_people(), true), 'noms proposés : comptes + noms déjà utilisés');
+ok(in_array('Youssef x', tc_people(), true) && !in_array('Badr', tc_people(), true), 'noms proposés : les chauffeurs, pas les autres comptes');
+[$lg] = tc_login('drv1', ''); ok($lg === null, 'chauffeur sans connexion : jamais de session');
 [$g2] = tc_assign($u, $r1 . '-out', ''); ok($g2 && tc_events('tr', $day, $day)[0]['who'] === '', 'attribution retirée');
 [$g3] = tc_assign($u, 'SV-ZZZZZZZ-out', 'X'); ok(!$g3, 'réservation inconnue refusée');
 $testRef = q("SELECT ref FROM bookings WHERE gateway='sandbox'")->fetch()['ref'];
 [$g4] = tc_assign($u, $testRef . '-out', 'X'); ok(!$g4, 'réservation TEST refusée');
+
+/* couleurs : une teinte différente par chauffeur, stable */
+db()->exec('DELETE FROM cal_colors'); db()->exec("DELETE FROM cal_users WHERE role='driver'"); db()->exec('DELETE FROM cal_assign');
+$c1 = tc_colors(['Anna', 'Bruno', 'Chloé']);
+ok(count(array_unique($c1)) === 3, 'trois chauffeurs = trois couleurs différentes');
+ok(tc_colors(['Anna', 'Bruno', 'Chloé']) === $c1 && tc_colors(['Bruno'])['Bruno'] === $c1['Bruno'], 'les couleurs restent fixes');
+$many = []; for ($i = 0; $i < count(TC_PALETTE); $i++) $many[] = "D$i";
+ok(count(array_unique(tc_colors($many))) >= count(TC_PALETTE) - 3, 'jusqu\'à ' . count(TC_PALETTE) . ' chauffeurs : teintes toutes distinctes (hors les 3 déjà pris)');
+db()->exec("DELETE FROM cal_colors WHERE who LIKE 'D%'");
+ok(count(TC_PALETTE) >= 16 && count(array_unique(TC_PALETTE)) === count(TC_PALETTE), 'palette : 16 couleurs toutes différentes');
+[$cs1] = tc_color_set('Bruno', $c1['Anna']); ok(!$cs1, 'une couleur déjà prise est refusée');
+$free = array_values(array_diff(TC_PALETTE, array_column(q('SELECT color FROM cal_colors')->fetchAll(), 'color')))[0]; [$cs2] = tc_color_set('Bruno', $free); ok($cs2 && tc_colors(['Bruno'])['Bruno'] === $free, 'une couleur libre est acceptée');
+
+/* rôles : chacun ne voit QUE le sien */
+$ins = fn($un, $nm, $role, $scope = '') => q('INSERT INTO cal_users (username,name,pass_hash,cals,level,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?)', [$un, $nm, pw_hash('motdepasse123'), 'tr,ex,ac', 'edit', $role, $scope, gmdate('Y-m-d H:i:s')]);
+$ins('d1', 'Karim', 'driver'); $ins('d2', 'Samir', 'driver'); $ins('s1', 'Gestlog', 'stays', 'x1'); $ins('t1', 'Gestexc', 'tours', 'agafay'); $ins('s2', 'Tous', 'stays', '*');
+$getu = fn($un) => q('SELECT * FROM cal_users WHERE username=?', [$un])->fetch();
+$coord = $getu('badr'); tc_assign($coord, $r1 . '-out', ''); // nettoyage
+q('UPDATE cal_users SET role=?, level=? WHERE username=?', ['coord', 'edit', 'badr']); $coord = $getu('badr');
+tc_assign($coord, $r1 . '-out', 'Karim'); tc_assign($coord, $r2 . '-out', 'Samir');
+$all = tc_events('tr', $day, $day, $coord); $dk = tc_events('tr', $day, $day, $getu('d1')); $ds = tc_events('tr', $day, $day, $getu('d2'));
+ok(count($all) >= 2 && count($dk) === 1 && $dk[0]['who'] === 'Karim' && count($ds) === 1 && $ds[0]['who'] === 'Samir', 'chauffeur : ne reçoit QUE ses trajets');
+ok(tc_events('ex', $day, $day, $getu('d1')) === [] && tc_events('ac', $day, ics_add_days($day, 7), $getu('d1')) === [], 'chauffeur : aucune excursion ni logement');
+ok(tc_user_cals($getu('d1')) === ['tr'] && tc_user_cals($getu('s1')) === ['ac'] && tc_user_cals($getu('t1')) === ['ex'], 'calendrier accessible déduit du rôle');
+ok(tc_events('ac', $day, ics_add_days($day, 7), $getu('s1')) === [], 'gestionnaire de logements : pas de logement hors de sa liste');
+ok(count(tc_events('ac', $day, ics_add_days($day, 7), $getu('s2'))) === 1 && tc_events('tr', $day, $day, $getu('s2')) === [], 'gestionnaire « tous » : tous les logements, aucun trajet');
+ok(count(tc_events('ex', $day, $day, $getu('t1'))) === 0 && tc_rows($getu('s1')) === [], 'gestionnaire d\'excursions / lignes de logements : filtrés');
+[$g5] = tc_assign($getu('d1'), $r1 . '-out', 'Samir'); [$g6] = tc_assign($getu('s2'), $r1 . '-out', 'Samir'); ok(!$g5 && !$g6, 'seuls les coordinateurs en mode « attribue » peuvent attribuer');
+q('UPDATE cal_users SET level=? WHERE username=?', ['view', 'badr']); [$g7] = tc_assign($getu('badr'), $r1 . '-out', 'Samir'); ok(!$g7, 'coordination en lecture seule : refusé'); q('UPDATE cal_users SET level=? WHERE username=?', ['edit', 'badr']);
+
+/* soutien technique : sections cochées */
+$sup = ['role' => 'viewer', 'scope' => 'resa,stats']; $none = ['role' => 'viewer', 'scope' => '-']; $legacy = ['role' => 'viewer', 'scope' => null]; $own = ['role' => 'owner', 'scope' => null];
+ok(sup_allows($sup, 'resa') && !sup_allows($sup, 'factures') && !sup_allows($none, 'resa') && sup_allows($legacy, 'factures') && sup_allows($own, '#owner') && !sup_allows($sup, '#owner'), 'soutien : sections autorisées, ancien compte inchangé');
+ok(sup_section_of('/reservations.csv') === 'resa' && sup_section_of('/stats/export') === 'stats' && sup_section_of('/api/doc/acc/x') === 'contenu' && sup_section_of('/bureaucratie/x') === 'factures' && sup_section_of('/inconnu') === '#owner' && sup_section_of('/users/c/1') === '#owner', 'chaque adresse (export, API, recherche) a sa section');
+
+/* tâches : permission par personne, reprise unique */
+ok(!tc_can_tasks($u), 'tâches : refusées par défaut');
+q('UPDATE cal_users SET tasks=1'); $u = q('SELECT * FROM cal_users WHERE username=?', ['badr'])->fetch();
+ok(tc_can_tasks($u), 'tâches : accordées par la case cochée');
+db()->exec('DELETE FROM cal_tasks');
+$seedN = count(json_decode((string)file_get_contents($root . '/src/tasks_seed.json'), true)['tasks']);
+$l0 = tc_tasks_list(); ok(count($l0) >= 1 && $l0[0]['by'] !== '', 'première ouverture : tâches reprises (' . count($l0) . ')');
+[$ok1] = tc_tasks_do($u, 'add', ['text' => '  Appeler le garage ', 'term' => 'short']); [$ok2] = tc_tasks_do($u, 'add', ['text' => '', 'term' => 'short']); [$ok3] = tc_tasks_do($u, 'add', ['text' => 'x', 'term' => 'zzz']);
+ok($ok1 && !$ok2 && !$ok3, 'ajout : texte vide ou terme inconnu refusés');
+$mine1 = array_values(array_filter(tc_tasks_list(), fn($t) => $t['text'] === 'Appeler le garage'))[0] ?? null;
+ok($mine1 && $mine1['by'] === 'Badr' && $mine1['state'] === 'todo', 'tâche signée du nom affiché');
+[$ok4] = tc_tasks_do($u, 'upd', ['id' => $mine1['id'], 'state' => 'done']); [$ok5] = tc_tasks_do($u, 'upd', ['id' => $mine1['id'], 'state' => 'zzz']);
+ok($ok4 && !$ok5, 'changement d\'état : valeurs inconnues refusées');
+[$ok6] = tc_tasks_do($u, 'del', ['id' => '_boot']); ok(!$ok6, 'la ligne technique n\'est pas supprimable');
+[$ok7] = tc_tasks_do($u, 'del', ['id' => $mine1['id']]); ok($ok7 && count(tc_tasks_list()) === count($l0), 'suppression');
+$n = count(tc_tasks_list()); db()->exec("DELETE FROM cal_tasks WHERE id<>'_boot'"); ok(count(tc_tasks_list()) === 0, 'liste vidée : elle ne se remplit pas de nouveau toute seule');
+ok(photo_url('ph-0123456789abcdef', '/p/') === '/p/ph-0123456789abcdef.jpg' && photo_url('../etc/passwd') === '', 'photo : nom de fichier contrôlé');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon\n";
 exit($fail ? 1 : 0);

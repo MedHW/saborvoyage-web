@@ -1,0 +1,27 @@
+/* Clients : tableau sobre ; sur téléphone, une carte par client */
+.cl-f{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:14px 0}
+.cl-f .sv-f{flex:1 1 170px;min-width:0}.cl-f .sv-btn{min-height:44px}
+.cl-pr{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.cl-pr input{flex:1 1 220px;min-height:44px}
+.cl-cnt{color:var(--mute);font-size:13.5px;margin:8px 0}
+.cl-t{border:1px solid var(--line);background:var(--surface)}
+.cl-hd,.cl-r{display:grid;grid-template-columns:1.5fr 1.1fr 1.6fr .8fr .8fr .8fr .6fr 1fr;gap:12px;align-items:center;padding:11px 14px}
+.cl-hd{border-bottom:1px solid var(--line);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.cl-h{color:var(--mute);text-decoration:none;white-space:nowrap}.cl-h.on{color:inherit}.cl-h i{font-style:normal;margin-left:4px}
+.cl-h:hover{color:inherit}
+.cl-transfer,.cl-acc,.cl-exc,.cl-n,.cl-mad,.cl-num{text-align:right}
+.cl-l{list-style:none;margin:0;padding:0}.cl-r{border-top:1px solid var(--line);font-size:14.5px}.cl-r:first-child{border-top:0}
+.cl-r>div{min-width:0;overflow-wrap:anywhere}.cl-r a{color:inherit}
+.cl-r .cl-name{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.cl-r .cl-fn{font-weight:600;grid-column:1}.cl-ln{grid-column:2}
+.cl-n{font-weight:600}.cl-num{font-variant-numeric:tabular-nums}
+.cl-pg{display:flex;justify-content:space-between;align-items:center;margin:14px 0;font-size:14px}
+.cl-note{color:var(--mute);font-size:12.5px;margin:22px 0 0;max-width:72ch}
+@media(max-width:900px){
+  .cl-hd{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 14px}
+  .cl-r{grid-template-columns:1fr 1fr 1fr 1fr;gap:6px 10px;padding:14px}
+  .cl-r .cl-name{grid-column:1/-1;font-size:16px}
+  .cl-phone,.cl-email{grid-column:1/-1;font-size:14px}
+  .cl-r .cl-num{text-align:left;display:flex;flex-direction:column;font-size:15px}
+  .cl-r .cl-num::before{content:attr(data-l);font-size:11px;color:var(--mute);font-weight:500}
+  .cl-r .cl-mad{grid-column:1/-1;flex-direction:row;gap:8px;align-items:baseline}
+}

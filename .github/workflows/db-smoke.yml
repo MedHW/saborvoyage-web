@@ -41,6 +41,8 @@ jobs:
         run: php admin/tests/pay_e2e.php
       - name: Trajets entre villes (lieu, distance, prix)
         run: php admin/tests/transfer_places.php
+      - name: Clients (agrégats et page)
+        run: php admin/tests/clients_test.php
       - name: Avisos Telegram (servidor simulado) y calendarios de reservas
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -48,12 +50,16 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/notify_test.php
+      - name: Détection des paiements de test
+        run: php admin/tests/testmark_test.php
       - name: Calendrier d'équipe (comptes, connexion, événements, attribution)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/teamcal_test.php
+      - name: Moyens de paiement (liste, codes PayWall)
+        run: php admin/tests/pay_methods_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

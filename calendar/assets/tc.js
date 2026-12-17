@@ -9,7 +9,7 @@
   var PAL = ['#A8512D', '#3E6B4E', '#2F5D7C', '#8C6212', '#6B4A7A', '#4F6B6B', '#7A3A4A', '#566B2F'];
   var LBL = { tr: { one: 'trajet', many: 'trajets', who: 'Chauffeur', empty: 'Aucun trajet ce jour' }, ex: { one: 'excursion', many: 'excursions', who: 'Guide / chauffeur', empty: 'Aucune excursion ce jour' }, ac: { one: 'séjour', many: 'séjours', who: 'Qui s\'en occupe', empty: '' } };
   var L = LBL[B.cal];
-  var S = { week: monday(B.today), day: B.today, ev: [], rows: [], people: [], bands: [], b1: null, e2: null, json: '', anim: true, loaded: '' };
+  var S = { drivers: [], colors: {}, photos: {}, week: monday(B.today), day: B.today, ev: [], rows: [], people: [], bands: [], b1: null, e2: null, json: '', anim: true, loaded: '' };
 
   /* ---------- dates ---------- */
   function pd(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
@@ -24,7 +24,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function plural(n, k) { return n + ' ' + (n === 1 ? L.one : L.many); }
   function days() { return MQ.matches ? [S.day] : [0, 1, 2, 3, 4, 5, 6].map(function (i) { return add(S.week, i); }); }
-  function col(name) { if (!name) return null; var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
+  function col(name) { if (!name) return null; if (S.colors[name]) return S.colors[name]; var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
   function evOn(d) { return S.ev.filter(function (e) { return e.date === d; }); }
 
   /* ---------- données ---------- */
@@ -37,7 +37,7 @@
     }).then(function (j) {
       if (key !== S.week) return;
       var js = JSON.stringify([j.events, j.rows]);
-      S.people = j.people || []; S.rows = j.rows || [];
+      S.people = j.people || []; S.drivers = j.drivers || S.drivers; S.colors = j.colors || S.colors; S.photos = j.photos || S.photos; S.rows = j.rows || [];
       if (silent && js === S.json) return;
       S.json = js; S.ev = j.events; S.loaded = key;
       render(silent);
@@ -193,7 +193,7 @@
   function key() { return this.day + '|' + this.list.map(function (e) { return e.id; }).join(','); }
 
   /* ---------- panneaux ---------- */
-  function who(e) { var c = col(e.who); return e.who ? '<span class="chip" style="--c:' + c + '">' + esc(e.who) + '</span>' : '<span class="chip un">À attribuer</span>'; }
+  function who(e) { var c = col(e.who), ph = S.photos[e.who]; return e.who ? '<span class="chip" style="--c:' + c + '">' + (ph ? '<img src="/assets/ph/' + esc(ph) + '.jpg" alt="" width="18" height="18">' : '') + esc(e.who) + '</span>' : '<span class="chip un">À attribuer</span>'; }
   function findBand() { return S.bands.filter(function (b) { return b.key() === S.b1; })[0]; }
   function findEv(id) { return S.ev.filter(function (e) { return e.id === id; })[0]; }
   function paintPanels(quiet) {
@@ -230,28 +230,35 @@
     if (e.note) rows.push(['Note', esc(e.note)]);
     var wa = e.phone ? 'https://wa.me/' + e.phone.replace(/\D/g, '') : '';
     var lk = (wa ? '<a href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + (e.map ? '<a href="' + esc(e.map) + '" target="_blank" rel="noopener">Itinéraire</a>' : '') + (e.email ? '<a href="mailto:' + esc(e.email) + '">E-mail</a>' : '');
-    var dl = '<option value="">—</option>';
-    var asg = '<div class="as"><h3>' + L.who + '</h3>' + (B.edit
-      ? '<div class="row"><input list="ppl" class="wi" value="' + esc(e.who) + '" placeholder="Nom (choisir ou écrire)" maxlength="60" autocomplete="off"><datalist id="ppl">' + S.people.map(function (p) { return '<option value="' + esc(p) + '">'; }).join('') + '</datalist></div><div class="row"><button class="bt sm" data-a="save">Enregistrer</button><button class="bt sm ghost" data-a="me">Moi</button>' + (e.who ? '<button class="bt sm ghost" data-a="clear">Retirer</button>' : '') + '</div><div class="ok" role="status"></div>'
-      : '<div>' + who(e) + '</div><p class="hint" style="margin:0;color:var(--mute);font-size:13px">Votre compte est en lecture seule.</p>') + '</div>';
+    var asg = '<div class="as"><h3>' + L.who + '</h3>' + (B.edit ? picker(e) + '<div class="ok" role="status"></div>'
+      : '<div>' + who(e) + '</div>' + (B.restricted ? '' : '<p class="hint" style="margin:0;color:var(--mute);font-size:13px">Votre compte est en lecture seule.</p>')) + '</div>';
     return '<div class="in"><div class="ph">' + (back ? '<button class="x back" data-a="back" aria-label="Retour">‹</button>' : '') + '<div><h2>' + ttl + (e.back ? '<span class="tag">Retour</span>' : '') + '</h2><p>' + when + '</p></div><button class="x" data-a="' + (back ? 'close2' : 'close1') + '" aria-label="Fermer">×</button></div>'
       + '<div class="pb"><div class="dt"><dl>' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' + (lk ? '<div class="lk">' + lk + '</div>' : '') + asg + '</div></div></div>';
   }
+  /* Liste des chauffeurs : photo, nom, couleur. Un appui attribue ; l'attribution actuelle est entourée. */
+  function dvBtn(d, e) {
+    var ini = esc((d.name || '?').charAt(0).toUpperCase());
+    return '<button type="button" class="dv' + (d.name === e.who ? ' on' : '') + '" data-a="pick" data-n="' + esc(d.name) + '" style="--c:' + esc(d.color) + '" aria-pressed="' + (d.name === e.who) + '"><span class="dvi">' + (d.photo ? '<img src="/assets/ph/' + esc(d.photo) + '.jpg" alt="" width="40" height="40">' : '<i>' + ini + '</i>') + '</span><b>' + esc(d.name) + '</b></button>';
+  }
+  function picker(e) {
+    var ds = S.drivers.slice();
+    if (e.who && !ds.some(function (d) { return d.name === e.who; })) ds.push({ name: e.who, photo: '', color: col(e.who) });
+    if (!ds.length) return '<p class="hint" style="margin:0;color:var(--mute);font-size:13px">Aucun chauffeur dans la liste. Ajoutez-en dans Admin &gt; Équipe.</p>';
+    return '<div class="dvs" role="group" aria-label="Choisir un chauffeur">' + ds.map(function (d) { return dvBtn(d, e); }).join('') + '</div>' + (e.who ? '<div class="row"><button class="bt sm ghost" data-a="clear">Retirer l\'attribution</button></div>' : '');
+  }
   function wire(p, e) {
-    var inp = p.querySelector(".wi"), ok = p.querySelector('.ok');
+    var ok = p.querySelector('.ok');
     p.onclick = function (ev) {
-      var t = ev.target.closest('[data-a]'); if (!t) return; var a = t.getAttribute('data-a');
-      if (a === 'me') { inp.value = B.user; save(e, inp.value, ok); }
-      else if (a === 'clear') { inp.value = ''; save(e, '', ok); }
-      else if (a === 'save') save(e, inp.value, ok);
+      var t = ev.target.closest('[data-a]'); if (!t || !ok) return; var a = t.getAttribute('data-a');
+      if (a === 'pick') save(e, t.getAttribute('data-n'), ok);
+      else if (a === 'clear') save(e, '', ok);
     };
-    if (inp) inp.onkeydown = function (k) { if (k.key === 'Enter') { k.preventDefault(); save(e, inp.value, ok); } };
   }
   function save(e, v, ok) {
     ok.className = 'ok'; ok.textContent = 'Enregistrement…';
     fetch('/api/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ev: e.id, who: v, csrf: B.csrf }) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
-      .then(function (x) { if (!x[0]) { ok.className = 'ko'; ok.textContent = x[1].error || 'Échec.'; return; } e.who = x[1].who; S.people = x[1].people || S.people; S.json = ''; refresh(true); var o = document.querySelector('.pan.on .ok'); if (o) o.textContent = e.who ? 'Attribué à ' + e.who + '.' : 'Attribution retirée.'; })
+      .then(function (x) { if (!x[0]) { ok.className = 'ko'; ok.textContent = x[1].error || 'Échec.'; return; } e.who = x[1].who; S.people = x[1].people || S.people; S.drivers = x[1].drivers || S.drivers; S.colors = x[1].colors || S.colors; S.json = ''; refresh(true); var o = document.querySelector('.pan.on .ok'); if (o) o.textContent = e.who ? 'Attribué à ' + e.who + '.' : 'Attribution retirée.'; })
       .catch(function () { ok.className = 'ko'; ok.textContent = 'Connexion impossible.'; });
   }
   function refresh(keep) { render(true); }

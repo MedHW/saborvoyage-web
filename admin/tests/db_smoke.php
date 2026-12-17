@@ -208,5 +208,47 @@ must(function () {
     q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
 }, 'prix au km par véhicule');
 
+/* 11. Codigos promo ampliados: personalizado (SABOR20), solo pago total, ilimitado con comision y atribucion */
+must(function () use ($mk) {
+    $ins = fn(string $n, array $x) => q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,1,0,?,?,?,?,?,?)",
+        [$n, 0, 'pct', 20, 'transfer,acc,exc', '', $x['unl'], $x['full'], $x['partner'], $x['bp'], now_utc(), 'test']);
+    $ins('Socio', ['unl' => 1, 'full' => 1, 'partner' => 'Karim', 'bp' => 1000]); $cid = (int)db()->lastInsertId();
+    ok(promo_custom_error('AB') !== '', 'código personalizado: demasiado corto rechazado');
+    $c = promo_issue($cid, '', '', 'fr', promo_norm(' sabor-20 '));
+    ok($c === 'SABOR20', 'código personalizado normalizado a SABOR20');
+    ok(promo_custom_error('SABOR20') !== '', 'código personalizado duplicado rechazado');
+    $dup = false; try { promo_issue($cid, '', '', 'fr', 'SABOR20'); } catch (BookingError $e) { $dup = true; }
+    ok($dup, 'UNIQUE: no se puede crear dos veces');
+    $r = promo_find('SABOR20'); ok((bool)$r && (int)$r['unlimited'] === 1 && (int)$r['full_only'] === 1, 'promo_find trae unlimited y full_only');
+    $thrown = null; try { promo_validate('SABOR20', 'transfer', 'x@example.com', 10000, '', 'dep'); } catch (BookingError $e) { $thrown = $e; }
+    ok($thrown && ($thrown->extra['code'] ?? '') === 'promo_full', 'solo pago total: con acompte el servidor lo rechaza');
+    $v = null; try { $v = promo_validate('SABOR20', 'transfer', 'x@example.com', 10000, '', 'full'); } catch (BookingError $e) {}
+    ok($v && $v[1] === 2000, 'solo pago total: pagando todo, −20 %');
+    // ilimitado: dos reservas a la vez, ninguna lo consume
+    $ra = $mk('socio1@example.com', 8000); $rb = $mk('socio2@example.com', 5000);
+    must(function () use ($r, $ra, $rb) { promo_reserve($r, $ra); promo_reserve($r, $rb); }, 'ilimitado: dos retenciones a la vez');
+    $set = fn(string $ref, array $f) => q('UPDATE bookings SET ' . implode(',', array_map(fn($k) => "$k=?", array_keys($f))) . ' WHERE ref=?', array_merge(array_values($f), [$ref]));
+    $nw = gmdate('Y-m-d H:i:s');
+    $set($ra, ['promo_code' => 'SABOR20', 'promo_c' => 2000, 'status' => 'paid', 'paid_c' => 8000, 'paid_at' => $nw, 'gateway' => 'payzone', 'is_test' => 0]);
+    $set($rb, ['promo_code' => 'SABOR20', 'promo_c' => 1250, 'status' => 'paid', 'paid_c' => 5000, 'paid_at' => $nw, 'gateway' => 'payzone', 'is_test' => 0]);
+    must(fn() => promo_redeem(booking_get($ra)), 'ilimitado: promo_redeem'); must(fn() => promo_redeem(booking_get($rb)), 'ilimitado: promo_redeem (2ª)');
+    ok(promo_find('SABOR20') !== null, 'ilimitado: sigue libre tras pagar');
+    ok(q("SELECT status FROM promo_codes WHERE code='SABOR20'")->fetch()['status'] === 'issued', 'ilimitado: nunca pasa a canjeado');
+    [$rows, $T] = promo_report($cid, 1000);
+    ok($T['n'] === 2 && $T['clients'] === 2 && $T['base_c'] === 13000 && $T['comm_c'] === 1300, 'informe: 2 reservas, 130 MAD, comisión 10 % = 13 MAD — obtenido ' . $T['n'] . '/' . $T['base_c'] . '/' . $T['comm_c']);
+    // renombrar: las reservas siguen atribuidas
+    q('UPDATE promo_codes SET code=? WHERE code=?', ['SOCIO10', 'SABOR20']); q('UPDATE bookings SET promo_code=? WHERE promo_code=?', ['SOCIO10', 'SABOR20']);
+    [, $T2] = promo_report($cid, 1000); ok($T2['n'] === 2, 'informe tras renombrar el código');
+    // reembolso parcial: la comision baja
+    $set($rb, ['refunded_c' => 1000]);
+    [, $T3] = promo_report($cid, 1000); ok($T3['base_c'] === 12000, 'informe: reembolso parcial descontado de la base');
+    // un codigo de usos unicos NO es ilimitado
+    $ins('Normal', ['unl' => 0, 'full' => 0, 'partner' => '', 'bp' => 0]); $cid2 = (int)db()->lastInsertId();
+    $one = promo_issue($cid2, '', '', 'fr', 'UNICO1'); $row1 = promo_find($one); $rx = $mk('uno@example.com', 3000);
+    promo_reserve($row1, $rx); ok(promo_find($one) === null, 'uso único: sigue retenido tras reservar');
+    // anulado: el ilimitado deja de valer
+    q("UPDATE promo_codes SET status='void' WHERE code='SOCIO10'"); ok(promo_find('SOCIO10') === null, 'ilimitado anulado ya no vale');
+}, 'códigos promo: personalizado, solo pago total, ilimitado y comisión');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/support.php';
 /* version por fecha del archivo: el navegador (y el CDN) recargan el CSS/JS en cuanto cambia */
 function av(string $f): string { return (string)(@filemtime(__DIR__ . '/../assets/' . $f) ?: 1); }
 function page(string $title, string $body, string $class = '', string $formAction = ''): never {
@@ -38,10 +39,10 @@ function totp_page(array $u, string $err = ''): never {
 function ui_variant(): string { return 'a'; }
 function adm_js(): string { return '<script src="/assets/adm-i18n.js?v=' . av('adm-i18n.js') . '"></script><script src="/assets/adm-dict.js?v=' . av('adm-dict.js') . '"></script>'; }
 function ui_css(): string { return '<link rel="stylesheet" href="/assets/ui.css?v=' . av('ui.css') . '">'; }
-function ui_body(string $extra = ''): string { return trim($extra . ' ui ui-' . ui_variant()); }
+function ui_body(string $extra = ''): string { return trim(($extra === '' ? 'sv-bare ' : '') . $extra . ' ui ui-' . ui_variant()); }
 /** Pastille du menu : réservations à regarder (paiement à vérifier ou solde à encaisser). */
 function nav_todo(): int {
-    try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE gateway<>\'sandbox\' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
+    try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
 }
 function topbar(array $u, string $cur = ''): string {
     $ic = [
@@ -49,17 +50,17 @@ function topbar(array $u, string $cur = ''): string {
         'panel' => '<path d="M4 4h16v16H4zM4 10h16M10 10v10"/>', 'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
     ];
     $svg = fn($k) => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $ic[$k] . '</svg>';
-    $todo = nav_todo();
-    $l = fn($href, $t, $k, $extra = '') => '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $t . $extra . '</a>';
+    $todo = sup_allows($u, 'resa') ? nav_todo() : 0;
+    $l = fn($href, $t, $k, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $t . $extra . '</a>';
     $badge = $todo ? '<i class="nb" title="À regarder">' . $todo . '</i>' : '';
-    $main = $l('/', 'Accueil', 'home') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/stats', 'Statistiques', 'stats') . $l('/contenu', 'Contenu du site', 'panel');
-    $mgmt = $l('/promos', 'Codes promo', 'promos') . $l('/bureaucratie', 'Factures', 'bureau') . $l('/calendriers', 'Calendriers', 'cal') . $l('/telegram', 'Avis Telegram', 'tg') . $l('/trash', 'Corbeille', 'trash');
+    $main = $l('/', 'Accueil', 'home') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/clients', 'Clients', 'clients') . $l('/stats', 'Statistiques', 'stats') . $l('/contenu', 'Contenu du site', 'panel');
+    $mgmt = $l('/promos', 'Codes promo', 'promos') . $l('/bureaucratie', 'Factures', 'bureau') . $l('/calendriers', 'Calendriers', 'cal') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/telegram', 'Avis Telegram', 'tg') . $l('/trash', 'Corbeille', 'trash');
     $acct = ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a>';
-    $tab = fn($href, $t, $k, $ik, $extra = '') => '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
+    $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><span>Administration</span></a>'
       . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
       . '<nav id="nv" class="nv" aria-label="Navigation principale">'
-      . '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Rechercher une réservation" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>'
+      . (sup_allows($u, 'resa') ? '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Rechercher une réservation" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>' : '')
       . '<div class="g">' . $main . '</div><div class="g"><span class="gl">Gestion</span>' . $mgmt . '</div><div class="g"><span class="gl">Compte</span>' . $acct . '</div>'
       . '</nav></header>'
       . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>'

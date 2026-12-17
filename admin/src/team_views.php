@@ -1,0 +1,297 @@
+<?php
+declare(strict_types=1);
+/* Admin > Équipe. Une seule page d'ensemble, rangée par rôle, puis une fiche par personne.
+   /users            ensemble : un bloc par rôle, une carte par personne (photo, nom, ce qu'elle voit)
+   /users/new        ajouter : on choisit d'abord le rôle, puis le formulaire s'adapte
+   /users/a/<id>     fiche d'un compte de l'administration (administrateur, gestionnaire, support technique)
+   /users/c/<id>     fiche d'un compte du calendrier (coordination, chauffeur, gestionnaire de logements ou d'excursions)
+   Les droits sont appliqués par le serveur (voir tc_filter, tc_can_edit et sup_gate dans teamcal.php), pas seulement cachés à l'écran.
+   Réservé au propriétaire. */
+
+const TM_GROUPS = [
+    'admin'   => ['Administrateurs', 'Accès complet : réservations, contenu, prix, équipe.'],
+    'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
+    'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
+    'driver'  => ['Chauffeurs', 'Ne voit que ses propres trajets dans le calendrier.'],
+    'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
+    'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
+];
+const TM_NEW = ['admin' => 'Administrateur', 'support' => 'Support technique', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+
+function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
+function tm_take_flash(): string {
+    start_session(); $f = $_SESSION['tm_flash'] ?? null; unset($_SESSION['tm_flash']);
+    return $f ? '<p class="' . ($f[0] === 'err' ? 'sv-err' : 'sv-ok') . ' sv-tm-fl" role="status">' . h($f[1]) . '</p>' : '';
+}
+function tm_back(string $to, string $kind, string $msg): never { tm_flash($kind, $msg); header('Location: ' . $to, true, 303); exit; }
+function tm_hidden(string $do, array $more = []): string {
+    $h = '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . h($do) . '">';
+    foreach ($more as $k => $v) $h .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
+    return $h;
+}
+function tm_dots(array $parts): string { return '<small>' . implode(' · ', array_map(fn($x) => '<span>' . $x . '</span>', array_filter($parts, fn($x) => $x !== ''))) . '</small>'; }
+function tm_initial(string $n): string { return h(mb_strtoupper(mb_substr(trim($n) !== '' ? trim($n) : '?', 0, 1))); }
+function tm_avatar(string $photo, string $name, int $size = 56, string $color = ''): string {
+    $url = photo_url($photo);
+    return '<span class="sv-tm-av sv-dot" style="--s:' . $size . 'px' . ($color ? ';--c:' . h($color) : '') . '">' . ($url ? '<img src="' . h($url) . '" alt="" width="' . $size . '" height="' . $size . '" loading="lazy">' : '<i>' . tm_initial($name) . '</i>') . '</span>';
+}
+function tm_set_photo(string $table, int $id, ?array $file): string {
+    [$name, $err] = photo_save($file);
+    if (!$name) return $err;
+    $old = (string)(q("SELECT photo FROM $table WHERE id=?", [$id])->fetch()['photo'] ?? '');
+    q("UPDATE $table SET photo=? WHERE id=?", [$name, $id]);
+    if (preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
+    return '';
+}
+function tm_clear_photo(string $table, int $id): void {
+    $old = (string)(q("SELECT photo FROM $table WHERE id=?", [$id])->fetch()['photo'] ?? '');
+    q("UPDATE $table SET photo='' WHERE id=?", [$id]);
+    if (preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
+}
+function tm_page(array $u, string $title, string $body, string $crumb = ''): never {
+    shell($u, 'users', 'Équipe', ($crumb ? '<p class="sv-tm-crumb"><a href="/users">Équipe</a></p>' : '') . '<h1>' . $title . '</h1>' . tm_take_flash() . $body);
+}
+
+/** Rôle « interface » d'une ligne : [type a|c, clé de groupe]. */
+function tm_group(string $type, array $r): string {
+    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : 'admin';
+    return tc_role($r);
+}
+/** Éléments (id => nom) que peut gérer un gestionnaire de logements (acc) ou d'excursions (exc). */
+function tm_items(string $kind): array {
+    $o = []; foreach (doc_all()[$kind] as $d) $o[(string)$d['id']] = (string)($kind === 'acc' ? ($d['name'] ?? $d['id']) : ($d['n'] ?? $d['id'])); return $o;
+}
+function tm_scope_names(array $r, string $role): array {
+    $sc = tc_scope($r); if (in_array('*', $sc, true)) return ['Tous'];
+    $all = tm_items($role === 'stays' ? 'acc' : 'exc'); $o = [];
+    foreach ($sc as $id) if (isset($all[$id])) $o[] = $all[$id];
+    return $o;
+}
+function tm_checks(string $name, array $opts, array $on): string {
+    $h = ''; foreach ($opts as $k => $v) $h .= '<label class="ck"><input type="checkbox" name="' . $name . '[]" value="' . h((string)$k) . '"' . (in_array((string)$k, $on, true) ? ' checked' : '') . '> ' . h($v) . '</label>';
+    return '<div class="sv-tm-ck">' . $h . '</div>';
+}
+/** Palette de couleurs : grands ronds. Une couleur déjà prise est grisée avec l'initiale de la personne ; la couleur choisie porte une coche. */
+function tm_palette(string $sel, string $me = ''): string {
+    $used = []; foreach (q('SELECT who,color FROM cal_colors')->fetchAll() as $r) if ($r['who'] !== $me) $used[strtoupper($r['color'])] = (string)$r['who'];
+    $h = '';
+    foreach (TC_PALETTE as $c) {
+        $by = $used[$c] ?? null;
+        $h .= '<label class="sv-pal-o' . ($by !== null ? ' used' : '') . '" style="--c:' . $c . '"' . ($by !== null ? ' title="Pris par ' . h($by) . '"' : '') . '><input type="radio" name="color" value="' . $c . '"' . ($sel === $c ? ' checked' : '') . ($by !== null ? ' disabled' : '') . '><span class="sv-dot"' . ($by !== null ? ' data-i="' . tm_initial($by) . '"' : '') . '></span></label>';
+    }
+    return '<div class="sv-pal" role="radiogroup" aria-label="Couleur dans le calendrier">' . $h . '</div>';
+}
+function tm_free_color(string $me = ''): string {
+    $used = []; foreach (q('SELECT who,color FROM cal_colors')->fetchAll() as $r) if ($r['who'] !== $me) $used[strtoupper($r['color'])] = 1;
+    foreach (TC_PALETTE as $c) if (!isset($used[$c])) return $c;
+    return TC_PALETTE[0];
+}
+function tm_sections_clean($v): string {
+    $a = is_array($v) ? $v : []; $o = array_values(array_filter(array_keys(SUP_SECTIONS), fn($k) => in_array($k, $a, true)));
+    return $o ? implode(',', $o) : '-';
+}
+function tm_scope_clean($v, string $kind): string {
+    $a = is_array($v) ? array_map('strval', $v) : [];
+    if (in_array('*', $a, true)) return '*';
+    $all = array_keys(tm_items($kind)); return implode(',', array_values(array_filter($all, fn($k) => in_array((string)$k, $a, true))));
+}
+function tm_field(string $label, string $inner, string $hint = ''): string { return '<div class="sv-f"><span>' . $label . '</span>' . $inner . ($hint ? '<small class="sv-tm-hint">' . $hint . '</small>' : '') . '</div>'; }
+
+/** Champs propres à chaque rôle (création et fiche). $r = ligne existante ou null. */
+function tm_role_fields(string $g, ?array $r): string {
+    $o = '';
+    if ($g === 'support') {
+        $sc = $r ? (sup_scope($r) ?? array_keys(SUP_SECTIONS)) : [];
+        $o .= tm_field('Ce que cette personne peut lire', tm_checks('sections', SUP_SECTIONS, $sc), 'Lecture seule : elle ne peut rien modifier.');
+    } elseif ($g === 'coord') {
+        $mine = $r ? tc_user_cals($r) : array_keys(TC_CALS);
+        $lv = ''; foreach (TC_LEVELS as $k => $v) $lv .= '<option value="' . $k . '"' . (($r['level'] ?? 'edit') === $k ? ' selected' : '') . '>' . h($v) . '</option>';
+        $o .= tm_field('Calendriers visibles', tm_checks('cals', TC_CALS, $mine)) . '<label class="sv-f"><span>Niveau</span><select name="level">' . $lv . '</select></label>'
+            . '<label class="ck"><input type="checkbox" name="tasks" value="1"' . (!empty($r['tasks']) ? ' checked' : '') . '> Accès aux tâches</label>';
+    } elseif ($g === 'stays' || $g === 'tours') {
+        $items = tm_items($g === 'stays' ? 'acc' : 'exc'); $sc = $r ? tc_scope($r) : [];
+        $all = in_array('*', $sc, true);
+        $o .= tm_field($g === 'stays' ? 'Logements qu\'elle gère' : 'Excursions qu\'elle gère',
+            '<label class="ck"><input type="checkbox" name="scope[]" value="*"' . ($all ? ' checked' : '') . '> Tous</label>' . tm_checks('scope', $items, $all ? [] : $sc), 'Elle ne voit que les réservations de ce qui est coché.');
+    }
+    return $o;
+}
+
+function team_route(array $u, string $path, string $method): never {
+    ensure_tc_schema();
+    $post = $method === 'POST';
+    if ($path === '/users/calendrier' || $path === '/users/chauffeurs') { header('Location: /users', true, 301); exit; }
+    if ($post && !csrf_ok($_POST['csrf'] ?? null)) tm_back($path, 'err', 'Session expirée.');
+    $do = (string)($_POST['do'] ?? '');
+
+    /* ===== Fiche d'une personne ===== */
+    if (preg_match('#^/users/([ac])/(\d+)$#', $path, $m)) {
+        $type = $m[1]; $id = (int)$m[2]; $tbl = $type === 'a' ? 'users' : 'cal_users';
+        $r = q("SELECT * FROM $tbl WHERE id=?", [$id])->fetch();
+        if (!$r) { http_response_code(404); tm_page($u, 'Introuvable', '<p><a href="/users">Retour à l\'équipe</a></p>'); }
+        $g = tm_group($type, $r); $self = $type === 'a' && $r['id'] == $u['id'];
+        $name = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+        if ($post) {
+            if ($do === 'photo') { $e = tm_set_photo($tbl, $id, $_FILES['photo'] ?? null); tm_back($path, $e ? 'err' : 'ok', $e ?: 'Photo enregistrée.'); }
+            if ($do === 'photo_del') { tm_clear_photo($tbl, $id); tm_back($path, 'ok', 'Photo retirée.'); }
+            if ($do === 'toggle') {
+                if ($self) tm_back($path, 'err', 'Vous ne pouvez pas désactiver votre propre compte.');
+                q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]); audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
+            }
+            if ($do === 'setpw') {
+                $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
+                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
+            }
+            if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
+            if ($type === 'a' && $do === 'role' && isset(ROLES[$_POST['role'] ?? ''])) {
+                if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rôle.');
+                q('UPDATE users SET role=? WHERE id=?', [$_POST['role'], $id]); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
+            }
+            if ($type === 'c' && $do === 'del') {
+                tm_clear_photo('cal_users', $id); q('DELETE FROM cal_users WHERE id=?', [$id]);
+                if ($g === 'driver' && !(int)q('SELECT COUNT(*) c FROM cal_assign WHERE who=?', [$name])->fetch()['c']) q('DELETE FROM cal_colors WHERE who=?', [$name]);
+                audit('cal_user_supprime', $u, 'user', 'cal:' . $r['username']); tm_back('/users', 'ok', 'Personne retirée de l\'équipe.');
+            }
+            if ($do === 'save') {
+                $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80);
+                if ($nn === '' && $type === 'c') tm_back($path, 'err', 'Le nom est obligatoire.');
+                if ($type === 'a') {
+                    $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : ($r['scope'] ?? null);
+                    q('UPDATE users SET name=?, scope=? WHERE id=?', [$nn, $sc, $id]); audit('user_modifie', $u, 'user', $r['username']);
+                    tm_back($path, 'ok', 'Enregistré.');
+                }
+                if ($g === 'driver') {
+                    if ($nn !== $name) {
+                        foreach (q("SELECT * FROM cal_users WHERE role='driver' AND id<>?", [$id])->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($nn)) tm_back($path, 'err', 'Un chauffeur porte déjà ce nom.');
+                    }
+                    $col = strtoupper((string)($_POST['color'] ?? ''));
+                    if ($col !== '') { tc_colors([$name]); [$ok, $err] = tc_color_set($name, $col); if (!$ok) tm_back($path, 'err', $err); }
+                    if ($nn !== $name) { // le nom sert de lien avec les attributions et la couleur : on les suit
+                        q('UPDATE cal_assign SET who=? WHERE who=?', [$nn, $name]); q('UPDATE cal_colors SET who=? WHERE who=?', [$nn, $name]);
+                    }
+                    q('UPDATE cal_users SET name=? WHERE id=?', [$nn, $id]); audit('cal_user_modifie', $u, 'user', 'cal:' . $r['username'], 'chauffeur');
+                    tm_back($path, 'ok', 'Enregistré.');
+                }
+                $scope = ($g === 'stays' || $g === 'tours') ? tm_scope_clean($_POST['scope'] ?? [], $g === 'stays' ? 'acc' : 'exc') : '';
+                if (($g === 'stays' || $g === 'tours') && $scope === '') tm_back($path, 'err', 'Cochez au moins un élément, ou « Tous ».');
+                if ($g === 'coord') {
+                    $cs = tc_cals_clean($_POST['cals'] ?? []); $tk = !empty($_POST['tasks']) ? 1 : 0;
+                    if ($cs === '' && !$tk) tm_back($path, 'err', 'Cochez au moins un calendrier ou les tâches.');
+                    $lv = isset(TC_LEVELS[$_POST['level'] ?? '']) ? $_POST['level'] : 'view';
+                    q('UPDATE cal_users SET name=?, cals=?, level=?, tasks=? WHERE id=?', [$nn, $cs, $lv, $tk, $id]);
+                } else q('UPDATE cal_users SET name=?, scope=? WHERE id=?', [$nn, $scope, $id]);
+                audit('cal_user_modifie', $u, 'user', 'cal:' . $r['username'], $g . ($scope ? ' : ' . $scope : ''));
+                tm_back($path, 'ok', 'Enregistré.');
+            }
+            tm_back($path, 'err', 'Action inconnue.');
+        }
+        /* --- affichage de la fiche --- */
+        $color = $g === 'driver' ? (tc_colors([$name])[$name] ?? '') : '';
+        $form = '<form method="post" class="sv-tm-f">' . tm_hidden('save') . '<label class="sv-f"><span>Nom affiché</span><input name="name" value="' . h($r['name']) . '" maxlength="80"' . ($type === 'c' ? ' required' : '') . '></label>';
+        if ($g === 'driver') $form .= tm_field('Couleur dans le calendrier', tm_palette($color, $name), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
+        $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
+        $login = $type === 'c' && $r['pass_hash'] === '';
+        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="10" placeholder="10 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        $acts = '<div class="acts">';
+        if ($type === 'a') {
+            $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
+            $acts .= '<form method="post" class="inl">' . tm_hidden('role') . '<select name="role" onchange="this.form.submit()" aria-label="Rôle"' . ($self ? ' disabled' : '') . '>' . $opts . '</select></form>'
+                  . '<form method="post" class="inl">' . tm_hidden('reset2fa') . '<button class="sv-txt">Réinit. 2FA</button></form>';
+        }
+        if (!$self) $acts .= '<form method="post" class="inl">' . tm_hidden('toggle') . '<button class="' . ($r['active'] ? 'sv-txt x' : 'sv-txt') . '">' . ($r['active'] ? 'Désactiver' : 'Réactiver') . '</button></form>';
+        if ($type === 'c') $acts .= '<form method="post" class="inl" onsubmit="return confirm(\'Retirer cette personne de l\\\'équipe ?\')">' . tm_hidden('del') . '<button class="sv-txt x">Retirer de l\'équipe</button></form>';
+        $acts .= '</div>';
+        $head = '<div class="sv-tm-hd"><form method="post" enctype="multipart/form-data" class="sv-tm-up">' . tm_hidden('photo') . '<label title="Changer la photo">' . tm_avatar((string)$r['photo'], $name, 88, $color) . '<span class="sv-tm-upl sv-dot">Photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onchange="this.form.submit()"></label></form>'
+          . '<div class="sv-tm-i"><b>' . h($name) . '</b><span class="sv-tm-role">' . h(TM_NEW[$g] ?? $g) . '</span>' . tm_dots([h($r['username']), $r['active'] ? '' : 'Désactivé', $r['last_login'] ? 'dernière connexion ' . h($r['last_login']) . ' UTC' : 'jamais connecté'])
+          . (!empty($r['photo']) ? '<form method="post" class="inl">' . tm_hidden('photo_del') . '<button class="sv-txt">Retirer la photo</button></form>' : '') . '</div></div>';
+        tm_page($u, h($name), $head . '<section class="sv-tm-sec"><h2>Informations</h2>' . $form . '</section><section class="sv-tm-sec"><h2>Accès</h2>' . ($login ? '<p class="hint">Cette personne n\'a pas de connexion : elle apparaît seulement dans la liste des chauffeurs.</p>' : '') . $pw . $acts . '</section>', '1');
+    }
+
+    /* ===== Ajouter ===== */
+    if ($path === '/users/new') {
+        $g = (string)($_GET['role'] ?? $_POST['role'] ?? '');
+        if ($post && isset(TM_NEW[$g])) {
+            $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80); $here = '/users/new?role=' . $g;
+            $un = mb_strtolower(trim((string)($_POST['username'] ?? ''))); $pw = (string)($_POST['password'] ?? '');
+            if ($nn === '') tm_back($here, 'err', 'Le nom est obligatoire.');
+            $needLogin = !in_array($g, ['driver'], true) || $un !== '' || $pw !== '';
+            if ($needLogin) {
+                if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) tm_back($here, 'err', 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).');
+                if ($e = pw_strong($pw)) tm_back($here, 'err', $e);
+                if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) tm_back($here, 'err', 'Cet utilisateur existe déjà.');
+            }
+            $now = gmdate('Y-m-d H:i:s'); $photoFile = $_FILES['photo'] ?? null;
+            if ($g === 'admin' || $g === 'support') {
+                $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : null;
+                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : 'viewer', pw_hash($pw), $now, $sc]);
+                $id = (int)q('SELECT id FROM users WHERE username=?', [$un])->fetch()['id']; $tbl = 'users'; $dest = '/users/a/' . $id;
+                audit('user_cree', $u, 'user', $un, $g);
+            } else {
+                $role = $g === 'coord' ? 'coord' : $g; $cals = ''; $level = 'view'; $tk = 0; $scope = '';
+                if ($g === 'coord') {
+                    $cals = tc_cals_clean($_POST['cals'] ?? []); $tk = !empty($_POST['tasks']) ? 1 : 0; $level = isset(TC_LEVELS[$_POST['level'] ?? '']) ? $_POST['level'] : 'view';
+                    if ($cals === '' && !$tk) tm_back($here, 'err', 'Cochez au moins un calendrier ou les tâches.');
+                } elseif ($g === 'stays' || $g === 'tours') {
+                    $scope = tm_scope_clean($_POST['scope'] ?? [], $g === 'stays' ? 'acc' : 'exc');
+                    if ($scope === '') tm_back($here, 'err', 'Cochez au moins un élément, ou « Tous ».');
+                } else {
+                    foreach (q("SELECT * FROM cal_users WHERE role='driver'")->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($nn)) tm_back($here, 'err', 'Un chauffeur porte déjà ce nom.');
+                    $col = strtoupper((string)($_POST['color'] ?? tm_free_color()));
+                    if (!in_array($col, TC_PALETTE, true)) $col = tm_free_color();
+                    if (q('SELECT who FROM cal_colors WHERE color=? AND who<>?', [$col, $nn])->fetch()) tm_back($here, 'err', 'Cette couleur est déjà prise.');
+                    if ($un === '') $un = 'drv-' . bin2hex(random_bytes(4));
+                }
+                $hash = $needLogin ? pw_hash($pw) : '';
+                q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $nn, $hash, $cals, $level, $tk, $role, $scope, $now]);
+                $id = (int)q('SELECT id FROM cal_users WHERE username=?', [$un])->fetch()['id']; $tbl = 'cal_users'; $dest = '/users/c/' . $id;
+                if ($g === 'driver') { tc_colors([$nn]); q('UPDATE cal_colors SET color=? WHERE who=?', [$col, $nn]); }
+                audit('cal_user_cree', $u, 'user', 'cal:' . $un, $g);
+            }
+            $msg = $nn . ' a été ajouté(e).';
+            if ($photoFile && ($photoFile['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) { $e = tm_set_photo($tbl, $id, $photoFile); if ($e) $msg .= ' Photo non enregistrée : ' . $e; }
+            tm_back($dest, 'ok', $msg);
+        }
+        if (!isset(TM_NEW[$g])) {
+            $cards = ''; foreach (TM_NEW as $k => $v) $cards .= '<a class="sv-tm-role-card" href="/users/new?role=' . $k . '"><b>' . h($v) . '</b><span>' . h(TM_GROUPS[$k][1]) . '</span></a>';
+            tm_page($u, 'Ajouter une personne', '<p class="hint">Quel est son rôle ? Le formulaire s\'adapte au choix.</p><div class="sv-tm-roles">' . $cards . '</div>', '1');
+        }
+        $f = '<form method="post" enctype="multipart/form-data" class="sv-tm-f">' . tm_hidden('create', ['role' => $g]) . '<label class="sv-f"><span>Nom affiché</span><input name="name" maxlength="80" required autofocus value="' . h(mb_substr(trim((string)($_GET['name'] ?? '')), 0, 80)) . '"></label>'
+           . '<label class="sv-f"><span>Photo (facultatif)</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>';
+        if ($g === 'driver') $f .= tm_field('Couleur dans le calendrier', tm_palette(tm_free_color()), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
+        $f .= tm_role_fields($g, null);
+        $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier (facultatif)' : 'Connexion') . '</h2>'
+           . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses trajets sur calendar.saborvoyage.com.</p>' : '')
+           . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
+           . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
+           . '<button class="sv-btn">Ajouter</button></form>';
+        tm_page($u, h(TM_NEW[$g]), '<p class="hint">' . h(TM_GROUPS[$g][1]) . '</p>' . $f, '1');
+    }
+
+    /* ===== Ensemble ===== */
+    if ($path !== '/users') { http_response_code(404); shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>'); }
+    $buckets = array_fill_keys(array_keys(TM_GROUPS), []);
+    foreach (q('SELECT * FROM users ORDER BY id')->fetchAll() as $r) $buckets[tm_group('a', $r)][] = ['a', $r];
+    foreach (q('SELECT * FROM cal_users ORDER BY name, id')->fetchAll() as $r) $buckets[tm_group('c', $r)][] = ['c', $r];
+    $drv = tc_drivers(); $dcol = array_column($drv, 'color', 'name');
+    $legacy = array_values(array_filter($drv, fn($d) => $d['legacy']));
+    $out = '';
+    foreach (TM_GROUPS as $g => [$title, $desc]) {
+        $cards = '';
+        foreach ($buckets[$g] as [$t, $r]) {
+            $name = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+            $chips = '';
+            if ($g === 'support') { $sc = sup_scope($r); $chips = $sc === null ? '<span class="sv-tm-b">Tout lire</span>' : (count($sc) ? implode('', array_map(fn($k) => '<span class="sv-tm-b">' . h(SUP_SECTIONS[$k]) . '</span>', array_slice($sc, 0, 3))) . (count($sc) > 3 ? '<span class="sv-tm-b">+' . (count($sc) - 3) . '</span>' : '') : '<span class="sv-tm-b">Aucune section</span>'); }
+            elseif ($g === 'coord') { foreach (tc_user_cals($r) as $k) $chips .= '<span class="sv-tm-b">' . h(TC_CALS[$k]) . '</span>'; if (!empty($r['tasks'])) $chips .= '<span class="sv-tm-b on">Tâches</span>'; if (tc_can_edit($r)) $chips .= '<span class="sv-tm-b on">Attribue</span>'; }
+            elseif ($g === 'stays' || $g === 'tours') { $n = tm_scope_names($r, $g); $chips = $n ? implode('', array_map(fn($x) => '<span class="sv-tm-b">' . h($x) . '</span>', array_slice($n, 0, 2))) . (count($n) > 2 ? '<span class="sv-tm-b">+' . (count($n) - 2) . '</span>' : '') : '<span class="sv-tm-b">Aucun élément</span>'; }
+            elseif ($g === 'driver') $chips = $r['pass_hash'] === '' ? '<span class="sv-tm-b">Sans connexion</span>' : '<span class="sv-tm-b on">Connexion calendrier</span>';
+            $col = $g === 'driver' ? ($dcol[$name] ?? '') : '';
+            $cards .= '<a class="sv-tm-c' . ($r['active'] ? '' : ' off') . '" href="/users/' . $t . '/' . (int)$r['id'] . '">' . tm_avatar((string)$r['photo'], $name, 52, $col)
+              . '<span class="sv-tm-ci"><b>' . h($name) . '</b>' . ($r['active'] ? '' : '<em>Désactivé</em>') . '<span class="sv-tm-bs">' . $chips . '</span></span></a>';
+        }
+        if ($g === 'driver') foreach ($legacy as $d) $cards .= '<a class="sv-tm-c legacy" href="/users/new?role=driver&amp;name=' . h(rawurlencode($d['name'])) . '"><span class="sv-tm-av sv-dot" style="--s:52px;--c:' . h($d['color']) . '"><i>' . tm_initial($d['name']) . '</i></span><span class="sv-tm-ci"><b>' . h($d['name']) . '</b><span class="sv-tm-bs"><span class="sv-tm-b">Ancien nom, sans fiche</span></span></span></a>';
+        $n = count($buckets[$g]) + ($g === 'driver' ? count($legacy) : 0);
+        $out .= '<section class="sv-tm-g"><header><div><h2>' . h($title) . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
+              . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '<p class="sv-tm-none">Personne pour le moment.</p>') . '</section>';
+    }
+    tm_page($u, 'Équipe', '<p class="hint">Chaque personne a un rôle. Le rôle décide ce qu\'elle voit, et le serveur le fait respecter.</p>' . $out . '<p class="sv-tm-foot"><a class="sv-btn" href="/users/new">Ajouter une personne</a></p>');
+}

@@ -183,6 +183,15 @@ $rt2 = http('POST', "$base/api/booking/{$bp['ref']}/pay?k=" . book_k($bp['ref'])
 notify(notify_body(tok($rt2['json']['pay_url'] ?? ''), $bp['ref'], 'CHARGED', $bp['charge_c'] / 100)); ok(row($bp['ref'])['status'] === 'paid' && promo_find($code) === null, 'pagada: código canjeado para siempre');
 $rq = book($transfer + ['promo' => $code]); ok($rq['code'] >= 400, 'el código ya canjeado no vale (HTTP ' . $rq['code'] . ')');
 
+/* codigo ILIMITADO, personalizado y solo pago total: el servidor rechaza el acompte y deja usar el mismo codigo varias veces */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ['E2E socio', 0, 'pct', 20, 'transfer,acc,exc', '', 1, 0, 1, 1, 'Karim', 1000, now_utc(), 'test']);
+$ucode = promo_issue((int)db()->lastInsertId(), '', '', 'fr', 'SOCIOE2E');
+$rd = book($transfer + ['promo' => 'socio-e2e', 'pay' => 'dep']); ok($rd['code'] === 422 && ($rd['json']['code'] ?? '') === 'promo_full', 'solo pago total: reserva con acompte rechazada (HTTP ' . $rd['code'] . ')');
+$rf1 = book($transfer + ['promo' => 'socio-e2e', 'pay' => 'full']); $rf2 = book($transfer + ['promo' => 'SOCIOE2E', 'pay' => 'full']);
+ok($rf1['code'] === 200 && $rf2['code'] === 200, 'ilimitado: dos reservas con el mismo código (HTTP ' . $rf1['code'] . '/' . $rf2['code'] . ')');
+ok(promo_find($ucode) !== null, 'ilimitado: sigue libre tras reservar');
+$bf = row($rf1['json']['ref'] ?? ''); ok($bf && $bf['promo_code'] === 'SOCIOE2E' && (int)$bf['promo_c'] > 0, 'ilimitado: la reserva queda atada al código');
+
 /* ---------- 7. entradas hostiles ---------- */
 ok(book($transfer + ['expect' => 1])['code'] === 409, 'precio esperado distinto: 409');
 ok(http('POST', "$base/api/booking", '{"kind":"transfer"}', ['Content-Type: application/json'])['code'] >= 400, 'reserva incompleta: error, nunca 500');
@@ -205,10 +214,9 @@ $realCount = fn() => (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_RE
 $before = $realCount();
 $ra = row($ref); $r1 = booking_set_test(booking_get($ref), ['id' => 0, 'username' => 'test'], true);
 ok(isset($r1['ok']) && row($ref)['is_test'] == 1 && $realCount() === $before - 1, 'marcar como test: sale de las reservas reales');
-ok(str_contains($r1['ok'], 'série réelle'), 'avisa de la factura de la serie real');
-$inv0 = invoices_of(booking_get($ref))[0]; $nAV0 = (int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'];
-$r2 = booking_test_credit(booking_get($ref), null); ok(isset($r2['ok']), 'anular por avoir: ' . ($r2['ok'] ?? $r2['err'] ?? ''));
-ok((int)q("SELECT COUNT(*) c FROM invoices WHERE type='AV'")->fetch()['c'] === $nAV0 + 1 && invoice_credited($inv0['number']) === (int)$inv0['ttc_c'], 'la factura queda anulada por completo');
+ok(str_contains($r1['ok'], 'avoir'), 'marcar como test emite el avoir automaticamente');
+$inv0 = invoices_of(booking_get($ref))[0];
+ok(invoice_credited($inv0['number']) === (int)$inv0['ttc_c'], 'la factura queda anulada por completo');
 ok(inv_gaps() === [], 'numeración sin huecos tras el avoir');
 ok(isset(booking_test_credit(booking_get($ref), null)['err']), 'segundo intento de avoir: nada que anular');
 ok(isset(booking_set_test(booking_get($ref), null, false)['err']), 'con documentos contables no se puede quitar la marca');
