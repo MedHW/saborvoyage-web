@@ -304,6 +304,7 @@ function doc_all(): array {
     mail_migrate();
     exc_att_migrate();
     desc_migrate();
+    if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);

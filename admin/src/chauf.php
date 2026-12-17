@@ -34,6 +34,36 @@ function chauf_conf(): array {
             'over_h' => s_clean($c['over_h'] ?? '', 300), 'over_km' => s_clean($c['over_km'] ?? '', 300), 'end_city' => s_clean($c['end_city'] ?? '', 300),
             'slogan' => s_clean($c['slogan'] ?? '', 120)];
 }
+/** Estimation de départ (MAD, pour une voiture standard, sans choix de véhicule). Base = Marrakech ; autres villes : coefficient puis arrondi à 50 MAD.
+    Repère : tarif Transfers existant (berline : 50 km = 380-410, 100 km = 650-700, 200 km = 1 080-1 130) + temps de chauffeur. */
+const CHAUF_SEED_BASE = ['d2' => 400, 'd5' => 750, 'd8' => 1200, 'd12' => 2400];
+const CHAUF_SEED_COEF = ['Marrakech' => 1.0, 'Agadir' => 1.0, 'Essaouira' => 1.0, 'Ouarzazate' => 1.05, 'Fès' => 1.05, 'Rabat' => 1.1, 'Casablanca' => 1.1, 'Tanger' => 1.1];
+/** Une seule fois (marqueur « chauf_px_v1 » dans meta) : remplit UNIQUEMENT les prix encore vides. Un prix saisi à la main n'est jamais touché. */
+function chauf_prices_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['chauf_px_v1'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;   // base neuve : rien à compléter encore
+        $d = doc_get('tarif', 'chauf') ?? [];
+        $empty = fn($v) => chauf_num($v) === null;
+        $n = 0;
+        foreach (CHAUF_SEED_BASE as $id => $v) if ($empty($d['base'][$id] ?? null)) { $d['base'][$id] = $v; $n++; }
+        $rows = is_array($d['cities'] ?? null) ? $d['cities'] : [];
+        foreach (CHAUF_SEED_COEF as $city => $k) {
+            $i = null; foreach ($rows as $j => $r) if (norm_txt((string)($r['city'] ?? '')) === norm_txt($city)) $i = $j;
+            if ($i === null) { $rows[] = ['city' => $city, 'p' => []]; $i = array_key_last($rows); }
+            foreach (CHAUF_SEED_BASE as $id => $v) if ($empty($rows[$i]['p'][$id] ?? null)) { $rows[$i]['p'][$id] = (int)(round($v * $k / 50) * 50); $n++; }
+        }
+        $d['cities'] = $rows; $d['o'] = $d['o'] ?? 99;
+        if (!isset($d['on'])) $d['on'] = true;
+        doc_put('tarif', 'chauf', $d, 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['chauf_px_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('chauf_prices_migrate: ' . $e->getMessage()); }
+}
 /** Prix (MAD) d'une durée dans une ville : prix de la ville, sinon prix de base ; null = non proposé. */
 function chauf_price(array $conf, string $city, string $dur): ?int {
     if (!isset(CHAUF_DURS[$dur])) return null;
@@ -112,7 +142,7 @@ function chauf_admin_page(array $u): never {
     }
     $tx = fn($label, $name, $val, $hint = '') => '<label class="sv-f"><span>' . $label . '</span><input name="' . $name . '" value="' . h($val) . '" maxlength="300"' . $ro . ' placeholder="À définir">' . ($hint ? '<small>' . $hint . '</small>' : '') . '</label>';
     $inner = '<h1>Chauffeur privé</h1>' . nt_flash($err, $ok)
-      . '<p>Voiture avec chauffeur à l\'heure, dans toutes les villes de la liste. Le client choisit la ville, la durée, le point de prise en charge, la date et l\'heure ; il voit un prix fixe par ville et par durée, sans choix de voiture. <b>Aucun prix n\'est prérempli : une durée sans prix n\'est pas proposée sur le site.</b></p>'
+      . '<p>Voiture avec chauffeur à l\'heure, dans toutes les villes de la liste. Le client choisit la ville, la durée, le point de prise en charge, la date et l\'heure ; il voit un prix fixe par ville et par durée, sans choix de voiture. <b>Les prix de départ sont une estimation à confirmer : modifiez-les ci-dessous. Une durée sans prix n\'est pas proposée sur le site.</b></p>'
       . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . '<label class="chk"><input type="checkbox" name="on" value="1"' . ($c['on'] ? ' checked' : '') . $ro . '> Service ouvert à la réservation en ligne</label>'
       . '<h2>Durées et kilomètres</h2><div class="tw"><table><thead><tr><th></th>' . $head . '<th></th></tr></thead><tbody>'
