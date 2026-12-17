@@ -19,11 +19,11 @@ function http_json(string $url): ?array {
     $body = null;
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_FOLLOWLOCATION => true, CURLOPT_USERAGENT => 'SaborVoyages-rates/1']);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_FOLLOWLOCATION => true, CURLOPT_USERAGENT => 'SaborVoyage-rates/1']);
         $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
         if ($code !== 200) $body = null;
     } elseif (ini_get('allow_url_fopen')) {
-        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: SaborVoyages-rates/1\r\n"]]));
+        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6, 'header' => "User-Agent: SaborVoyage-rates/1\r\n"]]));
     }
     $j = $body ? json_decode((string)$body, true) : null;
     return is_array($j) ? $j : null;

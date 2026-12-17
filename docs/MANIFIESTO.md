@@ -1,4 +1,4 @@
-# MANIFIESTO · Sabor Voyages (saborvoyage.com)
+# MANIFIESTO · Sabor Voyage (saborvoyage.com)
 
 > Documento de traspaso. Si empiezas un chat nuevo, lee esto ENTERO antes de tocar nada.
 > Escrito el 16-dic-2026 a partir del código del repo (rama `main` hasta el PR #89; después se añadió #90-#93 en el registro) y del historial de PRs.
@@ -6,7 +6,7 @@
 > Historial cronológico: [REGISTRO_CAMBIOS.md](REGISTRO_CAMBIOS.md). Reglas para la IA del dueño: [../GUIA_PARA_IA.md](../GUIA_PARA_IA.md).
 
 ## 0. Qué es esto
-Web, admin y reservas de **Sabor Voyages**, agencia de **turismo y transporte** de Marrakech que cubre todo Marruecos: transfers (Airport / City), alojamientos (Marrakech y Tánger) y excursiones. El dueño habla francés; Mohamed (quien encarga) escribe en español. Repo: `medhw/saborvoyage-web` (rama `main`). PHP + MySQL/MariaDB en Hostinger, sin framework.
+Web, admin y reservas de **Sabor Voyage**, agencia de **turismo y transporte** de Marrakech que cubre todo Marruecos: transfers (Airport / City), alojamientos (Marrakech y Tánger) y excursiones. El dueño habla francés; Mohamed (quien encarga) escribe en español. Repo: `medhw/saborvoyage-web` (rama `main`). PHP + MySQL/MariaDB en Hostinger, sin framework.
 
 ## 1. Dominios y hosting (no tocar lo que no toca)
 - **Dominio definitivo: `saborvoyage.com`.** NO `sabor.voyage`.
@@ -23,7 +23,7 @@ Web, admin y reservas de **Sabor Voyages**, agencia de **turismo y transporte** 
   - CSS nuevo con `left/right/margin-left/padding-left` → equivalente en `rtl.css`. Teléfonos y números siempre de izquierda a derecha.
   - Sin traducción, se ve en francés en /en/ /es/ /ar/. Comprobar abriendo las tres y buscando palabras francesas.
 - **Todo (textos, contacto, fotos, precios) debe poder editarse desde el admin**, en FR/EN/ES (Mohamed lo exige; pestaña «Textes»/«Contenu»). Los textos nuevos que salgan del admin aparecen en FR hasta que se añadan al diccionario.
-- **Marca**: siempre «**Sabor Voyages**» (corporativo). **Nunca «Badr»** en la web ni en el admin (Badr es una persona del equipo; solo existe como usuario de `tasks`).
+- **Marca**: siempre «**Sabor Voyage**» (corporativo). **Nunca «Badr»** en la web ni en el admin (Badr es una persona del equipo; solo existe como usuario de `tasks`).
 - **Nunca «agencia de viajes»**: «agence de tourisme et de transport» (FR), *tourism and transport agency* (EN), *agencia de turismo y transporte* (ES), وكالة سياحة ونقل (AR).
 - Eslogan: «Keep travel simple» (en versalitas espaciadas).
 - Textos **cortos**, que no suenen a IA. Nada de «agencia de viajes», ni jerga de marketing.
@@ -66,7 +66,7 @@ Web, admin y reservas de **Sabor Voyages**, agencia de **turismo y transporte** 
   - **Pares fijos** (`pairs`): Marrakech–Casablanca 230 km, Marrakech–Fès 550 km (los km son la base del precio).
   - **Trayecto corto: 50 MAD fijos** si <5 km en una misma ciudad (`short_on/short_km/short_price`, precio por ciudad); no aplica a aeropuertos ni entre ciudades; mismo precio para todos los vehículos.
   - **Antelación mínima**: aeropuerto de Marrakech 30 min (`lead_air`), Marrakech ciudad 30 min (`lead_city`), fuera de la ciudad 1 h (`lead_out`; «fuera» = entre ciudades o ≥ `out_km`=10 km); según la ciudad de SALIDA. Más cerca → WhatsApp.
-  - Grupos de >8 pasajeros y trayectos muy largos → derivar a contacto (siempre «Sabor Voyages», no a una persona).
+  - Grupos de >8 pasajeros y trayectos muy largos → derivar a contacto (siempre «Sabor Voyage», no a una persona).
   - Distancia: `/api/distance` (OSRM público sin clave; con `google_key` u `ors_key` usa carretera). Mapa A→B en vivo (`route.js`, OpenFreeMap + OSRM, MapLibre en `vendor/`).
   - Sin fotos de coches. La foto del chófer/cartel («Voici ce que vous verrez», `img/accueil-chauffeur.jpg`) solo si el origen es aeropuerto; la sustituye una foto real desde admin > Réglages.
   - Teléfonos: `phone.js` (prefijos con banderas de `flag-icons`, validación de cifras por país).

@@ -7,7 +7,7 @@ declare(strict_types=1);
    Config en config.local.php:  'payments' => ['gateway' => 'sandbox'|'payzone'|'none', ...]  (ver LISEZMOI). */
 
 function http_call(string $method, string $url, ?array $json, ?string $basic, array $extra = []): array {
-    $hdr = array_merge(['Accept: application/json', 'User-Agent: SaborVoyages/1.0 (+https://saborvoyage.com)'], $extra);
+    $hdr = array_merge(['Accept: application/json', 'User-Agent: SaborVoyage/1.0 (+https://saborvoyage.com)'], $extra);
     if ($json !== null) $hdr[] = 'Content-Type: application/json';
     if ($basic) $hdr[] = 'Authorization: Basic ' . base64_encode($basic);
     if (function_exists('curl_init')) {
@@ -138,7 +138,7 @@ function gw_payzone_payload(array $b, string $chargeId): array {
         'customerName' => mb_substr((string)$b['customer_name'], 0, 100), 'customerEmail' => (string)$b['email'],
         'chargeId' => $chargeId, 'orderId' => $b['ref'],
         'price' => number_format((int)$b['charge_c'] / 100, 2, '.', ''), 'currency' => 'MAD',
-        'description' => mb_substr('Sabor Voyages ' . $b['ref'], 0, 100),
+        'description' => mb_substr('Sabor Voyage ' . $b['ref'], 0, 100),
         'mode' => 'DEEP_LINK', 'paymentMethod' => (pay_method_code((string)($b['d']['pay_method'] ?? 'card')) ?: 'CREDIT_CARD'), 'showPaymentProfiles' => false,
         'callbackUrl' => gw_notify_url('payzone'),
         'successUrl' => gw_return_url($b, 'success'), 'failureUrl' => gw_return_url($b, 'fail'), 'cancelUrl' => gw_return_url($b, 'cancel'),
@@ -162,7 +162,7 @@ function gw_payzone_api(string $method, string $path, ?array $body = null): arra
     $raw = $body === null ? '' : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $ts = (string)time();
     $sig = hash_hmac('sha256', $c['caller_name'] . $c['merchant_account'] . $ts . $path . $raw, $c['caller_password']);
-    $hdr = ['Accept: application/json', 'Content-Type: application/json', 'User-Agent: SaborVoyages/1.0 (+https://saborvoyage.com)', 'X-MerchantAccount: ' . $c['merchant_account'],
+    $hdr = ['Accept: application/json', 'Content-Type: application/json', 'User-Agent: SaborVoyage/1.0 (+https://saborvoyage.com)', 'X-MerchantAccount: ' . $c['merchant_account'],
             'X-CallerName: ' . $c['caller_name'], 'X-HMAC-Timestamp: ' . $ts, 'X-HMAC-Signature: ' . $sig];
     $ch = curl_init(rtrim($c['api_base'], '/') . $path);
     curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $hdr,

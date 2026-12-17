@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: /login'); exit;
     } catch (Throwable $e) { $err = $e->getMessage(); }
 }
-page('Installation', '<div class="sv-login"><form class="sv-card" method="post"><img src="/assets/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Installation</h1>'
+page('Installation', '<div class="sv-login"><form class="sv-card" method="post"><img src="/assets/logo.png" alt="Sabor Voyage" width="170" height="88"><h1>Installation</h1>'
   . ($err ? '<p class="sv-err" role="alert" style="background:#fdeee8;padding:12px;border-radius:10px">' . h($err) . '</p>' : '')
   . '<p class="hint">Base de données MySQL créée dans hPanel (Bases de données → Gestion). Serveur : localhost.</p>'
   . field('Serveur', 'host', 'text', 'required', $v['host']) . field('Nom de la base', 'name', 'text', 'required', $v['name']) . field('Utilisateur de la base', 'dbuser', 'text', 'required autocomplete="off"', $v['dbuser']) . field('Mot de passe de la base', 'dbpass', 'password', 'autocomplete="off"')

@@ -10,7 +10,7 @@ Copia local del prototipo elegido (V1 Palmeraie). Es la base para construir la w
   - `loc.js` — lista de ubicaciones para transfers
   - `img/logo.png` — logo original recortado (PNG transparente, sin redibujar)
   - `img/*.jpg` — fotos reales (p###) y de excursiones (u_*), versión reducida (ver «Limitaciones»)
-- `referencia/sabor-voyages.html` — versión en un solo archivo (todo incrustado), por si hay que enseñarla sin servidor.
+- `referencia/sabor-voyage.html` — versión en un solo archivo (todo incrustado), por si hay que enseñarla sin servidor.
 - `referencia/build-html-unico.py` — script que generó ese archivo único (apunta a rutas del contenedor original).
 
 ## Limitaciones del prototipo

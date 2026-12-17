@@ -1,4 +1,4 @@
-# Sabor Voyages · calendar.saborvoyage.com (calendrier d'équipe, avec identifiant et mot de passe)
+# Sabor Voyage · calendar.saborvoyage.com (calendrier d'équipe, avec identifiant et mot de passe)
 Options -Indexes
 DirectoryIndex index.php
 Header always set X-Robots-Tag "noindex, nofollow, noarchive"

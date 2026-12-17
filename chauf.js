@@ -25,7 +25,7 @@ function conf(){
 }
 const offered=()=>{const c=conf();return c.on?c.cities.filter(r=>DURS.some(d=>r.p[d]>0)):[]};
 const priceOf=(city,d)=>{const r=conf().cities.find(x=>nrm(x.city)===nrm(city));return r&&r.p[d]>0?r.p[d]:null};
-const manager=()=>window.Transfer?Transfer.manager():{n:'Sabor Voyages',tel:'',watel:'',wa:'/contact'};
+const manager=()=>window.Transfer?Transfer.manager():{n:'Sabor Voyage',tel:'',watel:'',wa:'/contact'};
 const dfr=d=>new Date(d+'T12:00').toLocaleDateString(window.I18N?I18N.LOC:'fr-FR',{weekday:'short',day:'numeric',month:'short'});
 const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 function leadErr(){
