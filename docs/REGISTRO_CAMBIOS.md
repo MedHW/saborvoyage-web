@@ -2,9 +2,9 @@
 
 Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git log` (90 commits en `main`, del 12 al 15-dic-2026) y de las notas del proyecto. Cada línea: `#PR · qué · por qué` (el «por qué» viene del título/mensaje del PR o de lo que pidió Mohamed). Reglas que salen de estos cambios: [MANIFIESTO.md](MANIFIESTO.md).
 
-**Cómo mantenerlo**: en cada PR nuevo, añadir arriba (sección del día) una línea con n.º de PR, qué cambia y por qué; si cambia una regla, actualizar también el Manifiesto y la tarjeta de versión de `guideforyou/guide.html`.
+**Cómo mantenerlo (OBLIGATORIO, ver [MANIFIESTO.md §0bis](MANIFIESTO.md))**: cuando un PR se fusiona, añadir en la sección del día una línea `#PR · qué cambia · por qué` y actualizar [ESTADO.md](ESTADO.md); si cambia una regla, actualizar también el Manifiesto y la tarjeta de versión de `guideforyou/guide.html`.
 
-**Estado a 16-dic-2026**: PRs #90-#93 fusionados; #94 (códigos promo) abierto al escribir esto. Los `?v=` y la versión de la guía cambian en cada PR: mira `index.html` y `guideforyou/guide.html`.
+**Estado actual**: ver [ESTADO.md](ESTADO.md) (última revisión: 17-dic-2026, tras #110). Los `?v=` y la versión de la guía cambian en cada PR: mira `index.html` y `guideforyou/guide.html`.
 
 ## Antes del repo (9–12-dic)
 - Web antigua `sabor.voyage` (WordPress + Astra): SEO flojo, sin pago online. Mohamed decide **recrearla desde cero**. Se rechazan el estilo Majorelle y los lienzos; se hacen 4 webs HTML navegables y se elige **V1 Palmeraie** (prototipo con admin en el artifact).
@@ -97,8 +97,16 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #85, #86 Admin en FR·EN·ES con selector discreto a la derecha del logo.
 - #89 Tasks: filtro «Created by» y tareas iniciales firmadas por Claude.
 
-## 2026-12-17
-- Chófer privado (4.º servicio, tipo de reserva `chauf`, ref `SV-C…`): rutas `/chauffeur-prive[/offre|/reservation]`, `chauf.js/css`, `i18n-chauf.js`, doc `tarif/chauf` (sin precios sembrados), admin `/chauffeur`, `/a-venir` (actualizaciones pendientes), `/taches` (tareas sincronizadas con calendar). Códigos promo con categoría obligatoria (`chauf` añadido; los antiguos pasan a «todos» por `promo_scope_migrate`). Política de horas/km extra y fin en otra ciudad: «por definir», no inventada.
+## 2026-12-17 (PRs #102-#110)
+- #102 **Excursions et attractions** (sección 3 renombrada), **Excursión Especial** Plateau de Kik 4x4 (400 MAD/pers, hasta 4) y promoción fija sin código por excursión.
+- #103 **Descripciones breves**: Anas Majorelle y Villa Targa; migración segura (copia en meta) y límite de 320 caracteres en admin «Présentation» → Mohamed: nunca textos volcados ni listas de amenities/distancias.
+- #104 **Disponibilidad** en la primera etapa de la ficha de alojamiento: calendario libre/ocupado (iCal, web, reservas en curso), `/api/avail`.
+- #105 **Voiture avec chauffeur privé**, 4.º servicio (tipo `chauf`, ref `SV-C…`): rutas `/chauffeur-prive[/offre|/reservation]`, `chauf.js/css`, `i18n-chauf.js`, doc `tarif/chauf`, admin `/chauffeur`, `/a-venir`, `/taches`; promos con categoría obligatoria (`chauf` añadido; los antiguos pasan a «todos» por `promo_scope_migrate`). Horas/km extra y fin en otra ciudad: «por definir», no inventado.
+- #106 Calendario: el mes se ve entero (el badge promo `.off` ocultaba los días pasados); días pasados atenuados.
+- #107 **Precios iniciales del chófer** (MAD; 8 ciudades × 4 duraciones 400/750/1200/2400 en Marrakech, Agadir y Essaouira; Ouarzazate/Fès +5 %; Rabat/Casablanca/Tánger +10 %; km 50/100/200/500). Migración idempotente: no pisa precios ya escritos desde el admin.
+- #108 **Cabecera opción B**: idioma desplegable a la derecha, moneda con icono a su izquierda, icono WhatsApp junto al teléfono, «Chauffeur privé» como botón arcilla aparte (no es paso del transfer).
+- #109 **Marca «Sabor Voyage»** (singular) en web, legales, correos, PDF, admin, Telegram y calendarios; migración `brand_sv` para textos en la BD; logo sin la «S» final.
+- #110 Logo y foto de acogida renombrados `-v2` para saltar la caché de Hostinger (7 días).
 
 ## 2026-12-16 (PRs #90-#101)
 - #90 Pagos de prueba Payzone: detección automática de reservas TEST (cuenta de test, banderas del aviso o tarjeta de prueba conocida), TEST fuera de Accueil y del menú, una reserva TEST de alojamiento ya no bloquea fechas, «Marquer comme TEST» en un clic con avoir → los pagos de prueba de 220 y 350 MAD seguían saliendo en «Prochains services».
@@ -116,9 +124,7 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #99 (etiqueta «Peut attribuer un chauffeur») se cerró sin fusionar.
 
 ## Abierto
-- Nada al escribir esto; mira los PRs abiertos en GitHub.
-
-- Marca unificada «Sabor Voyage» (singular, como saborvoyage.com) en web, legales FR/EN/ES/AR, correos, PDF, admin, Telegram, calendarios y logo (se quitó la «S» de «VOYAGES» del PNG). Migración `brand_sv` para los textos guardados en la BD; la raison sociale no se toca.
+- Nada abierto a 17-dic-2026 (tras #110). Estado completo en [ESTADO.md](ESTADO.md).
 
 ## Notas sobre la reconstrucción
 - El PR #19 no figura en `main` (no se fusionó o se cerró). Las fechas son las del commit en `main` (UTC). La fuente de verdad es `git log`.

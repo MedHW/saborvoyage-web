@@ -3,10 +3,19 @@
 > Documento de traspaso. Si empiezas un chat nuevo, lee esto ENTERO antes de tocar nada.
 > Escrito el 16-dic-2026 a partir del código del repo (rama `main` hasta el PR #89; después se añadió #90-#93 en el registro) y del historial de PRs.
 > Sin secretos: nunca los escribas aquí ni en ningún archivo del repo.
-> Historial cronológico: [REGISTRO_CAMBIOS.md](REGISTRO_CAMBIOS.md). Reglas para la IA del dueño: [../GUIA_PARA_IA.md](../GUIA_PARA_IA.md).
+> Estado actual: [ESTADO.md](ESTADO.md). Historial cronológico: [REGISTRO_CAMBIOS.md](REGISTRO_CAMBIOS.md). Reglas para la IA del dueño: [../GUIA_PARA_IA.md](../GUIA_PARA_IA.md).
 
 ## 0. Qué es esto
 Web, admin y reservas de **Sabor Voyage**, agencia de **turismo y transporte** de Marrakech que cubre todo Marruecos: transfers (Airport / City), alojamientos (Marrakech y Tánger) y excursiones. El dueño habla francés; Mohamed (quien encarga) escribe en español. Repo: `medhw/saborvoyage-web` (rama `main`). PHP + MySQL/MariaDB en Hostinger, sin framework.
+
+## 0bis. REGLA PARA CUALQUIER IA / LLM (sin excepción)
+**Quien trabaje en este proyecto (Claude, ChatGPT, Gemini u otro) debe, tras CADA PR final, es decir cuando se fusiona a `main`, hacer siempre lo mismo:**
+1. Añadir en [REGISTRO_CAMBIOS.md](REGISTRO_CAMBIOS.md), en la sección del día, una línea `#PR · qué cambia · por qué` (formato de las líneas existentes).
+2. Actualizar [ESTADO.md](ESTADO.md): fecha y último PR, lo que hay en la web, pendientes de Mohamed y trabajo en curso (mismo formato; mover a «Hecho» lo que se cierra).
+3. Si el PR cambia una regla de este Manifiesto, corregir la sección afectada; subir la versión de la guía (`guideforyou/guide.html` + `GUIA_PARA_IA.md` §4) y el `?v=` si toca JS/CSS.
+4. Dar esas actualizaciones en el propio PR si aún no está fusionado, o en un PR de docs inmediatamente después (patrón de #95, #98, #101). No dejar un PR fusionado sin registro ni estado.
+5. Si un PR queda abierto o se cierra sin fusionar, anotarlo en «Abierto» de ESTADO.md.
+Es una obligación, no una sugerencia: si no consta en el registro, para el siguiente chat no ocurrió.
 
 ## 1. Dominios y hosting (no tocar lo que no toca)
 - **Dominio definitivo: `saborvoyage.com`.** NO `sabor.voyage`.
@@ -116,7 +125,7 @@ Del código y de las notas del proyecto a 16-dic-2026; Mohamed confirma el estad
 
 ## 11. Cómo empezar un chat nuevo
 **Lee, por este orden:**
-1. Este archivo y `docs/REGISTRO_CAMBIOS.md`.
+1. Este archivo, `docs/ESTADO.md` (foto actual) y `docs/REGISTRO_CAMBIOS.md`.
 2. `GUIA_PARA_IA.md` y `README.md` (el README está desactualizado en la estructura: la web está en la raíz).
 3. `admin/LISEZMOI.md` (reservas, pago, iCal, seguridad) y `docs/DATA_DICTIONARY.md` (estadísticas).
 4. `git log --oneline | head -30` y los PRs abiertos (`gh api repos/medhw/saborvoyage-web/pulls?state=open`).
@@ -128,4 +137,4 @@ Del código y de las notas del proyecto a 16-dic-2026; Mohamed confirma el estad
 - Cualquier dato que falte (legal, fiscal, precios, números): no inventar.
 - Que sus claves sigan solo en el servidor; si necesita pegarse una en algún sitio, que lo haga él en `config.local.php`/`sabor-private/config.php`, no en el chat.
 
-**Memoria del proyecto**: si la cuenta nueva no hereda la memoria de Claude, este manifiesto la sustituye. Mantén los dos documentos al día en cada PR.
+**Memoria del proyecto**: si la cuenta nueva no hereda la memoria de Claude, este manifiesto la sustituye. Mantén registro y estado al día tras cada PR fusionado (§0bis).
