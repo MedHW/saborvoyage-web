@@ -85,3 +85,19 @@
 .k-duebox{margin:12px 0 4px;padding:12px 14px;border-radius:12px;background:rgba(143,59,31,.08);border:1px solid rgba(143,59,31,.22)}.k-duebox .k-drow:first-child b{font-size:18px}.k-duebox .k-drow:last-child{margin-bottom:0}
 .k-pm small{font-weight:400;opacity:.75}
 .k-meth .k-opt input{border-radius:50%}
+
+/* ---------- disponibilité (première étape de la réservation d'un logement) ---------- */
+.av-leg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--k-mut,#6F655C);margin:2px 0 10px}
+.av-k{width:14px;height:14px;border-radius:4px;border:1px solid #D9CFC1;background:#fff}.av-k+span{margin-right:10px}
+.av-k.busy{background:repeating-linear-gradient(135deg,#EFE8DE 0 4px,#D9CFC1 4px 5px)}
+.av-wd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11.5px;font-weight:600;color:var(--k-mut,#6F655C);text-transform:capitalize;padding:4px 0 6px;border-bottom:1px solid #E7DED2}
+.av-sc{max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.av-sc.wait{opacity:.45;pointer-events:none}
+.av-sc .cal-d{height:44px;font-size:15px}
+.av-sc .cal-d.free{color:inherit}
+.av-sc .cal-d.busy.off{cursor:not-allowed}
+.av-sync{font-size:12.5px;color:var(--k-mut,#6F655C);margin:10px 0 0}
+.av-sync i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4E8B5F;margin-inline-end:7px}.av-sync.off i{background:#B8AFA3}
+.av-sum{margin:12px 0 14px;font-size:15px;font-weight:600;min-height:22px}
+.av-sum span+span{margin-inline-start:0}
+@media(max-width:600px){.av-sc{max-height:36vh}.av-sum{margin:10px 0}}
