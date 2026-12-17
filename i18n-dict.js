@@ -44,7 +44,7 @@ add({
 "Découvrir":["Discover", "Descubrir"],
 "Réserver cette attraction":["Book this attraction", "Reservar esta atracción"],
 "Autres excursions et attractions":["Other excursions and attractions", "Otras excursiones y atracciones"],
-"Excursion : le chauffeur vous emmène et vous ramène (Ourika, Essaouira, Ouzoud…). Attraction : une activité sur place (quad, chameau, cheval, parapente…).":["Excursion: the driver takes you there and back (Ourika, Essaouira, Ouzoud…). Attraction: an activity on the spot (quad, camel, horse, paragliding…).", "Excursión: el conductor te lleva y te trae (Ourika, Essaouira, Ouzoud…). Atracción: una actividad en el lugar (quad, camello, caballo, parapente…)."],
+"Excursion : le chauffeur vous emmène. Attraction : une activité sur place.":["Excursion: the driver takes you. Attraction: an activity on the spot.", "Excursión: el conductor te lleva. Atracción: una actividad en el lugar."],
 "Excursions : le chauffeur vous emmène et vous ramène. Prise en charge à votre hôtel.":["Excursions: the driver takes you there and back. Pick-up at your hotel.", "Excursiones: el conductor te lleva y te trae. Recogida en tu hotel."],
 "Attractions : une activité sur place, avec un guide ou un moniteur.":["Attractions: an activity on the spot, with a guide or an instructor.", "Atracciones: una actividad en el lugar, con guía o monitor."],
 /* code promotionnel */

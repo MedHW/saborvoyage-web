@@ -44,7 +44,7 @@ addAr({
 "Découvrir":"اكتشف",
 "Réserver cette attraction":"احجز هذا النشاط",
 "Autres excursions et attractions":"رحلات وأنشطة أخرى",
-"Excursion : le chauffeur vous emmène et vous ramène (Ourika, Essaouira, Ouzoud…). Attraction : une activité sur place (quad, chameau, cheval, parapente…).":"الرحلة: يأخذكم السائق ويعيدكم (أوريكا، الصويرة، أوزود…). النشاط: ترفيه في عين المكان (كواد، جمل، حصان، طيران شراعي…).",
+"Excursion : le chauffeur vous emmène. Attraction : une activité sur place.":"الرحلة: يأخذكم السائق. النشاط: ترفيه في عين المكان.",
 "Excursions : le chauffeur vous emmène et vous ramène. Prise en charge à votre hôtel.":"الرحلات: يأخذكم السائق ويعيدكم. الاستقبال من فندقكم.",
 "Attractions : une activité sur place, avec un guide ou un moniteur.":"الأنشطة: ترفيه في عين المكان مع مرشد أو مؤطر.",
 "Code promo":"رمز الخصم",
