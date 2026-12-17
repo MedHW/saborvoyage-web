@@ -212,7 +212,7 @@ if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
     if (!hash_equals(ical_token($key), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     $for = (string)($_GET['for'] ?? ''); if (!in_array($for, ICAL_SRC_IMPORT, true)) $for = '';
     ical_lazy();
-    header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="sabor-voyages.ics"'); header('Cache-Control: public, max-age=300');
+    header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="sabor-voyage.ics"'); header('Cache-Control: public, max-age=300');
     echo ical_export($key, $for); exit;
 }
 

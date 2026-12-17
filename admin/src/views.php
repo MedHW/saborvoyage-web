@@ -7,7 +7,7 @@ function page(string $title, string $body, string $class = '', string $formActio
     header('Cache-Control: no-store');
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self' " . $formAction . "; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-       . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyages</title>'
+       . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyage</title>'
        . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"><link rel="stylesheet" href="/assets/resa.css?v=' . av('resa.css') . '"><link rel="stylesheet" href="/assets/promo.css?v=' . av('promo.css') . '">' . ui_css() . '</head>'
        . '<body class="' . h(ui_body($class)) . '">' . $body . adm_js() . '</body></html>';
     exit;
@@ -17,7 +17,7 @@ function field(string $label, string $name, string $type = 'text', string $extra
 }
 function login_page(string $err = '', string $user = ''): never {
     page('Connexion', '<div class="sv-login"><form class="sv-card" method="post" action="/login">'
-      . '<img src="/assets/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Espace administrateur</h1>'
+      . '<img src="/assets/logo.png" alt="Sabor Voyage" width="170" height="88"><h1>Espace administrateur</h1>'
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Utilisateur', 'username', 'text', 'autocomplete="username" autocapitalize="none" required autofocus', $user)
       . field('Mot de passe', 'password', 'password', 'autocomplete="current-password" required')
@@ -57,7 +57,7 @@ function topbar(array $u, string $cur = ''): string {
     $mgmt = $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/bureaucratie', 'Factures', 'bureau') . $l('/calendriers', 'Calendriers', 'cal') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/telegram', 'Avis Telegram', 'tg') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/taches', 'Tâches', 'tasks') . $l('/trash', 'Corbeille', 'trash');
     $acct = ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
-    return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"><span>Administration</span></a>'
+    return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'
       . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
       . '<nav id="nv" class="nv" aria-label="Navigation principale">'
       . (sup_allows($u, 'resa') ? '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Rechercher une réservation" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>' : '')
@@ -79,7 +79,7 @@ function panel_page(array $u): never {
     header('Cache-Control: no-store');
     $pub = h(rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'));
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: $pub https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tiles.openfreemap.org; worker-src blob:; child-src blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
-    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration · Sabor Voyages</title>'
+    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration · Sabor Voyage</title>'
        . '<link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '">' . ui_css() . '</head><body class="' . ui_body('adm-on') . '">'
        . topbar($u, 'panel') . '<div id="adm"></div>'
        . '<script>window.SVBOOT=' . $boot . ';</script>'

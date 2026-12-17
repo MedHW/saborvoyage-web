@@ -3,7 +3,7 @@
 (function(){
 const {esc}=K;
 const DEF=`## 1. Qui sommes-nous
-Le site saborvoyage.com est édité par l'agence Sabor Voyages, {addr}. Téléphone : {tel1}. E-mail : {mail}.
+Le site saborvoyage.com est édité par l'agence Sabor Voyage, {addr}. Téléphone : {tel1}. E-mail : {mail}.
 Les présentes conditions s'appliquent à toute réservation de logement, de transfert ou d'excursion faite sur le site. En validant sa réservation, le client déclare les avoir lues et acceptées.
 
 ## 2. Réservation
@@ -17,7 +17,7 @@ Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arr
 
 ## 4. Paiement
 Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne et le solde sur place, en espèces ou par carte, au plus tard au début de la prestation.
-Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentification 3-D Secure par la banque du client. Les cartes Visa, Mastercard et les cartes marocaines sont acceptées. Sabor Voyages ne voit ni ne conserve aucun numéro de carte.
+Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentification 3-D Secure par la banque du client. Les cartes Visa, Mastercard et les cartes marocaines sont acceptées. Sabor Voyage ne voit ni ne conserve aucun numéro de carte.
 
 ## 5. Annulation ou modification par le client
 Transferts : annulation gratuite jusqu'à 24 heures avant l'heure de prise en charge, avec remboursement intégral. Passé ce délai, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
@@ -27,7 +27,7 @@ Une modification de date ou d'heure est gratuite, selon les disponibilités, si 
 Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours.
 
 ## 6. Annulation par l'agence
-Si Sabor Voyages doit annuler une prestation (panne, météo dangereuse, route fermée, logement indisponible), le client choisit entre une solution équivalente et le remboursement intégral des sommes payées.
+Si Sabor Voyage doit annuler une prestation (panne, météo dangereuse, route fermée, logement indisponible), le client choisit entre une solution équivalente et le remboursement intégral des sommes payées.
 
 ## 7. Transferts : attente et retards
 À l'aéroport, le chauffeur suit le vol et attend le client avec une pancarte à son nom, sans supplément, jusqu'à 60 minutes après l'atterrissage. Ailleurs, l'attente gratuite est de 15 minutes. Au-delà, le chauffeur peut repartir et la course est due.
@@ -41,7 +41,7 @@ Les heures d'arrivée et de départ sont indiquées sur le bon de réservation. 
 Les horaires sont donnés à titre indicatif et peuvent varier selon la route et la météo. Le client signale à la réservation tout problème de santé ou de mobilité. Le guide peut modifier le programme pour des raisons de sécurité.
 
 ## 10. Responsabilité
-Sabor Voyages est responsable de la bonne exécution des prestations vendues sur le site. Sa responsabilité ne peut pas être engagée en cas de force majeure, de fait d'un tiers étranger à la prestation, ou de faute du client. Les objets oubliés dans un véhicule ou un logement sont restitués s'ils sont retrouvés, aux frais du client.
+Sabor Voyage est responsable de la bonne exécution des prestations vendues sur le site. Sa responsabilité ne peut pas être engagée en cas de force majeure, de fait d'un tiers étranger à la prestation, ou de faute du client. Les objets oubliés dans un véhicule ou un logement sont restitués s'ils sont retrouvés, aux frais du client.
 Le client doit disposer des documents de voyage nécessaires (passeport, visa) et d'une assurance voyage adaptée.
 
 ## 11. Droit de rétractation
@@ -77,7 +77,7 @@ Pour une réservation : nom, prénom, téléphone, e-mail, dates, adresse de pri
 ## Pourquoi
 Uniquement pour exécuter votre réservation, vous envoyer le bon de réservation, vous joindre le jour de la prestation et tenir notre comptabilité.
 ## Qui y a accès
-L'équipe de Sabor Voyages, le chauffeur ou le guide chargé de votre prestation, et notre prestataire de paiement pour le montant payé. Vos données ne sont ni vendues ni cédées à des tiers pour de la publicité.
+L'équipe de Sabor Voyage, le chauffeur ou le guide chargé de votre prestation, et notre prestataire de paiement pour le montant payé. Vos données ne sont ni vendues ni cédées à des tiers pour de la publicité.
 ## Combien de temps
 Les données de réservation sont conservées pendant la durée exigée par la loi pour les pièces comptables, puis supprimées.
 ## Vos droits
@@ -90,7 +90,7 @@ const pages={
   'conditions':['Conditions générales de vente',()=>html()],
   'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],
   'confidentialite':['Politique de confidentialité',()=>NOTE()+para((G()?G().priv:PRIV).replace(/\{mail\}/g,SV.site.mail||''))+(SV.site.cndp?'<p>Déclaration CNDP : '+esc(SV.site.cndp)+'</p>':'')],
-  'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyages'],['Adresse',s.addr],['Téléphone',s.tel1],...(s.wa?[['WhatsApp',s.wa]]:[]),['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
+  'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyage'],['Adresse',s.addr],['Téléphone',s.tel1],...(s.wa?[['WhatsApp',s.wa]]:[]),['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
 };
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="#">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};
 })();

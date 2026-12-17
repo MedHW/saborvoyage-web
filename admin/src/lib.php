@@ -246,6 +246,41 @@ function mail_migrate(): void {
     } catch (Throwable $e) { error_log('mail_migrate: ' . $e->getMessage()); }
 }
 
+/* ---------- Marque : « Sabor Voyages » -> « Sabor Voyage » ----------
+   Une seule fois (marqueur « brand_sv » dans meta). Parcourt les fiches (docs) et les réglages Bureaucratie (bureau_cfg), uniquement
+   dans les textes, et ne touche JAMAIS à la raison sociale (clé « raison », nom juridique). Un texte sans l'ancienne marque reste intact. */
+function brand_fix($v, string $key = '', int &$n = 0) {
+    if (is_array($v)) { foreach ($v as $k => $x) { if ($k === 'raison') continue; $v[$k] = brand_fix($x, (string)$k, $n); } return $v; }
+    if (is_string($v)) { $r = preg_replace('/\b(sabor[ -]voyage)s\b/i', '$1', $v, -1, $c); if ($c) { $n += $c; return $r; } }
+    return $v;
+}
+function brand_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['brand_sv'])->fetch()) return;
+        $n = 0;
+        foreach (['docs' => ['kind', 'id'], 'bureau_cfg' => ['k']] as $t => $keys) {
+            try {
+                $rows = q("SELECT " . implode(',', $keys) . ", data FROM $t WHERE data LIKE ?", ['%oyages%'])->fetchAll();
+                foreach ($rows as $r) {
+                    $d = json_decode($r['data'], true);
+                    if (!is_array($d)) continue;
+                    $c = 0; $d2 = brand_fix($d, '', $c);
+                    if (!$c) continue;
+                    $where = implode(' AND ', array_map(fn($k) => "$k=?", $keys));
+                    q("UPDATE $t SET data=? WHERE $where", array_merge([json_encode($d2, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)], array_map(fn($k) => $r[$k], $keys)));
+                    $n++;
+                }
+            } catch (Throwable $e) { /* table absente */ }
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['brand_sv', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('brand_migrate: ' . $e->getMessage()); }
+}
+
 /* Descriptions : une seule fois, remplace la longue fiche collée de « Anas Majorelle » (plus de 400 caractères) par le texte court,
    et la liste d'équipements de Villa Targa par une ligne. Un texte déjà court (modifié à la main) n'est jamais touché ; l'ancien est gardé dans meta. */
 function desc_migrate(): void {
@@ -302,6 +337,7 @@ function exc_att_migrate(): void {
 function doc_all(): array {
     mad_migrate();
     mail_migrate();
+    brand_migrate();
     exc_att_migrate();
     desc_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();

@@ -46,7 +46,7 @@ function one(path,ref){return '<div class="sv-one">'+(ref?'<img src="'+img(ref)+
 
 /* ---------- views ---------- */
 function login(){
-  return '<div class="sv-login"><form class="sv-card" id="sv-login"><img src="img/logo.png" alt="Sabor Voyages" width="170" height="88"><h1>Espace administrateur</h1>'+
+  return '<div class="sv-login"><form class="sv-card" id="sv-login"><img src="img/logo.png" alt="Sabor Voyage" width="170" height="88"><h1>Espace administrateur</h1>'+
    '<label class="sv-f"><span>Utilisateur</span><input id="sv-u" autocomplete="username" autocapitalize="none"></label>'+
    '<label class="sv-f"><span>Mot de passe</span><input id="sv-p" type="password" autocomplete="current-password"></label>'+
    (A.err?'<p class="sv-err">'+A.err+'</p>':'')+'<button class="sv-btn">Entrer</button><a class="sv-back" href="#">Retour au site</a></form></div>';
@@ -158,7 +158,7 @@ function editor(){
       '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
-    h+='<section class="sv-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="sv-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyages » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="sv-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
+    h+='<section class="sv-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="sv-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyage » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="sv-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
       '<p class="sv-hint">Position du panneau dans votre photo, en % (gauche, haut, largeur, hauteur). Laissez vide pour afficher le nom sous la photo.</p><div class="sv-2">'+fld('Gauche (%)','greetPos.x',(d.greetPos||{}).x??'',{num:1})+fld('Haut (%)','greetPos.y',(d.greetPos||{}).y??'',{num:1})+fld('Largeur (%)','greetPos.w',(d.greetPos||{}).w??'',{num:1})+fld('Hauteur (%)','greetPos.h',(d.greetPos||{}).h??'',{num:1})+'</div></section>'+
       '<section class="sv-sec"><h3>Logo</h3><p class="sv-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="sv-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="sv-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
       '<section class="sv-sec"><h3>Page d\'accueil</h3><label class="sv-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="sv-lab">Photos du carrousel ('+d.slides.length+')</div><p class="sv-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+

@@ -108,8 +108,8 @@ const R=[
 ['oualidia','Oualidia','Oualidia','zone',32.7340,-9.0300,'lagune'],
 ['safi','Safi','Safi','zone',32.2994,-9.2372,'']
 ];
-const TYPE={air:'aeroport airport aeropuerto vol',rail:'gare station train',port:'port ferry',zone:'quartier centre',hotel:'hotel hôtel resort',site:'excursion',sabor:'sabor voyages appartement hotel logement',autre:'adresse hotel riad'};
-const LABEL={air:'Aéroport',rail:'Gare',port:'Port',zone:'Quartier',hotel:'Hôtel',site:'Site',sabor:'Logement Sabor Voyages',autre:'Adresse'};
+const TYPE={air:'aeroport airport aeropuerto vol',rail:'gare station train',port:'port ferry',zone:'quartier centre',hotel:'hotel hôtel resort',site:'excursion',sabor:'sabor voyage voyages appartement hotel logement',autre:'adresse hotel riad'};
+const LABEL={air:'Aéroport',rail:'Gare',port:'Port',zone:'Quartier',hotel:'Hôtel',site:'Site',sabor:'Logement Sabor Voyage',autre:'Adresse'};
 const PRIOR={air:6,rail:4,zone:4,sabor:3,hotel:2,port:2,site:1,autre:2};
 const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const base=R.map((r,i)=>({id:r[0],name:r[1],city:r[2],type:r[3],lat:r[4],lng:r[5],x:r[6],rank:i}));

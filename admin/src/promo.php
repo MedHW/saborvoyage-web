@@ -220,13 +220,13 @@ function promo_generate_list(array $camp, array $list): int {
 /* ---------- Correo ---------- */
 function promo_mail_texts(string $l): array {
     static $T = [
-        'fr' => ['subject' => 'Votre code promotionnel Sabor Voyages', 'title' => 'Un code pour vous', 'hello' => 'Bonjour', 'intro' => 'Voici votre code personnel : %s de remise sur %s.',
+        'fr' => ['subject' => 'Votre code promotionnel Sabor Voyage', 'title' => 'Un code pour vous', 'hello' => 'Bonjour', 'intro' => 'Voici votre code personnel : %s de remise sur %s.',
                  'code' => 'Votre code', 'until' => 'Valable jusqu\'au', 'once' => 'Il ne peut servir qu\'une seule fois. Saisissez-le à l\'étape de paiement.', 'btn' => 'Réserver', 'for' => 'Pour', 'all' => 'tous nos services',
                  'scope' => ['transfer' => 'vos transferts', 'acc' => 'les logements', 'exc' => 'les excursions', 'chauf' => 'le chauffeur privé'], 'and' => ' et ', 'fixed' => '%s MAD'],
-        'en' => ['subject' => 'Your Sabor Voyages promo code', 'title' => 'A code for you', 'hello' => 'Hello', 'intro' => 'Here is your personal code: %s off %s.',
+        'en' => ['subject' => 'Your Sabor Voyage promo code', 'title' => 'A code for you', 'hello' => 'Hello', 'intro' => 'Here is your personal code: %s off %s.',
                  'code' => 'Your code', 'until' => 'Valid until', 'once' => 'It can be used only once. Enter it at the payment step.', 'btn' => 'Book now', 'for' => 'For', 'all' => 'all our services',
                  'scope' => ['transfer' => 'transfers', 'acc' => 'stays', 'exc' => 'excursions', 'chauf' => 'private driver'], 'and' => ' and ', 'fixed' => '%s MAD'],
-        'es' => ['subject' => 'Tu código promocional de Sabor Voyages', 'title' => 'Un código para ti', 'hello' => 'Hola', 'intro' => 'Este es tu código personal: %s de descuento en %s.',
+        'es' => ['subject' => 'Tu código promocional de Sabor Voyage', 'title' => 'Un código para ti', 'hello' => 'Hola', 'intro' => 'Este es tu código personal: %s de descuento en %s.',
                  'code' => 'Tu código', 'until' => 'Válido hasta el', 'once' => 'Solo se puede usar una vez. Introdúcelo en el paso de pago.', 'btn' => 'Reservar', 'for' => 'Para', 'all' => 'todos nuestros servicios',
                  'scope' => ['transfer' => 'traslados', 'acc' => 'alojamientos', 'exc' => 'excursiones', 'chauf' => 'conductor privado'], 'and' => ' y ', 'fixed' => '%s MAD'],
     ];

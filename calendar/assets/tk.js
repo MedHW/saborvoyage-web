@@ -29,7 +29,7 @@
     var names = []; S.tasks.forEach(function (t) { if (names.indexOf(t.by) < 0) names.push(t.by); });
     names.sort(function (a, b) { return a === 'Claude' ? 1 : b === 'Claude' ? -1 : a.localeCompare(b); });
     if (S.by !== 'all' && names.indexOf(S.by) < 0) S.by = 'all';
-    var h = '<div class="wrapk"><p class="k">Sabor Voyages</p><h1>Task list</h1>'
+    var h = '<div class="wrapk"><p class="k">Sabor Voyage</p><h1>Task list</h1>'
       + '<form class="add" id="af"><input id="nt" maxlength="300" placeholder="Write a task…" autocomplete="off" aria-label="Task"><select id="nterm" aria-label="Term">' + opts(TERMS, localStorage.getItem('svtasks_t') || 'short') + '</select><button class="btn">Add</button></form>'
       + '<div class="flt">' + seg('term', TERMS, S.term, fT) + seg('state', STATES, S.state, fS)
       + '<div class="seg" role="group" aria-label="Created by"><button data-by="all" class="' + (S.by === 'all' ? 'on' : '') + '">Created by: All</button>' + names.map(function (n) { return '<button data-by="' + esc(n) + '" class="' + (S.by === n ? 'on' : '') + '">' + esc(n) + '<i>' + count(function (t) { return t.by === n && (S.term === 'all' || t.term === S.term) && (S.state === 'all' || t.state === S.state); }) + '</i></button>'; }).join('') + '</div></div><div class="list">';

@@ -817,7 +817,7 @@ function send_voucher(array $b, ?array $row = null): bool {
     try { return invoice_mail_customer($b, $row, true); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $b['ref'], 'Bon : ' . mb_substr($e->getMessage(), 0, 300)); return false; }
 }
 function voucher_text(array $b): string {
-    $t = "Sabor Voyages · réservation confirmée\n";
+    $t = "Sabor Voyage · réservation confirmée\n";
     foreach (voucher_lines($b) as $l) $t .= $l[0] . ' : ' . $l[1] . "\n";
     return $t;
 }

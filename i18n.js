@@ -53,10 +53,22 @@ function start(){
 function url(l){const p=location.pathname.replace(/^\/(en|es|ar)(?=\/|$)/,'')||'/';return (l==='fr'?'':'/'+l)+p+location.search}
 function switcher(){
   const names={fr:'Français',en:'English',es:'Español',ar:'العربية'};
-  const h='<div class="lang notranslate" role="group" aria-label="Langue"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>'+['fr','en','es','ar'].map(l=>'<a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'" title="'+names[l]+'"'+(l===L?' aria-current="true"':'')+'>'+(l==='ar'?'عربية':l.toUpperCase())+'</a>').join('')+'</div>';
+  const code=l=>l==='ar'?'عربية':l.toUpperCase();
+  const G='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
+  const C='<svg class="lg-c" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
+  const h='<div class="lang notranslate"><button type="button" class="lg-b" aria-haspopup="true" aria-expanded="false" aria-controls="lg-m" aria-label="Langue : '+names[L]+'">'+G+'<span>'+code(L)+'</span>'+C+'</button><ul class="lg-m" id="lg-m" hidden>'+['fr','en','es','ar'].map(l=>'<li><a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'"'+(l===L?' aria-current="true"':'')+'>'+names[l]+'</a></li>').join('')+'</ul></div>';
   const call=document.getElementById('call');if(call)call.insertAdjacentHTML('beforebegin',h);
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
   addEventListener('sv:nav',upd);addEventListener('popstate',upd);
+  const box=()=>document.querySelector('.lang'),btn=()=>document.querySelector('.lg-b'),menu=()=>document.querySelector('.lg-m');
+  const shut=f=>{const m=menu(),b=btn();if(!m||m.hidden)return;m.hidden=true;b.setAttribute('aria-expanded','false');if(f)b.focus()};
+  const open=f=>{const m=menu(),b=btn();m.hidden=false;b.setAttribute('aria-expanded','true');if(f)(m.querySelector('[aria-current]')||m.querySelector('a')).focus()};
+  document.addEventListener('click',e=>{const b=e.target.closest('.lg-b');if(b){menu().hidden?open():shut();return}if(!e.target.closest('.lg-m'))shut()});
+  document.addEventListener('keydown',e=>{const m=menu();if(!m)return;const inb=e.target.closest&&e.target.closest('.lg-b'),inm=e.target.closest&&e.target.closest('.lg-m');
+   if(e.key==='Escape'&&!m.hidden){shut(true);return}
+   if(inb&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();open(true);return}
+   if(inm&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();const l=[...m.querySelectorAll('a')],i=l.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1);l[(i+l.length)%l.length].focus()}
+   if(e.key==='Tab'&&inm&&!m.hidden){setTimeout(()=>{if(!m.contains(document.activeElement))shut()},0)}});
   document.addEventListener('click',e=>{const a=e.target.closest('.lang a');if(a){try{localStorage.setItem('sv-lang',a.getAttribute('hreflang'))}catch(_){}}})}
 function setOverrides(o){OV.clear();for(const k in(o||{}))OV.set(norm(k),o[k]);if(document.body){if(on)walk(document.body);else start()}}
 addEventListener('sv:data',()=>{if(window.SV&&SV.txt&&SV.txt.o)setOverrides(SV.txt.o)});
