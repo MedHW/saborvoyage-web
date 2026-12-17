@@ -19,7 +19,7 @@ html.rtl p.small{text-align:right}
 html.rtl .ptab td:first-child,html.rtl .ptab th:first-child{direction:ltr}
 
 /* en-tête */
-html.rtl .nav{margin-left:0;margin-right:auto}
+html.rtl .nav{margin-left:auto;margin-right:auto}
 html.rtl .lang{margin-left:0;margin-right:auto;padding:3px 9px 3px 3px}
 html.rtl .lang svg{margin-right:0;margin-left:3px}
 html.rtl .lang+.call,html.rtl .call{margin-left:0}
@@ -57,3 +57,5 @@ html.rtl .tck li{padding:0 28px 10px 0}
 html.rtl .tck li::before{left:auto;right:2px}
 html.rtl .rt-chip{left:auto;right:12px}
 html.rtl .tsteps li::after{right:auto;left:18px}
+
+@media(min-width:900px){html.rtl .lang,html.rtl .call{margin-right:0;margin-left:0}}
