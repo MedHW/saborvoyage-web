@@ -246,10 +246,38 @@ function mail_migrate(): void {
     } catch (Throwable $e) { error_log('mail_migrate: ' . $e->getMessage()); }
 }
 
+/* Descriptions : une seule fois, remplace la longue fiche collée de « Anas Majorelle » (plus de 400 caractères) par le texte court,
+   et la liste d'équipements de Villa Targa par une ligne. Un texte déjà court (modifié à la main) n'est jamais touché ; l'ancien est gardé dans meta. */
+function desc_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['desc_short_v1'])->fetch()) return;
+        $len = fn($t) => function_exists('mb_strlen') ? mb_strlen($t) : strlen($t);
+        $m = doc_get('acc', 'majorelle');
+        if ($m && $len((string)($m['about'] ?? '')) > 400) {
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_about_majorelle', (string)$m['about']]);
+            $m['about'] = "À deux pas du Jardin Majorelle, au cœur de Guéliz, une petite résidence d'appartements meublés, du studio au duplex. Décor contemporain aux touches marocaines, et la médina à quelques minutes en voiture.";
+            doc_put('acc', 'majorelle', $m, 'migration');
+        }
+        $old = 'Piscine extérieure Connexion Wi-Fi gratuite Navette aéroport Chambres familiales Chambres non-fumeurs Terrasse Jardin Chauffage Climatisation';
+        $v = doc_get('acc', 'villa');
+        if ($v) {
+            $ch = false;
+            foreach ($v['units'] ?? [] as $i => $u) if (trim((string)($u['b'] ?? '')) === $old) { $v['units'][$i]['b'] = 'Piscine extérieure, jardin et terrasse'; $ch = true; }
+            if ($ch) doc_put('acc', 'villa', $v, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['desc_short_v1', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('desc_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
     mail_migrate();
+    desc_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
