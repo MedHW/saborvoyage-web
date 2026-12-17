@@ -67,10 +67,11 @@ function total(){
   if(B.kind==='exc')return eprice(B.item).price*B.n;
   return null;
 }
-function openBooking(kind,item,unit){
+function openBooking(kind,item,unit,avail){
   B={kind,item,unit,step:1,n:Math.min(2,kind==='exc'&&+item.max||2),pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
+  if(avail&&kind==='acc'&&window.Avail)B.step=0;
   render();bk.hidden=false;document.body.classList.add('k-lock');
   window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
 }
@@ -88,6 +89,7 @@ function summary(){
 }
 function render(){
   const it=B.item,t=total();
+  if(B.step===0){Avail.view(body,B,()=>{B.step=1;render();bk.querySelector('.k-bk-sheet').scrollTop=0});return}
   let h='';
   const title=B.kind==='acc'?it.name:B.kind==='exc'?it.n:'Transfert privé';
   if(B.step===1){
@@ -196,7 +198,7 @@ document.addEventListener('click',e=>{
     return}
   const b=e.target.closest('[data-book]');
   if(b){e.preventDefault();const [k,id,u]=b.dataset.book.split(':');
-    if(k==='acc'){const r=findAcc(id);if(r&&r.units.length)openBooking('acc',r,u!=null?r.units[+u]:null)}
+    if(k==='acc'){const r=findAcc(id);if(r&&r.units.length)openBooking('acc',r,u!=null?r.units[+u]:null,b.hasAttribute('data-avail'))}
     else if(k==='exc')openBooking('exc',findExc(id));
     else openBooking('tr',{});
   }

@@ -231,6 +231,24 @@ function ical_sync_due(int $maxAge = 900, float $budget = 40): array {
     return $done;
 }
 
+/** Disponibilidad publica de un apartamento (para la ficha del sitio): fechas ocupadas (iCal Airbnb/Booking/terceros, bloqueos manuales,
+    reservas del sitio pagadas o en curso de pago) sin origen ni notas, y antiguedad de la ultima lectura. Relee los enlaces si tienen mas de 2 min. */
+function avail_public(string $acc, string $unit): array {
+    $key = $acc . '--' . $unit;
+    $doc = doc_get('cal', $key) ?? [];
+    $linked = [];
+    foreach (ICAL_SRC_IMPORT as $s) if (ical_clean_url((string)($doc['urls'][$s] ?? '')) !== '') $linked[] = $s;
+    if ($linked) { try { $doc = ical_sync_unit($key, 120) ?: $doc; } catch (Throwable $e) {} }
+    $out = [];
+    foreach ($doc['blocks'] ?? [] as $k) if (!empty($k['a']) && !empty($k['b']) && $k['b'] > today_ma()) $out[] = ['a' => $k['a'], 'b' => $k['b']];
+    $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
+    foreach (q("SELECT starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ends_on>? AND (status='paid' OR (status='pending' AND created_at>?))",
+               [$acc, $unit, today_ma(), $hold])->fetchAll() as $r) $out[] = ['a' => $r['a'], 'b' => $r['b']];
+    $age = null;
+    foreach ($linked as $s) { $a = ical_age($doc['sync'][$s]['at'] ?? null); if ($a !== PHP_INT_MAX) $age = max($age ?? 0, $a); else { $age = null; break; } }
+    return ['blocks' => $out, 'linked' => $linked, 'age' => $age === null ? null : (int)$age, 'now' => gmdate('c')];
+}
+
 /** Refresco "perezoso" (por si el cron no esta puesto): como mucho cada 5 min, al terminar la respuesta. */
 function ical_lazy(): void {
     $f = __DIR__ . '/../storage/ical.tick';
