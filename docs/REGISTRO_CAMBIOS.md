@@ -20,8 +20,8 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 - #5 Arreglo de portada vacía por caché de Hostinger (7 días) + nueva contraseña de la guía → origen de la regla del `?v=`.
 
 ## 2026-12-13 (PRs #6-#39 salvo #37)
-- #6 Quitar «badr» del admin (usuario por defecto «admin», contacto «Sabor Voyages») → todo corporativo.
-- #7 Buscador de transfer sin cortes, todo «Sabor Voyages», prefijos con banderas.
+- #6 Quitar «badr» del admin (usuario por defecto «admin», contacto «Sabor Voyage») → todo corporativo.
+- #7 Buscador de transfer sin cortes, todo «Sabor Voyage», prefijos con banderas.
 - #8 Direcciones de todo Marruecos (OSM gratis, Google opcional) y mapa A→B.
 - #9 «Voici ce que vous verrez»: foto del chófer y cartel con el nombre del cliente.
 - #10 **Reservas conectadas a Payzone** y panel de reservas (tablas `bookings`/`payments`, adaptadores sandbox y payzone, iCal público).
