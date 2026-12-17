@@ -22,6 +22,10 @@ Site de l'agence **Sabor Voyage** (Marrakech) : logements, excursions, transfert
 6. Ne rien publier ni envoyer à l'extérieur (serveur, e-mails, paiements) sans accord explicite de l'utilisateur.
 7. Si une demande dépasse ce que l'IA peut faire proprement (backend, Payzone, serveur), l'écrire dans « Vos demandes » et prévenir Mohamed plutôt que bricoler.
 
+## 3bis. OBLIGATION DE DÉPÔT (toute IA, après chaque PR fusionné)
+ES: Tras cada PR final (fusionado a `main`), añade su línea en `docs/REGISTRO_CAMBIOS.md` y actualiza `docs/ESTADO.md` con el mismo formato (regla completa: `docs/MANIFIESTO.md` §0bis). Sin excepción.
+FR : Après chaque PR final (fusionné dans `main`), ajouter sa ligne dans `docs/REGISTRO_CAMBIOS.md` et mettre à jour `docs/ESTADO.md` au même format (règle complète : `docs/MANIFIESTO.md` §0bis). Sans exception.
+
 ## 4. OBLIGATION : tout changement est enregistré dans le guide
 À **chaque** changement fait (même petit), l'IA doit, dans la même session :
 1. **Monter la version** : correction mineure ou texte → v1.1, v1.2… ; changement important (nouvelle fonction, nouvelle section) → v2.0, v3.0…
