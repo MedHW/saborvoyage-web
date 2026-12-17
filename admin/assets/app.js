@@ -131,7 +131,7 @@ function editor(){
   h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
   else if(e.kind==='acc'){
-    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4})+
+    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
       '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
     d.units.forEach((u,i)=>{
       h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
@@ -307,6 +307,7 @@ async function save(){
   if(e.kind==='acc'){
     if(!need(d.name,'Donnez un nom à la résidence.'))return;
     if(!d.units.length){toast('Ajoutez au moins un appartement.');return}
+    if(String(d.about||'').trim().length>320){toast('La présentation est trop longue : 320 caractères au maximum. Deux phrases suffisent.');return}
     if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
     const all=d.units.flatMap(u=>u.ph);
     data={o,name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),ph:u.ph}))};
