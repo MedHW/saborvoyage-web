@@ -19,6 +19,13 @@ const full=await due();assert(/À payer maintenant 760 MAD/.test(full),full);
 await p.click('input[value=dep]',{force:true});
 const dep=await due();assert(/À payer maintenant 228 MAD/.test(dep)&&/532 MAD/.test(dep),dep);
 await p.click('input[value=full]',{force:true});assert(/760 MAD/.test(await due()));
+/* 2b. promotion fixe (sans code) : prix réduit dans le total et le bloc à payer, comme exc_price() côté serveur */
+const cid=await p.evaluate(()=>SV.exc.find(x=>x.promo&&x.promo.on).id);
+const ep=await p.evaluate(id=>K.eprice(K.findExc(id)),cid);assert.strictEqual(ep.price,Math.round(ep.base*(100-ep.pct)/100));assert(ep.pct>0);
+await p.click('.k-x,[data-close]',{force:true}).catch(()=>{});
+await p.evaluate(id=>K.openBooking('exc',K.findExc(id)),cid);
+assert(new RegExp('À payer maintenant '+(ep.price*2)+' MAD').test(await due()),await due());
+await p.evaluate(()=>K.openBooking('exc',K.findExc(SV.exc[0].id)));
 /* 3. code promo : appliqué, il reste après changement de formule, retour arrière et rechargement */
 await p.click('[data-go="2"]');
 await p.fill('[data-promo-in]','ABCDEFGH');await p.click('[data-promo-go]');await p.waitForSelector('[data-promo-off]');

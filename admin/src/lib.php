@@ -273,10 +273,36 @@ function desc_migrate(): void {
     } catch (Throwable $e) { error_log('desc_migrate: ' . $e->getMessage()); }
 }
 
+/* ---------- Excursions et attractions ----------
+   Une seule fois (marqueur « exc_att » dans meta) : on ajoute à la base les fiches de départ de la section « Excursions et attractions »
+   (Plateau du Kik, quad et chameau dans la Palmeraie) si elles n'existent pas. Rien n'est écrasé ; jamais bloquant. */
+function exc_att_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return; // base neuve : l'installation sème tout
+        $seed = json_decode((string)@file_get_contents(__DIR__ . '/seed.json'), true);
+        $o = (int)(q("SELECT MAX(ord) m FROM docs WHERE kind='exc'")->fetch()['m'] ?? 0);
+        $n = 0;
+        foreach ($seed['exc'] ?? [] as $d) {
+            if (!in_array($d['id'] ?? '', ['kik', 'quad-palmeraie', 'chameau-palmeraie'], true)) continue;
+            if (doc_get('exc', $d['id']) !== null) continue;
+            $id = $d['id']; unset($d['id']); $d['o'] = ++$o;
+            doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_att', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_att_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
     mail_migrate();
+    exc_att_migrate();
     desc_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
