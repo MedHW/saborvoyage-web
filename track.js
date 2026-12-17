@@ -1,4 +1,4 @@
-/* Mesure d'audience anonyme de Sabor Voyages.
+/* Mesure d'audience anonyme de Sabor Voyage.
    Ce que l'on mesure : pages vues, temps passé, étapes de réservation, erreurs rencontrées, résultat du paiement.
    Ce que l'on ne mesure PAS : nom, e-mail, téléphone, adresse saisie, IP (non enregistrée), cookies (aucun).
    L'identifiant de visite est aléatoire et disparaît à la fermeture de l'onglet (sessionStorage).

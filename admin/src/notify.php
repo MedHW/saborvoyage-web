@@ -39,7 +39,7 @@ function tg_chat(): string { $c = trim((string)(tg_cfg()['chat_id'] ?? '')); ret
 function tg_ready(): bool { return tg_token() !== '' && (tg_chat() !== '' || array_filter((array)(tg_cfg()['chats'] ?? [])) !== []); }
 /** Idioma de los avisos: ingles por defecto ('telegram_lang' / 'lang' => 'en'|'fr'|'es'). */
 function tg_lang(): string { $l = (string)(tg_cfg()['lang'] ?? 'en'); return in_array($l, ['fr', 'es'], true) ? $l : 'en'; }
-const TG_EN = ['Test Sabor Voyages' => 'Sabor Voyages test', 'Les avis de paiement arriveront ici.' => 'Payment alerts will arrive here.', 'Remboursement enregistré' => 'Refund recorded', 'Paiement reçu' => 'Payment received', 'historique' => 'history',
+const TG_EN = ['Test Sabor Voyage' => 'Sabor Voyage test', 'Les avis de paiement arriveront ici.' => 'Payment alerts will arrive here.', 'Remboursement enregistré' => 'Refund recorded', 'Paiement reçu' => 'Payment received', 'historique' => 'history',
     'Remboursé' => 'Refunded', 'Total' => 'Total', 'Payé' => 'Paid', 'Paiement complet' => 'Paid in full', 'Paiement partiel (acompte) · reste sur place' => 'Partial payment (deposit) · balance due on site',
     'Trajet' => 'Transfer', 'Départ' => 'Departure', 'Retour' => 'Return', 'Passagers' => 'Passengers', 'vol' => 'flight', 'Logement' => 'Accommodation', 'Séjour' => 'Stay', 'nuits' => 'nights', 'voyageurs' => 'guests', 'pers.' => 'ppl', 'prise en charge' => 'pickup'];
 /** Traduce un texto escrito en frances (con su version en espanol); en ingles usa TG_EN. */
@@ -131,7 +131,7 @@ function tg_concept(array $b): array {
 /** Texto del aviso. $kind: 'pay' | 'refund' | 'test'. */
 function tg_text(string $kind, array $b = [], bool $hist = false): string {
     $T = fn($fr, $esx) => tg_tr($fr, $esx);
-    if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyages', 'Prueba Sabor Voyages') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
+    if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyage', 'Prueba Sabor Voyage') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
     $dt = fn(?string $utc) => $utc ? (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('d/m/Y H:i') : '—';
     $cur = (string)$b['currency']; $m = fn(int $c) => tg_h(money($c, $cur));
     $icon = ['transfer' => '🚐', 'chauf' => '🕴', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
@@ -278,7 +278,7 @@ function cal_ics(string $feed): string {
     $z = fn($d) => str_replace('-', '', $d);
     /* hora local de Marruecos con TZID (el calendario del cliente aplica el horario correcto, incluido Ramadan); el servidor no convierte nada */
     $loc = fn(string $local, int $addMin = 0) => (new DateTime($local . ':00', new DateTimeZone('UTC')))->modify(($addMin >= 0 ? '+' : '') . $addMin . ' minutes')->format('Ymd\THis');
-    $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyages//Reservations//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sabor Voyages · ' . ($feed === 'sejours' ? 'Séjours' : 'Trajets'),
+    $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyage//Reservations//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sabor Voyage · ' . ($feed === 'sejours' ? 'Séjours' : 'Trajets'),
         'X-WR-TIMEZONE:' . ICAL_TZ, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
     foreach (cal_events($feed) as $e) {
         $mt = strtotime($e['mod'] . ' UTC') ?: 0;

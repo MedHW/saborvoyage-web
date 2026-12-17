@@ -168,7 +168,7 @@ function pend_schema(): void {
     db()->exec("CREATE TABLE IF NOT EXISTS pend_updates (id VARCHAR(16) NOT NULL PRIMARY KEY, title VARCHAR(160) NOT NULL, note VARCHAR(1000) NOT NULL DEFAULT '', img VARCHAR(80) NOT NULL DEFAULT '', state VARCHAR(8) NOT NULL DEFAULT 'wait', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts INT NOT NULL DEFAULT 0)$eng");
     if (!q("SELECT 1 FROM pend_updates WHERE id='seed-vehicules'")->fetch())
         q('INSERT INTO pend_updates (id,title,note,img,state,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', ['seed-vehicules', 'Choix du véhicule (chauffeur privé)',
-            'Afficher les voitures avec leur prix, trier du moins cher au plus cher ou l\'inverse, filtrer par nombre de passagers et par Standard ou Premium. Les voitures se saisissent dans l\'admin avec des étiquettes à choix fermés. En attente : on ne sait pas encore quelles voitures seront disponibles.', 'assets/pend/vehicules.png', 'wait', 'Sabor Voyages', 1781700000]);
+            'Afficher les voitures avec leur prix, trier du moins cher au plus cher ou l\'inverse, filtrer par nombre de passagers et par Standard ou Premium. Les voitures se saisissent dans l\'admin avec des étiquettes à choix fermés. En attente : on ne sait pas encore quelles voitures seront disponibles.', 'assets/pend/vehicules.png', 'wait', 'Sabor Voyage', 1781700000]);
 }
 function pend_list(): array { pend_schema(); return q('SELECT * FROM pend_updates ORDER BY at_ts DESC, id')->fetchAll(); }
 function pend_img_url(string $img): string {

@@ -106,7 +106,7 @@ class SvPdf {
             $objs[$po + 1] = ['<< /Length ' . strlen($content) . ' >>', $content];
         }
         $info = $first + count($this->pages) * 2;
-        $objs[$info] = '<< /Title (' . str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], self::enc($title)) . ') /Producer (Sabor Voyages) >>';
+        $objs[$info] = '<< /Title (' . str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], self::enc($title)) . ') /Producer (Sabor Voyage) >>';
         $out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"; $off = [];
         ksort($objs);
         foreach ($objs as $id => $o) {

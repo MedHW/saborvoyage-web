@@ -95,7 +95,7 @@ function ical_fetch(string $url): string {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => false, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6,
-            CURLOPT_USERAGENT => 'SaborVoyages-iCal/1.0', CURLOPT_HTTPHEADER => ['Accept: text/calendar, text/plain, */*'],
+            CURLOPT_USERAGENT => 'SaborVoyage-iCal/1.0', CURLOPT_HTTPHEADER => ['Accept: text/calendar, text/plain, */*'],
             CURLOPT_RESOLVE => ["$host:$port:{$ips[0]}"],   // se usa la IP ya comprobada (evita DNS rebinding)
             CURLOPT_ENCODING => '',
             CURLOPT_HEADERFUNCTION => function ($c, $h) use (&$loc) { if (stripos($h, 'location:') === 0) $loc = trim(substr($h, 9)); return strlen($h); },
@@ -270,7 +270,7 @@ function ical_export(string $key, string $for = ''): string {
     $cut = ics_add_days(today_ma(), -7); // no se envian estancias terminadas hace mas de una semana
     $stamp = gmdate('Ymd\THis\Z', strtotime((string)($c['upd'] ?? '2026-01-01T00:00:00Z')) ?: 0);
     $z = fn($d) => str_replace('-', '', $d);
-    $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyages//Calendrier//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sabor Voyages', 'X-WR-TIMEZONE:' . ICAL_TZ];
+    $o = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sabor Voyage//Calendrier//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Sabor Voyage', 'X-WR-TIMEZONE:' . ICAL_TZ];
     $seen = [];
     foreach ($c['blocks'] ?? [] as $k) {
         $src = $k['src'] ?? '';
@@ -280,7 +280,7 @@ function ical_export(string $key, string $for = ''): string {
         if (isset($seen[$id])) continue; // dos origenes con las mismas fechas: un solo evento
         $seen[$id] = 1;
         $uid = md5($key . '|' . $id) . '@saborvoyage.com';
-        array_push($o, 'BEGIN:VEVENT', "UID:$uid", "DTSTAMP:$stamp", 'DTSTART;VALUE=DATE:' . $z($k['a']), 'DTEND;VALUE=DATE:' . $z($k['b']), 'SUMMARY:Sabor Voyages - indisponible', 'TRANSP:OPAQUE', 'STATUS:CONFIRMED', 'END:VEVENT');
+        array_push($o, 'BEGIN:VEVENT', "UID:$uid", "DTSTAMP:$stamp", 'DTSTART;VALUE=DATE:' . $z($k['a']), 'DTEND;VALUE=DATE:' . $z($k['b']), 'SUMMARY:Sabor Voyage - indisponible', 'TRANSP:OPAQUE', 'STATUS:CONFIRMED', 'END:VEVENT');
     }
     $o[] = 'END:VCALENDAR';
     return implode("\r\n", $o) . "\r\n";

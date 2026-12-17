@@ -78,8 +78,8 @@ function road(){
   return true;
 }
 function total(v){return one(v)+(T.trip==='ret'?one(v,null,true):0)}
-/* Sabor Voyages numbers: tel1 = phone (calls), wa = the number dedicated to WhatsApp (falls back to tel1 if empty) */
-function manager(){const s=SV.site||{},tel=String(s.tel1||''),wa=String(s.wa||tel);return {n:'Sabor Voyages',tel,watel:wa,wa:'https://wa.me/'+wa.replace(/\D/g,'')}}
+/* Sabor Voyage numbers: tel1 = phone (calls), wa = the number dedicated to WhatsApp (falls back to tel1 if empty) */
+function manager(){const s=SV.site||{},tel=String(s.tel1||''),wa=String(s.wa||tel);return {n:'Sabor Voyage',tel,watel:wa,wa:'https://wa.me/'+wa.replace(/\D/g,'')}}
 /* minimum notice before pick-up, in Morocco time (the server applies the same rule when you pay) */
 function leadErr(){
   if(!T.from||!T.to||!T.date)return '';
@@ -230,9 +230,9 @@ function journey(){
 function options(){
   const air=isAir(T.from)?T.from:isAir(T.to)?T.to:null,arr=isAir(T.from);
   const t=trip(),k=t.k,far=k>1500;
-  if(T.n>8){const m=manager(),msg='Bonjour Sabor Voyages, nous sommes un groupe de plus de 8 personnes et souhaitons un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+'.';
+  if(T.n>8){const m=manager(),msg='Bonjour Sabor Voyage, nous sommes un groupe de plus de 8 personnes et souhaitons un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+'.';
     return '<section class="tcard tfar"><p class="tkick">Groupe de plus de 8 personnes</p><h2>Nous organisons votre transfert de groupe</h2><p>Minibus ou plusieurs véhicules : notre équipe vous répond en quelques minutes avec un prix fixe.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
-  if(far){const m=manager(),msg='Bonjour Sabor Voyages, je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
+  if(far){const m=manager(),msg='Bonjour Sabor Voyage, je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
     return '<section class="tcard tfar"><p class="tkick">Trajet longue distance · environ '+k+' km</p><h2>Pour ce trajet, un prix sur mesure</h2><p>Au-delà de cette distance, le prix dépend de l\'itinéraire, des pauses et du véhicule. Notre équipe vous répond en quelques minutes avec un prix ferme.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
   const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&one(v,t)>0);
   let h='';
@@ -275,10 +275,10 @@ function greet(done){
   const p=own?s.greetPos:GREET_POS,on=p&&+p.w>0&&+p.h>0;
   const fn=(T.c.fn||'').trim().toUpperCase(),ln=(T.c.ln||'').trim().toUpperCase(),arr=isAir(T.from);
   const lines=fn||ln?[fn,ln].filter(Boolean):['VOTRE NOM'];
-  const sign='<div class="tg-sign"'+(on?' style="left:'+(+p.x)+'%;top:'+(+p.y)+'%;width:'+(+p.w)+'%;height:'+(+p.h)+'%"':'')+' data-fit><span>Sabor Voyages</span><b>'+lines.map(esc).join('<br>')+'</b></div>';
+  const sign='<div class="tg-sign"'+(on?' style="left:'+(+p.x)+'%;top:'+(+p.y)+'%;width:'+(+p.w)+'%;height:'+(+p.h)+'%"':'')+' data-fit><span>Sabor Voyage</span><b>'+lines.map(esc).join('<br>')+'</b></div>';
   return '<section class="tcard tgreet"><p class="tkick">'+(arr?'À votre arrivée':'Le jour du trajet')+'</p><h2>'+(arr?(done?'On vous attendra à la sortie, avec ce panneau':'On vous attend à la sortie, avec un panneau'):(done?'On vous attendra à la réception, avec ce panneau':'On vous attend à la réception, avec un panneau'))+'</h2>'+
    '<p>'+(arr?'Nous suivons votre vol. S\'il a du retard, le chauffeur vous attend jusqu\'à 1 h, sans frais en plus.':'Le chauffeur arrive à l\'heure prévue. Attente gratuite : 15 minutes.')+'</p>'+
-   '<figure class="tg-ph'+(on?' ov':'')+'"'+(on?' style="--cx:'+(+p.x+p.w/2)+';--cy:'+(+p.y+p.h/2)+';--bx:'+(own?0:14)+'"':'')+'><div class="tg-in"><img src="'+ph+'" alt="Chauffeur Sabor Voyages avec un panneau au nom du client" loading="lazy" width="1400" height="1400">'+(on?sign:'')+'</div></figure>'+(on?'':sign)+'</section>';
+   '<figure class="tg-ph'+(on?' ov':'')+'"'+(on?' style="--cx:'+(+p.x+p.w/2)+';--cy:'+(+p.y+p.h/2)+';--bx:'+(own?0:14)+'"':'')+'><div class="tg-in"><img src="'+ph+'" alt="Chauffeur Sabor Voyage avec un panneau au nom du client" loading="lazy" width="1400" height="1400">'+(on?sign:'')+'</div></figure>'+(on?'':sign)+'</section>';
 }
 function pay(){
   const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer',T.pay):0,S=K.split(t0,dd,T.pay),t=S.net,dep=K.split(t0,dd,'dep').dep,amt=S.due;

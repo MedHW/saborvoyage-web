@@ -4,7 +4,7 @@
 const T={
 en:{note:'This translation is provided for information. In case of difference, the French version prevails.',
 def:`## 1. Who we are
-The website saborvoyage.com is published by the agency Sabor Voyages, {addr}. Phone: {tel1}. Email: {mail}.
+The website saborvoyage.com is published by the agency Sabor Voyage, {addr}. Phone: {tel1}. Email: {mail}.
 These terms apply to every booking of accommodation, transfer or excursion made on the website. By confirming a booking, the client declares having read and accepted them.
 
 ## 2. Booking
@@ -18,7 +18,7 @@ No extra charge is requested on site, except for a new request from the client (
 
 ## 4. Payment
 The client chooses to pay the full amount online, or a 30% deposit online and the balance on site, in cash or by card, at the latest at the start of the service.
-Online payment is made on the secure Payzone page, with 3-D Secure authentication by the client's bank. Visa, Mastercard and Moroccan cards are accepted. Sabor Voyages never sees nor stores any card number.
+Online payment is made on the secure Payzone page, with 3-D Secure authentication by the client's bank. Visa, Mastercard and Moroccan cards are accepted. Sabor Voyage never sees nor stores any card number.
 
 ## 5. Cancellation or change by the client
 Transfers: free cancellation up to 24 hours before the pick-up time, with a full refund. After that, or if the client does not show up, the amount paid online is kept by the agency.
@@ -28,7 +28,7 @@ A change of date or time is free, subject to availability, if requested within t
 Refunds are made to the card used for payment, within 14 days.
 
 ## 6. Cancellation by the agency
-If Sabor Voyages has to cancel a service (breakdown, dangerous weather, closed road, accommodation unavailable), the client chooses between an equivalent solution and a full refund of the amounts paid.
+If Sabor Voyage has to cancel a service (breakdown, dangerous weather, closed road, accommodation unavailable), the client chooses between an equivalent solution and a full refund of the amounts paid.
 
 ## 7. Transfers: waiting time and delays
 At the airport, the driver tracks the flight and waits for the client with a sign bearing their name, at no extra cost, up to 60 minutes after landing. Elsewhere, free waiting time is 15 minutes. Beyond that, the driver may leave and the trip is due.
@@ -42,7 +42,7 @@ Check-in and check-out times are shown on the booking voucher. The accommodation
 Times are indicative and may vary with the road and the weather. The client reports any health or mobility issue when booking. The guide may change the programme for safety reasons.
 
 ## 10. Liability
-Sabor Voyages is responsible for the proper performance of the services sold on the website. It cannot be held liable in case of force majeure, the act of a third party unrelated to the service, or the client's own fault. Items left in a vehicle or accommodation are returned if found, at the client's expense.
+Sabor Voyage is responsible for the proper performance of the services sold on the website. It cannot be held liable in case of force majeure, the act of a third party unrelated to the service, or the client's own fault. Items left in a vehicle or accommodation are returned if found, at the client's expense.
 The client must hold the necessary travel documents (passport, visa) and suitable travel insurance.
 
 ## 11. Right of withdrawal
@@ -58,7 +58,7 @@ For a booking: first name, last name, phone, email, dates, pick-up address and f
 ## Why
 Only to carry out your booking, send you the booking voucher, reach you on the day of the service and keep our accounts.
 ## Who has access
-The Sabor Voyages team, the driver or guide in charge of your service, and our payment provider for the amount paid. Your data are neither sold nor transferred to third parties for advertising.
+The Sabor Voyage team, the driver or guide in charge of your service, and our payment provider for the amount paid. Your data are neither sold nor transferred to third parties for advertising.
 ## How long
 Booking data are kept for the period required by law for accounting records, then deleted.
 ## Your rights
@@ -69,7 +69,7 @@ To improve the website, we anonymously count page views, time spent, booking ste
 The website uses no advertising or tracking cookies. Only what is needed for the site to work and for bookings is used.`},
 es:{note:'Esta traducción es informativa. En caso de diferencia, prevalece la versión francesa.',
 def:`## 1. Quiénes somos
-El sitio saborvoyage.com lo edita la agencia Sabor Voyages, {addr}. Teléfono: {tel1}. E-mail: {mail}.
+El sitio saborvoyage.com lo edita la agencia Sabor Voyage, {addr}. Teléfono: {tel1}. E-mail: {mail}.
 Estas condiciones se aplican a toda reserva de alojamiento, traslado o excursión hecha en el sitio. Al validar su reserva, el cliente declara haberlas leído y aceptado.
 
 ## 2. Reserva
@@ -83,7 +83,7 @@ No se cobra ningún suplemento en destino, salvo nueva petición del cliente (pa
 
 ## 4. Pago
 El cliente elige pagar el total en línea, o un anticipo del 30 % en línea y el resto en destino, en efectivo o con tarjeta, como muy tarde al comienzo del servicio.
-El pago en línea se hace en la página segura de Payzone, con autenticación 3-D Secure por el banco del cliente. Se aceptan Visa, Mastercard y tarjetas marroquíes. Sabor Voyages no ve ni guarda ningún número de tarjeta.
+El pago en línea se hace en la página segura de Payzone, con autenticación 3-D Secure por el banco del cliente. Se aceptan Visa, Mastercard y tarjetas marroquíes. Sabor Voyage no ve ni guarda ningún número de tarjeta.
 
 ## 5. Cancelación o modificación por el cliente
 Traslados: cancelación gratuita hasta 24 horas antes de la hora de recogida, con reembolso íntegro. Pasado ese plazo, o si el cliente no se presenta, el importe pagado en línea queda en poder de la agencia.
@@ -93,7 +93,7 @@ Un cambio de fecha u hora es gratuito, según disponibilidad, si se pide dentro 
 Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días.
 
 ## 6. Cancelación por la agencia
-Si Sabor Voyages tiene que cancelar un servicio (avería, meteorología peligrosa, carretera cortada, alojamiento no disponible), el cliente elige entre una solución equivalente y el reembolso íntegro de lo pagado.
+Si Sabor Voyage tiene que cancelar un servicio (avería, meteorología peligrosa, carretera cortada, alojamiento no disponible), el cliente elige entre una solución equivalente y el reembolso íntegro de lo pagado.
 
 ## 7. Traslados: espera y retrasos
 En el aeropuerto, el conductor sigue el vuelo y espera al cliente con un cartel con su nombre, sin suplemento, hasta 60 minutos después del aterrizaje. En otros lugares, la espera gratuita es de 15 minutos. Pasado ese tiempo, el conductor puede marcharse y el servicio se cobra.
@@ -107,7 +107,7 @@ Las horas de llegada y salida figuran en el bono de reserva. El alojamiento est�
 Los horarios son orientativos y pueden variar según la carretera y el tiempo. El cliente indica al reservar cualquier problema de salud o de movilidad. El guía puede cambiar el programa por motivos de seguridad.
 
 ## 10. Responsabilidad
-Sabor Voyages es responsable de la buena ejecución de los servicios vendidos en el sitio. No se le puede exigir responsabilidad en caso de fuerza mayor, hecho de un tercero ajeno al servicio o culpa del cliente. Los objetos olvidados en un vehículo o alojamiento se devuelven si se encuentran, a cargo del cliente.
+Sabor Voyage es responsable de la buena ejecución de los servicios vendidos en el sitio. No se le puede exigir responsabilidad en caso de fuerza mayor, hecho de un tercero ajeno al servicio o culpa del cliente. Los objetos olvidados en un vehículo o alojamiento se devuelven si se encuentran, a cargo del cliente.
 El cliente debe tener los documentos de viaje necesarios (pasaporte, visado) y un seguro de viaje adecuado.
 
 ## 11. Derecho de desistimiento
@@ -123,7 +123,7 @@ Para una reserva: nombre, apellidos, teléfono, e-mail, fechas, dirección de re
 ## Para qué
 Solo para ejecutar tu reserva, enviarte el bono de reserva, contactarte el día del servicio y llevar nuestra contabilidad.
 ## Quién tiene acceso
-El equipo de Sabor Voyages, el conductor o el guía encargado de tu servicio y nuestro proveedor de pago para el importe pagado. Tus datos no se venden ni se ceden a terceros con fines publicitarios.
+El equipo de Sabor Voyage, el conductor o el guía encargado de tu servicio y nuestro proveedor de pago para el importe pagado. Tus datos no se venden ni se ceden a terceros con fines publicitarios.
 ## Cuánto tiempo
 Los datos de reserva se guardan durante el plazo que exige la ley para los documentos contables y después se eliminan.
 ## Tus derechos
@@ -134,7 +134,7 @@ Para mejorar el sitio contamos de forma anónima las páginas vistas, el tiempo 
 El sitio no usa cookies publicitarias ni de seguimiento. Solo se usa lo necesario para que el sitio funcione y para la reserva.`}};
 T.ar={note:'هذه الترجمة للاطلاع فقط. وعند وجود أي اختلاف، تسود النسخة الفرنسية.',
 def:`## 1. من نحن
-ينشر موقع saborvoyage.com وكالة Sabor Voyages، {addr}. الهاتف: {tel1}. البريد الإلكتروني: {mail}.
+ينشر موقع saborvoyage.com وكالة Sabor Voyage، {addr}. الهاتف: {tel1}. البريد الإلكتروني: {mail}.
 تسري هذه الشروط على كل حجز إقامة أو ترانسفير أو رحلة يتم عبر الموقع. بتأكيد الحجز، يصرّح العميل بأنه اطّلع عليها وقبلها.
 
 ## 2. الحجز
@@ -148,7 +148,7 @@ def:`## 1. من نحن
 
 ## 4. الدفع
 يختار العميل دفع المبلغ كاملاً عبر الإنترنت، أو دفع عربون بنسبة 30 % عبر الإنترنت وأداء الباقي في عين المكان، نقداً أو بالبطاقة، في موعد أقصاه بداية الخدمة.
-يتم الدفع عبر الإنترنت في صفحة Payzone الآمنة، مع مصادقة 3-D Secure من مصرف العميل. تُقبل بطاقات Visa وMastercard والبطاقات المغربية. لا ترى Sabor Voyages أي رقم بطاقة ولا تحتفظ به.
+يتم الدفع عبر الإنترنت في صفحة Payzone الآمنة، مع مصادقة 3-D Secure من مصرف العميل. تُقبل بطاقات Visa وMastercard والبطاقات المغربية. لا ترى Sabor Voyage أي رقم بطاقة ولا تحتفظ به.
 
 ## 5. الإلغاء أو التعديل من طرف العميل
 الترانسفير: إلغاء مجاني حتى 24 ساعة قبل موعد الاستقبال، مع استرداد كامل. بعد ذلك، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
@@ -158,7 +158,7 @@ def:`## 1. من نحن
 يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً.
 
 ## 6. الإلغاء من طرف الوكالة
-إذا اضطرت Sabor Voyages إلى إلغاء خدمة (عطل، طقس خطير، طريق مغلق، إقامة غير متاحة)، يختار العميل بين حل معادل واسترداد كامل للمبالغ المدفوعة.
+إذا اضطرت Sabor Voyage إلى إلغاء خدمة (عطل، طقس خطير، طريق مغلق، إقامة غير متاحة)، يختار العميل بين حل معادل واسترداد كامل للمبالغ المدفوعة.
 
 ## 7. الترانسفير: الانتظار والتأخر
 في المطار، يتابع السائق الرحلة الجوية وينتظر العميل بلافتة تحمل اسمه، دون أي تكلفة إضافية، حتى 60 دقيقة بعد الهبوط. في غير ذلك، مدة الانتظار المجاني 15 دقيقة. بعدها يمكن للسائق أن يغادر وتبقى الرحلة مستحقة الأداء.
@@ -172,7 +172,7 @@ def:`## 1. من نحن
 الأوقات تقريبية وقد تتغير حسب الطريق والطقس. يُبلغ العميل عند الحجز عن أي مشكل صحي أو حركي. يمكن للمرشد تغيير البرنامج لأسباب تتعلق بالسلامة.
 
 ## 10. المسؤولية
-Sabor Voyages مسؤولة عن حسن تنفيذ الخدمات المباعة على الموقع. ولا يمكن مساءلتها في حال القوة القاهرة أو فعل طرف ثالث أجنبي عن الخدمة أو خطأ العميل نفسه. تُعاد الأغراض المنسية في سيارة أو إقامة إذا وُجدت، على نفقة العميل.
+Sabor Voyage مسؤولة عن حسن تنفيذ الخدمات المباعة على الموقع. ولا يمكن مساءلتها في حال القوة القاهرة أو فعل طرف ثالث أجنبي عن الخدمة أو خطأ العميل نفسه. تُعاد الأغراض المنسية في سيارة أو إقامة إذا وُجدت، على نفقة العميل.
 يجب أن يحمل العميل وثائق السفر اللازمة (جواز السفر، التأشيرة) وتأميناً مناسباً للسفر.
 
 ## 11. حق التراجع
@@ -188,7 +188,7 @@ priv:`## ما المعطيات التي نجمعها
 ## لماذا
 فقط لتنفيذ حجزك، وإرسال قسيمة الحجز إليك، والتواصل معك يوم الخدمة، ومسك محاسبتنا.
 ## من يطّلع عليها
-فريق Sabor Voyages، والسائق أو المرشد المكلف بخدمتك، ومزوّد الدفع بخصوص المبلغ المدفوع. لا تُباع معطياتك ولا تُحال إلى أطراف ثالثة لأغراض إشهارية.
+فريق Sabor Voyage، والسائق أو المرشد المكلف بخدمتك، ومزوّد الدفع بخصوص المبلغ المدفوع. لا تُباع معطياتك ولا تُحال إلى أطراف ثالثة لأغراض إشهارية.
 ## كم من المدة
 تُحفظ معطيات الحجز للمدة التي يفرضها القانون على الوثائق المحاسبية، ثم تُحذف.
 ## حقوقك

@@ -13,7 +13,7 @@ window.BK_READER = async function (cfg) {
   const say = (t, end) => { box.textContent = t; if (end) { const b = document.createElement('button'); b.textContent = 'Fermer'; b.style.cssText = 'display:block;margin-top:10px;padding:6px 12px;border:0;border-radius:6px;cursor:pointer'; b.onclick = () => box.remove(); box.appendChild(b); } };
   try {
     if (!/booking\.com$/.test(location.hostname) || !/\/hotel\//.test(location.pathname)) return say('Ouvrez d\'abord la page de l\'appartement sur Booking.com (adresse en /hotel/…), puis cliquez de nouveau sur le marque-page.', 1);
-    say('Sabor Voyages : lecture des avis…');
+    say('Sabor Voyage : lecture des avis…');
     let score = null, count = null;
     for (const s of $$('script[type="application/ld+json"]')) {
       try { const j = JSON.parse(s.textContent); const a = j.aggregateRating; if (a) { score = +a.ratingValue; count = +a.reviewCount; break; } } catch (e) {}
@@ -53,7 +53,7 @@ window.BK_READER = async function (cfg) {
     };
     let page = 1, guard = 0;
     for (;;) {
-      read(); say('Sabor Voyages : page ' + page + ' lue · ' + items.length + ' avis' + (count ? ' sur ' + count : '') + '…');
+      read(); say('Sabor Voyage : page ' + page + ' lue · ' + items.length + ' avis' + (count ? ' sur ' + count : '') + '…');
       let next = nextBtn();
       /* la barre de pages arrive parfois après les avis : on lui laisse un peu de temps tant qu'il en manque */
       for (let i = 0; i < 16 && !next && count && items.length < count * 0.9; i++) { await wait(250); next = nextBtn(); }
@@ -68,7 +68,7 @@ window.BK_READER = async function (cfg) {
     }
     const url = (($('link[rel="canonical"]') || {}).href || (location.origin + location.pathname)).split('?')[0];
     const payload = { t: cfg.t, url, score, count, lang: document.documentElement.lang, items };
-    say('Sabor Voyages : envoi de ' + items.length + ' avis…');
+    say('Sabor Voyage : envoi de ' + items.length + ' avis…');
     try {
       const r = await fetch(cfg.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(payload) });
       const j = await r.json().catch(() => ({}));

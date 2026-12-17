@@ -52,7 +52,7 @@ function band(hero){
 
 /* ---- C with a real image: prints, a postage stamp, a postmark that carries the slogan ---- */
 function postmark(cls){
-  const r=74,L=2*Math.PI*r-6,t='KEEP TRAVEL SIMPLE ★ SABOR VOYAGES ★ ';
+  const r=74,L=2*Math.PI*r-6,t='KEEP TRAVEL SIMPLE ★ SABOR VOYAGE ★ ';
   let w='';for(let k=0;k<5;k++){let d=`M196 ${62+k*19}`;for(let x=196;x<=420;x+=4)d+=`L${x} ${f(62+k*19+6*Math.sin((x-196)/38*2*Math.PI))}`;w+=`<path d="${d}"/>`}
   return `<svg class="pm ${cls||''}" viewBox="0 0 420 200" role="img" aria-label="Keep travel simple">
    <defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
@@ -71,7 +71,7 @@ function prints(hero,k){
   if(k===1)box.innerHTML=fig(0,'p1','')+postmark('on1');
   if(k===2)box.innerHTML=fig(1,'p2a','')+fig(0,'p2b','')+fig(2,'p2c','');
   if(k===3)box.innerHTML=fig(0,'p3','Marrakech · Palmeraie');
-  if(k===4)box.innerHTML=`<div class="stamp"><div class="st-in"><img src="${ph(0)}" alt=""><span>MAROC</span><b>Sabor Voyages</b></div></div>`+postmark('on4');
+  if(k===4)box.innerHTML=`<div class="stamp"><div class="st-in"><img src="${ph(0)}" alt=""><span>MAROC</span><b>Sabor Voyage</b></div></div>`+postmark('on4');
   const wr=hero.querySelector('.wrap'),fd=hero.querySelector('.find');
   if(small){wr.insertBefore(box,fd)}else hero.insertBefore(box,wr);
   hero.classList.add('pc-on','pck'+k);

@@ -47,7 +47,7 @@ function bureau_defaults(): array {
     $cut = fn($s) => trim((string)$s);
     return [
         'fiscal' => [
-            'raison' => $cut($site['raison'] ?? 'Sabor Voyages'), 'forme' => '', 'capital' => '', 'adresse' => $cut($site['addr'] ?? ''), 'ville' => 'Marrakech', 'pays' => 'Maroc',
+            'raison' => $cut($site['raison'] ?? 'Sabor Voyage'), 'forme' => '', 'capital' => '', 'adresse' => $cut($site['addr'] ?? ''), 'ville' => 'Marrakech', 'pays' => 'Maroc',
             'tel' => $cut($site['tel1'] ?? ''), 'email' => 'saborvoyage@gmail.com', 'site' => 'saborvoyage.com',
             'ice' => $cut($site['ice'] ?? ''), 'if' => '', 'rc' => $cut($site['rc'] ?? ''), 'rc_ville' => 'Marrakech', 'patente' => '', 'cnss' => '', 'licence' => $cut($site['licence'] ?? ''),
             'vat_acc' => 0.0, 'vat_exc' => 0.0, 'vat_transfer' => 0.0, 'vat_chauf' => 0.0, 'vat_note' => '', 'vat_ok' => false, 'tourist_tax' => 0.0,
@@ -195,7 +195,7 @@ function mime_build(string $from, string $text, string $html, array $attach): ar
     $bd = 'sv' . bin2hex(random_bytes(8)); $bd2 = 'sa' . bin2hex(random_bytes(8));
     $alt = "--$bd2\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text))
          . "--$bd2\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$bd2--\r\n";
-    $hdr = ['From: =?UTF-8?B?' . base64_encode('Sabor Voyages') . "?= <$from>", 'MIME-Version: 1.0'];
+    $hdr = ['From: =?UTF-8?B?' . base64_encode('Sabor Voyage') . "?= <$from>", 'MIME-Version: 1.0'];
     if (!$attach) { $hdr[] = "Content-Type: multipart/alternative; boundary=\"$bd2\""; return [$hdr, $alt]; }
     $hdr[] = "Content-Type: multipart/mixed; boundary=\"$bd\"";
     $body = "--$bd\r\nContent-Type: multipart/alternative; boundary=\"$bd2\"\r\n\r\n$alt";
@@ -269,19 +269,19 @@ function mail_texts(string $lang, bool $defaults = false): array {
     static $D = [
         'fr' => ['voucher_title' => 'Réservation confirmée', 'voucher_intro' => 'Merci pour votre confiance. Votre paiement est bien reçu : voici votre bon de réservation. Votre facture est jointe à ce message en PDF.',
                  'invoice_title' => 'Votre facture', 'invoice_intro' => 'Veuillez trouver ci-joint votre document en PDF. Il reste aussi disponible depuis la page de votre réservation.',
-                 'closing' => 'Une question ? Répondez simplement à ce message ou écrivez-nous sur WhatsApp. Nous sommes là avant, pendant et après votre voyage.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
+                 'closing' => 'Une question ? Répondez simplement à ce message ou écrivez-nous sur WhatsApp. Nous sommes là avant, pendant et après votre voyage.', 'footer_note' => 'Sabor Voyage · Keep travel simple',
                  'btn_policy' => 'Annulation et remboursement', 'btn_invoice' => 'Télécharger ma facture (PDF)', 'ref' => 'Référence', 'hello' => 'Bonjour', 'balance' => 'Reste à régler sur place', 'credit_title' => 'Votre avoir', 'credit_intro' => 'Votre remboursement a été enregistré. Vous trouverez l\'avoir correspondant en pièce jointe.'],
         'en' => ['voucher_title' => 'Booking confirmed', 'voucher_intro' => 'Thank you for trusting us. Your payment has been received: here is your booking voucher. Your invoice is attached to this message as a PDF.',
                  'invoice_title' => 'Your invoice', 'invoice_intro' => 'Please find your document attached as a PDF. It also stays available from your booking page.',
-                 'closing' => 'A question? Just reply to this message or write to us on WhatsApp. We are here before, during and after your trip.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
+                 'closing' => 'A question? Just reply to this message or write to us on WhatsApp. We are here before, during and after your trip.', 'footer_note' => 'Sabor Voyage · Keep travel simple',
                  'btn_policy' => 'Cancellation and refunds', 'btn_invoice' => 'Download my invoice (PDF)', 'ref' => 'Reference', 'hello' => 'Hello', 'balance' => 'Balance to pay on site', 'credit_title' => 'Your credit note', 'credit_intro' => 'Your refund has been recorded. The matching credit note is attached.'],
         'es' => ['voucher_title' => 'Reserva confirmada', 'voucher_intro' => 'Gracias por su confianza. Hemos recibido su pago: aquí tiene su bono de reserva. Su factura va adjunta a este mensaje en PDF.',
                  'invoice_title' => 'Su factura', 'invoice_intro' => 'Adjuntamos su documento en PDF. También sigue disponible desde la página de su reserva.',
-                 'closing' => '¿Alguna duda? Responda a este mensaje o escríbanos por WhatsApp. Estamos con usted antes, durante y después del viaje.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
+                 'closing' => '¿Alguna duda? Responda a este mensaje o escríbanos por WhatsApp. Estamos con usted antes, durante y después del viaje.', 'footer_note' => 'Sabor Voyage · Keep travel simple',
                  'btn_policy' => 'Cancelación y reembolso', 'btn_invoice' => 'Descargar mi factura (PDF)', 'ref' => 'Referencia', 'hello' => 'Hola', 'balance' => 'Pendiente de pago en destino', 'credit_title' => 'Su abono', 'credit_intro' => 'Hemos registrado su reembolso. Adjuntamos el abono correspondiente.'],
         'ar' => ['voucher_title' => 'تم تأكيد الحجز', 'voucher_intro' => 'شكراً على ثقتكم. تم استلام دفعتكم، وهذا هو قسيمة الحجز. فاتورتكم مرفقة بهذه الرسالة بصيغة PDF.',
                  'invoice_title' => 'فاتورتكم', 'invoice_intro' => 'تجدون المستند مرفقاً بصيغة PDF. وهو متاح أيضاً من صفحة حجزكم.',
-                 'closing' => 'هل لديكم سؤال؟ ما عليكم سوى الرد على هذه الرسالة أو مراسلتنا عبر واتساب. نحن معكم قبل الرحلة وأثناءها وبعدها.', 'footer_note' => 'Sabor Voyages · Keep travel simple',
+                 'closing' => 'هل لديكم سؤال؟ ما عليكم سوى الرد على هذه الرسالة أو مراسلتنا عبر واتساب. نحن معكم قبل الرحلة وأثناءها وبعدها.', 'footer_note' => 'Sabor Voyage · Keep travel simple',
                  'btn_policy' => 'الإلغاء والاسترداد', 'btn_invoice' => 'تحميل الفاتورة (PDF)', 'ref' => 'المرجع', 'hello' => 'مرحباً', 'balance' => 'المبلغ المتبقي للدفع في عين المكان', 'credit_title' => 'إشعار الدائن', 'credit_intro' => 'تم تسجيل استرداد مبلغكم. تجدون إشعار الدائن مرفقاً.'],
     ];
     $lang = isset($D[$lang]) ? $lang : 'fr';
@@ -362,7 +362,7 @@ function mail_layout(string $title, string $inner, string $lang = 'fr', array $v
       . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFE8DE" style="background:#EFE8DE"><tr><td align="center" style="padding:24px 10px">'
       . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FBF8F3;border:1px solid #E2D9CC;border-radius:4px">'
       . '<tr><td align="center" bgcolor="#1A1512" style="background:#1A1512;padding:30px 24px 26px;border-radius:4px 4px 0 0">'
-      . '<img src="' . h($logo) . '" alt="Sabor Voyages" width="150" height="78" style="display:block;border:0;outline:none;width:150px;height:auto;max-width:150px;margin:0 auto"></td></tr>'
+      . '<img src="' . h($logo) . '" alt="Sabor Voyage" width="150" height="78" style="display:block;border:0;outline:none;width:150px;height:auto;max-width:150px;margin:0 auto"></td></tr>'
       . '<tr><td height="3" bgcolor="#C9A46A" style="background:#C9A46A;height:3px;line-height:3px;font-size:3px">&nbsp;</td></tr>'
       . '<tr><td style="padding:36px 32px 6px"><h1 style="margin:0 0 14px;font:400 28px/1.25 Georgia,\'Times New Roman\',serif;color:#1A1512;letter-spacing:-.005em">' . ($titleHtml !== null ? $titleHtml : h($title)) . '</h1>' . $inner . '</td></tr>'
       . '<tr><td style="padding:6px 32px 32px"><p style="margin:18px 0 0;padding-top:18px;border-top:1px solid #E2D9CC;color:#6F655C;font-size:14px">' . $ed(mail_fill($T['closing'], $vars, $hl)) . '</p></td></tr>'

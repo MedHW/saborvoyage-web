@@ -14,11 +14,11 @@ function tc_page(string $title, string $body, string $boot = ''): never {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
-       . '<title>' . h($title) . ' · Sabor Voyages</title><link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '</body></html>';
+       . '<title>' . h($title) . ' · Sabor Voyage</title><link rel="icon" href="/assets/logo.png"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '</body></html>';
     exit;
 }
 function tc_login_page(string $err = '', string $user = ''): never {
-    tc_page('Connexion', '<main class="lg"><form class="lg-c" method="post" action="/login"><img src="/assets/logo.png" alt="Sabor Voyages" width="150" height="78"><h1>Calendrier de l\'équipe</h1>'
+    tc_page('Connexion', '<main class="lg"><form class="lg-c" method="post" action="/login"><img src="/assets/logo.png" alt="Sabor Voyage" width="150" height="78"><h1>Calendrier de l\'équipe</h1>'
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . '<label class="f"><span>Utilisateur</span><input name="username" value="' . h($user) . '" autocomplete="username" autocapitalize="none" required autofocus></label>'
       . '<label class="f"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>'
@@ -93,7 +93,7 @@ $meBox = fn() => '<div class="me" id="me"><button type="button" class="avb" aria
 if (trim($path, '/') === 'taches') {
     if (!$hasTasks) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Les tâches ne sont pas activées pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
     $boot = '<script>window.TK=' . json_encode(['csrf' => csrf(), 'user' => tc_label($u)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tk.js?v=' . tc_av('tk.js') . '"></script>';
-    tc_page('Tâches', '<header class="top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"></a><nav class="tabs" aria-label="Sections">' . $tabs('tk') . '</nav>' . $meBox() . '</header><div id="app" class="tk"></div>', $boot);
+    tc_page('Tâches', '<header class="top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Sections">' . $tabs('tk') . '</nav>' . $meBox() . '</header><div id="app" class="tk"></div>', $boot);
 }
 $cal = $slug[trim($path, '/')] ?? null;
 if ($cal === null) { header('Location: /' . $home, true, 302); exit; }
@@ -101,5 +101,5 @@ if (!in_array($cal, $mine, true)) { http_response_code(403); tc_page('Accès ref
 
 $boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'restricted' => tc_role($u) !== 'coord', 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
-tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyages" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs($cal) . '</nav>'
+tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs($cal) . '</nav>'
   . $meBox() . '</header><div id="app"></div>', $boot);

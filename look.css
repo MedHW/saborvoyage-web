@@ -13,8 +13,7 @@ html.look .nav{gap:2px;font-weight:500;font-size:14.5px}
 html.look .nav a{border-radius:6px;padding:8px 12px;color:rgba(255,255,255,.82)}
 html.look .nav a:hover,html.look .nav a.on{background:none;color:#fff}
 html.look .nav a i{display:none}
-html.look .lang{background:none;border-color:rgba(255,255,255,.18)}
-html.look .lang a{font-weight:600;letter-spacing:.06em}
+html.look .lg-b{border-color:rgba(255,255,255,.2);font-weight:600}
 html.look .call{border-color:rgba(255,255,255,.2);font-weight:600;border-radius:999px}
 html.look .tabs a.book span{border-radius:8px}
 
