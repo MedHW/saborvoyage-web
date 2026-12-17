@@ -351,7 +351,7 @@ function mail_button(string $url, string $label, bool $primary = true): string {
 /** Envoltorio comun de todos los correos: cabecera con logo, contenido, pie con datos de contacto. */
 function mail_layout(string $title, string $inner, string $lang = 'fr', array $vars = [], bool $hl = false, ?string $titleHtml = null): string {
     $f = bureau_get('fiscal'); $T = mail_texts($lang);
-    $logo = public_base() . '/img/logo.png';
+    $logo = public_base() . '/img/logo-v2.png';
     $ed = fn(string $x) => mail_ed($x, $hl);
     $foot = $ed(h(trim($f['raison'] . ' · ' . $f['adresse'], ' ·')));
     $ids = []; foreach (['ice' => 'ICE', 'rc' => 'RC', 'if' => 'IF'] as $k => $l) if ($f[$k] !== '') $ids[] = $l . ' ' . $ed(h($f[$k]));

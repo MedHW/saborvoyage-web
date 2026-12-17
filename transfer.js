@@ -271,7 +271,7 @@ const GREET_POS={x:38.5,y:51.6,w:21.2,h:16.6};
 function greet(done){
   /* la photo du chauffeur avec la pancarte n'existe que pour une arrivée à l'aéroport */
   if(!isAir(T.from))return '';
-  const s=SV.site||{},own=!!s.greet,ph=own?K.img(s.greet):'img/accueil-chauffeur.jpg';
+  const s=SV.site||{},own=!!s.greet,ph=own?K.img(s.greet):'img/accueil-chauffeur-v2.jpg';
   const p=own?s.greetPos:GREET_POS,on=p&&+p.w>0&&+p.h>0;
   const fn=(T.c.fn||'').trim().toUpperCase(),ln=(T.c.ln||'').trim().toUpperCase(),arr=isAir(T.from);
   const lines=fn||ln?[fn,ln].filter(Boolean):['VOTRE NOM'];
@@ -353,6 +353,6 @@ V.addEventListener('click',e=>{
 });
 addEventListener('sv:data',()=>{if(T.veh)T.veh=SV.fleet.find(x=>x.id===T.veh.id)||null});
 /* photo d'accueil (celle de l'admin si elle existe) pour la carte « Arriver » de l'accueil */
-function greetPhoto(){const s=SV.site||{},own=!!s.greet;return {src:own?K.img(s.greet):'img/accueil-chauffeur.jpg',pos:own?s.greetPos:GREET_POS}}
+function greetPhoto(){const s=SV.site||{},own=!!s.greet;return {src:own?K.img(s.greet):'img/accueil-chauffeur-v2.jpg',pos:own?s.greetPos:GREET_POS}}
 window.Transfer={mount,page,steps,greetPhoto,state:T,conf,one,manager,bands};
 })();

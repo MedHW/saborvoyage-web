@@ -123,7 +123,7 @@ class SvPdf {
 /** Logo en JPEG, aplanado sobre el verde de la cabecera (sin transparencia). null si GD no esta. */
 function pdf_logo_jpeg(array $bg = [16, 32, 26]): ?array {
     if (!function_exists('imagecreatefrompng')) return null;
-    foreach ([__DIR__ . '/../assets/logo.png', __DIR__ . '/../../img/logo.png'] as $f) {
+    foreach ([__DIR__ . '/../assets/logo-v2.png', __DIR__ . '/../../img/logo-v2.png'] as $f) {
         if (!is_file($f)) continue;
         $src = @imagecreatefrompng($f); if (!$src) continue;
         $w = imagesx($src); $h = imagesy($src); $tw = min(600, $w); $th = (int)round($h * $tw / $w);

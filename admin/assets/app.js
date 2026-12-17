@@ -46,7 +46,7 @@ function one(path,ref){return '<div class="sv-one">'+(ref?'<img src="'+img(ref)+
 
 /* ---------- views ---------- */
 function login(){
-  return '<div class="sv-login"><form class="sv-card" id="sv-login"><img src="img/logo.png" alt="Sabor Voyage" width="170" height="88"><h1>Espace administrateur</h1>'+
+  return '<div class="sv-login"><form class="sv-card" id="sv-login"><img src="img/logo-v2.png" alt="Sabor Voyage" width="170" height="88"><h1>Espace administrateur</h1>'+
    '<label class="sv-f"><span>Utilisateur</span><input id="sv-u" autocomplete="username" autocapitalize="none"></label>'+
    '<label class="sv-f"><span>Mot de passe</span><input id="sv-p" type="password" autocomplete="current-password"></label>'+
    (A.err?'<p class="sv-err">'+A.err+'</p>':'')+'<button class="sv-btn">Entrer</button><a class="sv-back" href="#">Retour au site</a></form></div>';
