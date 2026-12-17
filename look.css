@@ -245,8 +245,21 @@ html .top .wrap{gap:10px}
 html .top .nav{margin-inline:auto}
 @media(min-width:900px){html .top .wrap{gap:10px}html .top .chbtn{display:inline-flex}}
 @media(min-width:900px) and (max-width:1279px){html .top .call{width:var(--hc-h);padding:0}html .top .chbtn{padding:0 13px}html .top .wrap{gap:8px}}
+@media(max-width:899px){html .top .call{margin-inline-start:auto}}
 @media(max-width:600px){html .top{--hc-h:38px}html .top .call{width:var(--hc-h)!important;padding:0}html .top .lg-b{padding:0 11px;gap:5px}html .top .cur select{min-width:0;width:auto;padding:0 22px 0 33px;font-size:12.5px;background-position:right 8px center}html .top .cur-i{left:11px;width:15px;height:15px;margin-top:-7.5px}html.rtl .top .cur select{padding:0 33px 0 22px;background-position:left 8px center}html.rtl .top .cur-i{right:11px;left:auto}html .top .wrap{gap:6px}}
 /* floating WhatsApp: same family (dark disc, thin outline, white glyph) */
 html .wafab{background:#1A1512;color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.28)}
 html .wafab:hover{background:#2A211B;transform:none;border-color:rgba(255,255,255,.6)}
 html .wafab:focus-visible{outline:2px solid #fff;outline-offset:2px;box-shadow:none}
+/* mobile floating pair: «Chauffeur privé» (left) and WhatsApp (right) share size, side margin and baseline */
+@media(max-width:899px){
+ html{--fl-h:48px;--fl-b:calc(76px + env(safe-area-inset-bottom,0px))}
+ html body.has-bar{--fl-b:calc(142px + env(safe-area-inset-bottom,0px))}
+ html .chpill,html .wafab{box-sizing:border-box;height:var(--fl-h);bottom:var(--fl-b);margin:0;border:1px solid transparent}
+ html .chpill{left:12px;padding:0 18px;font-size:13.5px;line-height:1;border-color:var(--acc)}
+ html .chpill.on{border-color:#733017}
+ html .wafab{right:12px;width:var(--fl-h);border-color:rgba(255,255,255,.28)}
+ html .wafab svg{width:22px;height:22px}
+ html.rtl .chpill{left:auto;right:12px}
+ html.rtl .wafab{right:auto;left:12px}
+}
