@@ -21,7 +21,7 @@ function conf(){
   const c=(SV.tarif||[]).find(x=>x.id==='chauf')||{},km={},base={};
   DURS.forEach(d=>{km[d]=num((c.km||{})[d])||KM0[d];base[d]=num((c.base||{})[d])});
   const cities=(Array.isArray(c.cities)?c.cities:[]).map(r=>{const p={};DURS.forEach(d=>p[d]=num((r.p||{})[d])||base[d]);return {city:String(r.city||''),p}}).filter(r=>r.city);
-  return {on:![false,0,'0','off','non'].includes(c.on),km,base,cities,lead:Math.max(0,+c.lead||60),over_h:String(c.over_h||''),over_km:String(c.over_km||''),end_city:String(c.end_city||''),slogan:String(c.slogan||'')};
+  return {on:![false,0,'0','off','non'].includes(c.on),km,base,cities,lead_h:c.lead_h==null?12:Math.max(0,+c.lead_h),lead:(c.lead_h==null?12:Math.max(0,+c.lead_h))*60,km_extra:c.km_extra>0?+c.km_extra:5,over_h:String(c.over_h||''),end_city:String(c.end_city||''),slogan:String(c.slogan||'')};
 }
 const offered=()=>{const c=conf();return c.on?c.cities.filter(r=>DURS.some(d=>r.p[d]>0)):[]};
 const priceOf=(city,d)=>{const r=conf().cities.find(x=>nrm(x.city)===nrm(city));return r&&r.p[d]>0?r.p[d]:null};
@@ -30,7 +30,9 @@ const dfr=d=>new Date(d+'T12:00').toLocaleDateString(window.I18N?I18N.LOC:'fr-FR
 const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 function leadErr(){
   if(!C.date)return '';const lead=conf().lead,f=ms=>new Date(ms).toLocaleString('sv-SE',{timeZone:'Africa/Casablanca'}).slice(0,16);
-  return lead>0&&C.date+' '+C.time<f(Date.now()+lead*6e4)?'Réservation en ligne possible au moins '+(lead>=60&&lead%60===0?lead/60+' h':lead+' min')+' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.':'';
+  if(!(lead>0&&C.date+' '+C.time<f(Date.now()+lead*6e4)))return '';
+  const e=f(Date.now()+lead*6e4);
+  return 'Le chauffeur se réserve au moins '+conf().lead_h+' h à l\'avance. Le plus tôt possible : '+e.slice(8,10)+'/'+e.slice(5,7)+' à '+e.slice(11,16)+'.';
 }
 /* ---------- recherche ---------- */
 function search(){
@@ -87,7 +89,7 @@ function mountSearch(){
   f.addEventListener('keydown',e=>{const i=e.target;if(!i.dataset||!i.dataset.ac)return;const ul=i.closest('.tb-ac').querySelector('.tb-list'),items=[...ul.querySelectorAll('li[data-i]')];
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ul.hidden)show(i);ul._i=Math.max(0,Math.min(items.length-1,(ul._i??-1)+(e.key==='ArrowDown'?1:-1)));items.forEach((x,n)=>x.classList.toggle('on',n===ul._i))}
     else if(e.key==='Enter'&&!ul.hidden&&items.length){e.preventDefault();pick(i,ul._res[Math.max(0,ul._i)])}else if(e.key==='Escape')hide(i)});
-  f.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.k)C[t.dataset.k]=t.value});
+  f.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.k){C[t.dataset.k]=t.value;if(t.dataset.k==='date'||t.dataset.k==='time')err(leadErr())}});
   f.addEventListener('submit',async e=>{
     e.preventDefault();const i=f.querySelector('[data-ac=pick]'),q=i.value.trim();
     if(!C.pick&&q){let p=Loc.search(q,C.city,'','')[0];
@@ -102,12 +104,12 @@ function mountSearch(){
 /* ---------- offre ---------- */
 const crumbs=n=>'<div class="ch-crumbs">'+['Recherche','Offre','Réservation'].map((c,i)=>(i?'<i></i>':'')+'<span class="'+(i<n?'ok':i===n?'on':'')+'">'+(i+1)+' · '+c+'</span>').join('')+'</div>';
 function recap(){const k=conf().km[C.dur];return '<div class="ch-recap"><div><small>Prise en charge</small><span class="notranslate">'+esc(C.pick.name)+'</span>, '+esc(C.city)+'</div><div><small>Quand</small>'+esc(dfr(C.date))+' · '+esc(C.time)+'</div><div><small>Durée</small>'+LAB[C.dur]+' · '+k+' km inclus</div><a class="ch-edit" href="/chauffeur-prive">Modifier</a></div>'}
-function over(){const c=conf(),l=[];if(c.over_h)l.push('<li><b>Heure en plus</b><span>'+esc(c.over_h)+'</span></li>');if(c.over_km)l.push('<li><b>Kilomètre en plus</b><span>'+esc(c.over_km)+'</span></li>');return l.length?'<ul class="ch-over">'+l.join('')+'</ul>':''}
+function over(){const c=conf(),l=[];if(c.over_h)l.push('<li><b>Heure en plus</b><span>'+esc(c.over_h)+'</span></li>');l.push('<li><b>Kilomètre en plus</b><span>'+payAmt(c.km_extra)+' / km</span></li>');return l.length?'<ul class="ch-over">'+l.join('')+'</ul>':''}
 function offer(){
   const p=priceOf(C.city,C.dur),k=conf().km[C.dur];
   return '<div class="wrap ch-pg">'+crumbs(1)+recap()+'<article class="ch-offer"><div class="ch-pic" role="img" aria-label=""><span>Voiture avec chauffeur privé</span></div><div class="ch-bd"><h2>Chauffeur privé · '+LAB[C.dur]+'</h2><p class="ch-mut">Véhicule confortable avec chauffeur dédié</p>'
    +'<div class="ch-specs"><div><small>Durée</small><b>'+LAB[C.dur]+'</b></div><div><small>Kilométrage</small><b>'+k+' km</b></div></div>'
-   +'<ul class="ch-inc">'+['Chauffeur professionnel dédié','Carburant et péages inclus',k+' km inclus','Attente et arrêts libres pendant la durée','Annulation gratuite jusqu\'à 24 h avant'].map(x=>'<li>'+KIC.ok+'<span>'+x+'</span></li>').join('')+'</ul>'+over()
+   +'<ul class="ch-inc">'+['Chauffeur professionnel dédié','Carburant et péages inclus',k+' km inclus','Attente et arrêts libres pendant la durée','Remboursement intégral si annulation plus de 5 jours avant'].map(x=>'<li>'+KIC.ok+'<span>'+x+'</span></li>').join('')+'</ul>'+over()
    +'<div class="ch-price"><b>'+money(p)+'</b></div>'+(conf().end_city?'<p class="ch-mut">'+esc(conf().end_city)+'</p>':'')+'<button class="btn ch-cta" data-ch-next>Choisir cette offre</button></div></article>'
    +'</div>';
 }
@@ -116,7 +118,7 @@ function sums(){const p=priceOf(C.city,C.dur),dd=window.Promo?Promo.disc(p,'chau
 function sumBox(){
   const {p,dd,S}=sums(),k=conf().km[C.dur],row=(a,b)=>'<p class="trow"><span>'+a+'</span><span>'+b+'</span></p>';
   return '<aside class="ch-sum"><h3>Votre réservation</h3>'+row('Service','Voiture avec chauffeur privé')+row('Prise en charge','<span class="notranslate">'+esc(C.pick.name)+'</span>, '+esc(C.city))+row('Quand',esc(dfr(C.date))+' · '+esc(C.time))+row('Durée',LAB[C.dur])+row('Kilométrage',k+' km')
-   +'<div class="ch-due">'+row('Chauffeur privé · '+LAB[C.dur],payAmt(p))+(dd?row('Remise (code promo)','−'+payAmt(dd)):'')+row('Total',payAmt(S.net))+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+'</div>'
+   +'<div class="ch-due">'+row('Chauffeur privé · '+LAB[C.dur],payAmt(p))+(dd?row('Remise (code promo)','−'+payAmt(dd)):'')+row('Total',payAmt(S.net))+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+row('Km supplémentaires',payAmt(conf().km_extra)+' / km')+'<p class="ch-mut ch-xk">Au-delà du kilométrage inclus, à régler au chauffeur.</p></div>'
    +'<button class="btn ch-cta" data-ch-pay>'+KIC.lock+'<span>Réserver maintenant</span></button><p class="ch-secure">'+KIC.lock+' Paiement sécurisé par Payzone</p></aside>';
 }
 function book(){
@@ -133,7 +135,7 @@ function book(){
    +'<hr><h2>Paiement</h2>'+(window.Pay?Pay.methodsHtml():'')
    +'<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(C.pay==='full'?' on':'')+'"><input type="radio" name="chpay" value="full"'+(C.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(net)+' par carte</small></span></label>'
    +'<label class="k-opt'+(C.pay==='dep'?' on':'')+'"><input type="radio" name="chpay" value="dep"'+(C.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+K.splitTxt(dep,net-dep,'au chauffeur')+'</span></label></fieldset>'+curNote()
-   +(window.Promo?Promo.html('chauf',C.pay):'')
+   +(window.Promo?Promo.html('chauf',C.pay):'')+'<p class="ch-mut ch-cx"><b>Annulation.</b> Remboursement intégral si vous annulez plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent, l\'agence conserve la totalité du montant.</p>'
    +'<label class="tok"><input type="checkbox" data-ok'+(C.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label><p class="tb-err" role="alert" hidden></p></div>'+sumBox()+'</div></div>'
    +'<div class="bar bar-due"><span class="bd"><small>À payer maintenant</small><b>'+payAmt(S.due)+'</b></span><button class="btn" data-ch-pay>Réserver maintenant</button></div>';
 }

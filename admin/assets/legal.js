@@ -13,7 +13,7 @@ Le client est responsable de l'exactitude des informations données (dates, heur
 ## 3. Prix
 Les prix affichés sont fermes, toutes taxes comprises. Pour les transferts, le prix comprend le véhicule, le chauffeur, le carburant, les péages et le stationnement. Pour les excursions, le détail de ce qui est compris figure sur la page de l'excursion. La taxe de séjour des logements, si elle est due, est payée sur place.
 Tous les prix sont exprimés et encaissés en dirhams marocains (MAD). Le paiement par carte est débité en MAD et les factures sont émises en MAD. Les montants affichés dans une autre monnaie sont une conversion indicative, au taux du jour : seul le montant en MAD fait foi, et votre banque peut appliquer son propre taux et ses frais de change.
-Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arrêt supplémentaire, changement de trajet, temps d'attente dépassé).
+Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arrêt supplémentaire, changement de trajet, temps d'attente dépassé). Pour le chauffeur privé, chaque kilomètre au-delà du kilométrage inclus est facturé 5 MAD, à régler au chauffeur.
 
 ## 4. Paiement
 Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne et le solde sur place, en espèces ou par carte, au plus tard au début de la prestation.
@@ -22,6 +22,7 @@ Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentifi
 ## 5. Annulation ou modification par le client
 Transferts : annulation gratuite jusqu'à 24 heures avant l'heure de prise en charge, avec remboursement intégral. Passé ce délai, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
 Excursions : annulation gratuite jusqu'à 48 heures avant le départ. Passé ce délai, ou en cas d'absence au départ, le montant payé en ligne reste acquis à l'agence.
+Chauffeur privé : remboursement intégral si l'annulation est demandée plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent la prise en charge, ou en cas d'absence, l'agence conserve la totalité du montant de la réservation.
 Logements : annulation gratuite jusqu'à 7 jours avant l'arrivée. Entre 7 jours et 48 heures avant l'arrivée, l'acompte de 30 % reste acquis à l'agence. À moins de 48 heures, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
 Une modification de date ou d'heure est gratuite, selon les disponibilités, si elle est demandée dans les mêmes délais.
 Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours.

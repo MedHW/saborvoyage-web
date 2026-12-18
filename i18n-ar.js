@@ -522,6 +522,7 @@ const rules=[
  [/^Réservation en ligne possible au moins (\d+ (?:min|h)) avant la prise en charge\. Pour un départ plus proche, écrivez-nous sur WhatsApp\.$/,m=>'الحجز عبر الإنترنت ممكن قبل الاستقبال بـ '+m[1].replace('min','دقيقة').replace('h','ساعة')+' على الأقل. لموعد أقرب، راسلنا على واتساب.'],
  [/^Réservation au moins (\d+ (?:min|h)) à l'avance pour l'aéroport de Marrakech, (\d+ (?:min|h)) pour Marrakech, (\d+ (?:min|h)) pour les trajets hors de Marrakech \(à partir de (\d+) km\)\.$/,m=>{const t=x=>x.replace('min','دقيقة').replace('h','ساعة');return 'احجز قبل '+t(m[1])+' على الأقل لمطار مراكش، و'+t(m[2])+' لمراكش، و'+t(m[3])+' للرحلات خارج مراكش (ابتداءً من '+m[4]+' كم).'}],
  [/^(\d+) km × (.+) par km, tout compris$/,m=>m[1]+' كم × '+m[2]+' للكيلومتر، كل شيء مشمول'],
+ [/^Le chauffeur se réserve au moins (\d+) h à l'avance\. Le plus tôt possible : (.+)\.$/,m=>'يُحجز السائق قبل '+m[1]+' ساعة على الأقل. أقرب موعد ممكن: '+m[2].replace(' à ',' على الساعة ')+'.'],
  [/^Réservation en ligne possible (\d+) h avant la prise en charge\. Pour un départ plus proche, écrivez-nous sur WhatsApp\.$/,m=>'الحجز عبر الإنترنت ممكن حتى '+m[1]+' ساعة قبل الاستقبال. لموعد أقرب، راسلنا على واتساب.'],
  [/^(\d+(?: à \d+)?) chiffres pour ce pays$/,m=>m[1].replace(' à ',' إلى ')+' أرقام لهذا البلد'],
  [/^Numéro de téléphone incomplet : (\d+(?: à \d+)?) chiffres attendus\.$/,m=>'رقم الهاتف غير مكتمل: المطلوب '+m[1].replace(' à ',' إلى ')+' أرقام.'],

@@ -37,15 +37,37 @@ let sel=null;
 function name(c){try{return new Intl.DisplayNames([LOC],{type:'currency'}).of(c)||c}catch(e){return c}}
 function build(){
   if(sel||!document.body)return;const lang=document.querySelector('.lang');if(!lang)return;
-  const w=document.createElement('label');w.className='cur notranslate';w.title=note();
-  w.innerHTML='<span class="cur-l">'+(T.lab||'Monnaie')+'</span><svg class="cur-i" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2 0 3 5.6 1.4 5.6 4.2 0 1.3-1.2 2.1-2.9 2.1-1.3 0-2.4-.5-3-1.4M12 6.5V8M12 16v1.5"/></svg><select aria-label="'+(T.lab||'Monnaie')+'">'+LIST.map(c=>'<option value="'+c+'"'+(c===cur?' selected':'')+' title="'+name(c)+'">'+c+'</option>').join('')+'</select>';
-  sel=w.querySelector('select');sel.addEventListener('change',()=>C.set(sel.value));
+  const w=document.createElement('div');w.className='cur notranslate';w.title=note();
+  const lab=T.lab||'Monnaie';
+  w.innerHTML='<svg class="cur-i" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.6 0-2.7.8-2.7 2 0 3 5.6 1.4 5.6 4.2 0 1.3-1.2 2.1-2.9 2.1-1.3 0-2.4-.5-3-1.4M12 6.5V8M12 16v1.5"/></svg>'+
+   '<button type="button" class="cur-b" aria-haspopup="listbox" aria-expanded="false" aria-label="'+lab+'"><span class="cur-v">'+cur+'</span></button>'+
+   '<ul class="cur-m" role="listbox" aria-label="'+lab+'" tabindex="-1" hidden>'+LIST.map(c=>'<li role="option" tabindex="-1" data-c="'+c+'"><b>'+c+'</b><span>'+name(c)+'</span></li>').join('')+'</ul>';
+  sel=w;const btn=w.querySelector('.cur-b'),menu=w.querySelector('.cur-m');
+  const opts=()=>[...menu.children];
+  const close=(back)=>{if(menu.hidden)return;menu.hidden=true;btn.setAttribute('aria-expanded','false');if(back)btn.focus({preventScroll:true})};
+  const open=()=>{menu.hidden=false;btn.setAttribute('aria-expanded','true');const o=opts();o.forEach(x=>x.setAttribute('aria-selected',x.dataset.c===cur?'true':'false'));const on=o.find(x=>x.dataset.c===cur);if(on){menu.scrollTop=Math.max(0,on.offsetTop-menu.clientHeight/2+on.offsetHeight/2)}};
+  btn.addEventListener('click',e=>{e.stopPropagation();menu.hidden?open():close()});
+  menu.addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;C.set(li.dataset.c);close(true)});
+  btn.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(menu.hidden)open();const on=opts().find(x=>x.dataset.c===cur)||menu.firstElementChild;on.focus({preventScroll:true})}});
+  menu.addEventListener('keydown',e=>{const o=opts(),i=o.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'){e.preventDefault();o[Math.min(o.length-1,i+1)].focus()}
+    else if(e.key==='ArrowUp'){e.preventDefault();o[Math.max(0,i-1)].focus()}
+    else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(i>=0){C.set(o[i].dataset.c);close(true)}}
+    else if(e.key==='Escape'||e.key==='Tab'){close(e.key==='Escape')}});
+  document.addEventListener('click',e=>{if(!w.contains(e.target))close()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close(true)});
   lang.insertAdjacentElement('beforebegin',w);
   const st=document.createElement('style');
-  st.textContent='.cur{position:relative;display:inline-flex;align-items:center;margin:0}.cur-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.cur-i{position:absolute;left:11px;top:50%;margin-top:-7.5px;color:#fff;pointer-events:none;opacity:.9}.cur select{font:inherit;font-size:13px;font-weight:800;letter-spacing:.03em;color:#fff;background:none;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 8px 8px 30px;width:96px;cursor:pointer;line-height:1.2}.cur select:hover{border-color:rgba(255,255,255,.5)}.cur select option{color:#222;background:#fff}@media(max-width:600px){.cur select{width:78px;padding:9px 2px 9px 26px;font-size:12px}.cur-i{left:9px}}';
+  st.textContent='.cur{position:relative;display:inline-flex;align-items:center;margin:0}.cur-i{position:absolute;left:11px;top:50%;margin-top:-7.5px;color:#fff;pointer-events:none;opacity:.9}'+
+   '.cur-b{font:inherit;font-size:13px;font-weight:800;letter-spacing:.03em;color:#fff;background:none;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 8px 8px 30px;width:96px;cursor:pointer;line-height:1.2;text-align:start}.cur-b:hover{border-color:rgba(255,255,255,.5)}'+
+   '.cur-m{position:absolute;z-index:60;top:calc(100% + 8px);right:0;width:236px;max-height:min(340px,52vh);margin:0;padding:6px;list-style:none;background:#fff;color:#2a211c;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.3);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#b9aca3 transparent}'+
+   '.cur-m[hidden]{display:none}.cur-m::-webkit-scrollbar{width:6px}.cur-m::-webkit-scrollbar-thumb{background:#c4b8af;border-radius:6px}.cur-m::-webkit-scrollbar-track{background:transparent;margin:6px 0}'+
+   '.cur-m li{display:flex;align-items:baseline;gap:10px;padding:11px 12px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1.25;outline:0}.cur-m li b{flex:none;width:38px;font-weight:800;letter-spacing:.03em}.cur-m li span{min-width:0;color:#6b5f57;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+   '.cur-m li:hover,.cur-m li:focus-visible{background:#F3EEE8}.cur-m li[aria-selected=true]{color:var(--acc,#8f3a1c)}.cur-m li[aria-selected=true] span{color:inherit;opacity:.8}.cur-m li[aria-selected=true]::after{content:"✓";margin-inline-start:auto;font-weight:800}'+
+   'html.rtl .cur-m{right:auto;left:0}@media(max-width:600px){.cur-b{width:78px;padding:9px 2px 9px 26px;font-size:12px}.cur-i{left:9px}.cur-m{max-height:min(320px,46vh)}}';
   document.head.appendChild(st);
 }
-function sync(){if(sel){sel.value=cur;sel.parentNode.title=note()}}
+function sync(){if(sel){const v=sel.querySelector('.cur-v');if(v)v.textContent=cur;sel.title=note()}}
 function load(){
   fetch('/rates.php',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{
     if(!j||!j.rates||!(j.rates.EUR>0))throw 0;
