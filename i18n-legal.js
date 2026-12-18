@@ -14,7 +14,7 @@ The client is responsible for the accuracy of the information given (dates, time
 ## 3. Prices
 Displayed prices are final and include all taxes. For transfers, the price includes the vehicle, the driver, fuel, tolls and parking. For excursions, what is included is listed on the excursion page. The tourist tax for accommodation, where due, is paid on site.
 All prices are expressed and collected in Moroccan dirhams (MAD). Card payments are debited in MAD and invoices are issued in MAD. Amounts shown in another currency are an indicative conversion at the day's rate: only the amount in MAD is binding, and your bank may apply its own rate and foreign-exchange fees.
-No extra charge is requested on site, except for a new request from the client (extra stop, change of route, waiting time exceeded).
+No extra charge is requested on site, except for a new request from the client (extra stop, change of route, waiting time exceeded). For the private driver, each kilometre beyond the included distance is charged 5 MAD, payable to the driver.
 
 ## 4. Payment
 The client chooses to pay the full amount online, or a 30% deposit online and the balance on site, in cash or by card, at the latest at the start of the service.
@@ -23,6 +23,7 @@ Online payment is made on the secure Payzone page, with 3-D Secure authenticatio
 ## 5. Cancellation or change by the client
 Transfers: free change or cancellation up to 48 hours before the pick-up time, with a full refund. Less than 48 hours before, no change is possible and, in case of cancellation or no-show, the full amount paid is kept by the agency.
 Excursions: free cancellation up to 48 hours before departure. After that, or if the client is absent at departure, the amount paid online is kept by the agency.
+Private driver: full refund if the cancellation is requested more than 5 days before pick-up. Within the 5 days before pick-up, or if the client does not show up, the agency keeps the full amount of the booking.
 Accommodation: free cancellation up to 7 days before arrival. Between 7 days and 48 hours before arrival, the 30% deposit is kept by the agency. Less than 48 hours before, or if the client does not show up, the amount paid online is kept by the agency. Check-in from 3:00 pm, check-out by 11:00 am.
 A change of date or time is free, subject to availability, if requested within the same deadlines.
 Refunds are made to the card used for payment, within 14 days.
@@ -79,7 +80,7 @@ El cliente es responsable de la exactitud de los datos facilitados (fechas, hora
 ## 3. Precios
 Los precios mostrados son firmes, con todos los impuestos incluidos. En los traslados, el precio incluye el vehículo, el conductor, el combustible, los peajes y el aparcamiento. En las excursiones, lo que está incluido figura en la página de la excursión. La tasa turística de los alojamientos, si corresponde, se paga en destino.
 Todos los precios se expresan y se cobran en dírhams marroquíes (MAD). El pago con tarjeta se carga en MAD y las facturas se emiten en MAD. Los importes mostrados en otra moneda son una conversión orientativa al cambio del día: solo vale el importe en MAD, y su banco puede aplicar su propio cambio y comisiones.
-No se cobra ningún suplemento en destino, salvo nueva petición del cliente (parada adicional, cambio de trayecto, tiempo de espera superado).
+No se cobra ningún suplemento en destino, salvo nueva petición del cliente (parada adicional, cambio de trayecto, tiempo de espera superado). Con el conductor privado, cada kilómetro por encima de los incluidos se cobra a 5 MAD, a pagar al conductor.
 
 ## 4. Pago
 El cliente elige pagar el total en línea, o un anticipo del 30 % en línea y el resto en destino, en efectivo o con tarjeta, como muy tarde al comienzo del servicio.
@@ -88,6 +89,7 @@ El pago en línea se hace en la página segura de Payzone, con autenticación 3-
 ## 5. Cancelación o modificación por el cliente
 Traslados: modificación o cancelación gratuita hasta 48 horas antes de la hora de recogida, con reembolso íntegro. A menos de 48 horas no es posible ninguna modificación y, en caso de cancelación o ausencia, el importe total pagado queda en poder de la agencia.
 Excursiones: cancelación gratuita hasta 48 horas antes de la salida. Pasado ese plazo, o si el cliente no se presenta a la salida, el importe pagado en línea queda en poder de la agencia.
+Conductor privado: reembolso íntegro si la cancelación se pide más de 5 días antes de la recogida. En los 5 días anteriores a la recogida, o si el cliente no se presenta, la agencia se queda con el importe total de la reserva.
 Alojamientos: cancelación gratuita hasta 7 días antes de la llegada. Entre 7 días y 48 horas antes de la llegada, el anticipo del 30 % queda en poder de la agencia. A menos de 48 horas, o si el cliente no se presenta, el importe pagado en línea queda en poder de la agencia. Llegada a partir de las 15:00, salida antes de las 11:00.
 Un cambio de fecha u hora es gratuito, según disponibilidad, si se pide dentro de los mismos plazos.
 Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días.
@@ -144,7 +146,7 @@ def:`## 1. من نحن
 ## 3. الأسعار
 الأسعار المعروضة نهائية وتشمل جميع الضرائب. في الترانسفير يشمل السعر السيارة والسائق والوقود ورسوم الطريق والمواقف. في الرحلات، ما هو مشمول مذكور في صفحة الرحلة. الرسم السياحي للإقامة، إن وُجد، يُدفع في عين المكان.
 جميع الأسعار معبَّر عنها ومحصَّلة بالدرهم المغربي (MAD). يُخصم الدفع بالبطاقة بالدرهم وتصدر الفواتير بالدرهم. المبالغ المعروضة بعملة أخرى هي تحويل تقريبي بسعر اليوم: المبلغ بالدرهم وحده هو المعتمد، وقد يطبق مصرفك سعره ورسومه الخاصة.
-لا يُطلب أي مبلغ إضافي في الموقع، إلا في حال طلب جديد من العميل (توقف إضافي، تغيير المسار، تجاوز مدة الانتظار).
+لا يُطلب أي مبلغ إضافي في الموقع، إلا في حال طلب جديد من العميل (توقف إضافي، تغيير المسار، تجاوز مدة الانتظار). بالنسبة للسائق الخاص، يُحتسب كل كيلومتر يتجاوز المسافة المشمولة بـ 5 دراهم، يُدفع للسائق.
 
 ## 4. الدفع
 يختار العميل دفع المبلغ كاملاً عبر الإنترنت، أو دفع عربون بنسبة 30 % عبر الإنترنت وأداء الباقي في عين المكان، نقداً أو بالبطاقة، في موعد أقصاه بداية الخدمة.
@@ -153,6 +155,7 @@ def:`## 1. من نحن
 ## 5. الإلغاء أو التعديل من طرف العميل
 الترانسفير: تعديل أو إلغاء مجاني حتى 48 ساعة قبل موعد الاستقبال، مع استرداد كامل. قبل أقل من 48 ساعة لا يمكن إجراء أي تعديل، وفي حال الإلغاء أو عدم الحضور تحتفظ الوكالة بكامل المبلغ المدفوع.
 الرحلات: إلغاء مجاني حتى 48 ساعة قبل الانطلاق. بعد ذلك، أو في حال غياب العميل عند الانطلاق، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
+السائق الخاص: استرداد كامل إذا طُلب الإلغاء قبل أكثر من 5 أيام من موعد الاستقبال. خلال الأيام الخمسة التي تسبق الاستقبال، أو في حال عدم حضور العميل، تحتفظ الوكالة بكامل مبلغ الحجز.
 الإقامة: إلغاء مجاني حتى 7 أيام قبل الوصول. بين 7 أيام و48 ساعة قبل الوصول، تحتفظ الوكالة بعربون 30 %. قبل أقل من 48 ساعة، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت. الوصول ابتداءً من الساعة 15:00 والمغادرة قبل الساعة 11:00.
 تغيير التاريخ أو الساعة مجاني، حسب التوفر، إذا طُلب ضمن الآجال نفسها.
 يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً.

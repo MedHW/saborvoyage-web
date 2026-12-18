@@ -8,6 +8,9 @@ const CHAUF_DURS = ['d2' => 50, 'd5' => 100, 'd8' => 200, 'd12' => 500];        
 const CHAUF_HOURS = ['d2' => 2, 'd5' => 5, 'd8' => 8, 'd12' => 12];                  // heures maximum de chaque durée
 const CHAUF_LABEL = ['d2' => 'Jusqu\'à 2 h', 'd5' => '4 à 5 h', 'd8' => '7 à 8 h', 'd12' => 'Jusqu\'à 12 h'];
 const CHAUF_CITIES = ['Marrakech', 'Casablanca', 'Rabat', 'Fès', 'Tanger', 'Agadir', 'Essaouira', 'Ouarzazate'];
+const CHAUF_LEAD_H = 12;        // le chauffeur se réserve au moins 12 h avant la prise en charge
+const CHAUF_KM_EXTRA = 5;       // MAD par kilomètre au-delà du kilométrage inclus
+const CHAUF_CANCEL_DAYS = 5;    // annulation : remboursement intégral au-delà, rien en deçà
 const CHAUF_SLOGAN = 'Votre voiture, votre chauffeur, à l\'heure.';
 
 function chauf_num($v): ?float {
@@ -30,7 +33,8 @@ function chauf_conf(): array {
         $cities[] = ['city' => $name, 'p' => $p];
     }
     return ['on' => !in_array($c['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'km' => $km, 'base' => $base, 'cities' => $cities,
-            'lead' => max(0, min(10080, (int)round((float)($c['lead'] ?? 60)))),
+            'lead_h' => $lh = max(0, min(168, (int)round((float)($c['lead_h'] ?? CHAUF_LEAD_H)))), 'lead' => $lh * 60,
+            'km_extra' => ($ke = chauf_num($c['km_extra'] ?? null)) !== null && $ke <= 1000 ? round($ke, 2) : CHAUF_KM_EXTRA, 'cancel_days' => CHAUF_CANCEL_DAYS,
             'over_h' => s_clean($c['over_h'] ?? '', 300), 'over_km' => s_clean($c['over_km'] ?? '', 300), 'end_city' => s_clean($c['end_city'] ?? '', 300),
             'slogan' => s_clean($c['slogan'] ?? '', 120)];
 }
@@ -92,10 +96,10 @@ function chauf_price_booking(array $in): array {
     if ($cz === '' || norm_txt($cz) !== norm_txt($row['city'])) throw new BookingError('Le point de prise en charge doit se trouver à ' . $row['city'] . '. Choisissez-le de nouveau dans la liste.', 400, ['code' => 'place']);
     $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
     $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+' . $conf['lead'] . ' minutes')->format('Y-m-d H:i');
-    if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . lead_label($conf['lead']) . ' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $conf['lead']]);
+    if ($d . ' ' . $t < $limit) throw new BookingError('Le chauffeur se réserve au moins ' . $conf['lead_h'] . ' h à l\'avance. Le plus tôt possible : ' . substr($limit, 8, 2) . '/' . substr($limit, 5, 2) . ' à ' . substr($limit, 11, 5) . '.', 400, ['code' => 'lead', 'lead' => $conf['lead'], 'earliest' => $limit]);
     $sign = s_clean($in['sign'] ?? '', 60);
     return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $price * 100,
-        'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],
+        'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'km_extra' => $conf['km_extra'], 'cancel_days' => $conf['cancel_days'], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],
             'date' => $d, 'time' => $t, 'sign' => $sign, 'notes' => s_clean($in['notes'] ?? '', 500), 'alerts' => $pick['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pick['lat'] . ',' . $pick['lng']]];
 }
 
@@ -106,7 +110,7 @@ function chauf_admin_page(array $u): never {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page.';
         elseif (!$edit) $err = 'Votre rôle est en lecture seule.';
         else {
-            $d = ['on' => !empty($_POST['on']), 'km' => [], 'base' => [], 'cities' => [], 'lead' => (int)($_POST['lead'] ?? 60), 'over_h' => s_clean($_POST['over_h'] ?? '', 300), 'over_km' => s_clean($_POST['over_km'] ?? '', 300),
+            $d = ['on' => !empty($_POST['on']), 'km' => [], 'base' => [], 'cities' => [], 'lead_h' => max(0, min(168, (int)($_POST['lead_h'] ?? CHAUF_LEAD_H))), 'km_extra' => chauf_num($_POST['km_extra'] ?? null) ?? CHAUF_KM_EXTRA, 'over_h' => s_clean($_POST['over_h'] ?? '', 300),
                   'end_city' => s_clean($_POST['end_city'] ?? '', 300), 'slogan' => s_clean($_POST['slogan'] ?? '', 120)];
             foreach (CHAUF_DURS as $id => $def) {
                 $k = chauf_num($_POST['km'][$id] ?? null); $d['km'][$id] = $k !== null && $k <= 5000 ? (int)round($k) : $def;
@@ -152,9 +156,9 @@ function chauf_admin_page(array $u): never {
       . '<div class="tw"><table><thead><tr><th>Ville</th>' . $head . '<th></th></tr></thead><tbody>' . $cityRows . '</tbody></table></div>'
       . ($edit ? '<label class="sv-f"><span>Ajouter une ville</span><input name="new_city" maxlength="60" placeholder="Ex. Chefchaouen"></label>' : '')
       . '<h2>Règles</h2>'
-      . '<label class="sv-f"><span>Délai minimum avant la prise en charge (minutes)</span><input name="lead" inputmode="numeric" value="' . (int)$c['lead'] . '"' . $ro . '></label>'
+      . '<label class="sv-f"><span>Délai minimum avant la prise en charge (heures)</span><input name="lead_h" inputmode="numeric" value="' . (int)$c['lead_h'] . '"' . $ro . '></label>'
+      . '<label class="sv-f"><span>Kilomètre en plus (MAD par km au-delà du kilométrage inclus)</span><input name="km_extra" inputmode="decimal" value="' . h((string)$c['km_extra']) . '"' . $ro . '></label>'
       . $tx('Heures en plus (prix de l\'heure supplémentaire)', 'over_h', $c['over_h'], 'À définir avec l\'équipe. S\'affiche tel quel sur la page de l\'offre quand il est rempli.')
-      . $tx('Kilomètres en plus (prix du kilomètre supplémentaire)', 'over_km', $c['over_km'], 'À définir avec l\'équipe.')
       . $tx('Fin de service dans une autre ville', 'end_city', $c['end_city'], 'Par défaut : le chauffeur dépose le client dans la même ville. Vide = même ville.')
       . '<h2>Slogan de la page</h2>' . $tx('Phrase sous le formulaire (français ; traduite en EN, ES et AR si elle est connue)', 'slogan', $c['slogan'], 'Vide = « ' . h(CHAUF_SLOGAN) . ' »')
       . ($edit ? '<p><button class="sv-btn">Enregistrer</button></p>' : '') . '</form>';
