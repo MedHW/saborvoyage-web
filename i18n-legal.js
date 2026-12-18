@@ -23,7 +23,7 @@ Online payment is made on the secure Payzone page, with 3-D Secure authenticatio
 ## 5. Cancellation or change by the client
 Transfers: free change or cancellation up to 48 hours before the pick-up time, with a full refund. Less than 48 hours before, no change is possible and, in case of cancellation or no-show, the full amount paid is kept by the agency.
 Excursions: free cancellation up to 48 hours before departure. After that, or if the client is absent at departure, the amount paid online is kept by the agency.
-Private driver: full refund if the cancellation is requested more than 5 days before pick-up. Within the 5 days before pick-up, or if the client does not show up, the agency keeps the full amount of the booking.
+Private driver: full refund if the cancellation is requested more than 5 days before pick-up. Within the 5 days before pick-up, or if the client does not show up, the agency keeps the amount already paid online.
 Accommodation: free cancellation up to 7 days before arrival. Between 7 days and 48 hours before arrival, the 30% deposit is kept by the agency. Less than 48 hours before, or if the client does not show up, the amount paid online is kept by the agency. Check-in from 3:00 pm, check-out by 11:00 am.
 A change of date or time is free, subject to availability, if requested within the same deadlines.
 Refunds are made to the card used for payment, within 14 days.
@@ -89,7 +89,7 @@ El pago en línea se hace en la página segura de Payzone, con autenticación 3-
 ## 5. Cancelación o modificación por el cliente
 Traslados: modificación o cancelación gratuita hasta 48 horas antes de la hora de recogida, con reembolso íntegro. A menos de 48 horas no es posible ninguna modificación y, en caso de cancelación o ausencia, el importe total pagado queda en poder de la agencia.
 Excursiones: cancelación gratuita hasta 48 horas antes de la salida. Pasado ese plazo, o si el cliente no se presenta a la salida, el importe pagado en línea queda en poder de la agencia.
-Conductor privado: reembolso íntegro si la cancelación se pide más de 5 días antes de la recogida. En los 5 días anteriores a la recogida, o si el cliente no se presenta, la agencia se queda con el importe total de la reserva.
+Conductor privado: reembolso íntegro si la cancelación se pide más de 5 días antes de la recogida. En los 5 días anteriores a la recogida, o si el cliente no se presenta, la agencia se queda con el importe ya pagado en línea.
 Alojamientos: cancelación gratuita hasta 7 días antes de la llegada. Entre 7 días y 48 horas antes de la llegada, el anticipo del 30 % queda en poder de la agencia. A menos de 48 horas, o si el cliente no se presenta, el importe pagado en línea queda en poder de la agencia. Llegada a partir de las 15:00, salida antes de las 11:00.
 Un cambio de fecha u hora es gratuito, según disponibilidad, si se pide dentro de los mismos plazos.
 Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días.
@@ -155,7 +155,7 @@ def:`## 1. من نحن
 ## 5. الإلغاء أو التعديل من طرف العميل
 الترانسفير: تعديل أو إلغاء مجاني حتى 48 ساعة قبل موعد الاستقبال، مع استرداد كامل. قبل أقل من 48 ساعة لا يمكن إجراء أي تعديل، وفي حال الإلغاء أو عدم الحضور تحتفظ الوكالة بكامل المبلغ المدفوع.
 الرحلات: إلغاء مجاني حتى 48 ساعة قبل الانطلاق. بعد ذلك، أو في حال غياب العميل عند الانطلاق، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
-السائق الخاص: استرداد كامل إذا طُلب الإلغاء قبل أكثر من 5 أيام من موعد الاستقبال. خلال الأيام الخمسة التي تسبق الاستقبال، أو في حال عدم حضور العميل، تحتفظ الوكالة بكامل مبلغ الحجز.
+السائق الخاص: استرداد كامل إذا طُلب الإلغاء قبل أكثر من 5 أيام من موعد الاستقبال. خلال الأيام الخمسة التي تسبق الاستقبال، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
 الإقامة: إلغاء مجاني حتى 7 أيام قبل الوصول. بين 7 أيام و48 ساعة قبل الوصول، تحتفظ الوكالة بعربون 30 %. قبل أقل من 48 ساعة، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت. الوصول ابتداءً من الساعة 15:00 والمغادرة قبل الساعة 11:00.
 تغيير التاريخ أو الساعة مجاني، حسب التوفر، إذا طُلب ضمن الآجال نفسها.
 يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً.
