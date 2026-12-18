@@ -22,7 +22,7 @@ Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentifi
 ## 5. Annulation ou modification par le client
 Transferts : annulation gratuite jusqu'à 24 heures avant l'heure de prise en charge, avec remboursement intégral. Passé ce délai, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
 Excursions : annulation gratuite jusqu'à 48 heures avant le départ. Passé ce délai, ou en cas d'absence au départ, le montant payé en ligne reste acquis à l'agence.
-Chauffeur privé : remboursement intégral si l'annulation est demandée plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent la prise en charge, ou en cas d'absence, l'agence conserve la totalité du montant de la réservation.
+Chauffeur privé : remboursement intégral si l'annulation est demandée plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent la prise en charge, ou en cas d'absence, l'agence conserve le montant déjà payé en ligne.
 Logements : annulation gratuite jusqu'à 7 jours avant l'arrivée. Entre 7 jours et 48 heures avant l'arrivée, l'acompte de 30 % reste acquis à l'agence. À moins de 48 heures, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
 Une modification de date ou d'heure est gratuite, selon les disponibilités, si elle est demandée dans les mêmes délais.
 Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours.
