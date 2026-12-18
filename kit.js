@@ -67,6 +67,7 @@ function total(){
   if(B.kind==='exc')return eprice(B.item).price*B.n;
   return null;
 }
+const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
 function openBooking(kind,item,unit,avail){
   B={kind,item,unit,step:1,n:Math.min(2,kind==='exc'&&+item.max||2),pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
@@ -97,6 +98,7 @@ function render(){
     if(B.kind==='acc'){
       h+=field('Appartement','k-u','<select id="k-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+money(u.p)+' / nuit':'')+'</option>').join('')+'</select>');
       h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
+      h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
@@ -119,6 +121,7 @@ function render(){
       h+=Promo.html(B.kind,B.pay);
       if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
     if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
+    if(B.kind==='acc')h+='<div class="k-row"><span>Heure d\'arrivée</span><b>'+(B.arr||'15:00').replace(':','h')+'</b></div><p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+payAmt(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
@@ -155,7 +158,7 @@ body.addEventListener('click',e=>{
     if(window.Promo&&Promo.blocked(B.pay)){er.textContent='Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
     const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
-    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
+    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00'});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
     return}
@@ -167,6 +170,7 @@ body.addEventListener('change',e=>{
   if(id==='k-u')B.unit=B.item.units[+e.target.value];
   if(id==='k-a'){B.a=e.target.value;if(B.b<=B.a)B.b=iso(addDays(new Date(B.a+'T12:00'),1))}
   if(id==='k-b')B.b=e.target.value>B.a?e.target.value:B.b;
+  if(id==='k-ar'){B.arr=e.target.value;return}
   if(id==='k-d')B.d=e.target.value;
   if(id==='k-h')B.h=e.target.value;
   if(id==='k-fr')B.from=e.target.value;if(id==='k-to')B.to=e.target.value;

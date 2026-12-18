@@ -41,7 +41,7 @@ function tg_ready(): bool { return tg_token() !== '' && (tg_chat() !== '' || arr
 function tg_lang(): string { $l = (string)(tg_cfg()['lang'] ?? 'en'); return in_array($l, ['fr', 'es'], true) ? $l : 'en'; }
 const TG_EN = ['Test Sabor Voyage' => 'Sabor Voyage test', 'Les avis de paiement arriveront ici.' => 'Payment alerts will arrive here.', 'Remboursement enregistré' => 'Refund recorded', 'Paiement reçu' => 'Payment received', 'historique' => 'history',
     'Remboursé' => 'Refunded', 'Total' => 'Total', 'Payé' => 'Paid', 'Paiement complet' => 'Paid in full', 'Paiement partiel (acompte) · reste sur place' => 'Partial payment (deposit) · balance due on site',
-    'Trajet' => 'Transfer', 'Départ' => 'Departure', 'Retour' => 'Return', 'Passagers' => 'Passengers', 'vol' => 'flight', 'Logement' => 'Accommodation', 'Séjour' => 'Stay', 'nuits' => 'nights', 'voyageurs' => 'guests', 'pers.' => 'ppl', 'prise en charge' => 'pickup'];
+    'Arrivée' => 'Arrival', 'départ avant 11h' => 'check-out before 11am', 'Trajet' => 'Transfer', 'Départ' => 'Departure', 'Retour' => 'Return', 'Passagers' => 'Passengers', 'vol' => 'flight', 'Logement' => 'Accommodation', 'Séjour' => 'Stay', 'nuits' => 'nights', 'voyageurs' => 'guests', 'pers.' => 'ppl', 'prise en charge' => 'pickup'];
 /** Traduce un texto escrito en frances (con su version en espanol); en ingles usa TG_EN. */
 function tg_tr(string $fr, string $es): string { $l = tg_lang(); return $l === 'fr' ? $fr : ($l === 'es' ? $es : (TG_EN[$fr] ?? $fr)); }
 
@@ -121,6 +121,7 @@ function tg_concept(array $b): array {
     } elseif ($b['kind'] === 'acc') {
         $L[] = $T('Logement', 'Alojamiento') . ' : ' . $b['item_label'];
         $L[] = $T('Séjour', 'Estancia') . ' : ' . fdate((string)$b['starts_on']) . ' → ' . fdate((string)$b['ends_on']) . ' (' . ($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on'])) . ' ' . $T('nuits', 'noches') . (!empty($d['guests']) ? ', ' . $d['guests'] . ' ' . $T('voyageurs', 'viajeros') : '') . ')';
+        $L[] = $T('Arrivée', 'Llegada') . ' : ' . str_replace(':', 'h', (string)($d['arr'] ?? '15:00')) . ' · ' . $T('départ avant 11h', 'salida antes de 11h');
     } else {
         $L[] = 'Excursion : ' . $b['item_label'];
         $L[] = 'Date : ' . fdate((string)$b['starts_on']) . (!empty($d['people']) ? ' · ' . $d['people'] . ' ' . $T('pers.', 'pers.') : '') . (!empty($d['hotel']) ? ' · ' . $T('prise en charge', 'recogida') . ' : ' . $d['hotel'] : '');
@@ -251,7 +252,7 @@ function cal_events(string $feed): array {
             $n = (int)($d['guests'] ?? 0);
             $out[] = ['uid' => $b['ref'] . '@sejour.saborvoyage.com', 'ref' => $b['ref'], 'allday' => true, 'a' => $b['starts_on'], 'b' => $b['ends_on'], 'mod' => $mod,
                 'sum' => '🏠 ' . $b['item_label'] . ' · ' . $name . ($n ? " ($n pers.)" : ''), 'loc' => (string)$b['item_label'],
-                'desc' => ['Réservation ' . $b['ref'], 'Client : ' . $name, 'Tél. : ' . $b['phone'], 'Nuits : ' . ($d['nights'] ?? nights_between($b['starts_on'], $b['ends_on'])), ($n ? "Voyageurs : $n" : ''), 'Payé en ligne : ' . money((int)$b['paid_c'], $b['currency']),
+                'desc' => ['Réservation ' . $b['ref'], 'Client : ' . $name, 'Tél. : ' . $b['phone'], 'Nuits : ' . ($d['nights'] ?? nights_between($b['starts_on'], $b['ends_on'])), 'Arrivée : ' . str_replace(':', 'h', (string)($d['arr'] ?? '15:00')) . ' (départ avant 11h)', ($n ? "Voyageurs : $n" : ''), 'Payé en ligne : ' . money((int)$b['paid_c'], $b['currency']),
                     ((int)$b['total_c'] > (int)$b['paid_c'] ? 'Reste sur place : ' . money((int)$b['total_c'] - (int)$b['paid_c'], $b['currency']) : '')]];
             continue;
         }
