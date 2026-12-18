@@ -17,7 +17,20 @@ function split(total,disc,mode){
 }
 /* Bloc « à payer maintenant / solde » : se redessine avec le reste à chaque changement de formule */
 function dueBox(s,cls,restTxt){
-  return '<div class="'+cls+' k-due" data-due="'+s.due+'"><p class="k-drow"><span>À payer maintenant</span><b>'+payAmt(s.due)+'</b></p>'+(s.rest>0?'<p class="k-drow"><span>'+restTxt+'</span><b>'+payAmt(s.rest)+'</b></p>':'')+'</div>';
+  return '<div class="'+cls+' k-due" data-due="'+s.due+'"><p class="k-d1"><span>À payer maintenant</span><b>'+payAmt(s.due)+'</b></p>'+(s.rest>0?'<p class="k-d2"><span>'+restTxt+'</span><b>'+payAmt(s.rest)+'</b></p>':'')+'</div>';
+}
+/* Sous-texte d'une formule de paiement : deux lignes claires (montant, puis à qui) */
+function splitTxt(now,rest,who){
+  return '<small class="k-sp"><span><i>'+payAmt(now)+'</i> maintenant</span><span><i>'+payAmt(rest)+'</i> '+who+'</span></small>';
+}
+/* Conditions non cochées : on amène la case à l'écran et on la met en évidence, sans bouger la mise en page */
+function needOk(){
+  const bx=[...document.querySelectorAll('.tok,.k-cgv')].find(x=>x.offsetParent);if(!bx)return;
+  const inp=bx.querySelector('input'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  bx.scrollIntoView({block:'center',behavior:still?'auto':'smooth'});
+  bx.classList.remove('need');void bx.offsetWidth;bx.classList.add('need');
+  setTimeout(()=>{try{inp.focus({preventScroll:true})}catch(e){}},still?0:350);
+  if(!bx._need){bx._need=1;inp.addEventListener('change',()=>{if(inp.checked)bx.classList.remove('need')})}
 }
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -86,7 +99,7 @@ function summary(){
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' sur place</small></span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
+   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+splitTxt(dep,t-dep,'sur place')+'</span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
 }
 function render(){
   const it=B.item,t=total();
@@ -153,7 +166,7 @@ body.addEventListener('click',e=>{
     const S=window.Stats;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;S&&Stats.err(B.name?'Indiquez un numéro de téléphone.':'Indiquez votre prénom et votre nom.',{x:'contact'});return}
     {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;S&&Stats.err(pb,{x:'contact'});return}}
-    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});return}
+    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});needOk();return}
     if(window.Promo&&Promo.unapplied()){er.textContent='Appliquez votre code promo, ou videz le champ.';er.hidden=false;return}
     if(window.Promo&&Promo.blocked(B.pay)){er.textContent='Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
@@ -191,7 +204,7 @@ function eprice(x){
   return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
 }
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={eprice,split,dueBox,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={eprice,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');

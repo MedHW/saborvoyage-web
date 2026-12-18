@@ -17,11 +17,11 @@
 <meta name="claude:search" content="Site d'agence de tourisme et de transport au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link id="lk-font" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css?v=20261218b">
-<link rel="stylesheet" href="transfer.css?v=20261218b">
-<link rel="stylesheet" href="look.css?v=20261218b">
-<link rel="stylesheet" href="cal.css?v=20261218b">
-<link rel="stylesheet" href="chauf.css?v=20261218b">
+<link rel="stylesheet" href="kit.css?v=20261218d">
+<link rel="stylesheet" href="transfer.css?v=20261218d">
+<link rel="stylesheet" href="look.css?v=20261218d">
+<link rel="stylesheet" href="cal.css?v=20261218d">
+<link rel="stylesheet" href="chauf.css?v=20261218d">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -313,6 +313,25 @@ html.anim .rv.on{opacity:1;transform:none}
 .offl{position:absolute;right:0;top:12px;background:rgba(26,21,18,.86);color:#fff;padding:5px 10px 5px 12px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:3px 0 0 3px}
 .card .pr s,.aside s{color:var(--mut);font-weight:400;margin-right:4px}
 .card .pr .now{color:#B3261E}
+.seg{display:grid;grid-template-columns:repeat(3,auto);width:fit-content;max-width:100%}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.seg button em{font-style:normal;font-size:12px;font-weight:700;opacity:.55}
+.seg button.on em{opacity:.8}
+.card .tp{display:inline-flex;align-items:center;gap:6px}
+.card .tp.exc{color:var(--acc)}.card .tp.att{color:#2F6B5A}
+.seg-note{padding-left:12px;border-left:3px solid var(--acc)}.seg-note[data-f=att]{border-left-color:#2F6B5A}
+@media(max-width:899px){
+ .seg{display:grid;width:100%}.seg button{padding:10px 6px;font-size:13.5px;gap:5px}.seg button svg{display:none}
+ #exc-grid.list{grid-auto-flow:row;grid-auto-columns:unset;grid-template-columns:minmax(0,1fr);overflow:visible;scroll-snap-type:none;gap:14px}
+ #exc-grid.list .card{display:grid;grid-template-columns:116px minmax(0,1fr);column-gap:14px;row-gap:3px;align-content:start;padding:10px;background:#fff;border:1px solid var(--line);border-radius:16px}
+ #exc-grid.list .card .ph{grid-row:1/6;aspect-ratio:1;align-self:start;border-radius:12px}
+ #exc-grid.list .card .ph .pill{display:none}
+ #exc-grid.list .card h3{margin:0;font-size:16px}
+ #exc-grid.list .card .m{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px}
+ #exc-grid.list .card .pr{margin-top:auto;font-size:14px}
+ #exc-grid.list .card .off{left:6px;top:6px;font-size:11px;padding:3px 6px}#exc-grid.list .offl{display:none}
+}
+
 .aside .dealtag{display:inline-block;background:#B3261E;color:#fff;border-radius:3px;padding:4px 8px;font-size:12px;font-weight:800;letter-spacing:.04em;margin-bottom:8px}
 .aside .big.deal{color:#B3261E}
 .aside .dealend{font-size:13px;color:var(--mut);margin:0 0 6px}
@@ -350,7 +369,7 @@ html.anim .rv.on{opacity:1;transform:none}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="Sabor Voyage, accueil"><img id="hlogo" src="img/logo-v2.png?v=20261218b" alt="Sabor Voyage" width="85" height="44"></a>
+  <a class="logo" href="/" aria-label="Sabor Voyage, accueil"><img id="hlogo" src="img/logo-v2.png?v=20261218d" alt="Sabor Voyage" width="85" height="44"></a>
   <nav class="nav" aria-label="Menu"><a href="/transferts" data-t="transferts"><i>1</i>Transferts</a><a href="/logements" data-t="logements"><i>2</i>Logements</a><a href="/excursions" data-t="excursions"><i>3</i>Excursions</a><span class="sep" aria-hidden="true"></span><a href="/contact">Contact</a></nav>
   <a class="chbtn" href="/chauffeur-prive" data-t="chauffeur"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0M12 11.5V15"/></svg><span>Chauffeur privé</span></a>
   <a class="call" id="call" href="/contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span class="cn"></span></a>
@@ -368,29 +387,29 @@ html.anim .rv.on{opacity:1;transform:none}
   <a href="/contact" data-t="contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.4A8 8 0 1 1 20.5 12z"/><path d="M9 12h.01M12 12h.01M15 12h.01" stroke-width="2.4"/></svg><span>Contact</span></a>
 </nav>
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
-<script src="i18n.js?v=20261218b"></script>
-<script src="i18n-dict.js?v=20261218b"></script>
-<script src="i18n-ar.js?v=20261218b"></script>
-<script src="i18n-legal.js?v=20261218b"></script>
-<script src="i18n-chauf.js?v=20261218b"></script>
-<script src="data.js?v=20261218b"></script>
-<script src="store.js?v=20261218b"></script>
-<script src="cur.js?v=20261218b"></script>
-<script src="track.js?v=20261218b"></script>
-<script src="px.js?v=20261218b"></script>
-<script src="cal.js?v=20261218b"></script>
-<script src="avail.js?v=20261218b"></script>
-<script src="kit.js?v=20261218b"></script>
-<script src="loc.js?v=20261218b"></script>
-<script src="legal.js?v=20261218b"></script>
-<script src="phone.js?v=20261218b"></script>
-<script src="geo.js?v=20261218b"></script>
-<script src="route.js?v=20261218b"></script>
-<script src="transfer.js?v=20261218b"></script>
-<script src="chauf.js?v=20261218b"></script>
-<script src="look.js?v=20261218b"></script>
-<script src="promo.js?v=20261218b"></script>
-<script src="pay.js?v=20261218b"></script>
+<script src="i18n.js?v=20261218d"></script>
+<script src="i18n-dict.js?v=20261218d"></script>
+<script src="i18n-ar.js?v=20261218d"></script>
+<script src="i18n-legal.js?v=20261218d"></script>
+<script src="i18n-chauf.js?v=20261218d"></script>
+<script src="data.js?v=20261218d"></script>
+<script src="store.js?v=20261218d"></script>
+<script src="cur.js?v=20261218d"></script>
+<script src="track.js?v=20261218d"></script>
+<script src="px.js?v=20261218d"></script>
+<script src="cal.js?v=20261218d"></script>
+<script src="avail.js?v=20261218d"></script>
+<script src="kit.js?v=20261218d"></script>
+<script src="loc.js?v=20261218d"></script>
+<script src="legal.js?v=20261218d"></script>
+<script src="phone.js?v=20261218d"></script>
+<script src="geo.js?v=20261218d"></script>
+<script src="route.js?v=20261218d"></script>
+<script src="transfer.js?v=20261218d"></script>
+<script src="chauf.js?v=20261218d"></script>
+<script src="look.js?v=20261218d"></script>
+<script src="promo.js?v=20261218d"></script>
+<script src="pay.js?v=20261218d"></script>
 <script>
 {
 const {esc,money,img,allPhotos,findAcc,findExc}=K;
@@ -404,22 +423,23 @@ const ROUTE=/^(transferts|logements|excursions|contact|transfert|chauffeur-prive
 const ic={ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>'};
 const accCard=r=>`<a class="card" href="${U('logement/'+r.id)}"><div class="ph"><img src="${img(r.cover)}" alt="${esc(r.name)}" loading="lazy"><span class="pill">${allPhotos(r).length} photos</span></div><h3>${esc(r.name)}</h3><div class="m">${esc(r.loc||'Maroc')} · ${r.units.length} ${r.units.length>1?'logements':'logement'}</div><div class="pr">dès <b>${money(r.from)}</b> / nuit</div></a>`;
 const kindLb=x=>x.t==='att'?'Attraction':'Excursion';
+const KI={exc:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16V9l2-4h14l2 4v7H3zM3 12h18M7 19a1.6 1.6 0 1 0 0-.1M17 19a1.6 1.6 0 1 0 0-.1"/></svg>',att:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>'};
 const priceLine=x=>{const e=K.eprice(x);return e.pct?`<div class="pr">dès <s>${money(e.base)}</s> <b class="now">${money(e.price)}</b> / personne</div>`:`<div class="pr">dès <b>${money(x.p)}</b> / personne</div>`};
-const excCard=x=>{const e=K.eprice(x);return `<a class="card" href="${U('excursion/'+x.id)}"><div class="ph"><img src="${img(x.ph[0])}" alt="${esc(x.n)}" loading="lazy">${e.pct?`<span class="off">−${e.pct} %</span>${e.label?`<span class="offl">${esc(e.label)}</span>`:''}`:''}<span class="pill">${esc(x.d)}</span></div><span class="tp">${kindLb(x)}</span><h3>${esc(x.n)}</h3><div class="m">${esc(x.s)}</div>${priceLine(x)}</a>`};
+const excCard=x=>{const e=K.eprice(x);return `<a class="card" href="${U('excursion/'+x.id)}"><div class="ph"><img src="${img(x.ph[0])}" alt="${esc(x.n)}" loading="lazy">${e.pct?`<span class="off">−${e.pct} %</span>${e.label?`<span class="offl">${esc(e.label)}</span>`:''}`:''}<span class="pill">${esc(x.d)}</span></div><span class="tp ${x.t==='att'?'att':'exc'}">${KI[x.t==='att'?'att':'exc']}${kindLb(x)}</span><h3>${esc(x.n)}</h3><div class="m">${esc(x.s)}</div>${priceLine(x)}</a>`};
 const STAR=`<svg class="lg-star" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7E4B0"/><stop offset="1" stop-color="#B08A55"/></linearGradient></defs><circle cx="24" cy="24" r="22.5" fill="#17110D" stroke="url(#gs)" stroke-width="1.5"/><path fill="url(#gs)" d="M24 6l3.4 11.2L38.7 13.6 30.8 21.4 42 24l-11.2 2.6 7.9 7.8-11.3-3.6L24 42l-3.4-11.2-11.3 3.6 7.9-7.8L6 24l11.2-2.6-7.9-7.8 11.3 3.6z"/></svg>`;
 const legendCard=x=>{const e=K.eprice(x),mx=+x.max||0;return `<a class="legend rv" href="${U('excursion/'+x.id)}"><div class="legend-in"><div class="lg-ph"><img src="${img(x.ph[0])}" alt="${esc(x.n)}" loading="lazy">${STAR}</div><div class="lg-tx"><span class="lg-kick">Excursion Spéciale</span><h3>${esc(x.n)}</h3><p>${esc(x.s)}</p><ul class="lg-f"><li>${esc(x.d)}</li>${mx?`<li>Jusqu'à ${mx} personnes</li>`:''}<li>Chauffeur 4×4</li></ul><div class="lg-pr">${e.pct?`<s>${money(e.base)}</s>`:''}<b>${money(e.price)}</b> / personne</div><span class="lg-go">Découvrir</span></div></div></a>`};
 const SEG={all:'Excursion : le chauffeur vous emmène. Attraction : une activité sur place.',exc:'Excursions : le chauffeur vous emmène et vous ramène. Prise en charge à votre hôtel.',att:'Attractions : une activité sur place, avec un guide ou un moniteur.'};
 let excF='all';
 function excFilter(f){excF=f;const g=document.getElementById('exc-grid');if(!g)return;
-  g.querySelectorAll('[data-k]').forEach(c=>{c.hidden=f!=='all'&&c.dataset.k!==f});g.scrollLeft=0;
-  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
-  const n=document.getElementById('seg-note');if(n)n.textContent=SEG[f]}
+  g.querySelectorAll('[data-k]').forEach(c=>{c.hidden=f!=='all'&&c.dataset.k!==f});g.scrollLeft=0;g.classList.toggle('list',f!=='all');
+  document.querySelectorAll('.seg button').forEach(b=>{b.classList.toggle('on',b.dataset.f===f);b.setAttribute('aria-pressed',String(b.dataset.f===f))});
+  const n=document.getElementById('seg-note');if(n){n.textContent=SEG[f];n.dataset.f=f}}
 document.addEventListener('click',e=>{const b=e.target.closest('.seg button[data-f]');if(b)excFilter(b.dataset.f)});
 const excSection=()=>{const sp=SV.exc.find(x=>x.special),rest=SV.exc.filter(x=>!x.special);
   return `<section class="band sand" id="excursions"><div class="wrap"><div class="head rv"><div><span class="kick"><i>3</i>Explorer</span><h2>Excursions et attractions</h2><p>Prise en charge à votre hôtel, transport compris pour les excursions.</p></div></div>
    ${sp?legendCard(sp):''}
-   <div class="seg" role="group" aria-label="Filtrer"><button type="button" class="on" data-f="all">Tout</button><button type="button" data-f="exc">Excursions</button><button type="button" data-f="att">Attractions</button></div>
-   <p class="seg-note" id="seg-note">Excursion : le chauffeur vous emmène. Attraction : une activité sur place.</p>
+   <div class="seg" role="group" aria-label="Filtrer"><button type="button" class="on" data-f="all" aria-pressed="true">Tout<em>${rest.length}</em></button><button type="button" data-f="exc" aria-pressed="false">${KI.exc}Excursions<em>${rest.filter(x=>x.t!=='att').length}</em></button><button type="button" data-f="att" aria-pressed="false">${KI.att}Attractions<em>${rest.filter(x=>x.t==='att').length}</em></button></div>
+   <p class="seg-note" id="seg-note" data-f="all">Excursion : le chauffeur vous emmène. Attraction : une activité sur place.</p>
    <div class="row three" id="exc-grid">${rest.map((x,i)=>excCard(x).replace('class="card"',`class="card rv" data-k="${x.t==='att'?'att':'exc'}" style="--i:${i%3}"`)).join('')}</div></div></section>`};
 /* texts written before the transfer-first home are replaced by the new ones */
 const OLD_SUB='Appartements visités par l\'équipe, chauffeur à l\'aéroport et excursions à la journée. Une agence locale à Guéliz.';
@@ -455,7 +475,7 @@ function home(){
   <section class="band" id="logements"><div class="wrap"><div class="head rv"><div><span class="kick"><i>2</i>Séjourner</span><h2>Appartements et villas</h2><p>${SV.acc.length} résidences, ${nRes} logements, photos réelles.</p></div></div>
    <div class="row">${SV.acc.map((r,i)=>accCard(r).replace('class="card"',`class="card rv" style="--i:${i%4}"`)).join('')}</div></div></section>
   ${excSection()}
-  <section class="band chb" id="chauffeur-prive"><div class="wrap"><div class="chb-in rv"><div><span class="kick">Service à part</span><h2>Voiture avec chauffeur privé</h2><p>Une voiture, un chauffeur, votre rythme. Partout au Maroc.</p><a class="btn" href="/chauffeur-prive">Voir les offres</a></div><img src="img/chauffeur-prive.jpg?v=20261218b" alt="" loading="lazy" width="900" height="600"></div></div></section>
+  <section class="band chb" id="chauffeur-prive"><div class="wrap"><div class="chb-in rv"><div><span class="kick">Service à part</span><h2>Voiture avec chauffeur privé</h2><p>Une voiture, un chauffeur, votre rythme. Partout au Maroc.</p><a class="btn" href="/chauffeur-prive">Voir les offres</a></div><img src="img/chauffeur-prive.jpg?v=20261218d" alt="" loading="lazy" width="900" height="600"></div></div></section>
   <section class="band"><div class="wrap"><div class="cta rv"><h2>Une question ? On vous répond sur WhatsApp.</h2><a class="btn" href="${esc(m.wa)}" target="_blank" rel="noopener">${esc(m.watel)}</a></div></div></section>`;
   Transfer.mount(document.getElementById('fg'));
   carousel();
@@ -538,7 +558,7 @@ function exc(x){
   document.querySelector('.mos').classList.toggle('two',x.ph.length>1);
 }
 /* logo: el que se sube en Admin > Réglages, si no el original */
-const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo-v2.png?v=20261218b';
+const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo-v2.png?v=20261218d';
 function chrome(){
   const c=SV.site,hl=document.getElementById('hlogo');if(hl&&hl.getAttribute('src')!==LOGO())hl.src=LOGO();
   const tel=t=>'tel:'+String(t).replace(/[^+\d]/g,''),wa=t=>'https://wa.me/'+String(t).replace(/\D/g,'');
@@ -550,7 +570,7 @@ function chrome(){
     <div><b>Nous joindre</b>${c.wa?`<span class="ct"><a href="${wa(c.wa)}" target="_blank" rel="noopener">${esc(c.wa)}</a><span class="wab">WhatsApp</span></span>`:''}${c.tel1?`<span class="ct"><a href="${tel(c.tel1)}">${esc(c.tel1)}</a><span class="ctl">Téléphone</span></span>`:''}${c.tel2?`<span class="ct"><a href="${tel(c.tel2)}">${esc(c.tel2)}</a><span class="ctl">Fixe · pas de WhatsApp</span></span>`:''}${esc(c.mail)}</div>
     <div><b>Réserver en confiance</b>Paiement sécurisé Payzone, 3-D Secure<br>Acompte de 30 % possible<br><a href="/conditions">Conditions générales de vente</a><br><a href="/annulation">Annulation et remboursement</a><br><a href="/confidentialite">Confidentialité</a><br><a href="/mentions-legales">Mentions légales</a></div>
   </div>
-  <div class="pays" aria-label="Moyens de paiement acceptés"><img src="img/payzone-securise.png?v=20261218b" width="569" height="60" alt="Ce site web est sécurisé 3D Secure. Paiement par Payzone, Visa et Mastercard"><span class="pchip" title="Cartes bancaires marocaines CMI"><b>CMI</b></span></div>
+  <div class="pays" aria-label="Moyens de paiement acceptés"><img src="img/payzone-securise.png?v=20261218d" width="569" height="60" alt="Ce site web est sécurisé 3D Secure. Paiement par Payzone, Visa et Mastercard"><span class="pchip" title="Cartes bancaires marocaines CMI"><b>CMI</b></span></div>
   <p class="small">© Sabor Voyage · Keep travel simple</p>`;
 }
 let sig='';

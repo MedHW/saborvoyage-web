@@ -211,7 +211,8 @@
 /* mobile : on zoome sur le panneau pour que le nom se lise */
 @media(max-width:600px){
   .tg-ph.ov{aspect-ratio:4/5}
-  .tg-ph.ov .tg-in{width:135%;margin-left:calc(50% - 1.35% * (var(--cx,50) + var(--bx,0)));margin-top:calc(58% * 1.25 - 1.35% * var(--cy,60))}
+  .tg-ph.ov{--z:1.5}
+  .tg-ph.ov .tg-in{width:calc(var(--z) * 100%);margin-left:calc(50% - var(--z) * 1% * (var(--cx,50) + var(--bx,0) * .6));margin-top:calc(62% * 1.25 - var(--z) * 1% * var(--cy,60))}
 }
 
 /* 4 garanties */
