@@ -56,6 +56,7 @@ add({
 "Reste à payer sur place":["Balance to pay on site","Resto a pagar en destino"],
 "Reste à payer au chauffeur":["Balance to pay the driver","Resto a pagar al conductor"],
 "Au chauffeur":["To the driver","Al conductor"],
+"maintenant":["now","ahora"],"au chauffeur":["to the driver","al conductor"],"sur place":["on site","en destino"],
 "(conservé jusqu'au paiement)":["(kept until payment)","(se conserva hasta el pago)"],
 "Total":["Total","Total"],
 "Nouveau total":["New total","Nuevo total"],

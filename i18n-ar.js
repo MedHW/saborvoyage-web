@@ -55,6 +55,7 @@ addAr({
 "Reste à payer sur place":"المتبقي للدفع في الموقع",
 "Reste à payer au chauffeur":"المتبقي للدفع للسائق",
 "Au chauffeur":"للسائق",
+"maintenant":"الآن","au chauffeur":"للسائق","sur place":"في عين المكان",
 "(conservé jusqu'au paiement)":"(يبقى محفوظاً حتى الدفع)",
 "Total":"المجموع",
 "Nouveau total":"المجموع الجديد",

@@ -109,7 +109,7 @@ function offer(){
    +'<div class="ch-specs"><div><small>Durée</small><b>'+LAB[C.dur]+'</b></div><div><small>Kilométrage</small><b>'+k+' km</b></div></div>'
    +'<ul class="ch-inc">'+['Chauffeur professionnel dédié','Carburant et péages inclus',k+' km inclus','Attente et arrêts libres pendant la durée','Annulation gratuite jusqu\'à 24 h avant'].map(x=>'<li>'+KIC.ok+'<span>'+x+'</span></li>').join('')+'</ul>'+over()
    +'<div class="ch-price"><b>'+money(p)+'</b></div>'+(conf().end_city?'<p class="ch-mut">'+esc(conf().end_city)+'</p>':'')+'<button class="btn ch-cta" data-ch-next>Choisir cette offre</button></div></article>'
-   +'<div class="ch-ghost"><div><b>Bientôt : choix du véhicule</b><br>Standard ou Premium, nombre de passagers, tri par prix.</div><span>À venir</span></div></div>';
+   +'</div>';
 }
 /* ---------- réservation ---------- */
 function sums(){const p=priceOf(C.city,C.dur),dd=window.Promo?Promo.disc(p,'chauf',C.pay):0;return {p,dd,S:K.split(p,dd,C.pay),dep:K.split(p,dd,'dep').dep}}
@@ -132,10 +132,10 @@ function book(){
    +'<div class="ch-sign"><div class="ch-board'+(C.sign?'':' e')+'" id="ch-board" data-fit>'+(C.sign?esc(C.sign):'—')+'</div><small>Le chauffeur tiendra cette pancarte à votre arrivée.</small></div>'
    +'<hr><h2>Paiement</h2>'+(window.Pay?Pay.methodsHtml():'')
    +'<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(C.pay==='full'?' on':'')+'"><input type="radio" name="chpay" value="full"'+(C.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(net)+' par carte</small></span></label>'
-   +'<label class="k-opt'+(C.pay==='dep'?' on':'')+'"><input type="radio" name="chpay" value="dep"'+(C.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(net-dep)+' au chauffeur</small></span></label></fieldset>'+curNote()
+   +'<label class="k-opt'+(C.pay==='dep'?' on':'')+'"><input type="radio" name="chpay" value="dep"'+(C.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+K.splitTxt(dep,net-dep,'au chauffeur')+'</span></label></fieldset>'+curNote()
    +(window.Promo?Promo.html('chauf',C.pay):'')
    +'<label class="tok"><input type="checkbox" data-ok'+(C.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label><p class="tb-err" role="alert" hidden></p></div>'+sumBox()+'</div></div>'
-   +'<div class="bar"><span>À payer maintenant <b>'+payAmt(S.due)+'</b></span><button class="btn" data-ch-pay>Réserver maintenant</button></div>';
+   +'<div class="bar bar-due"><span class="bd"><small>À payer maintenant</small><b>'+payAmt(S.due)+'</b></span><button class="btn" data-ch-pay>Réserver maintenant</button></div>';
 }
 /* ---------- page ---------- */
 function ready(){return C.pick&&C.city&&priceOf(C.city,C.dur)}
@@ -149,7 +149,7 @@ function page(step){
   if(step==='reservation')fit();
   return step;
 }
-function fit(){const b=document.getElementById('ch-board');if(!b)return;const n=Math.max(8,(b.textContent||'').length);b.style.fontSize=Math.max(14,Math.min(26,300/(n*.62)))+'px'}
+function fit(){const b=document.getElementById('ch-board');if(!b)return;const n=Math.max(6,(b.textContent||'').length),w=(b.clientWidth||260)-24;b.style.fontSize=Math.max(13,Math.min(30,w/(n*.64)))+'px'}
 const V=document.getElementById('view');
 V.addEventListener('input',e=>{const t=e.target;if(!t.closest('.ch-pg'))return;
   if(t.dataset.c){C.c[t.dataset.c]=t.value;if(t.dataset.iso)C.c.iso=t.dataset.iso;if(!C.signTouched&&(t.dataset.c==='fn'||t.dataset.c==='ln')){C.sign=((C.c.fn||'')+' '+(C.c.ln||'')).trim();const s=V.querySelector('[data-ch=sign]');if(s)s.value=C.sign;board()}}
@@ -159,7 +159,7 @@ function board(){const b=document.getElementById('ch-board');if(!b)return;b.text
 V.addEventListener('change',e=>{const t=e.target;if(!t.closest('.ch-pg'))return;
   if(t.name==='chpay'){C.pay=t.value;page('reservation')}if(t.dataset.ok!=null)C.ok=t.checked});
 V.addEventListener('click',e=>{
-  if(!e.target.closest('.ch-pg'))return;
+  if(!e.target.closest('.ch-pg,.bar'))return;
   if(e.target.closest('[data-ch-next]')){C.t0=Date.now();SVgo('chauffeur-prive/reservation');return}
   if(!e.target.closest('[data-ch-pay]'))return;
   const btn=e.target.closest('[data-ch-pay]'),err=t=>{const x=V.querySelector('.ch-form .tb-err');if(x){x.textContent=t;x.hidden=!t;if(t)x.scrollIntoView({block:'center',behavior:still()?'auto':'smooth'})}};
@@ -167,7 +167,7 @@ V.addEventListener('click',e=>{
   if(!c.fn.trim()||!c.ln.trim()){err('Indiquez votre prénom et votre nom.');return}
   if(!/^\S+@\S+\.\S+$/.test(c.mail.trim())){err('Vérifiez l\'adresse e-mail.');return}
   {const pb=window.Phone?Phone.problem(c.iso||'MA',c.tel,c.cc||'+212'):(c.tel.replace(/\D/g,'').length<6?'Indiquez un numéro de téléphone.':'');if(pb){err(pb);return}}
-  if(!C.ok){err('Cochez la case des conditions générales pour continuer.');return}
+  if(!C.ok){err('Cochez la case des conditions générales pour continuer.');K.needOk();return}
   if(window.Promo&&Promo.unapplied()){err('Appliquez votre code promo, ou videz le champ.');return}
   if(window.Promo&&Promo.blocked(C.pay)){err('Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».');return}
   const le=leadErr();if(le){err(le);return}

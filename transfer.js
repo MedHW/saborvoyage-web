@@ -215,8 +215,7 @@ function mount(el){
 /* Lignes du récapitulatif latéral : remise et montant dû selon la formule choisie (même calcul que l'étape paiement) */
 function sideDue(){
   const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer',T.pay):0,S=K.split(t0,dd,T.pay);
-  return (dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+
-   '<p class="trow tot"><span>À payer maintenant</span><span>'+payAmt(S.due)+'</span></p>'+(S.rest>0?'<p class="trow"><span>Au chauffeur</span><span>'+payAmt(S.rest)+'</span></p>':'');
+  return (dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+K.dueBox(S,'k-duebox','Reste à payer au chauffeur');
 }
 function journey(){
   const {k,m}=trip(),leg=(d,t,a,b)=>'<ol class="tl"><li><small>'+dfr(d)+' · '+t+'</small><b>'+esc(a.name)+'</b><span>'+esc(sub(a))+'</span></li><li><small>'+dfr(d)+' · '+plus(t,m)+'</small><b>'+esc(b.name)+'</b><span>'+esc(sub(b))+'</span></li></ol>';
@@ -259,7 +258,7 @@ let fitRO=null;
 function fitSigns(root){
   const fit=s=>{const b=s.querySelector('b'),sp=s.querySelector('span');if(!b)return;const r=s.getBoundingClientRect();if(!r.width)return;
     const L=b.innerHTML.split('<br>').map(x=>x.replace(/&[a-z]+;/g,'_')),n=Math.max(6,...L.map(x=>x.length)),ov=s.closest('.ov');
-    const w=r.width*(ov?.86:.9),h=r.height*(ov?.62:1);
+    const w=r.width*(ov?.82:.9),h=r.height*(ov?.62:1);
     b.style.fontSize=Math.max(9,Math.min(ov?h/(L.length*1.08):34,w/(n*.66)))+'px';if(ov&&sp)sp.style.fontSize=Math.max(7,Math.min(r.height*.12,r.width*.072))+'px'};
   const all=[...root.querySelectorAll('[data-fit]')];all.forEach(fit);
   if(window.ResizeObserver){if(fitRO)fitRO.disconnect();fitRO=new ResizeObserver(es=>es.forEach(e=>fit(e.target)));all.forEach(s=>fitRO.observe(s))}
@@ -285,7 +284,7 @@ function pay(){
   if(window.Promo)Promo.attach({kind:'transfer',email:()=>T.c.mail,redraw:()=>page()});
   return greet()+'<section class="tcard"><p class="tkick">Étape 2 sur 2</p><h2>Paiement</h2>'+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(T.pay==='full'?' on':'')+'"><input type="radio" name="tpay" value="full"'+(T.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' au chauffeur</small></span></label></fieldset>'+curNote()+(window.Promo?Promo.html('transfer',T.pay):'')+(dd?'<p class="trow"><span>Total</span><span>'+payAmt(t0)+'</span></p><p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow tot"><span>Nouveau total</span><span>'+payAmt(t)+'</span></p>':'')+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+
+   '<label class="k-opt'+(T.pay==='dep'?' on':'')+'"><input type="radio" name="tpay" value="dep"'+(T.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+K.splitTxt(dep,t-dep,'au chauffeur')+'</span></label></fieldset>'+curNote()+(window.Promo?Promo.html('transfer',T.pay):'')+(dd?'<p class="trow"><span>Total</span><span>'+payAmt(t0)+'</span></p><p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow tot"><span>Nouveau total</span><span>'+payAmt(t)+'</span></p>':'')+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+
    '<ul class="tck"><li><b>Page sécurisée Payzone</b>vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site</li><li><b>Code de votre banque</b>chaque paiement est validé par 3-D Secure</li><li><b>Visa, Mastercard et cartes marocaines CMI</b></li></ul>'+
    '<label class="tok"><input type="checkbox" data-ok'+(T.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>'+
    '<p class="tb-err" role="alert" hidden></p><div class="tnav"><button class="btn ghost" data-step="contact">Retour</button><button class="btn" data-step="done">Réserver et payer '+payAmt(amt)+'</button></div></section>';
@@ -338,7 +337,7 @@ V.addEventListener('click',e=>{
     if(!/^\S+@\S+\.\S+$/.test(c.mail.trim())){err('Vérifiez l\'adresse e-mail.');return}
     {const pb=window.Phone?Phone.problem(c.iso||'MA',c.tel,c.cc||'+212'):(c.tel.replace(/\D/g,'').length<6?'Indiquez un numéro de téléphone.':'');if(pb){err(pb);return}}}
   if(T.step==='pay'&&to==='done'){
-    if(!T.ok){err('Cochez la case des conditions générales pour continuer.');return}
+    if(!T.ok){err('Cochez la case des conditions générales pour continuer.');K.needOk();return}
     if(window.Promo&&Promo.unapplied()){err('Appliquez votre code promo, ou videz le champ.');return}
     if(window.Promo&&Promo.blocked(T.pay)){err('Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».');return}
     const lab=st.textContent,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng}),c=T.c,btn=st;
