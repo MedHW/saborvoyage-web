@@ -74,7 +74,7 @@ function dist(){
 function road(){
   const key=tripKey();
   if(!key||(T.dist&&T.dist.key===key)||T.pend===key)return false;
-  T.pend=key;dist().finally(()=>{T.pend='';if(document.querySelector('.tp'))page()});
+  T.pend=key;dist().finally(()=>{T.pend='';if(document.querySelector('.wrap.tp'))page()});
   return true;
 }
 function total(v){return one(v)+(T.trip==='ret'?one(v,null,true):0)}
@@ -182,8 +182,8 @@ function mount(el){
   });
   f.addEventListener('change',e=>{
     const t=e.target;
-    if(t.name==='tb-kind'){T.kind=t.value;if(T.kind==='city'){if(isAir(T.from))T.from=null;if(isAir(T.to))T.to=null}else if(!isAir(T.from)&&!isAir(T.to))T.from=null;T.veh=null;T.step='opt';redraw();if(document.querySelector('.tp'))page()}
-    else if(t.name==='tb-trip'){T.trip=t.value;if(T.trip==='ret'&&(!T.rdate||T.rdate<T.date))T.rdate=iso(addDays(new Date(T.date+'T12:00'),7));redraw();if(document.querySelector('.tp'))page()}
+    if(t.name==='tb-kind'){T.kind=t.value;if(T.kind==='city'){if(isAir(T.from))T.from=null;if(isAir(T.to))T.to=null}else if(!isAir(T.from)&&!isAir(T.to))T.from=null;T.veh=null;T.step='opt';redraw();if(document.querySelector('.wrap.tp'))page()}
+    else if(t.name==='tb-trip'){T.trip=t.value;if(T.trip==='ret'&&(!T.rdate||T.rdate<T.date))T.rdate=iso(addDays(new Date(T.date+'T12:00'),7));redraw();if(document.querySelector('.wrap.tp'))page()}
     else if(t.dataset.k){T[t.dataset.k]=t.dataset.k==='n'?+t.value:t.value;if(t.dataset.k==='n')sync();if(t.dataset.k==='date'&&T.rdate&&T.rdate<T.date){T.rdate=T.date;redraw()}else late()}
   });
   f.addEventListener('click',e=>{if(e.target.closest('.tb-swap')){[T.from,T.to]=[T.to,T.from];redraw()}});
@@ -313,17 +313,17 @@ function page(){
 }
 const V=document.getElementById('view');
 V.addEventListener('input',e=>{
-  const t=e.target;if(!t.closest('.tp'))return;
+  const t=e.target;if(!t.closest('.wrap.tp'))return;
   if(t.dataset.t)T[t.dataset.t]=t.value;
   if(t.dataset.c){T.c[t.dataset.c]=t.value;if(t.dataset.iso)T.c.iso=t.dataset.iso}
 });
 V.addEventListener('change',e=>{
-  const t=e.target;if(!t.closest('.tp'))return;
+  const t=e.target;if(!t.closest('.wrap.tp'))return;
   if(t.name==='tpay'){T.pay=t.value;page()}
   if(t.dataset.ok!=null)T.ok=t.checked;
 });
 V.addEventListener('click',e=>{
-  if(!e.target.closest('.tp'))return;
+  if(!e.target.closest('.wrap.tp'))return;
   const err=t=>{const x=V.querySelector('.tmain .tb-err');if(x){x.textContent=t;x.hidden=!t}if(t&&window.Stats)Stats.err(t,{k:'tr',i:T.veh?T.veh.id:'',u:'',x:T.step})};
   const s=e.target.closest('[data-seat]');if(s){T.seat=Math.max(0,Math.min(4,T.seat+ +s.dataset.seat));s.parentNode.querySelector('output').textContent=T.seat;return}
   if(e.target.closest('[data-ret]')){

@@ -26,7 +26,6 @@ html.rtl .lg-m a[aria-current]::after{content:' ✓'}
 html.rtl .lang+.call,html.rtl .call{margin-left:0}
 html.rtl .call{margin-right:auto}
 html.rtl .lang+.call{margin-right:0}
-html.rtl .tabs a small{left:auto;right:calc(50% + 8px)}
 
 /* portada, cartes, étapes */
 html.rtl .find{text-align:right}
@@ -60,5 +59,5 @@ html.rtl .tsteps li::after{right:auto;left:18px}
 
 @media(min-width:900px){html.rtl .lang,html.rtl .call{margin-right:0;margin-left:0}}
 html.rtl .cur-i{left:auto;right:11px}
-html.rtl .cur select{padding:8px 30px 8px 8px}
-@media(max-width:600px){html.rtl .cur-i{right:9px}html.rtl .cur select{padding:9px 26px 9px 2px}}
+html.rtl .cur .cur-b{padding:8px 30px 8px 8px}
+@media(max-width:600px){html.rtl .cur-i{right:9px}html.rtl .cur .cur-b{padding:9px 26px 9px 2px}}
