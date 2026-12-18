@@ -23,4 +23,10 @@ q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_
 $r = avail_public('villa', 'u1');
 ok(count($r['blocks']) === 2, 'reserva en curso de pago bloquea');
 ok(count(avail_public('villa', 'u2')['blocks']) === 0, 'otro apartamento libre');
+// Noche entre dos reservas: 3→5 y 6→10 dejan libre la noche del 5 al 6 (check-out 11:00, check-in 15:00 el mismo dia)
+$d0 = ics_add_days(today_ma(), 60);
+cal_update('villa--u3', function (array $d) use ($d0) { $d['blocks'][] = ['a' => $d0, 'b' => ics_add_days($d0, 2), 'src' => 'site', 't' => 'T1']; $d['blocks'][] = ['a' => ics_add_days($d0, 3), 'b' => ics_add_days($d0, 7), 'src' => 'site', 't' => 'T2']; return $d; }, 'test');
+ok(acc_clash('villa', 'u3', ics_add_days($d0, 2), ics_add_days($d0, 3), '') === null, 'la noche entre dos estancias sigue libre');
+ok(acc_clash('villa', 'u3', ics_add_days($d0, 1), ics_add_days($d0, 3), '') !== null, 'solapar una noche ocupada se rechaza');
+ok(acc_clash('villa', 'u3', ics_add_days($d0, 2), ics_add_days($d0, 4), '') !== null, 'invadir la noche siguiente se rechaza');
 exit($fail ? 1 : 0);

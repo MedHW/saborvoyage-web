@@ -111,6 +111,7 @@
 .trow.tot{border-top:1px solid var(--line);padding-top:12px;margin-top:12px !important;font-weight:800;font-size:19px}
 .trow small{display:block;font-size:12px;font-weight:500;color:var(--mut)}
 .tok,.k-cgv{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:6px 0 12px;cursor:pointer}
+.tfine{font-size:14px;line-height:1.5;margin:14px 0 4px;opacity:.8}
 .tok input,.k-cgv input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
 .tok a,.k-cgv a{color:var(--acc);font-weight:700}
 .tnav{display:flex;flex-wrap:wrap-reverse;gap:10px;justify-content:space-between;margin-top:8px}

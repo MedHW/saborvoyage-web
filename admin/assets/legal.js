@@ -20,10 +20,10 @@ Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne
 Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentification 3-D Secure par la banque du client. Les cartes Visa, Mastercard et les cartes marocaines sont acceptées. Sabor Voyage ne voit ni ne conserve aucun numéro de carte.
 
 ## 5. Annulation ou modification par le client
-Transferts : annulation gratuite jusqu'à 24 heures avant l'heure de prise en charge, avec remboursement intégral. Passé ce délai, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
+Transferts : modification ou annulation gratuite jusqu'à 48 heures avant l'heure de prise en charge, avec remboursement intégral. À moins de 48 heures, aucune modification n'est possible et, en cas d'annulation ou d'absence, la totalité du montant payé reste acquise à l'agence.
 Excursions : annulation gratuite jusqu'à 48 heures avant le départ. Passé ce délai, ou en cas d'absence au départ, le montant payé en ligne reste acquis à l'agence.
 Chauffeur privé : remboursement intégral si l'annulation est demandée plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent la prise en charge, ou en cas d'absence, l'agence conserve la totalité du montant de la réservation.
-Logements : annulation gratuite jusqu'à 7 jours avant l'arrivée. Entre 7 jours et 48 heures avant l'arrivée, l'acompte de 30 % reste acquis à l'agence. À moins de 48 heures, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence.
+Logements : annulation gratuite jusqu'à 7 jours avant l'arrivée. Entre 7 jours et 48 heures avant l'arrivée, l'acompte de 30 % reste acquis à l'agence. À moins de 48 heures, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence. Arrivée à partir de 15 h 00, départ avant 11 h 00.
 Une modification de date ou d'heure est gratuite, selon les disponibilités, si elle est demandée dans les mêmes délais.
 Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours.
 
@@ -36,7 +36,7 @@ Si le vol est retardé ou annulé, le client prévient l'agence dès que possibl
 Le nombre de passagers et de bagages ne peut pas dépasser la capacité du véhicule réservé. Un siège enfant est fourni gratuitement s'il est demandé à la réservation.
 
 ## 8. Logements
-Les heures d'arrivée et de départ sont indiquées sur le bon de réservation. Le logement est prévu pour le nombre de personnes réservé. Le client en prend soin et répond des dégâts qu'il cause. Les fêtes et les nuisances pour le voisinage sont interdites.
+L'arrivée se fait à partir de 15 h 00 et le départ avant 11 h 00. Le client indique son heure d'arrivée à la réservation ; elle figure sur le bon. Les nuits sont comptées de l'arrivée au départ : un séjour peut commencer le jour où un autre s'achève, la nuit entre deux réservations reste disponible. Le logement est prévu pour le nombre de personnes réservé. Le client en prend soin et répond des dégâts qu'il cause. Les fêtes et les nuisances pour le voisinage sont interdites.
 
 ## 9. Excursions
 Les horaires sont donnés à titre indicatif et peuvent varier selon la route et la météo. Le client signale à la réservation tout problème de santé ou de mobilité. Le guide peut modifier le programme pour des raisons de sécurité.
