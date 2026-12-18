@@ -136,7 +136,7 @@ function book(){
    +'<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(C.pay==='full'?' on':'')+'"><input type="radio" name="chpay" value="full"'+(C.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(net)+' par carte</small></span></label>'
    +'<label class="k-opt'+(C.pay==='dep'?' on':'')+'"><input type="radio" name="chpay" value="dep"'+(C.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+K.splitTxt(dep,net-dep,'au chauffeur')+'</span></label></fieldset>'+curNote()
    +(window.Promo?Promo.html('chauf',C.pay):'')+'<p class="ch-mut ch-cx"><b>Annulation.</b> Remboursement intégral si vous annulez plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent, l\'agence conserve la totalité du montant.</p>'
-   +'<label class="tok"><input type="checkbox" data-ok'+(C.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label><p class="tb-err" role="alert" hidden></p></div>'+sumBox()+'</div></div>'
+   +'<label class="tok"><input type="checkbox" data-ok'+(C.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label><p class="k-cd"><a href="/conditions/chauffeur">Conditions de ce service</a></p><p class="tb-err" role="alert" hidden></p></div>'+sumBox()+'</div></div>'
    +'<div class="bar bar-due"><span class="bd"><small>À payer maintenant</small><b>'+payAmt(S.due)+'</b></span><button class="btn" data-ch-pay>Réserver maintenant</button></div>';
 }
 /* ---------- page ---------- */

@@ -136,6 +136,7 @@ function render(){
     if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
     if(B.kind==='acc')h+='<div class="k-row"><span>Heure d\'arrivée</span><b>'+(B.arr||'15:00').replace(':','h')+'</b></div><p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
+    h+='<p class="k-cd"><a href="/conditions/'+(B.kind==='acc'?'logement':'excursion')+'">Conditions de ce service</a></p>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+payAmt(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
   }else{
