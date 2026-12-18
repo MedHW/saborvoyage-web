@@ -23,4 +23,8 @@ ok(chauf_price($c, 'Marrakech', 'd12') === 2400 && chauf_price($c, 'Marrakech', 
 ok(chauf_price($c, 'Ouarzazate', 'd8') === 1250 && chauf_price($c, 'Fès', 'd12') === 2500, 'coefficients 1,05');
 ok(count($c['cities']) === 8, 'les 8 villes sont proposées');
 ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['chauf_px_v1'])->fetch(), 'marqueur posé');
+ok($c['lead_h'] === 12 && $c['lead'] === 720, 'délai 12 h par défaut');
+ok($c['km_extra'] == 5.0 && $c['cancel_days'] === 5, 'km en plus 5 MAD, annulation 5 jours');
+doc_put('tarif', 'chauf', ['on' => true, 'km_extra' => '7,5', 'lead_h' => 24] + (doc_get('tarif', 'chauf') ?? []), 't');
+$c2 = chauf_conf(); ok($c2['km_extra'] == 7.5 && $c2['lead'] === 1440, 'réglages admin pris en compte');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);
