@@ -371,7 +371,7 @@ function calendars_page(array $u): never {
     $inner = '<h1>Calendriers</h1>' . nt_flash($err, $ok)
       . '<p class="hint">Deux calendriers alimentés par les réservations <b>payées</b> : un pour les séjours, un pour les trajets (heure de prise en charge et durée estimée d\'après la distance). Les réservations TEST, annulées, remboursées ou en attente n\'y figurent pas ; si une réservation change, l\'événement suit.</p>'
       . '<p class="hint"><b>Google Agenda</b> : « Autres agendas » → « + » → « À partir de l\'URL », collez le lien. Google se met à jour toutes les quelques heures. <b>Apple / Outlook</b> : bouton « S\'abonner ». Les liens contiennent des noms et téléphones de clients : ne les partagez qu\'avec l\'équipe.</p>'
-      . $blocks
+      . $blocks . ($u['role'] === 'owner' ? rem_status_html() : '')
       . ($u['role'] === 'owner' ? '<form method="post" onsubmit="return confirm(\'Les anciens liens cesseront de fonctionner. Continuer ?\')"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="regen"><button class="sv-btn ghost">Régénérer les liens</button> <small class="hint">si un lien a fuité</small></form>' : '');
     shell($u, 'cal', 'Calendriers', $inner);
 }

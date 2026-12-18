@@ -18,6 +18,7 @@ require __DIR__ . '/src/promo_views.php';
 require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
+require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
@@ -203,6 +204,13 @@ if ($path === '/ical/sync') {
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     $done = ical_sync_due(max(60, (int)($_GET['age'] ?? 600)), 45);
     echo 'ok ' . count($done) . " calendrier(s) lu(s)\n"; exit;
+}
+/* Recordatorio de la vispera (cron de Hostinger, cada hora): /cron/rappels?t=<clave>[&dry=1][&force=1] */
+if ($path === '/cron/rappels') {
+    if (!hash_equals(ical_token('cron-rem'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
+    header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
+    [$n, $ko, $list, $ran] = rem_run(isset($_GET['force']), isset($_GET['dry']));
+    echo $ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"; exit;
 }
 /* Calendarios de reservas confirmadas (equipo): URL secreta con token, ver src/notify.php */
 if (preg_match('#^/cal/([a-z]+)\.ics$#', $path, $m)) cal_serve($m[1]);
