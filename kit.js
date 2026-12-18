@@ -17,7 +17,20 @@ function split(total,disc,mode){
 }
 /* Bloc « à payer maintenant / solde » : se redessine avec le reste à chaque changement de formule */
 function dueBox(s,cls,restTxt){
-  return '<div class="'+cls+' k-due" data-due="'+s.due+'"><p class="k-drow"><span>À payer maintenant</span><b>'+payAmt(s.due)+'</b></p>'+(s.rest>0?'<p class="k-drow"><span>'+restTxt+'</span><b>'+payAmt(s.rest)+'</b></p>':'')+'</div>';
+  return '<div class="'+cls+' k-due" data-due="'+s.due+'"><p class="k-d1"><span>À payer maintenant</span><b>'+payAmt(s.due)+'</b></p>'+(s.rest>0?'<p class="k-d2"><span>'+restTxt+'</span><b>'+payAmt(s.rest)+'</b></p>':'')+'</div>';
+}
+/* Sous-texte d'une formule de paiement : deux lignes claires (montant, puis à qui) */
+function splitTxt(now,rest,who){
+  return '<small class="k-sp"><span><i>'+payAmt(now)+'</i> maintenant</span><span><i>'+payAmt(rest)+'</i> '+who+'</span></small>';
+}
+/* Conditions non cochées : on amène la case à l'écran et on la met en évidence, sans bouger la mise en page */
+function needOk(){
+  const bx=[...document.querySelectorAll('.tok,.k-cgv')].find(x=>x.offsetParent);if(!bx)return;
+  const inp=bx.querySelector('input'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  bx.scrollIntoView({block:'center',behavior:still?'auto':'smooth'});
+  bx.classList.remove('need');void bx.offsetWidth;bx.classList.add('need');
+  setTimeout(()=>{try{inp.focus({preventScroll:true})}catch(e){}},still?0:350);
+  if(!bx._need){bx._need=1;inp.addEventListener('change',()=>{if(inp.checked)bx.classList.remove('need')})}
 }
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -67,6 +80,7 @@ function total(){
   if(B.kind==='exc')return eprice(B.item).price*B.n;
   return null;
 }
+const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
 function openBooking(kind,item,unit,avail){
   B={kind,item,unit,step:1,n:Math.min(2,kind==='exc'&&+item.max||2),pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
@@ -85,7 +99,7 @@ function summary(){
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
-   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b><small>'+payAmt(dep)+' maintenant, '+payAmt(t-dep)+' sur place</small></span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
+   '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+splitTxt(dep,t-dep,'sur place')+'</span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
 }
 function render(){
   const it=B.item,t=total();
@@ -97,6 +111,7 @@ function render(){
     if(B.kind==='acc'){
       h+=field('Appartement','k-u','<select id="k-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+money(u.p)+' / nuit':'')+'</option>').join('')+'</select>');
       h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
+      h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
@@ -119,6 +134,7 @@ function render(){
       h+=Promo.html(B.kind,B.pay);
       if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
     if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
+    if(B.kind==='acc')h+='<div class="k-row"><span>Heure d\'arrivée</span><b>'+(B.arr||'15:00').replace(':','h')+'</b></div><p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
     h+='<button class="k-go" data-go="3">'+(amt==null?'Envoyer la demande':'Payer '+payAmt(amt)+' par carte')+'</button><p class="k-note">Paiement sur la page sécurisée Payzone, validé par 3-D Secure. Visa, Mastercard et cartes marocaines.</p><button class="k-back" data-go="1">Retour</button>';
@@ -150,12 +166,12 @@ body.addEventListener('click',e=>{
     const S=window.Stats;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;S&&Stats.err(B.name?'Indiquez un numéro de téléphone.':'Indiquez votre prénom et votre nom.',{x:'contact'});return}
     {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;S&&Stats.err(pb,{x:'contact'});return}}
-    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});return}
+    if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});needOk();return}
     if(window.Promo&&Promo.unapplied()){er.textContent='Appliquez votre code promo, ou videz le champ.';er.hidden=false;return}
     if(window.Promo&&Promo.blocked(B.pay)){er.textContent='Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
     const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
-    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
+    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00'});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
     return}
@@ -167,6 +183,7 @@ body.addEventListener('change',e=>{
   if(id==='k-u')B.unit=B.item.units[+e.target.value];
   if(id==='k-a'){B.a=e.target.value;if(B.b<=B.a)B.b=iso(addDays(new Date(B.a+'T12:00'),1))}
   if(id==='k-b')B.b=e.target.value>B.a?e.target.value:B.b;
+  if(id==='k-ar'){B.arr=e.target.value;return}
   if(id==='k-d')B.d=e.target.value;
   if(id==='k-h')B.h=e.target.value;
   if(id==='k-fr')B.from=e.target.value;if(id==='k-to')B.to=e.target.value;
@@ -187,7 +204,7 @@ function eprice(x){
   return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
 }
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={eprice,split,dueBox,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={eprice,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');
