@@ -11,7 +11,7 @@ const APP_GRACE_MIN = 5;     // minutes après l'heure avant l'alerte « pas com
 const APP_ESCALATE_MIN = 20; // deuxième alerte si toujours pas commencé
 const APP_PRE_MIN = 60;      // avis au chauffeur avant l'heure
 const APP_NODRV_MIN = 120;   // alerte « sans chauffeur » à partir de 2 h avant
-const APP_GEO_M = 250;       // fin automatique : à moins de 250 m de la destination
+const APP_GEO_M = 250; const APP_PICKUP_M = 150;       // fin automatique : à moins de 250 m de la destination
 const APP_LANGS = ['fr', 'en', 'es', 'ar'];
 /* Comptes de départ : seuls les HACHAGES sont dans le dépôt, jamais les mots de passe. Provisoires : à changer dès que possible. */
 const APP_SEED = [['mohamed', 'Mohamed', '$2y$10$KSEqoXbK0hwFV.TTbO2Le.kcVH7NyoAHWdiOeRy1xsg..MiRPwSR6'], ['badr', 'Badr', '$2y$10$jeG2dOJia5EEIUqy.vrc5.9arGyjeExz39AKAwNdxo/TKDMl.Ni/6']];
@@ -28,8 +28,13 @@ function ensure_app_schema(): void {
     try { $p->query('SELECT keep FROM app_dev LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_dev ADD COLUMN keep TINYINT NOT NULL DEFAULT 1'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS app_push (id $ai, user_id INT NOT NULL, eh VARCHAR(40) NOT NULL UNIQUE, endpoint $txt NOT NULL, created_at VARCHAR(19) NOT NULL, last_ok VARCHAR(19) NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_chat (id $ai, driver_id INT NOT NULL, from_id INT NOT NULL, from_name VARCHAR(80) NOT NULL DEFAULT '', from_role VARCHAR(6) NOT NULL, body VARCHAR(500) NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_chat_read (user_id INT NOT NULL, driver_id INT NOT NULL, last_id INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, driver_id))$eng");
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
     try { $p->query('SELECT tg_chat FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN tg_chat VARCHAR(24) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
+    foreach (['wa' => "VARCHAR(30) NOT NULL DEFAULT ''", 'prof_done' => 'TINYINT NOT NULL DEFAULT 0'] as $c => $def) {
+        try { $p->query("SELECT $c FROM cal_users LIMIT 1"); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN $c $def"); } catch (Throwable $e2) {} }
+    }
     nt_meta_table();
     app_seed_bosses();
 }
@@ -57,6 +62,8 @@ const APP_TX = [
     'assign' => ['fr' => 'Nouveau service : %s', 'en' => 'New service: %s', 'es' => 'Nuevo servicio: %s', 'ar' => 'خدمة جديدة: %s'],
     'unassign' => ['fr' => 'Service retiré : %s', 'en' => 'Service removed: %s', 'es' => 'Servicio retirado: %s', 'ar' => 'أُلغيت الخدمة: %s'],
     'day'    => ['fr' => 'Aujourd\'hui : %d service(s)', 'en' => 'Today: %d service(s)', 'es' => 'Hoy: %d servicio(s)', 'ar' => 'اليوم: %d خدمة'],
+    'reply'  => ['fr' => 'Réponse de %s', 'en' => 'Reply from %s', 'es' => 'Respuesta de %s', 'ar' => 'رد من %s'],
+    'arrive' => ['fr' => 'Sur place : %s', 'en' => 'On site: %s', 'es' => 'En el lugar: %s', 'ar' => 'وصل إلى المكان: %s'],
     'msg'    => ['fr' => 'Message de %s', 'en' => 'Message from %s', 'es' => 'Mensaje de %s', 'ar' => 'رسالة من %s'],
     'issue'  => ['fr' => 'Problème : %s', 'en' => 'Problem: %s', 'es' => 'Problema: %s', 'ar' => 'مشكلة: %s'],
     'cancel' => ['fr' => 'Service ANNULÉ : %s', 'en' => 'Service CANCELLED: %s', 'es' => 'Servicio ANULADO: %s', 'ar' => 'أُلغيت الخدمة: %s'],
@@ -147,6 +154,10 @@ function app_services(string $day, ?string $who = null): array {
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
         $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
+        $e['city'] = app_city($e);
+        $e['at_pickup'] = false;
+        if ($e['pos'] && isset($e['flat']) && $e['flat'] !== null && $e['state'] !== 'done' && strtotime($e['pos']['at'] . ' UTC') > time() - 600)
+            $e['at_pickup'] = app_dist_m($e['pos']['lat'], $e['pos']['lng'], (float)$e['flat'], (float)$e['flng']) <= APP_PICKUP_M;
         $dt = $e['time'] !== '' ? app_dt($day, $e['time']) : null;
         $e['mins'] = $dt ? (int)floor(($dt->getTimestamp() - $now->getTimestamp()) / 60) : null; // minutes avant l'heure (négatif : en retard)
         $e['late'] = $e['cal'] !== 'ac' && $e['state'] === 'todo' && $e['mins'] !== null && $e['mins'] <= -APP_GRACE_MIN;
@@ -225,8 +236,16 @@ function app_dist_m(float $a, float $b, float $c, float $d): float {
 }
 /** Position envoyée par l'app d'un chauffeur pendant un service. Fin automatique après deux relevés consécutifs près de la destination. Retourne true si le service vient de se terminer. */
 function app_ping(array $s, array $u, float $lat, float $lng): bool {
-    if ($s['state'] !== 'doing' || $lat < 20 || $lat > 37 || $lng < -18 || $lng > 0) return false;
+    if (!in_array($s['state'], ['todo', 'doing'], true) || $lat < 20 || $lat > 37 || $lng < -18 || $lng > 0) return false;
     $now = gmdate('Y-m-d H:i:s');
+    if ($s['state'] === 'todo') { // avant de commencer : on retient la position pour savoir si le chauffeur est au point de prise en charge
+        if (!q('SELECT 1 FROM app_svc WHERE ev=?', [$s['id']])->fetch()) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$s['id'], 'todo']);
+        q('UPDATE app_svc SET lat=?, lng=?, pos_at=? WHERE ev=?', [$lat, $lng, $now, $s['id']]);
+        if (isset($s['flat']) && $s['flat'] !== null && app_dist_m($lat, $lng, (float)$s['flat'], (float)$s['flng']) <= APP_PICKUP_M) {
+            foreach (app_bosses() as $b) app_notify((int)$b['id'], 'arrive', app_t('arrive', app_lang_of($b), tc_label($u) . ' · ' . app_summary($s)), '', $s['id'], 'arr:' . $s['id'] . ':' . $b['id'], tc_label($u));
+        }
+        return false;
+    }
     $near = 0;
     if (isset($s['tlat'], $s['tlng']) && $s['tlat'] !== null && $s['started_at'] && strtotime($s['started_at'] . ' UTC') < time() - 120) {
         $near = app_dist_m($lat, $lng, (float)$s['tlat'], (float)$s['tlng']) <= APP_GEO_M ? 1 : 0;
@@ -339,7 +358,7 @@ function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token
 
 /* ---------- Réponses JSON pour l'application ---------- */
 function app_public(array $s, bool $admin): array {
-    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'map', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref'];
+    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref'];
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
     return $o;
@@ -348,10 +367,95 @@ function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
     $sv = app_services($day, $admin ? null : tc_label($u));
     $drivers = [];
-    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
+    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u)], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'),
         'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col,
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
+        'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
+}
+
+
+/* ---------- Messagerie interne : un fil par chauffeur, direction ↔ chauffeur ---------- */
+function app_chat_mark(int $uid, int $drv): void {
+    $m = (int)(q('SELECT MAX(id) m FROM app_chat WHERE driver_id=?', [$drv])->fetch()['m'] ?? 0);
+    if (q('SELECT 1 FROM app_chat_read WHERE user_id=? AND driver_id=?', [$uid, $drv])->fetch()) q('UPDATE app_chat_read SET last_id=? WHERE user_id=? AND driver_id=?', [$m, $uid, $drv]);
+    else q('INSERT INTO app_chat_read (user_id,driver_id,last_id) VALUES (?,?,?)', [$uid, $drv, $m]);
+}
+/** Mensajes sin leer para esta persona: el chófer ve los de dirección; dirección ve los de cada chófer. [driver_id => n] para dirección, entero para chófer. */
+function app_chat_unread(array $u) {
+    $uid = (int)$u['id'];
+    if (app_role($u) === 'admin') {
+        $n = 0;
+        foreach (q("SELECT c.driver_id d, COUNT(*) n FROM app_chat c WHERE c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.driver_id),0) GROUP BY c.driver_id", [$uid])->fetchAll() as $r) $n += (int)$r['n'];
+        return $n;
+    }
+    return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$uid, $uid, $uid])->fetch()['n'];
+}
+function app_chat_send(array $from, array $drv, string $text, string $ev = ''): bool {
+    $text = trim(mb_substr(strip_tags($text), 0, 500));
+    if ($text === '') return false;
+    $isDrv = (int)$from['id'] === (int)$drv['id'];
+    q('INSERT INTO app_chat (driver_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?)', [$drv['id'], $from['id'], tc_label($from), $isDrv ? 'driver' : 'boss', $text, mb_substr($ev, 0, 64), gmdate('Y-m-d H:i:s')]);
+    $id = (int)db()->lastInsertId();
+    app_chat_mark((int)$from['id'], (int)$drv['id']);
+    $who = tc_label($from);
+    if ($isDrv) { foreach (app_bosses() as $b) app_notify((int)$b['id'], 'reply', app_t('reply', app_lang_of($b), $who), $text, $ev, 'chat:' . $id . ':' . $b['id'], $who); }
+    else app_notify((int)$drv['id'], 'msg', app_t('msg', app_lang_of($drv), $who), $text, $ev, 'chat:' . $id . ':' . $drv['id'], $who);
+    return true;
+}
+function app_chat_thread(int $drv, int $limit = 80): array {
+    $rows = q('SELECT * FROM app_chat WHERE driver_id=? ORDER BY id DESC LIMIT ' . (int)$limit, [$drv])->fetchAll();
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'role' => $r['from_role'], 'from' => $r['from_name'], 'body' => $r['body'], 'ev' => $r['ev'], 'at' => $r['created_at']], array_reverse($rows));
+}
+/** Para dirección: un resumen por chófer activo (último mensaje y sin leer). */
+function app_chat_threads(array $u): array {
+    $out = [];
+    foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) {
+        $last = q('SELECT * FROM app_chat WHERE driver_id=? ORDER BY id DESC LIMIT 1', [$d['id']])->fetch();
+        $un = (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$d['id'], $u['id'], $d['id']])->fetch()['n'];
+        $out[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'last' => $last ? $last['body'] : '', 'last_role' => $last ? $last['from_role'] : '', 'at' => $last ? $last['created_at'] : '', 'unread' => $un];
+    }
+    usort($out, fn($a, $b) => [$b['unread'] > 0, $b['at']] <=> [$a['unread'] > 0, $a['at']]);
+    return $out;
+}
+
+
+/* ---------- Ville d'un service (filtre de la direction) ---------- */
+const APP_CITIES = ['Marrakech' => [31.63, -8.01], 'Agadir' => [30.42, -9.60], 'Essaouira' => [31.51, -9.77], 'Ouarzazate' => [30.92, -6.89], 'Casablanca' => [33.57, -7.59], 'Rabat' => [34.02, -6.84],
+    'Fès' => [34.03, -5.00], 'Tanger' => [35.77, -5.80], 'Chefchaouen' => [35.17, -5.27], 'Meknès' => [33.89, -5.55], 'Merzouga' => [31.10, -4.01], 'Taghazout' => [30.54, -9.71]];
+function app_city(array $e): string {
+    if (isset($e['flat']) && $e['flat'] !== null) {
+        $best = ''; $bd = 60000.0;
+        foreach (APP_CITIES as $n => [$la, $lo]) { $d = app_dist_m((float)$e['flat'], (float)$e['flng'], $la, $lo); if ($d < $bd) { $bd = $d; $best = $n; } }
+        if ($best !== '') return $best;
+    }
+    $txt = mb_strtolower(($e['from'] ?? '') . ' ' . ($e['hotel'] ?? '') . ' ' . ($e['label'] ?? ''));
+    foreach (APP_CITIES as $n => $_) if (str_contains($txt, mb_strtolower($n))) return $n;
+    return $e['cal'] === 'ex' || $e['cal'] === 'ac' ? 'Marrakech' : '';
+}
+
+/* ---------- Profil du chauffeur et création de chauffeurs depuis l'app ---------- */
+function app_profile_save(array $u, array $in): ?string {
+    $tel = trim(preg_replace('/[^\d+ ]/', '', mb_substr((string)($in['phone'] ?? ''), 0, 30)));
+    $same = !empty($in['same']);
+    $wa = $same ? $tel : trim(preg_replace('/[^\d+ ]/', '', mb_substr((string)($in['wa'] ?? ''), 0, 30)));
+    $em = mb_substr(trim((string)($in['email'] ?? '')), 0, 120);
+    if (strlen(preg_replace('/\D/', '', $tel)) < 8) return 'phone';
+    if (!$same && strlen(preg_replace('/\D/', '', $wa)) < 8) return 'wa';
+    if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return 'email';
+    q('UPDATE cal_users SET phone=?, wa=?, email=?, prof_done=1 WHERE id=?', [$tel, $wa, $em, $u['id']]);
+    return null;
+}
+function app_driver_create(array $by, string $name, string $username, string $pw): array {
+    $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
+    if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, 'Nom ou utilisateur invalide (3 à 30 caractères : lettres, chiffres, . _ -).'];
+    if ($e = pw_strong($pw)) return [false, $e];
+    if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) return [false, 'Cet utilisateur existe déjà.'];
+    foreach (q("SELECT * FROM cal_users WHERE role='driver'")->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'Un chauffeur porte déjà ce nom.'];
+    q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]);
+    tc_colors([$name]);
+    audit('cal_user_cree', ['id' => $by['id'], 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $un, 'driver');
+    return [true, ''];
 }

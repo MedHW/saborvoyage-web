@@ -119,6 +119,30 @@ if (str_starts_with($path, '/app/api/')) {
         } else $rows = q('SELECT * FROM app_msg WHERE user_id=? ORDER BY id DESC LIMIT 60', [$au['id']])->fetchAll();
         json_out(['msgs' => array_map(fn($r) => ['id' => (int)$r['id'], 'kind' => $r['kind'], 'title' => $r['title'], 'body' => $r['body'], 'ev' => $r['ev'], 'from' => $r['from_name'], 'at' => $r['created_at'], 'read' => $r['read_at'] !== null], $rows)]);
     }
+    if ($api === 'profile' && $method === 'POST') { $e = app_profile_save($au, $in); $e ? json_out(['error' => $e], 400) : json_out(['ok' => true]); }
+    if ($api === 'driver/create' && $method === 'POST') {
+        if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
+        $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
+    }
+    if ($api === 'chat') {
+        if ($method === 'POST') {
+            $text = (string)($in['text'] ?? '');
+            $drv = $isAdmin ? q("SELECT * FROM cal_users WHERE id=? AND role='driver' AND active=1", [(int)($in['with'] ?? 0)])->fetch() : $au;
+            if (!$drv || trim($text) === '') json_out(['error' => 'Message vide ou chauffeur introuvable.'], 400);
+            if (!$isAdmin && app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
+            app_chat_send($au, $drv, $text, (string)($in['ev'] ?? ''));
+            json_out(['ok' => true, 'thread' => app_chat_thread((int)$drv['id'])]);
+        }
+        if ($isAdmin && !isset($_GET['with'])) json_out(['threads' => app_chat_threads($au)]);
+        $did = $isAdmin ? (int)$_GET['with'] : (int)$au['id'];
+        json_out(['thread' => app_chat_thread($did)]);
+    }
+    if ($api === 'chat/read' && $method === 'POST') {
+        $did = $isAdmin ? (int)($in['with'] ?? 0) : (int)$au['id'];
+        if ($did > 0) app_chat_mark((int)$au['id'], $did);
+        json_out(['ok' => true]);
+    }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
     /* --- actions sur un service --- */
     if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue'], true) && $method === 'POST') {
@@ -164,7 +188,7 @@ if (str_starts_with($path, '/app/api/')) {
             $text = trim(mb_substr(strip_tags((string)($in['text'] ?? '')), 0, 300));
             $d = app_driver_user((string)($s['who'] ?? ''));
             if ($text === '' || !$d) json_out(['error' => 'Aucun chauffeur attribué ou message vide.'], 400);
-            app_notify((int)$d['id'], 'msg', app_t('msg', app_lang_of($d), tc_label($au)), $text, $ev, 'msg:' . $ev . ':' . $d['id'] . ':' . bin2hex(random_bytes(4)), tc_label($au));
+            app_chat_send($au, $d, $text, $ev);
             json_out(['ok' => true]);
         }
     }

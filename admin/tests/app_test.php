@@ -103,6 +103,37 @@ $gs = q("SELECT id FROM cal_users WHERE username='gest'")->fetch(); $mkdev((int)
 ok(app_me() === null && app_me(true) !== null, 'un gestor de alojamientos no entra en la app pero sí conserva la sesión del calendario');
 $n0 = app_device_count((int)$hz['id']); ok($n0 >= 1 && app_revoke_all((int)$hz['id']) === $n0 && app_device_count((int)$hz['id']) === 0, 'revocar cierra todos los dispositivos de la persona');
 
+/* --- Itinéraire, position en attente de départ, ville --- */
+$sFar = app_find($rNone . '-out');
+ok(($sFar['city'] ?? '') === 'Marrakech' && $sFar['flat'] !== null, 'la ville se déduit des coordonnées de départ');
+ok(app_ping($sFar, $hz, 31.60, -8.03) === false, 'un relevé avant de commencer ne termine rien');
+$nArr = (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='arrive'")->fetch()['c']; ok($nArr === 2, 'la direction reçoit « sur place » (' . $nArr . ')');
+app_ping($sFar, $hz, 31.60, -8.03); ok((int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='arrive'")->fetch()['c'] === 2, 'un seul avis « sur place » par personne');
+$sFar = array_column(app_services($day), null, 'id')[$rNone . '-out']; ok($sFar['at_pickup'] === true && $sFar['state'] === 'todo', 'la direction voit que le chauffeur est au point de prise en charge');
+app_ping($sFar, $hz, 31.70, -8.10); $sFar = array_column(app_services($day), null, 'id')[$rNone . '-out']; ok($sFar['at_pickup'] === false, 'loin du départ : pas « sur place »');
+/* --- Messagerie de ida y vuelta --- */
+$boss = $bs[0]; q("DELETE FROM app_msg WHERE kind IN ('msg','reply')");
+ok(app_chat_send($boss, $hz, 'Salut Hamza, vol à l\'heure') && !app_chat_send($boss, $hz, '   '), 'dirección escribe; un mensaje vacío se rechaza');
+ok(app_chat_unread($hz) === 1 && app_chat_unread($boss) === 0, 'el chófer ve 1 sin leer; dirección no');
+ok(q("SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND kind='msg'", [$hz['id']])->fetch()['c'] == 1, 'al chófer le llega como aviso');
+app_chat_mark((int)$hz['id'], (int)$hz['id']); ok(app_chat_unread($hz) === 0, 'al abrir el hilo queda leído');
+app_chat_send($hz, $hz, 'Bien reçu, je suis sur place');
+ok(app_chat_unread($boss) === 1 && q("SELECT COUNT(*) c FROM app_msg WHERE kind='reply'")->fetch()['c'] == 2, 'la respuesta llega a cada persona de dirección como aviso');
+$th = app_chat_thread((int)$hz['id']); ok(count($th) === 2 && $th[0]['role'] === 'boss' && $th[1]['role'] === 'driver', 'hilo por chófer, en orden');
+$sm = app_chat_threads($boss); $row = array_values(array_filter($sm, fn($r) => $r['name'] === 'Hamza'))[0]; ok($row['unread'] === 1 && $row['last_role'] === 'driver', 'resumen del hilo para dirección');
+app_chat_mark((int)$boss['id'], (int)$hz['id']); ok(app_chat_unread($boss) === 0, 'dirección lo marca leído');
+/* --- Perfil del chófer y alta de chóferes desde la app --- */
+ok(app_profile_save($hz, ['phone' => '12']) === 'phone', 'teléfono demasiado corto');
+ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 0, 'wa' => '1']) === 'wa', 'WhatsApp distinto inválido');
+ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 1, 'email' => 'no-es-correo']) === 'email', 'correo inválido');
+ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 1]) === null, 'correo opcional');
+$hz2 = q('SELECT * FROM cal_users WHERE id=?', [$hz['id']])->fetch(); ok($hz2['wa'] === '+212 600 123 456' && (int)$hz2['prof_done'] === 1, '«mismo número» copia el teléfono al WhatsApp');
+app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 0, 'wa' => '+212 611 222 333', 'email' => 'h@x.com']); ok(q('SELECT wa FROM cal_users WHERE id=?', [$hz['id']])->fetch()['wa'] === '+212 611 222 333', 'WhatsApp distinto guardado');
+ok(app_driver_create($boss, 'Samir Alami', 'samir', 'corta')[0] === false, 'clave débil rechazada');
+ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === true, 'chófer creado desde la app');
+ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
+$sm = q("SELECT * FROM cal_users WHERE username='samir'")->fetch(); ok($sm && app_role($sm) === 'driver' && (int)$sm['prof_done'] === 0 && tc_login('samir', 'Sabor-Samir-2026')[0] !== null, 'entra con su clave y le falta completar el perfil');
+
 /* --- VAPID: firma ES256 verificable --- */
 $h = app_vapid_header('https://fcm.googleapis.com/fcm/send/abc');
 ok(preg_match('/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]{87})$/', $h, $m) === 1, 'cabecera VAPID bien formada');
