@@ -11,7 +11,7 @@ const TC_CALS = ['tr' => 'Trajets', 'ex' => 'Excursions', 'ac' => 'Logements'];
 const TC_PALETTE = ['#A8512D', '#2F5D7C', '#3E6B4E', '#6B4A7A', '#C08A12', '#1F7A7A', '#B03A5B', '#4B5FA8', '#7A8A2F', '#5C6B73', '#9C2F2F', '#D96C9E', '#2E9BD6', '#2B2B2B', '#7BB661', '#E0832F'];
 const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture seule'];
 /** Rôles des comptes du calendrier. coord = répartiteur (voit les calendriers cochés, peut attribuer les chauffeurs) ; les trois autres ne voient QUE ce qui leur est confié. */
-const TC_ROLES = ['coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 const TC_ROLE_CAL = ['driver' => 'tr', 'stays' => 'ac', 'tours' => 'ex'];
 
 function ensure_tc_schema(): void {
@@ -27,6 +27,11 @@ function ensure_tc_schema(): void {
         try { $p->exec("ALTER TABLE cal_users ADD COLUMN role VARCHAR(8) NOT NULL DEFAULT 'coord'"); } catch (Throwable $e2) {}
         try { $p->exec("ALTER TABLE cal_users ADD COLUMN scope VARCHAR(1000) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
     }
+    try { $p->query('SELECT phone FROM cal_users LIMIT 1'); } catch (Throwable $e) {
+        try { $p->exec("ALTER TABLE cal_users ADD COLUMN phone VARCHAR(30) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
+        try { $p->exec("ALTER TABLE cal_users ADD COLUMN email VARCHAR(120) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
+        try { $p->exec("ALTER TABLE cal_users ADD COLUMN alang VARCHAR(2) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {}
+    }
     try { $p->query('SELECT scope FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE users ADD COLUMN scope VARCHAR(200) NULL'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS cal_colors (who VARCHAR(80) NOT NULL PRIMARY KEY, color VARCHAR(7) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS cal_tasks (id VARCHAR(16) NOT NULL PRIMARY KEY, txt VARCHAR(300) NOT NULL, term VARCHAR(8) NOT NULL DEFAULT 'short', state VARCHAR(8) NOT NULL DEFAULT 'todo', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts INT NOT NULL DEFAULT 0, up_ts INT NOT NULL DEFAULT 0)$eng");
@@ -40,13 +45,14 @@ function tc_cals_clean($v): string {
 }
 function tc_role(array $u): string { return isset(TC_ROLES[$u['role'] ?? '']) ? (string)$u['role'] : 'coord'; }
 function tc_user_cals(array $u): array {
+    if (tc_role($u) === 'boss') return array_keys(TC_CALS);
     if (isset(TC_ROLE_CAL[tc_role($u)])) return [TC_ROLE_CAL[tc_role($u)]];
     return array_values(array_filter(explode(',', (string)$u['cals']), fn($k) => isset(TC_CALS[$k])));
 }
 /** Éléments confiés à un gestionnaire (identifiants de logements ou d'excursions) ; '*' = tous. */
 function tc_scope(array $u): array { return array_values(array_filter(array_map('trim', explode(',', (string)($u['scope'] ?? ''))), fn($x) => $x !== '')); }
 function tc_can_tasks(array $u): bool { return !empty($u['tasks']); }
-function tc_can_edit(array $u): bool { return tc_role($u) === 'coord' && ($u['level'] ?? '') === 'edit'; }
+function tc_can_edit(array $u): bool { return in_array(tc_role($u), ['coord', 'boss'], true) && ($u['level'] ?? '') === 'edit'; }
 function tc_label(array $u): string { return trim((string)$u['name']) !== '' ? trim((string)$u['name']) : (string)$u['username']; }
 
 function tc_me(): ?array {
@@ -109,12 +115,13 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
                 $out[] = $base + ['id' => $b['ref'] . '-' . $tag, 'date' => $date, 'time' => $time, 'min' => $mins, 'from' => (string)($f['name'] ?? '?'), 'to' => (string)($t['name'] ?? '?'),
                     'back' => $tag === 'back', 'pax' => (int)($d['passengers'] ?? 0), 'vehicle' => (string)($d['vehicle_label'] ?? ''), 'flight' => (string)($d['flight'] ?? ''),
                     'seats' => (int)($d['child_seats'] ?? 0), 'km' => (int)round((float)($d['km'] ?? 0)),
+                    'flat' => isset($f['lat']) ? (float)$f['lat'] : null, 'flng' => isset($f['lng']) ? (float)$f['lng'] : null, 'tlat' => isset($t['lat']) ? (float)$t['lat'] : null, 'tlng' => isset($t['lng']) ? (float)$t['lng'] : null,
                     'map' => (isset($f['lat'], $f['lng'], $t['lat'], $t['lng'])) ? 'https://www.google.com/maps/dir/?api=1&origin=' . $f['lat'] . ',' . $f['lng'] . '&destination=' . $t['lat'] . ',' . $t['lng'] : ''];
             }
         } elseif ($kind === 'exc') {
             $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'item' => (string)$b['item_id'], 'pax' => (int)($d['people'] ?? 0), 'hotel' => (string)($d['hotel'] ?? '')];
         } else {
-            $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'end' => (string)$b['ends_on'], 'item' => (string)$b['item_id'], 'row' => $b['item_id'] . '--' . $b['unit_id'], 'pax' => (int)($d['guests'] ?? 0),
+            $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'end' => (string)$b['ends_on'], 'item' => (string)$b['item_id'], 'row' => $b['item_id'] . '--' . $b['unit_id'], 'arr' => (string)($d['arr'] ?? ''), 'pax' => (int)($d['guests'] ?? 0),
                 'nights' => (int)($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on']))];
         }
     }

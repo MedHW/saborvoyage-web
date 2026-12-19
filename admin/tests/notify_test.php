@@ -73,7 +73,7 @@ $r4 = $mk('transfer', 'Test2', $tr, '2027-01-10', '2027-01-14'); q('UPDATE booki
 ok($sends() === 2, 'reservas TEST/sandbox no avisan');
 /* 4b. Temas: Total + uno por tipo, cada aviso al suyo (y a Total), sin duplicados */
 [$g, $m] = tg_make_topics(); ok($g && nt_meta_get('tg_th_tot') === '10' && nt_meta_get('tg_th_exc') === '40', 'temas creados: ' . $m);
-[$g2, $m2] = tg_make_topics(); ok($g2 && str_contains($m2, 'existent') && substr_count(file_get_contents($log), 'createForumTopic') === 4, 'crear temas dos veces no duplica');
+[$g2, $m2] = tg_make_topics(); ok($g2 && str_contains($m2, 'existent') && substr_count(file_get_contents($log), 'createForumTopic') === 5, 'crear temas dos veces no duplica');
 $before = $sends();
 $re = $mk('transfer', 'Zoé', $tr, '2027-01-10', '2027-01-14', 'payzone', 48000); q('UPDATE bookings SET email=? WHERE ref=?', ['zoe@example.com', $re]); $pay($re); $pay($re);
 $lines = array_values(array_filter($sent(), fn($l) => str_contains($l, 'sendMessage'))); $mine = array_slice($lines, $before);

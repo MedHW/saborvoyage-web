@@ -84,3 +84,16 @@ Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (tra
 ## Calendrier d'équipe · calendar.saborvoyage.com
 
 Dossier `calendar/` (sous-domaine séparé, même base de données que l'admin ; il charge `../admin/src`). Trois calendriers : trajets, excursions, logements, alimentés par les réservations **payées** réelles. Comptes propres au calendrier (table `cal_users`), créés dans **Admin > Équipe > Accès au calendrier** : identifiant, mot de passe, calendriers visibles, niveau « Peut attribuer » ou « Lecture seule ». « Qui s'en occupe » est enregistré dans `cal_assign`. Sous-domaine Hostinger : dossier racine `public_html/calendar`. Facultatif : `'calendar_url'` dans `config.local.php`.
+
+## Application Android (chauffeurs et direction) · `calendar.saborvoyage.com/app`
+
+PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. Code : `admin/src/app.php` (serveur), `calendar/index.php` (routes `/app`, `/app/api/*`, `/cron/app`), `calendar/assets/app.js|css`, `calendar/sw.js`. Test : `php admin/tests/app_test.php` (CI « db-smoke »).
+
+- **Comptes** : ceux d'Admin > Équipe (table `cal_users`). Rôle **Chauffeur** = ses services ; rôle **Direction (application)** = tout, alertes, appels. Mohamed et Badr sont créés une seule fois au premier accès (`APP_SEED`, uniquement des hachages ; mots de passe provisoires à changer dans Équipe).
+- **Services** : réservations payées et réelles (trajets, chauffeur privé, excursions, arrivées en logement) + l'attribution du calendrier (`cal_assign`). États dans `app_svc` : pas commencé → en cours → terminé (bouton, ou position à moins de 250 m de la destination, deux relevés de suite).
+- **Avis** : Web Push **sans contenu** (VAPID, clé générée dans `meta.vapid_pem`) ; le service worker lit ensuite `/app/api/inbox?sw=1`. Boîte de réception dans `app_msg` (une seule fois par `dkey`). 1 h avant → chauffeur ; 5 min après l'heure sans « Commencer » → direction (+ chauffeur + Telegram), rappel à 20 min ; sans chauffeur à 2 h → direction. Résumé du matin dès 7 h.
+- **Cron** (Hostinger > Avancé > Tâches Cron, toutes les 5 min) : la commande est affichée dans Admin > Équipe (`/cron/app?t=…`). Sans cron, les contrôles se font tout de même chaque fois que quelqu'un a l'application ouverte.
+- **Limites** : la position n'est suivie que application ouverte (une PWA ne peut pas la suivre en arrière-plan) ; une excursion sans heure n'a pas d'alerte de retard tant que la direction n'a pas fixé une heure dans l'application.
+
+### Telegram × application
+`admin/src/tgdrv.php`. Tema **« Statut des trajets »** del grupo (se crea con « Créer les thèmes » en Admin > Avis Telegram): programa del día a las 7 h y cada cambio (commencé, terminé, retard, sans chauffeur, problème signalé, annulation). **Mensajes privados** del bot a cada chauffeur (y a la dirección que se vincule): solo sus servicios, con botones « Commencer » / « Terminer » y `/today`. Vinculación: Admin > Équipe > ficha de la persona > Telegram (enlace + QR `t.me/<bot>?start=<id>-<código>`; basta pulsar « Démarrer » una vez). Requiere activar el webhook una vez (« Activer les messages privés » en Admin > Avis Telegram → `setWebhook` a `/tg/hook`, firmado con `secret_token`). « Détecter le groupe » retira el webhook y lo vuelve a poner. Test: `php admin/tests/tgdrv_test.php` (falso servidor `tg_stub.php`).

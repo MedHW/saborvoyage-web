@@ -69,7 +69,7 @@ function tg_call(string $method, array $p = [], int $timeout = 5): array {
 }
 /* Destinos: 'tot' (todas las reservas) + uno por tipo. Un solo grupo con «Thèmes» (foros) y un tema por destino, que el propio bot crea;
    o, si se prefiere, un chat distinto por destino en config.local.php: 'telegram' => ['chats' => ['tot' => '-100…', 'trf' => '-100…:7', 'acc' => …, 'exc' => …]] («chat» o «chat:tema»). */
-const TG_DEST = ['tot' => 'Total', 'trf' => 'Trajets', 'acc' => 'Logements', 'exc' => 'Excursions'];
+const TG_DEST = ['tot' => 'Total', 'trf' => 'Trajets', 'acc' => 'Logements', 'exc' => 'Excursions', 'sta' => 'Statut des trajets'];
 function tg_kind_dest(string $kind): string { return ['transfer' => 'trf', 'chauf' => 'trf', 'acc' => 'acc', 'exc' => 'exc'][$kind] ?? 'tot'; }
 /** [chat, tema|null] de un destino, o null si no hay chat. */
 function tg_target(string $dest): ?array {
@@ -211,6 +211,7 @@ function tg_detect_chat(): array {
         }
         if ($best === null) return [false, 'Aucun message trouvé (Telegram ne renvoie aucune mise à jour pour ce bot). ' . tg_diag_line() . ' Dans le groupe, écrivez « /start@' . (tg_me()['username'] ?? 'votre_bot') . ' » puis recliquez ; vérifiez aussi que le bot du groupe est bien celui de ce jeton.'];
         nt_meta_set('tg_chat', $best['id']);
+        if (nt_meta_get('tg_hook') === '1') tgd_hook_set(); // la détection retire le webhook des messages privés : on le remet
         return [true, 'Discussion détectée' . ($best['name'] !== '' ? ' : ' . $best['name'] : '') . ($best['grp'] ? '' : ' (conversation privée, pas un groupe)') . '. Envoyez maintenant le message de test.'];
     } catch (Throwable $e) { return [false, $e->getMessage()]; }
 }
@@ -314,6 +315,7 @@ function telegram_page(array $u): never {
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
         elseif (($_POST['do'] ?? '') === 'detect') { [$good, $m] = tg_detect_chat(); $good ? $ok = $m : $err = $m; audit('telegram_detect', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'diag') { $ok = tg_diag_line(); }
+        elseif (($_POST['do'] ?? '') === 'hook') { [$good, $m] = tgd_hook_set(); $good ? $ok = $m : $err = $m; audit('telegram_hook', $u, 'telegram', '', $good ? 'ok' : 'échec'); }
         elseif (($_POST['do'] ?? '') === 'history') {
             if (!tg_ready()) $err = 'Telegram n\'est pas prêt.';
             else { $r = tg_history_send(); audit('telegram_historique', $u, 'telegram', '', $r['sent'] . ' envoyés, ' . $r['left'] . ' restants');
@@ -346,6 +348,7 @@ function telegram_page(array $u): never {
       . '<p>' . $st($tok !== '', 'Bot connecté', 'Jeton manquant') . ' ' . $st($chat !== '', 'Groupe connu', 'Groupe non détecté') . ' ' . implode(' ', $th) . '</p>'
       . ($ready ? '<p>' . $btn('test', 'Envoyer un message de test', '') . '</p>'
                 : '<p class="hint">Connexion incomplète : écrivez un message dans le groupe, puis lancez les deux étapes. Le jeton se met dans <code>sabor-private/config.php</code>.</p><p>' . $btn('detect', 'Détecter le groupe', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('diag', 'Diagnostic', 'ghost') . '</p>')
+      . ($tok !== '' ? '<p>' . $st(tgd_hook_active(), 'Messages privés aux chauffeurs : actifs', 'Messages privés aux chauffeurs : à activer') . ' ' . (tgd_hook_active() ? '' : $btn('hook', 'Activer les messages privés', 'ghost')) . '</p>' : '')
       . ($hp ? '<p class="hint">' . $hp . ' paiement(s) déjà encaissé(s) pas encore annoncé(s).</p><p>' . $btn('history', 'Envoyer les paiements déjà encaissés', 'ghost') . '</p>' : '');
     shell($u, 'tg', 'Avis Telegram', $inner);
 }

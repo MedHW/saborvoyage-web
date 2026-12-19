@@ -1,0 +1,343 @@
+<?php
+declare(strict_types=1);
+/* Application « Sabor Voyage Équipe » (PWA Android) : calendar.saborvoyage.com/app
+   - Chauffeurs : leurs services du jour, « Commencer » / « Terminer », position (avec leur permission), avis 1 h avant.
+   - Direction (rôle « boss ») : tous les services du jour, barre d'état, filtres, alertes de retard, appel / WhatsApp / message au chauffeur.
+   Tout vient des réservations PAYÉES et réelles (tc_events) et de l'attribution du calendrier (cal_assign) : une seule source de vérité.
+   Avis : Web Push SANS contenu (seul le VAPID est nécessaire) ; le service worker lit ensuite la boîte de réception du serveur.
+   Le cron (/cron/app, toutes les 5 min) envoie les avis 1 h avant et les alertes de retard ; l'app ouverte déclenche aussi le même contrôle. */
+
+const APP_GRACE_MIN = 5;     // minutes après l'heure avant l'alerte « pas commencé »
+const APP_ESCALATE_MIN = 20; // deuxième alerte si toujours pas commencé
+const APP_PRE_MIN = 60;      // avis au chauffeur avant l'heure
+const APP_NODRV_MIN = 120;   // alerte « sans chauffeur » à partir de 2 h avant
+const APP_GEO_M = 250;       // fin automatique : à moins de 250 m de la destination
+const APP_LANGS = ['fr', 'en', 'es', 'ar'];
+/* Comptes de départ : seuls les HACHAGES sont dans le dépôt, jamais les mots de passe. Provisoires : à changer dès que possible. */
+const APP_SEED = [['mohamed', 'Mohamed', '$2y$10$KSEqoXbK0hwFV.TTbO2Le.kcVH7NyoAHWdiOeRy1xsg..MiRPwSR6'], ['badr', 'Badr', '$2y$10$jeG2dOJia5EEIUqy.vrc5.9arGyjeExz39AKAwNdxo/TKDMl.Ni/6']];
+
+function ensure_app_schema(): void {
+    static $done = false; if ($done) return; $done = true;
+    ensure_tc_schema();
+    $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    $txt = is_mysql() ? 'TEXT' : 'TEXT';
+    $p = db();
+    $p->exec("CREATE TABLE IF NOT EXISTS app_svc (ev VARCHAR(64) NOT NULL PRIMARY KEY, state VARCHAR(8) NOT NULL DEFAULT 'todo', t_set VARCHAR(5) NOT NULL DEFAULT '', started_at VARCHAR(19) NULL, ended_at VARCHAR(19) NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', end_how VARCHAR(8) NOT NULL DEFAULT '', lat DOUBLE NULL, lng DOUBLE NULL, pos_at VARCHAR(19) NULL, near INT NOT NULL DEFAULT 0)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_dev (id $ai, user_id INT NOT NULL, tok VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19) NOT NULL, seen_at VARCHAR(19) NOT NULL, ua VARCHAR(120) NOT NULL DEFAULT '')$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_push (id $ai, user_id INT NOT NULL, eh VARCHAR(40) NOT NULL UNIQUE, endpoint $txt NOT NULL, created_at VARCHAR(19) NOT NULL, last_ok VARCHAR(19) NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
+    /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
+    try { $p->query('SELECT tg_chat FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN tg_chat VARCHAR(24) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
+    nt_meta_table();
+    if (nt_meta_get('app_seed') === null) {
+        foreach (APP_SEED as [$un, $name, $hash]) {
+            if (q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM users WHERE username=?', [$un])->fetch()) continue;
+            q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, $hash, 'tr,ex,ac', 'edit', 1, 'boss', '', gmdate('Y-m-d H:i:s')]);
+        }
+        nt_meta_set('app_seed', gmdate('Y-m-d H:i:s'));
+    }
+}
+
+/* ---------- Textes des avis (langue de la personne qui les reçoit) ---------- */
+const APP_TX = [
+    'pre'    => ['fr' => 'Dans 1 h : %s', 'en' => 'In 1 h: %s', 'es' => 'En 1 h: %s', 'ar' => 'بعد ساعة: %s'],
+    'late'   => ['fr' => 'Pas commencé : %s', 'en' => 'Not started: %s', 'es' => 'Sin empezar: %s', 'ar' => 'لم تبدأ: %s'],
+    'late2'  => ['fr' => 'TOUJOURS pas commencé : %s', 'en' => 'STILL not started: %s', 'es' => 'SIGUE sin empezar: %s', 'ar' => 'ما زالت لم تبدأ: %s'],
+    'nodrv'  => ['fr' => 'Sans chauffeur : %s', 'en' => 'No driver: %s', 'es' => 'Sin conductor: %s', 'ar' => 'بدون سائق: %s'],
+    'assign' => ['fr' => 'Nouveau service : %s', 'en' => 'New service: %s', 'es' => 'Nuevo servicio: %s', 'ar' => 'خدمة جديدة: %s'],
+    'unassign' => ['fr' => 'Service retiré : %s', 'en' => 'Service removed: %s', 'es' => 'Servicio retirado: %s', 'ar' => 'أُلغيت الخدمة: %s'],
+    'day'    => ['fr' => 'Aujourd\'hui : %d service(s)', 'en' => 'Today: %d service(s)', 'es' => 'Hoy: %d servicio(s)', 'ar' => 'اليوم: %d خدمة'],
+    'msg'    => ['fr' => 'Message de %s', 'en' => 'Message from %s', 'es' => 'Mensaje de %s', 'ar' => 'رسالة من %s'],
+    'issue'  => ['fr' => 'Problème : %s', 'en' => 'Problem: %s', 'es' => 'Problema: %s', 'ar' => 'مشكلة: %s'],
+    'cancel' => ['fr' => 'Service ANNULÉ : %s', 'en' => 'Service CANCELLED: %s', 'es' => 'Servicio ANULADO: %s', 'ar' => 'أُلغيت الخدمة: %s'],
+    'delay'  => ['fr' => '%d min de retard', 'en' => '%d min late', 'es' => '%d min de retraso', 'ar' => 'متأخر %d دقيقة'],
+];
+function app_t(string $k, string $lang, $a = null): string {
+    $f = APP_TX[$k][in_array($lang, APP_LANGS, true) ? $lang : 'fr'] ?? APP_TX[$k]['fr'];
+    return $a === null ? $f : sprintf($f, $a);
+}
+function app_lang_of(array $u): string { $l = (string)($u['alang'] ?? ''); return in_array($l, APP_LANGS, true) ? $l : 'fr'; }
+
+/* ---------- Session de l'app : jeton d'appareil (cookie), valable 90 jours d'inactivité ---------- */
+const APP_COOKIE = 'svapp';
+function app_role(?array $u): ?string {
+    if (!$u) return null;
+    $r = tc_role($u);
+    if ($r === 'driver') return 'driver';
+    if ($r === 'boss' || ($r === 'coord' && tc_can_edit($u))) return 'admin';
+    return null;
+}
+function app_issue(array $u): void {
+    $tok = bin2hex(random_bytes(32)); $now = gmdate('Y-m-d H:i:s');
+    q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua) VALUES (?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120)]);
+    setcookie(APP_COOKIE, $tok, ['expires' => time() + 90 * 86400, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+}
+function app_me(): ?array {
+    $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
+    if (!preg_match('/^[a-f0-9]{64}$/', $tok)) return null;
+    ensure_app_schema();
+    $d = q('SELECT * FROM app_dev WHERE tok=?', [hash('sha256', $tok)])->fetch();
+    if (!$d) return null;
+    if (strtotime($d['seen_at'] . ' UTC') < time() - 90 * 86400) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
+    $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
+    if (!$u || $u['pass_hash'] === '' || app_role($u) === null) return null;
+    if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
+    $u['_dev'] = (int)$d['id'];
+    return $u;
+}
+function app_logout(): void {
+    $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
+    if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
+    setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+}
+/** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
+function app_login(string $un, string $pw): array {
+    ensure_app_schema();
+    [$u, $err] = tc_login($un, $pw);
+    if (!$u) return [null, $err];
+    if (app_role($u) === null) return [null, 'Ce compte n\'a pas accès à l\'application.'];
+    app_issue($u);
+    audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
+    return [$u, ''];
+}
+
+/* ---------- Services du jour ---------- */
+function app_tz(): DateTimeZone { return new DateTimeZone('Africa/Casablanca'); }
+function app_now(): DateTime { return new DateTime('now', app_tz()); }
+function app_dt(string $day, string $time): ?DateTime {
+    if (!preg_match('/^\d{2}:\d{2}$/', $time)) return null;
+    try { return new DateTime($day . ' ' . $time, app_tz()); } catch (Throwable $e) { return null; }
+}
+function app_type_of(array $e, string $cal): string { return $cal === 'tr' ? (str_contains((string)($e['to'] ?? ''), 'Chauffeur privé') ? 'chauf' : 'trf') : ($cal === 'ex' ? 'exc' : 'acc'); }
+/** Tous les services d'un jour (trajets, excursions, arrivées en logement), fusionnés avec leur état. $who = nom du chauffeur à garder, ou null pour tout. */
+function app_services(string $day, ?string $who = null): array {
+    ensure_app_schema();
+    $out = [];
+    foreach (['tr', 'ex', 'ac'] as $cal) {
+        foreach (tc_events($cal, $day, $day) as $e) {
+            if ($cal === 'ac' && ($e['date'] ?? '') !== $day) continue; // logement : seulement l'arrivée du jour
+            if ($who !== null && ($e['who'] ?? '') !== $who) continue;
+            $out[] = ['cal' => $cal, 'type' => app_type_of($e, $cal), 'day' => $day] + $e;
+        }
+    }
+    if (!$out) return [];
+    $st = [];
+    foreach (array_chunk(array_column($out, 'id'), 400) as $ch) foreach (q('SELECT * FROM app_svc WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $st[$r['ev']] = $r;
+    $now = app_now();
+    foreach ($out as &$e) {
+        $r = $st[$e['id']] ?? null;
+        $tset = (string)($r['t_set'] ?? '');
+        $time = $tset !== '' ? $tset : (string)($e['time'] ?? ($e['arr'] ?? ''));
+        $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
+        $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
+        $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
+        $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
+        $dt = $e['time'] !== '' ? app_dt($day, $e['time']) : null;
+        $e['mins'] = $dt ? (int)floor(($dt->getTimestamp() - $now->getTimestamp()) / 60) : null; // minutes avant l'heure (négatif : en retard)
+        $e['late'] = $e['cal'] !== 'ac' && $e['state'] === 'todo' && $e['mins'] !== null && $e['mins'] <= -APP_GRACE_MIN;
+        $e['nodrv'] = ($e['who'] ?? '') === '' && $e['state'] === 'todo' && ($e['cal'] !== 'ac') && ($e['mins'] === null || $e['mins'] <= APP_NODRV_MIN);
+    }
+    unset($e);
+    usort($out, fn($a, $b) => [$a['time'] === '' ? '99:99' : $a['time'], $a['id']] <=> [$b['time'] === '' ? '99:99' : $b['time'], $b['id']]);
+    return $out;
+}
+/** Retrouve un service par son identifiant (aujourd'hui ± 1 jour) : sert de contrôle « réservation payée et réelle ». */
+function app_find(string $ev, ?string $day = null): ?array {
+    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back)?$/', $ev)) return null;
+    $today = today_ma(); $days = [$today, ics_add_days($today, -1), ics_add_days($today, 1)];
+    if ($day !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) && abs(nights_between($today, $day)) <= 120) array_unshift($days, $day); // l'administration peut préparer les jours à venir
+    foreach (array_unique($days) as $d) foreach (app_services($d) as $s) if ($s['id'] === $ev) return $s;
+    return null;
+}
+function app_driver_user(string $label): ?array {
+    if ($label === '') return null;
+    foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1")->fetchAll() as $u) if (tc_label($u) === $label) return $u;
+    return null;
+}
+function app_bosses(): array { return q("SELECT * FROM cal_users WHERE role='boss' AND active=1 AND pass_hash<>''")->fetchAll(); }
+function app_summary(array $s): string {
+    $r = $s['type'] === 'chauf' ? ($s['from'] ?? '') . ' · ' . ($s['to'] ?? '') : (($s['from'] ?? '') !== '' ? ($s['from'] . ' → ' . ($s['to'] ?? '')) : ($s['label'] ?? ''));
+    return trim(($s['time'] !== '' ? $s['time'] . ' · ' : '') . $r . ' · ' . ($s['client'] ?? ''));
+}
+
+/* ---------- Actions ---------- */
+function app_set_state(array $s, string $state, string $by, ?array $pos = null, string $how = ''): void {
+    $now = gmdate('Y-m-d H:i:s'); $ev = $s['id'];
+    $row = q('SELECT 1 FROM app_svc WHERE ev=?', [$ev])->fetch();
+    if (!$row) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$ev, 'todo']);
+    $lat = $pos['lat'] ?? null; $lng = $pos['lng'] ?? null;
+    if ($state === 'doing') q('UPDATE app_svc SET state=?, started_at=?, by_user=?, ended_at=NULL, end_how=?, near=0, lat=?, lng=?, pos_at=? WHERE ev=?', ['doing', $now, $by, '', $lat, $lng, $lat !== null ? $now : null, $ev]);
+    else q('UPDATE app_svc SET state=?, ended_at=?, end_how=?, lat=COALESCE(?,lat), lng=COALESCE(?,lng), pos_at=? WHERE ev=?', ['done', $now, $how !== '' ? $how : 'manual', $lat, $lng, $lat !== null ? $now : null, $ev]);
+    audit($state === 'doing' ? 'app_demarre' : 'app_termine', ['id' => null, 'username' => 'cal:' . $by], 'booking', (string)substr($ev, 0, 10), $ev . ($how === 'geo' ? ' (fin automatique par position)' : ''));
+    try { tgd_announce($state, $s, $by, $how); } catch (Throwable $e) {}
+}
+/** Commencer / Terminer, avec les mêmes règles pour l'application et pour Telegram. Retourne un message d'erreur ou null. */
+function app_action(string $act, array $u, array $s, ?array $pos): ?string {
+    $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($u);
+    if (!$mine && app_role($u) !== 'admin') return 'Ce service n\'est pas attribué à votre compte.';
+    if ($act === 'start') { if ($s['state'] !== 'todo') return 'Déjà commencé.'; app_set_state($s, 'doing', $u['username'], $pos); return null; }
+    if ($s['state'] !== 'doing') return $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.';
+    app_set_state($s, 'done', $u['username'], $pos, 'manual'); return null;
+}
+const APP_ISSUES = ['noshow' => ['fr' => 'client absent', 'en' => 'client not there', 'es' => 'cliente ausente', 'ar' => 'العميل غائب'], 'clientlate' => ['fr' => 'client en retard', 'en' => 'client late', 'es' => 'cliente con retraso', 'ar' => 'العميل متأخر'],
+    'breakdown' => ['fr' => 'panne / accident', 'en' => 'breakdown / accident', 'es' => 'avería / accidente', 'ar' => 'عطل / حادث'], 'other' => ['fr' => 'autre', 'en' => 'other', 'es' => 'otro', 'ar' => 'أخرى']];
+/** Un chauffeur signale un problème sur un service : alerte à la direction (application + Telegram privé) et au tema du groupe. */
+function app_report(array $u, array $s, string $kind, string $text): void {
+    if (!isset(APP_ISSUES[$kind])) $kind = 'other';
+    $text = trim(mb_substr(strip_tags($text), 0, 200)); $sum = app_summary($s);
+    foreach (app_bosses() as $b) { $bl = app_lang_of($b); app_notify((int)$b['id'], 'issue', app_t('issue', $bl, APP_ISSUES[$kind][$bl]) . ' · ' . tc_label($u), trim($sum . ($text !== '' ? ' · ' . $text : '')), $s['id'], 'iss:' . $s['id'] . ':' . $b['id'] . ':' . bin2hex(random_bytes(3)), tc_label($u)); }
+    tgd_sta('❗ <b>' . tgd_t('Problem', 'Problème', 'Problema') . ' · ' . tg_h(APP_ISSUES[$kind][in_array(tg_lang(), ['fr', 'es'], true) ? tg_lang() : 'en']) . '</b> · ' . tg_h(tc_label($u)) . "\n" . tg_h($sum . ($text !== '' ? ' · ' . $text : '')));
+    audit('app_probleme', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', substr($s['id'], 0, 10), $kind . ($text !== '' ? ' : ' . $text : ''));
+}
+/** Réservation annulée ou remboursée : le chauffeur attribué est prévenu (application + Telegram) et le tema du groupe aussi. */
+function app_booking_closed(array $b): void {
+    try {
+        ensure_app_schema(); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+        $when = trim((string)($d['date'] ?? $b['starts_on']) . ' ' . (string)($d['time'] ?? ''));
+        foreach (['', '-out', '-back'] as $sfx) {
+            $ev = $b['ref'] . $sfx; $a = q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch(); if (!$a) continue;
+            $sum = trim($when . ' · ' . ($b['item_label'] ?? '') . ' · ' . ($b['customer_name'] ?? ''), ' ·');
+            if ($dv = app_driver_user((string)$a['who'])) app_notify((int)$dv['id'], 'cancel', app_t('cancel', app_lang_of($dv), $sum), '', '', 'cx:' . $ev . ':' . $dv['id']);
+            tgd_sta('❌ <b>' . tgd_t('Cancelled', 'Annulé', 'Anulado') . '</b> · ' . tg_h((string)$a['who']) . "\n" . tg_h($sum));
+            q('DELETE FROM cal_assign WHERE ev=?', [$ev]);
+        }
+    } catch (Throwable $e) { error_log('app_booking_closed: ' . $e->getMessage()); }
+}
+function app_dist_m(float $a, float $b, float $c, float $d): float {
+    $r = 6371000.0; $p1 = deg2rad($a); $p2 = deg2rad($c); $dp = $p2 - $p1; $dl = deg2rad($d - $b);
+    $x = sin($dp / 2) ** 2 + cos($p1) * cos($p2) * sin($dl / 2) ** 2;
+    return 2 * $r * asin(min(1, sqrt($x)));
+}
+/** Position envoyée par l'app d'un chauffeur pendant un service. Fin automatique après deux relevés consécutifs près de la destination. Retourne true si le service vient de se terminer. */
+function app_ping(array $s, array $u, float $lat, float $lng): bool {
+    if ($s['state'] !== 'doing' || $lat < 20 || $lat > 37 || $lng < -18 || $lng > 0) return false;
+    $now = gmdate('Y-m-d H:i:s');
+    $near = 0;
+    if (isset($s['tlat'], $s['tlng']) && $s['tlat'] !== null && $s['started_at'] && strtotime($s['started_at'] . ' UTC') < time() - 120) {
+        $near = app_dist_m($lat, $lng, (float)$s['tlat'], (float)$s['tlng']) <= APP_GEO_M ? 1 : 0;
+    }
+    $cur = (int)(q('SELECT near FROM app_svc WHERE ev=?', [$s['id']])->fetch()['near'] ?? 0);
+    $n = $near ? $cur + 1 : 0;
+    q('UPDATE app_svc SET lat=?, lng=?, pos_at=?, near=? WHERE ev=?', [$lat, $lng, $now, $n, $s['id']]);
+    if ($n >= 2) { app_set_state($s, 'done', $u['username'], ['lat' => $lat, 'lng' => $lng], 'geo'); return true; }
+    return false;
+}
+
+/* ---------- Boîte de réception + Web Push ---------- */
+function b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function app_vapid_key() {
+    $pem = nt_meta_get('vapid_pem');
+    if (!$pem) {
+        $k = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        if (!$k) throw new RuntimeException('openssl');
+        openssl_pkey_export($k, $pem); nt_meta_set('vapid_pem', $pem);
+    }
+    return openssl_pkey_get_private($pem);
+}
+function app_vapid_pub(): string {
+    $d = openssl_pkey_get_details(app_vapid_key())['ec'];
+    return b64u("\x04" . str_pad($d['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['y'], 32, "\0", STR_PAD_LEFT));
+}
+/** Signature ECDSA DER d'OpenSSL → r||s (64 octets) exigés par ES256. */
+function app_der_to_raw(string $der): string {
+    $o = 2; if (ord($der[1]) & 0x80) $o += ord($der[1]) & 0x7f;
+    $rl = ord($der[$o + 1]); $r = substr($der, $o + 2, $rl); $o += 2 + $rl;
+    $sl = ord($der[$o + 1]); $s = substr($der, $o + 2, $sl);
+    return str_pad(ltrim($r, "\0"), 32, "\0", STR_PAD_LEFT) . str_pad(ltrim($s, "\0"), 32, "\0", STR_PAD_LEFT);
+}
+function app_vapid_header(string $endpoint): string {
+    $u = parse_url($endpoint);
+    $aud = ($u['scheme'] ?? 'https') . '://' . ($u['host'] ?? '');
+    $h = b64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256'])) . '.' . b64u(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:saborvoyage@gmail.com']));
+    openssl_sign($h, $sig, app_vapid_key(), OPENSSL_ALGO_SHA256);
+    return 'vapid t=' . $h . '.' . b64u(app_der_to_raw($sig)) . ', k=' . app_vapid_pub();
+}
+/** Réveille les appareils d'une personne (push sans contenu). Retourne le nombre d'appareils joints. */
+function app_push_wake(int $uid): int {
+    $n = 0;
+    foreach (q('SELECT * FROM app_push WHERE user_id=?', [$uid])->fetchAll() as $sub) {
+        $ep = (string)$sub['endpoint'];
+        if (!preg_match('#^https://#', $ep) || !function_exists('curl_init')) continue;
+        $ch = curl_init($ep);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_HTTPHEADER => ['Authorization: ' . app_vapid_header($ep), 'TTL: 7200', 'Urgency: high', 'Content-Length: 0']]);
+        curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $sub['id']]); }
+        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$sub['id']]);
+    }
+    return $n;
+}
+/** Dépose un avis dans la boîte de réception d'une personne (une seule fois par $dkey) et réveille ses appareils. Retourne true si c'est nouveau. */
+function app_notify(int $uid, string $kind, string $title, string $body, string $ev, string $dkey, string $from = ''): bool {
+    try { q('INSERT INTO app_msg (user_id,dkey,kind,title,body,ev,from_name,created_at) VALUES (?,?,?,?,?,?,?,?)', [$uid, mb_substr($dkey, 0, 100), $kind, mb_substr($title, 0, 140), mb_substr($body, 0, 500), $ev, mb_substr($from, 0, 80), gmdate('Y-m-d H:i:s')]); }
+    catch (Throwable $e) { return false; }
+    try { app_push_wake($uid); } catch (Throwable $e) {}
+    try { tgd_mirror($uid, $kind, $title, $body, $ev); } catch (Throwable $e) {}
+    return true;
+}
+function app_tg(string $html): void { tgd_sta($html); }
+
+/* ---------- Contrôle périodique : avis 1 h avant et alertes de retard ---------- */
+function app_tick(bool $force = false): array {
+    ensure_app_schema();
+    $last = (int)(nt_meta_get('app_tick') ?? 0);
+    if (!$force && time() - $last < 50) return ['skipped' => true];
+    nt_meta_set('app_tick', (string)time());
+    $day = today_ma(); $now = app_now();
+    $sv = app_services($day); $n = ['pre' => 0, 'late' => 0, 'nodrv' => 0, 'day' => 0];
+    $bosses = app_bosses();
+    foreach ($sv as $s) {
+        if ($s['cal'] === 'ac' || $s['state'] !== 'todo' || $s['time'] === '' || $s['mins'] === null) continue; // la remise des clés n'a ni « commencer » ni retard
+        $m = $s['mins']; $sum = app_summary($s); $drv = app_driver_user((string)$s['who']);
+        if ($drv) {
+            if ($m <= APP_PRE_MIN && $m > -APP_GRACE_MIN && app_notify((int)$drv['id'], 'pre', app_t('pre', app_lang_of($drv), $s['time'] . ' ' . ($s['type'] === 'exc' ? ($s['label'] ?? '') : ($s['from'] ?? ''))), $sum, $s['id'], 'pre:' . $s['id'] . ':' . $drv['id'])) $n['pre']++;
+        }
+        if ($m <= -APP_GRACE_MIN) {
+            foreach ([['late', APP_GRACE_MIN], ['late2', APP_ESCALATE_MIN]] as [$k, $thr]) {
+                if ($m > -$thr) continue;
+                $first = false;
+                foreach ($bosses as $b) {
+                    $bl = app_lang_of($b);
+                    $body = app_t('delay', $bl, -$m) . ' · ' . ($drv ? tc_label($drv) : '—') . ' · ' . $sum;
+                    if (app_notify((int)$b['id'], $k, app_t($k, $bl, $s['time'] . ' ' . ($s['from'] ?? $s['label'] ?? '')), $body, $s['id'], $k . ':' . $s['id'] . ':' . $b['id'])) $first = true;
+                }
+                if ($drv) app_notify((int)$drv['id'], $k, app_t($k, app_lang_of($drv), $s['time'] . ' ' . ($s['from'] ?? '')), $sum, $s['id'], $k . ':' . $s['id'] . ':' . $drv['id']);
+                if ($first) { $n['late']++; app_tg('⚠️ <b>' . tg_h($k === 'late2' ? tgd_t('STILL not started', 'TOUJOURS pas commencé', 'SIGUE sin empezar') : tgd_t('Not started', 'Pas commencé', 'Sin empezar')) . '</b> · ' . tg_h((string)$s['time']) . ' · +' . (-$m) . ' min' . "\n" . tg_h(($drv ? tc_label($drv) : tgd_t('No driver', 'Sans chauffeur', 'Sin conductor')) . ' · ' . $sum)); }
+            }
+        }
+        if (!$drv && $s['cal'] !== 'ac' && $m <= APP_NODRV_MIN) {
+            $first = false;
+            foreach ($bosses as $b) if (app_notify((int)$b['id'], 'nodrv', app_t('nodrv', app_lang_of($b), $s['time'] . ' ' . ($s['from'] ?? $s['label'] ?? '')), $sum, $s['id'], 'nodrv:' . $s['id'] . ':' . $b['id'])) $first = true;
+            if ($first) { $n['nodrv']++; app_tg('🚫 <b>' . tgd_t('No driver assigned', 'Sans chauffeur', 'Sin conductor') . '</b> · ' . tg_h($sum)); }
+        }
+    }
+    /* résumé du matin pour chaque chauffeur (à partir de 07 h, heure du Maroc) */
+    if ((int)$now->format('G') >= 7) {
+        tgd_day_program($day, $sv);
+        $by = [];
+        foreach ($sv as $s) if (($s['who'] ?? '') !== '') $by[$s['who']] = ($by[$s['who']] ?? 0) + 1;
+        foreach ($by as $who => $c) if ($d = app_driver_user($who)) if (app_notify((int)$d['id'], 'day', app_t('day', app_lang_of($d), $c), '', '', 'day:' . $day . ':' . $d['id'])) $n['day']++;
+    }
+    return $n;
+}
+function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token('cron-app'); }
+
+/* ---------- Réponses JSON pour l'application ---------- */
+function app_public(array $s, bool $admin): array {
+    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'map', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref'];
+    $o = array_intersect_key($s, array_flip($keep));
+    if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
+    return $o;
+}
+function app_day_payload(array $u, string $day): array {
+    $role = app_role($u); $admin = $role === 'admin';
+    $sv = app_services($day, $admin ? null : tc_label($u));
+    $drivers = [];
+    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
+    $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u)], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'),
+        'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col,
+        'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
+        'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
+}
