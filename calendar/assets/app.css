@@ -89,3 +89,11 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 
 .car.one>.vr{flex-basis:100%}
 .dockd .ib{width:auto;height:44px;min-width:44px}.dockd .dp{margin-top:8px}.dockd .dp button{min-height:40px}.dockd .act{margin-top:8px}.dockd .rt{font-size:16px}.dockd .mn{font-size:14px}
+
+/* Vue chauffeur : boutons énormes, un pas à la fois (19-dic) */
+.hero .act{flex-wrap:wrap;gap:10px}
+.hero .bt.nav{flex:1 1 100%;min-height:68px;font-size:21px;border-radius:14px}
+.hero .bt.nav .ico{width:30px;height:30px}
+.hero .big{font-size:64px}
+.pin .bt.big{min-height:76px;font-size:22px;border-radius:16px}
+.pin .bt.big .ico{width:30px;height:30px}
