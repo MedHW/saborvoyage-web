@@ -20,8 +20,8 @@ html.look .call{border-color:rgba(255,255,255,.2);font-weight:600;border-radius:
 html.look .head h2,html.look .cta h2,html.look .dh h1,html.look .step h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
 html.look .head h2{font-size:clamp(34px,4.4vw,56px);line-height:1}
 html.look .head p{font-size:16px}
-html.look .kick{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-html.look .kick i{width:auto;height:auto;background:none;color:var(--acc);font-size:12px;border-radius:0}
+html.look .kick{white-space:nowrap;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+html.look .kick i{width:auto;height:auto;background:none;color:var(--acc);font-size:12px;border-radius:0;display:inline;flex:none}
 html.look .kick i::after{content:" ·"}
 html.look .step h3{font-size:clamp(30px,3vw,40px);line-height:1}
 html.look .step b{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#E9D9BF;font-weight:600}
