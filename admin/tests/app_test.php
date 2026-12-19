@@ -19,8 +19,8 @@ $GLOBALS['x'] = 1; ensure_tc_schema(); ensure_app_schema();
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM app_svc'); db()->exec('DELETE FROM app_msg');
 
 /* --- reserva de prueba para la app: TEST (fuera de contabilidad) pero visible en el calendario --- */
-$dd = q("SELECT 1 FROM meta WHERE k='app_demo_20261219'")->fetch();
-if (!$dd) { app_demo_migrate(); }
+db()->exec('DELETE FROM bookings'); db()->exec("DELETE FROM meta WHERE k='app_demo_20261219'");   // la base compartida de CI puede traerla ya creada por otro test
+app_demo_migrate();
 $demo = q("SELECT * FROM bookings WHERE details LIKE '%\"app_demo\":1%'")->fetch();
 if (gmdate('Y-m-d') <= '2026-12-20') {
     ok($demo && (int)$demo['is_test'] === 1 && b_test($demo), 'reserva demo creada y marcada TEST');
