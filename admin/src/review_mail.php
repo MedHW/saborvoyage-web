@@ -23,13 +23,15 @@ function review_mail_build(string $lang, string $src, string $url, string $preno
     $img = public_base() . '/img/resena-gato.jpg';
     $hello = $T['hello'] . ($prenom !== '' ? ' ' . $prenom : '') . ',';
     $ff = 'font-family:Arial,Helvetica,sans-serif';
-    $html = '<!doctype html><html lang="' . h($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . h($T['subj']) . '</title></head>'
-      . '<body style="margin:0;padding:0;background:#EFE8DE;' . $ff . ';color:#1A1512"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFE8DE"><tr><td align="center" style="padding:24px 10px">'
-      . '<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#FBF8F3;border-radius:4px">'
-      . (is_file(dirname(__DIR__, 2) . '/img/resena-gato.jpg') ? '<tr><td><img src="' . h($img) . '" alt="" width="520" style="display:block;width:100%;height:auto;border:0;border-radius:4px 4px 0 0"></td></tr>' : '')
-      . '<tr><td style="padding:32px 32px 8px;font-size:16px;line-height:1.65"><p style="margin:0 0 14px">' . h($hello) . '</p><p style="margin:0 0 24px">' . h($T['body']) . '</p>'
-      . mail_button($url, $T['btn'][$src]) . '<p style="margin:28px 0 0">' . h($T['bye']) . '<br><b>' . h($T['sign']) . '</b></p></td></tr>'
-      . '<tr><td style="padding:18px 32px 26px;color:#8d8579;font-size:12px;letter-spacing:.14em;text-transform:uppercase">Sabor Voyage · Keep travel simple</td></tr></table></td></tr></table></body></html>';
+    $sky = '#ecbb7e'; $ink = '#3a1d10';
+    $hasImg = is_file(dirname(__DIR__, 2) . '/img/resena-gato.jpg');
+    $html = '<!doctype html><html lang="' . h($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>' . h($T['subj']) . '</title></head>'
+      . '<body style="margin:0;padding:0;background:#EFE8DE;' . $ff . ';color:' . $ink . '"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFE8DE"><tr><td align="center" style="padding:24px 10px">'
+      . '<table role="presentation" width="520" cellpadding="0" cellspacing="0" bgcolor="' . $sky . '" style="max-width:520px;width:100%;background:' . $sky . ';border-radius:4px">'
+      . '<tr><td bgcolor="' . $sky . '" style="background:' . $sky . ';padding:30px 34px 6px;font-size:17px;line-height:1.65;border-radius:4px 4px 0 0"><p style="margin:0 0 26px;color:#8a4a2a;font-size:11px;letter-spacing:.16em;text-transform:uppercase">Sabor Voyage · Keep travel simple</p><p style="margin:0 0 14px;font-weight:bold">' . h($hello) . '</p><p style="margin:0 0 24px">' . h($T['body']) . '</p>'
+      . mail_button($url, $T['btn'][$src]) . '<p style="margin:26px 0 0">' . h($T['bye']) . '<br><b>' . h($T['sign']) . '</b></p></td></tr>'
+      . ($hasImg ? '<tr><td bgcolor="' . $sky . '" style="background:' . $sky . ';line-height:0;font-size:0;border-radius:0 0 4px 4px"><img src="' . h($img) . '" alt="" width="520" style="display:block;width:100%;height:auto;border:0;border-radius:0 0 4px 4px"></td></tr>' : '')
+      . '</table></td></tr></table></body></html>';
     $text = $hello . "\n\n" . $T['body'] . "\n\n" . $T['btn'][$src] . ' : ' . $url . "\n\n" . $T['bye'] . "\n" . $T['sign'] . "\n";
     return [$T['subj'], $html, $text];
 }
