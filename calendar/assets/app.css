@@ -89,8 +89,6 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 
 .car.one>.vr{flex-basis:100%}
 .dockd .ib{width:auto;height:44px;min-width:44px}.dockd .dp{margin-top:8px}.dockd .dp button{min-height:40px}.dockd .act{margin-top:8px}.dockd .rt{font-size:16px}.dockd .mn{font-size:14px}
-<<<<<<< Updated upstream
-=======
 
 /* Vue chauffeur : boutons énormes, un pas à la fois (19-dic) */
 .hero .act{flex-wrap:wrap;gap:10px}
@@ -99,4 +97,3 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .hero .big{font-size:64px}
 .pin .bt.big{min-height:76px;font-size:22px;border-radius:16px}
 .pin .bt.big .ico{width:30px;height:30px}
->>>>>>> Stashed changes

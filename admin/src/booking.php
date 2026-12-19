@@ -112,12 +112,33 @@ function test_mark_migrate(): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['test_mark_20261215', gmdate('Y-m-d H:i:s') . ' · ' . $n . '/' . count(TEST_MARK_REFS)]);
     } catch (Throwable $e) { error_log('test_mark_migrate: ' . $e->getMessage()); }
 }
+/* Reserva de PRUEBA para la app de chóferes (una sola vez, 19-dic): aeropuerto de Marrakech → Riad Garden, hoy (hora de Marruecos, UTC+1),
+   en el próximo múltiplo de 5 min (sin margen). Nace is_test=1 (fuera de contabilidad y facturas) y con details.app_demo=1, único caso en que el calendario y la app la muestran. */
+function app_demo_migrate(): void {
+    static $done = false; if ($done) return; $done = true;
+    try {
+        $txt = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
+        db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $txt NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+        if (q('SELECT 1 FROM meta WHERE k=?', ['app_demo_20261219'])->fetch()) return;
+        if (gmdate('Y-m-d') > '2026-12-20') return;   // caduca: solo vale para la prueba de hoy
+        $t = time() + 3600; $t = (int)(ceil($t / 300) * 300);   // ya: próximo múltiplo de 5 min, sin margen (la hora nunca bloquea Commencer)
+        $day = gmdate('Y-m-d', $t); $hhmm = gmdate('H:i', $t);
+        $ref = new_ref('transfer'); $now = now_utc();
+        $d = ['date' => $day, 'time' => $hhmm, 'trip' => 'one', 'passengers' => 2, 'km' => 8, 'vehicle_label' => 'Berline', 'flight' => 'TEST', 'app_demo' => 1,
+              'from' => ['name' => 'Aéroport Marrakech-Ménara (RAK)', 'lat' => 31.6069, 'lng' => -8.0363],
+              'to' => ['name' => 'Riad Garden, Marrakech']];
+        q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          [$ref, 'transfer', 'paid', 'full', 'MAD', 0, 0, 'MAD', 0, 'TEST Sabor Voyage', 'saborvoyage@gmail.com', '+212661164990', 'fr', 'transfer', '', 'Transfert test · Aéroport → Riad Garden', $day, $day, json_encode($d, JSON_UNESCAPED_UNICODE), 'payzone', 'Réservation de TEST pour la app des chauffeurs', '127.0.0.1', $now, $now, 0, 1]);
+        audit('reservation_test_app', null, 'booking', $ref, 'Réservation TEST créée pour essayer l\'application des chauffeurs (hors comptabilité).');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['app_demo_20261219', gmdate('Y-m-d H:i:s') . ' · ' . $ref . ' · ' . $hhmm]);
+    } catch (Throwable $e) { error_log('app_demo_migrate: ' . $e->getMessage()); }
+}
 function ensure_booking_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
     ensure_test_column();
-    register_shutdown_function('test_mark_migrate');   // al final de la peticion: nunca retrasa ni rompe una reserva o un pago
+    register_shutdown_function('test_mark_migrate'); register_shutdown_function('app_demo_migrate');   // al final de la peticion: nunca retrasa ni rompe una reserva o un pago
     try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); promo_ensure(); return; } catch (Throwable $e) {}
     try { create_booking_schema(); } catch (Throwable $e) { /* indice ya existente en carrera: ignorar */ }
     promo_ensure();

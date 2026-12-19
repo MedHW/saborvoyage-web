@@ -92,7 +92,7 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
     ensure_booking_schema(); ensure_tc_schema();
     $kind = ['tr' => 'transfer', 'ex' => 'exc', 'ac' => 'acc'][$cal] ?? '';
     if ($kind === '') return [];
-    $rows = q("SELECT * FROM bookings WHERE kind IN (?,?) AND status='paid' AND " . SV_SQL_REAL . ' AND starts_on<=? AND ends_on>=? ORDER BY starts_on, id LIMIT 3000', [$kind, $kind === 'transfer' ? 'chauf' : $kind, $to, $from])->fetchAll();
+    $rows = q("SELECT * FROM bookings WHERE kind IN (?,?) AND status='paid' AND (" . SV_SQL_REAL . " OR (is_test=1 AND details LIKE '%\"app_demo\":1%')) AND starts_on<=? AND ends_on>=? ORDER BY starts_on, id LIMIT 3000", [$kind, $kind === 'transfer' ? 'chauf' : $kind, $to, $from])->fetchAll();
     $out = [];
     foreach ($rows as $b) {
         $d = json_decode((string)$b['details'], true) ?: [];
