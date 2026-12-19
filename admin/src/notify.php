@@ -252,6 +252,7 @@ function cal_events(string $feed): array {
             $n = (int)($d['guests'] ?? 0);
             $out[] = ['uid' => $b['ref'] . '@sejour.saborvoyage.com', 'ref' => $b['ref'], 'allday' => true, 'a' => $b['starts_on'], 'b' => $b['ends_on'], 'mod' => $mod,
                 'sum' => '🏠 ' . $b['item_label'] . ' · ' . $name . ($n ? " ($n pers.)" : ''), 'loc' => (string)$b['item_label'],
+                'title' => (string)$b['item_label'], 'who' => $name, 'pax' => $n, 'nights' => (int)($d['nights'] ?? nights_between($b['starts_on'], $b['ends_on'])), 'arr' => str_replace(':', 'h', (string)($d['arr'] ?? '15:00')),
                 'desc' => ['Réservation ' . $b['ref'], 'Client : ' . $name, 'Tél. : ' . $b['phone'], 'Nuits : ' . ($d['nights'] ?? nights_between($b['starts_on'], $b['ends_on'])), 'Arrivée : ' . str_replace(':', 'h', (string)($d['arr'] ?? '15:00')) . ' (départ avant 11h)', ($n ? "Voyageurs : $n" : ''), 'Payé en ligne : ' . money((int)$b['paid_c'], $b['currency']),
                     ((int)$b['total_c'] > (int)$b['paid_c'] ? 'Reste sur place : ' . money((int)$b['total_c'] - (int)$b['paid_c'], $b['currency']) : '')]];
             continue;
@@ -263,6 +264,7 @@ function cal_events(string $feed): array {
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{2}:\d{2}$/', $time)) continue;
             $out[] = ['uid' => $b['ref'] . '-' . $tag . '@transfert.saborvoyage.com', 'ref' => $b['ref'], 'allday' => false, 'a' => "$date $time", 'min' => $mins, 'mod' => $mod,
                 'sum' => '🚐 ' . $time . ' · ' . ($f['name'] ?? '?') . ' → ' . ($t['name'] ?? '?') . ' · ' . $name . ($tag === 'back' ? ' (retour)' : ''), 'loc' => (string)($f['name'] ?? ''),
+                'from' => (string)($f['name'] ?? '?'), 'to' => (string)($t['name'] ?? '?'), 'who' => $name, 'pax' => (int)($d['passengers'] ?? 0), 'back' => $tag === 'back',
                 'desc' => ['Réservation ' . $b['ref'] . ($tag === 'back' ? ' (retour)' : ''), 'Client : ' . $name, 'Tél. : ' . $b['phone'], 'Passagers : ' . ($d['passengers'] ?? '?'), 'Véhicule : ' . ($d['vehicle_label'] ?? ''),
                     !empty($d['flight']) ? 'Vol : ' . $d['flight'] : '', !empty($d['child_seats']) ? 'Sièges enfant : ' . $d['child_seats'] : '', 'Départ : ' . ($f['name'] ?? ''), 'Arrivée : ' . ($t['name'] ?? ''),
                     $km > 0 ? 'Distance estimée : ' . round($km) . ' km · durée estimée ' . intdiv($mins, 60) . ' h ' . sprintf('%02d', $mins % 60) : '', !empty($d['map']) ? 'Itinéraire : ' . $d['map'] : '']];
@@ -348,6 +350,40 @@ function telegram_page(array $u): never {
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
 
+/** Liste « À venir » : une ligne par événement, regroupée par jour. $up = événements de cal_events() déjà filtrés. */
+function cal_upcoming_html(array $up, int $max = 60): string {
+    if (!$up) return '<p class="hint">Rien à venir pour le moment.</p>';
+    $days = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']; $months = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $today = today_ma(); $tomorrow = ics_add_days($today, 1);
+    $o = ''; $cur = ''; $n = 0;
+    foreach ($up as $e) {
+        if ($n++ >= $max) break;
+        $d = substr($e['a'], 0, 10);
+        if ($d !== $cur) {
+            if ($cur !== '') $o .= '</ul>';
+            $cur = $d; $t = strtotime($d . ' 12:00:00 UTC');
+            $lbl = ucfirst($days[(int)gmdate('N', $t) - 1]) . ' ' . (int)gmdate('j', $t) . ' ' . $months[(int)gmdate('n', $t)];
+            $o .= '<h4 class="cl-day"><span>' . h($lbl) . '</span>' . ($d === $today ? '<em>aujourd\'hui</em>' : ($d === $tomorrow ? '<em>demain</em>' : '')) . '</h4><ul class="cl-list">';
+        }
+        $ref = '<a class="cl-ref" href="/reservations/' . h($e['ref']) . '">' . h($e['ref']) . '</a>';
+        $pax = !empty($e['pax']) ? '<span>' . (int)$e['pax'] . ' pers.</span>' : '';
+        if ($e['allday']) {
+            $when = '<b>Séjour</b><small>' . h(substr(fdate($e['a']), 0, 5)) . ' → ' . h(substr(fdate($e['b']), 0, 5)) . '</small>';
+            $main = '<span class="cl-title" dir="auto">' . h($e['title']) . '</span>';
+            $meta = '<span dir="auto">' . h($e['who']) . '</span>' . $pax . '<span>' . (int)$e['nights'] . ' nuit' . ((int)$e['nights'] > 1 ? 's' : '') . '</span><span>arrivée ' . h($e['arr']) . '</span>';
+        } else {
+            $h = intdiv((int)$e['min'], 60); $m = (int)$e['min'] % 60;
+            $when = '<b>' . h(substr($e['a'], 11, 5)) . '</b>' . ((int)$e['min'] > 0 ? '<small>≈ ' . ($h ? $h . ' h ' . sprintf('%02d', $m) : $m . ' min') . '</small>' : '');
+            $main = '<span class="cl-route"><span dir="auto">' . h($e['from']) . '</span><i aria-hidden="true">→</i><span dir="auto">' . h($e['to']) . '</span></span>';
+            $meta = '<span dir="auto">' . h($e['who']) . '</span>' . $pax . (!empty($e['back']) ? '<span class="cl-tag">retour</span>' : '');
+        }
+        $o .= '<li class="cl-row"><div class="cl-when">' . $when . '</div><div class="cl-main">' . $main . '<div class="cl-meta">' . $meta . '</div></div><div class="cl-end">' . $ref . '</div></li>';
+    }
+    $o .= '</ul>';
+    if (count($up) > $max) $o .= '<p class="hint">Les ' . $max . ' prochains événements sont affichés sur ' . count($up) . '.</p>';
+    return $o;
+}
+
 function calendars_page(array $u): never {
     $err = ''; $ok = '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -358,15 +394,11 @@ function calendars_page(array $u): never {
     $blocks = '';
     foreach (CAL_FEEDS as $f => $label) {
         $url = cal_url($f); $wc = preg_replace('#^https?://#', 'webcal://', $url); $ev = cal_events($f);
-        $rows = '';
-        foreach (array_filter($ev, fn($e) => substr($e['a'], 0, 10) >= today_ma()) as $e) {
-            $when = $e['allday'] ? fdate($e['a']) . ' → ' . fdate($e['b']) : fdate(substr($e['a'], 0, 10)) . ' ' . substr($e['a'], 11, 5) . ' · ~' . intdiv($e['min'], 60) . ' h ' . sprintf('%02d', $e['min'] % 60);
-            $rows .= '<tr><td>' . h($when) . '</td><td>' . h($e['sum']) . '</td><td><a href="/reservations/' . h($e['ref']) . '">' . h($e['ref']) . '</a></td></tr>';
-            if (substr_count($rows, '<tr>') >= 60) break;
-        }
-        $blocks .= '<section class="ed-sec"><h2>' . h($label) . '</h2><label class="sv-f"><span>Lien d\'abonnement (secret)</span><input readonly value="' . h($url) . '" onclick="this.select()"></label>'
-          . '<p><a class="sv-btn ghost" href="' . h($wc) . '">S\'abonner (Apple / Outlook)</a></p>'
-          . '<h3>À venir (' . count($ev) . ' événements au total)</h3>' . ($rows ? '<table class="sv-t"><thead><tr><th>Quand</th><th>Événement</th><th>Réservation</th></tr></thead><tbody>' . $rows . '</tbody></table>' : '<p class="hint">Rien à venir pour le moment.</p>') . '</section>';
+        $up = array_values(array_filter($ev, fn($e) => substr($e['a'], 0, 10) >= today_ma()));
+        $blocks .= '<section class="cl-sec"><div class="cl-head"><h2>' . h($label) . '</h2>'
+          . '<div class="cl-sub"><label class="cl-link"><span>Lien d\'abonnement (secret)</span><input readonly value="' . h($url) . '" onclick="this.select()"></label>'
+          . '<a class="sv-btn ghost" href="' . h($wc) . '">S\'abonner (Apple / Outlook)</a></div></div>'
+          . '<h3 class="cl-h3">À venir <small>' . count($up) . ' sur ' . count($ev) . ' au total</small></h3>' . cal_upcoming_html($up) . '</section>';
     }
     $inner = '<h1>Calendriers</h1>' . nt_flash($err, $ok)
       . '<p class="hint">Deux calendriers alimentés par les réservations <b>payées</b> : un pour les séjours, un pour les trajets (heure de prise en charge et durée estimée d\'après la distance). Les réservations TEST, annulées, remboursées ou en attente n\'y figurent pas ; si une réservation change, l\'événement suit.</p>'
