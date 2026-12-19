@@ -26,6 +26,18 @@ function admin_base(): string {
     if ($b) return rtrim($b, '/');
     return (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'admin.saborvoyage.com');
 }
+/** Idioma de la web que tenia el cliente al reservar: el que envia la pagina (ruta /en /es /ar); si falta o no vale, la ruta de la pagina de origen (Referer); si no, FR. */
+function booking_lang(array $in): string {
+    $ok = ['fr', 'en', 'es', 'ar'];
+    $l = is_string($in['lang'] ?? null) ? strtolower(trim($in['lang'])) : '';
+    if (preg_match('/^(fr|en|es|ar)([-_]|$)/', $l, $m)) $l = $m[1];
+    if (in_array($l, $ok, true)) return $l;
+    $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
+    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
+    return 'fr';
+}
+/** Prefijo de ruta de la web publica para un idioma ('' para FR). */
+function lang_prefix(string $lang): string { return in_array($lang, ['en', 'es', 'ar'], true) ? '/' . $lang : ''; }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
@@ -530,7 +542,7 @@ function booking_create(array $in): array {
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
         throw new BookingError('Le montant à payer a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
     $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
-    $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
+    $lang = booking_lang($in);
     $ref = new_ref($p['kind']);
     if ($promo) promo_reserve($promo, $ref);   // atomico: si otra reserva lo retuvo antes, falla aqui, antes de crear nada
     try {
