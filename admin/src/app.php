@@ -24,7 +24,8 @@ function ensure_app_schema(): void {
     $txt = is_mysql() ? 'TEXT' : 'TEXT';
     $p = db();
     $p->exec("CREATE TABLE IF NOT EXISTS app_svc (ev VARCHAR(64) NOT NULL PRIMARY KEY, state VARCHAR(8) NOT NULL DEFAULT 'todo', t_set VARCHAR(5) NOT NULL DEFAULT '', started_at VARCHAR(19) NULL, ended_at VARCHAR(19) NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', end_how VARCHAR(8) NOT NULL DEFAULT '', lat DOUBLE NULL, lng DOUBLE NULL, pos_at VARCHAR(19) NULL, near INT NOT NULL DEFAULT 0)$eng");
-    $p->exec("CREATE TABLE IF NOT EXISTS app_dev (id $ai, user_id INT NOT NULL, tok VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19) NOT NULL, seen_at VARCHAR(19) NOT NULL, ua VARCHAR(120) NOT NULL DEFAULT '')$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_dev (id $ai, user_id INT NOT NULL, tok VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19) NOT NULL, seen_at VARCHAR(19) NOT NULL, ua VARCHAR(120) NOT NULL DEFAULT '', keep TINYINT NOT NULL DEFAULT 1)$eng");
+    try { $p->query('SELECT keep FROM app_dev LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_dev ADD COLUMN keep TINYINT NOT NULL DEFAULT 1'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS app_push (id $ai, user_id INT NOT NULL, eh VARCHAR(40) NOT NULL UNIQUE, endpoint $txt NOT NULL, created_at VARCHAR(19) NOT NULL, last_ok VARCHAR(19) NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
@@ -76,36 +77,41 @@ function app_role(?array $u): ?string {
     if ($r === 'boss' || ($r === 'coord' && tc_can_edit($u))) return 'admin';
     return null;
 }
-function app_issue(array $u): void {
+/** Jeton de dispositivo. «Rester connecté» = 90 días de inactividad (se renueva al usarse; revocable en Équipe). Sin marcar = cookie de sesión y 12 h. */
+function app_issue(array $u, bool $keep = true): void {
     $tok = bin2hex(random_bytes(32)); $now = gmdate('Y-m-d H:i:s');
-    q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua) VALUES (?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120)]);
-    setcookie(APP_COOKIE, $tok, ['expires' => time() + 90 * 86400, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+    q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120), $keep ? 1 : 0]);
+    setcookie(APP_COOKIE, $tok, ['expires' => $keep ? time() + 90 * 86400 : 0, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
-function app_me(): ?array {
+/** $any = true: sirve también a las cuentas que solo usan el calendario (gestores de alojamientos o de excursiones). */
+function app_me(bool $any = false): ?array {
     $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
     if (!preg_match('/^[a-f0-9]{64}$/', $tok)) return null;
     ensure_app_schema();
     $d = q('SELECT * FROM app_dev WHERE tok=?', [hash('sha256', $tok)])->fetch();
     if (!$d) return null;
-    if (strtotime($d['seen_at'] . ' UTC') < time() - 90 * 86400) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
+    if (strtotime($d['seen_at'] . ' UTC') < time() - ((int)$d['keep'] ? 90 * 86400 : 12 * 3600)) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
-    if (!$u || $u['pass_hash'] === '' || app_role($u) === null) return null;
+    if (!$u || $u['pass_hash'] === '' || (!$any && app_role($u) === null)) return null;
     if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
     $u['_dev'] = (int)$d['id'];
     return $u;
 }
+/** Cierra la sesión de todos los dispositivos de una persona (cambio de clave, teléfono perdido). */
+function app_revoke_all(int $uid): int { ensure_app_schema(); return q('DELETE FROM app_dev WHERE user_id=?', [$uid])->rowCount(); }
+function app_device_count(int $uid): int { ensure_app_schema(); return (int)q('SELECT COUNT(*) c FROM app_dev WHERE user_id=?', [$uid])->fetch()['c']; }
 function app_logout(): void {
     $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
     if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
     setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
 /** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
-function app_login(string $un, string $pw): array {
+function app_login(string $un, string $pw, bool $keep = true): array {
     ensure_app_schema();
     [$u, $err] = tc_login($un, $pw);
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
-    app_issue($u);
+    app_issue($u, $keep);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
     return [$u, ''];
 }
