@@ -14,6 +14,7 @@ require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
+require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
 require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/home.php';
