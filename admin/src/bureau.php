@@ -56,6 +56,7 @@ function bureau_defaults(): array {
         'numbering' => ['prefix_fa' => 'FA', 'prefix_av' => 'AV', 'digits' => 6],
         'codes' => ['prefix' => 'SV', 'basis' => 'service', 'types' => ['acc' => 'L', 'exc' => 'E', 'transfer' => 'T', 'chauf' => 'C'], 'cities' => [], 'items' => [], 'years' => [], 'months' => []],
         'mail' => [],
+        'review' => ['google' => ''],
         'recipients' => ['scopes' => [], 'company_mail' => COMPANY_MAIL_DEFAULT],
     ];
 }

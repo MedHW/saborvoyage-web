@@ -16,8 +16,12 @@ const REVIEW_T = [
              'btn' => ['google' => 'اترك تقييماً على Google', 'booking' => 'اترك تقييماً على Booking', 'airbnb' => 'اترك تقييماً على Airbnb'], 'bye' => 'شكراً،', 'sign' => 'Sabor Travel Team'],
 ];
 
-/** Enlace de reseña de Google Maps de la empresa ('' si aún no está configurado). */
-function review_google_url(): string { $u = trim((string)(cfg()['review_google'] ?? '')); return preg_match('#^https://[^\s<>"\']+$#', $u) ? $u : ''; }
+/** Enlace de reseña de Google Maps: el del admin (E-mails) y, si falta, el de config.local.php ('review_google'). '' si ninguno es válido. */
+function review_url_ok(string $u): bool { return strlen($u) <= 500 && preg_match('#^https://[^\s<>"\']+$#', $u) === 1; }
+function review_google_url(): string {
+    foreach ([(string)(bureau_get('review')['google'] ?? ''), (string)(cfg()['review_google'] ?? '')] as $u) { $u = trim($u); if (review_url_ok($u)) return $u; }
+    return '';
+}
 
 /** [asunto, html, texto] para un cliente. $src: google | booking | airbnb. */
 function review_mail_build(string $lang, string $src, string $url, string $prenom = ''): array {
