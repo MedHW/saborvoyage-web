@@ -6,13 +6,13 @@ declare(strict_types=1);
    ningún envío automático está activo. */
 
 const REVIEW_T = [
-    'fr' => ['subj' => 'Votre avis compte', 'hello' => 'Bonjour', 'body' => 'Merci pour votre confiance. Si vous avez 30 secondes, votre avis nous aidera à mieux faire.',
+    'fr' => ['subj' => 'Votre avis compte', 'hello' => 'Bonjour', 'body' => 'Merci pour votre confiance. Si vous avez 30 secondes, votre avis nous aidera à progresser.',
              'btn' => ['google' => 'Laisser un avis sur Google', 'booking' => 'Laisser un avis sur Booking', 'airbnb' => 'Laisser un avis sur Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
-    'en' => ['subj' => 'Your opinion matters', 'hello' => 'Hello', 'body' => 'Thank you for your trust. If you have 30 seconds, your review will help us do better.',
+    'en' => ['subj' => 'Your opinion matters', 'hello' => 'Hello', 'body' => 'Thank you for your trust. If you have 30 seconds, your review will help us improve.',
              'btn' => ['google' => 'Leave a review on Google', 'booking' => 'Leave a review on Booking', 'airbnb' => 'Leave a review on Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
-    'es' => ['subj' => 'Su opinión nos importa', 'hello' => 'Hola', 'body' => 'Gracias por su confianza. Si tiene 30 segundos, su opinión nos ayudará a mejorar.',
+    'es' => ['subj' => 'Su opinión nos importa', 'hello' => 'Hola', 'body' => 'Gracias por su confianza. Si tiene 30 segundos, su opinión nos ayudará a progresar.',
              'btn' => ['google' => 'Dejar una reseña en Google', 'booking' => 'Dejar una reseña en Booking', 'airbnb' => 'Dejar una reseña en Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
-    'ar' => ['subj' => 'رأيكم يهمنا', 'hello' => 'مرحباً', 'body' => 'شكراً على ثقتكم. إذا كان لديكم 30 ثانية، فإن رأيكم سيساعدنا على التحسّن.',
+    'ar' => ['subj' => 'رأيكم يهمنا', 'hello' => 'مرحباً', 'body' => 'شكراً على ثقتكم. إذا كان لديكم 30 ثانية، فإن رأيكم سيساعدنا على التقدّم.',
              'btn' => ['google' => 'اترك تقييماً على Google', 'booking' => 'اترك تقييماً على Booking', 'airbnb' => 'اترك تقييماً على Airbnb'], 'bye' => 'شكراً،', 'sign' => 'Sabor Travel Team'],
 ];
 
