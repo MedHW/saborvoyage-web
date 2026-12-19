@@ -97,3 +97,14 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .hero .big{font-size:64px}
 .pin .bt.big{min-height:76px;font-size:22px;border-radius:16px}
 .pin .bt.big .ico{width:30px;height:30px}
+
+/* Tarjeta del viaje más suave, botón Commencer/Terminer más intenso (19-dic) */
+.hero{background:#fff;color:var(--ink);border:1px solid var(--line);border-left:8px solid var(--clay);box-shadow:none}
+.hero.st-doing{border-left-color:var(--doing);background:#F0F4F8}.hero.st-late{border-left-color:var(--late);background:#FBF0EE}.hero.st-done{border-left-color:var(--done);background:#F0F5F1}
+.hero .hl{color:var(--mute);opacity:1}.hero .mn,.hero .mn .ico,.hero .cl,.hero .wn{color:var(--ink)}.hero .nt{background:#0000000a}
+.hero .ib{background:#fff;border-color:var(--line);color:var(--ink)}.hero .here{color:var(--done);background:#3E6B4E1f}
+.hero .bt.gm{background:#fff;color:var(--doing);border:2px solid var(--doing)}.hero .bt.gm .ico{color:var(--doing)}
+.hero .issue{background:#0000000d}.hero .qs button{background:#fff;border-color:var(--line);color:var(--ink)}.hero .qs button.on{background:var(--ink);color:#fff}
+.pin{padding:12px 14px;box-shadow:0 -8px 20px #0003}
+.pin .bt.big{min-height:84px;font-size:24px;font-weight:800;letter-spacing:.02em;box-shadow:0 6px 16px #0003}
+.pin .bt.big.go{background:var(--clay)}.pin .bt.big.fin{background:var(--done)}

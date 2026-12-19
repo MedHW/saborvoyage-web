@@ -189,11 +189,13 @@ function renderLogin(err) {
 }
 
 /* ---------- Données ---------- */
-async function load(day) {
+async function load(day, quiet) {
   day = day || S.day || undefined;
   try {
     const d = await api('day' + (day ? '?d=' + day : ''));
-    S.data = d; S.day = d.day; S.offline = false;
+    const sig = JSON.stringify(d, (k, v) => k === 'now' ? undefined : v);
+    if (!S.offline && S.data && S.sig === sig && d.day === S.day && quiet) { S.data.now = d.now; return; }
+    S.sig = sig; S.data = d; S.day = d.day; S.offline = false;
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
     if (e.message === 'auth') return;
@@ -496,15 +498,18 @@ async function aux() {
   render();
 }
 async function loadThreads() { try { S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
-async function openThread(id, quiet) {
+const nearBottom = () => { const mb = $('#mainb'); return !mb || mb.scrollHeight - mb.scrollTop - mb.clientHeight < 120; };
+async function openThread(id, quiet, soft) {
   const d = S.data, x = d.drivers.find(v => v.id === id); if (!x) return;
+  const stick = !soft || nearBottom();
   try { const r = await api('chat?with=' + id); S.th = { id, name: x.name, msgs: r.thread }; await api('chat/read', { with: id }); } catch (e) {}
-  if (!quiet) { S.tab = 'team'; } render();
-  const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
+  if (!quiet) { S.tab = 'team'; } const keep = ($('#mainb') || {}).scrollTop || 0; render();
+  const mb = $('#mainb'); if (mb) mb.scrollTop = stick ? mb.scrollHeight : keep;
 }
-async function openChat() {
+async function openChat(soft) {
+  const stick = !soft || nearBottom(), keep = ($('#mainb') || {}).scrollTop || 0;
   try { S.chat = (await api('chat')).thread; await api('chat/read', {}); S.data.chat_unread = 0; } catch (e) {}
-  render(); const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
+  render(); const mb = $('#mainb'); if (mb) mb.scrollTop = stick ? mb.scrollHeight : keep;
 }
 
 /* ---------- Événements ---------- */
@@ -573,11 +578,27 @@ root.addEventListener('submit', async e => {
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEv = e; if (!S.data && $('#lf') && !$('#lf').u.value && !$('#lf').p.value) renderLogin(); });
 window.addEventListener('appinstalled', () => { S.installEv = null; if (!S.data) renderLogin(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.data) load(); });
-setInterval(() => {
-  if (document.hidden || !S.data || document.querySelector('input:focus,select:focus')) return;
-  if (S.tab === 'msg') openChat(); else if (S.tab === 'team' && S.th) openThread(S.th.id, true); else if (S.tab !== 'acc') load();
-}, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.data) syncTick(); });
+/* Temps réel léger : toutes les 2 s une requête minuscule (version de l'état) ; la page ne se recharge que si quelque chose a changé. En arrière-plan : pause. */
+const typing = () => !!document.querySelector('input:focus,select:focus,textarea:focus');
+async function refreshNow() {
+  if (S.tab === 'msg') { await load(undefined, true); await openChat(1); } else if (S.tab === 'team' && S.th) { await load(undefined, true); await openThread(S.th.id, true, 1); } else await load(undefined, true);
+}
+let syncBusy = false, lastFull = 0;
+async function syncTick() {
+  if (document.hidden || !S.data || syncBusy) return;
+  syncBusy = true;
+  try {
+    const r = await api('sync');
+    const changed = r.v !== S.ver || r.chat !== S.chatId, stale = Date.now() - lastFull > 30000;
+    if (changed || stale) {
+      if (typing()) { S.pend = true; }
+      else { S.ver = r.v; S.chatId = r.chat; lastFull = Date.now(); S.pend = false; await refreshNow(); }
+    }
+  } catch (e) {} finally { syncBusy = false; }
+}
+setInterval(syncTick, 2000);
+document.addEventListener('focusout', () => setTimeout(() => { if (S.pend && !typing()) syncTick(); }, 300));
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.focus = e.data.go; S.tab = 'day'; load(e.data.day); } });
 
 /* Altura real visible (Chrome Android con/sin barra, teclado, modo instalado): la barra inferior siempre queda en pantalla */

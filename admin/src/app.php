@@ -194,6 +194,7 @@ function app_set_state(array $s, string $state, string $by, ?array $pos = null, 
     $lat = $pos['lat'] ?? null; $lng = $pos['lng'] ?? null;
     if ($state === 'doing') q('UPDATE app_svc SET state=?, started_at=?, by_user=?, ended_at=NULL, end_how=?, near=0, lat=?, lng=?, pos_at=? WHERE ev=?', ['doing', $now, $by, '', $lat, $lng, $lat !== null ? $now : null, $ev]);
     else q('UPDATE app_svc SET state=?, ended_at=?, end_how=?, lat=COALESCE(?,lat), lng=COALESCE(?,lng), pos_at=? WHERE ev=?', ['done', $now, $how !== '' ? $how : 'manual', $lat, $lng, $lat !== null ? $now : null, $ev]);
+    app_rev_bump();
     audit($state === 'doing' ? 'app_demarre' : 'app_termine', ['id' => null, 'username' => 'cal:' . $by], 'booking', (string)substr($ev, 0, 10), $ev . ($how === 'geo' ? ' (fin automatique par position)' : ''));
     try { tgd_announce($state, $s, $by, $how); } catch (Throwable $e) {}
 }
@@ -363,6 +364,15 @@ function app_public(array $s, bool $admin): array {
     if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
     return $o;
 }
+/** Version ligne de l'état visible par cette personne : agrégats très légers, sans calculer la journée. Change dès qu'une affectation, un état, une heure, un message ou une réservation change. */
+function app_sync_ver(array $u): string {
+    ensure_app_schema(); $uid = (int)$u['id'];
+    $r = q("SELECT (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COUNT(*) FROM app_svc) s1, (SELECT COALESCE(MAX(started_at),'') FROM app_svc) s2, (SELECT COALESCE(MAX(ended_at),'') FROM app_svc) s3, (SELECT COALESCE(MAX(pos_at),'') FROM app_svc) s4,
+        (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b1, (SELECT COUNT(*) FROM bookings) b2, (SELECT COALESCE(MAX(id),0) FROM app_msg WHERE user_id=?) m1, (SELECT COUNT(*) FROM app_msg WHERE user_id=? AND read_at IS NULL) m2,
+        (SELECT COALESCE(MAX(id),0) FROM app_chat) c1, (SELECT COALESCE(SUM(last_id),0) FROM app_chat_read WHERE user_id=?) c2, (SELECT COUNT(*) FROM cal_users WHERE active=1) u1", [$uid, $uid, $uid])->fetch();
+    return substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev') . '|' . app_role($u)), 0, 12);
+}
+function app_rev_bump(): void { try { nt_meta_set('app_rev', (string)microtime(true)); } catch (Throwable $e) {} }
 function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
     $sv = app_services($day, $admin ? null : tc_label($u));
