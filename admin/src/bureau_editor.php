@@ -98,7 +98,7 @@ function bu_emails(array $u): never {
     if (($g = bu_post($u, false)) !== null) {
         if ($g !== '') $err = $g;
         elseif (($_POST['do'] ?? '') === 'test_review') {
-            $to = trim((string)($_POST['to'] ?? '')); $lang = in_array($_POST['lang'] ?? '', ['fr', 'en', 'es'], true) ? $_POST['lang'] : 'fr';
+            $to = trim((string)($_POST['to'] ?? '')); $lang = in_array($_POST['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $_POST['lang'] : 'fr';
             $src = in_array($_POST['src'] ?? '', ['google', 'booking', 'airbnb'], true) ? $_POST['src'] : 'google';
             $url = $src === 'google' ? review_google_url() : 'https://www.' . $src . '.com/';
             if (!filter_var($to, FILTER_VALIDATE_EMAIL)) $err = 'Adresse de test invalide.';
@@ -144,7 +144,7 @@ function bu_emails(array $u): never {
       . (can_edit($u) ? '<form method="post" class="ed-test"><h2>Envoyer un e-mail de test</h2><p class="hint">Reçu comme un vrai client, avec une facture d\'exemple en pièce jointe.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="test">'
         . bu_in('Votre adresse e-mail', 'to', '', 'type="email" required', 'email') . '<label class="sv-f"><span>Langue</span><select name="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></label><button class="sv-btn ghost">Envoyer le test</button></form>'
         . '<form method="post" class="ed-test"><h2>Tester l\'e-mail d\'avis (après le séjour)</h2><p class="hint">Message court avec un bouton vers Google, Booking ou Airbnb. Aucun envoi automatique n\'est actif : seulement ce test.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="test_review">'
-        . bu_in('Votre adresse e-mail', 'to', '', 'type="email" required', 'email') . '<label class="sv-f"><span>Langue</span><select name="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></label><label class="sv-f"><span>Plateforme</span><select name="src"><option value="google">Google Maps (réservation sur le site)</option><option value="booking">Booking</option><option value="airbnb">Airbnb</option></select></label><button class="sv-btn ghost">Envoyer le test d\'avis</button></form>' : '');
+        . bu_in('Votre adresse e-mail', 'to', '', 'type="email" required', 'email') . '<label class="sv-f"><span>Langue</span><select name="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="ar">العربية</option></select></label><label class="sv-f"><span>Plateforme</span><select name="src"><option value="google">Google Maps (réservation sur le site)</option><option value="booking">Booking</option><option value="airbnb">Airbnb</option></select></label><button class="sv-btn ghost">Envoyer le test d\'avis</button></form>' : '');
     $bar = bu_lang_sel() . '<label class="ed-sel">E-mail <select id="ed-t"><option value="voucher">Confirmation</option><option value="invoice">Facture</option><option value="credit">Avoir</option></select></label>';
     bu_shell($u, 'emails', 'E-mails', bu_ed_frame('mail', $bar, $form, '<p class="hint ed-note">Aperçu fidèle de l\'e-mail reçu par le client. Les adresses, logo et identifiants viennent de « Facture et société ».</p>'));
 }
