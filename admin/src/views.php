@@ -53,9 +53,9 @@ function topbar(array $u, string $cur = ''): string {
     $todo = sup_allows($u, 'resa') ? nav_todo() : 0;
     $l = fn($href, $t, $k, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $t . $extra . '</a>';
     $badge = $todo ? '<i class="nb" title="À regarder">' . $todo . '</i>' : '';
-    $main = $l('/', 'Accueil', 'home') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/clients', 'Clients', 'clients') . $l('/stats', 'Statistiques', 'stats') . $l('/contenu', 'Contenu du site', 'panel');
-    $mgmt = $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/bureaucratie', 'Factures', 'bureau') . $l('/calendriers', 'Calendriers', 'cal') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/telegram', 'Avis Telegram', 'tg') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/taches', 'Tâches', 'tasks') . $l('/trash', 'Corbeille', 'trash');
-    $acct = ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') . $l('/log', 'Activité', 'log') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a>';
+    $main = $l('/', 'Accueil', 'home') . $l('/clients', 'Clients', 'clients') . $l('/contenu', 'Contenu du site', 'panel') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/stats', 'Statistiques', 'stats');
+    $mgmt = $l('/telegram', 'Avis Telegram', 'tg') . $l('/calendriers', 'Calendriers', 'cal') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/trash', 'Corbeille', 'trash') . $l('/bureaucratie', 'Factures', 'bureau') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/taches', 'Tâches', 'tasks');
+    $acct = ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') . $l('/users', 'Équipe', 'users') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'
       . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
