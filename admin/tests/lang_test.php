@@ -38,7 +38,8 @@ function new_mails(): array {
     }
     return $out;
 }
-$day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * $n);
+$off = random_int(100, 3000);   // fechas lejanas y distintas en cada pasada: la BD compartida de CI puede tener bloqueos de otras pruebas
+$day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * ($n + $off));
 $cat = doc_all();
 $acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
 $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0) { $exc = $e; break; }
@@ -71,6 +72,7 @@ foreach (['transfer.js', 'chauf.js', 'kit.js'] as $js) ok(preg_match('/lang:wind
 ok(substr_count((string)file_get_contents($root . '/src/booking.php'), 'booking_lang($in)') === 1, 'una sola ruta de código guarda el idioma (todos los servicios)');
 
 // correos: bono (pago confirmado), recordatorio, WhatsApp, enlaces
+if (count($refs['acc'] ?? []) < 4 || count($refs['exc'] ?? []) < 4) { echo "\nReservas no creadas, no se puede seguir\n"; exit(1); }
 $all = array_merge(array_values($refs['acc']), array_values($refs['exc']));
 foreach ($all as $ref) { $b = booking_get($ref); q("UPDATE bookings SET status='paid', paid_c=total_c, paid_at=? WHERE ref=?", [gmdate('Y-m-d H:i:s', time() - 86400), $ref]); }
 new_mails();
