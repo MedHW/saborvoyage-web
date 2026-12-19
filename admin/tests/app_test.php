@@ -25,6 +25,14 @@ ok(password_verify('4040', $bs[0]['pass_hash']) && password_verify('2626', $bs[1
 [$u, $err] = tc_login('mohamed', '4040'); ok($u && app_role($u) === 'admin' && tc_can_edit($u), 'mohamed entra y es admin con derecho a asignar');
 [$u2] = tc_login('mohamed', 'mala'); ok($u2 === null, 'clave mala rechazada');
 ensure_app_schema(); ok(count(app_bosses()) === 2, 'la siembra no se repite');
+/* usuario «mohamed» que ya existía en el calendario con otra clave y otro rol: se pone al día una sola vez */
+db()->exec("UPDATE cal_users SET role='coord', pass_hash='" . pw_hash('otra-clave-antigua') . "' WHERE username='mohamed'"); db()->exec("DELETE FROM meta WHERE k IN ('app_seed','app_seed2')");
+for ($i = 0; $i < 3; $i++) q("INSERT INTO attempts (ts,ip,username,ok) VALUES (?,?,?,0)", [gmdate('Y-m-d H:i:s'), '127.0.0.1', 'tc:mohamed']);
+app_seed_bosses();
+[$ub] = tc_login('mohamed', '4040'); ok($ub && app_role($ub) === 'admin' && tc_role($ub) === 'boss', 'un «mohamed» antiguo queda con rol dirección y la clave pedida');
+q('UPDATE cal_users SET pass_hash=? WHERE username=?', [pw_hash('cambiada-por-el-12345'), 'mohamed']); app_seed_bosses();
+ok(tc_login('mohamed', '4040')[0] === null && tc_login('mohamed', 'cambiada-por-el-12345')[0] !== null, 'no pisa la clave que cambió después');
+ok(app_login('mohamed', 'mala')[1] === 'bad', 'error de clave = código «bad» (la app lo traduce a su idioma)');
 
 $now = app_now(); $day = $now->format('Y-m-d');
 $hhmm = fn(int $addMin) => (clone $now)->modify(($addMin >= 0 ? '+' : '') . $addMin . ' minutes')->format('H:i');

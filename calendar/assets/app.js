@@ -61,6 +61,8 @@ const D = {
   pax: ['pers.', 'pax', 'pers.', 'أشخاص'],
   geo_end: ['terminé par position', 'finished by location', 'terminado por ubicación', 'انتهت حسب الموقع'],
   confirm_finish: ['Terminer ce service ?', 'Finish this service?', '¿Terminar este servicio?', 'إنهاء هذه الخدمة؟'],
+  e_wait: ['Trop d\'essais. Patientez un quart d\'heure.', 'Too many attempts. Wait fifteen minutes.', 'Demasiados intentos. Espera un cuarto de hora.', 'محاولات كثيرة. انتظر ربع ساعة.'],
+  e_noaccess: ['Ce compte n\'a pas accès à l\'application.', 'This account has no access to the app.', 'Esta cuenta no tiene acceso a la app.', 'هذا الحساب لا يملك صلاحية استخدام التطبيق.'],
   err: ['Erreur : réessayez.', 'Error: try again.', 'Error: inténtalo de nuevo.', 'خطأ: حاول مجددًا.'],
   bad: ['Identifiant ou mot de passe incorrect.', 'Wrong username or password.', 'Usuario o contraseña incorrectos.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
   unsupported: ['Ce navigateur ne gère pas les notifications. Utilisez Chrome.', 'This browser does not support notifications. Use Chrome.', 'Este navegador no admite notificaciones. Usa Chrome.', 'هذا المتصفح لا يدعم الإشعارات. استخدم Chrome.'],
@@ -112,7 +114,7 @@ function renderLogin(err) {
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
     try { await api('login', { username: f.u.value, password: f.p.value }); boot(); }
-    catch (x) { renderLogin(x.msg || T('bad')); }
+    catch (x) { renderLogin(D['e_' + x.msg] ? T('e_' + x.msg) : T('bad')); }
   });
 }
 
