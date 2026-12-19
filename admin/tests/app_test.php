@@ -151,6 +151,12 @@ ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === t
 ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
 $sm = q("SELECT * FROM cal_users WHERE username='samir'")->fetch(); ok($sm && app_role($sm) === 'driver' && (int)$sm['prof_done'] === 0 && tc_login('samir', 'Sabor-Samir-2026')[0] !== null, 'entra con su clave y le falta completar el perfil');
 
+/* --- sincronización ligera: la versión cambia con cada cambio visible --- */
+$v0 = app_sync_ver($boss); ok($v0 === app_sync_ver($boss), 'versión estable sin cambios');
+app_set_state(['id' => $rNone . '-out', 'type' => 'transfer'] + ['who' => '', 'time' => '', 'from' => 'A', 'to' => 'B', 'label' => 'x'], 'doing', 'mohamed', null);
+ok(app_sync_ver($boss) !== $v0, 'la versión cambia al empezar un servicio');
+$v1 = app_sync_ver($boss); app_rev_bump(); ok(app_sync_ver($boss) !== $v1, 'la versión cambia al cambiar una hora');
+
 /* --- VAPID: firma ES256 verificable --- */
 $h = app_vapid_header('https://fcm.googleapis.com/fcm/send/abc');
 ok(preg_match('/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]{87})$/', $h, $m) === 1, 'cabecera VAPID bien formada');

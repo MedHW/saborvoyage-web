@@ -100,6 +100,7 @@ if (str_starts_with($path, '/app/api/')) {
         try { app_tick(); } catch (Throwable $e) {}
         json_out(app_day_payload($au, $d));
     }
+    if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => $isAdmin ? (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat')->fetch()['m'] : (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE driver_id=?', [$au['id']])->fetch()['m']]);
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');
@@ -181,7 +182,7 @@ if (str_starts_with($path, '/app/api/')) {
             $t = (string)($in['time'] ?? '');
             if ($t !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) json_out(['error' => 'time'], 400);
             if (!q('SELECT 1 FROM app_svc WHERE ev=?', [$ev])->fetch()) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$ev, 'todo']);
-            q('UPDATE app_svc SET t_set=? WHERE ev=?', [$t, $ev]);
+            q('UPDATE app_svc SET t_set=? WHERE ev=?', [$t, $ev]); app_rev_bump();
             json_out(['ok' => true]);
         }
         if ($api === 'msg') {
