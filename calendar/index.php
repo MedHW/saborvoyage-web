@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -52,6 +52,120 @@ function tc_t(string $k): string {
 
 if ($path === '/assets/logo-v2.png') { header('Content-Type: image/png'); header('Cache-Control: public, max-age=86400'); readfile($A . '/assets/logo-v2.png'); exit; }
 if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($A . '/uploads/' . $pm[1] . '.jpg')) { header('Content-Type: image/jpeg'); header('Cache-Control: public, max-age=604800'); readfile($A . '/uploads/' . $pm[1] . '.jpg'); exit; }
+/* ---------- Application Android (PWA) : /app ---------- */
+function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/assets/' . $f) ?: 1); }
+if ($path === '/cron/app') {
+    if (!hash_equals(ical_token('cron-app'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
+    header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
+    $r = app_tick(true); echo 'ok ' . json_encode($r) . "\n"; exit;
+}
+if ($path === '/app/manifest.webmanifest') {
+    header('Content-Type: application/manifest+json'); header('Cache-Control: no-cache');
+    echo json_encode(['name' => 'Sabor Voyage Équipe', 'short_name' => 'SV Équipe', 'description' => 'Services du jour, chauffeurs et alertes en temps réel.', 'lang' => 'fr', 'start_url' => '/app', 'scope' => '/', 'display' => 'standalone', 'orientation' => 'portrait',
+        'background_color' => '#1C1B18', 'theme_color' => '#1C1B18',
+        'icons' => [['src' => '/assets/app-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'], ['src' => '/assets/app-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'], ['src' => '/assets/app-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable']]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+if ($path === '/app' || $path === '/app/') {
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'; worker-src 'self'");
+    echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
+       . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
+       . '<link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"></head><body><div id="root"></div><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
+    exit;
+}
+if (str_starts_with($path, '/app/api/')) {
+    header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+    ensure_app_schema();
+    $api = substr($path, 9);
+    $in = [];
+    if ($method === 'POST') {
+        if (($_SERVER['HTTP_X_SV_APP'] ?? '') !== '1') json_out(['error' => 'csrf'], 403); // en-tête personnalisé : un autre site ne peut pas l'envoyer
+        $raw = file_get_contents('php://input'); $in = strlen($raw) < 20000 ? json_decode($raw, true) : null;
+        if (!is_array($in)) json_out(['error' => 'json'], 400);
+    }
+    if ($api === 'login' && $method === 'POST') {
+        [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
+        $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
+    }
+    $au = app_me();
+    if (!$au) json_out(['error' => 'auth'], 401);
+    $isAdmin = app_role($au) === 'admin';
+    $okDay = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
+    if ($api === 'logout' && $method === 'POST') { app_logout(); json_out(['ok' => true]); }
+    if ($api === 'day') {
+        $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);
+        try { app_tick(); } catch (Throwable $e) {}
+        json_out(app_day_payload($au, $d));
+    }
+    if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
+    if ($api === 'push' && $method === 'POST') {
+        $ep = (string)($in['endpoint'] ?? '');
+        if (!preg_match('#^https://[^\s]{10,480}$#', $ep)) json_out(['error' => 'endpoint'], 400);
+        $eh = substr(hash('sha256', $ep), 0, 40);
+        q('DELETE FROM app_push WHERE eh=?', [$eh]);
+        q('INSERT INTO app_push (user_id,eh,endpoint,created_at) VALUES (?,?,?,?)', [$au['id'], $eh, $ep, gmdate('Y-m-d H:i:s')]);
+        json_out(['ok' => true]);
+    }
+    if ($api === 'push/off' && $method === 'POST') { q('DELETE FROM app_push WHERE user_id=?', [$au['id']]); json_out(['ok' => true]); }
+    if ($api === 'lang' && $method === 'POST') { $l = (string)($in['lang'] ?? ''); if (in_array($l, APP_LANGS, true)) q('UPDATE cal_users SET alang=? WHERE id=?', [$l, $au['id']]); json_out(['ok' => true]); }
+    if ($api === 'inbox') {
+        $sw = isset($_GET['sw']); $now = gmdate('Y-m-d H:i:s');
+        if ($sw) { // le service worker ne reçoit que ce qu'il n'a pas encore affiché
+            $rows = q('SELECT * FROM app_msg WHERE user_id=? AND shown_at IS NULL AND created_at>? ORDER BY id LIMIT 8', [$au['id'], gmdate('Y-m-d H:i:s', time() - 6 * 3600)])->fetchAll();
+            foreach ($rows as $r) q('UPDATE app_msg SET shown_at=? WHERE id=?', [$now, $r['id']]);
+        } else $rows = q('SELECT * FROM app_msg WHERE user_id=? ORDER BY id DESC LIMIT 60', [$au['id']])->fetchAll();
+        json_out(['msgs' => array_map(fn($r) => ['id' => (int)$r['id'], 'kind' => $r['kind'], 'title' => $r['title'], 'body' => $r['body'], 'ev' => $r['ev'], 'from' => $r['from_name'], 'at' => $r['created_at'], 'read' => $r['read_at'] !== null], $rows)]);
+    }
+    if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
+    /* --- actions sur un service --- */
+    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg'], true) && $method === 'POST') {
+        $ev = (string)($in['ev'] ?? '');
+        $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping'], true) ? (string)($in['d'] ?? '') : null);
+        if (!$s) json_out(['error' => 'Service introuvable (réservation annulée, non payée ou hors de la période).'], 404);
+        $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($au);
+        $lat = isset($in['lat']) && is_numeric($in['lat']) ? (float)$in['lat'] : null; $lng = isset($in['lng']) && is_numeric($in['lng']) ? (float)$in['lng'] : null;
+        $pos = ($lat !== null && $lng !== null && $lat > 20 && $lat < 37 && $lng > -18 && $lng < 0) ? ['lat' => $lat, 'lng' => $lng] : null;
+        if ($api === 'start' || $api === 'finish') {
+            if (!$mine && !$isAdmin) json_out(['error' => 'Ce service n\'est pas attribué à votre compte.'], 403);
+            if ($api === 'start') { if ($s['state'] !== 'todo') json_out(['error' => 'Déjà commencé.'], 409); app_set_state($s, 'doing', $au['username'], $pos); }
+            else { if ($s['state'] !== 'doing') json_out(['error' => $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.'], 409); app_set_state($s, 'done', $au['username'], $pos, 'manual'); }
+            json_out(['ok' => true]);
+        }
+        if ($api === 'ping') {
+            if (!$mine || !$pos) json_out(['ok' => false]);
+            json_out(['ok' => true, 'done' => app_ping($s, $au, $pos['lat'], $pos['lng'])]);
+        }
+        if (!$isAdmin) json_out(['error' => 'forbidden'], 403);
+        if ($api === 'assign') {
+            if (!tc_can_edit($au)) json_out(['error' => 'Lecture seule.'], 403);
+            $who = (string)($in['who'] ?? ''); $old = (string)($s['who'] ?? '');
+            [$ok, $r] = tc_assign($au, $ev, $who);
+            if (!$ok) json_out(['error' => $r], 400);
+            if ($r !== $old) { // avis au nouveau chauffeur, et à l'ancien s'il est retiré
+                $s2 = $s; $s2['who'] = $r;
+                if ($r !== '' && ($d = app_driver_user($r))) app_notify((int)$d['id'], 'assign', app_t('assign', app_lang_of($d), ($s['time'] !== '' ? $s['time'] . ' ' : '') . ($s['from'] ?? $s['label'] ?? '')), app_summary($s), $ev, 'asg:' . $ev . ':' . $d['id'] . ':' . time(), tc_label($au));
+                if ($old !== '' && ($d = app_driver_user($old))) app_notify((int)$d['id'], 'unassign', app_t('unassign', app_lang_of($d), app_summary($s)), '', $ev, 'uas:' . $ev . ':' . $d['id'] . ':' . time(), tc_label($au));
+            }
+            json_out(['ok' => true]);
+        }
+        if ($api === 'time') {
+            $t = (string)($in['time'] ?? '');
+            if ($t !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) json_out(['error' => 'time'], 400);
+            if (!q('SELECT 1 FROM app_svc WHERE ev=?', [$ev])->fetch()) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$ev, 'todo']);
+            q('UPDATE app_svc SET t_set=? WHERE ev=?', [$t, $ev]);
+            json_out(['ok' => true]);
+        }
+        if ($api === 'msg') {
+            $text = trim(mb_substr(strip_tags((string)($in['text'] ?? '')), 0, 300));
+            $d = app_driver_user((string)($s['who'] ?? ''));
+            if ($text === '' || !$d) json_out(['error' => 'Aucun chauffeur attribué ou message vide.'], 400);
+            app_notify((int)$d['id'], 'msg', app_t('msg', app_lang_of($d), tc_label($au)), $text, $ev, 'msg:' . $ev . ':' . $d['id'] . ':' . bin2hex(random_bytes(4)), tc_label($au));
+            json_out(['ok' => true]);
+        }
+    }
+    json_out(['error' => 'unknown'], 404);
+}
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
     [$u, $err] = tc_login((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''));
@@ -152,7 +266,7 @@ $cal = $slug[trim($path, '/')] ?? null;
 if ($cal === null) { header('Location: /' . $home, true, 302); exit; }
 if (!in_array($cal, $mine, true)) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
 
-$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'restricted' => tc_role($u) !== 'coord', 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
+$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'restricted' => !in_array(tc_role($u), ['coord', 'boss'], true), 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
 tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs($cal) . '</nav>'
   . $meBox() . '</header><div id="app"></div>', $boot);

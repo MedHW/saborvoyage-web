@@ -1,0 +1,95 @@
+<?php
+declare(strict_types=1);
+/* Application des chauffeurs et de la direction : comptes de départ, services du jour, Commencer / Terminer, fin par position, avis 1 h avant, alertes de retard, VAPID.
+   Uso: SV_DSN=... SV_USER=... SV_PASS=... php admin/tests/app_test.php   (sin variables: SQLite temporal). */
+$root = dirname(__DIR__);
+$conf = $root . '/config.local.php';
+if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
+$dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_app_' . getmypid() . '.db';
+register_shutdown_function(function () use ($conf) { @unlink($conf); });
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app'] as $f) require "$root/src/$f.php";
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
+$fail = 0;
+function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
+
+create_schema(); ensure_booking_schema();
+db()->exec('DROP TABLE IF EXISTS cal_users'); // esquema limpio : la siembra de la direccion se prueba desde cero
+$GLOBALS['x'] = 1; ensure_tc_schema(); ensure_app_schema();
+db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM app_svc'); db()->exec('DELETE FROM app_msg');
+
+/* --- comptes de départ : hachés, jamais en clair --- */
+$bs = app_bosses();
+ok(count($bs) === 2 && array_column($bs, 'username') === ['mohamed', 'badr'], 'direction sembrada : mohamed y badr');
+ok(password_verify('4040', $bs[0]['pass_hash']) && password_verify('2626', $bs[1]['pass_hash']) && !password_verify('4040', $bs[1]['pass_hash']), 'claves provisionales verificables solo por hash');
+[$u, $err] = tc_login('mohamed', '4040'); ok($u && app_role($u) === 'admin' && tc_can_edit($u), 'mohamed entra y es admin con derecho a asignar');
+[$u2] = tc_login('mohamed', 'mala'); ok($u2 === null, 'clave mala rechazada');
+ensure_app_schema(); ok(count(app_bosses()) === 2, 'la siembra no se repite');
+
+$now = app_now(); $day = $now->format('Y-m-d');
+$hhmm = fn(int $addMin) => (clone $now)->modify(($addMin >= 0 ? '+' : '') . $addMin . ' minutes')->format('H:i');
+if ((int)$now->format('H') * 60 + (int)$now->format('i') < 130 || (int)$now->format('H') * 60 + (int)$now->format('i') > 1380) { echo "  (omitido: hora demasiado cerca de medianoche para probar horas relativas)\n"; exit(0); }
+$mk = function (string $kind, string $name, array $d, string $item = 'x') use ($day) {
+    $ref = new_ref($kind);
+    q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [$ref, $kind, 'paid', 'full', 'MAD', 48000, 48000, 'MAD', 48000, $name, 'c@example.com', '+212600000001', 'fr', $item, 'u1', 'Servicio', $day, $day, json_encode($d), 'payzone', '', '127.0.0.1', now_utc(), now_utc(), 48000]);
+    return $ref;
+};
+$tr = fn(string $n, int $min, array $to = ['name' => 'Hôtel', 'lat' => 31.63, 'lng' => -8.0]) => $mk('transfer', $n, ['date' => $day, 'time' => $hhmm($min), 'from' => ['name' => 'Aéroport', 'lat' => 31.6, 'lng' => -8.03], 'to' => $to, 'trip' => 'one', 'passengers' => 2, 'km' => 8]);
+$rPre = $tr('Pre', 40); $rLate = $tr('Late', -12); $rNone = $tr('SinChofer', 50); $rFar = $tr('Lejano', 400);
+$rEx = $mk('exc', 'Exc', ['people' => 3, 'hotel' => 'Riad'], 'agafay');
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,phone) VALUES ('hamza','Hamza','" . pw_hash('motdepasse123') . "','tr','view','" . gmdate('Y-m-d H:i:s') . "','driver','+212 600 111 222')");
+$hz = q("SELECT * FROM cal_users WHERE username='hamza'")->fetch();
+ok(app_role($hz) === 'driver', 'chauffeur = rol driver');
+foreach ([$rPre . '-out', $rLate . '-out', $rFar . '-out'] as $ev) q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, 'Hamza', 'x', gmdate('Y-m-d H:i:s')]);
+
+$all = app_services($day);
+ok(count($all) === 5, 'servicios del día: 4 trayectos + 1 excursión (' . count($all) . ')');
+$mine = app_services($day, 'Hamza'); ok(count($mine) === 3, 'el conductor solo ve los suyos (' . count($mine) . ')');
+$byId = array_column($all, null, 'id');
+ok($byId[$rLate . '-out']['late'] === true && $byId[$rPre . '-out']['late'] === false, 'retraso detectado solo en el servicio vencido');
+ok($byId[$rNone . '-out']['nodrv'] === true && $byId[$rEx]['time'] === '' && $byId[$rEx]['nodrv'] === true, 'sin conductor marcado; excursión sin hora');
+ok(app_find($rPre . '-out') !== null && app_find('SV-ZZZZZZZ-out') === null, 'app_find valida la reserva');
+db()->exec("UPDATE bookings SET gateway='sandbox' WHERE ref='$rFar'"); ok(app_find($rFar . '-out') === null, 'una reserva TEST no aparece');
+
+/* --- avisos --- */
+$t = app_tick(true);
+ok($t['pre'] === 1, 'aviso 1 h antes solo al conductor del servicio próximo');
+ok($t['late'] === 1 && $t['nodrv'] >= 1, 'alerta de retraso y de sin-conductor');
+$hzMsgs = q('SELECT kind FROM app_msg WHERE user_id=?', [$hz['id']])->fetchAll(PDO::FETCH_COLUMN);
+ok(in_array('pre', $hzMsgs, true) && in_array('late', $hzMsgs, true) && in_array('day', $hzMsgs, true), 'el conductor recibe pre, late y resumen del día');
+$mo = $bs[0]; $boMsgs = q('SELECT kind FROM app_msg WHERE user_id=?', [$mo['id']])->fetchAll(PDO::FETCH_COLUMN);
+ok(in_array('late', $boMsgs, true) && in_array('nodrv', $boMsgs, true) && !in_array('pre', $boMsgs, true), 'la dirección recibe late y nodrv (no el aviso previo)');
+$t2 = app_tick(true); ok($t2['pre'] === 0 && $t2['late'] === 0 && $t2['nodrv'] === 0, 'segundo paso: ningún aviso duplicado');
+
+/* --- Commencer / Terminer --- */
+$s = app_find($rPre . '-out');
+app_set_state($s, 'doing', 'hamza', ['lat' => 31.6, 'lng' => -8.03]);
+$s = app_find($rPre . '-out'); ok($s['state'] === 'doing' && $s['pos'] !== null, 'COMMENCER → En curso con posición');
+ok(app_tick(true)['late'] === 0, 'un servicio en curso no genera alertas');
+q('UPDATE app_svc SET started_at=? WHERE ev=?', [gmdate('Y-m-d H:i:s', time() - 600), $s['id']]);
+$s = app_find($rPre . '-out');
+ok(app_ping($s, $hz, 31.9, -8.5) === false, 'posición lejana: sigue en curso');
+$s = app_find($rPre . '-out'); ok(app_ping($s, $hz, 31.6301, -8.0001) === false, 'primer relevo cerca del destino: aún no termina (anti-rebote)');
+$s = app_find($rPre . '-out'); ok(app_ping($s, $hz, 31.6301, -8.0001) === true, 'segundo relevo cerca: termina por posición');
+$s = app_find($rPre . '-out'); ok($s['state'] === 'done' && $s['end_how'] === 'geo', 'estado Terminado (por posición)');
+$s = app_find($rLate . '-out'); app_set_state($s, 'doing', 'hamza'); app_set_state(app_find($rLate . '-out'), 'done', 'hamza', null, 'manual');
+ok(app_find($rLate . '-out')['state'] === 'done' && app_find($rLate . '-out')['end_how'] === 'manual', 'TERMINAR manual');
+ok(app_dist_m(31.63, -8.0, 31.63, -8.0) < 1 && abs(app_dist_m(31.63, -8.0, 31.64, -8.0) - 1111) < 15, 'distancia haversine');
+
+/* --- tiempo fijado a mano para una excursión --- */
+q('INSERT INTO app_svc (ev,state,t_set) VALUES (?,?,?)', [$rEx, 'todo', $hhmm(-30)]);
+ok(app_find($rEx)['time'] === $hhmm(-30) && app_find($rEx)['late'] === true, 'excursión con hora fijada por la dirección se vuelve vigilable');
+
+/* --- VAPID: firma ES256 verificable --- */
+$h = app_vapid_header('https://fcm.googleapis.com/fcm/send/abc');
+ok(preg_match('/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]{87})$/', $h, $m) === 1, 'cabecera VAPID bien formada');
+if ($m) {
+    $raw = base64_decode(strtr($m[3], '-_', '+/') . '=='); ok(strlen($raw) === 64, 'firma raw de 64 octetos');
+    $der = function (string $b) { $b = ltrim($b, "\0"); if (ord($b[0]) > 127) $b = "\0" . $b; return "\x02" . chr(strlen($b)) . $b; };
+    $seq = $der(substr($raw, 0, 32)) . $der(substr($raw, 32)); $sig = "\x30" . chr(strlen($seq)) . $seq;
+    ok(openssl_verify($m[1] . '.' . $m[2], $sig, openssl_pkey_get_public(openssl_pkey_get_details(app_vapid_key())['key']), OPENSSL_ALGO_SHA256) === 1, 'la firma verifica con la clave pública');
+    $claims = json_decode(base64_decode(strtr($m[2], '-_', '+/')), true); ok($claims['aud'] === 'https://fcm.googleapis.com' && $claims['exp'] > time(), 'aud = origen del servicio push');
+}
+$pub = base64_decode(strtr(app_vapid_pub(), '-_', '+/')); ok(strlen($pub) === 65 && $pub[0] === "\x04", 'clave pública VAPID: punto sin comprimir de 65 octetos');
+echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
