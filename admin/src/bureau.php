@@ -258,11 +258,15 @@ function mailer_send($to, string $subject, string $text, string $html, array $op
         if (is_array($smtp) && !empty($smtp['host'])) {
             $raw = 'Date: ' . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(10)) . '@' . (parse_url(public_base(), PHP_URL_HOST) ?: 'saborvoyage.com') . ">\r\nTo: " . implode(', ', $to) . "\r\nSubject: $subj\r\n" . implode("\r\n", $hdr) . "\r\n\r\n" . $body;
             smtp_send($smtp, $from, $to, $raw);
-            mail_error(''); return true;
+            mail_error(''); mail_log($to, $subject, true, 'smtp'); return true;
         }
-        $ok = @mail(implode(', ', $to), $subj, $body, implode("\r\n", $hdr));
-        mail_error($ok ? '' : 'mail() a refusé le message'); return $ok;
-    } catch (Throwable $e) { mail_error($e->getMessage()); return false; }
+        $ok = @mail(implode(', ', $to), $subj, $body, implode("\r\n", $hdr), '-f' . $from);
+        mail_error($ok ? '' : 'mail() a refusé le message'); mail_log($to, $subject, $ok, 'mail()'); return $ok;
+    } catch (Throwable $e) { mail_error($e->getMessage()); mail_log($to, $subject, false, 'smtp'); return false; }
+}
+/** Registro de cada envío (sin contenido): destinatario, asunto, vía y resultado. Visible en el journal de l'admin (audit, action mail_send). */
+function mail_log(array $to, string $subject, bool $ok, string $via): void {
+    try { audit('mail_send', null, 'mail', $via, implode(',', $to) . ' | ' . mb_substr($subject, 0, 60) . ' | ' . ($ok ? 'accepté' : 'ERREUR ' . mail_error())); } catch (Throwable $e) {}
 }
 
 /* ---------- Plantilla de correo ---------- */
