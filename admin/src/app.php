@@ -450,10 +450,10 @@ function app_profile_save(array $u, array $in): ?string {
 }
 function app_driver_create(array $by, string $name, string $username, string $pw): array {
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
-    if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, 'Nom ou utilisateur invalide (3 à 30 caractères : lettres, chiffres, . _ -).'];
-    if ($e = pw_strong($pw)) return [false, $e];
-    if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) return [false, 'Cet utilisateur existe déjà.'];
-    foreach (q("SELECT * FROM cal_users WHERE role='driver'")->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'Un chauffeur porte déjà ce nom.'];
+    if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];
+    if (pw_strong($pw)) return [false, 'pw'];
+    if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) return [false, 'dup'];
+    foreach (q("SELECT * FROM cal_users WHERE role='driver'")->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'dupname'];
     q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]);
     tc_colors([$name]);
     audit('cal_user_cree', ['id' => $by['id'], 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $un, 'driver');
