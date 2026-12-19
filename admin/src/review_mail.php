@@ -6,12 +6,14 @@ declare(strict_types=1);
    ningún envío automático está activo. */
 
 const REVIEW_T = [
-    'fr' => ['subj' => 'Votre avis compte', 'hello' => 'Bonjour', 'body' => 'Nous espérons avoir été à la hauteur. Un avis de votre part nous aiderait à grandir et à faire honneur à notre devise : Keep travel simple.',
+    'fr' => ['subj' => 'Votre avis compte', 'hello' => 'Bonjour', 'body' => 'Merci pour votre confiance. Si vous avez 30 secondes, votre avis nous aidera à mieux faire.',
              'btn' => ['google' => 'Laisser un avis sur Google', 'booking' => 'Laisser un avis sur Booking', 'airbnb' => 'Laisser un avis sur Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
-    'en' => ['subj' => 'Your opinion matters', 'hello' => 'Hello', 'body' => 'We hope we lived up to it. A review from you would help us keep growing and do justice to our motto: Keep travel simple.',
+    'en' => ['subj' => 'Your opinion matters', 'hello' => 'Hello', 'body' => 'Thank you for your trust. If you have 30 seconds, your review will help us do better.',
              'btn' => ['google' => 'Leave a review on Google', 'booking' => 'Leave a review on Booking', 'airbnb' => 'Leave a review on Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
-    'es' => ['subj' => 'Su opinión nos importa', 'hello' => 'Hola', 'body' => 'Esperamos haber estado a la altura. Nos encantaría que nos dejase una reseña para seguir creciendo y hacer justicia a nuestro lema: Keep travel simple.',
+    'es' => ['subj' => 'Su opinión nos importa', 'hello' => 'Hola', 'body' => 'Gracias por su confianza. Si tiene 30 segundos, su opinión nos ayudará a mejorar.',
              'btn' => ['google' => 'Dejar una reseña en Google', 'booking' => 'Dejar una reseña en Booking', 'airbnb' => 'Dejar una reseña en Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+    'ar' => ['subj' => 'رأيكم يهمنا', 'hello' => 'مرحباً', 'body' => 'شكراً على ثقتكم. إذا كان لديكم 30 ثانية، فإن رأيكم سيساعدنا على التحسّن.',
+             'btn' => ['google' => 'اترك تقييماً على Google', 'booking' => 'اترك تقييماً على Booking', 'airbnb' => 'اترك تقييماً على Airbnb'], 'bye' => 'شكراً،', 'sign' => 'Sabor Travel Team'],
 ];
 
 /** Enlace de reseña de Google Maps de la empresa ('' si aún no está configurado). */
@@ -21,14 +23,15 @@ function review_google_url(): string { $u = trim((string)(cfg()['review_google']
 function review_mail_build(string $lang, string $src, string $url, string $prenom = ''): array {
     $T = REVIEW_T[$lang] ?? REVIEW_T['fr']; $src = isset($T['btn'][$src]) ? $src : 'google';
     $img = public_base() . '/img/resena-gato.jpg';
-    $hello = $T['hello'] . ($prenom !== '' ? ' ' . $prenom : '') . ',';
+    $hello = $T['hello'] . ($prenom !== '' ? ' ' . $prenom : '') . ($lang === 'ar' ? '،' : ',');
     $ff = 'font-family:Arial,Helvetica,sans-serif';
+    $dir = $lang === 'ar' ? 'rtl' : 'ltr'; $al = $lang === 'ar' ? 'right' : 'left';
     $sky = '#ecbb7e'; $ink = '#3a1d10';
     $hasImg = is_file(dirname(__DIR__, 2) . '/img/resena-gato.jpg');
-    $html = '<!doctype html><html lang="' . h($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>' . h($T['subj']) . '</title></head>'
+    $html = '<!doctype html><html lang="' . h($lang) . '" dir="' . $dir . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>' . h($T['subj']) . '</title></head>'
       . '<body style="margin:0;padding:0;background:#EFE8DE;' . $ff . ';color:' . $ink . '"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EFE8DE"><tr><td align="center" style="padding:24px 10px">'
       . '<table role="presentation" width="520" cellpadding="0" cellspacing="0" bgcolor="' . $sky . '" style="max-width:520px;width:100%;background:' . $sky . ';border-radius:4px">'
-      . '<tr><td bgcolor="' . $sky . '" style="background:' . $sky . ';padding:30px 34px 6px;font-size:17px;line-height:1.65;border-radius:4px 4px 0 0"><p style="margin:0 0 26px;color:#8a4a2a;font-size:11px;letter-spacing:.16em;text-transform:uppercase">Sabor Voyage · Keep travel simple</p><p style="margin:0 0 14px;font-weight:bold">' . h($hello) . '</p><p style="margin:0 0 24px">' . h($T['body']) . '</p>'
+      . '<tr><td bgcolor="' . $sky . '" style="background:' . $sky . ';padding:30px 34px 6px;text-align:' . $al . ';font-size:17px;line-height:1.65;border-radius:4px 4px 0 0"><p style="margin:0 0 26px;color:#8a4a2a;font-size:11px;letter-spacing:.16em;text-transform:uppercase">Sabor Voyage · Keep travel simple</p><p style="margin:0 0 14px;font-weight:bold">' . h($hello) . '</p><p style="margin:0 0 24px">' . h($T['body']) . '</p>'
       . mail_button($url, $T['btn'][$src]) . '<p style="margin:26px 0 0">' . h($T['bye']) . '<br><b>' . h($T['sign']) . '</b></p></td></tr>'
       . ($hasImg ? '<tr><td bgcolor="' . $sky . '" style="background:' . $sky . ';line-height:0;font-size:0;border-radius:0 0 4px 4px"><img src="' . h($img) . '" alt="" width="520" style="display:block;width:100%;height:auto;border:0;border-radius:0 0 4px 4px"></td></tr>' : '')
       . '</table></td></tr></table></body></html>';
