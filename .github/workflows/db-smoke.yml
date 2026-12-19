@@ -41,6 +41,12 @@ jobs:
         run: php admin/tests/pay_e2e.php
       - name: Trajets entre villes (lieu, distance, prix)
         run: php admin/tests/transfer_places.php
+      - name: Fechas de calendarios (registro, exportación, importación)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/caldata_test.php
       - name: Clients (agrégats et page)
         run: php admin/tests/clients_test.php
       - name: Avisos Telegram (servidor simulado) y calendarios de reservas

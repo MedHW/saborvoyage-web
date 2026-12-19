@@ -5,6 +5,7 @@ require __DIR__ . '/src/views.php';
 require __DIR__ . '/src/trash.php';
 require __DIR__ . '/src/booking.php';
 require __DIR__ . '/src/ical.php';
+require __DIR__ . '/src/caldata.php';
 require __DIR__ . '/src/pay.php';
 require __DIR__ . '/src/pdf.php';
 require __DIR__ . '/src/bureau.php';
@@ -442,6 +443,8 @@ if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_
 
 if ($path === '/bureaucratie' || str_starts_with($path, '/bureaucratie/')) { ensure_bureau_schema(); bureau_route($u, $path, $method); }
 
+if ($path === '/calendriers/export') cal_export_route($u);
+if ($path === '/calendriers/import' && $method === 'POST') cal_import_route($u);
 if ($path === '/calendriers') calendars_page($u);
 if ($path === '/telegram') telegram_page($u);
 if ($path === '/moyens-paiement') pay_methods_page($u);

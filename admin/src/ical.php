@@ -128,6 +128,7 @@ function cal_update(string $key, callable $fn, string $by = 'sync'): array {
         if (is_array($r)) $doc = $r;
         $doc['upd'] = gmdate('Y-m-d\TH:i:s\Z');
         doc_put('cal', $key, $doc, $by);
+        try { cal_ledger_sync($key, $doc); } catch (Throwable $e) {} // registro permanente (caldata.php); nunca bloquea el calendario
         return $doc;
     } finally { if ($fh) { flock($fh, LOCK_UN); fclose($fh); } }
 }
