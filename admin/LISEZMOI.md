@@ -85,6 +85,14 @@ Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (tra
 
 Dossier `calendar/` (sous-domaine séparé, même base de données que l'admin ; il charge `../admin/src`). Trois calendriers : trajets, excursions, logements, alimentés par les réservations **payées** réelles. Comptes propres au calendrier (table `cal_users`), créés dans **Admin > Équipe > Accès au calendrier** : identifiant, mot de passe, calendriers visibles, niveau « Peut attribuer » ou « Lecture seule ». « Qui s'en occupe » est enregistré dans `cal_assign`. Sous-domaine Hostinger : dossier racine `public_html/calendar`. Facultatif : `'calendar_url'` dans `config.local.php`.
 
+## Application (rediseño 19-dic) · `calendar.saborvoyage.com/app`
+Interfaz en barre d'icônes : chauffeur = Jour · Calendrier · Messages · Compte ; direction = Jour · Calendrier · Alertes · Chauffeurs · Compte.
+- **Itinéraire** : bouton Google Maps avec la destination déjà remplie (point de prise en charge avant « Commencer », destination après), navigation depuis la position du téléphone.
+- **Position** : demandée à l'ouverture ; avant de commencer, l'app envoie la position (30 s) pour les services dans les 90 min ; à moins de 150 m du départ la direction voit « Sur place » et reçoit un avis (une fois).
+- **Messagerie** de ida y vuelta : table `app_chat` (un fil par chauffeur) ; le chauffeur répond depuis Messages, la direction reçoit l'avis (push) ; API `/app/api/chat`, `chat/read`.
+- **Profil** : à la première connexion le chauffeur renseigne téléphone, WhatsApp (case « même numéro ») et e-mail facultatif (`/app/api/profile`, colonnes `wa`, `prof_done`). La direction crée un chauffeur depuis l'onglet Chauffeurs (`driver/create`).
+- **Direction** : filtres ville / chauffeur / type ; calendrier en colonnes par chauffeur (les chevauchements se placent côte à côte) ; ville déduite des coordonnées de départ (`app_city`).
+
 ## Application Android (chauffeurs et direction) · `calendar.saborvoyage.com/app`
 
 PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. Code : `admin/src/app.php` (serveur), `calendar/index.php` (routes `/app`, `/app/api/*`, `/cron/app`), `calendar/assets/app.js|css`, `calendar/sw.js`. Test : `php admin/tests/app_test.php` (CI « db-smoke »).

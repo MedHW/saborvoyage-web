@@ -76,6 +76,67 @@ const D = {
   ik_other: ['Autre', 'Other', 'Otro', 'أخرى'],
   issue_sent: ['Direction prévenue', 'Management alerted', 'Dirección avisada', 'تم إبلاغ الإدارة'],
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
+  n_day: ['Jour', 'Day', 'Día', 'اليوم'],
+  n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
+  n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
+  n_team: ['Chauffeurs', 'Drivers', 'Conductores', 'السائقون'],
+  n_msg: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
+  n_acc: ['Compte', 'Account', 'Cuenta', 'الحساب'],
+  go_pickup: ['Itinéraire · départ', 'Directions · pickup', 'Ruta · recogida', 'المسار · الانطلاق'],
+  go_dest: ['Itinéraire · destination', 'Directions · destination', 'Ruta · destino', 'المسار · الوجهة'],
+  start_s: ['Commencer', 'Start', 'Comenzar', 'ابدأ'],
+  finish_s: ['Terminer', 'Finish', 'Terminar', 'أنهِ'],
+  finish_ok: ['Confirmer la fin ?', 'Confirm finish?', '¿Confirmar el fin?', 'تأكيد الإنهاء؟'],
+  next_s: ['Prochain', 'Next', 'Próximo', 'التالي'],
+  upcoming: ['À venir', 'Upcoming', 'Próximos', 'القادمة'],
+  finished: ['Terminés', 'Finished', 'Finalizados', 'المنتهية'],
+  swipe: ['Glissez ›', 'Swipe ›', 'Desliza ›', 'اسحب ›'],
+  geo_ask: ['Activer la position', 'Turn on location', 'Activar ubicación', 'تفعيل الموقع'],
+  geo_why: ['Pour que la direction sache que vous êtes sur place.', 'So management knows you are at the pickup.', 'Para que dirección sepa que estás en el punto de recogida.', 'ليعرف المكتب أنك في مكان الاستلام.'],
+  geo_blocked: ['Position bloquée : autorisez-la dans les réglages du téléphone.', 'Location blocked: allow it in phone settings.', 'Ubicación bloqueada: permítela en los ajustes.', 'الموقع محظور: اسمح به من الإعدادات.'],
+  geo_on: ['Position activée', 'Location on', 'Ubicación activada', 'الموقع مفعّل'],
+  at_pickup: ['Sur place', 'On site', 'En el lugar', 'في المكان'],
+  notices: ['Avis', 'Notices', 'Avisos', 'إشعارات'],
+  mark_read: ['Tout lu', 'Mark all read', 'Todo leído', 'تعليم الكل كمقروء'],
+  onb_t: ['Bienvenue', 'Welcome', 'Bienvenido', 'مرحبًا'],
+  onb_s: ['Deux minutes pour que la direction puisse vous joindre.', 'Two minutes so management can reach you.', 'Dos minutos para que dirección pueda contactarte.', 'دقيقتان ليتمكن المكتب من الاتصال بك.'],
+  phone: ['Téléphone', 'Phone', 'Teléfono', 'الهاتف'],
+  wa_same: ['WhatsApp : même numéro', 'WhatsApp: same number', 'WhatsApp: mismo número', 'واتساب: نفس الرقم'],
+  wa_num: ['Numéro WhatsApp', 'WhatsApp number', 'Número de WhatsApp', 'رقم واتساب'],
+  email_opt: ['Email (facultatif)', 'Email (optional)', 'Correo (opcional)', 'البريد (اختياري)'],
+  cont: ['Continuer', 'Continue', 'Continuar', 'متابعة'],
+  save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
+  e_phone: ['Numéro de téléphone invalide.', 'Invalid phone number.', 'Teléfono no válido.', 'رقم الهاتف غير صالح.'],
+  e_wa: ['Numéro WhatsApp invalide.', 'Invalid WhatsApp number.', 'WhatsApp no válido.', 'رقم واتساب غير صالح.'],
+  e_email: ['Email invalide.', 'Invalid email.', 'Correo no válido.', 'بريد غير صالح.'],
+  city: ['Ville', 'City', 'Ciudad', 'المدينة'],
+  type_: ['Type', 'Type', 'Tipo', 'النوع'],
+  dir: ['Direction', 'Management', 'Dirección', 'الإدارة'],
+  chat_ph: ['Message', 'Message', 'Mensaje', 'رسالة'],
+  qr1: ['J\'arrive', 'On my way', 'Voy llegando', 'أنا قادم'],
+  qr2: ['Je suis sur place', 'I\'m here', 'Estoy en el lugar', 'أنا في المكان'],
+  qr3: ['Retard 10 min', '10 min late', '10 min de retraso', 'تأخير 10 دقائق'],
+  qr4: ['Appelez-moi', 'Call me', 'Llámame', 'اتصل بي'],
+  no_chat: ['Aucun message. Écrivez le premier.', 'No messages yet.', 'Sin mensajes aún.', 'لا رسائل بعد.'],
+  add_drv: ['+ Ajouter', '+ Add', '+ Añadir', '+ إضافة'],
+  new_drv: ['Nouveau chauffeur', 'New driver', 'Nuevo conductor', 'سائق جديد'],
+  name_: ['Nom', 'Name', 'Nombre', 'الاسم'],
+  create: ['Créer le profil', 'Create profile', 'Crear perfil', 'إنشاء الملف'],
+  cancel: ['Annuler', 'Cancel', 'Cancelar', 'إلغاء'],
+  drv_note: ['Il complétera son téléphone et son WhatsApp à sa première connexion.', 'They will add phone and WhatsApp at first sign-in.', 'Completará teléfono y WhatsApp en su primer acceso.', 'سيُكمل هاتفه وواتساب عند أول دخول.'],
+  drv_created: ['Chauffeur créé', 'Driver created', 'Conductor creado', 'تم إنشاء السائق'],
+  unassigned_s: ['Libre ?', 'Free?', '¿Libre?', 'شاغر؟'],
+  nothing: ['Rien aujourd\'hui.', 'Nothing today.', 'Nada hoy.', 'لا شيء اليوم.'],
+  all_ok: ['Tout est en ordre.', 'All clear.', 'Todo en orden.', 'كل شيء على ما يرام.'],
+  tap_svc: ['Touchez un service pour le détail.', 'Tap a service for details.', 'Toca un servicio para ver el detalle.', 'المس خدمة لعرض التفاصيل.'],
+  lang_: ['Langue', 'Language', 'Idioma', 'اللغة'],
+  contact: ['Contact', 'Contact', 'Contacto', 'الاتصال'],
+  edit: ['Modifier', 'Edit', 'Editar', 'تعديل'],
+  last_pos: ['position', 'position', 'posición', 'الموقع'],
+  client_: ['Client', 'Client', 'Cliente', 'العميل'],
+  report: ['Signaler', 'Report', 'Avisar', 'إبلاغ'],
+  push_state: ['Prévenu 1 h avant, même app fermée', 'Alerts 1 h before, even when closed', 'Aviso 1 h antes, aun cerrada', 'تنبيه قبل ساعة حتى والتطبيق مغلق'],
+  keep_note: ['Connecté 90 jours sur cet appareil', 'Signed in 90 days on this device', 'Sesión de 90 días en este dispositivo', 'متصل 90 يومًا على هذا الجهاز'],
   back_trip: ['retour', 'return', 'regreso', 'عودة'],
 };
 let LANG = localStorage.getItem('sv_lang') || (navigator.language || 'fr').slice(0, 2);
@@ -84,7 +145,7 @@ const T = (k, a) => { const r = (D[k] || [k])[LANGS.indexOf(LANG)] || (D[k] || [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const root = $('#root');
-const S = { iss: {}, ik: {}, data: null, day: null, cal: 'all', drv: 'all', st: 'all', tab: 'day', msgs: [], open: {}, focus: new URLSearchParams(location.search).get('ev'), offline: false, push: 'default', installEv: null, toast: '' };
+const S = { iss: {}, ik: {}, data: null, day: null, f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, open: {}, chat: [], threads: [], th: null, cs: null, geo: undefined, focus: new URLSearchParams(location.search).get('ev'), offline: false, push: 'default', installEv: null, toast: '' };
 
 async function api(path, body) {
   const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
@@ -132,7 +193,7 @@ async function load(day) {
     const c = day && localStorage.getItem('sv_day_' + day);
     if (c) { S.data = JSON.parse(c); S.offline = true; } else return;
   }
-  render(); trackSync();
+  render(); trackSync(); aux();
 }
 async function loadMsgs() { try { S.msgs = (await api('inbox')).msgs; } catch (e) {} }
 async function act(path, body, ok) {
@@ -140,20 +201,26 @@ async function act(path, body, ok) {
   catch (e) { if (e.message !== 'auth') { toast(e.msg || T('err')); await load(); } }
 }
 
-/* ---------- Position (seulement app ouverte) ---------- */
+/* ---------- Position : seulement application ouverte ---------- */
 let watchId = null, lastPos = null, pingTimer = null;
 const geoOnce = () => new Promise(res => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }); });
+async function geoState() {
+  try { if (navigator.permissions) { const r = await navigator.permissions.query({ name: 'geolocation' }); S.geo = r.state; r.onchange = () => { S.geo = r.state; if (S.data) render(); }; return; } } catch (e) {}
+  S.geo = S.geo || 'prompt';
+}
+async function askGeo() { const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
+const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
 function trackSync() {
   const d = S.data; if (!d || d.role !== 'driver' || d.day !== d.today) return;
-  const doing = d.services.filter(s => s.state === 'doing');
-  if (doing.length && watchId === null && navigator.geolocation) {
+  const need = d.services.some(pingable);
+  if (need && watchId === null && navigator.geolocation) {
     watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
     pingTimer = setInterval(async () => {
-      const cur = (S.data?.services || []).filter(s => s.state === 'doing'); if (!cur.length || !lastPos) return;
+      const cur = (S.data?.services || []).filter(pingable); if (!cur.length || !lastPos) return;
       for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
     }, 30000);
   }
-  if (!doing.length && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; clearInterval(pingTimer); }
+  if (!need && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; clearInterval(pingTimer); }
 }
 
 /* ---------- Notifications ---------- */
@@ -171,128 +238,335 @@ async function subscribePush(ask) {
   } catch (e) { if (ask) toast(T('err')); return false; }
 }
 
+/* ---------- Icônes (le glyphe WhatsApp est celui du site) ---------- */
+const IC = {
+  day: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.6 3.5 5.5"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  nav: '<path d="m3 11 18-8-8 18-2-8z"/>', warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/>', msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+  play: '<path d="M7 4v16l13-8z"/>', check: '<path d="m4 12 5 5L20 6"/>', chev: '<path d="m9 6 6 6-6 6"/>', send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5a3.2 3.2 0 0 1 0 6M18 14.8c1.8.6 3 2.4 3 5.2"/>',
+  plane: '<path d="M10.5 13.5 3 11l1-2 8 .5 4-5 2 .5-2 5.5 5 2-.5 2-6-.5-3 4.5-2-.5z"/>', car: '<path d="M5 16V11l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3"/>', compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>', pin: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>'
+};
+const WA = 'M16.04 3C9.4 3 4 8.4 4 15.03c0 2.12.55 4.19 1.6 6.01L4 28l7.1-1.86a12 12 0 0 0 4.94 1.06C22.68 27.2 28 21.8 28 15.17 28 8.4 22.68 3 16.04 3zm0 21.9a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-4.21 1.1 1.12-4.1-.24-.38a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.83-9.8 5.4 0 9.8 4.4 9.8 9.8s-4.4 9.8-9.8 9.8zm5.4-7.35c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.48-.5-.67-.5h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.47 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.48.7.3 1.26.48 1.7.62.72.23 1.37.2 1.88.12.57-.08 1.75-.72 2-1.4.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35z';
+const I = n => n === 'wa' ? `<svg class="ico" viewBox="0 0 32 32" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="${WA}"/></svg>` : `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
 /* ---------- Affichage ---------- */
-const stLabel = s => s.state === 'done' ? T('done') : s.state === 'doing' ? T('doing') : (s.late ? T('late') : T('todo'));
 const stClass = s => s.state === 'todo' && s.late ? 'late' : s.state;
-function when(s) {
-  if (s.state !== 'todo' || s.mins === null) return '';
-  return s.mins < 0 ? T('delay', dur(s.mins)) : (s.mins <= 180 ? T('in_', dur(s.mins)) : '');
-}
-function route(s) {
-  if (s.type === 'exc') return esc(s.label) + (s.hotel ? ' · ' + esc(s.hotel) : '');
-  if (s.type === 'acc') return esc(s.label);
-  if (s.type === 'chauf') return esc(s.from) + '<small>' + esc(s.to) + '</small>';
-  return esc(s.from) + ' <i>→</i> ' + esc(s.to);
-}
+const stLabel = s => s.state === 'done' ? T('done') : s.state === 'doing' ? T('doing') : (s.late ? T('late') : T('todo'));
+const stColor = s => ({ late: 'var(--late)', todo: 'var(--clay)', doing: 'var(--doing)', done: 'var(--done)' })[stClass(s)];
 const kindOf = s => s.type === 'trf' || s.type === 'chauf' ? 'trf' : s.type;
-function card(s, d, drv) {
-  const admin = d.role === 'admin', col = d.colors[s.who] || '#8A857A';
-  const bar = `<div class="bar st-${stClass(s)}" role="img" aria-label="${esc(stLabel(s))}"><i class="a"></i><i class="b"></i><i class="c"></i></div>`;
-  const meta = [s.client, s.pax ? s.pax + ' ' + T('pax') : '', s.vehicle, s.flight ? '✈ ' + s.flight : '', s.seats ? s.seats + ' siège(s)' : '', s.nights ? s.nights + ' n' : ''].filter(Boolean).map(esc).join(' · ');
-  let h = `<article class="sv ${stClass(s)}${S.focus === s.id ? ' focus' : ''}" data-ev="${esc(s.id)}" id="e-${esc(s.id)}" style="--dc:${esc(col)}">
-    <div class="hd"><b class="tm">${s.time ? esc(s.time) : '—'}</b><span class="ty">${esc(T('t_' + (s.type === 'chauf' ? 'trf' : s.type)))}${s.back ? ' · ' + esc(T('back_trip')) : ''}</span>${s.type === 'acc' ? '' : `<span class="pill st-${stClass(s)}">${esc(stLabel(s))}</span>`}</div>
-    <div class="rt">${route(s)}</div><div class="mt">${meta}</div>
-    ${when(s) && s.type !== 'acc' ? `<div class="wn ${s.mins < 0 ? 'neg' : ''}">${esc(when(s))}</div>` : ''}${s.type === 'acc' ? '' : bar}`;
-  if (s.note) h += `<div class="nt">${esc(s.note)}</div>`;
-  if (s.end_how === 'geo') h += `<div class="mt">${esc(T('geo_end'))}</div>`;
-  if (admin) {
-    const drvo = d.drivers.find(x => x.name === s.who);
-    h += `<div class="who">${s.who ? `<span class="dot"></span><b>${esc(s.who)}</b>` : `<span class="nodrv">${esc(T('unassigned'))}</span>`}</div>`;
-    if (d.edit) h += `<select data-assign="${esc(s.id)}" aria-label="${esc(T('driver'))}"><option value="">${esc(T('unassigned'))}</option>${d.drivers.map(x => `<option${x.name === s.who ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-    if (!s.time && s.type !== 'acc' || d.edit && s.type === 'exc') h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
-    h += '<div class="ac">';
-    if (drvo && drvo.phone) h += `<a class="bt s" href="tel:${esc(tel(drvo.phone))}">${esc(T('call_drv'))}</a><a class="bt s" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(drvo.phone))}">${esc(T('wa'))}</a>`;
-    if (s.who) h += `<button class="bt s" data-msg="${esc(s.id)}">${esc(T('msg'))}</button>`;
-    if (s.phone) h += `<a class="bt s ghost" href="tel:${esc(tel(s.phone))}">${esc(T('call_client'))}</a>`;
-    if (s.pos) { const m = Math.max(0, Math.round((Date.now() - Date.parse(s.pos.at + 'Z')) / 60000)); h += `<a class="bt s ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${s.pos.lat},${s.pos.lng}">${esc(T('pos'))} · ${esc(T('ago', m))}</a>`; }
-    if (s.state === 'doing') h += `<button class="bt s ghost" data-finish="${esc(s.id)}" data-confirm="1">${esc(T('force_done'))}</button>`;
-    h += '</div>';
-    if (S.open[s.id]) h += `<form class="mf" data-mf="${esc(s.id)}"><div class="qs">${['q1', 'q2', 'q3'].map(k => `<button type="button" data-q="${esc(T(k))}">${esc(T(k))}</button>`).join('')}</div><div class="row"><input name="t" maxlength="300" placeholder="${esc(T('write'))}" required><button class="bt s">${esc(T('send'))}</button></div></form>`;
-  } else {
-    h += '<div class="ac">';
-    if (s.state === 'todo') h += `<button class="bt big go" data-start="${esc(s.id)}">${esc(T('start'))}</button>`;
-    if (s.state === 'doing') h += `<button class="bt big fin" data-finish="${esc(s.id)}" data-confirm="1">${esc(T('finish'))}</button>`;
-    if (s.state !== 'done') h += `<button class="bt s ghost" data-iss="${esc(s.id)}">${esc(T('issue'))}</button>`;
-    if (s.phone && s.state !== 'done') h += `<a class="bt s" href="tel:${esc(tel(s.phone))}">${esc(T('call_client'))}</a><a class="bt s ghost" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(s.phone))}">${esc(T('wa'))}</a>`;
-    if (s.map && s.state !== 'done') h += `<a class="bt s ghost" target="_blank" rel="noopener" href="${esc(s.map)}">${esc(T('route'))}</a>`;
-    h += '</div>';
-    if (S.iss[s.id]) h += `<form class="mf" data-if="${esc(s.id)}"><div class="qs">${['noshow', 'clientlate', 'breakdown', 'other'].map(k => `<button type="button" data-ik="${k}" data-ev="${esc(s.id)}" class="${S.ik[s.id] === k ? 'on' : ''}">${esc(T('ik_' + k))}</button>`).join('')}</div><div class="row"><input name="t" maxlength="200" placeholder="${esc(T('write'))}"><button class="bt s">${esc(T('send'))}</button></div></form>`;
+const tyIcon = s => s.type === 'exc' ? 'compass' : s.type === 'acc' ? 'key' : 'car';
+const short = x => String(x || '').replace(/^Aéroport (de )?(Marrakech[- ]Menara|RAK)$/i, 'Aéroport');
+function routeTxt(s) { if (s.type === 'trf') return esc(short(s.from)) + ' <i>→</i> ' + esc(short(s.to)); if (s.type === 'chauf') return esc(s.from); return esc(s.label || s.from || ''); }
+function routeSub(s) { return s.type === 'exc' ? (s.hotel ? esc(s.hotel) : '') : s.type === 'chauf' ? esc(s.to || '') : ''; }
+function mini(s, admin, d) {
+  const px = s.pax ? `<span>${I('users')} ${s.pax}</span>` : '', fl = s.flight ? `<span>${I('plane')} ${esc(s.flight)}</span>` : '';
+  const who = admin && s.who ? `<span style="color:${esc(d.colors[s.who] || '#555')}"><i class="dot" style="background:${esc(d.colors[s.who] || '#555')}"></i>${esc(s.who)}</span>` : '';
+  const here = s.at_pickup && s.state === 'todo' ? `<span class="here">${I('pin')} ${esc(T('at_pickup'))}</span>` : '';
+  return `<div class="mn">${px}${fl}${who}${here}</div>`;
+}
+function when(s) {
+  if (s.state !== 'todo' || s.mins === null || s.type === 'acc') return '';
+  return s.mins < 0 ? `<div class="wn neg">${esc(T('delay', dur(s.mins)))}</div>` : (s.mins <= 180 ? `<div class="wn">${esc(T('in_', dur(s.mins)))}</div>` : '');
+}
+/* Google Maps : destination déjà remplie, navigation directe depuis la position du téléphone. */
+function mapsUrl(s) {
+  const goDest = s.state === 'doing';
+  let q = '';
+  if (goDest && s.tlat != null) q = s.tlat + ',' + s.tlng;
+  else if (!goDest && s.flat != null) q = s.flat + ',' + s.flng;
+  else q = goDest ? (s.to && s.type !== 'chauf' ? s.to : (s.hotel || s.label || '')) : (s.hotel || s.from || s.label || '');
+  if (!q) return s.map || '';
+  return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) + '&travelmode=driving&dir_action=navigate';
+}
+const goLabel = s => s.state === 'doing' ? T('go_dest') : T('go_pickup');
+const iconBtn = (ic, label, attrs) => `<button class="ib" aria-label="${esc(label)}" ${attrs}>${I(ic)}</button>`;
+const iconLink = (ic, label, href, ext) => `<a class="ib" aria-label="${esc(label)}" href="${esc(href)}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${I(ic)}</a>`;
+function issueForm(s) {
+  if (!S.iss[s.id]) return '';
+  return `<form class="issue" data-if="${esc(s.id)}"><div class="qs">${['noshow', 'clientlate', 'breakdown', 'other'].map(k => `<button type="button" data-ik="${k}" data-ev="${esc(s.id)}" class="${S.ik[s.id] === k ? 'on' : ''}">${esc(T('ik_' + k))}</button>`).join('')}</div>
+    <div class="row"><input name="t" maxlength="300" placeholder="${esc(T('write'))}"><button class="bt s">${esc(T('send'))}</button></div></form>`;
+}
+function driverActions(s, hero) {
+  let h = '<div class="act">';
+  if (s.state !== 'done') {
+    const u = mapsUrl(s);
+    if (u) h += `<a class="bt nav ${hero ? '' : 'ghost'}" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(goLabel(s))}</a>`;
+    if (s.phone) h += iconLink('phone', T('call_client'), 'tel:' + tel(s.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(s.phone), 1);
+    h += iconBtn('warn', T('issue'), `data-iss="${esc(s.id)}"`);
   }
-  return h + '</article>';
+  return h + '</div>' + issueForm(s);
+}
+function primaryBtn(s) {
+  if (s.state === 'todo' && s.type !== 'acc') return `<button class="bt big go" data-start="${esc(s.id)}">${I('play')} ${esc(T('start_s'))} · ${esc(s.time || '')}</button>`;
+  if (s.state === 'doing') return S.fin === s.id ? `<button class="bt big ok" data-finish="${esc(s.id)}">${I('check')} ${esc(T('finish_ok'))}</button>` : `<button class="bt big fin" data-fin1="${esc(s.id)}">${I('check')} ${esc(T('finish_s'))} · ${esc(s.time || '')}</button>`;
+  return '';
+}
+function heroCard(s, label, d) {
+  return `<section class="hero st-${stClass(s)}"><div class="hl"><span>${esc(label)}${s.late ? ' · ' + esc(T('late')) : ''}</span><span>${I(tyIcon(s))}</span></div>
+    <div class="big">${esc(s.time || '—')}</div><div class="rt">${routeTxt(s)}${routeSub(s) ? `<small>${routeSub(s)}</small>` : ''}</div>
+    ${mini(s, false, d)}${s.client ? `<div class="cl">${esc(s.client)}</div>` : ''}${when(s)}${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}${driverActions(s, 1)}</section>`;
+}
+function rowCard(s, d, admin) {
+  const o = S.open[s.id] ? true : false, st = stClass(s);
+  const chip = s.late ? `<span class="chip" style="--c:var(--late)">${esc(T('late'))}</span>` : s.nodrv ? `<span class="chip" style="--c:var(--late)">${esc(T('unassigned_s'))}</span>` : s.state === 'doing' ? `<span class="chip" style="--c:var(--doing)">${esc(T('doing'))}</span>` : '';
+  let h = `<button class="vr ${st === 'done' ? 'done' : ''} ${s.late || s.nodrv ? 'pend' : ''}" style="--c:${stColor(s)}" data-open="${esc(s.id)}"><span class="tm3">${esc(s.time || '—')}</span><span class="m"><span class="rt">${routeTxt(s)}</span>${mini(s, admin, d)}</span>${chip}</button>`;
+  if (o) h += `<div class="exp">${admin ? adminActions(s, d) : driverActions(s)}</div>`;
+  return h;
+}
+function groupRows(list, d, admin) {
+  const groups = {}; list.forEach(s => (groups[s.time || '—'] = groups[s.time || '—'] || []).push(s));
+  return Object.keys(groups).map(t => { const g = groups[t]; return (g.length > 1 ? `<div class="grp"><b>${esc(t)}</b><span class="chip" style="--c:var(--clay)">${g.length}</span></div><div class="grpb">` : '') + g.map(s => rowCard(s, d, admin)).join('') + (g.length > 1 ? '</div>' : ''); }).join('');
+}
+function noticeStrip() {
+  const n = (S.msgs || []).filter(m => !m.read && m.kind !== 'msg' && m.kind !== 'reply' && m.kind !== 'day').slice(0, 2);
+  if (!n.length) return '';
+  return `<div class="notes">${n.map(m => `<div class="nc" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}>${I('bell')}<span><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span></div>`).join('')}<button class="lk" data-readall>${esc(T('mark_read'))}</button></div>`;
+}
+function geoStrip() {
+  if (S.geo === 'granted') return '';
+  if (S.geo === 'denied') return `<p class="bn off">${esc(T('geo_blocked'))}</p>`;
+  return `<div class="bn"><div><b>${esc(T('geo_ask'))}</b><small>${esc(T('geo_why'))}</small></div><button class="bt s go" data-geo>${I('pin')}</button></div>`;
+}
+function driverDay(d) {
+  const all = d.services.slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const svc = all.filter(s => s.type !== 'acc'), doing = svc.filter(s => s.state === 'doing'), todo = svc.filter(s => s.state === 'todo'), done = svc.filter(s => s.state === 'done');
+  const acc = all.filter(s => s.type === 'acc');
+  let h = noticeStrip() + geoStrip(), prim = null;
+  const exact = d.day === d.today;
+  if (doing.length === 1) { prim = doing[0]; h += heroCard(prim, T('doing'), d); }
+  else if (doing.length > 1) {
+    prim = doing[0];
+    h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${esc(T('swipe'))}</span></div><div class="car">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)"><span class="tm3">${esc(s.time)}</span><div class="rt">${routeTxt(s)}</div>${mini(s, false, d)}${driverActions(s)}<button class="bt fin full" data-fin1="${esc(s.id)}">${I('check')} ${esc(S.fin === s.id ? T('finish_ok') : T('finish_s'))}</button></div>`).join('')}</div>`;
+  } else if (todo.length) { prim = todo[0]; h += heroCard(prim, T('next_s'), d); }
+  const rest = todo.filter(s => s !== prim);
+  if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d, false);
+  if (acc.length) h += `<div class="sec">${esc(T('t_acc'))}</div>` + acc.map(s => rowCard(s, d, false)).join('');
+  if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += done.map(s => rowCard(s, d, false)).join(''); }
+  if (!svc.length && !acc.length) h += `<p class="no">${esc(T('none'))}</p>`;
+  S.pin = exact && prim && doing.length <= 1 ? primaryBtn(prim) : '';
+  return h;
+}
+/* ---- Direction ---- */
+function filtered(d) {
+  return d.services.filter(s => (S.f.city === 'all' || s.city === S.f.city) && (S.f.drv === 'all' || (S.f.drv === '-' ? !s.who : s.who === S.f.drv)) && (S.f.type === 'all' || kindOf(s) === S.f.type || s.type === S.f.type));
+}
+function filterBar(d) {
+  const cities = [...new Set(d.services.map(s => s.city).filter(Boolean))].sort();
+  const sel = (k, opts) => `<select class="fs ${S.f[k] !== 'all' ? 'on' : ''}" data-f="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === S.f[k] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  return `<div class="fr">${sel('city', [['all', T('city')]].concat(cities.map(c => [c, c])))}${sel('drv', [['all', T('driver')], ['-', T('unassigned')]].concat(d.drivers.map(x => [x.name, x.name])))}${sel('type', [['all', T('type_')], ['trf', T('trf')], ['exc', T('exc')], ['acc', T('acc')], ['chauf', T('chauf')]])}</div>`;
+}
+function adminActions(s, d) {
+  const drvo = d.drivers.find(x => x.name === s.who);
+  let h = '';
+  if (s.type !== 'acc' && s.state !== 'done' && d.edit) h += `<div class="dp">${d.drivers.map(x => `<button class="${s.who === x.name ? 'on' : ''}" style="--c:${esc(d.colors[x.name] || '#555')}" data-assign="${esc(s.id)}" data-who="${esc(s.who === x.name ? '' : x.name)}"><i></i>${esc(x.name)}</button>`).join('')}</div>`;
+  if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
+  h += '<div class="act">';
+  if (drvo && drvo.phone) h += iconLink('phone', T('call_drv'), 'tel:' + tel(drvo.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
+  if (drvo) h += iconBtn('msg', T('msg'), `data-thread="${drvo.id}"`);
+  if (s.phone) h += iconLink('users', T('call_client'), 'tel:' + tel(s.phone));
+  if (s.pos) { const m = Math.max(0, Math.round((Date.now() - Date.parse(s.pos.at + 'Z')) / 60000)); h += `<a class="bt s ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${s.pos.lat},${s.pos.lng}">${I('map')} ${esc(T('ago', m))}</a>`; }
+  if (s.state === 'doing') h += `<button class="bt s ghost" data-finish="${esc(s.id)}" data-force="1">${esc(T('force_done'))}</button>`;
+  return h + '</div>';
+}
+function adminDay(d) {
+  const all = filtered(d).slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  const svc = d.services.filter(s => s.type !== 'acc');
+  const cnt = { all: svc.length, todo: svc.filter(s => s.state === 'todo').length, doing: svc.filter(s => s.state === 'doing').length, done: svc.filter(s => s.state === 'done').length };
+  const tile = (k, cls) => `<button class="tile ${cls} ${S.f.st === k ? 'on' : ''}" data-st="${k}"><b>${cnt[k]}</b><span>${esc(T(k === 'all' ? 'total' : k))}</span></button>`;
+  let h = `<div class="tiles">${tile('all', '')}${tile('todo', 't')}${tile('doing', 'd')}${tile('done', 'f')}</div>`;
+  const nal = d.services.filter(s => s.late || s.nodrv).length;
+  if (nal) h += `<button class="alert" data-tab="alerts">${I('warn')}<span>${nal} · ${esc(T('alerts'))}</span>${I('chev')}</button>`;
+  h += filterBar(d);
+  const list = all.filter(s => S.f.st === 'all' || (s.type !== 'acc' && s.state === S.f.st));
+  const doing = list.filter(s => s.state === 'doing' && s.type !== 'acc'), rest = list.filter(s => !(s.state === 'doing' && s.type !== 'acc') && s.state !== 'done'), done = list.filter(s => s.state === 'done');
+  if (doing.length) h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${doing.length > 1 ? esc(T('swipe')) : ''}</span></div><div class="car ${doing.length === 1 ? 'one' : ''}">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)" data-open="${esc(s.id)}"><span class="tm3">${esc(s.time)}</span><div class="rt">${routeTxt(s)}</div>${mini(s, true, d)}${S.open[s.id] ? adminActions(s, d) : ''}</div>`).join('')}</div>`;
+  if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d, true);
+  if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += done.map(s => rowCard(s, d, true)).join(''); }
+  if (!list.length) h += `<p class="no">${esc(T('none'))}</p>`;
+  return h;
+}
+function alertsTab(d) {
+  const a = d.services.filter(s => s.late || s.nodrv).sort((x, y) => (x.time || '').localeCompare(y.time || ''));
+  let h = `<h2 class="h">${esc(T('alerts'))}</h2>`;
+  if (!a.length) return h + `<p class="no">${esc(T('all_ok'))}</p>`;
+  a.forEach(s => { h += `<div class="card ${s.late ? 'late' : ''}"><div class="r1"><span class="ty">${esc(s.time)} · ${esc(T('t_' + (s.type === 'chauf' ? 'trf' : s.type)))}</span><span class="chip" style="--c:var(--late)">${esc(s.late ? T('late') : T('nodrv'))}</span></div><div class="rt">${routeTxt(s)}</div>${mini(s, true, d)}${adminActions(s, d)}</div>`; });
+  return h;
+}
+/* ---- Calendrier : une colonne par chauffeur ---- */
+function calTab(d) {
+  const admin = d.role === 'admin', H0 = 7, H1 = 22, PX = 60, top = m => (m - H0 * 60) / 60 * PX;
+  const mm = t => { if (!/^\d\d:\d\d$/.test(t || '')) return null; const [a, b] = t.split(':').map(Number); return a * 60 + b; };
+  const list = (admin ? filtered(d) : d.services).filter(s => mm(s.time) !== null);
+  let h = admin ? filterBar(d) : `<h2 class="h">${esc(T('n_cal'))}</h2>`;
+  const names = admin ? (S.f.drv !== 'all' && S.f.drv !== '-' ? [S.f.drv] : d.drivers.map(x => x.name).concat([''])) : [d.me.name];
+  const sel = list.find(s => s.id === S.cs);
+  let gut = ''; for (let hr = H0; hr <= H1; hr++) gut += `<div class="hr" style="top:${(hr - H0) * PX}px">${pad(hr)}</div>`;
+  let head = '<div></div>' + names.map(n => `<div class="chd" style="--c:${n ? esc(d.colors[n] || '#555') : 'var(--late)'}">${n ? `<i class="dot" style="background:${esc(d.colors[n] || '#555')}"></i>${esc(n)}` : esc(T('unassigned'))}</div>`).join('');
+  let body = `<div class="gut" style="height:${(H1 - H0) * PX}px">${gut}</div>`;
+  const nowM = (() => { const t = new Date(d.now); const p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(t).split(':'); return +p[0] * 60 + +p[1]; })();
+  names.forEach(n => {
+    const ev = list.filter(s => (admin ? (s.who || '') === n : true)).map(s => ({ s, a: mm(s.time), b: mm(s.time) + (s.min || (s.type === 'acc' ? 45 : 60)) }));
+    ev.forEach(e => { const used = ev.filter(o => o !== e && o.lane !== undefined && o.a < e.b && o.b > e.a).map(o => o.lane); let k = 0; while (used.includes(k)) k++; e.lane = k; });
+    ev.forEach(e => { e.n = Math.max(e.lane + 1, ...ev.filter(o => o.a < e.b && o.b > e.a).map(o => o.lane + 1)); });
+    let g = ''; ev.forEach(e => { const s = e.s, w = 100 / e.n, col = s.who ? (d.colors[s.who] || '#555') : '#fff';
+      g += `<button class="ev ${s.who ? '' : 'none'} ${s.state === 'done' ? 'done' : ''} ${S.cs === s.id ? 'sel' : ''}" data-csel="${esc(s.id)}" style="top:${top(e.a)}px;height:${Math.max(36, (e.b - e.a) / 60 * PX - 2)}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px);background:${esc(col)}"><b>${esc(s.time)}</b>${esc(short(s.type === 'trf' ? s.from : (s.label || s.from)))}</button>`; });
+    if (d.day === d.today && nowM >= H0 * 60 && nowM <= H1 * 60) g += `<div class="nowline" style="top:${top(nowM)}px"></div>`;
+    body += `<div class="cc" style="height:${(H1 - H0) * PX}px">${g}</div>`;
+  });
+  h += `<div class="cwx"><div class="cgrid" style="grid-template-columns:36px repeat(${names.length},minmax(${names.length > 3 ? 112 : 0}px,1fr))">${head}${body}</div></div>`;
+  if (sel) S.pin = `<div class="dockd" style="border-left:5px solid ${sel.who ? esc(d.colors[sel.who] || '#555') : 'var(--late)'}"><div class="r1"><span class="ty">${esc(sel.time)} · ${esc(T('t_' + (sel.type === 'chauf' ? 'trf' : sel.type)))}${sel.city ? ' · ' + esc(sel.city) : ''}</span><span class="pill st-${stClass(sel)}">${esc(sel.type === 'acc' ? T('t_acc') : stLabel(sel))}</span></div><div class="rt">${routeTxt(sel)}</div>${sel.client ? `<div class="cl">${esc(sel.client)}</div>` : ''}${mini(sel, admin, d)}${admin ? adminActions(sel, d) : driverActions(sel)}</div>`;
+  else S.hint = 1;
+  return h;
+}
+/* ---- Messagerie ---- */
+function bubbles(msgs, me) { return `<div class="bub">${msgs.length ? msgs.map(m => `<div class="b ${m.role === me ? 'me' : 'ot'}">${esc(m.body)}<small>${esc(m.role !== me ? m.from + ' · ' : '')}${esc(new Date(m.at.replace(' ', 'T') + 'Z').toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }))}</small></div>`).join('') : `<p class="no">${esc(T('no_chat'))}</p>`}</div>`; }
+function chatBar(admin) {
+  const q = admin ? [] : ['qr1', 'qr2', 'qr3', 'qr4'];
+  return `<div class="chatp">${q.length ? `<div class="qs">${q.map(k => `<button data-qr="${esc(T(k))}">${esc(T(k))}</button>`).join('')}</div>` : ''}<form data-chat><input name="t" maxlength="500" placeholder="${esc(T('chat_ph'))}" autocomplete="off"><button class="bt">${I('send')}</button></form></div>`;
+}
+function msgTab(d) { S.pin = chatBar(false); return `<h2 class="h">${esc(T('dir'))}</h2>` + bubbles(S.chat || [], 'driver'); }
+function teamTab(d) {
+  if (S.th) {
+    S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
+    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
+  }
+  let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
+  if (S.add) h += `<form class="card addf" data-addf><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off"></label><label>${esc(T('pass'))}<input name="p" required minlength="10" autocomplete="new-password"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  const th = S.threads || [];
+  d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
+  return h;
+}
+/* ---- Compte ---- */
+function accTab(d) {
+  const drv = d.role === 'driver';
+  const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('dir'))}</div></span></div></div>`;
+  return `<h2 class="h">${esc(T('n_acc'))}</h2>${prof}<div class="set">
+    <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
+    <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
+    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('geo_on') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
+    <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
+    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
+}
+function profForm(d, edit) {
+  const same = S.ob.same, v = S.ob;
+  return `<form class="onb" data-prof><label>${esc(T('phone'))}<input name="phone" inputmode="tel" required value="${esc(v.phone ?? d.me.phone ?? '')}"></label>
+    <label class="ck2"><input type="checkbox" name="same" ${same ? 'checked' : ''} data-same><span>${esc(T('wa_same'))}</span></label>
+    ${same ? '' : `<label>${esc(T('wa_num'))}<input name="wa" inputmode="tel" value="${esc(v.wa ?? '')}"></label>`}
+    <label>${esc(T('email_opt'))}<input name="email" inputmode="email" value="${esc(v.email ?? d.me.email ?? '')}"></label>
+    ${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<button class="bt go big">${esc(edit ? T('save') : T('cont'))}</button></form>`;
+}
+function renderOnb() {
+  const d = S.data;
+  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></header><main class="body"><h1 class="h big1">${esc(T('onb_t'))}, ${esc(d.me.name)}</h1><p class="mt" style="font-size:15px;margin:0 0 16px">${esc(T('onb_s'))}</p>${profForm(d, false)}</main>`;
 }
 function render() {
   const d = S.data; if (!d) return; setDir();
-  const admin = d.role === 'admin', keep = $('#list') ? window.scrollY : 0;
-  const all = d.services, svc = all.filter(s => s.type !== 'acc');
-  let list = all.filter(s => (S.cal === 'all' || kindOf(s) === S.cal) && (S.drv === 'all' || (S.drv === '-' ? !s.who : s.who === S.drv)) &&
-    (S.st === 'all' || (S.st === 'late' ? s.late : S.st === 'nodrv' ? s.nodrv : s.type !== 'acc' && s.state === S.st)));
-  const cnt = { all: svc.length, todo: svc.filter(s => s.state === 'todo').length, doing: svc.filter(s => s.state === 'doing').length, done: svc.filter(s => s.state === 'done').length, late: svc.filter(s => s.late).length, nodrv: svc.filter(s => s.nodrv).length };
-  const next = !admin && d.day === d.today ? all.find(s => s.state === 'todo') : null;
-  let h = `<header class="top"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><div class="dn"><button data-day="-1" aria-label="‹">‹</button><div class="dd"><b>${esc(fmtDay(d.day))}</b>${d.day === d.today ? `<small>${esc(T('today'))}</small>` : `<button class="lk" data-day="0">${esc(T('today'))}</button>`}</div><button data-day="1" aria-label="›">›</button></div>
-    <button class="mb" data-tab="msg" aria-label="${esc(T('messages'))}">✉${d.unread ? `<em>${d.unread}</em>` : ''}</button><button class="mb" data-menu aria-label="Menu">⋮</button></header>`;
-  if (S.menu) h += `<div class="menu"><div class="who2">${esc(d.me.name)}</div><div class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>${S.installEv ? `<button class="bt s" data-install>${esc(T('install'))}</button>` : ''}<button class="bt s ghost" data-logout>${esc(T('logout'))}</button></div>`;
-  h += '<main class="wrap">';
-  if (S.offline) h += `<p class="bn off">${esc(T('offline'))}</p>`;
-  if (S.push !== 'granted' && S.push !== 'denied' && 'Notification' in window) h += `<div class="bn"><div><b>${esc(T('notif_ask'))}</b><br><small>${esc(T('notif_why'))}</small></div><button class="bt s" data-push>${esc(T('notif_ask'))}</button></div>`;
-  if (S.push === 'denied') h += `<p class="bn off">${esc(T('notif_off'))}</p>`;
-  if (S.tab === 'msg') {
-    h += `<button class="lk back" data-tab="day">‹ ${esc(T('today'))}</button><h2 class="h2">${esc(T('messages'))}</h2>`;
-    h += S.msgs.length ? S.msgs.map(m => `<div class="msg ${m.read ? '' : 'new'}" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}><b>${esc(m.title)}</b>${m.body ? `<p>${esc(m.body)}</p>` : ''}<small>${esc(m.from ? m.from + ' · ' : '')}${esc(new Date(m.at.replace(' ', 'T') + 'Z').toLocaleString(LANG === 'ar' ? 'ar-MA-u-nu-latn' : LANG, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }))}</small></div>`).join('') : `<p class="no">${esc(T('no_msgs'))}</p>`;
-    root.innerHTML = h + '</main><div id="toast" class="toast"></div>'; return;
-  }
-  if (admin) {
-    const tile = (k, cls) => `<button class="tile ${cls} ${S.st === k ? 'on' : ''}" data-st="${k}"><b>${cnt[k]}</b><span>${esc(T(k === 'all' ? 'total' : k))}</span></button>`;
-    h += `<div class="tiles">${tile('all', '')}${tile('todo', 'st-todo')}${tile('doing', 'st-doing')}${tile('done', 'st-done')}</div>`;
-    if (cnt.late || cnt.nodrv) h += `<div class="alerts"><b>${esc(T('alerts'))}</b>${cnt.late ? `<button data-st="late">${cnt.late} · ${esc(T('late'))}</button>` : ''}${cnt.nodrv ? `<button data-st="nodrv">${cnt.nodrv} · ${esc(T('nodrv'))}</button>` : ''}</div>`;
-    h += `<div class="chips">${['all', 'trf', 'exc', 'acc'].map(k => `<button data-cal="${k}" class="${S.cal === k ? 'on' : ''}">${esc(T(k))}</button>`).join('')}</div>`;
-    h += `<select class="flt" data-drv aria-label="${esc(T('driver'))}"><option value="all">${esc(T('driver'))} · ${esc(T('all'))}</option><option value="-"${S.drv === '-' ? ' selected' : ''}>${esc(T('unassigned'))}</option>${d.drivers.map(x => `<option${S.drv === x.name ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-  } else if (next) h += `<p class="nx">${esc(T('next'))} · <b>${esc(next.time || '—')}</b></p>`;
-  h += `<div id="list">${list.length ? list.map(s => card(s, d)).join('') : `<p class="no">${esc(T('none'))}</p>`}</div>`;
-  if (!admin) h += `<p class="fn">${esc(T('loc_note'))}</p>`;
-  root.innerHTML = h + '</main><div id="toast" class="toast"></div>';
-  window.scrollTo(0, keep);
-  if (S.focus) { const el = document.getElementById('e-' + S.focus); if (el) { el.scrollIntoView({ block: 'center' }); S.focus = null; history.replaceState(null, '', '/app'); } }
+  if (d.role === 'driver' && !d.me.prof) return renderOnb();
+  const admin = d.role === 'admin', keep = $('#mainb') && S.tabShown === S.tab ? $('#mainb').scrollTop : 0;
+  const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
+  if (!tabs.find(t => t[0] === S.tab)) S.tab = 'day';
+  const cwKeep = $('.cwx') ? $('.cwx').scrollTop : 0;
+  S.pin = ''; S.hint = 0;
+  const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length : 0;
+  const badge = k => k === 'alerts' && alertsN ? `<em>${alertsN}</em>` : (((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '');
+  let main = '';
+  if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
+  if (S.push === 'denied' && S.tab === 'day') main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
+  main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
+  if (S.tab === 'day' && !admin && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
+  const dayHdr = ['day', 'cal'].includes(S.tab) ? `<div class="dn"><button data-day="-1" aria-label="‹">‹</button><div class="dd"><b>${esc(fmtDay(d.day))}</b>${d.day === d.today ? `<small>${esc(T('today'))}</small>` : `<button class="lk" data-day="0">${esc(T('today'))}</button>`}</div><button data-day="1" aria-label="›">›</button></div>` : `<div class="dn"><div class="dd"><b>${esc(T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : 'acc')))}</b></div></div>`;
+  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header><main class="body" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : 'acc')))}${badge(k)}</button>`).join('')}</nav><div id="toast" class="toast"></div>`;
+  const mb = $('#mainb'); if (mb) { mb.scrollTop = keep; if (S.tab === 'cal' && S.tabShown !== 'cal') { const n = new Date(d.now), p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'); const cw = $('.cwx'); if (cw) cw.scrollTop = Math.max(0, ((+p[0] - 7) * 60 + +p[1]) - 90); } S.tabShown = S.tab; }
+  if (S.tab === 'cal' && cwKeep) { const cw = $('.cwx'); if (cw) cw.scrollTop = cwKeep; }
+  if (S.focus) { const el = document.querySelector(`[data-open="${S.focus}"]`); if (el) { el.scrollIntoView({ block: 'center' }); } S.focus = null; history.replaceState(null, '', '/app'); }
+}
+async function aux() {
+  const d = S.data; if (!d) return;
+  if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (S.geo === 'prompt') askGeo(); } }
+  else if (S.tab === 'team') loadThreads();
+  render();
+}
+async function loadThreads() { try { S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
+async function openThread(id, quiet) {
+  const d = S.data, x = d.drivers.find(v => v.id === id); if (!x) return;
+  try { const r = await api('chat?with=' + id); S.th = { id, name: x.name, msgs: r.thread }; await api('chat/read', { with: id }); } catch (e) {}
+  if (!quiet) { S.tab = 'team'; } render();
+  const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
+}
+async function openChat() {
+  try { S.chat = (await api('chat')).thread; await api('chat/read', {}); S.data.chat_unread = 0; } catch (e) {}
+  render(); const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
 }
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-day],[data-tab],[data-cal],[data-st],[data-menu],[data-lang],[data-logout],[data-push],[data-install],[data-msg],[data-q],[data-go],[data-iss],[data-ik]');
-  if (!b) { if (S.menu && !e.target.closest('.menu')) { S.menu = false; render(); } return; }
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-thread],[data-back],[data-addt],[data-geo],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  if (!b) return;
+  if (b.matches('a')) return;
   const g = k => b.dataset[k];
   if (g('start') !== undefined) { const pos = await geoOnce(); await act('start', Object.assign({ ev: g('start') }, pos || {})); }
-  else if (g('finish') !== undefined) { if (g('confirm') && !confirm(T('confirm_finish'))) return; const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
+  else if (g('fin1') !== undefined) { S.fin = g('fin1'); render(); clearTimeout(S.finT); S.finT = setTimeout(() => { S.fin = null; render(); }, 5000); }
+  else if (g('finish') !== undefined) { if (!b.dataset.force && S.fin !== g('finish')) return; S.fin = null; const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'); await load(n === 0 ? S.data.today : addDays(S.day, n)); }
-  else if (g('tab') !== undefined) { S.tab = g('tab'); if (S.tab === 'msg') { await loadMsgs(); api('read', {}).then(() => { S.data.unread = 0; }).catch(() => {}); } render(); }
-  else if (g('cal') !== undefined) { S.cal = g('cal'); render(); }
-  else if (g('st') !== undefined) { S.st = S.st === g('st') ? 'all' : g('st'); render(); }
-  else if (b.hasAttribute('data-menu')) { S.menu = !S.menu; render(); }
+  else if (g('tab') !== undefined) { S.tab = g('tab'); S.cs = null; S.th = null; render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
+  else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; S.menu = false; renderLogin(); }
-  else if (b.hasAttribute('data-push')) await subscribePush(true);
-  else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; S.menu = false; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
-  else if (g('msg') !== undefined) { S.open[g('msg')] = !S.open[g('msg')]; render(); }
+  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; renderLogin(); }
+  else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
+  else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }
   else if (g('ik') !== undefined) { S.ik[b.dataset.ev] = g('ik'); render(); }
-  else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); render(); }
+  else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); S.open[g('go')] = true; render(); }
+  else if (g('open') !== undefined) { if (e.target.closest('.exp,.act,.dp,.tl,.issue')) return; S.open[g('open')] = !S.open[g('open')]; render(); }
+  else if (g('csel') !== undefined) { S.cs = S.cs === g('csel') ? null : g('csel'); render(); }
+  else if (g('assign') !== undefined) { await act('assign', { ev: g('assign'), who: g('who') }); }
+  else if (g('thread') !== undefined) { await openThread(+g('thread')); }
+  else if (b.hasAttribute('data-back')) { S.th = null; render(); loadThreads(); }
+  else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }
+  else if (b.hasAttribute('data-geo')) { await askGeo(); }
+  else if (b.hasAttribute('data-readall')) { (S.msgs || []).forEach(m => m.read = true); render(); api('read', {}).catch(() => {}); }
+  else if (b.hasAttribute('data-done')) { S.showDone = !S.showDone; render(); }
+  else if (g('qr') !== undefined) { await sendChat(g('qr')); }
+  else if (b.hasAttribute('data-editprof')) { S.editProf = true; S.ob = { same: S.data.me.wa === S.data.me.phone || !S.data.me.wa, phone: S.data.me.phone, wa: S.data.me.wa, email: S.data.me.email }; render(); }
+  else if (b.hasAttribute('data-same')) { const f = b.closest('form'); S.ob = { same: b.checked, phone: f.phone.value, wa: f.wa ? f.wa.value : '', email: f.email.value }; render(); }
 });
+async function sendChat(text) {
+  text = String(text || '').trim(); if (!text) return;
+  try {
+    if (S.data.role === 'driver') { S.chat = (await api('chat', { text })).thread; }
+    else { S.th.msgs = (await api('chat', { with: S.th.id, text })).thread; }
+  } catch (x) { toast(x.msg || T('err')); return; }
+  render(); const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
+}
 root.addEventListener('change', async e => {
   const t = e.target;
-  if (t.dataset.assign !== undefined) await act('assign', { ev: t.dataset.assign, who: t.value });
-  else if (t.dataset.time !== undefined) await act('time', { ev: t.dataset.time, time: t.value });
-  else if (t.hasAttribute('data-drv')) { S.drv = t.value; render(); }
+  if (t.dataset.time !== undefined) await act('time', { ev: t.dataset.time, time: t.value });
+  else if (t.dataset.f !== undefined) { S.f[t.dataset.f] = t.value; render(); }
 });
 root.addEventListener('submit', async e => {
-  const fi = e.target.closest('[data-if]');
-  if (fi) { e.preventDefault(); const ev = fi.dataset.if; if (!S.ik[ev]) return toast(T('pick_kind')); try { await api('issue', { ev, d: S.day, kind: S.ik[ev], text: fi.t.value }); S.iss[ev] = false; S.ik[ev] = null; toast(T('issue_sent')); render(); } catch (x) { toast(x.msg || T('err')); } return; }
-  const f = e.target.closest('[data-mf]'); if (!f) return; e.preventDefault();
-  const ev = f.dataset.mf, text = f.t.value.trim(); if (!text) return;
-  try { await api('msg', { ev, d: S.day, text }); S.open[ev] = false; toast(T('sent')); render(); } catch (x) { toast(x.msg || T('err')); }
+  e.preventDefault(); const f = e.target;
+  if (f.hasAttribute('data-if')) { const ev = f.dataset.if; if (!S.ik[ev]) return toast(T('pick_kind')); try { await api('issue', { ev, d: S.day, kind: S.ik[ev], text: f.t.value }); S.iss[ev] = false; S.ik[ev] = null; toast(T('issue_sent')); render(); } catch (x) { toast(x.msg || T('err')); } return; }
+  if (f.hasAttribute('data-chat')) { const t = f.t.value; f.t.value = ''; await sendChat(t); return; }
+  if (f.hasAttribute('data-prof')) {
+    try { await api('profile', { phone: f.phone.value, same: f.same.checked, wa: f.wa ? f.wa.value : '', email: f.email.value }); S.err = ''; S.editProf = false; S.ob = { same: true }; await load(); }
+    catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); S.ob = { same: f.same.checked, phone: f.phone.value, wa: f.wa ? f.wa.value : '', email: f.email.value }; render(); }
+    return;
+  }
+  if (f.hasAttribute('data-addf')) {
+    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value }); S.add = false; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
+    catch (x) { S.err = x.msg || T('err'); render(); }
+  }
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEv = e; if (!S.data && $('#lf') && !$('#lf').u.value && !$('#lf').p.value) renderLogin(); });
 window.addEventListener('appinstalled', () => { S.installEv = null; if (!S.data) renderLogin(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.data) load(); });
-setInterval(() => { if (!document.hidden && S.data && S.tab === 'day' && !document.querySelector('.mf input:focus')) load(); }, 15000);
+setInterval(() => {
+  if (document.hidden || !S.data || document.querySelector('input:focus,select:focus')) return;
+  if (S.tab === 'msg') openChat(); else if (S.tab === 'team' && S.th) openThread(S.th.id, true); else if (S.tab !== 'acc') load();
+}, 15000);
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.focus = e.data.go; S.tab = 'day'; load(e.data.day); } });
 
 async function boot() {
