@@ -28,6 +28,10 @@ if (gmdate('Y-m-d') <= '2026-12-20') {
     $dj = json_decode((string)$demo['details'], true);
     $evs = array_filter(tc_events('tr', $dj['date'], $dj['date']), fn($e) => $e['ref'] === $demo['ref']);
     ok(count($evs) === 1 && reset($evs)['flat'] !== null, 'la demo sale en el calendario con punto de recogida');
+    $bossD = q("SELECT * FROM cal_users WHERE role='boss' AND level='edit' LIMIT 1")->fetch();
+    db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('abdel','Abdelghani','x','','view','" . gmdate('Y-m-d H:i:s') . "','driver')");
+    [$okA] = tc_assign($bossD, $demo['ref'] . '-out', 'Abdelghani'); ok($okA === true, 'la reserva demo TEST se puede asignar a un chófer');
+    db()->exec("DELETE FROM cal_assign WHERE ev LIKE 'SV-%'"); db()->exec("DELETE FROM cal_users WHERE username='abdel'");
 }
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM app_svc');
 

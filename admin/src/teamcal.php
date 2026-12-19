@@ -260,7 +260,7 @@ function tc_assign(array $u, string $ev, string $who): array {
     ensure_tc_schema(); ensure_booking_schema();
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $b = booking_get($m[1]);
-    if (!$b || $b['status'] !== 'paid' || b_test($b)) return [false, 'Réservation introuvable.'];
+    if (!$b || $b['status'] !== 'paid' || (b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false)) return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
     if (!tc_can_edit($u)) return [false, 'Lecture seule : vous ne pouvez pas attribuer.'];
     $who = trim(preg_replace('/\s+/u', ' ', strip_tags($who)));
     $who = mb_substr($who, 0, 60);
