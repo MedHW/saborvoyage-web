@@ -25,6 +25,31 @@ function tc_login_page(string $err = '', string $user = ''): never {
       . ($err ? '<p class="er">' . h($err) . '</p>' : '') . '<button class="bt">Entrer</button></form></main>');
 }
 
+/* Changer son propre mot de passe (FR/EN/ES/AR selon le navigateur ; ?l=fr|en|es|ar force la langue). */
+function tc_lang(): string {
+    $l = (string)($_GET['l'] ?? $_POST['l'] ?? ''); if (!in_array($l, ['fr', 'en', 'es', 'ar'], true)) $l = strtolower(substr((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 0, 2));
+    return in_array($l, ['en', 'es', 'ar'], true) ? $l : 'fr';
+}
+function tc_t(string $k): string {
+    static $T = [
+        'pw_link' => ['fr' => 'Mot de passe', 'en' => 'Password', 'es' => 'Contraseña', 'ar' => 'كلمة المرور'],
+        'title' => ['fr' => 'Changer mon mot de passe', 'en' => 'Change my password', 'es' => 'Cambiar mi contraseña', 'ar' => 'تغيير كلمة المرور'],
+        'cur' => ['fr' => 'Mot de passe actuel', 'en' => 'Current password', 'es' => 'Contraseña actual', 'ar' => 'كلمة المرور الحالية'],
+        'new' => ['fr' => 'Nouveau mot de passe (10 caractères minimum)', 'en' => 'New password (10 characters minimum)', 'es' => 'Nueva contraseña (mínimo 10 caracteres)', 'ar' => 'كلمة المرور الجديدة (10 أحرف على الأقل)'],
+        'rep' => ['fr' => 'Répéter le nouveau mot de passe', 'en' => 'Repeat the new password', 'es' => 'Repetir la nueva contraseña', 'ar' => 'أعد كتابة كلمة المرور الجديدة'],
+        'save' => ['fr' => 'Enregistrer', 'en' => 'Save', 'es' => 'Guardar', 'ar' => 'حفظ'],
+        'back' => ['fr' => 'Retour', 'en' => 'Back', 'es' => 'Volver', 'ar' => 'رجوع'],
+        'ok' => ['fr' => 'Mot de passe changé.', 'en' => 'Password changed.', 'es' => 'Contraseña cambiada.', 'ar' => 'تم تغيير كلمة المرور.'],
+        'bad' => ['fr' => 'Mot de passe actuel incorrect.', 'en' => 'Current password is incorrect.', 'es' => 'La contraseña actual es incorrecta.', 'ar' => 'كلمة المرور الحالية غير صحيحة.'],
+        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 10 caractères.', 'en' => 'The new password must have at least 10 characters.', 'es' => 'La nueva contraseña debe tener al menos 10 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 10 أحرف على الأقل.'],
+        'diff' => ['fr' => 'Les deux mots de passe ne sont pas identiques.', 'en' => 'The two passwords do not match.', 'es' => 'Las dos contraseñas no coinciden.', 'ar' => 'كلمتا المرور غير متطابقتين.'],
+        'same' => ['fr' => 'Choisissez un mot de passe différent de l\'actuel.', 'en' => 'Choose a password different from the current one.', 'es' => 'Elige una contraseña distinta de la actual.', 'ar' => 'اختر كلمة مرور مختلفة عن الحالية.'],
+        'csrf' => ['fr' => 'Session expirée : réessayez.', 'en' => 'Session expired: try again.', 'es' => 'Sesión caducada: inténtalo de nuevo.', 'ar' => 'انتهت الجلسة: حاول مرة أخرى.'],
+        'wait' => ['fr' => 'Trop d\'essais. Patientez un quart d\'heure.', 'en' => 'Too many attempts. Wait fifteen minutes.', 'es' => 'Demasiados intentos. Espera un cuarto de hora.', 'ar' => 'محاولات كثيرة. انتظر ربع ساعة.'],
+    ];
+    return $T[$k][tc_lang()] ?? $T[$k]['fr'];
+}
+
 if ($path === '/assets/logo-v2.png') { header('Content-Type: image/png'); header('Cache-Control: public, max-age=86400'); readfile($A . '/assets/logo-v2.png'); exit; }
 if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($A . '/uploads/' . $pm[1] . '.jpg')) { header('Content-Type: image/jpeg'); header('Cache-Control: public, max-age=604800'); readfile($A . '/uploads/' . $pm[1] . '.jpg'); exit; }
 if ($path === '/login' && $method === 'POST') {
@@ -42,6 +67,34 @@ if (!$u) {
     if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
     tc_login_page();
 }
+if ($path === '/password') {
+    $msg = ''; $okm = false;
+    if ($method === 'POST') {
+        $cur = (string)($_POST['cur'] ?? ''); $new = (string)($_POST['new'] ?? ''); $rep = (string)($_POST['rep'] ?? '');
+        $key = mb_substr('tcpw:' . $u['username'], 0, 40);
+        if (!csrf_ok($_POST['csrf'] ?? null)) $msg = tc_t('csrf');
+        elseif (throttled($key)) $msg = tc_t('wait');
+        else {
+            $row = q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch();
+            $good = $row && $row['pass_hash'] !== '' && password_verify($cur, $row['pass_hash']);
+            note_attempt($key, $good);
+            if (!$good) $msg = tc_t('bad');
+            elseif (mb_strlen($new) < 10) $msg = tc_t('short');
+            elseif ($new !== $rep) $msg = tc_t('diff');
+            elseif ($new === $cur) $msg = tc_t('same');
+            else {
+                q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($new), $u['id']]);
+                audit('cal_user_mdp_self', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
+                session_regenerate_id(true); $okm = true; $msg = tc_t('ok');
+            }
+        }
+    }
+    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="10"') . '></label>';
+    tc_page(tc_t('title'), '<main class="lg"' . ($L === 'ar' ? ' dir="rtl"' : '') . '><form class="lg-c" method="post" action="/password"><h1>' . tc_t('title') . '</h1><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="l" value="' . $L . '">'
+      . $f('cur', 'cur', 'current-password') . $f('new', 'new', 'new-password') . $f('rep', 'rep', 'new-password')
+      . ($msg ? '<p class="' . ($okm ? 'ok' : 'er') . '">' . h($msg) . '</p>' : '') . '<button class="bt">' . tc_t('save') . '</button> <a href="/">' . tc_t('back') . '</a></form></main>');
+}
+
 $mine = tc_user_cals($u);
 $slug = ['trajets' => 'tr', 'excursions' => 'ex', 'logements' => 'ac'];
 
@@ -89,7 +142,7 @@ $tabs = function (string $on) use ($mine, $slug, $hasTasks): string {
     return $t;
 };
 $av = function () use ($u): string { $p = photo_url((string)($u['photo'] ?? ''), '/assets/ph/'); return $p ? '<img class="av" src="' . h($p) . '" alt="" width="28" height="28">' : '<i class="av">' . h(mb_strtoupper(mb_substr(tc_label($u), 0, 1))) . '</i>'; };
-$meBox = fn() => '<div class="me" id="me"><button type="button" class="avb" aria-label="Mon compte" aria-expanded="false" onclick="var m=document.getElementById(\'me\');m.classList.toggle(\'open\');this.setAttribute(\'aria-expanded\',m.classList.contains(\'open\'))">' . $av() . '</button><span>' . h(tc_label($u)) . '</span><a href="/logout">Quitter</a></div>';
+$meBox = fn() => '<div class="me" id="me"><button type="button" class="avb" aria-label="Mon compte" aria-expanded="false" onclick="var m=document.getElementById(\'me\');m.classList.toggle(\'open\');this.setAttribute(\'aria-expanded\',m.classList.contains(\'open\'))">' . $av() . '</button><span>' . h(tc_label($u)) . '</span><a href="/password">' . tc_t('pw_link') . '</a><a href="/logout">Quitter</a></div>';
 if (trim($path, '/') === 'taches') {
     if (!$hasTasks) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Les tâches ne sont pas activées pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
     $boot = '<script>window.TK=' . json_encode(['csrf' => csrf(), 'user' => tc_label($u)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tk.js?v=' . tc_av('tk.js') . '"></script>';
