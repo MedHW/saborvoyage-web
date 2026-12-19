@@ -106,6 +106,13 @@ const D = {
   email_opt: ['Email (facultatif)', 'Email (optional)', 'Correo (opcional)', 'البريد (اختياري)'],
   cont: ['Continuer', 'Continue', 'Continuar', 'متابعة'],
   save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
+  e_name: ['Indiquez le nom.', 'Enter the name.', 'Indique el nombre.', 'أدخل الاسم.'],
+  e_user: ['Utilisateur : 3 à 30 caractères (lettres, chiffres, . _ -), sans espace.', 'Username: 3–30 characters (letters, digits, . _ -), no spaces.', 'Usuario: 3–30 caracteres (letras, cifras, . _ -), sin espacios.', 'اسم المستخدم: 3–30 حرفاً بدون مسافات.'],
+  e_pw: ['Mot de passe : 10 caractères minimum.', 'Password: at least 10 characters.', 'Contraseña: mínimo 10 caracteres.', 'كلمة المرور: 10 أحرف على الأقل.'],
+  e_dup: ['Cet utilisateur existe déjà.', 'This username already exists.', 'Ese usuario ya existe.', 'اسم المستخدم موجود.'],
+  e_dupname: ['Un chauffeur porte déjà ce nom.', 'A driver already has this name.', 'Ya hay un conductor con ese nombre.', 'يوجد سائق بنفس الاسم.'],
+  e_forbidden: ['Action réservée à la direction avec droit de modification.', 'Reserved for management with edit rights.', 'Solo dirección con permiso de edición.', 'مخصص للإدارة مع صلاحية التعديل.'],
+  pw_hint: ['10 caractères minimum', 'At least 10 characters', 'Mínimo 10 caracteres', '10 أحرف على الأقل'],
   e_phone: ['Numéro de téléphone invalide.', 'Invalid phone number.', 'Teléfono no válido.', 'رقم الهاتف غير صالح.'],
   e_wa: ['Numéro WhatsApp invalide.', 'Invalid WhatsApp number.', 'WhatsApp no válido.', 'رقم واتساب غير صالح.'],
   e_email: ['Email invalide.', 'Invalid email.', 'Correo no válido.', 'بريد غير صالح.'],
@@ -433,7 +440,7 @@ function teamTab(d) {
     return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
-  if (S.add) h += `<form class="card addf" data-addf><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off"></label><label>${esc(T('pass'))}<input name="p" required minlength="10" autocomplete="new-password"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
   const th = S.threads || [];
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   return h;
@@ -556,8 +563,12 @@ root.addEventListener('submit', async e => {
     return;
   }
   if (f.hasAttribute('data-addf')) {
-    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value }); S.add = false; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
-    catch (x) { S.err = x.msg || T('err'); render(); }
+    const nm = f.n.value.trim(), un = f.u.value.trim(); S.addv = { n: nm, u: un };
+    if (!nm) { S.err = T('e_name'); return render(); }
+    if (!/^[A-Za-z0-9._-]{3,30}$/.test(un)) { S.err = T('e_user'); return render(); }
+    if (f.p.value.length < 10) { S.err = T('e_pw'); return render(); }
+    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value }); S.add = false; S.addv = null; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
+    catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); render(); }
   }
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEv = e; if (!S.data && $('#lf') && !$('#lf').u.value && !$('#lf').p.value) renderLogin(); });
