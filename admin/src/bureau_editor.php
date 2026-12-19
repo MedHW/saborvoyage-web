@@ -112,7 +112,7 @@ function bu_emails(array $u): never {
             if (!filter_var($to, FILTER_VALIDATE_EMAIL)) $err = 'Adresse de test invalide.';
             else { [$title, $html, $text] = bu_sample_mail($lang, 'voucher');
                 $ok = mailer_send($to, '[TEST] ' . $title, $text, $html, ['attach' => [['facture-exemple.pdf', 'application/pdf', invoice_pdf(bu_sample($lang))]]]);
-                $ok ? $msg = 'E-mail de test envoyé à ' . $to . ' (avec une facture d\'exemple). Regardez aussi les courriers indésirables.' : $err = 'Envoi impossible : ' . mail_error() . (isset(cfg()['smtp']) ? '' : ' (le serveur utilise mail(); pour plus de fiabilité, ajoutez la section smtp dans config.local.php : voir LISEZMOI.md)');
+                $ok ? $msg = 'E-mail de test envoyé à ' . $to . ' (avec une facture d\'exemple). ' . (!empty(cfg()['smtp']['host']) ? '' : ' Envoi par mail() : « accepté » veut dire que le serveur l\'a pris, pas qu\'il est arrivé. Si rien n\'arrive, configurez le SMTP (voir LISEZMOI).') . ' Regardez aussi les courriers indésirables.' : $err = 'Envoi impossible : ' . mail_error() . (isset(cfg()['smtp']) ? '' : ' (le serveur utilise mail(); pour plus de fiabilité, ajoutez la section smtp dans config.local.php : voir LISEZMOI.md)');
                 audit('email_test', $u, 'bureau', 'emails', $to . ($ok ? '' : ' : ' . mail_error())); }
         } else {
             $new = bu_mail_clean($_POST); $bad = [];
