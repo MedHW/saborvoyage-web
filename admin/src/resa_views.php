@@ -221,6 +221,12 @@ function resa_detail(array $u, string $ref): never {
         } elseif ($a === 'mark_test' || $a === 'unmark_test' || $a === 'test_credit') {
             $res = $a === 'test_credit' ? booking_test_credit($b, $u) : booking_set_test($b, $u, $a === 'mark_test');
             $ok = $res['ok'] ?? null; $err = $res['err'] ?? '';
+        } elseif ($a === 'remind' || $a === 'remind_test') {
+            $legs = rem_legs($b); $leg = reset($legs) ?: 'o'; $tm = $a === 'remind_test' ? company_mail() : null;
+            if ($b['status'] !== 'paid') $err = 'Seules les réservations payées reçoivent un rappel.';
+            elseif (!$tm && !filter_var($b['email'], FILTER_VALIDATE_EMAIL)) $err = 'Adresse e-mail du client invalide.';
+            elseif (rem_send($b, $leg, $tm)) { $ok = $tm ? 'Rappel de test envoyé à ' . $tm . '.' : 'Rappel envoyé à ' . $b['email'] . '.'; audit('rappel_envoye', $u, 'booking', $ref, $tm ? 'Test envoyé à ' . $tm : 'Rappel envoyé à ' . $b['email'] . ' depuis l\'administration'); }
+            else $err = 'Envoi impossible : ' . mail_error();
         } elseif ($a === 'invoice') {
             $res = invoice_regenerate($b, $u); $ok = $res['ok'] ?? null; $err = $res['err'] ?? '';
         } elseif ($a === 'note') {
@@ -247,9 +253,12 @@ function resa_detail(array $u, string $ref): never {
         elseif ($b['gateway'] !== 'sandbox') $acts .= $btn('unmark_test', 'Retirer la marque TEST', 'sv-btn ghost', 'Cette réservation redeviendra réelle et comptera dans la comptabilité. Confirmer ?');
         if (b_test($b)) { try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test'] && (int)$i0['ttc_c'] - invoice_credited($i0['number']) > 0) { $acts .= $btn('test_credit', 'Annuler les factures par avoir', 'sv-btn', 'Émettre un avoir pour la facture de la série réelle de cette réservation de test ? La facture et l\'avoir resteront dans la numérotation, sans trou. Action définitive.'); break; } } catch (Throwable $e) {} }
         if ($b['status'] === 'paid') { $nInv = 0; try { ensure_bureau_schema(); $nInv = count(invoices_of($b)); } catch (Throwable $e) {} $acts .= $btn('invoice', $nInv ? 'Renvoyer / vérifier la facture' : 'Émettre la facture', $nInv ? 'sv-btn ghost' : 'sv-btn', $nInv ? '' : 'Émettre maintenant la facture de cette réservation payée et l\'envoyer au client ?'); }
+        if ($b['status'] === 'paid') $acts .= $btn('remind_test', 'Rappel de la veille : m\'envoyer un test', 'sv-btn ghost') . $btn('remind', 'Envoyer le rappel au client maintenant', 'sv-btn ghost', 'Envoyer maintenant le rappel de la veille à ' . $b['email'] . ' ?');
         if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
     }
-    if ($b['status'] === 'paid') $acts .= '<a class="sv-btn ghost" href="https://wa.me/' . preg_replace('/\D/', '', $b['phone']) . '?text=' . rawurlencode(voucher_text($b)) . '" target="_blank" rel="noopener">Envoyer le bon par WhatsApp</a>';
+    if ($b['status'] === 'paid') { $wc = wa_link($b, wa_confirm_text($b)); $lg = rem_legs($b); $wr = $lg ? wa_link($b, rem_text_plain(rem_content($b, (string)reset($lg)), $b, true)) : null;
+        if ($wc) $acts .= '<a class="sv-btn ghost" href="' . h($wc) . '" target="_blank" rel="noopener">Confirmation par WhatsApp</a>';
+        if ($wr) $acts .= '<a class="sv-btn ghost" href="' . h($wr) . '" target="_blank" rel="noopener">Rappel par WhatsApp</a>'; }
     // lo que hay que hacer, dicho en una frase
     $todo = '';
     if ($sk === 'due') $todo = 'Le client a payé l\'acompte en ligne. Il reste <b>' . h(rs_mad($bal)) . '</b> à encaisser sur place.';

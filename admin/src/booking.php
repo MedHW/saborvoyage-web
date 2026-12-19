@@ -26,6 +26,18 @@ function admin_base(): string {
     if ($b) return rtrim($b, '/');
     return (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'admin.saborvoyage.com');
 }
+/** Idioma de la web que tenia el cliente al reservar: el que envia la pagina (ruta /en /es /ar); si falta o no vale, la ruta de la pagina de origen (Referer); si no, FR. */
+function booking_lang(array $in): string {
+    $ok = ['fr', 'en', 'es', 'ar'];
+    $l = is_string($in['lang'] ?? null) ? strtolower(trim($in['lang'])) : '';
+    if (preg_match('/^(fr|en|es|ar)([-_]|$)/', $l, $m)) $l = $m[1];
+    if (in_array($l, $ok, true)) return $l;
+    $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
+    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
+    return 'fr';
+}
+/** Prefijo de ruta de la web publica para un idioma ('' para FR). */
+function lang_prefix(string $lang): string { return in_array($lang, ['en', 'es', 'ar'], true) ? '/' . $lang : ''; }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
@@ -530,7 +542,7 @@ function booking_create(array $in): array {
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
         throw new BookingError('Le montant à payer a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
     $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
-    $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
+    $lang = booking_lang($in);
     $ref = new_ref($p['kind']);
     if ($promo) promo_reserve($promo, $ref);   // atomico: si otra reserva lo retuvo antes, falla aqui, antes de crear nada
     try {
@@ -776,7 +788,7 @@ function trip_info(array $b): string {
     foreach ($d['notes'] ?? [] as $a) $o .= 'Note : ' . $a . "\n";
     return $o;
 }
-function voucher_lines(array $b, string $lang = 'fr'): array {
+function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array {
     static $W = [
         'fr' => ['ref' => 'Référence', 'service' => 'Service', 'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'veh' => 'Véhicule', 'pax' => 'passager(s)', 'seat' => 'siège(s) enfant', 'flight' => 'Vol', 'stay' => 'Séjour', 'nights' => 'nuit(s)', 'arr' => 'Heure d\'arrivée', 'ci' => 'Arrivée à partir de 15 h 00, départ avant 11 h 00',
                  'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'], 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte d\'accueil', 'notes' => 'Notes pour le chauffeur'],
@@ -807,10 +819,11 @@ function voucher_lines(array $b, string $lang = 'fr'): array {
         $L[] = [$w['date'], ldate($b['starts_on'], $l) . ' · ' . $d['people'] . ' ' . $w['ppl']];
         if (!empty($d['hotel'])) $L[] = [$w['pickup'], $d['hotel']];
     }
+    $bal = (int)$b['total_c'] - (int)$b['paid_c'];
+    if (!$money) { if ($bal > 0) $L[] = [$w['rest'], money($bal)]; return $L; }   // recordatorio: solo lo que queda por pagar
     if (!empty($b['promo_code']) && (int)$b['promo_c'] > 0) $L[] = [$w['promo'], promo_show($b['promo_code']) . ' · −' . money((int)$b['promo_c'])];
     $L[] = [$w['total'], money((int)$b['total_c'])];
     $L[] = [$w['paid'], money((int)$b['paid_c'])];
-    $bal = (int)$b['total_c'] - (int)$b['paid_c'];
     if ($bal > 0) $L[] = [$w['rest'], money($bal)];
     return $L;
 }

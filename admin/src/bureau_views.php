@@ -8,7 +8,7 @@ function bu_tabs(string $cur): string {
     foreach ($t as $k => $l) $o .= '<a href="/bureaucratie/' . ($k === 'factures' ? '' : $k) . '"' . ($cur === $k ? ' class="on"' : '') . '>' . h($l) . '</a>';
     return $o . '</nav>';
 }
-function bu_shell(array $u, string $cur, string $title, string $inner): never { shell($u, 'bureau', $title . ' · Bureaucratie', '<h1>Bureaucratie</h1>' . bu_tabs($cur) . $inner); }
+function bu_shell(array $u, string $cur, string $title, string $inner): never { shell($u, 'bureau', $title . ' · Factures et bureaucratie', '<h1>Factures et bureaucratie</h1>' . bu_tabs($cur) . $inner); }
 function bu_post(array $u, bool $ownerOnly): ?string {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return null;
     if (!csrf_ok($_POST['csrf'] ?? null)) return 'Session expirée : rechargez la page.';
