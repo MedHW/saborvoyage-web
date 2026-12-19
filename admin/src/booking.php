@@ -776,7 +776,7 @@ function trip_info(array $b): string {
     foreach ($d['notes'] ?? [] as $a) $o .= 'Note : ' . $a . "\n";
     return $o;
 }
-function voucher_lines(array $b, string $lang = 'fr'): array {
+function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array {
     static $W = [
         'fr' => ['ref' => 'Référence', 'service' => 'Service', 'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'veh' => 'Véhicule', 'pax' => 'passager(s)', 'seat' => 'siège(s) enfant', 'flight' => 'Vol', 'stay' => 'Séjour', 'nights' => 'nuit(s)', 'arr' => 'Heure d\'arrivée', 'ci' => 'Arrivée à partir de 15 h 00, départ avant 11 h 00',
                  'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'], 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte d\'accueil', 'notes' => 'Notes pour le chauffeur'],
@@ -807,10 +807,11 @@ function voucher_lines(array $b, string $lang = 'fr'): array {
         $L[] = [$w['date'], ldate($b['starts_on'], $l) . ' · ' . $d['people'] . ' ' . $w['ppl']];
         if (!empty($d['hotel'])) $L[] = [$w['pickup'], $d['hotel']];
     }
+    $bal = (int)$b['total_c'] - (int)$b['paid_c'];
+    if (!$money) { if ($bal > 0) $L[] = [$w['rest'], money($bal)]; return $L; }   // recordatorio: solo lo que queda por pagar
     if (!empty($b['promo_code']) && (int)$b['promo_c'] > 0) $L[] = [$w['promo'], promo_show($b['promo_code']) . ' · −' . money((int)$b['promo_c'])];
     $L[] = [$w['total'], money((int)$b['total_c'])];
     $L[] = [$w['paid'], money((int)$b['paid_c'])];
-    $bal = (int)$b['total_c'] - (int)$b['paid_c'];
     if ($bal > 0) $L[] = [$w['rest'], money($bal)];
     return $L;
 }
