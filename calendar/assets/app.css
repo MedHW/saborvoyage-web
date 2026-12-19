@@ -56,3 +56,5 @@ select[data-assign]{margin:8px 0 0}
 .lg img{margin:0 auto;background:var(--ink);padding:8px 12px;border-radius:4px}.lg h1{font-size:20px;margin:0}.lg label{display:grid;gap:4px;text-align:left;font-size:14px;color:var(--mute)}
 .lg input{padding:13px 10px;border:1px solid var(--line);border-radius:4px;font-size:17px;color:var(--ink)}.er{color:var(--late);margin:0;font-size:14px}.lg .bt{min-height:50px}
 [dir=rtl] .lg label{text-align:right}[dir=rtl] .rt i{display:inline-block;transform:scaleX(-1)}[dir=rtl] .sv{border-left:1px solid var(--line);border-right:5px solid var(--todo)}[dir=rtl] .sv.doing{border-right-color:var(--doing)}[dir=rtl] .sv.done{border-right-color:var(--done)}[dir=rtl] .sv.late{border-right-color:var(--late)}[dir=rtl] .menu{right:auto;left:8px}
+
+.inst{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}.inst p{margin:0;font-weight:600;font-size:14px}.inst small{color:var(--mute);font-size:13px}

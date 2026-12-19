@@ -310,7 +310,8 @@ function team_route(array $u, string $path, string $method): never {
               . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '<p class="sv-tm-none">Personne pour le moment.</p>') . '</section>';
     }
     $tick = (int)(nt_meta_get('app_tick') ?? 0);
-    $appBox = '<section class="sv-tm-g"><header><div><h2>Application Android</h2><p>Les chauffeurs et la direction l\'installent depuis Chrome : <b>' . h(tc_base()) . '/app</b> (menu ⋮ puis « Installer l\'application »).</p></div></header>'
+    $appBox = '<section class="sv-tm-g"><header><div><h2>Application Android</h2><p>Les chauffeurs et la direction l\'installent depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez ce lien (ou scannez le code) AVANT de vous connecter : l\'écran de connexion propose le bouton « Installer l\'application ».</p></div></header>'
+      . '<div class="sv-tm-qr" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0">' . qr_svg(tc_base() . '/app', 180) . '<div><p class="hint"><b>Envoyer aux chauffeurs</b> : WhatsApp avec le lien <a href="' . h(tc_base()) . '/app">' . h(tc_base()) . '/app</a>, ou montrez ce code à l\'écran.</p></div></div>'
       . '<p class="hint">Pour les avis 1 h avant et les alertes de retard même application fermée, créez UNE fois ce Cron dans Hostinger (hPanel > Avancé > Tâches Cron), toutes les 5 minutes : <code>wget -q -O /dev/null "' . h(app_cron_url()) . '"</code><br>Dernier passage : <b>' . ($tick ? h(gmdate('Y-m-d H:i', $tick)) . ' UTC' : 'jamais') . '</b></p></section>';
     tm_page($u, 'Équipe', '<p class="hint">Chaque personne a un rôle. Le rôle décide ce qu\'elle voit, et le serveur le fait respecter.</p>' . $out . $appBox . '<p class="sv-tm-foot"><a class="sv-btn" href="/users/new">Ajouter une personne</a></p>');
 }

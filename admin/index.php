@@ -22,6 +22,7 @@ require __DIR__ . '/src/notify.php';
 require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
+require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
 

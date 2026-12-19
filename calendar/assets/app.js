@@ -46,6 +46,8 @@ const D = {
   notif_off: ['Notifications bloquées : autorisez-les dans les réglages du téléphone.', 'Notifications blocked: allow them in phone settings.', 'Notificaciones bloqueadas: permítelas en los ajustes del móvil.', 'الإشعارات محظورة: اسمح بها من إعدادات الهاتف.'],
   notif_ok: ['Notifications activées', 'Notifications on', 'Notificaciones activadas', 'تم تفعيل الإشعارات'],
   install: ['Installer l\'application', 'Install the app', 'Instalar la app', 'تثبيت التطبيق'],
+  inst_hint: ['Pas de bouton ? Dans Chrome : menu ⋮ puis « Installer l\'application ».', 'No button? In Chrome: ⋮ menu, then “Install app”.', '¿Sin botón? En Chrome: menú ⋮ y «Instalar aplicación».', 'لا يظهر الزر؟ في Chrome: القائمة ⋮ ثم «تثبيت التطبيق».'],
+  inst_then: ['Installez d\'abord, connectez-vous ensuite.', 'Install first, sign in afterwards.', 'Primero instala, luego inicia sesión.', 'ثبّت التطبيق أولًا ثم سجّل الدخول.'],
   messages: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   no_msgs: ['Aucun message.', 'No messages.', 'Sin mensajes.', 'لا توجد رسائل.'],
   none: ['Aucun service ce jour.', 'No services this day.', 'Ningún servicio este día.', 'لا توجد خدمات في هذا اليوم.'],
@@ -91,13 +93,15 @@ const tel = p => String(p || '').replace(/[^\d+]/g, '');
 const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 
 /* ---------- Connexion ---------- */
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function renderLogin(err) {
   setDir();
   root.innerHTML = `<main class="lg"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
     <label>${esc(T('user'))}<input name="u" autocomplete="username" autocapitalize="none" required></label>
     <label>${esc(T('pass'))}<input name="p" type="password" autocomplete="current-password" required></label>
     ${err ? `<p class="er">${esc(err)}</p>` : ''}<button class="bt">${esc(T('enter'))}</button>
-    <div class="lgs">${LANGS.map(l => `<button type="button" data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div></form></main>`;
+    <div class="lgs">${LANGS.map(l => `<button type="button" data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
+    ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form></main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
     try { await api('login', { username: f.u.value, password: f.p.value }); boot(); }
@@ -252,7 +256,7 @@ root.addEventListener('click', async e => {
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; S.menu = false; renderLogin(); }
   else if (b.hasAttribute('data-push')) await subscribePush(true);
-  else if (b.hasAttribute('data-install')) { S.installEv.prompt(); S.installEv = null; S.menu = false; render(); }
+  else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; S.menu = false; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('msg') !== undefined) { S.open[g('msg')] = !S.open[g('msg')]; render(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); render(); }
@@ -268,7 +272,8 @@ root.addEventListener('submit', async e => {
   const ev = f.dataset.mf, text = f.t.value.trim(); if (!text) return;
   try { await api('msg', { ev, d: S.day, text }); S.open[ev] = false; toast(T('sent')); render(); } catch (x) { toast(x.msg || T('err')); }
 });
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEv = e; });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEv = e; if (!S.data && $('#lf') && !$('#lf').u.value && !$('#lf').p.value) renderLogin(); });
+window.addEventListener('appinstalled', () => { S.installEv = null; if (!S.data) renderLogin(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.data) load(); });
 setInterval(() => { if (!document.hidden && S.data && S.tab === 'day' && !document.querySelector('.mf input:focus')) load(); }, 15000);
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.focus = e.data.go; S.tab = 'day'; load(e.data.day); } });
