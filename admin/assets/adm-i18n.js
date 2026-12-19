@@ -52,6 +52,14 @@ function switcher(){
     document.cookie='adm_lang='+b.dataset.l+'; path=/; max-age=31536000; samesite=lax'+(location.protocol==='https:'?'; secure':'');
     location.reload()})}
 window.ADM={L,t,add,rule};
-const go=()=>{switcher();start()};
+/* menu latéral : ordre alphabétique dans la langue active (Accueil toujours en premier) */
+function sortNav(){
+  const c=new Intl.Collator(L,{sensitivity:'base'});
+  document.querySelectorAll('#nv .g').forEach(g=>{
+    const items=[...g.children].filter(e=>e.tagName==='A'&&!e.classList.contains('out'));
+    const out=g.querySelector('.out');
+    items.sort((a,b)=>(a.getAttribute('href')==='/'?-1:b.getAttribute('href')==='/'?1:c.compare(a.textContent.trim(),b.textContent.trim())));
+    items.forEach(e=>out?g.insertBefore(e,out):g.appendChild(e))})}
+const go=()=>{switcher();start();sortNav()};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
 })();
