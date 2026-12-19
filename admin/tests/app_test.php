@@ -89,6 +89,20 @@ ok(app_dist_m(31.63, -8.0, 31.63, -8.0) < 1 && abs(app_dist_m(31.63, -8.0, 31.64
 q('INSERT INTO app_svc (ev,state,t_set) VALUES (?,?,?)', [$rEx, 'todo', $hhmm(-30)]);
 ok(app_find($rEx)['time'] === $hhmm(-30) && app_find($rEx)['late'] === true, 'excursión con hora fijada por la dirección se vuelve vigilable');
 
+/* --- «Rester connecté»: 90 días si se marca, 12 h si no; revocable --- */
+$mkdev = function (int $uid, int $keep, int $daysAgo, float $hoursAgo = 0) {
+    $tok = bin2hex(random_bytes(32)); $seen = gmdate('Y-m-d H:i:s', time() - $daysAgo * 86400 - (int)($hoursAgo * 3600));
+    q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,?)', [$uid, hash('sha256', $tok), $seen, $seen, 't', $keep]); $_COOKIE[APP_COOKIE] = $tok;
+};
+$mkdev((int)$hz['id'], 1, 80); ok(app_me() !== null, 'con «Rester connecté», 80 días sin abrir la app: sigue dentro');
+$mkdev((int)$hz['id'], 1, 91); ok(app_me() === null, 'pasados 90 días hay que volver a entrar');
+$mkdev((int)$hz['id'], 0, 0, 5); ok(app_me() !== null, 'sin marcar: dentro durante la jornada (5 h)');
+$mkdev((int)$hz['id'], 0, 0, 13); ok(app_me() === null, 'sin marcar: a las 13 h se cierra');
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,scope) VALUES ('gest','Gestor','" . pw_hash('motdepasse123') . "','ac','view','" . gmdate('Y-m-d H:i:s') . "','stays','*')");
+$gs = q("SELECT id FROM cal_users WHERE username='gest'")->fetch(); $mkdev((int)$gs['id'], 1, 1);
+ok(app_me() === null && app_me(true) !== null, 'un gestor de alojamientos no entra en la app pero sí conserva la sesión del calendario');
+$n0 = app_device_count((int)$hz['id']); ok($n0 >= 1 && app_revoke_all((int)$hz['id']) === $n0 && app_device_count((int)$hz['id']) === 0, 'revocar cierra todos los dispositivos de la persona');
+
 /* --- VAPID: firma ES256 verificable --- */
 $h = app_vapid_header('https://fcm.googleapis.com/fcm/send/abc');
 ok(preg_match('/^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]{87})$/', $h, $m) === 1, 'cabecera VAPID bien formada');

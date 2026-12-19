@@ -22,6 +22,7 @@ function tc_login_page(string $err = '', string $user = ''): never {
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . '<label class="f"><span>Utilisateur</span><input name="username" value="' . h($user) . '" autocomplete="username" autocapitalize="none" required autofocus></label>'
       . '<label class="f"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>'
+      . '<label class="ck"><input type="checkbox" name="keep" value="1"> Rester connecté (90 jours sur cet appareil)</label>'
       . ($err ? '<p class="er">' . h($err) . '</p>' : '') . '<button class="bt">Entrer</button></form></main>');
 }
 
@@ -85,7 +86,7 @@ if (str_starts_with($path, '/app/api/')) {
         if (!is_array($in)) json_out(['error' => 'json'], 400);
     }
     if ($api === 'login' && $method === 'POST') {
-        [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
+        [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), !empty($in['keep']));
         if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
         $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
     }
@@ -175,13 +176,14 @@ if ($path === '/login' && $method === 'POST') {
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_seen'] = time();
-    if (app_role($u) !== null) app_issue($u); // una sola entrada: la app (/app) queda abierta con el mismo usuario y clave
+    ensure_app_schema(); $keep = !empty($_POST['keep']);
+    if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }
 if ($path === '/logout') { unset($_SESSION['tc_uid']); ensure_app_schema(); app_logout(); header('Location: /login', true, 302); exit; }
 $u = tc_me();
-if (!$u && ($au0 = app_me())) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
+if (!$u && ($au0 = app_me(true))) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
 if (!$u) {
     if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
     tc_login_page();
@@ -203,6 +205,7 @@ if ($path === '/password') {
             elseif ($new === $cur) $msg = tc_t('same');
             else {
                 q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($new), $u['id']]);
+                ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
                 audit('cal_user_mdp_self', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
                 session_regenerate_id(true); $okm = true; $msg = tc_t('ok');
             }

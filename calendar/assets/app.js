@@ -46,6 +46,7 @@ const D = {
   notif_off: ['Notifications bloquées : autorisez-les dans les réglages du téléphone.', 'Notifications blocked: allow them in phone settings.', 'Notificaciones bloqueadas: permítelas en los ajustes del móvil.', 'الإشعارات محظورة: اسمح بها من إعدادات الهاتف.'],
   notif_ok: ['Notifications activées', 'Notifications on', 'Notificaciones activadas', 'تم تفعيل الإشعارات'],
   install: ['Installer l\'application', 'Install the app', 'Instalar la app', 'تثبيت التطبيق'],
+  keep: ['Rester connecté', 'Stay signed in', 'Mantener sesión iniciada', 'ابقَ متصلًا'],
   inst_hint: ['Pas de bouton ? Dans Chrome : menu ⋮ puis « Installer l\'application ».', 'No button? In Chrome: ⋮ menu, then “Install app”.', '¿Sin botón? En Chrome: menú ⋮ y «Instalar aplicación».', 'لا يظهر الزر؟ في Chrome: القائمة ⋮ ثم «تثبيت التطبيق».'],
   inst_then: ['Installez d\'abord, connectez-vous ensuite.', 'Install first, sign in afterwards.', 'Primero instala, luego inicia sesión.', 'ثبّت التطبيق أولًا ثم سجّل الدخول.'],
   messages: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
@@ -108,12 +109,13 @@ function renderLogin(err) {
   root.innerHTML = `<main class="lg"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
     <label>${esc(T('user'))}<input name="u" autocomplete="username" autocapitalize="none" required></label>
     <label>${esc(T('pass'))}<input name="p" type="password" autocomplete="current-password" required></label>
+    <label class="ck"><input type="checkbox" name="k" checked> ${esc(T('keep'))}</label>
     ${err ? `<p class="er">${esc(err)}</p>` : ''}<button class="bt">${esc(T('enter'))}</button>
     <div class="lgs">${LANGS.map(l => `<button type="button" data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
     ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form></main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
-    try { await api('login', { username: f.u.value, password: f.p.value }); boot(); }
+    try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); boot(); }
     catch (x) { renderLogin(D['e_' + x.msg] ? T('e_' + x.msg) : T('bad')); }
   });
 }

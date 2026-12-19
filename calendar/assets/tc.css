@@ -249,3 +249,5 @@ a{color:inherit;text-underline-offset:2px}
 .dv .dvi img{width:100%;height:100%;object-fit:cover;display:block}.dv .dvi i{font:600 16px/1 system-ui,sans-serif}
 .dv b{font-weight:600;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .dv.on{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c);background:var(--surface)}
+
+.lg-c .ck{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink)}.lg-c .ck input{width:20px;height:20px;accent-color:#1C1B18}
