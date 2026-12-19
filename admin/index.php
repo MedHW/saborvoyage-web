@@ -16,6 +16,7 @@ require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
+require __DIR__ . '/src/ambassadors.php';
 require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
@@ -448,6 +449,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
 }
 
 if ($path === '/clients') clients_page($u);
+
+if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
 
 if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_schema(); promo_route($u, $path, $method); }
 
