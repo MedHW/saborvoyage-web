@@ -38,3 +38,14 @@ function review_mail_build(string $lang, string $src, string $url, string $preno
     $text = $hello . "\n\n" . $T['body'] . "\n\n" . $T['btn'][$src] . ' : ' . $url . "\n\n" . $T['bye'] . "\n" . $T['sign'] . "\n";
     return [$T['subj'], $html, $text];
 }
+
+/** Correo de reseña de una reserva de la web: el idioma sale de la reserva (bookings.lang, guardado al reservar), nunca de un parámetro manual.
+    Reserva sin idioma válido → FR. Reservas de la web → Google Maps ('' si falta el enlace: no se envía). */
+function review_mail_for_booking(array $b): ?array {
+    $lang = strtolower(trim((string)($b['lang'] ?? '')));
+    if (!isset(REVIEW_T[$lang])) $lang = 'fr';
+    $url = review_google_url();
+    if ($url === '') return null;
+    $name = trim((string)($b['customer_name'] ?? ''));
+    return review_mail_build($lang, 'google', $url, (string)(preg_split('/\s+/u', $name)[0] ?? ''));
+}
