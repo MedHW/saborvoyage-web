@@ -28,6 +28,7 @@ function ensure_app_schema(): void {
     $p->exec("CREATE TABLE IF NOT EXISTS app_push (id $ai, user_id INT NOT NULL, eh VARCHAR(40) NOT NULL UNIQUE, endpoint $txt NOT NULL, created_at VARCHAR(19) NOT NULL, last_ok VARCHAR(19) NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
+    try { $p->query('SELECT tg_chat FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN tg_chat VARCHAR(24) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     nt_meta_table();
     if (nt_meta_get('app_seed') === null) {
         foreach (APP_SEED as [$un, $name, $hash]) {
@@ -48,6 +49,8 @@ const APP_TX = [
     'unassign' => ['fr' => 'Service retiré : %s', 'en' => 'Service removed: %s', 'es' => 'Servicio retirado: %s', 'ar' => 'أُلغيت الخدمة: %s'],
     'day'    => ['fr' => 'Aujourd\'hui : %d service(s)', 'en' => 'Today: %d service(s)', 'es' => 'Hoy: %d servicio(s)', 'ar' => 'اليوم: %d خدمة'],
     'msg'    => ['fr' => 'Message de %s', 'en' => 'Message from %s', 'es' => 'Mensaje de %s', 'ar' => 'رسالة من %s'],
+    'issue'  => ['fr' => 'Problème : %s', 'en' => 'Problem: %s', 'es' => 'Problema: %s', 'ar' => 'مشكلة: %s'],
+    'cancel' => ['fr' => 'Service ANNULÉ : %s', 'en' => 'Service CANCELLED: %s', 'es' => 'Servicio ANULADO: %s', 'ar' => 'أُلغيت الخدمة: %s'],
     'delay'  => ['fr' => '%d min de retard', 'en' => '%d min late', 'es' => '%d min de retraso', 'ar' => 'متأخر %d دقيقة'],
 ];
 function app_t(string $k, string $lang, $a = null): string {
@@ -167,6 +170,39 @@ function app_set_state(array $s, string $state, string $by, ?array $pos = null, 
     if ($state === 'doing') q('UPDATE app_svc SET state=?, started_at=?, by_user=?, ended_at=NULL, end_how=?, near=0, lat=?, lng=?, pos_at=? WHERE ev=?', ['doing', $now, $by, '', $lat, $lng, $lat !== null ? $now : null, $ev]);
     else q('UPDATE app_svc SET state=?, ended_at=?, end_how=?, lat=COALESCE(?,lat), lng=COALESCE(?,lng), pos_at=? WHERE ev=?', ['done', $now, $how !== '' ? $how : 'manual', $lat, $lng, $lat !== null ? $now : null, $ev]);
     audit($state === 'doing' ? 'app_demarre' : 'app_termine', ['id' => null, 'username' => 'cal:' . $by], 'booking', (string)substr($ev, 0, 10), $ev . ($how === 'geo' ? ' (fin automatique par position)' : ''));
+    try { tgd_announce($state, $s, $by, $how); } catch (Throwable $e) {}
+}
+/** Commencer / Terminer, avec les mêmes règles pour l'application et pour Telegram. Retourne un message d'erreur ou null. */
+function app_action(string $act, array $u, array $s, ?array $pos): ?string {
+    $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($u);
+    if (!$mine && app_role($u) !== 'admin') return 'Ce service n\'est pas attribué à votre compte.';
+    if ($act === 'start') { if ($s['state'] !== 'todo') return 'Déjà commencé.'; app_set_state($s, 'doing', $u['username'], $pos); return null; }
+    if ($s['state'] !== 'doing') return $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.';
+    app_set_state($s, 'done', $u['username'], $pos, 'manual'); return null;
+}
+const APP_ISSUES = ['noshow' => ['fr' => 'client absent', 'en' => 'client not there', 'es' => 'cliente ausente', 'ar' => 'العميل غائب'], 'clientlate' => ['fr' => 'client en retard', 'en' => 'client late', 'es' => 'cliente con retraso', 'ar' => 'العميل متأخر'],
+    'breakdown' => ['fr' => 'panne / accident', 'en' => 'breakdown / accident', 'es' => 'avería / accidente', 'ar' => 'عطل / حادث'], 'other' => ['fr' => 'autre', 'en' => 'other', 'es' => 'otro', 'ar' => 'أخرى']];
+/** Un chauffeur signale un problème sur un service : alerte à la direction (application + Telegram privé) et au tema du groupe. */
+function app_report(array $u, array $s, string $kind, string $text): void {
+    if (!isset(APP_ISSUES[$kind])) $kind = 'other';
+    $text = trim(mb_substr(strip_tags($text), 0, 200)); $sum = app_summary($s);
+    foreach (app_bosses() as $b) { $bl = app_lang_of($b); app_notify((int)$b['id'], 'issue', app_t('issue', $bl, APP_ISSUES[$kind][$bl]) . ' · ' . tc_label($u), trim($sum . ($text !== '' ? ' · ' . $text : '')), $s['id'], 'iss:' . $s['id'] . ':' . $b['id'] . ':' . bin2hex(random_bytes(3)), tc_label($u)); }
+    tgd_sta('❗ <b>' . tgd_t('Problem', 'Problème', 'Problema') . ' · ' . tg_h(APP_ISSUES[$kind][in_array(tg_lang(), ['fr', 'es'], true) ? tg_lang() : 'en']) . '</b> · ' . tg_h(tc_label($u)) . "\n" . tg_h($sum . ($text !== '' ? ' · ' . $text : '')));
+    audit('app_probleme', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', substr($s['id'], 0, 10), $kind . ($text !== '' ? ' : ' . $text : ''));
+}
+/** Réservation annulée ou remboursée : le chauffeur attribué est prévenu (application + Telegram) et le tema du groupe aussi. */
+function app_booking_closed(array $b): void {
+    try {
+        ensure_app_schema(); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+        $when = trim((string)($d['date'] ?? $b['starts_on']) . ' ' . (string)($d['time'] ?? ''));
+        foreach (['', '-out', '-back'] as $sfx) {
+            $ev = $b['ref'] . $sfx; $a = q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch(); if (!$a) continue;
+            $sum = trim($when . ' · ' . ($b['item_label'] ?? '') . ' · ' . ($b['customer_name'] ?? ''), ' ·');
+            if ($dv = app_driver_user((string)$a['who'])) app_notify((int)$dv['id'], 'cancel', app_t('cancel', app_lang_of($dv), $sum), '', '', 'cx:' . $ev . ':' . $dv['id']);
+            tgd_sta('❌ <b>' . tgd_t('Cancelled', 'Annulé', 'Anulado') . '</b> · ' . tg_h((string)$a['who']) . "\n" . tg_h($sum));
+            q('DELETE FROM cal_assign WHERE ev=?', [$ev]);
+        }
+    } catch (Throwable $e) { error_log('app_booking_closed: ' . $e->getMessage()); }
 }
 function app_dist_m(float $a, float $b, float $c, float $d): float {
     $r = 6371000.0; $p1 = deg2rad($a); $p2 = deg2rad($c); $dp = $p2 - $p1; $dl = deg2rad($d - $b);
@@ -237,9 +273,10 @@ function app_notify(int $uid, string $kind, string $title, string $body, string 
     try { q('INSERT INTO app_msg (user_id,dkey,kind,title,body,ev,from_name,created_at) VALUES (?,?,?,?,?,?,?,?)', [$uid, mb_substr($dkey, 0, 100), $kind, mb_substr($title, 0, 140), mb_substr($body, 0, 500), $ev, mb_substr($from, 0, 80), gmdate('Y-m-d H:i:s')]); }
     catch (Throwable $e) { return false; }
     try { app_push_wake($uid); } catch (Throwable $e) {}
+    try { tgd_mirror($uid, $kind, $title, $body, $ev); } catch (Throwable $e) {}
     return true;
 }
-function app_tg(string $html): void { try { if (tg_ready()) tg_send($html, 'trf'); } catch (Throwable $e) {} }
+function app_tg(string $html): void { tgd_sta($html); }
 
 /* ---------- Contrôle périodique : avis 1 h avant et alertes de retard ---------- */
 function app_tick(bool $force = false): array {
@@ -266,17 +303,18 @@ function app_tick(bool $force = false): array {
                     if (app_notify((int)$b['id'], $k, app_t($k, $bl, $s['time'] . ' ' . ($s['from'] ?? $s['label'] ?? '')), $body, $s['id'], $k . ':' . $s['id'] . ':' . $b['id'])) $first = true;
                 }
                 if ($drv) app_notify((int)$drv['id'], $k, app_t($k, app_lang_of($drv), $s['time'] . ' ' . ($s['from'] ?? '')), $sum, $s['id'], $k . ':' . $s['id'] . ':' . $drv['id']);
-                if ($first) { $n['late']++; app_tg('⚠️ <b>' . tg_h($k === 'late2' ? 'STILL not started' : 'Service not started') . '</b> · ' . tg_h((string)$s['time']) . ' · +' . (-$m) . ' min' . "\n" . tg_h(($drv ? tc_label($drv) : 'No driver') . ' · ' . $sum)); }
+                if ($first) { $n['late']++; app_tg('⚠️ <b>' . tg_h($k === 'late2' ? tgd_t('STILL not started', 'TOUJOURS pas commencé', 'SIGUE sin empezar') : tgd_t('Not started', 'Pas commencé', 'Sin empezar')) . '</b> · ' . tg_h((string)$s['time']) . ' · +' . (-$m) . ' min' . "\n" . tg_h(($drv ? tc_label($drv) : tgd_t('No driver', 'Sans chauffeur', 'Sin conductor')) . ' · ' . $sum)); }
             }
         }
         if (!$drv && $s['cal'] !== 'ac' && $m <= APP_NODRV_MIN) {
             $first = false;
             foreach ($bosses as $b) if (app_notify((int)$b['id'], 'nodrv', app_t('nodrv', app_lang_of($b), $s['time'] . ' ' . ($s['from'] ?? $s['label'] ?? '')), $sum, $s['id'], 'nodrv:' . $s['id'] . ':' . $b['id'])) $first = true;
-            if ($first) { $n['nodrv']++; app_tg('🚫 <b>No driver assigned</b> · ' . tg_h($sum)); }
+            if ($first) { $n['nodrv']++; app_tg('🚫 <b>' . tgd_t('No driver assigned', 'Sans chauffeur', 'Sin conductor') . '</b> · ' . tg_h($sum)); }
         }
     }
     /* résumé du matin pour chaque chauffeur (à partir de 07 h, heure du Maroc) */
     if ((int)$now->format('G') >= 7) {
+        tgd_day_program($day, $sv);
         $by = [];
         foreach ($sv as $s) if (($s['who'] ?? '') !== '') $by[$s['who']] = ($by[$s['who']] ?? 0) + 1;
         foreach ($by as $who => $c) if ($d = app_driver_user($who)) if (app_notify((int)$d['id'], 'day', app_t('day', app_lang_of($d), $c), '', '', 'day:' . $day . ':' . $d['id'])) $n['day']++;

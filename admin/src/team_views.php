@@ -151,6 +151,7 @@ function team_route(array $u, string $path, string $method): never {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rôle.');
                 q('UPDATE users SET role=? WHERE id=?', [$_POST['role'], $id]); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
             }
+            if ($type === 'c' && $do === 'tg_unlink') { q('UPDATE cal_users SET tg_chat=? WHERE id=?', ['', $id]); audit('telegram_delie', $u, 'user', 'cal:' . $r['username']); tm_back($path, 'ok', 'Telegram délié.'); }
             if ($type === 'c' && $do === 'del') {
                 tm_clear_photo('cal_users', $id); q('DELETE FROM cal_users WHERE id=?', [$id]);
                 if ($g === 'driver' && !(int)q('SELECT COUNT(*) c FROM cal_assign WHERE who=?', [$name])->fetch()['c']) q('DELETE FROM cal_colors WHERE who=?', [$name]);
@@ -213,7 +214,14 @@ function team_route(array $u, string $path, string $method): never {
         $head = '<div class="sv-tm-hd"><form method="post" enctype="multipart/form-data" class="sv-tm-up">' . tm_hidden('photo') . '<label title="Changer la photo">' . tm_avatar((string)$r['photo'], $name, 88, $color) . '<span class="sv-tm-upl sv-dot">Photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onchange="this.form.submit()"></label></form>'
           . '<div class="sv-tm-i"><b>' . h($name) . '</b><span class="sv-tm-role">' . h(TM_NEW[$g] ?? $g) . '</span>' . tm_dots([h($r['username']), $r['active'] ? '' : 'Désactivé', $r['last_login'] ? 'dernière connexion ' . h($r['last_login']) . ' UTC' : 'jamais connecté'])
           . (!empty($r['photo']) ? '<form method="post" class="inl">' . tm_hidden('photo_del') . '<button class="sv-txt">Retirer la photo</button></form>' : '') . '</div></div>';
-        tm_page($u, h($name), $head . '<section class="sv-tm-sec"><h2>Informations</h2>' . $form . '</section><section class="sv-tm-sec"><h2>Accès</h2>' . ($login ? '<p class="hint">Cette personne n\'a pas de connexion : elle apparaît seulement dans la liste des chauffeurs.</p>' : '') . $pw . $acts . '</section>', '1');
+        $tgBox = '';
+        if ($type === 'c' && in_array($g, ['driver', 'boss'], true) && !$login && tgd_on()) {
+            $lnk = tgd_link($r); $linked = trim((string)($r['tg_chat'] ?? '')) !== '';
+            $tgBox = '<section class="sv-tm-sec"><h2>Telegram</h2>' . ($linked
+                ? '<p class="sv-ok">Relié : cette personne reçoit ses services en privé (avis, « Commencer » / « Terminer » depuis Telegram).</p><form method="post" class="inl">' . tm_hidden('tg_unlink') . '<button class="sv-txt x">Délier Telegram</button></form>'
+                : ($lnk ? '<p class="hint">Envoyez ce lien à la personne (ou faites-lui scanner le code) : elle appuie une seule fois sur « Démarrer » dans Telegram et le compte est relié.</p><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' . qr_svg($lnk, 150) . '<input readonly value="' . h($lnk) . '" onfocus="this.select()" style="flex:1;min-width:220px"></div>' : '<p class="hint">Le bot Telegram ne répond pas pour le moment.</p>')) . '</section>';
+        }
+        tm_page($u, h($name), $head . '<section class="sv-tm-sec"><h2>Informations</h2>' . $form . '</section><section class="sv-tm-sec"><h2>Accès</h2>' . ($login ? '<p class="hint">Cette personne n\'a pas de connexion : elle apparaît seulement dans la liste des chauffeurs.</p>' : '') . $pw . $acts . '</section>' . $tgBox, '1');
     }
 
     /* ===== Ajouter ===== */

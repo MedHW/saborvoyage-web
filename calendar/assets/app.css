@@ -58,3 +58,4 @@ select[data-assign]{margin:8px 0 0}
 [dir=rtl] .lg label{text-align:right}[dir=rtl] .rt i{display:inline-block;transform:scaleX(-1)}[dir=rtl] .sv{border-left:1px solid var(--line);border-right:5px solid var(--todo)}[dir=rtl] .sv.doing{border-right-color:var(--doing)}[dir=rtl] .sv.done{border-right-color:var(--done)}[dir=rtl] .sv.late{border-right-color:var(--late)}[dir=rtl] .menu{right:auto;left:8px}
 
 .inst{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}.inst p{margin:0;font-weight:600;font-size:14px}.inst small{color:var(--mute);font-size:13px}
+.qs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}

@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -119,18 +119,20 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
     /* --- actions sur un service --- */
-    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg'], true) && $method === 'POST') {
+    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');
-        $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping'], true) ? (string)($in['d'] ?? '') : null);
+        $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping', 'issue'], true) ? (string)($in['d'] ?? '') : null);
         if (!$s) json_out(['error' => 'Service introuvable (réservation annulée, non payée ou hors de la période).'], 404);
         $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($au);
         $lat = isset($in['lat']) && is_numeric($in['lat']) ? (float)$in['lat'] : null; $lng = isset($in['lng']) && is_numeric($in['lng']) ? (float)$in['lng'] : null;
         $pos = ($lat !== null && $lng !== null && $lat > 20 && $lat < 37 && $lng > -18 && $lng < 0) ? ['lat' => $lat, 'lng' => $lng] : null;
         if ($api === 'start' || $api === 'finish') {
+            $e = app_action($api, $au, $s, $pos);
+            $e ? json_out(['error' => $e], str_starts_with($e, 'Ce service') ? 403 : 409) : json_out(['ok' => true]);
+        }
+        if ($api === 'issue') {
             if (!$mine && !$isAdmin) json_out(['error' => 'Ce service n\'est pas attribué à votre compte.'], 403);
-            if ($api === 'start') { if ($s['state'] !== 'todo') json_out(['error' => 'Déjà commencé.'], 409); app_set_state($s, 'doing', $au['username'], $pos); }
-            else { if ($s['state'] !== 'doing') json_out(['error' => $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.'], 409); app_set_state($s, 'done', $au['username'], $pos, 'manual'); }
-            json_out(['ok' => true]);
+            app_report($au, $s, (string)($in['kind'] ?? 'other'), (string)($in['text'] ?? '')); json_out(['ok' => true]);
         }
         if ($api === 'ping') {
             if (!$mine || !$pos) json_out(['ok' => false]);

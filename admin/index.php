@@ -23,6 +23,7 @@ require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/qr.php';
+require __DIR__ . '/src/tgdrv.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
 
@@ -200,6 +201,14 @@ if ($path === '/pay/sandbox') {
         header('Location: ' . gw_return_url($b, $_POST['res']), true, 302); exit;
     }
     sandbox_page($b);
+}
+/* Webhook de Telegram (mensajes privados de los chauffeurs) : firmado con el secret_token que enviamos al activarlo. */
+if ($path === '/tg/hook' && $method === 'POST') {
+    if (!hash_equals(ical_token('tg-hook'), (string)($_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? ''))) { http_response_code(403); exit; }
+    $upd = json_decode((string)file_get_contents('php://input'), true);
+    http_response_code(200); header('Content-Type: text/plain');
+    if (is_array($upd)) { try { tgd_handle($upd); } catch (Throwable $e) { error_log('tg hook: ' . $e->getMessage()); } }
+    echo 'ok'; exit;
 }
 /* Lectura automatica de los calendarios (cron de Hostinger cada 15 min): /ical/sync?t=<clave>. */
 if ($path === '/ical/sync') {

@@ -66,6 +66,13 @@ const D = {
   unsupported: ['Ce navigateur ne gère pas les notifications. Utilisez Chrome.', 'This browser does not support notifications. Use Chrome.', 'Este navegador no admite notificaciones. Usa Chrome.', 'هذا المتصفح لا يدعم الإشعارات. استخدم Chrome.'],
   next: ['Prochain service', 'Next service', 'Próximo servicio', 'الخدمة التالية'],
   alerts: ['À traiter', 'Needs attention', 'Requiere atención', 'يتطلب انتباهًا'],
+  issue: ['Signaler un problème', 'Report a problem', 'Informar de un problema', 'الإبلاغ عن مشكلة'],
+  ik_noshow: ['Client absent', 'Client not there', 'Cliente ausente', 'العميل غائب'],
+  ik_clientlate: ['Client en retard', 'Client late', 'Cliente con retraso', 'العميل متأخر'],
+  ik_breakdown: ['Panne / accident', 'Breakdown / accident', 'Avería / accidente', 'عطل / حادث'],
+  ik_other: ['Autre', 'Other', 'Otro', 'أخرى'],
+  issue_sent: ['Direction prévenue', 'Management alerted', 'Dirección avisada', 'تم إبلاغ الإدارة'],
+  pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
   back_trip: ['retour', 'return', 'regreso', 'عودة'],
 };
 let LANG = localStorage.getItem('sv_lang') || (navigator.language || 'fr').slice(0, 2);
@@ -74,7 +81,7 @@ const T = (k, a) => { const r = (D[k] || [k])[LANGS.indexOf(LANG)] || (D[k] || [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const root = $('#root');
-const S = { data: null, day: null, cal: 'all', drv: 'all', st: 'all', tab: 'day', msgs: [], open: {}, focus: new URLSearchParams(location.search).get('ev'), offline: false, push: 'default', installEv: null, toast: '' };
+const S = { iss: {}, ik: {}, data: null, day: null, cal: 'all', drv: 'all', st: 'all', tab: 'day', msgs: [], open: {}, focus: new URLSearchParams(location.search).get('ev'), offline: false, push: 'default', installEv: null, toast: '' };
 
 async function api(path, body) {
   const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
@@ -201,9 +208,11 @@ function card(s, d, drv) {
     h += '<div class="ac">';
     if (s.state === 'todo') h += `<button class="bt big go" data-start="${esc(s.id)}">${esc(T('start'))}</button>`;
     if (s.state === 'doing') h += `<button class="bt big fin" data-finish="${esc(s.id)}" data-confirm="1">${esc(T('finish'))}</button>`;
+    if (s.state !== 'done') h += `<button class="bt s ghost" data-iss="${esc(s.id)}">${esc(T('issue'))}</button>`;
     if (s.phone && s.state !== 'done') h += `<a class="bt s" href="tel:${esc(tel(s.phone))}">${esc(T('call_client'))}</a><a class="bt s ghost" target="_blank" rel="noopener" href="https://wa.me/${esc(waNum(s.phone))}">${esc(T('wa'))}</a>`;
     if (s.map && s.state !== 'done') h += `<a class="bt s ghost" target="_blank" rel="noopener" href="${esc(s.map)}">${esc(T('route'))}</a>`;
     h += '</div>';
+    if (S.iss[s.id]) h += `<form class="mf" data-if="${esc(s.id)}"><div class="qs">${['noshow', 'clientlate', 'breakdown', 'other'].map(k => `<button type="button" data-ik="${k}" data-ev="${esc(s.id)}" class="${S.ik[s.id] === k ? 'on' : ''}">${esc(T('ik_' + k))}</button>`).join('')}</div><div class="row"><input name="t" maxlength="200" placeholder="${esc(T('write'))}"><button class="bt s">${esc(T('send'))}</button></div></form>`;
   }
   return h + '</article>';
 }
@@ -243,7 +252,7 @@ function render() {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-day],[data-tab],[data-cal],[data-st],[data-menu],[data-lang],[data-logout],[data-push],[data-install],[data-msg],[data-q],[data-go]');
+  const b = e.target.closest('[data-start],[data-finish],[data-day],[data-tab],[data-cal],[data-st],[data-menu],[data-lang],[data-logout],[data-push],[data-install],[data-msg],[data-q],[data-go],[data-iss],[data-ik]');
   if (!b) { if (S.menu && !e.target.closest('.menu')) { S.menu = false; render(); } return; }
   const g = k => b.dataset[k];
   if (g('start') !== undefined) { const pos = await geoOnce(); await act('start', Object.assign({ ev: g('start') }, pos || {})); }
@@ -259,6 +268,8 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; S.menu = false; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('msg') !== undefined) { S.open[g('msg')] = !S.open[g('msg')]; render(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
+  else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }
+  else if (g('ik') !== undefined) { S.ik[b.dataset.ev] = g('ik'); render(); }
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); render(); }
 });
 root.addEventListener('change', async e => {
@@ -268,6 +279,8 @@ root.addEventListener('change', async e => {
   else if (t.hasAttribute('data-drv')) { S.drv = t.value; render(); }
 });
 root.addEventListener('submit', async e => {
+  const fi = e.target.closest('[data-if]');
+  if (fi) { e.preventDefault(); const ev = fi.dataset.if; if (!S.ik[ev]) return toast(T('pick_kind')); try { await api('issue', { ev, d: S.day, kind: S.ik[ev], text: fi.t.value }); S.iss[ev] = false; S.ik[ev] = null; toast(T('issue_sent')); render(); } catch (x) { toast(x.msg || T('err')); } return; }
   const f = e.target.closest('[data-mf]'); if (!f) return; e.preventDefault();
   const ev = f.dataset.mf, text = f.t.value.trim(); if (!text) return;
   try { await api('msg', { ev, d: S.day, text }); S.open[ev] = false; toast(T('sent')); render(); } catch (x) { toast(x.msg || T('err')); }
