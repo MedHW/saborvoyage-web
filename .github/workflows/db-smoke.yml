@@ -57,6 +57,13 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/reminder_test.php
+      - name: Langue des e-mails (idioma de la reserva)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: '1'
+        run: php admin/tests/lang_test.php
       - name: Détection des paiements de test
         run: php admin/tests/testmark_test.php
       - name: Calendrier d'équipe (comptes, connexion, événements, attribution)

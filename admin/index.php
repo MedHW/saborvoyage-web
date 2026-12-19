@@ -152,7 +152,7 @@ if (preg_match('#^/pay/go/(SV-[A-Z0-9]{7})$#', $path, $m) && $method === 'GET') 
     ensure_booking_schema();
     $b = booking_get($m[1]); $tk = (string)($_GET['t'] ?? '');
     if (!$b || $b['gateway'] !== 'payzone' || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? '')) || !q('SELECT 1 FROM pay_tokens WHERE booking_id=? AND token=?', [$b['id'], $tk])->fetch()) { http_response_code(404); exit('Introuvable'); }
-    if (!in_array(booking_view_status($b), ['pending', 'failed', 'expired'], true)) { header('Location: ' . public_base() . '/paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit; }
+    if (!in_array(booking_view_status($b), ['pending', 'failed', 'expired'], true)) { header('Location: ' . public_base() . lang_prefix((string)$b['lang']) . '/paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit; }
     try { gw_payzone_go($b, $tk); } catch (Throwable $e) { http_response_code(502); exit('Service de paiement indisponible'); }
 }
 /* Notificacion servidor-a-servidor de Payzone: firma HMAC comprobada; el cuerpo NO se cree, solo dice que cargo consultar (su «id» es nuestro chargeId) */
@@ -181,7 +181,7 @@ if (preg_match('#^/pay/return/(SV-[A-Z0-9]{7})$#', $path, $m)) {
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
     try { booking_reconcile($b); } catch (Throwable $e) {}
-    header('Location: ' . public_base() . '/paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit;
+    header('Location: ' . public_base() . lang_prefix((string)$b['lang']) . '/paiement/' . $b['ref'] . '/' . book_k($b['ref']), true, 302); exit;
 }
 /* Pagina de pago SIMULADA (solo si la pasarela configurada es 'sandbox') */
 if ($path === '/pay/sandbox') {
