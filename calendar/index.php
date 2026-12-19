@@ -86,13 +86,14 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'login' && $method === 'POST') {
         [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
+        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
         $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
     }
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
     $isAdmin = app_role($au) === 'admin';
     $okDay = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
-    if ($api === 'logout' && $method === 'POST') { app_logout(); json_out(['ok' => true]); }
+    if ($api === 'logout' && $method === 'POST') { app_logout(); unset($_SESSION['tc_uid']); json_out(['ok' => true]); }
     if ($api === 'day') {
         $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);
         try { app_tick(); } catch (Throwable $e) {}
@@ -174,11 +175,13 @@ if ($path === '/login' && $method === 'POST') {
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_seen'] = time();
+    if (app_role($u) !== null) app_issue($u); // una sola entrada: la app (/app) queda abierta con el mismo usuario y clave
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }
-if ($path === '/logout') { unset($_SESSION['tc_uid']); header('Location: /login', true, 302); exit; }
+if ($path === '/logout') { unset($_SESSION['tc_uid']); ensure_app_schema(); app_logout(); header('Location: /login', true, 302); exit; }
 $u = tc_me();
+if (!$u && ($au0 = app_me())) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
 if (!$u) {
     if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
     tc_login_page();
