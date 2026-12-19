@@ -97,12 +97,17 @@ function bu_emails(array $u): never {
     $err = ''; $msg = ''; $M = bureau_get('mail');
     if (($g = bu_post($u, false)) !== null) {
         if ($g !== '') $err = $g;
+        elseif (($_POST['do'] ?? '') === 'save_review') {
+            $u2 = trim((string)($_POST['google'] ?? ''));
+            if ($u2 !== '' && !review_url_ok($u2)) $err = 'Lien invalide : il doit commencer par https:// (copiez-le depuis Google Maps > Demander des avis).';
+            else { bureau_put('review', ['google' => $u2], $u['username']); $msg = $u2 === '' ? 'Lien d\'avis supprimé.' : 'Lien d\'avis enregistré.'; audit('review_link', $u, 'bureau', 'emails', $u2); }
+        }
         elseif (($_POST['do'] ?? '') === 'test_review') {
             $to = trim((string)($_POST['to'] ?? '')); $lang = in_array($_POST['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $_POST['lang'] : 'fr';
             $src = in_array($_POST['src'] ?? '', ['google', 'booking', 'airbnb'], true) ? $_POST['src'] : 'google';
             $url = $src === 'google' ? review_google_url() : 'https://www.' . $src . '.com/';
             if (!filter_var($to, FILTER_VALIDATE_EMAIL)) $err = 'Adresse de test invalide.';
-            elseif ($url === '') $err = 'Le lien d\'avis Google n\'est pas encore configuré (clé review_google dans config.local.php).';
+            elseif ($url === '') $err = 'Aucun lien d\'avis Google enregistré : ajoutez-le dans « Lien d\'avis Google Maps » (ci-dessus), puis relancez le test.';
             else { [$subj, $html, $text] = review_mail_build($lang, $src, $url, 'Camille');
                 $ok = mailer_send($to, '[TEST] ' . $subj, $text, $html);
                 $ok ? $msg = 'E-mail d\'avis de test envoyé à ' . $to . '. Rien n\'est envoyé aux clients.' : $err = 'Envoi impossible : ' . mail_error();
@@ -143,6 +148,8 @@ function bu_emails(array $u): never {
       . $panels . (can_edit($u) ? '<button class="sv-btn">Enregistrer les textes</button>' : '') . '</form>'
       . (can_edit($u) ? '<form method="post" class="ed-test"><h2>Envoyer un e-mail de test</h2><p class="hint">Reçu comme un vrai client, avec une facture d\'exemple en pièce jointe.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="test">'
         . bu_in('Votre adresse e-mail', 'to', '', 'type="email" required', 'email') . '<label class="sv-f"><span>Langue</span><select name="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option></select></label><button class="sv-btn ghost">Envoyer le test</button></form>'
+        . '<form method="post" class="ed-test"><h2>Lien d\'avis Google Maps</h2><p class="hint">Le bouton « Google » de l\'e-mail d\'avis mène ici. Dans Google Maps, ouvrez votre fiche > « Demander des avis » > copiez le lien.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="save_review">'
+        . bu_in('Lien d\'avis Google Maps', 'google', (string)(bureau_get('review')['google'] ?? ''), 'placeholder="https://g.page/r/…/review" maxlength="500"', 'url') . ((bureau_get('review')['google'] ?? '') === '' && review_google_url() === '' ? '<p class="sv-err">Aucun lien enregistré : le test Google ne peut pas partir.</p>' : '') . '<button class="sv-btn">Enregistrer le lien</button></form>'
         . '<form method="post" class="ed-test"><h2>Tester l\'e-mail d\'avis (après le séjour)</h2><p class="hint">Message court avec un bouton vers Google, Booking ou Airbnb. Aucun envoi automatique n\'est actif : seulement ce test.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="test_review">'
         . bu_in('Votre adresse e-mail', 'to', '', 'type="email" required', 'email') . '<label class="sv-f"><span>Langue</span><select name="lang"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="ar">العربية</option></select></label><label class="sv-f"><span>Plateforme</span><select name="src"><option value="google">Google Maps (réservation sur le site)</option><option value="booking">Booking</option><option value="airbnb">Airbnb</option></select></label><button class="sv-btn ghost">Envoyer le test d\'avis</button></form>' : '');
     $bar = bu_lang_sel() . '<label class="ed-sel">E-mail <select id="ed-t"><option value="voucher">Confirmation</option><option value="invoice">Facture</option><option value="credit">Avoir</option></select></label>';
