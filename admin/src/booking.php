@@ -113,7 +113,7 @@ function test_mark_migrate(): void {
     } catch (Throwable $e) { error_log('test_mark_migrate: ' . $e->getMessage()); }
 }
 /* Reserva de PRUEBA para la app de chóferes (una sola vez, 19-dic): aeropuerto de Marrakech → Riad Garden, hoy (hora de Marruecos, UTC+1),
-   en el próximo cuarto de hora a ≥25 min. Nace is_test=1 (fuera de contabilidad y facturas) y con details.app_demo=1, único caso en que el calendario y la app la muestran. */
+   en el próximo múltiplo de 5 min (sin margen). Nace is_test=1 (fuera de contabilidad y facturas) y con details.app_demo=1, único caso en que el calendario y la app la muestran. */
 function app_demo_migrate(): void {
     static $done = false; if ($done) return; $done = true;
     try {
@@ -121,7 +121,7 @@ function app_demo_migrate(): void {
         db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $txt NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
         if (q('SELECT 1 FROM meta WHERE k=?', ['app_demo_20261219'])->fetch()) return;
         if (gmdate('Y-m-d') > '2026-12-20') return;   // caduca: solo vale para la prueba de hoy
-        $t = time() + 3600 + 25 * 60; $t = (int)(ceil($t / 300) * 300);
+        $t = time() + 3600; $t = (int)(ceil($t / 300) * 300);   // ya: próximo múltiplo de 5 min, sin margen (la hora nunca bloquea Commencer)
         $day = gmdate('Y-m-d', $t); $hhmm = gmdate('H:i', $t);
         $ref = new_ref('transfer'); $now = now_utc();
         $d = ['date' => $day, 'time' => $hhmm, 'trip' => 'one', 'passengers' => 2, 'km' => 8, 'vehicle_label' => 'Berline', 'flight' => 'TEST', 'app_demo' => 1,
