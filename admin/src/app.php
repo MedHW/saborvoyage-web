@@ -30,13 +30,21 @@ function ensure_app_schema(): void {
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
     try { $p->query('SELECT tg_chat FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN tg_chat VARCHAR(24) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     nt_meta_table();
-    if (nt_meta_get('app_seed') === null) {
-        foreach (APP_SEED as [$un, $name, $hash]) {
-            if (q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM users WHERE username=?', [$un])->fetch()) continue;
-            q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, $hash, 'tr,ex,ac', 'edit', 1, 'boss', '', gmdate('Y-m-d H:i:s')]);
-        }
-        nt_meta_set('app_seed', gmdate('Y-m-d H:i:s'));
+    app_seed_bosses();
+}
+
+/** Una sola vez (meta app_seed2): Mohamed y Badr pidieron expresamente estas dos cuentas. Si el usuario ya existía en el calendario (otra clave, otro rol) se pone al día
+ *  en lugar de dejarlo como estaba, para que usuario y clave valgan en el calendario y en la app. Después, cada uno cambia su clave en Équipe. */
+function app_seed_bosses(): void {
+    nt_meta_table();
+    if (nt_meta_get('app_seed2') !== null) return;
+    foreach (APP_SEED as [$un, $name, $hash]) {
+        if (q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch())
+            q("UPDATE cal_users SET role='boss', pass_hash=?, cals='tr,ex,ac', level='edit', tasks=1, active=1 WHERE username=?", [$hash, $un]);
+        else q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, $hash, 'tr,ex,ac', 'edit', 1, 'boss', '', gmdate('Y-m-d H:i:s')]);
+        q('DELETE FROM attempts WHERE username=?', [mb_substr('tc:' . $un, 0, 40)]); // si se había bloqueado por intentos fallidos
     }
+    nt_meta_set('app_seed2', gmdate('Y-m-d H:i:s')); nt_meta_set('app_seed', gmdate('Y-m-d H:i:s'));
 }
 
 /* ---------- Textes des avis (langue de la personne qui les reçoit) ---------- */
@@ -95,8 +103,8 @@ function app_logout(): void {
 function app_login(string $un, string $pw): array {
     ensure_app_schema();
     [$u, $err] = tc_login($un, $pw);
-    if (!$u) return [null, $err];
-    if (app_role($u) === null) return [null, 'Ce compte n\'a pas accès à l\'application.'];
+    if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
+    if (app_role($u) === null) return [null, 'noaccess'];
     app_issue($u);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
     return [$u, ''];
