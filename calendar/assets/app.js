@@ -299,7 +299,7 @@ function driverActions(s, hero) {
   let h = '<div class="act">';
   if (s.state !== 'done') {
     const u = mapsUrl(s);
-    if (u) h += `<a class="bt nav ${hero ? '' : 'ghost'}" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(goLabel(s))}</a>`;
+    if (u) h += `<a class="bt gm ${hero ? '' : 'ghost'}" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(goLabel(s))}</a>`;
     if (s.phone) h += iconLink('phone', T('call_client'), 'tel:' + tel(s.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(s.phone), 1);
     h += iconBtn('warn', T('issue'), `data-iss="${esc(s.id)}"`);
   }
@@ -580,6 +580,12 @@ setInterval(() => {
 }, 15000);
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.focus = e.data.go; S.tab = 'day'; load(e.data.day); } });
 
+/* Altura real visible (Chrome Android con/sin barra, teclado, modo instalado): la barra inferior siempre queda en pantalla */
+(function () {
+  const fit = () => { const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight; document.documentElement.style.setProperty('--appH', Math.round(h) + 'px'); };
+  fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+})();
 async function boot() {
   setDir();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
