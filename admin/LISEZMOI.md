@@ -122,3 +122,7 @@ PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. 
 ## Carte en direct de los chóferes (20-dic)
 - El chófer envía su posición (`POST /app/api/loc`, cada 30 s) solo mientras la app está abierta y visible y tiene permiso de ubicación; tabla `app_loc` (una fila por chófer, solo la última posición). La app lo explica en Compte.
 - Dirección: Chauffeurs → «Carte en direct» (`GET /app/api/fleet`, refresco cada 5 s): mapa MapLibre (OpenFreeMap, copia local en `calendar/assets/maplibre`) con un marcador por chófer (atenuado si lleva más de 2 min sin señal) y lista con servicio actual, distancia a su destino, Google Maps, llamada y mensaje.
+
+## Rôle « Réception » (réceptionniste)
+
+Équipe > Ajouter > **Réceptionniste** crée deux accès avec le même mot de passe (10 caractères minimum) : `<utilisateur>` pour l'administration (2FA, empreinte) et `<utilisateur>.app` pour l'application (rôle Direction sans accès aux chiffres). Dans l'administration, le serveur (`rcp_gate`, support.php) ne lui ouvre que Contenu > Logements, Calendriers iCal, Prix et saisons, photos et son compte. Tarifs, réglages, réservations, factures, promos, stats et équipe répondent 403 ; elle ne peut pas supprimer un logement. Dans l'application elle voit calendrier, alertes, chauffeurs : créer, attribuer, supprimer (désactiver) un chauffeur.

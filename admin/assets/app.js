@@ -6,6 +6,7 @@ const SV=()=>window.SV;
 const root=document.getElementById('adm');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
+const RCP=((window.SVBOOT||{}).role)==='reception';
 const META={
   acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Mettre cette résidence et tous ses appartements à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
   exc:{tab:'Excursions et attractions',add:'Ajouter une excursion ou une attraction',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
@@ -283,7 +284,7 @@ function draw(){
   if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
   const y=scrollY;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['rev','Avis'],['txt','Textes'],['site','Réglages']].map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
    '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+'">'+banner()+(A.ed?editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.tab==='txt'&&!A.ed)TX.paint(root);
   if(A.ed&&A.ed.kind==='tarif'&&A.ed.id==='conf')cityMap();

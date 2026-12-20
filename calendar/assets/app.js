@@ -78,6 +78,9 @@ const D = {
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
   f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
   f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
+  drv_del: ['Supprimer ce chauffeur', 'Remove this driver', 'Eliminar este conductor', 'حذف هذا السائق'],
+  drv_del2: ['Confirmer la suppression', 'Tap again to confirm', 'Pulsa otra vez para confirmar', 'اضغط مرة أخرى للتأكيد'],
+  drv_gone: ['Chauffeur supprimé', 'Driver removed', 'Conductor eliminado', 'تم حذف السائق'],
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
   choose: ['Choisir', 'Choose', 'Elegir', 'اختيار'],
   remove: ['Retirer le chauffeur', 'Remove driver', 'Quitar conductor', 'إزالة السائق'],
@@ -512,7 +515,7 @@ function teamTab(d) {
   if (S.map && !S.th) return fleetView();
   if (S.th) {
     S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
-    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
+    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + (d.edit ? `<button class="lk dl ${S.delc === S.th.id ? 'on' : ''}" data-deldrv="${S.th.id}">${esc(T(S.delc === S.th.id ? 'drv_del2' : 'drv_del'))}</button>` : '') + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
@@ -599,7 +602,7 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-pickx],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-deldrv],[data-pickx],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a')) return;
   const g = k => b.dataset[k];
@@ -619,6 +622,7 @@ root.addEventListener('click', async e => {
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); S.open[g('go')] = true; render(); }
   else if (g('open') !== undefined) { if (e.target.closest('.exp,.act,.dp,.tl,.issue')) return; S.open[g('open')] = !S.open[g('open')]; render(); }
   else if (g('csel') !== undefined) { S.cs = S.cs === g('csel') ? null : g('csel'); render(); }
+  else if (b.hasAttribute('data-deldrv')) { const id = +g('deldrv'); if (S.delc !== id) { S.delc = id; render(); } else { S.delc = null; try { await api('driver/delete', { id }); S.th = null; toast(T('drv_gone')); await load(); loadThreads(); } catch (e) { toast(T('err')); } } }
   else if (b.hasAttribute('data-pickx')) { S.pickId = null; render(); }
   else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
   else if (g('assign') !== undefined) { S.pickId = null; await act('assign', { ev: g('assign'), who: g('who') }); }

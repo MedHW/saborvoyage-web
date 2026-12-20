@@ -23,6 +23,24 @@ function sup_allows(array $u, string $section): bool {
     $sc = sup_scope($u);
     return $sc === null || in_array($section, $sc, true);
 }
+/** Réception : compte limité aux logements (contenu > Logements, Calendriers, Prix) ; tout le reste est fermé par le serveur. */
+function rcp_page(array $u, string $path): bool {
+    if (($u['role'] ?? '') !== 'reception') return true;
+    return in_array($path, ['/', '/contenu', '/account', '/logout'], true);
+}
+function rcp_api_ok(string $path, string $method): bool {
+    if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
+    return (bool)preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete)$#', $path);
+}
+function rcp_gate(array $u, string $path, string $method): void {
+    if (($u['role'] ?? '') !== 'reception') return;
+    if ($path === '/') { header('Location: /contenu', true, 302); exit; }
+    if (str_starts_with($path, '/passkey/')) return;
+    if (str_starts_with($path, '/api/')) { if (rcp_api_ok($path, $method)) return; json_out(['error' => 'forbidden'], 403); }
+    if (rcp_page($u, $path)) return;
+    http_response_code(403);
+    shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>');
+}
 /** Barrière serveur : un compte de soutien ne lit rien hors de ses sections (pages, exports CSV, API, recherche). */
 function sup_gate(array $u, string $path): void {
     if (sup_scope($u) === null) return;

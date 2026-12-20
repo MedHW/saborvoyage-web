@@ -55,17 +55,17 @@ function topbar(array $u, string $cur = ''): string {
         'panel' => '<path d="M4 4h16v16H4zM4 10h16M10 10v10"/>', 'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
     ];
     $svg = fn($k) => '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $ic[$k] . '</svg>';
-    $todo = sup_allows($u, 'resa') ? nav_todo() : 0;
-    $l = fn($href, $t, $k, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $t . $extra . '</a>';
+    $todo = sup_allows($u, 'resa') && $u['role'] !== 'reception' ? nav_todo() : 0;
+    $l = fn($href, $t, $k, $extra = '') => !sup_allows($u, sup_section_of($href)) || !rcp_page($u, $href) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $t . $extra . '</a>';
     $badge = $todo ? '<i class="nb" title="À regarder">' . $todo . '</i>' : '';
-    $main = $l('/', 'Accueil', 'home') . $l('/clients', 'Clients', 'clients') . $l('/contenu', 'Contenu du site', 'panel') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/stats', 'Statistiques', 'stats');
+    $main = ($u['role'] === 'reception' ? '' : $l('/', 'Accueil', 'home')) . $l('/clients', 'Clients', 'clients') . $l('/contenu', $u['role'] === 'reception' ? 'Logements' : 'Contenu du site', 'panel') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/stats', 'Statistiques', 'stats');
     $mgmt = $l('/telegram', 'Avis Telegram', 'tg') . $l('/calendriers', 'Calendriers', 'cal') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb') . $l('/trash', 'Corbeille', 'trash') . $l('/bureaucratie', 'Factures et bureaucratie', 'bureau') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/taches', 'Tâches', 'tasks');
     $acct = ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') . $l('/users', 'Équipe', 'users') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a><button type="button" class="sb-t">‹ Réduire le menu</button>';
-    $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
+    $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) || !rcp_page($u, $href) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'
       . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
       . '<nav id="nv" class="nv" aria-label="Navigation principale">'
-      . (sup_allows($u, 'resa') ? '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Rechercher une réservation" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>' : '')
+      . (sup_allows($u, 'resa') && $u['role'] !== 'reception' ? '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Rechercher une réservation" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>' : '')
       . '<div class="g">' . $main . '</div><div class="g"><span class="gl">Gestion</span>' . $mgmt . '</div><div class="g"><span class="gl">Compte</span>' . $acct . '</div>'
       . '</nav></header>'
       . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>'
@@ -76,9 +76,11 @@ function shell(array $u, string $cur, string $title, string $inner): never {
 }
 function panel_page(array $u): never {
     $data = doc_all();
+    $rcp = $u['role'] === 'reception';
+    if ($rcp) $data = array_intersect_key($data, array_flip(['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // la réception ne reçoit ni les tarifs, ni les réglages
     $tk = [];
     foreach ($data['acc'] as $r) foreach ($r['units'] ?? [] as $un) { $k = $r['id'] . '--' . ($un['id'] ?? ''); $tk[$k] = ical_token($k); }
-    $boot = json_encode(['ical' => $tk, 'cron' => admin_base() . '/ical/sync?t=' . ical_token('cron'), 'avis' => ['u' => admin_base() . '/api/avis/import', 't' => avis_token()], 'SV' => $data, 'role' => $u['role'], 'user' => $u['username'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
+    $boot = json_encode(['ical' => $tk, 'cron' => $rcp ? '' : admin_base() . '/ical/sync?t=' . ical_token('cron'), 'avis' => $rcp ? ['u' => '', 't' => ''] : ['u' => admin_base() . '/api/avis/import', 't' => avis_token()], 'SV' => $data, 'role' => $u['role'], 'user' => $u['username'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
