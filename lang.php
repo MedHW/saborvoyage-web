@@ -5,12 +5,12 @@ $l = in_array($_GET['l'] ?? '', ['es', 'ar'], true) ? $_GET['l'] : 'en';
 $h = @file_get_contents(__DIR__ . '/index.html');
 if ($h === false) { http_response_code(500); exit; }
 $meta = [
-  'en' => ['Sabor Voyage · Keep travel simple · Transfers, stays and excursions in Morocco',
-           'Tourism and transport agency in Morocco: private transfers from every airport in the country at a fixed price, apartments and villas with real photos, day excursions. Secure online booking and payment.'],
-  'es' => ['Sabor Voyage · Keep travel simple · Traslados, alojamientos y excursiones en Marruecos',
-           'Agencia de turismo y transporte en Marruecos: traslado privado desde todos los aeropuertos del país a precio fijo, apartamentos y villas con fotos reales, excursiones de un día. Reserva y pago en línea seguros.'],
-  'ar' => ['Sabor Voyage · Keep travel simple · ترانسفير وإقامات ورحلات في المغرب',
-           'وكالة سياحة ونقل في المغرب: ترانسفير خاص من كل مطارات البلاد بسعر ثابت، شقق وفيلات بصور حقيقية، ورحلات ليوم واحد. حجز ودفع آمنان عبر الإنترنت.'],
+  'en' => ['Sabor Voyage · Direct provider · Transfers, stays and excursions in Morocco',
+           'Direct provider in Morocco, no middlemen: private transfers at a fixed price, apartments with real photos and day excursions. Secure online booking and payment.'],
+  'es' => ['Sabor Voyage · Operador directo · Traslados, alojamientos y excursiones en Marruecos',
+           'Operador directo en Marruecos, sin intermediarios: traslados privados a precio fijo, alojamientos con fotos reales y excursiones. Reserva y pago en línea seguros.'],
+  'ar' => ['Sabor Voyage · مزوّد مباشر · ترانسفير وإقامات ورحلات في المغرب',
+           'مزوّد مباشر في المغرب بلا وسطاء: ترانسفير خاص بسعر ثابت، إقامات بصور حقيقية ورحلات. حجز ودفع آمنان عبر الإنترنت.'],
 ][$l];
 $e = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 $h = preg_replace('/<html lang="fr">/', '<html lang="' . $l . '"' . ($l === 'ar' ? ' dir="rtl" class="rtl"' : '') . '>', $h, 1);

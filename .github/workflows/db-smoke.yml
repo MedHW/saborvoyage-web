@@ -80,6 +80,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/app_test.php
+      - name: Huella / Face ID, dispositivo de confianza y cuentas admin
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/passkey_test.php
       - name: Telegram y chóferes (enlace privado, botones, tema de estado)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4

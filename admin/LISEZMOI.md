@@ -105,3 +105,26 @@ PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. 
 
 ### Telegram × application
 `admin/src/tgdrv.php`. Tema **« Statut des trajets »** del grupo (se crea con « Créer les thèmes » en Admin > Avis Telegram): programa del día a las 7 h y cada cambio (commencé, terminé, retard, sans chauffeur, problème signalé, annulation). **Mensajes privados** del bot a cada chauffeur (y a la dirección que se vincule): solo sus servicios, con botones « Commencer » / « Terminer » y `/today`. Vinculación: Admin > Équipe > ficha de la persona > Telegram (enlace + QR `t.me/<bot>?start=<id>-<código>`; basta pulsar « Démarrer » una vez). Requiere activar el webhook una vez (« Activer les messages privés » en Admin > Avis Telegram → `setWebhook` a `/tg/hook`, firmado con `secret_token`). « Détecter le groupe » retira el webhook y lo vuelve a poner. Test: `php admin/tests/tgdrv_test.php` (falso servidor `tg_stub.php`).
+
+## Admin dentro de la app (20-dic)
+- Pestaña «Admin» en la app, solo para dirección (rol admin): abre `admin.*` en un cuadro a pantalla completa (`admin_url` en `/app/api/day`). Conserva su login y su verificación en 2 pasos; no hay acceso saltándose el 2FA.
+- El admin admite ser mostrado solo por `calendar.*` (`frame_anc()` en `views.php`, CSP `frame-ancestors`); la app permite `frame-src` solo hacia el admin.
+- Menú lateral retráctil: en el admin web, botón «Réduire le menú» (se recuerda en localStorage); dentro de la app es siempre un cajón con botón ☰. Elegir una página lo vuelve a cerrar.
+- Barra de día de la app: ‹ fecha › y botón «Aujourd'hui».
+
+## Huella / Face ID y cuentas de dirección (20-dic)
+- WebAuthn (passkeys) sin librerías: `admin/src/passkey.php` (CBOR mínimo, ES256, OpenSSL). Se registra en Mon compte → «Empreinte / Face ID» y se usa con el botón de la pantalla de acceso (clave residente, verificación biométrica obligatoria, contador anti-copia, origen y dominio validados). Tablas `adm_passkey`, `adm_trust`.
+- Dispositivo de confianza: con «Rester connecté» marcado, el código de 2 pasos se pide una vez cada 30 días por dispositivo (cookie `svtr`, solo su hash en BD); la sesión larga caduca a los 30 días de inactividad (la normal sigue en 8 h). Regenerar la clave 2FA borra los dispositivos de confianza.
+- Cuentas: `admin` (Badr; se rellena el nombre si estaba vacío) y `admin2` (Mohamed, owner), creada una vez con hash bcrypt en `PK_ADMIN2_HASH`. Cambiar la clave desde Mon compte en cuanto se pueda.
+- Dentro de la app (iframe), el iframe lleva `allow="publickey-credentials-get/create"` hacia admin.*.
+- Pruebas: `admin/tests/passkey_test.php` (CI) y comprobación manual con autenticador virtual de Chromium.
+
+## Carte en direct de los chóferes (20-dic)
+- El chófer envía su posición (`POST /app/api/loc`, cada 30 s) solo mientras la app está abierta y visible y tiene permiso de ubicación; tabla `app_loc` (una fila por chófer, solo la última posición). La app lo explica en Compte.
+- Dirección: Chauffeurs → «Carte en direct» (`GET /app/api/fleet`, refresco cada 5 s): mapa MapLibre (OpenFreeMap, copia local en `calendar/assets/maplibre`) con un marcador por chófer (atenuado si lleva más de 2 min sin señal) y lista con servicio actual, distancia a su destino, Google Maps, llamada y mensaje.
+
+## Rôle « Réception » (réceptionniste)
+
+Équipe > Ajouter > **Réceptionniste** crée deux accès avec le même mot de passe (4 caractères minimum) : `<utilisateur>` pour l'administration (sans 2FA : accès limité, session de 30 jours ; l'empreinte reste possible) et `<utilisateur>.app` pour l'application (rôle Direction sans accès aux chiffres). Dans l'administration, le serveur (`rcp_gate`, support.php) ne lui ouvre que Contenu > Logements, Calendriers iCal, Prix et saisons, photos et son compte. Tarifs, réglages, réservations, factures, promos, stats et équipe répondent 403 ; elle ne peut pas supprimer un logement. Dans l'application elle voit calendrier, alertes, chauffeurs : créer, attribuer, supprimer (désactiver) un chauffeur.
+
+La réception gère aussi les chauffeurs dans l'administration (menu « Chauffeurs » = Équipe limitée aux chauffeurs : créer, modifier, retirer). Fonctions supplémentaires éteintes par défaut, à allumer dans sa fiche (Équipe > Réception) : Réservations et clients, Statistiques, en lecture seule. Les positions en direct se voient dans l'application (onglet Chauffeurs).

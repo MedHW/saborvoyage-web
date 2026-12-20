@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule'];
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
 const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev'];
 
 function root_dir(): string { return dirname(__DIR__); }
@@ -53,11 +53,11 @@ function start_session(): void {
     if (session_status() === PHP_SESSION_ACTIVE) return;
     session_name('svadm');
     session_set_cookie_params([
-        'lifetime' => 0, 'path' => '/', 'secure' => is_https(),
+        'lifetime' => 2592000, 'path' => '/', 'secure' => is_https(),
         'httponly' => true, 'samesite' => 'Strict',
     ]);
     ini_set('session.use_strict_mode', '1');
-    ini_set('session.gc_maxlifetime', '28800');
+    ini_set('session.gc_maxlifetime', '2592000');   // la sesión larga (dispositivo de confianza / huella) dura 30 días de inactividad; la normal sigue caducando a las 8 h (ver me())
     session_start();
 }
 function csrf(): string {
@@ -70,13 +70,13 @@ function csrf_ok(?string $t): bool { start_session(); return $t && !empty($_SESS
 function me(): ?array {
     start_session();
     if (empty($_SESSION['uid']) || empty($_SESSION['full'])) return null;
-    if (time() - ($_SESSION['seen'] ?? 0) > 28800) { session_destroy(); return null; }
+    if (time() - ($_SESSION['seen'] ?? 0) > (!empty($_SESSION['long']) ? 2592000 : 28800)) { session_destroy(); return null; }
     $u = q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['uid']])->fetch();
     if (!$u) return null;
     $_SESSION['seen'] = time();
     return $u;
 }
-function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager'], true); }
+function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception'], true); }
 
 /* ---------- Registro de actividad ---------- */
 function audit(string $action, ?array $u, string $kind = '', string $ref = '', string $detail = ''): void {
@@ -120,7 +120,7 @@ function pw_hash(string $p): string {
     return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
 }
 function pw_strong(string $p): ?string {
-    if (mb_strlen($p) < 10) return 'Le mot de passe doit contenir au moins 10 caractères.';
+    if (mb_strlen($p) < 4) return 'Le mot de passe doit contenir au moins 4 caractères.';
     return null;
 }
 function throttled(string $user): bool {
@@ -376,6 +376,25 @@ function exc_sunset_migrate(): void {
     } catch (Throwable $e) { error_log('exc_sunset_migrate: ' . $e->getMessage()); }
 }
 
+/* Agafay au coucher du soleil : photos propres de l'agence à la place des photos libres (une seule fois, marqueur « exc_sunset_ph »). */
+function exc_sunset_ph_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_sunset'])->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_sunset_ph'])->fetch()) return;
+        $d = doc_get('exc', 'agafay-sunset');
+        $n = 0;
+        if (is_array($d)) {
+            if (($d['ph'][0] ?? '') === 'u_agafay_dusk') { $d['ph'] = ['u_agafay_diner', 'u_exc_buffet', 'u_agafay_tente', 'u_agafay_pergola', 'u_agafay_salle']; unset($d['cr']); }
+            if (!isset($d['g'])) { $d['p'] = 500; $d['g'] = 390; } // privée 500 MAD, en groupe 390 MAD
+            doc_put('exc', 'agafay-sunset', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_sunset_ph', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_sunset_ph_migrate: ' . $e->getMessage()); }
+}
+
 /* Montgolfière au-dessus d'Agafay : même principe, une seule fois (marqueur « exc_ballon »). */
 function exc_ballon_migrate(): void {
     static $done = false;
@@ -405,6 +424,7 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    exc_sunset_ph_migrate();
     exc_ballon_migrate();
     desc_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();

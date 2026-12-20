@@ -11,13 +11,14 @@ declare(strict_types=1);
 const TM_GROUPS = [
     'admin'   => ['Administrateurs', 'Accès complet : réservations, contenu, prix, équipe.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
+    'reception' => ['Réception', 'Alojamientos + trajets : gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
     'driver'  => ['Chauffeurs', 'Ne voit que ses propres services (calendrier et application).'],
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Administrateur', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Administrateur', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
@@ -55,7 +56,7 @@ function tm_page(array $u, string $title, string $body, string $crumb = ''): nev
 
 /** Rôle « interface » d'une ligne : [type a|c, clé de groupe]. */
 function tm_group(string $type, array $r): string {
-    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : 'admin';
+    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : 'admin');
     return tc_role($r);
 }
 /** Éléments (id => nom) que peut gérer un gestionnaire de logements (acc) ou d'excursions (exc). */
@@ -104,6 +105,8 @@ function tm_role_fields(string $g, ?array $r): string {
     if ($g === 'support') {
         $sc = $r ? (sup_scope($r) ?? array_keys(SUP_SECTIONS)) : [];
         $o .= tm_field('Ce que cette personne peut lire', tm_checks('sections', SUP_SECTIONS, $sc), 'Lecture seule : elle ne peut rien modifier.');
+    } elseif ($g === 'reception') {
+        $o .= tm_field('Fonctions supplémentaires (éteintes par défaut)', tm_checks('rcp', RCP_FEATURES, $r ? rcp_features($r) : []), 'Toujours actifs : logements, calendriers, prix, chauffeurs.');
     } elseif ($g === 'coord') {
         $mine = $r ? tc_user_cals($r) : array_keys(TC_CALS);
         $lv = ''; foreach (TC_LEVELS as $k => $v) $lv .= '<option value="' . $k . '"' . (($r['level'] ?? 'edit') === $k ? ' selected' : '') . '>' . h($v) . '</option>';
@@ -126,6 +129,14 @@ function team_route(array $u, string $path, string $method): never {
     $post = $method === 'POST';
     if ($path === '/users/calendrier' || $path === '/users/chauffeurs') { header('Location: /users', true, 301); exit; }
     if ($post && !csrf_ok($_POST['csrf'] ?? null)) tm_back($path, 'err', 'Session expirée.');
+    $rcp = $u['role'] === 'reception';   // la réception ne gère que les chauffeurs
+    if ($rcp) {
+        if ($path === '/users/new') { $_GET['role'] = 'driver'; $_POST['role'] = 'driver'; }
+        elseif (preg_match('#^/users/([ac])/(\d+)$#', $path, $mm)) {
+            $row = $mm[1] === 'c' ? q('SELECT role FROM cal_users WHERE id=?', [(int)$mm[2]])->fetch() : false;
+            if (!$row || $row['role'] !== 'driver') { http_response_code(403); tm_page($u, 'Accès refusé', '<p>Vous ne gérez que les chauffeurs.</p><p><a href="/users">Retour</a></p>'); }
+        } elseif ($path !== '/users') { http_response_code(404); tm_page($u, 'Introuvable', '<p><a href="/users">Retour</a></p>'); }
+    }
     $do = (string)($_POST['do'] ?? '');
 
     /* ===== Fiche d'une personne ===== */
@@ -162,7 +173,7 @@ function team_route(array $u, string $path, string $method): never {
                 $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80);
                 if ($nn === '' && $type === 'c') tm_back($path, 'err', 'Le nom est obligatoire.');
                 if ($type === 'a') {
-                    $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : ($r['scope'] ?? null);
+                    $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : ($g === 'reception' ? implode(',', array_values(array_filter((array)($_POST['rcp'] ?? []), fn($x) => isset(RCP_FEATURES[$x])))) : ($r['scope'] ?? null));
                     q('UPDATE users SET name=?, scope=? WHERE id=?', [$nn, $sc, $id]); audit('user_modifie', $u, 'user', $r['username']);
                     tm_back($path, 'ok', 'Enregistré.');
                 }
@@ -202,7 +213,7 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $form .= tm_field('Couleur dans le calendrier', tm_palette($color, $name), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
         $login = $type === 'c' && $r['pass_hash'] === '';
-        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="10" placeholder="10 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="4" placeholder="4 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
         $acts = '<div class="acts">';
         if ($type === 'a') {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
@@ -241,9 +252,13 @@ function team_route(array $u, string $path, string $method): never {
                 if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) tm_back($here, 'err', 'Cet utilisateur existe déjà.');
             }
             $now = gmdate('Y-m-d H:i:s'); $photoFile = $_FILES['photo'] ?? null;
-            if ($g === 'admin' || $g === 'support') {
+            if ($g === 'admin' || $g === 'support' || $g === 'reception') {
                 $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : null;
-                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : 'viewer', pw_hash($pw), $now, $sc]);
+                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : ($g === 'reception' ? 'reception' : 'viewer'), pw_hash($pw), $now, $sc]);
+                if ($g === 'reception') {   // même personne dans l'application : direction sans accès aux chiffres, avec le même mot de passe
+                    $ua = $un . '.app';
+                    if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), 'tr,ex,ac', 'edit', 0, 'boss', '', $now]);
+                }
                 $id = (int)q('SELECT id FROM users WHERE username=?', [$un])->fetch()['id']; $tbl = 'users'; $dest = '/users/a/' . $id;
                 audit('user_cree', $u, 'user', $un, $g);
             } else {
@@ -286,7 +301,7 @@ function team_route(array $u, string $path, string $method): never {
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
            . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
-           . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
+           . field('Mot de passe provisoire (4 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
            . '<button class="sv-btn">Ajouter</button></form>';
         tm_page($u, h(TM_NEW[$g]), '<p class="hint">' . h(TM_GROUPS[$g][1]) . '</p>' . $f, '1');
     }
@@ -302,6 +317,7 @@ function team_route(array $u, string $path, string $method): never {
     $legacy = array_values(array_filter($drv, fn($d) => $d['legacy']));
     $out = '';
     foreach (TM_GROUPS as $g => [$title, $desc]) {
+        if ($rcp && $g !== 'driver') continue;
         $cards = '';
         foreach ($buckets[$g] as [$t, $r]) {
             $name = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
@@ -320,6 +336,7 @@ function team_route(array $u, string $path, string $method): never {
         $out .= '<section class="sv-tm-g"><header><div><h2>' . h($title) . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
               . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '<p class="sv-tm-none">Personne pour le moment.</p>') . '</section>';
     }
+    if ($rcp) tm_page($u, 'Chauffeurs', '<p class="hint">Créez, modifiez ou retirez les chauffeurs. Leur position en direct se voit dans l\'application (onglet Chauffeurs).</p>' . $out);
     $tick = (int)(nt_meta_get('app_tick') ?? 0);
     $appBox = '<section class="sv-tm-g"><header><div><h2>Application Android</h2><p>Les chauffeurs et la direction l\'installent depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez ce lien (ou scannez le code) AVANT de vous connecter : l\'écran de connexion propose le bouton « Installer l\'application ».</p></div></header>'
       . '<div class="sv-tm-qr" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0">' . qr_svg(tc_base() . '/app', 180) . '<div><p class="hint"><b>Envoyer aux chauffeurs</b> : WhatsApp avec le lien <a href="' . h(tc_base()) . '/app">' . h(tc_base()) . '/app</a>, ou montrez ce code à l\'écran.</p></div></div>'

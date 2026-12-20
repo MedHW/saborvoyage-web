@@ -146,10 +146,40 @@ ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 1, 'email' =>
 ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 1]) === null, 'correo opcional');
 $hz2 = q('SELECT * FROM cal_users WHERE id=?', [$hz['id']])->fetch(); ok($hz2['wa'] === '+212 600 123 456' && (int)$hz2['prof_done'] === 1, '«mismo número» copia el teléfono al WhatsApp');
 app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 0, 'wa' => '+212 611 222 333', 'email' => 'h@x.com']); ok(q('SELECT wa FROM cal_users WHERE id=?', [$hz['id']])->fetch()['wa'] === '+212 611 222 333', 'WhatsApp distinto guardado');
-ok(app_driver_create($boss, 'Samir Alami', 'samir', 'corta')[0] === false, 'clave débil rechazada');
+ok(app_driver_create($boss, 'Samir Alami', 'samir', 'abc')[0] === false, 'clave débil rechazada');
 ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === true, 'chófer creado desde la app');
 ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
+app_driver_create($boss, 'Temporal Test', 'temporal1', 'Sabor-Temp-2026-x');
+$sam = q("SELECT * FROM cal_users WHERE username='temporal1'")->fetch();
+ok(app_driver_remove($boss, (int)$sam['id']) === true && (int)q('SELECT active FROM cal_users WHERE id=?', [$sam['id']])->fetch()['active'] === 0, 'chófer retirado: desactivado');
+ok(app_driver_remove($boss, (int)$sam['id']) === false, 'retirar dos veces no hace nada');
+/* recepción: solo logements; el resto cerrado */
+$rc = ['role' => 'reception'];
+ok(rcp_page($rc, '/contenu') && rcp_page($rc, '/account') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/promos') && !rcp_page($rc, '/bureaucratie') && !rcp_page($rc, '/stats') && !rcp_page($rc, '/chauffeur'), 'recepción: páginas permitidas/cerradas');
+ok(rcp_page(['role' => 'owner'], '/promos'), 'owner no afectado');
+ok(rcp_api_ok('/api/doc/acc/villa-x', 'PUT') && rcp_api_ok('/api/doc/px/a--u1', 'PUT') && rcp_api_ok('/api/upload', 'POST') && rcp_api_ok('/api/ical/sync', 'POST'), 'recepción: API de alojamientos');
+ok(!rcp_api_ok('/api/doc/acc/villa-x', 'DELETE') && !rcp_api_ok('/api/doc/tarif/conf', 'PUT') && !rcp_api_ok('/api/doc/site/main', 'PUT') && !rcp_api_ok('/api/doc/fleet/x', 'PUT') && !rcp_api_ok('/api/booking/SV-AAAAAAA', 'GET'), 'recepción: tarifas, ajustes, flota y borrar logement cerrados');
+ok(can_edit($rc), 'recepción puede editar lo permitido');
+ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');
+$rcf = ['role' => 'reception', 'scope' => 'resa,stats,bad'];
+ok(rcp_features($rcf) === ['resa', 'stats'], 'opciones válidas de recepción');
+ok(rcp_page($rcf, '/reservations') && rcp_feature_ok($rcf, '/reservations/SV-ABCDEFG') && rcp_feature_ok($rcf, '/stats') && rcp_feature_ok($rcf, '/clients'), 'opciones encendidas: lectura');
+ok(!rcp_feature_ok($rcf, '/reservations', 'POST') && !rcp_page($rcf, '/reservations.csv') && !rcp_page($rcf, '/stats/export') && !rcp_page($rcf, '/promos') && !rcp_page($rcf, '/bureaucratie'), 'opciones: nunca escritura, CSV, exportación, promos ni facturas');
 $sm = q("SELECT * FROM cal_users WHERE username='samir'")->fetch(); ok($sm && app_role($sm) === 'driver' && (int)$sm['prof_done'] === 0 && tc_login('samir', 'Sabor-Samir-2026')[0] !== null, 'entra con su clave y le falta completar el perfil');
+
+/* --- el admin dentro de la app es solo para dirección --- */
+$_SERVER['HTTP_HOST'] = 'calendar.saborvoyage.com';
+ok(str_contains(app_admin_url(), '//admin.saborvoyage.com/'), 'URL del admin derivada de calendar.*');
+ok(app_day_payload($boss, gmdate('Y-m-d'))['admin_url'] !== '' && app_day_payload($hz, gmdate('Y-m-d'))['admin_url'] === '', 'admin_url solo para dirección, vacío para chóferes');
+$_SERVER['HTTP_HOST'] = 'admin.test';
+
+/* --- carta en directo: posición del chófer visible solo para dirección --- */
+ok(app_loc_save($hz, 31.63, -8.0, 12) === true && app_loc_save($boss, 31.6, -8.0) === false && app_loc_save($hz, 48.0, 2.0) === false, 'solo el chófer guarda posición y dentro de Marruecos');
+app_loc_save($hz, 31.64, -8.01, 9);
+$fl = array_values(array_filter(app_fleet(), fn($x) => $x['name'] === tc_label($hz)))[0] ?? null;
+ok($fl && $fl['live'] === true && abs($fl['lat'] - 31.64) < 1e-6 && $fl['age'] < 5, 'la flota muestra su posición como en línea');
+db()->exec("UPDATE app_loc SET at='" . gmdate('Y-m-d H:i:s', time() - 600) . "'");
+$fl = array_values(array_filter(app_fleet(), fn($x) => $x['name'] === tc_label($hz)))[0]; ok($fl['live'] === false && $fl['age'] >= 599, 'pasados 2 min figura como visto hace X, no en línea');
 
 /* --- sincronización ligera: la versión cambia con cada cambio visible --- */
 $v0 = app_sync_ver($boss); ok($v0 === app_sync_ver($boss), 'versión estable sin cambios');

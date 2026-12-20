@@ -36,13 +36,13 @@ function tc_t(string $k): string {
         'pw_link' => ['fr' => 'Mot de passe', 'en' => 'Password', 'es' => 'Contraseña', 'ar' => 'كلمة المرور'],
         'title' => ['fr' => 'Changer mon mot de passe', 'en' => 'Change my password', 'es' => 'Cambiar mi contraseña', 'ar' => 'تغيير كلمة المرور'],
         'cur' => ['fr' => 'Mot de passe actuel', 'en' => 'Current password', 'es' => 'Contraseña actual', 'ar' => 'كلمة المرور الحالية'],
-        'new' => ['fr' => 'Nouveau mot de passe (10 caractères minimum)', 'en' => 'New password (10 characters minimum)', 'es' => 'Nueva contraseña (mínimo 10 caracteres)', 'ar' => 'كلمة المرور الجديدة (10 أحرف على الأقل)'],
+        'new' => ['fr' => 'Nouveau mot de passe (4 caractères minimum)', 'en' => 'New password (4 characters minimum)', 'es' => 'Nueva contraseña (mínimo 4 caracteres)', 'ar' => 'كلمة المرور الجديدة (4 أحرف على الأقل)'],
         'rep' => ['fr' => 'Répéter le nouveau mot de passe', 'en' => 'Repeat the new password', 'es' => 'Repetir la nueva contraseña', 'ar' => 'أعد كتابة كلمة المرور الجديدة'],
         'save' => ['fr' => 'Enregistrer', 'en' => 'Save', 'es' => 'Guardar', 'ar' => 'حفظ'],
         'back' => ['fr' => 'Retour', 'en' => 'Back', 'es' => 'Volver', 'ar' => 'رجوع'],
         'ok' => ['fr' => 'Mot de passe changé.', 'en' => 'Password changed.', 'es' => 'Contraseña cambiada.', 'ar' => 'تم تغيير كلمة المرور.'],
         'bad' => ['fr' => 'Mot de passe actuel incorrect.', 'en' => 'Current password is incorrect.', 'es' => 'La contraseña actual es incorrecta.', 'ar' => 'كلمة المرور الحالية غير صحيحة.'],
-        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 10 caractères.', 'en' => 'The new password must have at least 10 characters.', 'es' => 'La nueva contraseña debe tener al menos 10 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 10 أحرف على الأقل.'],
+        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 4 caractères.', 'en' => 'The new password must have at least 4 characters.', 'es' => 'La nueva contraseña debe tener al menos 4 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 4 أحرف على الأقل.'],
         'diff' => ['fr' => 'Les deux mots de passe ne sont pas identiques.', 'en' => 'The two passwords do not match.', 'es' => 'Las dos contraseñas no coinciden.', 'ar' => 'كلمتا المرور غير متطابقتين.'],
         'same' => ['fr' => 'Choisissez un mot de passe différent de l\'actuel.', 'en' => 'Choose a password different from the current one.', 'es' => 'Elige una contraseña distinta de la actual.', 'ar' => 'اختر كلمة مرور مختلفة عن الحالية.'],
         'csrf' => ['fr' => 'Session expirée : réessayez.', 'en' => 'Session expired: try again.', 'es' => 'Sesión caducada: inténtalo de nuevo.', 'ar' => 'انتهت الجلسة: حاول مرة أخرى.'],
@@ -69,7 +69,7 @@ if ($path === '/app/manifest.webmanifest') {
 }
 if ($path === '/app' || $path === '/app/') {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'; worker-src 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
        . '<link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"></head><body><div id="root"></div><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
@@ -101,6 +101,8 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(app_day_payload($au, $d));
     }
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => $isAdmin ? (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat')->fetch()['m'] : (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE driver_id=?', [$au['id']])->fetch()['m']]);
+    if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
+    if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet(), 'now' => gmdate('c')]); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');
@@ -125,6 +127,10 @@ if (str_starts_with($path, '/app/api/')) {
         if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
+    }
+    if ($api === 'driver/delete' && $method === 'POST') {
+        if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        json_out(app_driver_remove($au, (int)($in['id'] ?? 0)) ? ['ok' => true] : ['error' => 'notfound'], 200);
     }
     if ($api === 'chat') {
         if ($method === 'POST') {
@@ -225,7 +231,7 @@ if ($path === '/password') {
             $good = $row && $row['pass_hash'] !== '' && password_verify($cur, $row['pass_hash']);
             note_attempt($key, $good);
             if (!$good) $msg = tc_t('bad');
-            elseif (mb_strlen($new) < 10) $msg = tc_t('short');
+            elseif (mb_strlen($new) < 4) $msg = tc_t('short');
             elseif ($new !== $rep) $msg = tc_t('diff');
             elseif ($new === $cur) $msg = tc_t('same');
             else {
@@ -236,7 +242,7 @@ if ($path === '/password') {
             }
         }
     }
-    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="10"') . '></label>';
+    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="4"') . '></label>';
     tc_page(tc_t('title'), '<main class="lg"' . ($L === 'ar' ? ' dir="rtl"' : '') . '><form class="lg-c" method="post" action="/password"><h1>' . tc_t('title') . '</h1><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="l" value="' . $L . '">'
       . $f('cur', 'cur', 'current-password') . $f('new', 'new', 'new-password') . $f('rep', 'rep', 'new-password')
       . ($msg ? '<p class="' . ($okm ? 'ok' : 'er') . '">' . h($msg) . '</p>' : '') . '<button class="bt">' . tc_t('save') . '</button> <a href="/">' . tc_t('back') . '</a></form></main>');

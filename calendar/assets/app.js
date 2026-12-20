@@ -76,6 +76,26 @@ const D = {
   ik_other: ['Autre', 'Other', 'Otro', 'أخرى'],
   issue_sent: ['Direction prévenue', 'Management alerted', 'Dirección avisada', 'تم إبلاغ الإدارة'],
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
+  f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
+  f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
+  drv_del: ['Supprimer ce chauffeur', 'Remove this driver', 'Eliminar este conductor', 'حذف هذا السائق'],
+  drv_del2: ['Confirmer la suppression', 'Tap again to confirm', 'Pulsa otra vez para confirmar', 'اضغط مرة أخرى للتأكيد'],
+  drv_gone: ['Chauffeur supprimé', 'Driver removed', 'Conductor eliminado', 'تم حذف السائق'],
+  drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
+  choose: ['Choisir', 'Choose', 'Elegir', 'اختيار'],
+  remove: ['Retirer le chauffeur', 'Remove driver', 'Quitar conductor', 'إزالة السائق'],
+  off_l: ['Hors ligne', 'Offline', 'Sin conexión', 'غير متصل'],
+  f_ons: ['en ligne', 'online', 'en línea', 'متصلون'],
+  f_on1: ['en ligne', 'online', 'en línea', 'متصل'],
+  f_none: ['Aucun en ligne', 'None online', 'Ninguno en línea', 'لا أحد متصل'],
+  f_live: ['En ligne', 'Online', 'En línea', 'متصل'],
+  f_seen: ['Vu il y a', 'Seen', 'Visto hace', 'آخر ظهور'],
+  f_noloc: ['Pas de position', 'No position', 'Sin posición', 'لا موقع'],
+  f_free: ['Libre', 'Free', 'Libre', 'متاح'],
+  f_now: ['à l\'instant', 'just now', 'ahora', 'الآن'],
+  f_onsite: ['Sur place', 'On site', 'En el sitio', 'في المكان'],
+  loc_share: ['Votre position est partagée avec la direction tant que l\'application est ouverte.', 'Your position is shared with management while the app is open.', 'Tu posición se comparte con la dirección mientras la app esté abierta.', 'موقعك مشترك مع الإدارة ما دام التطبيق مفتوحاً.'],
+  n_adm: ['Admin', 'Admin', 'Admin', 'الإدارة'],
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
   n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
@@ -108,11 +128,11 @@ const D = {
   save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
   e_name: ['Indiquez le nom.', 'Enter the name.', 'Indique el nombre.', 'أدخل الاسم.'],
   e_user: ['Utilisateur : 3 à 30 caractères (lettres, chiffres, . _ -), sans espace.', 'Username: 3–30 characters (letters, digits, . _ -), no spaces.', 'Usuario: 3–30 caracteres (letras, cifras, . _ -), sin espacios.', 'اسم المستخدم: 3–30 حرفاً بدون مسافات.'],
-  e_pw: ['Mot de passe : 10 caractères minimum.', 'Password: at least 10 characters.', 'Contraseña: mínimo 10 caracteres.', 'كلمة المرور: 10 أحرف على الأقل.'],
+  e_pw: ['Mot de passe : 4 caractères minimum.', 'Password: at least 4 characters.', 'Contraseña: mínimo 4 caracteres.', 'كلمة المرور: 4 أحرف على الأقل.'],
   e_dup: ['Cet utilisateur existe déjà.', 'This username already exists.', 'Ese usuario ya existe.', 'اسم المستخدم موجود.'],
   e_dupname: ['Un chauffeur porte déjà ce nom.', 'A driver already has this name.', 'Ya hay un conductor con ese nombre.', 'يوجد سائق بنفس الاسم.'],
   e_forbidden: ['Action réservée à la direction avec droit de modification.', 'Reserved for management with edit rights.', 'Solo dirección con permiso de edición.', 'مخصص للإدارة مع صلاحية التعديل.'],
-  pw_hint: ['10 caractères minimum', 'At least 10 characters', 'Mínimo 10 caracteres', '10 أحرف على الأقل'],
+  pw_hint: ['4 caractères minimum', 'At least 4 characters', 'Mínimo 4 caracteres', '4 أحرف على الأقل'],
   e_phone: ['Numéro de téléphone invalide.', 'Invalid phone number.', 'Teléfono no válido.', 'رقم الهاتف غير صالح.'],
   e_wa: ['Numéro WhatsApp invalide.', 'Invalid WhatsApp number.', 'WhatsApp no válido.', 'رقم واتساب غير صالح.'],
   e_email: ['Email invalide.', 'Invalid email.', 'Correo no válido.', 'بريد غير صالح.'],
@@ -220,16 +240,62 @@ async function geoState() {
 async function askGeo() { const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
 function trackSync() {
-  const d = S.data; if (!d || d.role !== 'driver' || d.day !== d.today) return;
-  const need = d.services.some(pingable);
+  const d = S.data; if (!d || d.role !== 'driver') return;
+  const need = S.geo === 'granted' || (d.day === d.today && d.services.some(pingable));
   if (need && watchId === null && navigator.geolocation) {
-    watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+    let first = true;
+    watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }; if (first) { first = false; sendLoc(); } }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
     pingTimer = setInterval(async () => {
-      const cur = (S.data?.services || []).filter(pingable); if (!cur.length || !lastPos) return;
+      sendLoc();   // la direction voit la position tant que l'application est ouverte
+      const cur = (S.data?.day === S.data?.today ? S.data?.services || [] : []).filter(pingable); if (!cur.length || !lastPos) return;
       for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
     }, 30000);
   }
   if (!need && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; clearInterval(pingTimer); }
+}
+async function sendLoc() { if (document.hidden || !lastPos) return; try { await api('loc', { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc || 0 }); } catch (e) {} }
+
+/* ---------- Carte en direct (direction) ---------- */
+let fleetMap = null, fleetTimer = null, fleetMk = {}, fleetFit = false;
+function loadMapLib() {
+  if (window.maplibregl) return Promise.resolve();
+  return new Promise((ok, ko) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/assets/maplibre/maplibre-gl.css'; document.head.appendChild(l); const sc = document.createElement('script'); sc.src = '/assets/maplibre/maplibre-gl.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+}
+function stopFleet() { clearInterval(fleetTimer); fleetTimer = null; if (fleetMap) { try { fleetMap.remove(); } catch (e) {} } fleetMap = null; fleetMk = {}; fleetFit = false; S.mapOn = false; }
+const ago = sec => sec < 60 ? T('f_now') : sec < 3600 ? Math.round(sec / 60) + ' min' : sec < 86400 ? Math.round(sec / 3600) + ' h' : Math.round(sec / 86400) + ' j';
+const kmTxt = m => m < 150 ? T('f_onsite') : m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km';
+function fleetRows(F) {
+  return F.map(x => {
+    const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
+    const sv = x.svc ? `<div class="fls">${x.svc.state === 'doing' ? '▶' : '○'} ${esc([x.svc.time, (x.svc.state === 'doing' ? x.svc.to : x.svc.from) || x.svc.label].filter(Boolean).join(' · '))}${x.svc.dist !== null && x.live ? ` · <b>${esc(kmTxt(x.svc.dist))}</b>` : ''}</div>` : `<div class="fls">${esc(T('f_free'))}</div>`;
+    const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
+    return `<div class="flr" data-fly="${x.id}"><span class="av" style="background:${esc(x.color)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b> ${st}${sv}</span>${gm}${x.phone ? iconLink('phone', T('call_client'), 'tel:' + tel(x.phone)) : ''}<button class="ib" data-thread="${x.id}" aria-label="${esc(T('n_msg'))}">${I('mail')}</button></div>`;
+  }).join('');
+}
+async function refreshFleet() {
+  let r; try { r = await api('fleet'); } catch (e) { return; }
+  S.fleet = r.drivers; const list = $('#fleetlist'); if (list) list.innerHTML = fleetRows(S.fleet) || `<p class="no">${esc(T('none'))}</p>`;
+  if (!fleetMap) return;
+  const gl = window.maplibregl, seen = new Set(), pts = [];
+  S.fleet.forEach(x => {
+    if (x.lat === null) return; seen.add(x.id); pts.push([x.lng, x.lat]);
+    let m = fleetMk[x.id];
+    if (!m) { const el = document.createElement('div'); el.className = 'fmk'; el.textContent = x.name[0]; m = fleetMk[x.id] = new gl.Marker({ element: el }).setLngLat([x.lng, x.lat]).addTo(fleetMap); }
+    const el = m.getElement(); el.style.background = x.color; el.classList.toggle('stale', !x.live); el.title = x.name; m.setLngLat([x.lng, x.lat]);
+  });
+  Object.keys(fleetMk).forEach(id => { if (!seen.has(+id)) { fleetMk[id].remove(); delete fleetMk[id]; } });
+  if (!fleetFit && pts.length) { fleetFit = true; if (pts.length === 1) fleetMap.jumpTo({ center: pts[0], zoom: 13 }); else { const b = new gl.LngLatBounds(pts[0], pts[0]); pts.forEach(p => b.extend(p)); fleetMap.fitBounds(b, { padding: 60, maxZoom: 13, duration: 0 }); } }
+}
+async function initFleet() {
+  if (S.mapOn) return; S.mapOn = true;
+  try { await loadMapLib(); } catch (e) { const el = $('#fleetmap'); if (el) el.textContent = T('err'); return; }
+  const el = $('#fleetmap'); if (!el || !S.mapOn) return;
+  fleetMap = new maplibregl.Map({ container: el, style: 'https://tiles.openfreemap.org/styles/positron', center: [-8, 31.63], zoom: 8, attributionControl: { compact: true } });
+  fleetMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  await refreshFleet(); clearInterval(fleetTimer); fleetTimer = setInterval(() => { if (!document.hidden) refreshFleet(); }, 5000);
+}
+function fleetView() {
+  return `<button class="lk back" data-mapback>‹ ${esc(T('n_team'))}</button><div id="fleetmap" class="fmap"></div><div id="fleetlist" class="flist">${fleetRows(S.fleet || [])}</div>`;
 }
 
 /* ---------- Notifications ---------- */
@@ -251,6 +317,7 @@ async function subscribePush(ask) {
 const IC = {
   day: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.6 3.5 5.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   nav: '<path d="m3 11 18-8-8 18-2-8z"/>', warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/>', msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
@@ -366,10 +433,18 @@ function filterBar(d) {
   const sel = (k, opts) => `<select class="fs ${S.f[k] !== 'all' ? 'on' : ''}" data-f="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === S.f[k] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   return `<div class="fr">${sel('city', [['all', T('city')]].concat(cities.map(c => [c, c])))}${sel('drv', [['all', T('driver')], ['-', T('unassigned')]].concat(d.drivers.map(x => [x.name, x.name])))}${sel('type', [['all', T('type_')], ['trf', T('trf')], ['exc', T('exc')], ['acc', T('acc')], ['chauf', T('chauf')]])}</div>`;
 }
+function pickSheet(d) {
+  if (!S.pickId || !d.edit) return '';
+  const s = d.services.find(v => v.id === S.pickId); if (!s) return '';
+  const fl = {}; (S.fleet || []).forEach(x => { fl[x.id] = x; });
+  const rows = d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, c = d.colors[x.name] || '#555';
+    return `<button class="po ${on ? 'on' : ''}" data-assign="${esc(s.id)}" data-who="${esc(on ? '' : x.name)}"><span class="av" style="background:${esc(c)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><small class="${f.live ? 'lv' : ''}">${f.live ? '● ' + esc(T('f_live')) : esc(T('off_l'))}</small></span>${on ? '<em>✓</em>' : ''}</button>`; }).join('');
+  return `<div class="shs" data-pickx></div><div class="sh"><div class="shh"><b>${esc(T('drv_l'))}</b><button class="ib" data-pickx aria-label="×">×</button></div><div class="shb">${rows}${s.who ? `<button class="po rm" data-assign="${esc(s.id)}" data-who="">${esc(T('remove'))}</button>` : ''}</div></div>`;
+}
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
   let h = '';
-  if (s.type !== 'acc' && s.state !== 'done' && d.edit) h += `<div class="dp">${d.drivers.map(x => `<button class="${s.who === x.name ? 'on' : ''}" style="--c:${esc(d.colors[x.name] || '#555')}" data-assign="${esc(s.id)}" data-who="${esc(s.who === x.name ? '' : x.name)}"><i></i>${esc(x.name)}</button>`).join('')}</div>`;
+  if (s.type !== 'acc' && s.state !== 'done' && d.edit) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
   h += '<div class="act">';
   if (drvo && drvo.phone) h += iconLink('phone', T('call_drv'), 'tel:' + tel(drvo.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
@@ -430,19 +505,22 @@ function calTab(d) {
   return h;
 }
 /* ---- Messagerie ---- */
-function bubbles(msgs, me) { return `<div class="bub">${msgs.length ? msgs.map(m => `<div class="b ${m.role === me ? 'me' : 'ot'}">${esc(m.body)}<small>${esc(m.role !== me ? m.from + ' · ' : '')}${esc(new Date(m.at.replace(' ', 'T') + 'Z').toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }))}</small></div>`).join('') : `<p class="no">${esc(T('no_chat'))}</p>`}</div>`; }
+function bubbles(msgs, me) { return `<div class="bub">${msgs.length ? msgs.map(m => { const mine = m.uid === S.data.me.id; return `<div class="b ${mine ? 'me' : 'ot'}">${esc(m.body)}<small>${esc(!mine ? m.from + ' · ' : '')}${esc(new Date(m.at.replace(' ', 'T') + 'Z').toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }))}</small></div>`; }).join('') : `<p class="no">${esc(T('no_chat'))}</p>`}</div>`; }
 function chatBar(admin) {
   const q = admin ? [] : ['qr1', 'qr2', 'qr3', 'qr4'];
   return `<div class="chatp">${q.length ? `<div class="qs">${q.map(k => `<button data-qr="${esc(T(k))}">${esc(T(k))}</button>`).join('')}</div>` : ''}<form data-chat><input name="t" maxlength="500" placeholder="${esc(T('chat_ph'))}" autocomplete="off"><button class="bt">${I('send')}</button></form></div>`;
 }
 function msgTab(d) { S.pin = chatBar(false); return `<h2 class="h">${esc(T('dir'))}</h2>` + bubbles(S.chat || [], 'driver'); }
 function teamTab(d) {
+  if (S.map && !S.th) return fleetView();
   if (S.th) {
     S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
-    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
+    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + (d.edit ? `<button class="lk dl ${S.delc === S.th.id ? 'on' : ''}" data-deldrv="${S.th.id}">${esc(T(S.delc === S.th.id ? 'drv_del2' : 'drv_del'))}</button>` : '') + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  const lv = (S.fleet || []).filter(x => x.live);
+  h += `<button class="card fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
   const th = S.threads || [];
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   return h;
@@ -454,7 +532,7 @@ function accTab(d) {
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${prof}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
-    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('geo_on') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
+    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
     <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
     <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
 }
@@ -470,12 +548,17 @@ function renderOnb() {
   const d = S.data;
   root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></header><main class="body"><h1 class="h big1">${esc(T('onb_t'))}, ${esc(d.me.name)}</h1><p class="mt" style="font-size:15px;margin:0 0 16px">${esc(T('onb_s'))}</p>${profForm(d, false)}</main>`;
 }
+const admOrigin = u => { try { return new URL(u).origin; } catch (e) { return '*'; } };
 function render() {
   const d = S.data; if (!d) return; setDir();
   if (d.role === 'driver' && !d.me.prof) return renderOnb();
   const admin = d.role === 'admin', keep = $('#mainb') && S.tabShown === S.tab ? $('#mainb').scrollTop : 0;
-  const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
+  const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ...(d.admin_url ? [['adm', 'gear']] : []), ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
   if (!tabs.find(t => t[0] === S.tab)) S.tab = 'day';
+  if (S.tab === 'team' && S.map && !S.th && S.mapOn && $('#fleetmap')) return;   // la carte reste en place : se met à jour toute seule
+  if (!(S.tab === 'team' && S.map && !S.th) && (S.mapOn || fleetMap)) stopFleet();
+  if (S.tab === 'adm' && S.admOn && $('#admf')) return;   // l'administration reste chargée : on ne la reconstruit pas à chaque rafraîchissement
+  S.admOn = S.tab === 'adm';
   const cwKeep = $('.cwx') ? $('.cwx').scrollTop : 0;
   S.pin = ''; S.hint = 0;
   const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length : 0;
@@ -483,10 +566,15 @@ function render() {
   let main = '';
   if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
   if (S.push === 'denied' && S.tab === 'day') main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
-  main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
+  if (S.tab === 'adm') main = `<iframe id="admf" class="admf" src="${esc(d.admin_url)}" title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  else main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
   if (S.tab === 'day' && !admin && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
-  const dayHdr = ['day', 'cal'].includes(S.tab) ? `<div class="dn"><button data-day="-1" aria-label="‹">‹</button><div class="dd"><b>${esc(fmtDay(d.day))}</b>${d.day === d.today ? `<small>${esc(T('today'))}</small>` : `<button class="lk" data-day="0">${esc(T('today'))}</button>`}</div><button data-day="1" aria-label="›">›</button></div>` : `<div class="dn"><div class="dd"><b>${esc(T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : 'acc')))}</b></div></div>`;
-  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header><main class="body" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : 'acc')))}${badge(k)}</button>`).join('')}</nav><div id="toast" class="toast"></div>`;
+  const showDay = ['day', 'cal'].includes(S.tab), isToday = d.day === d.today;
+  const ttl = showDay ? (admin ? T('dir') : T('n_day')) : T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : S.tab === 'adm' ? 'adm' : 'acc'));
+  const dayHdr = `<div class="dt">${esc(ttl)}</div>`;
+  const dayBar = showDay ? `<div class="dbar"><button class="dpr" data-day="-1" aria-label="‹">‹</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">›</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button></div>` : '';
+  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header>${dayBar}<main class="body${S.tab === 'adm' ? ' adm' : ''}" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : k === 'adm' ? 'adm' : 'acc')))}${badge(k)}</button>`).join('')}</nav>${pickSheet(d)}<div id="toast" class="toast"></div>`;
+  if (S.tab === 'team' && S.map && !S.th) initFleet();
   const mb = $('#mainb'); if (mb) { mb.scrollTop = keep; if (S.tab === 'cal' && S.tabShown !== 'cal') { const n = new Date(d.now), p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'); const cw = $('.cwx'); if (cw) cw.scrollTop = Math.max(0, ((+p[0] - 7) * 60 + +p[1]) - 90); } S.tabShown = S.tab; }
   if (S.tab === 'cal' && cwKeep) { const cw = $('.cwx'); if (cw) cw.scrollTop = cwKeep; }
   if (S.focus) { const el = document.querySelector(`[data-open="${S.focus}"]`); if (el) { el.scrollIntoView({ block: 'center' }); } S.focus = null; history.replaceState(null, '', '/app'); }
@@ -497,7 +585,7 @@ async function aux() {
   else if (S.tab === 'team') loadThreads();
   render();
 }
-async function loadThreads() { try { S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
+async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
 const nearBottom = () => { const mb = $('#mainb'); return !mb || mb.scrollHeight - mb.scrollTop - mb.clientHeight < 120; };
 async function openThread(id, quiet, soft) {
   const d = S.data, x = d.drivers.find(v => v.id === id); if (!x) return;
@@ -514,7 +602,7 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-thread],[data-back],[data-addt],[data-geo],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-deldrv],[data-pickx],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a')) return;
   const g = k => b.dataset[k];
@@ -534,9 +622,15 @@ root.addEventListener('click', async e => {
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); S.open[g('go')] = true; render(); }
   else if (g('open') !== undefined) { if (e.target.closest('.exp,.act,.dp,.tl,.issue')) return; S.open[g('open')] = !S.open[g('open')]; render(); }
   else if (g('csel') !== undefined) { S.cs = S.cs === g('csel') ? null : g('csel'); render(); }
-  else if (g('assign') !== undefined) { await act('assign', { ev: g('assign'), who: g('who') }); }
+  else if (b.hasAttribute('data-deldrv')) { const id = +g('deldrv'); if (S.delc !== id) { S.delc = id; render(); } else { S.delc = null; try { await api('driver/delete', { id }); S.th = null; toast(T('drv_gone')); await load(); loadThreads(); } catch (e) { toast(T('err')); } } }
+  else if (b.hasAttribute('data-pickx')) { S.pickId = null; render(); }
+  else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
+  else if (g('assign') !== undefined) { S.pickId = null; await act('assign', { ev: g('assign'), who: g('who') }); }
   else if (g('thread') !== undefined) { await openThread(+g('thread')); }
   else if (b.hasAttribute('data-back')) { S.th = null; render(); loadThreads(); }
+  else if (b.hasAttribute('data-map')) { S.map = true; render(); }
+  else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
+  else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
   else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }
   else if (b.hasAttribute('data-geo')) { await askGeo(); }
   else if (b.hasAttribute('data-readall')) { (S.msgs || []).forEach(m => m.read = true); render(); api('read', {}).catch(() => {}); }
@@ -586,7 +680,7 @@ async function refreshNow() {
 }
 let syncBusy = false, lastFull = 0;
 async function syncTick() {
-  if (document.hidden || !S.data || syncBusy) return;
+  if (document.hidden || !S.data || syncBusy || S.tab === 'adm') return;
   syncBusy = true;
   try {
     const r = await api('sync');
