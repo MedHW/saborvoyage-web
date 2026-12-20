@@ -116,7 +116,9 @@ function render(){
       if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>'<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(eprice(it,m[0]).price)+'</em><small>'+m[3]+'</small></button>').join('')+'</div></div>';
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
-      h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
+      if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
+      else h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
+      if(it.slots&&it.slots.length)h+='<fieldset class="k-pay k-slots"><legend>Horaire</legend>'+it.slots.map(sl=>'<label class="k-opt'+(B.slot===sl[0]?' on':'')+'"><input type="radio" name="kslot" value="'+esc(sl[0])+'"'+(B.slot===sl[0]?' checked':'')+'><span><b>'+esc(sl[1])+'</b></span></label>').join('')+'<p class="k-err" id="k-se" role="alert" hidden></p></fieldset>';
     }else{
       h+=field('Départ','k-fr','<input id="k-fr" value="'+esc(B.from)+'">')+field('Arrivée','k-to','<input id="k-to" placeholder="Hôtel, riad, ville" value="'+esc(B.to)+'">');
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
@@ -135,6 +137,8 @@ function render(){
       h+=Promo.html(B.kind,B.pay);
       if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
     if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
+    if(B.kind==='exc'&&B.item.slots&&B.slot){const sl=B.item.slots.find(x=>x[0]===B.slot);h+='<div class="k-row"><span>Horaire</span><b>'+esc(sl?sl[1]:'')+'</b></div>'}
+    if(B.kind==='exc'&&B.item.pick==='geo'&&B.h)h+='<div class="k-row"><span>Prise en charge</span><b class="notranslate">'+esc(B.h)+'</b></div>';
     if(B.kind==='acc')h+='<div class="k-row"><span>Heure d\'arrivée</span><b>'+(B.arr||'15:00').replace(':','h')+'</b></div><p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-cd"><a href="/conditions/'+(B.kind==='acc'?'logement':'excursion')+'">Conditions de ce service</a></p>';
@@ -151,7 +155,52 @@ function readContact(){
   {const h=g('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}
   B.mail=g('#k-ml').value.trim();const ok=g('#k-ok');if(ok)B.ok=ok.checked;
 }
+/* Prise en charge « lieu Google » : liste de propositions (catalogue puis Google), le client doit en choisir une */
+const pkErr=t=>{const e=body.querySelector('#k-pe');if(e){e.textContent=t;e.hidden=!t}};
+function pkHide(){const ul=body.querySelector('.k-list');if(ul)ul.hidden=true;const i=body.querySelector('#k-h');if(i)i.setAttribute('aria-expanded','false')}
+function pkDraw(ul,res){
+  ul._res=res;ul._i=-1;
+  ul.innerHTML=res.map((l,i)=>'<li role="option" data-i="'+i+'"><span><b class="notranslate">'+esc(l.name)+'</b><small>'+esc(l.sub||l.city||'')+'</small></span></li>').join('');
+  ul.hidden=!res.length;body.querySelector('#k-h').setAttribute('aria-expanded',String(!ul.hidden));
+}
+function pkShow(inp){
+  const q=inp.value.trim(),ul=body.querySelector('.k-list');if(q.length<2){ul.hidden=true;return}
+  const loc=(window.Loc?Loc.search(q,'Marrakech','',''):[]).filter(l=>l.type!=='air'&&l.type!=='rail'&&l.type!=='port').slice(0,4);
+  pkDraw(ul,loc);
+  if(q.length>=3&&window.Geo){clearTimeout(inp._t);inp._t=setTimeout(()=>{Geo.search(q,{lat:31.6295,lng:-7.9811}).then(x=>{
+    if(inp.value.trim()!==q||!document.body.contains(inp))return;const seen=new Set(loc.map(r=>r.name.toLowerCase()));
+    pkDraw(ul,[...loc,...x.filter(r=>!seen.has(r.name.toLowerCase())).slice(0,6)])}).catch(()=>{})},220)}
+}
+function pkPick(l){
+  const inp=body.querySelector('#k-h');if(!inp)return;
+  if(l.g&&l.lat==null){inp.value=l.name;pkHide();Geo.resolve(l).then(x=>{if(inp.value===l.name)pkPick(x)}).catch(()=>pkErr('Adresse introuvable, essayez une autre proposition.'));return}
+  B.pk={id:l.id,name:l.name,city:l.city||'',type:l.type||'',lat:l.lat,lng:l.lng};B.h=l.name;inp.value=l.name;pkHide();pkErr('');
+}
+function pickCheck(btn){
+  const se=body.querySelector('#k-se');
+  if(B.item.slots&&!B.slot){if(se){se.textContent='Choisissez un horaire.';se.hidden=false}window.Stats&&Stats.err('horaire',{x:'exc'});return}
+  if(B.item.pick!=='geo'){B.step=2;B.t0=Date.now();window.Stats&&(Stats.step('contact'),Stats.stay(B));render();bk.querySelector('.k-bk-sheet').scrollTop=0;return}
+  const inp=body.querySelector('#k-h'),q=inp.value.trim();
+  const go=()=>{B.step=2;B.t0=Date.now();window.Stats&&(Stats.step('contact'),Stats.stay(B));render();bk.querySelector('.k-bk-sheet').scrollTop=0};
+  if(B.pk&&B.pk.lat!=null&&q===B.pk.name){go();return}
+  if(!q){pkErr('Indiquez l\'adresse de votre hébergement.');inp.focus();return}
+  btn.disabled=true;
+  (async()=>{try{let p=window.Loc?Loc.search(q,'Marrakech','','')[0]:null;
+    if(!p&&window.Geo){const x=await Geo.search(q,{lat:31.6295,lng:-7.9811});p=x[0]&&(x[0].lat!=null?x[0]:await Geo.resolve(x[0]))}
+    if(p&&p.g&&p.lat==null)p=await Geo.resolve(p);
+    if(!p){pkErr('Adresse introuvable : choisissez une proposition dans la liste.');window.Stats&&Stats.err('adresse introuvable',{x:'exc'});inp.focus();return}
+    B.pk={id:p.id,name:p.name,city:p.city||'',type:p.type||'',lat:p.lat,lng:p.lng};B.h=p.name;go()}
+   catch(_){pkErr('Adresse introuvable : choisissez une proposition dans la liste.');inp.focus()}finally{btn.disabled=false}})();
+}
+body.addEventListener('input',e=>{if(e.target.id==='k-h'&&B.item&&B.item.pick==='geo'){B.pk=null;B.h=e.target.value;pkErr('');pkShow(e.target)}});
+body.addEventListener('focusin',e=>{if(e.target.id==='k-h'&&B.item&&B.item.pick==='geo')pkShow(e.target)});
+body.addEventListener('focusout',e=>{if(e.target.id==='k-h')setTimeout(()=>{if(document.activeElement!==e.target)pkHide()},160)});
+body.addEventListener('mousedown',e=>{if(e.target.closest('.k-list'))e.preventDefault()});
+body.addEventListener('keydown',e=>{const i=e.target;if(i.id!=='k-h'||!B.item||B.item.pick!=='geo')return;const ul=body.querySelector('.k-list'),items=[...ul.querySelectorAll('li[data-i]')];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(ul.hidden)pkShow(i);ul._i=Math.max(0,Math.min(items.length-1,(ul._i??-1)+(e.key==='ArrowDown'?1:-1)));items.forEach((x,n)=>x.classList.toggle('on',n===ul._i))}
+  else if(e.key==='Enter'&&!ul.hidden&&items.length){e.preventDefault();pkPick(ul._res[Math.max(0,ul._i)])}else if(e.key==='Escape')pkHide()});
 body.addEventListener('click',e=>{
+  const li=e.target.closest('.k-list li[data-i]');if(li){const ul=li.parentNode;pkPick(ul._res[+li.dataset.i]);return}
   const rg=e.target.closest('[data-cal=range]');
   if(rg){e.preventDefault();const role=rg.dataset.role,it=B.item,u=B.unit;
     Cal.range({anchor:rg,a:B.a,b:B.b,min:iso(today),focus:role,
@@ -164,6 +213,7 @@ body.addEventListener('click',e=>{
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;
   const to=+g.dataset.go;
+  if(B.step===1&&to===2&&B.kind==='exc'&&(B.item.pick==='geo'||B.item.slots)){pickCheck(g);return}
   if(B.step===2&&to===3){readContact();
     const er=body.querySelector('.k-err');
     const S=window.Stats;
@@ -174,7 +224,7 @@ body.addEventListener('click',e=>{
     if(window.Promo&&Promo.blocked(B.pay)){er.textContent='Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
     const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
-    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00'});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||'',mode:B.mode||''});
+    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00'});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||'',...(B.item.slots?{slot:B.slot||''}:{}),...(B.item.pick==='geo'&&B.pk?{pickup:B.pk}:{}),mode:B.mode||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
     return}
@@ -188,7 +238,8 @@ body.addEventListener('change',e=>{
   if(id==='k-b')B.b=e.target.value>B.a?e.target.value:B.b;
   if(id==='k-ar'){B.arr=e.target.value;return}
   if(id==='k-d')B.d=e.target.value;
-  if(id==='k-h')B.h=e.target.value;
+  if(e.target.name==='kslot'){B.slot=e.target.value;body.querySelectorAll('.k-slots .k-opt').forEach(l=>l.classList.toggle('on',l.contains(e.target)));const se=body.querySelector('#k-se');if(se)se.hidden=true;return}
+  if(id==='k-h'){if(B.item.pick==='geo')return;B.h=e.target.value}
   if(id==='k-fr')B.from=e.target.value;if(id==='k-to')B.to=e.target.value;
   if(e.target.name==='kpay')B.pay=e.target.value;
   if(id==='k-ok'){B.ok=e.target.checked;return}

@@ -145,6 +145,8 @@ function editor(){
       sel('Type','t',d.t||'exc',[['exc','Excursion : le chauffeur emmène et ramène le client'],['att','Attraction : une activité sur place (quad, chameau, parapente…)']])+
       '<div class="sv-2">'+fld('Nombre de personnes maximum','max',d.max||'',{num:1,ph:'20',hint:'Vide : 20. Excursion Spéciale : 4.'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+
+      sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
+      fld('Horaires proposés','slots',(d.slots||[]).map(x=>x[1]).join('\n'),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
       fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
       '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Valable pour tous les clients, sans code. Le prix barré, l\'étiquette rouge et le nouveau prix s\'affichent sur le site, et le paiement utilise le prix réduit. Pour la retirer : « Non ».</p>'+
       sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
@@ -321,7 +323,9 @@ async function save(){
       if(!okd(dt(pr.from))||!okd(dt(pr.to))){toast('Dates de promotion : AAAA-MM-JJ (par exemple 2026-12-31).');return}
     }
     const mx=Math.round(+d.max||0);
-    data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),
+    const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
+    const sl=String(d.slots||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
+    data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
