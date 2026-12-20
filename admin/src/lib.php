@@ -386,9 +386,9 @@ function exc_sunset_ph_migrate(): void {
         if (q('SELECT 1 FROM meta WHERE k=?', ['exc_sunset_ph'])->fetch()) return;
         $d = doc_get('exc', 'agafay-sunset');
         $n = 0;
-        if (is_array($d) && (($d['ph'][0] ?? '') === 'u_agafay_dusk')) {
-            $d['ph'] = ['u_agafay_diner', 'u_agafay_tente', 'u_agafay_pergola', 'u_agafay_salle'];
-            unset($d['cr']);
+        if (is_array($d)) {
+            if (($d['ph'][0] ?? '') === 'u_agafay_dusk') { $d['ph'] = ['u_agafay_diner', 'u_agafay_tente', 'u_agafay_pergola', 'u_agafay_salle']; unset($d['cr']); }
+            if (!isset($d['g'])) { $d['p'] = 500; $d['g'] = 390; } // privée 500 MAD, en groupe 390 MAD
             doc_put('exc', 'agafay-sunset', $d, 'migration'); $n++;
         }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_sunset_ph', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
