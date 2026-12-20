@@ -149,6 +149,17 @@ app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 0, 'wa' => '+212
 ok(app_driver_create($boss, 'Samir Alami', 'samir', 'corta')[0] === false, 'clave débil rechazada');
 ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === true, 'chófer creado desde la app');
 ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
+app_driver_create($boss, 'Temporal Test', 'temporal1', 'Sabor-Temp-2026-x');
+$sam = q("SELECT * FROM cal_users WHERE username='temporal1'")->fetch();
+ok(app_driver_remove($boss, (int)$sam['id']) === true && (int)q('SELECT active FROM cal_users WHERE id=?', [$sam['id']])->fetch()['active'] === 0, 'chófer retirado: desactivado');
+ok(app_driver_remove($boss, (int)$sam['id']) === false, 'retirar dos veces no hace nada');
+/* recepción: solo logements; el resto cerrado */
+$rc = ['role' => 'reception'];
+ok(rcp_page($rc, '/contenu') && rcp_page($rc, '/account') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/promos') && !rcp_page($rc, '/bureaucratie') && !rcp_page($rc, '/users') && !rcp_page($rc, '/stats') && !rcp_page($rc, '/chauffeur'), 'recepción: páginas permitidas/cerradas');
+ok(rcp_page(['role' => 'owner'], '/promos'), 'owner no afectado');
+ok(rcp_api_ok('/api/doc/acc/villa-x', 'PUT') && rcp_api_ok('/api/doc/px/a--u1', 'PUT') && rcp_api_ok('/api/upload', 'POST') && rcp_api_ok('/api/ical/sync', 'POST'), 'recepción: API de alojamientos');
+ok(!rcp_api_ok('/api/doc/acc/villa-x', 'DELETE') && !rcp_api_ok('/api/doc/tarif/conf', 'PUT') && !rcp_api_ok('/api/doc/site/main', 'PUT') && !rcp_api_ok('/api/doc/fleet/x', 'PUT') && !rcp_api_ok('/api/booking/SV-AAAAAAA', 'GET'), 'recepción: tarifas, ajustes, flota y borrar logement cerrados');
+ok(can_edit($rc), 'recepción puede editar lo permitido');
 $sm = q("SELECT * FROM cal_users WHERE username='samir'")->fetch(); ok($sm && app_role($sm) === 'driver' && (int)$sm['prof_done'] === 0 && tc_login('samir', 'Sabor-Samir-2026')[0] !== null, 'entra con su clave y le falta completar el perfil');
 
 /* --- el admin dentro de la app es solo para dirección --- */

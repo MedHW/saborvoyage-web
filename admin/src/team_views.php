@@ -11,13 +11,14 @@ declare(strict_types=1);
 const TM_GROUPS = [
     'admin'   => ['Administrateurs', 'Accès complet : réservations, contenu, prix, équipe.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
+    'reception' => ['Réception', 'Alojamientos + trajets : gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
     'driver'  => ['Chauffeurs', 'Ne voit que ses propres services (calendrier et application).'],
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Administrateur', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Administrateur', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
@@ -55,7 +56,7 @@ function tm_page(array $u, string $title, string $body, string $crumb = ''): nev
 
 /** Rôle « interface » d'une ligne : [type a|c, clé de groupe]. */
 function tm_group(string $type, array $r): string {
-    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : 'admin';
+    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : 'admin');
     return tc_role($r);
 }
 /** Éléments (id => nom) que peut gérer un gestionnaire de logements (acc) ou d'excursions (exc). */
@@ -241,9 +242,13 @@ function team_route(array $u, string $path, string $method): never {
                 if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) tm_back($here, 'err', 'Cet utilisateur existe déjà.');
             }
             $now = gmdate('Y-m-d H:i:s'); $photoFile = $_FILES['photo'] ?? null;
-            if ($g === 'admin' || $g === 'support') {
+            if ($g === 'admin' || $g === 'support' || $g === 'reception') {
                 $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : null;
-                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : 'viewer', pw_hash($pw), $now, $sc]);
+                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : ($g === 'reception' ? 'reception' : 'viewer'), pw_hash($pw), $now, $sc]);
+                if ($g === 'reception') {   // même personne dans l'application : direction sans accès aux chiffres, avec le même mot de passe
+                    $ua = $un . '.app';
+                    if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), 'tr,ex,ac', 'edit', 0, 'boss', '', $now]);
+                }
                 $id = (int)q('SELECT id FROM users WHERE username=?', [$un])->fetch()['id']; $tbl = 'users'; $dest = '/users/a/' . $id;
                 audit('user_cree', $u, 'user', $un, $g);
             } else {

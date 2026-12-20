@@ -128,6 +128,10 @@ if (str_starts_with($path, '/app/api/')) {
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
+    if ($api === 'driver/delete' && $method === 'POST') {
+        if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        json_out(app_driver_remove($au, (int)($in['id'] ?? 0)) ? ['ok' => true] : ['error' => 'notfound'], 200);
+    }
     if ($api === 'chat') {
         if ($method === 'POST') {
             $text = (string)($in['text'] ?? '');

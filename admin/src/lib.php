@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule'];
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
 const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev'];
 
 function root_dir(): string { return dirname(__DIR__); }
@@ -76,7 +76,7 @@ function me(): ?array {
     $_SESSION['seen'] = time();
     return $u;
 }
-function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager'], true); }
+function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception'], true); }
 
 /* ---------- Registro de actividad ---------- */
 function audit(string $action, ?array $u, string $kind = '', string $ref = '', string $detail = ''): void {

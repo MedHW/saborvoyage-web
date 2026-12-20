@@ -499,6 +499,16 @@ function app_profile_save(array $u, array $in): ?string {
     q('UPDATE cal_users SET phone=?, wa=?, email=?, prof_done=1 WHERE id=?', [$tel, $wa, $em, $u['id']]);
     return null;
 }
+/** Retire un chauffeur : plus de connexion, plus dans les listes ; l'historique des services reste. */
+function app_driver_remove(array $by, int $id): bool {
+    $d = q("SELECT * FROM cal_users WHERE id=? AND role='driver' AND active=1", [$id])->fetch();
+    if (!$d) return false;
+    q('UPDATE cal_users SET active=0 WHERE id=?', [$id]);
+    app_revoke_all($id); q('DELETE FROM app_push WHERE user_id=?', [$id]);
+    app_rev_bump();
+    audit('app_chauffeur_retire', ['id' => null, 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $d['username']);
+    return true;
+}
 function app_driver_create(array $by, string $name, string $username, string $pw): array {
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
     if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];
