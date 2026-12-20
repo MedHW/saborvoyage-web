@@ -387,7 +387,7 @@ function exc_sunset_ph_migrate(): void {
         $d = doc_get('exc', 'agafay-sunset');
         $n = 0;
         if (is_array($d)) {
-            if (($d['ph'][0] ?? '') === 'u_agafay_dusk') { $d['ph'] = ['u_agafay_diner', 'u_agafay_tente', 'u_agafay_pergola', 'u_agafay_salle']; unset($d['cr']); }
+            if (($d['ph'][0] ?? '') === 'u_agafay_dusk') { $d['ph'] = ['u_agafay_diner', 'u_exc_buffet', 'u_agafay_tente', 'u_agafay_pergola', 'u_agafay_salle']; unset($d['cr']); }
             if (!isset($d['g'])) { $d['p'] = 500; $d['g'] = 390; } // privée 500 MAD, en groupe 390 MAD
             doc_put('exc', 'agafay-sunset', $d, 'migration'); $n++;
         }
