@@ -168,6 +168,13 @@ q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash('Otra-Clave-9'), 'rc
 q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash('Clave-Rcp-1'), 'rcptest']); q('UPDATE cal_users SET pass_hash=? WHERE username=?', [pw_hash('Clave-Rcp-1'), 'rcptest.app']);
 [$ra] = app_login('RCPtest', 'Clave-Rcp-1'); ok($ra && $ra['username'] === 'rcptest.app', 'usuario sin distinguir mayúsculas (app)');
 [$rb] = tc_login('RcpTest.APP', 'Clave-Rcp-1'); ok($rb && $rb['username'] === 'rcptest.app', 'usuario sin distinguir mayúsculas (calendario)');
+$dp = app_day_payload(q("SELECT * FROM cal_users WHERE username='rcptest.app'")->fetch(), today_ma());
+ok($dp['admin_url'] !== '' && $dp['admin_sso'] === true, 'recepción: pestaña Admin solo por enlace de un solo uso');
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', ['otro-jefe', 'Otro', pw_hash('Clave-Otro-1'), 'tr', 'edit', 0, 'boss', '', gmdate('Y-m-d H:i:s')]);
+$dp2 = app_day_payload(q("SELECT * FROM cal_users WHERE username='otro-jefe'")->fetch(), today_ma());
+ok($dp2['admin_url'] === '' && $dp2['admin_sso'] === false, 'otra cuenta de dirección: sin pestaña Admin');
+$dp3 = app_day_payload(q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch(), today_ma());
+ok($dp3['admin_url'] !== '' && $dp3['admin_sso'] === false, 'propiedad: pestaña Admin directa');
 ok(rcp_locked_cal(['username' => 'rcptest.app']) && !rcp_locked_cal(['username' => 'mohamed']) && !rcp_locked_cal(['username' => 'zzz.app']), 'acceso .app de recepción: clave bloqueada');
 ok(can_edit($rc) && rcp_page($rc, '/trajets'), 'recepción puede editar lo permitido y entrar en trayectos');
 ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');

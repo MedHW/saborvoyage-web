@@ -141,7 +141,7 @@ if (str_starts_with($path, '/app/api/')) {
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
-    if ($api === 'admin/link' && $method === 'POST') {   // réception : ouvre l'administration limitée sans second mot de passe
+    if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
         if (!$ur) json_out(['error' => 'forbidden'], 403);
