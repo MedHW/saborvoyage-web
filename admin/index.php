@@ -451,7 +451,7 @@ if ($path === '/account') {
     }
     shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>' . pk_account_card($u)
       . '<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
-      . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
+      . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (4 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<button class="sv-btn">Enregistrer</button></form>'
       . '<form method="post" class="sv-card flat"><h2>Double vérification (2FA)</h2><p class="hint">Si vous avez changé de téléphone, ou si la clé a été vue par quelqu\'un d\'autre, générez une nouvelle clé. L\'ancienne cesse de fonctionner et vous serez déconnecté : à la prochaine connexion, le site affichera la nouvelle clé à ajouter dans Google Authenticator.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="newkey">'

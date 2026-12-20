@@ -52,5 +52,5 @@ page('Installation', '<div class="sv-login"><form class="sv-card" method="post">
   . '<p class="hint">Base de données MySQL créée dans hPanel (Bases de données → Gestion). Serveur : localhost.</p>'
   . field('Serveur', 'host', 'text', 'required', $v['host']) . field('Nom de la base', 'name', 'text', 'required', $v['name']) . field('Utilisateur de la base', 'dbuser', 'text', 'required autocomplete="off"', $v['dbuser']) . field('Mot de passe de la base', 'dbpass', 'password', 'autocomplete="off"')
   . '<hr><p class="hint">Compte propriétaire de l\'administration.</p>'
-  . field('Utilisateur', 'user', 'text', 'required autocapitalize="none"', $v['user']) . field('Mot de passe (10 caractères minimum)', 'pass', 'password', 'required autocomplete="new-password"') . field('Répéter le mot de passe', 'pass2', 'password', 'required autocomplete="new-password"')
+  . field('Utilisateur', 'user', 'text', 'required autocapitalize="none"', $v['user']) . field('Mot de passe (4 caractères minimum)', 'pass', 'password', 'required autocomplete="new-password"') . field('Répéter le mot de passe', 'pass2', 'password', 'required autocomplete="new-password"')
   . '<button class="sv-btn">Installer</button></form></div>');

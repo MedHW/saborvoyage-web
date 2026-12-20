@@ -146,7 +146,7 @@ ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 1, 'email' =>
 ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 1]) === null, 'correo opcional');
 $hz2 = q('SELECT * FROM cal_users WHERE id=?', [$hz['id']])->fetch(); ok($hz2['wa'] === '+212 600 123 456' && (int)$hz2['prof_done'] === 1, '«mismo número» copia el teléfono al WhatsApp');
 app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 0, 'wa' => '+212 611 222 333', 'email' => 'h@x.com']); ok(q('SELECT wa FROM cal_users WHERE id=?', [$hz['id']])->fetch()['wa'] === '+212 611 222 333', 'WhatsApp distinto guardado');
-ok(app_driver_create($boss, 'Samir Alami', 'samir', 'corta')[0] === false, 'clave débil rechazada');
+ok(app_driver_create($boss, 'Samir Alami', 'samir', 'abc')[0] === false, 'clave débil rechazada');
 ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === true, 'chófer creado desde la app');
 ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
 app_driver_create($boss, 'Temporal Test', 'temporal1', 'Sabor-Temp-2026-x');
