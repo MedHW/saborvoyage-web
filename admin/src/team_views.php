@@ -156,7 +156,10 @@ function team_route(array $u, string $path, string $method): never {
             if ($type === 'c' && $do === 'dev_revoke') { $n = app_revoke_all($id); audit('app_appareils_deconnectes', $u, 'user', 'cal:' . $r['username'], $n . ' appareil(s)'); tm_back($path, 'ok', 'Tous les appareils sont déconnectés (' . $n . ').'); }
             if ($do === 'setpw') {
                 $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
-                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') app_revoke_all($id); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
+                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') app_revoke_all($id);
+                /* réception : un seul identifiant et un seul mot de passe pour l'administration et l'application */
+                if ($type === 'a' && $r['role'] === 'reception' && ($ca = q('SELECT id FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
+                if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr($r['username'], 0, -4)])->fetch())) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
             if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
             if ($type === 'a' && $do === 'role' && isset(ROLES[$_POST['role'] ?? ''])) {
