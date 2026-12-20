@@ -240,6 +240,15 @@ if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
 }
 
 /* ---------- Login ---------- */
+if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton à usage unique, 60 s
+    $t = (string)($_GET['t'] ?? ''); $k = 'asso:' . hash('sha256', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
+    header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
+    if ($v !== null) nt_meta_set($k, '');
+    [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
+    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role='reception'", [(int)$uid])->fetch() : null;
+    if (!$ur) { header('Location: /login'); exit; }
+    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: /contenu'); exit;
+}
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
     $un = mb_strtolower(trim((string)($_POST['username'] ?? '')));

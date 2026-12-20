@@ -66,9 +66,12 @@ if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : 
     if ($v !== null) { nt_meta_set($k, ''); }
     [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
     $au = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM cal_users WHERE id=? AND active=1 AND role='boss'", [(int)$uid])->fetch() : null;
-    if (!$au) { header('Location: /app', true, 302); exit; }
-    app_issue($au, true);
-    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>…</title><script>location.replace("/app")</script><noscript><a href="/app">Continuer</a></noscript>'; exit;   // page intermédiaire : le cookie Strict part avec la navigation suivante
+    $old = (string)($_COOKIE[APP_COOKIE] ?? '');
+    if (preg_match('/^[a-f0-9]{64}$/', $old)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $old)]);   // jamais de session précédente conservée dans ce navigateur
+    if (!$au) { app_logout(); header('Location: /app', true, 302); exit; }
+    app_issue($au, true); $want = (int)$au['id'];
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>…</title><script>try{Object.keys(localStorage).filter(function(k){return k.indexOf("sv_day_")===0}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}'
+      . 'fetch("/app/api/day",{credentials:"same-origin",headers:{"X-SV-App":"1"}}).then(function(r){return r.json()}).then(function(d){if(d&&d.me&&d.me.id===' . $want . ')location.replace("/app");else fetch("/app/api/logout",{method:"POST",credentials:"same-origin",headers:{"X-SV-App":"1","Content-Type":"application/json"},body:"{}"}).then(function(){location.replace("/app")})}).catch(function(){location.replace("/app")})</script><noscript><a href="/app">Continuer</a></noscript>'; exit;   // page intermédiaire : le cookie Strict part avec la navigation suivante
 }
 if ($path === '/app/manifest.webmanifest') {
     header('Content-Type: application/manifest+json'); header('Cache-Control: no-cache');
@@ -137,6 +140,13 @@ if (str_starts_with($path, '/app/api/')) {
         if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
+    }
+    if ($api === 'admin/link' && $method === 'POST') {   // réception : ouvre l'administration limitée sans second mot de passe
+        $un = (string)$au['username'];
+        $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
+        if (!$ur) json_out(['error' => 'forbidden'], 403);
+        $t = bin2hex(random_bytes(24)); nt_meta_set('asso:' . hash('sha256', $t), $ur['id'] . '|' . (time() + 60));
+        json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
     }
     if ($api === 'driver/delete' && $method === 'POST') {
         if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
