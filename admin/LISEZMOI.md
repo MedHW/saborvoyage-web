@@ -118,3 +118,7 @@ PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. 
 - Cuentas: `admin` (Badr; se rellena el nombre si estaba vacío) y `admin2` (Mohamed, owner), creada una vez con hash bcrypt en `PK_ADMIN2_HASH`. Cambiar la clave desde Mon compte en cuanto se pueda.
 - Dentro de la app (iframe), el iframe lleva `allow="publickey-credentials-get/create"` hacia admin.*.
 - Pruebas: `admin/tests/passkey_test.php` (CI) y comprobación manual con autenticador virtual de Chromium.
+
+## Carte en direct de los chóferes (20-dic)
+- El chófer envía su posición (`POST /app/api/loc`, cada 30 s) solo mientras la app está abierta y visible y tiene permiso de ubicación; tabla `app_loc` (una fila por chófer, solo la última posición). La app lo explica en Compte.
+- Dirección: Chauffeurs → «Carte en direct» (`GET /app/api/fleet`, refresco cada 5 s): mapa MapLibre (OpenFreeMap, copia local en `calendar/assets/maplibre`) con un marcador por chófer (atenuado si lleva más de 2 min sin señal) y lista con servicio actual, distancia a su destino, Google Maps, llamada y mensaje.
