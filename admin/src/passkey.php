@@ -172,3 +172,13 @@ function pk_account_card(array $u): string {
       . 'if(window.SVPK&&SVPK.supported){a.hidden=false;a.onclick=function(){e.hidden=true;a.disabled=true;SVPK.register(C,document.getElementById("pk-name").value).then(function(){location.reload()}).catch(function(x){a.disabled=false;if(x&&x.name==="NotAllowedError")return;er((x&&x.message)||"Échec")})}}else{er("Ce navigateur ne gère pas l\'empreinte.")}'
       . 'document.querySelectorAll("[data-pkdel]").forEach(function(b){b.onclick=function(){SVPK.remove(C,b.dataset.pkdel).then(function(){location.reload()})}})})()</script></section>';
 }
+
+/** « admin.khadija » → « khadija » (demande de Mohamed) : renomme l'accès administration et l'accès application, sans toucher aux mots de passe. */
+function rcp_rename_khadija(): void {
+    try {
+        $r = q("SELECT id FROM users WHERE username='admin.khadija' AND role='reception'")->fetch();
+        if ($r && !q("SELECT 1 FROM users WHERE username='khadija'")->fetch()) { q("UPDATE users SET username='khadija' WHERE id=?", [$r['id']]); audit('user_renomme', null, 'user', 'khadija', 'admin.khadija → khadija'); }
+        $c = q("SELECT id FROM cal_users WHERE username='admin.khadija.app'")->fetch();
+        if ($c && !q("SELECT 1 FROM cal_users WHERE username='khadija.app'")->fetch()) { q("UPDATE cal_users SET username='khadija.app' WHERE id=?", [$c['id']]); app_revoke_all((int)$c['id']); }
+    } catch (Throwable $e) { error_log('rcp_rename_khadija: ' . $e->getMessage()); }
+}
