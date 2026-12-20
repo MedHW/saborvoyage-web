@@ -78,6 +78,13 @@ const D = {
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
   f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
   f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
+  drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
+  choose: ['Choisir', 'Choose', 'Elegir', 'اختيار'],
+  remove: ['Retirer le chauffeur', 'Remove driver', 'Quitar conductor', 'إزالة السائق'],
+  off_l: ['Hors ligne', 'Offline', 'Sin conexión', 'غير متصل'],
+  f_ons: ['en ligne', 'online', 'en línea', 'متصلون'],
+  f_on1: ['en ligne', 'online', 'en línea', 'متصل'],
+  f_none: ['Aucun en ligne', 'None online', 'Ninguno en línea', 'لا أحد متصل'],
   f_live: ['En ligne', 'Online', 'En línea', 'متصل'],
   f_seen: ['Vu il y a', 'Seen', 'Visto hace', 'آخر ظهور'],
   f_noloc: ['Pas de position', 'No position', 'Sin posición', 'لا موقع'],
@@ -423,10 +430,18 @@ function filterBar(d) {
   const sel = (k, opts) => `<select class="fs ${S.f[k] !== 'all' ? 'on' : ''}" data-f="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === S.f[k] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   return `<div class="fr">${sel('city', [['all', T('city')]].concat(cities.map(c => [c, c])))}${sel('drv', [['all', T('driver')], ['-', T('unassigned')]].concat(d.drivers.map(x => [x.name, x.name])))}${sel('type', [['all', T('type_')], ['trf', T('trf')], ['exc', T('exc')], ['acc', T('acc')], ['chauf', T('chauf')]])}</div>`;
 }
+function pickSheet(d) {
+  if (!S.pickId || !d.edit) return '';
+  const s = d.services.find(v => v.id === S.pickId); if (!s) return '';
+  const fl = {}; (S.fleet || []).forEach(x => { fl[x.id] = x; });
+  const rows = d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, c = d.colors[x.name] || '#555';
+    return `<button class="po ${on ? 'on' : ''}" data-assign="${esc(s.id)}" data-who="${esc(on ? '' : x.name)}"><span class="av" style="background:${esc(c)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><small class="${f.live ? 'lv' : ''}">${f.live ? '● ' + esc(T('f_live')) : esc(T('off_l'))}</small></span>${on ? '<em>✓</em>' : ''}</button>`; }).join('');
+  return `<div class="shs" data-pickx></div><div class="sh"><div class="shh"><b>${esc(T('drv_l'))}</b><button class="ib" data-pickx aria-label="×">×</button></div><div class="shb">${rows}${s.who ? `<button class="po rm" data-assign="${esc(s.id)}" data-who="">${esc(T('remove'))}</button>` : ''}</div></div>`;
+}
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
   let h = '';
-  if (s.type !== 'acc' && s.state !== 'done' && d.edit) h += `<div class="dp">${d.drivers.map(x => `<button class="${s.who === x.name ? 'on' : ''}" style="--c:${esc(d.colors[x.name] || '#555')}" data-assign="${esc(s.id)}" data-who="${esc(s.who === x.name ? '' : x.name)}"><i></i>${esc(x.name)}</button>`).join('')}</div>`;
+  if (s.type !== 'acc' && s.state !== 'done' && d.edit) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
   h += '<div class="act">';
   if (drvo && drvo.phone) h += iconLink('phone', T('call_drv'), 'tel:' + tel(drvo.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
@@ -501,7 +516,8 @@ function teamTab(d) {
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
-  h += `<button class="card fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b><small>${esc(T('f_sub'))}</small></span><i>›</i></button>`;
+  const lv = (S.fleet || []).filter(x => x.live);
+  h += `<button class="card fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
   const th = S.threads || [];
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   return h;
@@ -554,7 +570,7 @@ function render() {
   const ttl = showDay ? (admin ? T('dir') : T('n_day')) : T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : S.tab === 'adm' ? 'adm' : 'acc'));
   const dayHdr = `<div class="dt">${esc(ttl)}</div>`;
   const dayBar = showDay ? `<div class="dbar"><button class="dpr" data-day="-1" aria-label="‹">‹</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">›</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button></div>` : '';
-  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header>${dayBar}<main class="body${S.tab === 'adm' ? ' adm' : ''}" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : k === 'adm' ? 'adm' : 'acc')))}${badge(k)}</button>`).join('')}</nav><div id="toast" class="toast"></div>`;
+  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header>${dayBar}<main class="body${S.tab === 'adm' ? ' adm' : ''}" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : k === 'adm' ? 'adm' : 'acc')))}${badge(k)}</button>`).join('')}</nav>${pickSheet(d)}<div id="toast" class="toast"></div>`;
   if (S.tab === 'team' && S.map && !S.th) initFleet();
   const mb = $('#mainb'); if (mb) { mb.scrollTop = keep; if (S.tab === 'cal' && S.tabShown !== 'cal') { const n = new Date(d.now), p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'); const cw = $('.cwx'); if (cw) cw.scrollTop = Math.max(0, ((+p[0] - 7) * 60 + +p[1]) - 90); } S.tabShown = S.tab; }
   if (S.tab === 'cal' && cwKeep) { const cw = $('.cwx'); if (cw) cw.scrollTop = cwKeep; }
@@ -566,7 +582,7 @@ async function aux() {
   else if (S.tab === 'team') loadThreads();
   render();
 }
-async function loadThreads() { try { S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
+async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
 const nearBottom = () => { const mb = $('#mainb'); return !mb || mb.scrollHeight - mb.scrollTop - mb.clientHeight < 120; };
 async function openThread(id, quiet, soft) {
   const d = S.data, x = d.drivers.find(v => v.id === id); if (!x) return;
@@ -583,7 +599,7 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-pickx],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a')) return;
   const g = k => b.dataset[k];
@@ -603,7 +619,9 @@ root.addEventListener('click', async e => {
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); S.open[g('go')] = true; render(); }
   else if (g('open') !== undefined) { if (e.target.closest('.exp,.act,.dp,.tl,.issue')) return; S.open[g('open')] = !S.open[g('open')]; render(); }
   else if (g('csel') !== undefined) { S.cs = S.cs === g('csel') ? null : g('csel'); render(); }
-  else if (g('assign') !== undefined) { await act('assign', { ev: g('assign'), who: g('who') }); }
+  else if (b.hasAttribute('data-pickx')) { S.pickId = null; render(); }
+  else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
+  else if (g('assign') !== undefined) { S.pickId = null; await act('assign', { ev: g('assign'), who: g('who') }); }
   else if (g('thread') !== undefined) { await openThread(+g('thread')); }
   else if (b.hasAttribute('data-back')) { S.th = null; render(); loadThreads(); }
   else if (b.hasAttribute('data-map')) { S.map = true; render(); }
