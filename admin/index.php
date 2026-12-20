@@ -493,11 +493,11 @@ if ($path === '/a-venir') { pend_page($u); }
 if ($path === '/taches') { ensure_tc_schema(); admin_tasks_page($u); }
 
 /* ---------- Solo propietario ---------- */
-if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }
+if (!in_array($u['role'], ['owner', 'reception'], true) || ($u['role'] === 'reception' && $path !== '/users' && !str_starts_with($path, '/users/'))) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }
 
 if ($path === '/users' || str_starts_with($path, '/users/')) team_route($u, $path, $method);
 
-if ($path === '/log') activity_page($u);
+if ($path === '/log' && $u['role'] === 'owner') activity_page($u);
 
 http_response_code(404);
 shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>');
