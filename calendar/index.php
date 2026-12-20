@@ -231,6 +231,7 @@ if (!$u) {
 }
 if ($path === '/password') {
     $msg = ''; $okm = false;
+    if (rcp_locked_cal($u)) { header('Location: /', true, 302); exit; }   // le mot de passe de la réception est géré par le propriétaire
     if ($method === 'POST') {
         $cur = (string)($_POST['cur'] ?? ''); $new = (string)($_POST['new'] ?? ''); $rep = (string)($_POST['rep'] ?? '');
         $key = mb_substr('tcpw:' . $u['username'], 0, 40);
@@ -305,7 +306,7 @@ $tabs = function (string $on) use ($mine, $slug, $hasTasks): string {
     return $t;
 };
 $av = function () use ($u): string { $p = photo_url((string)($u['photo'] ?? ''), '/assets/ph/'); return $p ? '<img class="av" src="' . h($p) . '" alt="" width="28" height="28">' : '<i class="av">' . h(mb_strtoupper(mb_substr(tc_label($u), 0, 1))) . '</i>'; };
-$meBox = fn() => '<div class="me" id="me"><button type="button" class="avb" aria-label="Mon compte" aria-expanded="false" onclick="var m=document.getElementById(\'me\');m.classList.toggle(\'open\');this.setAttribute(\'aria-expanded\',m.classList.contains(\'open\'))">' . $av() . '</button><span>' . h(tc_label($u)) . '</span><a href="/password">' . tc_t('pw_link') . '</a><a href="/logout">Quitter</a></div>';
+$meBox = fn() => '<div class="me" id="me"><button type="button" class="avb" aria-label="Mon compte" aria-expanded="false" onclick="var m=document.getElementById(\'me\');m.classList.toggle(\'open\');this.setAttribute(\'aria-expanded\',m.classList.contains(\'open\'))">' . $av() . '</button><span>' . h(tc_label($u)) . '</span>' . (rcp_locked_cal($u) ? '' : '<a href="/password">' . tc_t('pw_link') . '</a>') . '<a href="/logout">Quitter</a></div>';
 if (trim($path, '/') === 'taches') {
     if (!$hasTasks) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Les tâches ne sont pas activées pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
     $boot = '<script>window.TK=' . json_encode(['csrf' => csrf(), 'user' => tc_label($u)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tk.js?v=' . tc_av('tk.js') . '"></script>';

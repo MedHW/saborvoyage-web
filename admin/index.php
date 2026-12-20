@@ -437,7 +437,9 @@ if (str_starts_with($path, '/api/')) {
 /* ---------- Mi cuenta ---------- */
 if ($path === '/account') {
     $msg = ''; $err = '';
-    if ($method === 'POST' && ($_POST['do'] ?? '') === 'newkey') {
+    $rcpA = $u['role'] === 'reception';   // la réception ne change ni son mot de passe ni une clé 2FA (inutile pour elle) : le propriétaire s'en charge
+    if ($rcpA && $method === 'POST') { $err = 'Seul le propriétaire peut modifier ce compte.'; }
+    elseif ($method === 'POST' && ($_POST['do'] ?? '') === 'newkey') {
         /* regenerar la clave de la doble verificacion: pide la contrasena, invalida la clave anterior y cierra la sesion */
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée.';
         elseif (!password_verify((string)($_POST['pw'] ?? ''), $u['pass_hash'])) { $err = 'Mot de passe incorrect.'; audit('2fa_regen_echec', $u); }
@@ -453,13 +455,13 @@ if ($path === '/account') {
         elseif ($e = pw_strong((string)$_POST['new'])) $err = $e;
         else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
     }
-    shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>' . pk_account_card($u)
-      . '<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
+    shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>' . pk_account_card($u) . ($rcpA ? '<p class="hint">Votre mot de passe est géré par le propriétaire.</p>' . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') : '')
+      . ($rcpA ? '' : ('<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (4 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '') . '<button class="sv-btn">Enregistrer</button></form>'
       . '<form method="post" class="sv-card flat"><h2>Double vérification (2FA)</h2><p class="hint">Si vous avez changé de téléphone, ou si la clé a été vue par quelqu\'un d\'autre, générez une nouvelle clé. L\'ancienne cesse de fonctionner et vous serez déconnecté : à la prochaine connexion, le site affichera la nouvelle clé à ajouter dans Google Authenticator.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="newkey">'
-      . field('Votre mot de passe', 'pw', 'password', 'autocomplete="current-password" required') . '<button class="sv-btn ghost">Générer une nouvelle clé</button></form>');
+      . field('Votre mot de passe', 'pw', 'password', 'autocomplete="current-password" required') . '<button class="sv-btn ghost">Générer une nouvelle clé</button></form>')));
 }
 
 /* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */

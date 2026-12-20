@@ -23,6 +23,12 @@ function sup_allows(array $u, string $section): bool {
     $sc = sup_scope($u);
     return $sc === null || in_array($section, $sc, true);
 }
+/** Accès application d'une réceptionniste (« <utilisateur>.app ») : mot de passe géré par le propriétaire. */
+function rcp_locked_cal(array $c): bool {
+    $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
+    $r = q('SELECT role FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
+    return $r && $r['role'] === 'reception';
+}
 /** Accueil de la réception : trois grandes entrées. */
 function rcp_home(array $u): never {
     $c = fn($href, $t, $d) => '<a class="sv-tm-role-card" href="' . $href . '"><b>' . h($t) . '</b><span>' . h($d) . '</span></a>';
