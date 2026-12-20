@@ -472,6 +472,7 @@ function renderOnb() {
   const d = S.data;
   root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></header><main class="body"><h1 class="h big1">${esc(T('onb_t'))}, ${esc(d.me.name)}</h1><p class="mt" style="font-size:15px;margin:0 0 16px">${esc(T('onb_s'))}</p>${profForm(d, false)}</main>`;
 }
+const admOrigin = u => { try { return new URL(u).origin; } catch (e) { return '*'; } };
 function render() {
   const d = S.data; if (!d) return; setDir();
   if (d.role === 'driver' && !d.me.prof) return renderOnb();
