@@ -61,7 +61,7 @@ if ($path === '/cron/app') {
     $r = app_tick(true); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
 if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
-    ensure_app_schema(); $t = (string)($_GET['t'] ?? ''); $k = 'sso:' . hash('sha256', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
+    ensure_app_schema(); $t = (string)($_GET['t'] ?? ''); $k = sso_key('sso:', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
     if ($v !== null) { nt_meta_set($k, ''); }
     [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
@@ -145,7 +145,7 @@ if (str_starts_with($path, '/app/api/')) {
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
         if (!$ur) json_out(['error' => 'forbidden'], 403);
-        $t = bin2hex(random_bytes(24)); nt_meta_set('asso:' . hash('sha256', $t), $ur['id'] . '|' . (time() + 60));
+        $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60));
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
     }
     if ($api === 'driver/delete' && $method === 'POST') {

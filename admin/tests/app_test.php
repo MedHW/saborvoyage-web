@@ -176,6 +176,8 @@ ok($dp2['admin_url'] === '' && $dp2['admin_sso'] === false, 'otra cuenta de dire
 $dp3 = app_day_payload(q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch(), today_ma());
 ok($dp3['admin_url'] !== '' && $dp3['admin_sso'] === false, 'propiedad: pestaña Admin directa');
 ok(rcp_locked_cal(['username' => 'rcptest.app']) && !rcp_locked_cal(['username' => 'mohamed']) && !rcp_locked_cal(['username' => 'zzz.app']), 'acceso .app de recepción: clave bloqueada');
+ok(strlen(sso_key('asso:', 'x')) <= 40 && strlen(sso_key('sso:', 'x')) <= 40, 'clave del jeton SSO cabe en meta.k (VARCHAR 40)');
+nt_meta_set(sso_key('sso:', 'abc'), '7|9999999999'); ok(nt_meta_get(sso_key('sso:', 'abc')) === '7|9999999999', 'el jeton SSO se guarda y se encuentra');
 ok(can_edit($rc) && rcp_page($rc, '/trajets'), 'recepción puede editar lo permitido y entrar en trayectos');
 ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');
 $rcf = ['role' => 'reception', 'scope' => 'resa,stats,bad'];
