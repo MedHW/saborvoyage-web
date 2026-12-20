@@ -159,7 +159,7 @@ ok(rcp_page($rc, '/contenu') && rcp_page($rc, '/account') && !rcp_page($rc, '/re
 ok(rcp_page(['role' => 'owner'], '/promos'), 'owner no afectado');
 ok(rcp_api_ok('/api/doc/acc/villa-x', 'PUT') && rcp_api_ok('/api/doc/px/a--u1', 'PUT') && rcp_api_ok('/api/upload', 'POST') && rcp_api_ok('/api/ical/sync', 'POST'), 'recepción: API de alojamientos');
 ok(!rcp_api_ok('/api/doc/acc/villa-x', 'DELETE') && !rcp_api_ok('/api/doc/tarif/conf', 'PUT') && !rcp_api_ok('/api/doc/site/main', 'PUT') && !rcp_api_ok('/api/doc/fleet/x', 'PUT') && !rcp_api_ok('/api/booking/SV-AAAAAAA', 'GET'), 'recepción: tarifas, ajustes, flota y borrar logement cerrados');
-ok(can_edit($rc), 'recepción puede editar lo permitido');
+ok(can_edit($rc) && rcp_page($rc, '/trajets'), 'recepción puede editar lo permitido y entrar en trayectos');
 ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');
 $rcf = ['role' => 'reception', 'scope' => 'resa,stats,bad'];
 ok(rcp_features($rcf) === ['resa', 'stats'], 'opciones válidas de recepción');

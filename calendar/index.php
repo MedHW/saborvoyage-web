@@ -60,6 +60,16 @@ if ($path === '/cron/app') {
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     $r = app_tick(true); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
+if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
+    ensure_app_schema(); $t = (string)($_GET['t'] ?? ''); $k = 'sso:' . hash('sha256', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
+    if ($v !== null) { nt_meta_set($k, ''); }
+    [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
+    $au = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM cal_users WHERE id=? AND active=1 AND role='boss'", [(int)$uid])->fetch() : null;
+    if (!$au) { header('Location: /app', true, 302); exit; }
+    app_issue($au, true);
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>…</title><script>location.replace("/app")</script><noscript><a href="/app">Continuer</a></noscript>'; exit;   // page intermédiaire : le cookie Strict part avec la navigation suivante
+}
 if ($path === '/app/manifest.webmanifest') {
     header('Content-Type: application/manifest+json'); header('Cache-Control: no-cache');
     echo json_encode(['name' => 'Sabor Voyage Équipe', 'short_name' => 'SV Équipe', 'description' => 'Services du jour, chauffeurs et alertes en temps réel.', 'lang' => 'fr', 'start_url' => '/app', 'scope' => '/', 'display' => 'standalone', 'orientation' => 'portrait',

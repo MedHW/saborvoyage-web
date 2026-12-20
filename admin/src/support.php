@@ -23,6 +23,23 @@ function sup_allows(array $u, string $section): bool {
     $sc = sup_scope($u);
     return $sc === null || in_array($section, $sc, true);
 }
+/** Accueil de la réception : trois grandes entrées. */
+function rcp_home(array $u): never {
+    $c = fn($href, $t, $d) => '<a class="sv-tm-role-card" href="' . $href . '"><b>' . h($t) . '</b><span>' . h($d) . '</span></a>';
+    shell($u, 'home', 'Accueil', '<h1>Bonjour ' . h(trim((string)$u['name']) !== '' ? (string)$u['name'] : (string)$u['username']) . '</h1><div class="sv-tm-roles">'
+        . $c('/trajets', 'Trajets et alertes', 'Calendrier des trajets, attribuer les chauffeurs, voir les retards et les prochains départs.')
+        . $c('/users', 'Chauffeurs', 'Créer, modifier ou retirer un chauffeur.')
+        . $c('/contenu', 'Logements', 'Ajouter ou modifier un logement : textes, prix, photos, calendriers.') . '</div>');
+}
+/** Entrée dans l'application (calendrier, attribution, alertes, position des chauffeurs) sans second mot de passe : accès <utilisateur>.app lié à ce compte. */
+function rcp_trajets(array $u): never {
+    ensure_app_schema();
+    $au = q("SELECT * FROM cal_users WHERE username=? AND active=1 AND role='boss'", [$u['username'] . '.app'])->fetch();
+    if (!$au) shell($u, '', 'Trajets', '<h1>Trajets et alertes</h1><p>Aucun accès application n\'est lié à ce compte. Demandez au propriétaire de la recréer dans Équipe.</p>');
+    $t = bin2hex(random_bytes(24));
+    nt_meta_set('sso:' . hash('sha256', $t), $au['id'] . '|' . (time() + 60));
+    header('Location: ' . tc_base() . '/app/sso?t=' . $t, true, 302); exit;
+}
 /** Réception : compte limité aux logements (contenu > Logements, Calendriers, Prix) ; tout le reste est fermé par le serveur. */
 /** Options que le propriétaire peut allumer pour une réceptionniste (éteintes par défaut) : lecture seule. */
 const RCP_FEATURES = ['resa' => 'Réservations et clients (lecture seule)', 'stats' => 'Statistiques (lecture seule)'];
@@ -37,7 +54,7 @@ function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
 }
 function rcp_page(array $u, string $path): bool {
     if (($u['role'] ?? '') !== 'reception') return true;
-    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
+    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
 }
 function rcp_api_ok(string $path, string $method): bool {
     if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
@@ -45,8 +62,9 @@ function rcp_api_ok(string $path, string $method): bool {
 }
 function rcp_gate(array $u, string $path, string $method): void {
     if (($u['role'] ?? '') !== 'reception') return;
-    if ($path === '/') { header('Location: /contenu', true, 302); exit; }
+    if ($path === '/') rcp_home($u);
     if (str_starts_with($path, '/passkey/')) return;
+    if ($path === '/trajets') rcp_trajets($u);
     if (str_starts_with($path, '/api/')) { if (rcp_api_ok($path, $method)) return; json_out(['error' => 'forbidden'], 403); }
     if (rcp_page($u, $path) && ($path === '/' || !preg_match('#^/(reservations|clients|stats)#', $path) || rcp_feature_ok($u, $path, $method))) return;
     http_response_code(403);
