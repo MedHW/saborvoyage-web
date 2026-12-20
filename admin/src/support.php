@@ -23,6 +23,8 @@ function sup_allows(array $u, string $section): bool {
     $sc = sup_scope($u);
     return $sc === null || in_array($section, $sc, true);
 }
+/** Clé du jeton de connexion directe dans `meta` : la colonne k est un VARCHAR(40), la clé doit y tenir EXACTEMENT (sinon MySQL la tronque et le jeton n'est jamais retrouvé). */
+function sso_key(string $prefix, string $t): string { return $prefix . substr(hash('sha256', $t), 0, 32); }
 /** Accès application d'une réceptionniste (« <utilisateur>.app ») : mot de passe géré par le propriétaire. */
 function rcp_locked_cal(array $c): bool {
     $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
@@ -43,7 +45,7 @@ function rcp_trajets(array $u): never {
     $au = q("SELECT * FROM cal_users WHERE username=? AND active=1 AND role='boss'", [$u['username'] . '.app'])->fetch();
     if (!$au) shell($u, '', 'Trajets', '<h1>Trajets et alertes</h1><p>Aucun accès application n\'est lié à ce compte. Demandez au propriétaire de la recréer dans Équipe.</p>');
     $t = bin2hex(random_bytes(24));
-    nt_meta_set('sso:' . hash('sha256', $t), $au['id'] . '|' . (time() + 60));
+    nt_meta_set(sso_key('sso:', $t), $au['id'] . '|' . (time() + 60));
     header('Location: ' . tc_base() . '/app/sso?t=' . $t, true, 302); exit;
 }
 /** Réception : compte limité aux logements (contenu > Logements, Calendriers, Prix) ; tout le reste est fermé par le serveur. */

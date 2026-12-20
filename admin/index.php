@@ -242,7 +242,7 @@ if (preg_match('#^/ical/(.+)-(u[0-9a-z]*)\.ics$#', $path, $m)) {
 
 /* ---------- Login ---------- */
 if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton à usage unique, 60 s
-    $t = (string)($_GET['t'] ?? ''); $k = 'asso:' . hash('sha256', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
+    $t = (string)($_GET['t'] ?? ''); $k = sso_key('asso:', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
     header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
     if ($v !== null) nt_meta_set($k, '');
     [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
