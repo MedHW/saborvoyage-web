@@ -373,13 +373,20 @@ function app_sync_ver(array $u): string {
     return substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev') . '|' . app_role($u)), 0, 12);
 }
 function app_rev_bump(): void { try { nt_meta_set('app_rev', (string)microtime(true)); } catch (Throwable $e) {} }
+/** URL de l'administration (admin.*) à ouvrir dans l'application, réservée à la direction. */
+function app_admin_url(): string {
+    $c = cfg()['admin_url'] ?? '';
+    if ($c) return rtrim($c, '/') . '/';
+    $b = (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'calendar.saborvoyage.com');
+    return preg_replace('#//calendar\.#', '//admin.', $b, 1) . '/';
+}
 function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
     $sv = app_services($day, $admin ? null : tc_label($u));
     $drivers = [];
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin ? app_admin_url() : '',
         'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col,
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),

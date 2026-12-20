@@ -76,6 +76,7 @@ const D = {
   ik_other: ['Autre', 'Other', 'Otro', 'أخرى'],
   issue_sent: ['Direction prévenue', 'Management alerted', 'Dirección avisada', 'تم إبلاغ الإدارة'],
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
+  n_adm: ['Admin', 'Admin', 'Admin', 'الإدارة'],
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
   n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
@@ -251,6 +252,7 @@ async function subscribePush(ask) {
 const IC = {
   day: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.6 3.5 5.5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   nav: '<path d="m3 11 18-8-8 18-2-8z"/>', warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/>', msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
@@ -474,8 +476,10 @@ function render() {
   const d = S.data; if (!d) return; setDir();
   if (d.role === 'driver' && !d.me.prof) return renderOnb();
   const admin = d.role === 'admin', keep = $('#mainb') && S.tabShown === S.tab ? $('#mainb').scrollTop : 0;
-  const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
+  const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ...(d.admin_url ? [['adm', 'gear']] : []), ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
   if (!tabs.find(t => t[0] === S.tab)) S.tab = 'day';
+  if (S.tab === 'adm' && S.admOn && $('#admf')) return;   // l'administration reste chargée : on ne la reconstruit pas à chaque rafraîchissement
+  S.admOn = S.tab === 'adm';
   const cwKeep = $('.cwx') ? $('.cwx').scrollTop : 0;
   S.pin = ''; S.hint = 0;
   const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length : 0;
@@ -483,10 +487,14 @@ function render() {
   let main = '';
   if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
   if (S.push === 'denied' && S.tab === 'day') main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
-  main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
+  if (S.tab === 'adm') main = `<iframe id="admf" class="admf" src="${esc(d.admin_url)}" title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  else main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
   if (S.tab === 'day' && !admin && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
-  const dayHdr = ['day', 'cal'].includes(S.tab) ? `<div class="dn"><button data-day="-1" aria-label="‹">‹</button><div class="dd"><b>${esc(fmtDay(d.day))}</b>${d.day === d.today ? `<small>${esc(T('today'))}</small>` : `<button class="lk" data-day="0">${esc(T('today'))}</button>`}</div><button data-day="1" aria-label="›">›</button></div>` : `<div class="dn"><div class="dd"><b>${esc(T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : 'acc')))}</b></div></div>`;
-  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header><main class="body" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : 'acc')))}${badge(k)}</button>`).join('')}</nav><div id="toast" class="toast"></div>`;
+  const showDay = ['day', 'cal'].includes(S.tab), isToday = d.day === d.today;
+  const ttl = showDay ? (admin ? T('dir') : T('n_day')) : T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : S.tab === 'adm' ? 'adm' : 'acc'));
+  const dayHdr = `<div class="dt">${esc(ttl)}</div>`;
+  const dayBar = showDay ? `<div class="dbar"><button class="dpr" data-day="-1" aria-label="‹">‹</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">›</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button></div>` : '';
+  root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header>${dayBar}<main class="body${S.tab === 'adm' ? ' adm' : ''}" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : k === 'adm' ? 'adm' : 'acc')))}${badge(k)}</button>`).join('')}</nav><div id="toast" class="toast"></div>`;
   const mb = $('#mainb'); if (mb) { mb.scrollTop = keep; if (S.tab === 'cal' && S.tabShown !== 'cal') { const n = new Date(d.now), p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'); const cw = $('.cwx'); if (cw) cw.scrollTop = Math.max(0, ((+p[0] - 7) * 60 + +p[1]) - 90); } S.tabShown = S.tab; }
   if (S.tab === 'cal' && cwKeep) { const cw = $('.cwx'); if (cw) cw.scrollTop = cwKeep; }
   if (S.focus) { const el = document.querySelector(`[data-open="${S.focus}"]`); if (el) { el.scrollIntoView({ block: 'center' }); } S.focus = null; history.replaceState(null, '', '/app'); }
@@ -586,7 +594,7 @@ async function refreshNow() {
 }
 let syncBusy = false, lastFull = 0;
 async function syncTick() {
-  if (document.hidden || !S.data || syncBusy) return;
+  if (document.hidden || !S.data || syncBusy || S.tab === 'adm') return;
   syncBusy = true;
   try {
     const r = await api('sync');

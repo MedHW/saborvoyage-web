@@ -2,10 +2,12 @@
 require_once __DIR__ . '/support.php';
 /* version por fecha del archivo: el navegador (y el CDN) recargan el CSS/JS en cuanto cambia */
 function av(string $f): string { return (string)(@filemtime(__DIR__ . '/../assets/' . $f) ?: 1); }
+/** Qui peut afficher l'administration dans un cadre : elle-même et l'application des équipes (calendar.*), jamais un tiers. */
+function frame_anc(): string { try { return "'self' " . tc_base(); } catch (Throwable $e) { return "'self'"; } }
 function page(string $title, string $body, string $class = '', string $formAction = ''): never {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self' " . $formAction . "; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors " . frame_anc() . "; form-action 'self' " . $formAction . "; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyage</title>'
        . '<link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"><link rel="stylesheet" href="/assets/resa.css?v=' . av('resa.css') . '"><link rel="stylesheet" href="/assets/promo.css?v=' . av('promo.css') . '">' . ui_css() . '</head>'
@@ -55,7 +57,7 @@ function topbar(array $u, string $cur = ''): string {
     $badge = $todo ? '<i class="nb" title="À regarder">' . $todo . '</i>' : '';
     $main = $l('/', 'Accueil', 'home') . $l('/clients', 'Clients', 'clients') . $l('/contenu', 'Contenu du site', 'panel') . $l('/reservations', 'Réservations', 'resa', $badge) . $l('/stats', 'Statistiques', 'stats');
     $mgmt = $l('/telegram', 'Avis Telegram', 'tg') . $l('/calendriers', 'Calendriers', 'cal') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb') . $l('/trash', 'Corbeille', 'trash') . $l('/bureaucratie', 'Factures et bureaucratie', 'bureau') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/taches', 'Tâches', 'tasks');
-    $acct = ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') . $l('/users', 'Équipe', 'users') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a>';
+    $acct = ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') . $l('/users', 'Équipe', 'users') : '') . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">Se déconnecter</a><button type="button" class="sb-t">‹ Réduire le menu</button>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'
       . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
@@ -64,7 +66,7 @@ function topbar(array $u, string $cur = ''): string {
       . '<div class="g">' . $main . '</div><div class="g"><span class="gl">Gestion</span>' . $mgmt . '</div><div class="g"><span class="gl">Compte</span>' . $acct . '</div>'
       . '</nav></header>'
       . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>'
-      . '<script>(function(){var b=document.body,t=document.querySelector(".nv-t"),t2=document.querySelector(".nv-t2");function o(v){b.classList.toggle("nv-open",v);t.setAttribute("aria-expanded",v)}t.onclick=function(){o(!b.classList.contains("nv-open"))};t2.onclick=t.onclick;document.addEventListener("keydown",function(e){if(e.key==="Escape")o(false);var a=document.activeElement,f=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(e.key==="/"&&!f&&!a.isContentEditable){e.preventDefault();var s=document.querySelector(".nv-s input");if(s){o(true);s.focus()}}})})()</script>';
+      . '<script>(function(){var b=document.body,E=self!==top;if(E)b.classList.add("emb");try{if(!E&&localStorage.getItem("sb")==="min")b.classList.add("sb-min")}catch(e){}var f=document.createElement("button");f.type="button";f.className="sb-fab";f.setAttribute("aria-label","Menu");f.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>";var sc=document.createElement("div");sc.className="sb-scrim";b.appendChild(f);b.appendChild(sc);f.onclick=function(){b.classList.toggle("sb-show")};sc.onclick=function(){b.classList.remove("sb-show")};var c=document.querySelector(".sb-t");if(c)c.onclick=function(){b.classList.add("sb-min");b.classList.remove("sb-show");try{localStorage.setItem("sb","min")}catch(e){}};})();(function(){var b=document.body,t=document.querySelector(".nv-t"),t2=document.querySelector(".nv-t2");function o(v){b.classList.toggle("nv-open",v);t.setAttribute("aria-expanded",v)}t.onclick=function(){o(!b.classList.contains("nv-open"))};t2.onclick=t.onclick;document.addEventListener("keydown",function(e){if(e.key==="Escape")o(false);var a=document.activeElement,f=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(e.key==="/"&&!f&&!a.isContentEditable){e.preventDefault();var s=document.querySelector(".nv-s input");if(s){o(true);s.focus()}}})})()</script>';
 }
 function shell(array $u, string $cur, string $title, string $inner): never {
     page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>', 'pn-page');
@@ -78,7 +80,7 @@ function panel_page(array $u): never {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
     $pub = h(rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'));
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: $pub https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tiles.openfreemap.org; worker-src blob:; child-src blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: $pub https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://tiles.openfreemap.org; worker-src blob:; child-src blob:; frame-ancestors " . frame_anc() . "; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administration · Sabor Voyage</title>'
        . '<link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '">' . ui_css() . '</head><body class="' . ui_body('adm-on') . '">'
        . topbar($u, 'panel') . '<div id="adm"></div>'
