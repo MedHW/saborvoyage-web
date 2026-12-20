@@ -113,7 +113,7 @@ if (str_starts_with($path, '/app/api/')) {
         try { app_tick(); } catch (Throwable $e) {}
         json_out(app_day_payload($au, $d));
     }
-    if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => $isAdmin ? (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat')->fetch()['m'] : (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE driver_id=?', [$au['id']])->fetch()['m']]);
+    if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
     if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet(), 'now' => gmdate('c')]); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
@@ -148,26 +148,25 @@ if (str_starts_with($path, '/app/api/')) {
         $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60));
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
     }
-    if ($api === 'driver/delete' && $method === 'POST') {
-        if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
-        json_out(app_driver_remove($au, (int)($in['id'] ?? 0)) ? ['ok' => true] : ['error' => 'notfound'], 200);
-    }
+    /* Conversations individuelles : seuls le chauffeur et la personne de la direction concernés les voient (même la propriété n'a pas accès aux autres). */
     if ($api === 'chat') {
+        $other = fn(int $id) => q('SELECT * FROM cal_users WHERE id=? AND active=1', [$id])->fetch();
         if ($method === 'POST') {
             $text = (string)($in['text'] ?? '');
-            $drv = $isAdmin ? q("SELECT * FROM cal_users WHERE id=? AND role='driver' AND active=1", [(int)($in['with'] ?? 0)])->fetch() : $au;
-            if (!$drv || trim($text) === '') json_out(['error' => 'Message vide ou chauffeur introuvable.'], 400);
-            if (!$isAdmin && app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
-            app_chat_send($au, $drv, $text, (string)($in['ev'] ?? ''));
-            json_out(['ok' => true, 'thread' => app_chat_thread((int)$drv['id'])]);
+            $peer = $other((int)($in['with'] ?? 0));
+            if (!$peer || trim($text) === '' || (app_role($peer) === 'driver') === !$isAdmin) json_out(['error' => 'Message vide ou destinataire introuvable.'], 400);
+            if (!app_chat_send($au, $peer, $text, (string)($in['ev'] ?? ''))) json_out(['error' => 'forbidden'], 403);
+            [$dv, $st] = $isAdmin ? [(int)$peer['id'], (int)$au['id']] : [(int)$au['id'], (int)$peer['id']];
+            json_out(['ok' => true, 'thread' => app_chat_thread($dv, $st)]);
         }
-        if ($isAdmin && !isset($_GET['with'])) json_out(['threads' => app_chat_threads($au)]);
-        $did = $isAdmin ? (int)$_GET['with'] : (int)$au['id'];
-        json_out(['thread' => app_chat_thread($did)]);
+        if (!isset($_GET['with'])) json_out($isAdmin ? ['threads' => app_chat_threads($au)] : ['contacts' => app_chat_contacts($au)]);
+        $peer = $other((int)$_GET['with']);
+        if (!$peer || (app_role($peer) === 'driver') === !$isAdmin) json_out(['thread' => []]);
+        json_out(['thread' => $isAdmin ? app_chat_thread((int)$peer['id'], (int)$au['id']) : app_chat_thread((int)$au['id'], (int)$peer['id'])]);
     }
     if ($api === 'chat/read' && $method === 'POST') {
-        $did = $isAdmin ? (int)($in['with'] ?? 0) : (int)$au['id'];
-        if ($did > 0) app_chat_mark((int)$au['id'], $did);
+        $w = (int)($in['with'] ?? 0);
+        if ($w > 0) { if ($isAdmin) app_chat_mark((int)$au['id'], $w, (int)$au['id']); else app_chat_mark((int)$au['id'], (int)$au['id'], $w); }
         json_out(['ok' => true]);
     }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }

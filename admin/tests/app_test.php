@@ -129,16 +129,22 @@ app_ping($sFar, $hz, 31.60, -8.03); ok((int)q("SELECT COUNT(*) c FROM app_msg WH
 $sFar = array_column(app_services($day), null, 'id')[$rNone . '-out']; ok($sFar['at_pickup'] === true && $sFar['state'] === 'todo', 'la direction voit que le chauffeur est au point de prise en charge');
 app_ping($sFar, $hz, 31.70, -8.10); $sFar = array_column(app_services($day), null, 'id')[$rNone . '-out']; ok($sFar['at_pickup'] === false, 'loin du départ : pas « sur place »');
 /* --- Messagerie de ida y vuelta --- */
-$boss = $bs[0]; q("DELETE FROM app_msg WHERE kind IN ('msg','reply')");
+$boss = $bs[0]; $boss2 = $bs[1]; q("DELETE FROM app_msg WHERE kind IN ('msg','reply')");
 ok(app_chat_send($boss, $hz, 'Salut Hamza, vol à l\'heure') && !app_chat_send($boss, $hz, '   '), 'dirección escribe; un mensaje vacío se rechaza');
-ok(app_chat_unread($hz) === 1 && app_chat_unread($boss) === 0, 'el chófer ve 1 sin leer; dirección no');
+ok(!app_chat_send($boss, $boss2, 'x') && !app_chat_send($hz, $hz, 'x'), 'solo chófer↔dirección');
+ok(app_chat_unread($hz) === 1 && app_chat_unread($boss) === 0 && app_chat_unread($boss2) === 0, 'el chófer ve 1 sin leer; dirección no');
 ok(q("SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND kind='msg'", [$hz['id']])->fetch()['c'] == 1, 'al chófer le llega como aviso');
-app_chat_mark((int)$hz['id'], (int)$hz['id']); ok(app_chat_unread($hz) === 0, 'al abrir el hilo queda leído');
-app_chat_send($hz, $hz, 'Bien reçu, je suis sur place');
-ok(app_chat_unread($boss) === 1 && q("SELECT COUNT(*) c FROM app_msg WHERE kind='reply'")->fetch()['c'] == 2, 'la respuesta llega a cada persona de dirección como aviso');
-$th = app_chat_thread((int)$hz['id']); ok(count($th) === 2 && $th[0]['role'] === 'boss' && $th[1]['role'] === 'driver', 'hilo por chófer, en orden');
-$sm = app_chat_threads($boss); $row = array_values(array_filter($sm, fn($r) => $r['name'] === 'Hamza'))[0]; ok($row['unread'] === 1 && $row['last_role'] === 'driver', 'resumen del hilo para dirección');
-app_chat_mark((int)$boss['id'], (int)$hz['id']); ok(app_chat_unread($boss) === 0, 'dirección lo marca leído');
+app_chat_mark((int)$hz['id'], (int)$hz['id'], (int)$boss['id']); ok(app_chat_unread($hz) === 0, 'al abrir la conversación queda leída');
+app_chat_send($hz, $boss, 'Bien reçu, je suis sur place');
+ok(app_chat_unread($boss) === 1 && app_chat_unread($boss2) === 0 && q("SELECT COUNT(*) c FROM app_msg WHERE kind='reply'")->fetch()['c'] == 1, 'la respuesta llega SOLO a la persona de dirección con quien habla');
+$th = app_chat_thread((int)$hz['id'], (int)$boss['id']); ok(count($th) === 2 && $th[0]['role'] === 'boss' && $th[1]['role'] === 'driver', 'conversación en orden');
+ok(app_chat_thread((int)$hz['id'], (int)$boss2['id']) === [], 'otra persona de dirección (aunque sea propietaria) NO ve esa conversación');
+$sm = app_chat_threads($boss); $row = array_values(array_filter($sm, fn($r) => $r['name'] === 'Hamza'))[0]; ok($row['unread'] === 1 && $row['last_role'] === 'driver', 'resumen para dirección');
+$sm2 = app_chat_threads($boss2); $row2 = array_values(array_filter($sm2, fn($r) => $r['name'] === 'Hamza'))[0]; ok($row2['unread'] === 0 && $row2['last'] === '', 'el resumen de otra dirección está vacío');
+app_chat_mark((int)$boss['id'], (int)$hz['id'], (int)$boss['id']); ok(app_chat_unread($boss) === 0, 'dirección lo marca leído');
+app_chat_send($boss2, $hz, 'Bonjour de la part de la direction 2');
+$cts = app_chat_contacts($hz); ok(count($cts) >= 2 && count(array_filter($cts, fn($c) => $c['id'] == $boss2['id'] && $c['unread'] === 1)) === 1, 'el chófer ve sus contactos con cada conversación aparte');
+ok(app_chat_thread((int)$hz['id'], (int)$boss2['id']) !== app_chat_thread((int)$hz['id'], (int)$boss['id']), 'dos conversaciones distintas del mismo chófer');
 /* --- Perfil del chófer y alta de chóferes desde la app --- */
 ok(app_profile_save($hz, ['phone' => '12']) === 'phone', 'teléfono demasiado corto');
 ok(app_profile_save($hz, ['phone' => '+212 600 123 456', 'same' => 0, 'wa' => '1']) === 'wa', 'WhatsApp distinto inválido');
@@ -151,8 +157,7 @@ ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === t
 ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
 app_driver_create($boss, 'Temporal Test', 'temporal1', 'Sabor-Temp-2026-x');
 $sam = q("SELECT * FROM cal_users WHERE username='temporal1'")->fetch();
-ok(app_driver_remove($boss, (int)$sam['id']) === true && (int)q('SELECT active FROM cal_users WHERE id=?', [$sam['id']])->fetch()['active'] === 0, 'chófer retirado: desactivado');
-ok(app_driver_remove($boss, (int)$sam['id']) === false, 'retirar dos veces no hace nada');
+ok(!function_exists('app_driver_remove'), 'ya no se puede suprimir un chófer desde la app (solo en el admin)');
 /* recepción: solo logements; el resto cerrado */
 $rc = ['role' => 'reception'];
 ok(rcp_page($rc, '/contenu') && rcp_page($rc, '/account') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/promos') && !rcp_page($rc, '/bureaucratie') && !rcp_page($rc, '/stats') && !rcp_page($rc, '/chauffeur'), 'recepción: páginas permitidas/cerradas');

@@ -30,6 +30,7 @@ function ensure_app_schema(): void {
     $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_loc (user_id INT NOT NULL PRIMARY KEY, lat DOUBLE NOT NULL, lng DOUBLE NOT NULL, acc INT NOT NULL DEFAULT 0, at VARCHAR(19) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_chat (id $ai, driver_id INT NOT NULL, from_id INT NOT NULL, from_name VARCHAR(80) NOT NULL DEFAULT '', from_role VARCHAR(6) NOT NULL, body VARCHAR(500) NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");
+    try { $p->query('SELECT staff_id FROM app_chat LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_chat ADD COLUMN staff_id INT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS app_chat_read (user_id INT NOT NULL, driver_id INT NOT NULL, last_id INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, driver_id))$eng");
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
     try { $p->query('SELECT tg_chat FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN tg_chat VARCHAR(24) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
@@ -38,6 +39,7 @@ function ensure_app_schema(): void {
     }
     nt_meta_table();
     app_seed_bosses();
+    app_chat_migrate();
 }
 
 /** Una sola vez (meta app_seed2): Mohamed y Badr pidieron expresamente estas dos cuentas. Si el usuario ya existía en el calendario (otra clave, otro rol) se pone al día
@@ -417,7 +419,7 @@ function app_sync_ver(array $u): string {
     ensure_app_schema(); $uid = (int)$u['id'];
     $r = q("SELECT (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COUNT(*) FROM app_svc) s1, (SELECT COALESCE(MAX(started_at),'') FROM app_svc) s2, (SELECT COALESCE(MAX(ended_at),'') FROM app_svc) s3, (SELECT COALESCE(MAX(pos_at),'') FROM app_svc) s4,
         (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b1, (SELECT COUNT(*) FROM bookings) b2, (SELECT COALESCE(MAX(id),0) FROM app_msg WHERE user_id=?) m1, (SELECT COUNT(*) FROM app_msg WHERE user_id=? AND read_at IS NULL) m2,
-        (SELECT COALESCE(MAX(id),0) FROM app_chat) c1, (SELECT COALESCE(SUM(last_id),0) FROM app_chat_read WHERE user_id=?) c2, (SELECT COUNT(*) FROM cal_users WHERE active=1) u1", [$uid, $uid, $uid])->fetch();
+        (SELECT COALESCE(MAX(id),0) FROM app_chat WHERE staff_id=? OR driver_id=?) c1, (SELECT COALESCE(SUM(last_id),0) FROM app_chat_read WHERE user_id=?) c2, (SELECT COUNT(*) FROM cal_users WHERE active=1) u1", [$uid, $uid, $uid, $uid, $uid])->fetch();
     return substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev') . '|' . app_role($u)), 0, 12);
 }
 function app_rev_bump(): void { try { nt_meta_set('app_rev', (string)microtime(true)); } catch (Throwable $e) {} }
@@ -442,45 +444,74 @@ function app_day_payload(array $u, string $day): array {
 }
 
 
-/* ---------- Messagerie interne : un fil par chauffeur, direction ↔ chauffeur ---------- */
-function app_chat_mark(int $uid, int $drv): void {
-    $m = (int)(q('SELECT MAX(id) m FROM app_chat WHERE driver_id=?', [$drv])->fetch()['m'] ?? 0);
-    if (q('SELECT 1 FROM app_chat_read WHERE user_id=? AND driver_id=?', [$uid, $drv])->fetch()) q('UPDATE app_chat_read SET last_id=? WHERE user_id=? AND driver_id=?', [$m, $uid, $drv]);
-    else q('INSERT INTO app_chat_read (user_id,driver_id,last_id) VALUES (?,?,?)', [$uid, $drv, $m]);
+/* ---------- Messagerie interne : conversations INDIVIDUELLES (comme WhatsApp) ----------
+   Une conversation = un chauffeur + une personne de la direction ou de la réception (staff_id). Seuls ces deux-là la voient, personne d'autre, ni la propriété. */
+/** Anciennes conversations (un fil partagé par chauffeur) : chaque message de direction va à son auteur ; la réponse d'un chauffeur va à la personne qui lui avait écrit juste avant ; le reste n'est visible de personne. Une seule fois. */
+function app_chat_migrate(): void {
+    try {
+        if (nt_meta_get('chat_priv_1') !== null) return;
+        q("UPDATE app_chat SET staff_id=from_id WHERE from_role='boss' AND staff_id=0");
+        $last = [];
+        foreach (q("SELECT id, driver_id, from_role, staff_id FROM app_chat WHERE staff_id=0 OR from_role='boss' ORDER BY id")->fetchAll() as $r) {
+            if ($r['from_role'] === 'boss') { $last[(int)$r['driver_id']] = (int)$r['staff_id']; continue; }
+            if (isset($last[(int)$r['driver_id']])) q('UPDATE app_chat SET staff_id=? WHERE id=?', [$last[(int)$r['driver_id']], $r['id']]);
+        }
+        nt_meta_set('chat_priv_1', gmdate('Y-m-d H:i:s'));
+    } catch (Throwable $e) { error_log('app_chat_migrate: ' . $e->getMessage()); }
 }
-/** Mensajes sin leer para esta persona: el chófer ve los de dirección; dirección ve los de cada chófer. [driver_id => n] para dirección, entero para chófer. */
-function app_chat_unread(array $u) {
+/** Marque la conversation (chauffeur, personne de la direction) comme lue pour $uid. La clé de lecture est l'AUTRE personne. */
+function app_chat_mark(int $uid, int $drv, int $staff): void {
+    $m = (int)(q('SELECT MAX(id) m FROM app_chat WHERE driver_id=? AND staff_id=?', [$drv, $staff])->fetch()['m'] ?? 0);
+    $peer = $uid === $drv ? $staff : $drv;
+    if (q('SELECT 1 FROM app_chat_read WHERE user_id=? AND driver_id=?', [$uid, $peer])->fetch()) q('UPDATE app_chat_read SET last_id=? WHERE user_id=? AND driver_id=?', [$m, $uid, $peer]);
+    else q('INSERT INTO app_chat_read (user_id,driver_id,last_id) VALUES (?,?,?)', [$uid, $peer, $m]);
+}
+/** Messages sans lecture pour cette personne, uniquement dans SES conversations. */
+function app_chat_unread(array $u): int {
     $uid = (int)$u['id'];
-    if (app_role($u) === 'admin') {
-        $n = 0;
-        foreach (q("SELECT c.driver_id d, COUNT(*) n FROM app_chat c WHERE c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.driver_id),0) GROUP BY c.driver_id", [$uid])->fetchAll() as $r) $n += (int)$r['n'];
-        return $n;
-    }
-    return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$uid, $uid, $uid])->fetch()['n'];
+    if (app_role($u) === 'admin')
+        return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.staff_id=? AND c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.driver_id),0)", [$uid, $uid])->fetch()['n'];
+    return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.staff_id),0)", [$uid, $uid])->fetch()['n'];
 }
-function app_chat_send(array $from, array $drv, string $text, string $ev = ''): bool {
+/** $to = le chauffeur (si $from est de la direction) ou la personne de la direction (si $from est un chauffeur). */
+function app_chat_send(array $from, array $to, string $text, string $ev = ''): bool {
     $text = trim(mb_substr(strip_tags($text), 0, 500));
     if ($text === '') return false;
-    $isDrv = (int)$from['id'] === (int)$drv['id'];
-    q('INSERT INTO app_chat (driver_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?)', [$drv['id'], $from['id'], tc_label($from), $isDrv ? 'driver' : 'boss', $text, mb_substr($ev, 0, 64), gmdate('Y-m-d H:i:s')]);
+    $isDrv = app_role($from) === 'driver';
+    if ($isDrv === (app_role($to) === 'driver')) return false;   // il faut un chauffeur et une personne de la direction
+    $drv = $isDrv ? $from : $to; $staff = $isDrv ? $to : $from;
+    q('INSERT INTO app_chat (driver_id,staff_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?,?)', [$drv['id'], $staff['id'], $from['id'], tc_label($from), $isDrv ? 'driver' : 'boss', $text, mb_substr($ev, 0, 64), gmdate('Y-m-d H:i:s')]);
     $id = (int)db()->lastInsertId();
-    app_chat_mark((int)$from['id'], (int)$drv['id']);
+    app_chat_mark((int)$from['id'], (int)$drv['id'], (int)$staff['id']);
     $who = tc_label($from);
-    if ($isDrv) { foreach (app_bosses() as $b) app_notify((int)$b['id'], 'reply', app_t('reply', app_lang_of($b), $who), $text, $ev, 'chat:' . $id . ':' . $b['id'], $who); }
+    if ($isDrv) app_notify((int)$staff['id'], 'reply', app_t('reply', app_lang_of($staff), $who), $text, $ev, 'chat:' . $id . ':' . $staff['id'], $who);
     else app_notify((int)$drv['id'], 'msg', app_t('msg', app_lang_of($drv), $who), $text, $ev, 'chat:' . $id . ':' . $drv['id'], $who);
+    app_rev_bump();
     return true;
 }
-function app_chat_thread(int $drv, int $limit = 80): array {
-    $rows = q('SELECT * FROM app_chat WHERE driver_id=? ORDER BY id DESC LIMIT ' . (int)$limit, [$drv])->fetchAll();
+function app_chat_thread(int $drv, int $staff, int $limit = 80): array {
+    $rows = q('SELECT * FROM app_chat WHERE driver_id=? AND staff_id=? ORDER BY id DESC LIMIT ' . (int)$limit, [$drv, $staff])->fetchAll();
     return array_map(fn($r) => ['id' => (int)$r['id'], 'uid' => (int)$r['from_id'], 'role' => $r['from_role'], 'from' => $r['from_name'], 'body' => $r['body'], 'ev' => $r['ev'], 'at' => $r['created_at']], array_reverse($rows));
 }
-/** Para dirección: un resumen por chófer activo (último mensaje y sin leer). */
+/** Direction : un résumé par chauffeur actif, avec MA conversation seulement (dernier message, sans lecture). */
 function app_chat_threads(array $u): array {
     $out = [];
     foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) {
-        $last = q('SELECT * FROM app_chat WHERE driver_id=? ORDER BY id DESC LIMIT 1', [$d['id']])->fetch();
-        $un = (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$d['id'], $u['id'], $d['id']])->fetch()['n'];
+        $last = q('SELECT * FROM app_chat WHERE driver_id=? AND staff_id=? ORDER BY id DESC LIMIT 1', [$d['id'], $u['id']])->fetch();
+        $un = (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.staff_id=? AND c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$d['id'], $u['id'], $u['id'], $d['id']])->fetch()['n'];
         $out[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'last' => $last ? $last['body'] : '', 'last_role' => $last ? $last['from_role'] : '', 'at' => $last ? $last['created_at'] : '', 'unread' => $un];
+    }
+    usort($out, fn($a, $b) => [$b['unread'] > 0, $b['at']] <=> [$a['unread'] > 0, $a['at']]);
+    return $out;
+}
+/** Chauffeur : les personnes de la direction / réception avec qui il peut parler, et SES conversations avec chacune. */
+function app_chat_contacts(array $u): array {
+    $out = [];
+    foreach (q("SELECT * FROM cal_users WHERE active=1 AND pass_hash<>'' ORDER BY name")->fetchAll() as $s) {
+        if ((int)$s['id'] === (int)$u['id'] || app_role($s) !== 'admin') continue;
+        $last = q('SELECT * FROM app_chat WHERE driver_id=? AND staff_id=? ORDER BY id DESC LIMIT 1', [$u['id'], $s['id']])->fetch();
+        $un = (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.staff_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$u['id'], $s['id'], $u['id'], $s['id']])->fetch()['n'];
+        $out[] = ['id' => (int)$s['id'], 'name' => tc_label($s), 'last' => $last ? $last['body'] : '', 'at' => $last ? $last['created_at'] : '', 'unread' => $un];
     }
     usort($out, fn($a, $b) => [$b['unread'] > 0, $b['at']] <=> [$a['unread'] > 0, $a['at']]);
     return $out;
@@ -512,16 +543,6 @@ function app_profile_save(array $u, array $in): ?string {
     if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return 'email';
     q('UPDATE cal_users SET phone=?, wa=?, email=?, prof_done=1 WHERE id=?', [$tel, $wa, $em, $u['id']]);
     return null;
-}
-/** Retire un chauffeur : plus de connexion, plus dans les listes ; l'historique des services reste. */
-function app_driver_remove(array $by, int $id): bool {
-    $d = q("SELECT * FROM cal_users WHERE id=? AND role='driver' AND active=1", [$id])->fetch();
-    if (!$d) return false;
-    q('UPDATE cal_users SET active=0 WHERE id=?', [$id]);
-    app_revoke_all($id); q('DELETE FROM app_push WHERE user_id=?', [$id]);
-    app_rev_bump();
-    audit('app_chauffeur_retire', ['id' => null, 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $d['username']);
-    return true;
 }
 function app_driver_create(array $by, string $name, string $username, string $pw): array {
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
