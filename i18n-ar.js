@@ -160,6 +160,8 @@ addAr({
 "Séjourner":"الإقامة",
 "Explorer":"الاستكشاف",
 "Le Maroc à la journée, depuis votre hôtel.":"المغرب في يوم واحد، انطلاقاً من فندقك.",
+"Prestataire direct":"مزوّد خدمة مباشر",
+"En lien direct avec chaque fournisseur":"على اتصال مباشر مع كل مورّد",
 "Transferts privés, prix fixe":"ترانسفير خاص بسعر ثابت",
 "Le prix dépend de la distance et du véhicule. Il est affiché avant de réserver et ne change pas.":"يعتمد السعر على المسافة والسيارة. يظهر قبل الحجز ولا يتغير.",
 "Réserver un transfert":"احجز ترانسفير",
