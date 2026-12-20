@@ -76,6 +76,15 @@ const D = {
   ik_other: ['Autre', 'Other', 'Otro', 'أخرى'],
   issue_sent: ['Direction prévenue', 'Management alerted', 'Dirección avisada', 'تم إبلاغ الإدارة'],
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
+  f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
+  f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
+  f_live: ['En ligne', 'Online', 'En línea', 'متصل'],
+  f_seen: ['Vu il y a', 'Seen', 'Visto hace', 'آخر ظهور'],
+  f_noloc: ['Pas de position', 'No position', 'Sin posición', 'لا موقع'],
+  f_free: ['Libre', 'Free', 'Libre', 'متاح'],
+  f_now: ['à l\'instant', 'just now', 'ahora', 'الآن'],
+  f_onsite: ['Sur place', 'On site', 'En el sitio', 'في المكان'],
+  loc_share: ['Votre position est partagée avec la direction tant que l\'application est ouverte.', 'Your position is shared with management while the app is open.', 'Tu posición se comparte con la dirección mientras la app esté abierta.', 'موقعك مشترك مع الإدارة ما دام التطبيق مفتوحاً.'],
   n_adm: ['Admin', 'Admin', 'Admin', 'الإدارة'],
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
@@ -221,16 +230,62 @@ async function geoState() {
 async function askGeo() { const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
 function trackSync() {
-  const d = S.data; if (!d || d.role !== 'driver' || d.day !== d.today) return;
-  const need = d.services.some(pingable);
+  const d = S.data; if (!d || d.role !== 'driver') return;
+  const need = S.geo === 'granted' || (d.day === d.today && d.services.some(pingable));
   if (need && watchId === null && navigator.geolocation) {
-    watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude }; }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+    let first = true;
+    watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }; if (first) { first = false; sendLoc(); } }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
     pingTimer = setInterval(async () => {
-      const cur = (S.data?.services || []).filter(pingable); if (!cur.length || !lastPos) return;
+      sendLoc();   // la direction voit la position tant que l'application est ouverte
+      const cur = (S.data?.day === S.data?.today ? S.data?.services || [] : []).filter(pingable); if (!cur.length || !lastPos) return;
       for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
     }, 30000);
   }
   if (!need && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; clearInterval(pingTimer); }
+}
+async function sendLoc() { if (document.hidden || !lastPos) return; try { await api('loc', { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc || 0 }); } catch (e) {} }
+
+/* ---------- Carte en direct (direction) ---------- */
+let fleetMap = null, fleetTimer = null, fleetMk = {}, fleetFit = false;
+function loadMapLib() {
+  if (window.maplibregl) return Promise.resolve();
+  return new Promise((ok, ko) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/assets/maplibre/maplibre-gl.css'; document.head.appendChild(l); const sc = document.createElement('script'); sc.src = '/assets/maplibre/maplibre-gl.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+}
+function stopFleet() { clearInterval(fleetTimer); fleetTimer = null; if (fleetMap) { try { fleetMap.remove(); } catch (e) {} } fleetMap = null; fleetMk = {}; fleetFit = false; S.mapOn = false; }
+const ago = sec => sec < 60 ? T('f_now') : sec < 3600 ? Math.round(sec / 60) + ' min' : sec < 86400 ? Math.round(sec / 3600) + ' h' : Math.round(sec / 86400) + ' j';
+const kmTxt = m => m < 150 ? T('f_onsite') : m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km';
+function fleetRows(F) {
+  return F.map(x => {
+    const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
+    const sv = x.svc ? `<div class="fls">${x.svc.state === 'doing' ? '▶' : '○'} ${esc([x.svc.time, (x.svc.state === 'doing' ? x.svc.to : x.svc.from) || x.svc.label].filter(Boolean).join(' · '))}${x.svc.dist !== null && x.live ? ` · <b>${esc(kmTxt(x.svc.dist))}</b>` : ''}</div>` : `<div class="fls">${esc(T('f_free'))}</div>`;
+    const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
+    return `<div class="flr" data-fly="${x.id}"><span class="av" style="background:${esc(x.color)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b> ${st}${sv}</span>${gm}${x.phone ? iconLink('phone', T('call_client'), 'tel:' + tel(x.phone)) : ''}<button class="ib" data-thread="${x.id}" aria-label="${esc(T('n_msg'))}">${I('mail')}</button></div>`;
+  }).join('');
+}
+async function refreshFleet() {
+  let r; try { r = await api('fleet'); } catch (e) { return; }
+  S.fleet = r.drivers; const list = $('#fleetlist'); if (list) list.innerHTML = fleetRows(S.fleet) || `<p class="no">${esc(T('none'))}</p>`;
+  if (!fleetMap) return;
+  const gl = window.maplibregl, seen = new Set(), pts = [];
+  S.fleet.forEach(x => {
+    if (x.lat === null) return; seen.add(x.id); pts.push([x.lng, x.lat]);
+    let m = fleetMk[x.id];
+    if (!m) { const el = document.createElement('div'); el.className = 'fmk'; el.textContent = x.name[0]; m = fleetMk[x.id] = new gl.Marker({ element: el }).setLngLat([x.lng, x.lat]).addTo(fleetMap); }
+    const el = m.getElement(); el.style.background = x.color; el.classList.toggle('stale', !x.live); el.title = x.name; m.setLngLat([x.lng, x.lat]);
+  });
+  Object.keys(fleetMk).forEach(id => { if (!seen.has(+id)) { fleetMk[id].remove(); delete fleetMk[id]; } });
+  if (!fleetFit && pts.length) { fleetFit = true; if (pts.length === 1) fleetMap.jumpTo({ center: pts[0], zoom: 13 }); else { const b = new gl.LngLatBounds(pts[0], pts[0]); pts.forEach(p => b.extend(p)); fleetMap.fitBounds(b, { padding: 60, maxZoom: 13, duration: 0 }); } }
+}
+async function initFleet() {
+  if (S.mapOn) return; S.mapOn = true;
+  try { await loadMapLib(); } catch (e) { const el = $('#fleetmap'); if (el) el.textContent = T('err'); return; }
+  const el = $('#fleetmap'); if (!el || !S.mapOn) return;
+  fleetMap = new maplibregl.Map({ container: el, style: 'https://tiles.openfreemap.org/styles/positron', center: [-8, 31.63], zoom: 8, attributionControl: { compact: true } });
+  fleetMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  await refreshFleet(); clearInterval(fleetTimer); fleetTimer = setInterval(() => { if (!document.hidden) refreshFleet(); }, 5000);
+}
+function fleetView() {
+  return `<button class="lk back" data-mapback>‹ ${esc(T('n_team'))}</button><div id="fleetmap" class="fmap"></div><div id="fleetlist" class="flist">${fleetRows(S.fleet || [])}</div>`;
 }
 
 /* ---------- Notifications ---------- */
@@ -439,12 +494,14 @@ function chatBar(admin) {
 }
 function msgTab(d) { S.pin = chatBar(false); return `<h2 class="h">${esc(T('dir'))}</h2>` + bubbles(S.chat || [], 'driver'); }
 function teamTab(d) {
+  if (S.map && !S.th) return fleetView();
   if (S.th) {
     S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
     return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  h += `<button class="card fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b><small>${esc(T('f_sub'))}</small></span><i>›</i></button>`;
   const th = S.threads || [];
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   return h;
@@ -456,7 +513,7 @@ function accTab(d) {
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${prof}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
-    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('geo_on') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
+    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
     <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
     <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
 }
@@ -479,6 +536,8 @@ function render() {
   const admin = d.role === 'admin', keep = $('#mainb') && S.tabShown === S.tab ? $('#mainb').scrollTop : 0;
   const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ...(d.admin_url ? [['adm', 'gear']] : []), ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
   if (!tabs.find(t => t[0] === S.tab)) S.tab = 'day';
+  if (S.tab === 'team' && S.map && !S.th && S.mapOn && $('#fleetmap')) return;   // la carte reste en place : se met à jour toute seule
+  if (!(S.tab === 'team' && S.map && !S.th) && (S.mapOn || fleetMap)) stopFleet();
   if (S.tab === 'adm' && S.admOn && $('#admf')) return;   // l'administration reste chargée : on ne la reconstruit pas à chaque rafraîchissement
   S.admOn = S.tab === 'adm';
   const cwKeep = $('.cwx') ? $('.cwx').scrollTop : 0;
@@ -496,6 +555,7 @@ function render() {
   const dayHdr = `<div class="dt">${esc(ttl)}</div>`;
   const dayBar = showDay ? `<div class="dbar"><button class="dpr" data-day="-1" aria-label="‹">‹</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">›</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button></div>` : '';
   root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header>${dayBar}<main class="body${S.tab === 'adm' ? ' adm' : ''}" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : k === 'adm' ? 'adm' : 'acc')))}${badge(k)}</button>`).join('')}</nav><div id="toast" class="toast"></div>`;
+  if (S.tab === 'team' && S.map && !S.th) initFleet();
   const mb = $('#mainb'); if (mb) { mb.scrollTop = keep; if (S.tab === 'cal' && S.tabShown !== 'cal') { const n = new Date(d.now), p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'); const cw = $('.cwx'); if (cw) cw.scrollTop = Math.max(0, ((+p[0] - 7) * 60 + +p[1]) - 90); } S.tabShown = S.tab; }
   if (S.tab === 'cal' && cwKeep) { const cw = $('.cwx'); if (cw) cw.scrollTop = cwKeep; }
   if (S.focus) { const el = document.querySelector(`[data-open="${S.focus}"]`); if (el) { el.scrollIntoView({ block: 'center' }); } S.focus = null; history.replaceState(null, '', '/app'); }
@@ -523,7 +583,7 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-thread],[data-back],[data-addt],[data-geo],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a')) return;
   const g = k => b.dataset[k];
@@ -546,6 +606,9 @@ root.addEventListener('click', async e => {
   else if (g('assign') !== undefined) { await act('assign', { ev: g('assign'), who: g('who') }); }
   else if (g('thread') !== undefined) { await openThread(+g('thread')); }
   else if (b.hasAttribute('data-back')) { S.th = null; render(); loadThreads(); }
+  else if (b.hasAttribute('data-map')) { S.map = true; render(); }
+  else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
+  else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
   else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }
   else if (b.hasAttribute('data-geo')) { await askGeo(); }
   else if (b.hasAttribute('data-readall')) { (S.msgs || []).forEach(m => m.read = true); render(); api('read', {}).catch(() => {}); }

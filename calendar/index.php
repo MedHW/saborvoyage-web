@@ -69,7 +69,7 @@ if ($path === '/app/manifest.webmanifest') {
 }
 if ($path === '/app' || $path === '/app/') {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'; worker-src 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
        . '<link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"></head><body><div id="root"></div><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
@@ -101,6 +101,8 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(app_day_payload($au, $d));
     }
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => $isAdmin ? (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat')->fetch()['m'] : (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE driver_id=?', [$au['id']])->fetch()['m']]);
+    if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
+    if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet(), 'now' => gmdate('c')]); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');

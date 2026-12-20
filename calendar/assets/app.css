@@ -120,3 +120,10 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .body.adm{padding:0;overflow:hidden;display:flex}.admf{flex:1;width:100%;height:100%;border:0;background:#fff}
 .nav button{font-size:11px}.nav svg{width:26px;height:26px}
 .cwx{max-height:calc(var(--appH,100dvh) - 300px)}
+
+/* Carte en direct */
+.fleetbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);margin:0 0 10px;padding:12px 14px;background:#fff;border-radius:14px}.fleetbtn .ico{color:var(--clay);width:26px;height:26px}.fleetbtn span{flex:1}.fleetbtn b{display:block;font-size:16px}.fleetbtn small{color:var(--mute)}.fleetbtn i{font-style:normal;font-size:24px;color:var(--mute)}
+.fmap{height:46%;min-height:220px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:6px 0 10px}
+.flist{display:flex;flex-direction:column;gap:8px;padding-bottom:12px}
+.flr{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}.flr .m{flex:1;min-width:0}.flr .flx{font-size:12px;font-weight:800;margin-left:4px}.flr .flx.on{color:var(--done)}.flr .flx.off{color:var(--mute);font-weight:600}.flr .fls{font-size:13px;color:#4a4639;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmk{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #0006;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px}.fmk.stale{opacity:.45;filter:grayscale(.6)}

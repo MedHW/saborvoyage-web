@@ -157,6 +157,14 @@ ok(str_contains(app_admin_url(), '//admin.saborvoyage.com/'), 'URL del admin der
 ok(app_day_payload($boss, gmdate('Y-m-d'))['admin_url'] !== '' && app_day_payload($hz, gmdate('Y-m-d'))['admin_url'] === '', 'admin_url solo para dirección, vacío para chóferes');
 $_SERVER['HTTP_HOST'] = 'admin.test';
 
+/* --- carta en directo: posición del chófer visible solo para dirección --- */
+ok(app_loc_save($hz, 31.63, -8.0, 12) === true && app_loc_save($boss, 31.6, -8.0) === false && app_loc_save($hz, 48.0, 2.0) === false, 'solo el chófer guarda posición y dentro de Marruecos');
+app_loc_save($hz, 31.64, -8.01, 9);
+$fl = array_values(array_filter(app_fleet(), fn($x) => $x['name'] === tc_label($hz)))[0] ?? null;
+ok($fl && $fl['live'] === true && abs($fl['lat'] - 31.64) < 1e-6 && $fl['age'] < 5, 'la flota muestra su posición como en línea');
+db()->exec("UPDATE app_loc SET at='" . gmdate('Y-m-d H:i:s', time() - 600) . "'");
+$fl = array_values(array_filter(app_fleet(), fn($x) => $x['name'] === tc_label($hz)))[0]; ok($fl['live'] === false && $fl['age'] >= 599, 'pasados 2 min figura como visto hace X, no en línea');
+
 /* --- sincronización ligera: la versión cambia con cada cambio visible --- */
 $v0 = app_sync_ver($boss); ok($v0 === app_sync_ver($boss), 'versión estable sin cambios');
 app_set_state(['id' => $rNone . '-out', 'type' => 'transfer'] + ['who' => '', 'time' => '', 'from' => 'A', 'to' => 'B', 'label' => 'x'], 'doing', 'mohamed', null);

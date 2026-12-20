@@ -28,6 +28,7 @@ function ensure_app_schema(): void {
     try { $p->query('SELECT keep FROM app_dev LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_dev ADD COLUMN keep TINYINT NOT NULL DEFAULT 1'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS app_push (id $ai, user_id INT NOT NULL, eh VARCHAR(40) NOT NULL UNIQUE, endpoint $txt NOT NULL, created_at VARCHAR(19) NOT NULL, last_ok VARCHAR(19) NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_loc (user_id INT NOT NULL PRIMARY KEY, lat DOUBLE NOT NULL, lng DOUBLE NOT NULL, acc INT NOT NULL DEFAULT 0, at VARCHAR(19) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_chat (id $ai, driver_id INT NOT NULL, from_id INT NOT NULL, from_name VARCHAR(80) NOT NULL DEFAULT '', from_role VARCHAR(6) NOT NULL, body VARCHAR(500) NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_chat_read (user_id INT NOT NULL, driver_id INT NOT NULL, last_id INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, driver_id))$eng");
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
@@ -363,6 +364,39 @@ function app_public(array $s, bool $admin): array {
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
     return $o;
+}
+/* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */
+function app_loc_save(array $u, float $lat, float $lng, int $acc = 0): bool {
+    ensure_app_schema();
+    if (app_role($u) !== 'driver' || $lat < 20 || $lat > 37 || $lng < -18 || $lng > 0) return false;
+    $now = gmdate('Y-m-d H:i:s'); $acc = max(0, min(100000, $acc));
+    if (q('SELECT 1 FROM app_loc WHERE user_id=?', [$u['id']])->fetch()) q('UPDATE app_loc SET lat=?, lng=?, acc=?, at=? WHERE user_id=?', [$lat, $lng, $acc, $now, $u['id']]);
+    else q('INSERT INTO app_loc (user_id,lat,lng,acc,at) VALUES (?,?,?,?,?)', [$u['id'], $lat, $lng, $acc, $now]);
+    return true;
+}
+/** Carte de la direction : chaque chauffeur actif avec sa dernière position, son service en cours ou le prochain, et la distance à sa cible. */
+function app_fleet(): array {
+    ensure_app_schema();
+    $svc = app_services(today_ma(), null); $now = time(); $out = [];
+    $col = [];
+    $drv = q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll();
+    $col = tc_colors(array_map('tc_label', $drv));
+    foreach ($drv as $d) {
+        $name = tc_label($d);
+        $l = q('SELECT * FROM app_loc WHERE user_id=?', [$d['id']])->fetch();
+        $mine = array_values(array_filter($svc, fn($s) => ($s['who'] ?? '') === $name && $s['type'] !== 'acc' && $s['state'] !== 'done'));
+        usort($mine, fn($a, $b) => [$a['state'] === 'doing' ? 0 : 1, (string)$a['time']] <=> [$b['state'] === 'doing' ? 0 : 1, (string)$b['time']]);
+        $cur = $mine[0] ?? null; $dist = null; $tgt = null;
+        if ($cur) {
+            $tgt = $cur['state'] === 'doing' ? [$cur['tlat'] ?? null, $cur['tlng'] ?? null] : [$cur['flat'] ?? null, $cur['flng'] ?? null];
+            if ($l && $tgt[0] !== null && $tgt[1] !== null) $dist = (int)round(app_dist_m((float)$l['lat'], (float)$l['lng'], (float)$tgt[0], (float)$tgt[1]));
+        }
+        $age = $l ? max(0, $now - (int)strtotime($l['at'] . ' UTC')) : null;
+        $out[] = ['id' => (int)$d['id'], 'name' => $name, 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'color' => $col[$name] ?? '#555',
+            'lat' => $l ? (float)$l['lat'] : null, 'lng' => $l ? (float)$l['lng'] : null, 'acc' => $l ? (int)$l['acc'] : 0, 'age' => $age, 'live' => $age !== null && $age < 120,
+            'svc' => $cur ? ['id' => $cur['id'], 'state' => $cur['state'], 'time' => (string)$cur['time'], 'from' => (string)($cur['from'] ?? ''), 'to' => (string)($cur['to'] ?? ''), 'label' => (string)($cur['label'] ?? ''), 'tlat' => $tgt[0], 'tlng' => $tgt[1], 'dist' => $dist] : null];
+    }
+    return $out;
 }
 /** Version ligne de l'état visible par cette personne : agrégats très légers, sans calculer la journée. Change dès qu'une affectation, un état, une heure, un message ou une réservation change. */
 function app_sync_ver(array $u): string {
