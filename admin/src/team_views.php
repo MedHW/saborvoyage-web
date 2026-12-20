@@ -105,6 +105,8 @@ function tm_role_fields(string $g, ?array $r): string {
     if ($g === 'support') {
         $sc = $r ? (sup_scope($r) ?? array_keys(SUP_SECTIONS)) : [];
         $o .= tm_field('Ce que cette personne peut lire', tm_checks('sections', SUP_SECTIONS, $sc), 'Lecture seule : elle ne peut rien modifier.');
+    } elseif ($g === 'reception') {
+        $o .= tm_field('Fonctions supplémentaires (éteintes par défaut)', tm_checks('rcp', RCP_FEATURES, $r ? rcp_features($r) : []), 'Toujours actifs : logements, calendriers, prix, chauffeurs.');
     } elseif ($g === 'coord') {
         $mine = $r ? tc_user_cals($r) : array_keys(TC_CALS);
         $lv = ''; foreach (TC_LEVELS as $k => $v) $lv .= '<option value="' . $k . '"' . (($r['level'] ?? 'edit') === $k ? ' selected' : '') . '>' . h($v) . '</option>';
@@ -127,6 +129,14 @@ function team_route(array $u, string $path, string $method): never {
     $post = $method === 'POST';
     if ($path === '/users/calendrier' || $path === '/users/chauffeurs') { header('Location: /users', true, 301); exit; }
     if ($post && !csrf_ok($_POST['csrf'] ?? null)) tm_back($path, 'err', 'Session expirée.');
+    $rcp = $u['role'] === 'reception';   // la réception ne gère que les chauffeurs
+    if ($rcp) {
+        if ($path === '/users/new') { $_GET['role'] = 'driver'; $_POST['role'] = 'driver'; }
+        elseif (preg_match('#^/users/([ac])/(\d+)$#', $path, $mm)) {
+            $row = $mm[1] === 'c' ? q('SELECT role FROM cal_users WHERE id=?', [(int)$mm[2]])->fetch() : false;
+            if (!$row || $row['role'] !== 'driver') { http_response_code(403); tm_page($u, 'Accès refusé', '<p>Vous ne gérez que les chauffeurs.</p><p><a href="/users">Retour</a></p>'); }
+        } elseif ($path !== '/users') { http_response_code(404); tm_page($u, 'Introuvable', '<p><a href="/users">Retour</a></p>'); }
+    }
     $do = (string)($_POST['do'] ?? '');
 
     /* ===== Fiche d'une personne ===== */
@@ -163,7 +173,7 @@ function team_route(array $u, string $path, string $method): never {
                 $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80);
                 if ($nn === '' && $type === 'c') tm_back($path, 'err', 'Le nom est obligatoire.');
                 if ($type === 'a') {
-                    $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : ($r['scope'] ?? null);
+                    $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : ($g === 'reception' ? implode(',', array_values(array_filter((array)($_POST['rcp'] ?? []), fn($x) => isset(RCP_FEATURES[$x])))) : ($r['scope'] ?? null));
                     q('UPDATE users SET name=?, scope=? WHERE id=?', [$nn, $sc, $id]); audit('user_modifie', $u, 'user', $r['username']);
                     tm_back($path, 'ok', 'Enregistré.');
                 }
@@ -307,6 +317,7 @@ function team_route(array $u, string $path, string $method): never {
     $legacy = array_values(array_filter($drv, fn($d) => $d['legacy']));
     $out = '';
     foreach (TM_GROUPS as $g => [$title, $desc]) {
+        if ($rcp && $g !== 'driver') continue;
         $cards = '';
         foreach ($buckets[$g] as [$t, $r]) {
             $name = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
@@ -325,6 +336,7 @@ function team_route(array $u, string $path, string $method): never {
         $out .= '<section class="sv-tm-g"><header><div><h2>' . h($title) . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
               . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '<p class="sv-tm-none">Personne pour le moment.</p>') . '</section>';
     }
+    if ($rcp) tm_page($u, 'Chauffeurs', '<p class="hint">Créez, modifiez ou retirez les chauffeurs. Leur position en direct se voit dans l\'application (onglet Chauffeurs).</p>' . $out);
     $tick = (int)(nt_meta_get('app_tick') ?? 0);
     $appBox = '<section class="sv-tm-g"><header><div><h2>Application Android</h2><p>Les chauffeurs et la direction l\'installent depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez ce lien (ou scannez le code) AVANT de vous connecter : l\'écran de connexion propose le bouton « Installer l\'application ».</p></div></header>'
       . '<div class="sv-tm-qr" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0">' . qr_svg(tc_base() . '/app', 180) . '<div><p class="hint"><b>Envoyer aux chauffeurs</b> : WhatsApp avec le lien <a href="' . h(tc_base()) . '/app">' . h(tc_base()) . '/app</a>, ou montrez ce code à l\'écran.</p></div></div>'

@@ -155,11 +155,16 @@ ok(app_driver_remove($boss, (int)$sam['id']) === true && (int)q('SELECT active F
 ok(app_driver_remove($boss, (int)$sam['id']) === false, 'retirar dos veces no hace nada');
 /* recepción: solo logements; el resto cerrado */
 $rc = ['role' => 'reception'];
-ok(rcp_page($rc, '/contenu') && rcp_page($rc, '/account') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/promos') && !rcp_page($rc, '/bureaucratie') && !rcp_page($rc, '/users') && !rcp_page($rc, '/stats') && !rcp_page($rc, '/chauffeur'), 'recepción: páginas permitidas/cerradas');
+ok(rcp_page($rc, '/contenu') && rcp_page($rc, '/account') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/promos') && !rcp_page($rc, '/bureaucratie') && !rcp_page($rc, '/stats') && !rcp_page($rc, '/chauffeur'), 'recepción: páginas permitidas/cerradas');
 ok(rcp_page(['role' => 'owner'], '/promos'), 'owner no afectado');
 ok(rcp_api_ok('/api/doc/acc/villa-x', 'PUT') && rcp_api_ok('/api/doc/px/a--u1', 'PUT') && rcp_api_ok('/api/upload', 'POST') && rcp_api_ok('/api/ical/sync', 'POST'), 'recepción: API de alojamientos');
 ok(!rcp_api_ok('/api/doc/acc/villa-x', 'DELETE') && !rcp_api_ok('/api/doc/tarif/conf', 'PUT') && !rcp_api_ok('/api/doc/site/main', 'PUT') && !rcp_api_ok('/api/doc/fleet/x', 'PUT') && !rcp_api_ok('/api/booking/SV-AAAAAAA', 'GET'), 'recepción: tarifas, ajustes, flota y borrar logement cerrados');
 ok(can_edit($rc), 'recepción puede editar lo permitido');
+ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');
+$rcf = ['role' => 'reception', 'scope' => 'resa,stats,bad'];
+ok(rcp_features($rcf) === ['resa', 'stats'], 'opciones válidas de recepción');
+ok(rcp_page($rcf, '/reservations') && rcp_feature_ok($rcf, '/reservations/SV-ABCDEFG') && rcp_feature_ok($rcf, '/stats') && rcp_feature_ok($rcf, '/clients'), 'opciones encendidas: lectura');
+ok(!rcp_feature_ok($rcf, '/reservations', 'POST') && !rcp_page($rcf, '/reservations.csv') && !rcp_page($rcf, '/stats/export') && !rcp_page($rcf, '/promos') && !rcp_page($rcf, '/bureaucratie'), 'opciones: nunca escritura, CSV, exportación, promos ni facturas');
 $sm = q("SELECT * FROM cal_users WHERE username='samir'")->fetch(); ok($sm && app_role($sm) === 'driver' && (int)$sm['prof_done'] === 0 && tc_login('samir', 'Sabor-Samir-2026')[0] !== null, 'entra con su clave y le falta completar el perfil');
 
 /* --- el admin dentro de la app es solo para dirección --- */
