@@ -371,6 +371,7 @@ function exc_sunset_migrate(): void {
             unset($d['id']); $d['o'] = ++$o;
             doc_put('exc', 'agafay-sunset', $d, 'migration'); $n++;
         }
+        doc_del('exc', 'agafay-diner'); // remplacée par « Agafay au coucher du soleil »
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_sunset', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
     } catch (Throwable $e) { error_log('exc_sunset_migrate: ' . $e->getMessage()); }
 }
