@@ -376,6 +376,25 @@ function exc_sunset_migrate(): void {
     } catch (Throwable $e) { error_log('exc_sunset_migrate: ' . $e->getMessage()); }
 }
 
+/* Agafay au coucher du soleil : photos propres de l'agence à la place des photos libres (une seule fois, marqueur « exc_sunset_ph »). */
+function exc_sunset_ph_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_sunset'])->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_sunset_ph'])->fetch()) return;
+        $d = doc_get('exc', 'agafay-sunset');
+        $n = 0;
+        if (is_array($d) && (($d['ph'][0] ?? '') === 'u_agafay_dusk')) {
+            $d['ph'] = ['u_agafay_diner', 'u_agafay_tente', 'u_agafay_pergola', 'u_agafay_salle'];
+            unset($d['cr']);
+            doc_put('exc', 'agafay-sunset', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_sunset_ph', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_sunset_ph_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -384,6 +403,7 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    exc_sunset_ph_migrate();
     desc_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
