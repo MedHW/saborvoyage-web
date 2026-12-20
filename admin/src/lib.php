@@ -53,11 +53,11 @@ function start_session(): void {
     if (session_status() === PHP_SESSION_ACTIVE) return;
     session_name('svadm');
     session_set_cookie_params([
-        'lifetime' => 0, 'path' => '/', 'secure' => is_https(),
+        'lifetime' => 2592000, 'path' => '/', 'secure' => is_https(),
         'httponly' => true, 'samesite' => 'Strict',
     ]);
     ini_set('session.use_strict_mode', '1');
-    ini_set('session.gc_maxlifetime', '28800');
+    ini_set('session.gc_maxlifetime', '2592000');   // la sesión larga (dispositivo de confianza / huella) dura 30 días de inactividad; la normal sigue caducando a las 8 h (ver me())
     session_start();
 }
 function csrf(): string {
@@ -70,7 +70,7 @@ function csrf_ok(?string $t): bool { start_session(); return $t && !empty($_SESS
 function me(): ?array {
     start_session();
     if (empty($_SESSION['uid']) || empty($_SESSION['full'])) return null;
-    if (time() - ($_SESSION['seen'] ?? 0) > 28800) { session_destroy(); return null; }
+    if (time() - ($_SESSION['seen'] ?? 0) > (!empty($_SESSION['long']) ? 2592000 : 28800)) { session_destroy(); return null; }
     $u = q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['uid']])->fetch();
     if (!$u) return null;
     $_SESSION['seen'] = time();

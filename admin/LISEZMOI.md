@@ -111,3 +111,10 @@ PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. 
 - El admin admite ser mostrado solo por `calendar.*` (`frame_anc()` en `views.php`, CSP `frame-ancestors`); la app permite `frame-src` solo hacia el admin.
 - Menú lateral retráctil: en el admin web, botón «Réduire le menú» (se recuerda en localStorage); dentro de la app es siempre un cajón con botón ☰. Elegir una página lo vuelve a cerrar.
 - Barra de día de la app: ‹ fecha › y botón «Aujourd'hui».
+
+## Huella / Face ID y cuentas de dirección (20-dic)
+- WebAuthn (passkeys) sin librerías: `admin/src/passkey.php` (CBOR mínimo, ES256, OpenSSL). Se registra en Mon compte → «Empreinte / Face ID» y se usa con el botón de la pantalla de acceso (clave residente, verificación biométrica obligatoria, contador anti-copia, origen y dominio validados). Tablas `adm_passkey`, `adm_trust`.
+- Dispositivo de confianza: con «Rester connecté» marcado, el código de 2 pasos se pide una vez cada 30 días por dispositivo (cookie `svtr`, solo su hash en BD); la sesión larga caduca a los 30 días de inactividad (la normal sigue en 8 h). Regenerar la clave 2FA borra los dispositivos de confianza.
+- Cuentas: `admin` (Badr; se rellena el nombre si estaba vacío) y `admin2` (Mohamed, owner), creada una vez con hash bcrypt en `PK_ADMIN2_HASH`. Cambiar la clave desde Mon compte en cuanto se pueda.
+- Dentro de la app (iframe), el iframe lleva `allow="publickey-credentials-get/create"` hacia admin.*.
+- Pruebas: `admin/tests/passkey_test.php` (CI) y comprobación manual con autenticador virtual de Chromium.

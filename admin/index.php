@@ -24,6 +24,8 @@ require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/qr.php';
+require __DIR__ . '/src/passkey.php';
+register_shutdown_function('pk_seed_admins');   // crea «admin2» (Mohamed) una sola vez
 require __DIR__ . '/src/tgdrv.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
@@ -246,8 +248,12 @@ if ($path === '/login' && $method === 'POST') {
     // mismo coste aunque el usuario no exista (evita enumerar usuarios)
     $ok = password_verify((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');
     if (!$u || !$ok) { note_attempt($un, false); audit('login_echec', null, '', $un); usleep(400000); login_page('Utilisateur ou mot de passe incorrect.', $un); }
+    $rem = !empty($_POST['remember']);
+    if ($rem && (int)$u['totp_ok'] === 1 && pk_trusted($u)) {   // dispositivo de confianza: el código de 2 pasos solo se pide cada 30 días
+        note_attempt($un, true); pk_open_session($u, true); audit('login', $u, '', '', 'appareil de confiance'); header('Location: /'); exit;
+    }
     session_regenerate_id(true);
-    $_SESSION['pre'] = (int)$u['id']; $_SESSION['pre_t'] = time(); unset($_SESSION['uid'], $_SESSION['full']);
+    $_SESSION['pre'] = (int)$u['id']; $_SESSION['pre_t'] = time(); $_SESSION['pre_rem'] = $rem ? 1 : 0; unset($_SESSION['uid'], $_SESSION['full']);
     if ($u['totp_secret'] === '') { $s = b32_enc(random_bytes(20)); q('UPDATE users SET totp_secret=? WHERE id=?', [$s, $u['id']]); }
     header('Location: /login/2fa'); exit;
 }
@@ -261,13 +267,22 @@ if ($path === '/login/2fa') {
         if ($step === null) { note_attempt($u['username'], false); audit('2fa_echec', $u); totp_page($u, 'Code incorrect.'); }
         q('UPDATE users SET totp_ok=1, totp_last=?, last_login=? WHERE id=?', [$step, gmdate('Y-m-d H:i:s'), $u['id']]);
         note_attempt($u['username'], true);
-        session_regenerate_id(true);
-        unset($_SESSION['pre']);
-        $_SESSION['uid'] = (int)$u['id']; $_SESSION['full'] = 1; $_SESSION['seen'] = time();
+        $rem = !empty($_SESSION['pre_rem']); unset($_SESSION['pre_rem']);
+        if ($rem) pk_trust_set($u);
+        pk_open_session($u, $rem);
         audit('login', $u);
         header('Location: /'); exit;
     }
     totp_page($u);
+}
+if ($path === '/passkey/login/options' && $method === 'POST') { json_out(pk_login_options()); }
+if ($path === '/passkey/login/verify' && $method === 'POST') {
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    if (throttled('passkey')) json_out(['error' => 'Trop de tentatives. Patientez 15 minutes.'], 429);
+    [$pu, $perr] = pk_login_verify($in);
+    if (!$pu) { note_attempt('passkey', false); audit('login_passkey_echec', null, '', '', $perr); usleep(300000); json_out(['error' => $perr], 401); }
+    note_attempt('passkey', true); pk_open_session($pu, true); audit('login', $pu, '', '', 'empreinte / Face ID');
+    json_out(['ok' => true]);
 }
 if ($path === '/logout') {
     $u = me(); if ($u) audit('logout', $u);
@@ -283,6 +298,14 @@ if (!$u) {
 }
 
 sup_gate($u, $path);
+if (str_starts_with($path, '/passkey/') && $method === 'POST') {
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'Session expirée.'], 403);
+    if ($path === '/passkey/reg/options') json_out(pk_reg_options($u));
+    if ($path === '/passkey/reg/verify') { $e = pk_reg_verify($u, $in); $e ? json_out(['error' => $e], 400) : json_out(['ok' => true]); }
+    if ($path === '/passkey/delete') { pk_schema(); q('DELETE FROM adm_passkey WHERE id=? AND user_id=?', [(int)($in['id'] ?? 0), $u['id']]); audit('passkey_retiree', $u); json_out(['ok' => true]); }
+    json_out(['error' => 'not found'], 404);
+}
 if ($path === '/') home_page($u);
 if ($path === '/contenu') { ical_lazy(); panel_page($u); }
 
@@ -415,7 +438,7 @@ if ($path === '/account') {
         elseif (!password_verify((string)($_POST['pw'] ?? ''), $u['pass_hash'])) { $err = 'Mot de passe incorrect.'; audit('2fa_regen_echec', $u); }
         else {
             q('UPDATE users SET totp_secret=?, totp_ok=0, totp_last=0 WHERE id=?', [b32_enc(random_bytes(20)), $u['id']]);
-            audit('2fa_regen', $u);
+            audit('2fa_regen', $u); pk_trust_clear($u);
             $_SESSION = []; session_destroy(); header('Location: /login'); exit;
         }
     } elseif ($method === 'POST') {
@@ -425,7 +448,7 @@ if ($path === '/account') {
         elseif ($e = pw_strong((string)$_POST['new'])) $err = $e;
         else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
     }
-    shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>'
+    shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>' . pk_account_card($u)
       . '<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Mot de passe actuel', 'old', 'password', 'autocomplete="current-password" required') . field('Nouveau (10 caractères minimum)', 'new', 'password', 'autocomplete="new-password" required')
       . field('Répéter le nouveau', 'new2', 'password', 'autocomplete="new-password" required')

@@ -400,3 +400,8 @@ body.emb .nv .g:last-child{margin-top:auto}
 body.emb .pn,body.emb .st,body.emb .hp{padding:60px 12px 40px}
 body.emb .sb-t{display:none}
 @media(min-width:900px){body.sb-min .pn{max-width:1240px;margin-left:auto;margin-right:auto}}
+
+.sv-chk{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0;color:#55503f}.sv-chk input{width:18px;height:18px}
+#pk-login{margin-top:10px;width:100%}
+.pk-l{list-style:none;margin:10px 0;padding:0}.pk-i{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.pk-i small{color:var(--mute)}
+.pk-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pk-add input{flex:1 1 200px;min-height:44px;padding:0 12px;border:1px solid var(--line);background:#fff}

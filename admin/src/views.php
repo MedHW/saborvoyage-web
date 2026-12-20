@@ -23,7 +23,10 @@ function login_page(string $err = '', string $user = ''): never {
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . field('Utilisateur', 'username', 'text', 'autocomplete="username" autocapitalize="none" required autofocus', $user)
       . field('Mot de passe', 'password', 'password', 'autocomplete="current-password" required')
-      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . '<button class="sv-btn">Continuer</button></form></div>');
+      . '<label class="sv-chk"><input type="checkbox" name="remember" value="1" checked> Rester connecté 30 jours sur cet appareil</label>'
+      . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . '<button class="sv-btn">Continuer</button>'
+      . '<button type="button" class="sv-btn ghost" id="pk-login" hidden>Se connecter avec l\'empreinte / Face ID</button><p class="sv-err" id="pk-err" hidden></p></form></div>'
+      . '<script src="/assets/passkey.js?v=' . av('passkey.js') . '"></script><script>(function(){var b=document.getElementById("pk-login");if(!b||!window.SVPK||!SVPK.supported)return;b.hidden=false;b.onclick=function(){b.disabled=true;SVPK.login().then(function(){location.href="/"}).catch(function(e){b.disabled=false;var m=document.getElementById("pk-err");if(e&&e.name==="NotAllowedError")return;m.textContent=(e&&e.message)||"Échec";m.hidden=false})}})()</script>');
 }
 function totp_page(array $u, string $err = ''): never {
     $enrol = !$u['totp_ok'];
