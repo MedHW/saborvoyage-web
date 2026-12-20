@@ -162,6 +162,10 @@ ok(!rcp_api_ok('/api/doc/acc/villa-x', 'DELETE') && !rcp_api_ok('/api/doc/tarif/
 q('INSERT INTO users (username,name,role,pass_hash,created_at) VALUES (?,?,?,?,?)', ['rcptest', 'R', 'reception', 'x', gmdate('Y-m-d H:i:s')]);
 q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', ['rcptest.app', 'R', pw_hash('Clave-Rcp-1'), 'tr', 'edit', 0, 'boss', '', gmdate('Y-m-d H:i:s')]);
 [$rl] = app_login('rcptest', 'Clave-Rcp-1'); ok($rl && $rl['username'] === 'rcptest.app', 'recepción entra en la app con el mismo usuario que en el admin');
+q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash('Otra-Clave-9'), 'rcptest']);
+[$rs] = app_login('rcptest', 'Otra-Clave-9'); ok($rs && $rs['username'] === 'rcptest.app', 'la clave del admin vale en la app y la pone al día');
+[$rs2] = app_login('rcptest', 'Clave-Rcp-1'); ok($rs2 === null, 'la clave antigua de la app deja de valer');
+q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash('Clave-Rcp-1'), 'rcptest']); q('UPDATE cal_users SET pass_hash=? WHERE username=?', [pw_hash('Clave-Rcp-1'), 'rcptest.app']);
 [$ra] = app_login('RCPtest', 'Clave-Rcp-1'); ok($ra && $ra['username'] === 'rcptest.app', 'usuario sin distinguir mayúsculas (app)');
 [$rb] = tc_login('RcpTest.APP', 'Clave-Rcp-1'); ok($rb && $rb['username'] === 'rcptest.app', 'usuario sin distinguir mayúsculas (calendario)');
 ok(rcp_locked_cal(['username' => 'rcptest.app']) && !rcp_locked_cal(['username' => 'mohamed']) && !rcp_locked_cal(['username' => 'zzz.app']), 'acceso .app de recepción: clave bloqueada');

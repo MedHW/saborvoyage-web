@@ -42,7 +42,7 @@ function totp_page(array $u, string $err = ''): never {
 }
 /* Apparence de l'administration : menu latéral (chargé depuis assets/ui.css). */
 function ui_variant(): string { return 'a'; }
-function adm_js(): string { return '<script src="/assets/adm-i18n.js?v=' . av('adm-i18n.js') . '"></script><script src="/assets/adm-dict.js?v=' . av('adm-dict.js') . '"></script>'; }
+function adm_js(): string { return '<script src="/assets/pwtoggle.js?v=' . av('pwtoggle.js') . '"></script><script src="/assets/adm-i18n.js?v=' . av('adm-i18n.js') . '"></script><script src="/assets/adm-dict.js?v=' . av('adm-dict.js') . '"></script>'; }
 function ui_css(): string { return '<link rel="stylesheet" href="/assets/ui.css?v=' . av('ui.css') . '">'; }
 function ui_body(string $extra = ''): string { return trim(($extra === '' ? 'sv-bare ' : '') . $extra . ' ui ui-' . ui_variant()); }
 /** Pastille du menu : réservations à regarder (paiement à vérifier ou solde à encaisser). */
@@ -90,6 +90,6 @@ function panel_page(array $u): never {
        . '<link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '">' . ui_css() . '</head><body class="' . ui_body('adm-on') . '">'
        . topbar($u, 'panel') . '<div id="adm"></div>'
        . '<script>window.SVBOOT=' . $boot . ';</script>'
-       . '<script src="/assets/px.js?v=' . av('px.js') . '"></script><script src="/assets/kit.js?v=' . av('kit.js') . '"></script><script src="/assets/store-api.js?v=' . av('store-api.js') . '"></script><script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script src="/assets/legal.js?v=' . av('legal.js') . '"></script><script src="/assets/texts.js?v=' . av('texts.js') . '"></script><script src="/assets/prices.js?v=' . av('prices.js') . '"></script><script src="/assets/bk-import.js?v=' . av('bk-import.js') . '"></script><script src="/assets/reviews.js?v=' . av('reviews.js') . '"></script><script src="/assets/app.js?v=' . av('app.js') . '"></script>' . adm_js() . '</body></html>';
+       . '<script src="/assets/pwtoggle.js?v=' . av('pwtoggle.js') . '"></script><script src="/assets/px.js?v=' . av('px.js') . '"></script><script src="/assets/kit.js?v=' . av('kit.js') . '"></script><script src="/assets/store-api.js?v=' . av('store-api.js') . '"></script><script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script src="/assets/legal.js?v=' . av('legal.js') . '"></script><script src="/assets/texts.js?v=' . av('texts.js') . '"></script><script src="/assets/prices.js?v=' . av('prices.js') . '"></script><script src="/assets/bk-import.js?v=' . av('bk-import.js') . '"></script><script src="/assets/reviews.js?v=' . av('reviews.js') . '"></script><script src="/assets/app.js?v=' . av('app.js') . '"></script>' . adm_js() . '</body></html>';
     exit;
 }
