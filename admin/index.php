@@ -249,6 +249,10 @@ if ($path === '/login' && $method === 'POST') {
     $ok = password_verify((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');
     if (!$u || !$ok) { note_attempt($un, false); audit('login_echec', null, '', $un); usleep(400000); login_page('Utilisateur ou mot de passe incorrect.', $un); }
     $rem = !empty($_POST['remember']);
+    if ($u['role'] === 'reception') {   // réception : accès limité aux logements, sans argent ni factures → pas de 2FA, session longue
+        note_attempt($un, true); if ($u['totp_secret'] !== '') q("UPDATE users SET totp_secret='', totp_ok=0 WHERE id=?", [$u['id']]);
+        pk_open_session($u, true); audit('login', $u, '', '', 'réception : sans 2FA'); header('Location: /'); exit;
+    }
     if ($rem && (int)$u['totp_ok'] === 1 && pk_trusted($u)) {   // dispositivo de confianza: el código de 2 pasos solo se pide cada 30 días
         note_attempt($un, true); pk_open_session($u, true); audit('login', $u, '', '', 'appareil de confiance'); header('Location: /'); exit;
     }
