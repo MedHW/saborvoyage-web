@@ -174,9 +174,11 @@ const $ = (s, r = document) => r.querySelector(s);
 const root = $('#root');
 const S = { iss: {}, ik: {}, data: null, day: null, f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, open: {}, chat: [], threads: [], th: null, cs: null, geo: undefined, focus: new URLSearchParams(location.search).get('ev'), offline: false, push: 'default', installEv: null, toast: '' };
 
+/* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
+function wipeCache() { try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 async function api(path, body) {
   const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
-  if (r.status === 401 && path !== 'login') { S.data = null; renderLogin(); throw new Error('auth'); }
+  if (r.status === 401 && path !== 'login') { S.data = null; wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; throw e; }
   return j;
@@ -203,7 +205,7 @@ function renderLogin(err) {
     ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form></main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
-    try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); boot(); }
+    try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); wipeCache(); boot(); }
     catch (x) { renderLogin(D['e_' + x.msg] ? T('e_' + x.msg) : T('bad')); }
   });
 }
@@ -218,7 +220,7 @@ async function load(day, quiet) {
     S.sig = sig; S.data = d; S.day = d.day; S.offline = false;
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
-    if (e.message === 'auth') return;
+    if (e.message === 'auth' || e.msg) return;   // une réponse du serveur n'est jamais remplacée par la copie locale
     const c = day && localStorage.getItem('sv_day_' + day);
     if (c) { S.data = JSON.parse(c); S.offline = true; } else return;
   }
@@ -566,7 +568,7 @@ function render() {
   let main = '';
   if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
   if (S.push === 'denied' && S.tab === 'day') main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
-  if (S.tab === 'adm') main = `<iframe id="admf" class="admf" src="${esc(d.admin_url)}" title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
   else main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
   if (S.tab === 'day' && !admin && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   const showDay = ['day', 'cal'].includes(S.tab), isToday = d.day === d.today;
@@ -574,6 +576,7 @@ function render() {
   const dayHdr = `<div class="dt">${esc(ttl)}</div>`;
   const dayBar = showDay ? `<div class="dbar"><button class="dpr" data-day="-1" aria-label="‹">‹</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">›</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button></div>` : '';
   root.innerHTML = `<header class="hd"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32">${dayHdr}</header>${dayBar}<main class="body${S.tab === 'adm' ? ' adm' : ''}" id="mainb">${main}</main>${S.pin ? `<div class="pin">${S.pin}</div>` : ''}<nav class="nav">${tabs.map(([k, i]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}"><svg viewBox="${i === 'wa' ? '0 0 32 32' : '0 0 24 24'}" aria-hidden="true">${IC[i]}</svg>${esc(T('n_' + (k === 'day' ? 'day' : k === 'cal' ? 'cal' : k === 'alerts' ? 'alerts' : k === 'team' ? 'team' : k === 'msg' ? 'msg' : k === 'adm' ? 'adm' : 'acc')))}${badge(k)}</button>`).join('')}</nav>${pickSheet(d)}<div id="toast" class="toast"></div>`;
+  if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src')) api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => {}); }
   if (S.tab === 'team' && S.map && !S.th) initFleet();
   const mb = $('#mainb'); if (mb) { mb.scrollTop = keep; if (S.tab === 'cal' && S.tabShown !== 'cal') { const n = new Date(d.now), p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(n).split(':'); const cw = $('.cwx'); if (cw) cw.scrollTop = Math.max(0, ((+p[0] - 7) * 60 + +p[1]) - 90); } S.tabShown = S.tab; }
   if (S.tab === 'cal' && cwKeep) { const cw = $('.cwx'); if (cw) cw.scrollTop = cwKeep; }
@@ -613,7 +616,7 @@ root.addEventListener('click', async e => {
   else if (g('tab') !== undefined) { S.tab = g('tab'); S.cs = null; S.th = null; render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }

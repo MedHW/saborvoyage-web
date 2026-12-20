@@ -116,6 +116,8 @@ function app_logout(): void {
 /** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
 function app_login(string $un, string $pw, bool $keep = true): array {
     ensure_app_schema();
+    $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
+    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && q("SELECT 1 FROM users WHERE username=? AND role='reception'", [$ul])->fetch()) $un = $ul . '.app';
     [$u, $err] = tc_login($un, $pw);
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
@@ -420,7 +422,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = [];
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin ? app_admin_url() : '',
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
         'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col,
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),

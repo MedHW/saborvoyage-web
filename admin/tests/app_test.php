@@ -160,6 +160,8 @@ ok(rcp_page(['role' => 'owner'], '/promos'), 'owner no afectado');
 ok(rcp_api_ok('/api/doc/acc/villa-x', 'PUT') && rcp_api_ok('/api/doc/px/a--u1', 'PUT') && rcp_api_ok('/api/upload', 'POST') && rcp_api_ok('/api/ical/sync', 'POST'), 'recepción: API de alojamientos');
 ok(!rcp_api_ok('/api/doc/acc/villa-x', 'DELETE') && !rcp_api_ok('/api/doc/tarif/conf', 'PUT') && !rcp_api_ok('/api/doc/site/main', 'PUT') && !rcp_api_ok('/api/doc/fleet/x', 'PUT') && !rcp_api_ok('/api/booking/SV-AAAAAAA', 'GET'), 'recepción: tarifas, ajustes, flota y borrar logement cerrados');
 q('INSERT INTO users (username,name,role,pass_hash,created_at) VALUES (?,?,?,?,?)', ['rcptest', 'R', 'reception', 'x', gmdate('Y-m-d H:i:s')]);
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', ['rcptest.app', 'R', pw_hash('Clave-Rcp-1'), 'tr', 'edit', 0, 'boss', '', gmdate('Y-m-d H:i:s')]);
+[$rl] = app_login('rcptest', 'Clave-Rcp-1'); ok($rl && $rl['username'] === 'rcptest.app', 'recepción entra en la app con el mismo usuario que en el admin');
 ok(rcp_locked_cal(['username' => 'rcptest.app']) && !rcp_locked_cal(['username' => 'mohamed']) && !rcp_locked_cal(['username' => 'zzz.app']), 'acceso .app de recepción: clave bloqueada');
 ok(can_edit($rc) && rcp_page($rc, '/trajets'), 'recepción puede editar lo permitido y entrar en trayectos');
 ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');
