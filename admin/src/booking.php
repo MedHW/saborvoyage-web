@@ -42,8 +42,8 @@ function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://sa
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
-function exc_price(array $x, string $today): array {
-    $base = (int)round((float)($x['p'] ?? 0) * 100);
+function exc_price(array $x, string $today, string $mode = ''): array {
+    $base = (int)round((float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0)) * 100);
     $pr = $x['promo'] ?? [];
     $pct = 0;
     if (!empty($pr['on'])) {
@@ -460,11 +460,14 @@ function price_booking(array $in): array {
         if (!$x || (float)($x['p'] ?? 0) <= 0) throw new BookingError('Excursion introuvable.', 404);
         $d = ok_date($in['d'] ?? ''); $n = (int)($in['n'] ?? 0);
         if ($d < $today) throw new BookingError('La date est passée.');
+        $two = (float)($x['g'] ?? 0) > 0; // deux formules : en groupe (g) ou privée (p, 4 personnes au maximum)
+        $mode = $two ? (($in['mode'] ?? '') === 'priv' ? 'priv' : 'grp') : '';
         $max = max(1, min(20, (int)($x['max'] ?? 20)));
+        if ($mode === 'priv') $max = min($max, 4);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
-        $e = exc_price($x, $today);
-        return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'], 'starts' => $d, 'ends' => $d,
-                'total_c' => $e['price_c'] * $n, 'details' => ['people' => $n, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)]];
+        $e = exc_price($x, $today, $mode);
+        return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'] . ($mode === 'priv' ? ' · Privée' : ($mode === 'grp' ? ' · En groupe' : '')), 'starts' => $d, 'ends' => $d,
+                'total_c' => $e['price_c'] * $n, 'details' => ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)]];
     }
     if ($kind === 'chauf') return chauf_price_booking($in);
     if ($kind === 'transfer') {
