@@ -130,3 +130,7 @@ PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. 
 La réception gère aussi les chauffeurs dans l'administration (menu « Chauffeurs » = Équipe limitée aux chauffeurs : créer, modifier, retirer). Fonctions supplémentaires éteintes par défaut, à allumer dans sa fiche (Équipe > Réception) : Réservations et clients, Statistiques, en lecture seule. Les positions en direct se voient dans l'application (onglet Chauffeurs).
 
 Accueil de la réception (`/`) : trois entrées, **Trajets et alertes**, **Chauffeurs**, **Logements**. « Trajets et alertes » (`/trajets`) l'ouvre dans l'application (calendrier, attribution, alertes, position des chauffeurs) sans second mot de passe, via un jeton à usage unique de 60 s vers l'accès `<utilisateur>.app` (`/app/sso`).
+
+## Messagerie individuelle (comme WhatsApp)
+
+Chaque conversation relie un chauffeur à UNE personne de la direction ou de la réception (`app_chat.staff_id`). Seuls ces deux-là la voient, pas même la propriété. Le chauffeur choisit son interlocuteur dans l'onglet Messages. Les anciens fils partagés sont répartis une fois (`chat_priv_1`). Le chauffeur ne peut plus être supprimé depuis l'application : uniquement dans l'admin (Équipe / Chauffeurs).

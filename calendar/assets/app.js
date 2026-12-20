@@ -78,9 +78,6 @@ const D = {
   pick_kind: ['Choisissez le type de problème.', 'Pick the type of problem.', 'Elige el tipo de problema.', 'اختر نوع المشكلة.'],
   f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
   f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
-  drv_del: ['Supprimer ce chauffeur', 'Remove this driver', 'Eliminar este conductor', 'حذف هذا السائق'],
-  drv_del2: ['Confirmer la suppression', 'Tap again to confirm', 'Pulsa otra vez para confirmar', 'اضغط مرة أخرى للتأكيد'],
-  drv_gone: ['Chauffeur supprimé', 'Driver removed', 'Conductor eliminado', 'تم حذف السائق'],
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
   choose: ['Choisir', 'Choose', 'Elegir', 'اختيار'],
   remove: ['Retirer le chauffeur', 'Remove driver', 'Quitar conductor', 'إزالة السائق'],
@@ -175,10 +172,10 @@ const root = $('#root');
 const S = { iss: {}, ik: {}, data: null, day: null, f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, open: {}, chat: [], threads: [], th: null, cs: null, geo: undefined, focus: new URLSearchParams(location.search).get('ev'), offline: false, push: 'default', installEv: null, toast: '' };
 
 /* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
-function wipeCache() { try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+function wipeCache() { S.cw = null; S.chat = []; S.contacts = []; S.th = null; S.threads = []; try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 async function api(path, body) {
   const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
-  if (r.status === 401 && path !== 'login') { S.data = null; wipeCache(); renderLogin(); throw new Error('auth'); }
+  if (r.status === 401 && path !== 'login') { S.data = null; S.cw = null; S.chat = []; S.th = null; S.threads = []; wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; throw e; }
   return j;
@@ -512,12 +509,16 @@ function chatBar(admin) {
   const q = admin ? [] : ['qr1', 'qr2', 'qr3', 'qr4'];
   return `<div class="chatp">${q.length ? `<div class="qs">${q.map(k => `<button data-qr="${esc(T(k))}">${esc(T(k))}</button>`).join('')}</div>` : ''}<form data-chat><input name="t" maxlength="500" placeholder="${esc(T('chat_ph'))}" autocomplete="off"><button class="bt">${I('send')}</button></form></div>`;
 }
-function msgTab(d) { S.pin = chatBar(false); return `<h2 class="h">${esc(T('dir'))}</h2>` + bubbles(S.chat || [], 'driver'); }
+function msgTab(d) {
+  if (!S.cw) { S.pin = ''; return `<h2 class="h">${esc(T('dir'))}</h2>` + ((S.contacts || []).length ? S.contacts.map(c => `<button class="drv btn" data-cw="${c.id}"><span class="av" style="background:#555">${esc((c.name || '?')[0])}</span><span class="m"><b>${esc(c.name)}</b><div class="mt ${c.unread ? 'strong' : ''}">${esc(c.last || '')}</div></span>${c.unread ? `<span class="chip" style="--c:var(--late)">${c.unread}</span>` : I('chev')}</button>`).join('') : `<p class="no">${esc(T('no_chat'))}</p>`); }
+  S.pin = chatBar(false); const c = (S.contacts || []).find(v => v.id === S.cw) || {};
+  return `<button class="lk back" data-back>‹ ${esc(T('dir'))}</button><div class="drv"><span class="av" style="background:#555">${esc((c.name || '?')[0])}</span><span class="m"><b>${esc(c.name || '')}</b></span></div>` + bubbles(S.chat || [], 'driver');
+}
 function teamTab(d) {
   if (S.map && !S.th) return fleetView();
   if (S.th) {
     S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
-    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + (d.edit ? `<button class="lk dl ${S.delc === S.th.id ? 'on' : ''}" data-deldrv="${S.th.id}">${esc(T(S.delc === S.th.id ? 'drv_del2' : 'drv_del'))}</button>` : '') + bubbles(S.th.msgs || [], 'boss');
+    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.edit ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
@@ -599,13 +600,17 @@ async function openThread(id, quiet, soft) {
 }
 async function openChat(soft) {
   const stick = !soft || nearBottom(), keep = ($('#mainb') || {}).scrollTop || 0;
-  try { S.chat = (await api('chat')).thread; await api('chat/read', {}); S.data.chat_unread = 0; } catch (e) {}
+  try {
+    S.contacts = (await api('chat')).contacts || [];
+    if (S.cw && !S.contacts.some(c => c.id === S.cw)) S.cw = null;
+    if (S.cw) { S.chat = (await api('chat?with=' + S.cw)).thread; await api('chat/read', { with: S.cw }); S.contacts.forEach(c => { if (c.id === S.cw) c.unread = 0; }); await load(undefined, true); }
+  } catch (e) {}
   render(); const mb = $('#mainb'); if (mb) mb.scrollTop = stick ? mb.scrollHeight : keep;
 }
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-deldrv],[data-pickx],[data-thread],[data-back],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-pickx],[data-thread],[data-back],[data-cw],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a')) return;
   const g = k => b.dataset[k];
@@ -613,10 +618,10 @@ root.addEventListener('click', async e => {
   else if (g('fin1') !== undefined) { S.fin = g('fin1'); render(); clearTimeout(S.finT); S.finT = setTimeout(() => { S.fin = null; render(); }, 5000); }
   else if (g('finish') !== undefined) { if (!b.dataset.force && S.fin !== g('finish')) return; S.fin = null; const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'); await load(n === 0 ? S.data.today : addDays(S.day, n)); }
-  else if (g('tab') !== undefined) { S.tab = g('tab'); S.cs = null; S.th = null; render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
+  else if (g('tab') !== undefined) { S.tab = g('tab'); S.cs = null; S.th = null; S.cw = null; render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; wipeCache(); renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); S.data = null; S.cw = null; S.chat = []; S.th = null; S.threads = []; wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
@@ -625,11 +630,12 @@ root.addEventListener('click', async e => {
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); S.open[g('go')] = true; render(); }
   else if (g('open') !== undefined) { if (e.target.closest('.exp,.act,.dp,.tl,.issue')) return; S.open[g('open')] = !S.open[g('open')]; render(); }
   else if (g('csel') !== undefined) { S.cs = S.cs === g('csel') ? null : g('csel'); render(); }
-  else if (b.hasAttribute('data-deldrv')) { const id = +g('deldrv'); if (S.delc !== id) { S.delc = id; render(); } else { S.delc = null; try { await api('driver/delete', { id }); S.th = null; toast(T('drv_gone')); await load(); loadThreads(); } catch (e) { toast(T('err')); } } }
   else if (b.hasAttribute('data-pickx')) { S.pickId = null; render(); }
   else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
   else if (g('assign') !== undefined) { S.pickId = null; await act('assign', { ev: g('assign'), who: g('who') }); }
   else if (g('thread') !== undefined) { await openThread(+g('thread')); }
+  else if (b.hasAttribute('data-cw')) { S.cw = +g('cw'); S.chat = []; render(); openChat(); }
+  else if (b.hasAttribute('data-back') && S.data.role === 'driver') { S.cw = null; S.chat = []; render(); openChat(); }
   else if (b.hasAttribute('data-back')) { S.th = null; render(); loadThreads(); }
   else if (b.hasAttribute('data-map')) { S.map = true; render(); }
   else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
@@ -645,7 +651,7 @@ root.addEventListener('click', async e => {
 async function sendChat(text) {
   text = String(text || '').trim(); if (!text) return;
   try {
-    if (S.data.role === 'driver') { S.chat = (await api('chat', { text })).thread; }
+    if (S.data.role === 'driver') { S.chat = (await api('chat', { with: S.cw, text })).thread; }
     else { S.th.msgs = (await api('chat', { with: S.th.id, text })).thread; }
   } catch (x) { toast(x.msg || T('err')); return; }
   render(); const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
