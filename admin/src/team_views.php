@@ -203,7 +203,7 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $form .= tm_field('Couleur dans le calendrier', tm_palette($color, $name), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
         $login = $type === 'c' && $r['pass_hash'] === '';
-        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="10" placeholder="10 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="4" placeholder="4 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
         $acts = '<div class="acts">';
         if ($type === 'a') {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
@@ -291,7 +291,7 @@ function team_route(array $u, string $path, string $method): never {
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
            . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
-           . field('Mot de passe provisoire (10 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
+           . field('Mot de passe provisoire (4 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
            . '<button class="sv-btn">Ajouter</button></form>';
         tm_page($u, h(TM_NEW[$g]), '<p class="hint">' . h(TM_GROUPS[$g][1]) . '</p>' . $f, '1');
     }

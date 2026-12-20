@@ -120,7 +120,7 @@ function pw_hash(string $p): string {
     return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
 }
 function pw_strong(string $p): ?string {
-    if (mb_strlen($p) < 10) return 'Le mot de passe doit contenir au moins 10 caractères.';
+    if (mb_strlen($p) < 4) return 'Le mot de passe doit contenir au moins 4 caractères.';
     return null;
 }
 function throttled(string $user): bool {
