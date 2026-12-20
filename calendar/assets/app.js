@@ -430,7 +430,7 @@ function calTab(d) {
   return h;
 }
 /* ---- Messagerie ---- */
-function bubbles(msgs, me) { return `<div class="bub">${msgs.length ? msgs.map(m => `<div class="b ${m.role === me ? 'me' : 'ot'}">${esc(m.body)}<small>${esc(m.role !== me ? m.from + ' · ' : '')}${esc(new Date(m.at.replace(' ', 'T') + 'Z').toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }))}</small></div>`).join('') : `<p class="no">${esc(T('no_chat'))}</p>`}</div>`; }
+function bubbles(msgs, me) { return `<div class="bub">${msgs.length ? msgs.map(m => { const mine = m.uid === S.data.me.id; return `<div class="b ${mine ? 'me' : 'ot'}">${esc(m.body)}<small>${esc(!mine ? m.from + ' · ' : '')}${esc(new Date(m.at.replace(' ', 'T') + 'Z').toLocaleTimeString(LANG, { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }))}</small></div>`; }).join('') : `<p class="no">${esc(T('no_chat'))}</p>`}</div>`; }
 function chatBar(admin) {
   const q = admin ? [] : ['qr1', 'qr2', 'qr3', 'qr4'];
   return `<div class="chatp">${q.length ? `<div class="qs">${q.map(k => `<button data-qr="${esc(T(k))}">${esc(T(k))}</button>`).join('')}</div>` : ''}<form data-chat><input name="t" maxlength="500" placeholder="${esc(T('chat_ph'))}" autocomplete="off"><button class="bt">${I('send')}</button></form></div>`;

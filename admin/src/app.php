@@ -417,7 +417,7 @@ function app_chat_send(array $from, array $drv, string $text, string $ev = ''): 
 }
 function app_chat_thread(int $drv, int $limit = 80): array {
     $rows = q('SELECT * FROM app_chat WHERE driver_id=? ORDER BY id DESC LIMIT ' . (int)$limit, [$drv])->fetchAll();
-    return array_map(fn($r) => ['id' => (int)$r['id'], 'role' => $r['from_role'], 'from' => $r['from_name'], 'body' => $r['body'], 'ev' => $r['ev'], 'at' => $r['created_at']], array_reverse($rows));
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'uid' => (int)$r['from_id'], 'role' => $r['from_role'], 'from' => $r['from_name'], 'body' => $r['body'], 'ev' => $r['ev'], 'at' => $r['created_at']], array_reverse($rows));
 }
 /** Para dirección: un resumen por chófer activo (último mensaje y sin leer). */
 function app_chat_threads(array $u): array {
