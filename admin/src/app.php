@@ -117,7 +117,13 @@ function app_logout(): void {
 function app_login(string $un, string $pw, bool $keep = true): array {
     ensure_app_schema();
     $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
-    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && q("SELECT 1 FROM users WHERE username=? AND role='reception'", [$ul])->fetch()) $un = $ul . '.app';
+    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role='reception' AND active=1", [$ul])->fetch())) {
+        $un = $ul . '.app';
+        /* un solo usuario y una sola clave : si la clave vale en el administrador, el acceso de la app se pone al día solo */
+        if ($pw !== '' && password_verify($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {
+            q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+        }
+    }
     [$u, $err] = tc_login($un, $pw);
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];

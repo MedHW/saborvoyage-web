@@ -124,10 +124,10 @@ function pw_strong(string $p): ?string {
     return null;
 }
 function throttled(string $user): bool {
-    $since = gmdate('Y-m-d H:i:s', time() - 900);
+    $since = gmdate('Y-m-d H:i:s', time() - 300);   // ventana de 5 minutos
     $ip = (int)q('SELECT COUNT(*) c FROM attempts WHERE ok=0 AND ts>? AND ip=?', [$since, client_ip()])->fetch()['c'];
     $us = (int)q('SELECT COUNT(*) c FROM attempts WHERE ok=0 AND ts>? AND username=?', [$since, $user])->fetch()['c'];
-    return $ip >= 8 || $us >= 6;
+    return $ip >= 20 || $us >= 10;
 }
 function note_attempt(string $user, bool $ok): void {
     q('INSERT INTO attempts (ts,ip,username,ok) VALUES (?,?,?,?)', [gmdate('Y-m-d H:i:s'), client_ip(), $user, $ok ? 1 : 0]);
