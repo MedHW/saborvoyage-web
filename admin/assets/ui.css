@@ -374,3 +374,29 @@ body.ui input:not([type=checkbox]):not([type=radio]):not([type=file]),body.ui se
   .cl-end{grid-column:2}
   .cl-route{flex-direction:column}.cl-route i{transform:rotate(90deg);display:inline-block;width:1em}
 }
+
+/* Menu rétractable (20-dic) : sur le bureau, bouton « Réduire » ; dans l'application, toujours en tiroir. Choisir une page referme le tiroir. */
+.sb-fab,.sb-scrim,.sb-t{display:none}
+.sb-fab{position:fixed;left:10px;top:10px;z-index:45;width:44px;height:44px;border-radius:12px;background:var(--ink);color:#fff;border:0;align-items:center;justify-content:center;box-shadow:0 2px 10px #0005;cursor:pointer}
+.sb-scrim{position:fixed;inset:0;background:#0007;z-index:65}
+@media(min-width:900px){
+  .ui-a .sv-top{transition:transform .22s ease}.ui-a .sb-t{display:block;margin-top:8px;background:none;border:1px solid #3A3830;color:#A8A291;height:34px;font-size:13px;cursor:pointer;width:100%}.ui-a .sb-t:hover{color:#fff;border-color:#6A6554}
+  body.ui-a.sb-min{padding-left:0}
+  body.ui-a.sb-min .sv-top{transform:translateX(-104%);z-index:70}
+  body.ui-a.sb-min.sb-show .sv-top{transform:none;box-shadow:0 0 50px #000a}
+  body.sb-min .sb-fab{display:flex}body.sb-min.sb-show .sb-scrim{display:block}
+  body.sb-min .pn,body.sb-min .st,body.sb-min .hp{padding-top:68px}
+}
+body.ui.emb{padding-bottom:0}
+body.emb .tabbar{display:none !important}
+body.emb .sb-fab{display:flex}body.emb.sb-show .sb-scrim{display:block}
+body.ui.emb .sv-top{position:fixed;left:0;top:0;bottom:0;width:min(84vw,310px);height:auto;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:18px 14px;overflow-y:auto;transform:translateX(-104%);transition:transform .22s ease;z-index:70;box-sizing:border-box}
+body.ui.emb.sb-show .sv-top{transform:none;box-shadow:0 0 50px #000a}
+body.emb .sv-top .brand{padding:0 8px 14px;border-bottom:1px solid #34322B;margin-bottom:12px}
+body.ui.emb .nv{display:flex;position:static;padding:0;flex-direction:column;gap:18px;background:none;overflow:visible;flex:1}
+body.emb .nv-t{display:none}body.emb .sv-top>.adm-lang{margin:0 0 12px 8px;order:2}
+body.emb .nv .g a{padding:12px 8px;min-height:44px;font-size:16px}
+body.emb .nv .g:last-child{margin-top:auto}
+body.emb .pn,body.emb .st,body.emb .hp{padding:60px 12px 40px}
+body.emb .sb-t{display:none}
+@media(min-width:900px){body.sb-min .pn{max-width:1240px;margin-left:auto;margin-right:auto}}

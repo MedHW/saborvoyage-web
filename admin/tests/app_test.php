@@ -151,6 +151,12 @@ ok(app_driver_create($boss, 'Samir Alami', 'samir', 'Sabor-Samir-2026')[0] === t
 ok(app_driver_create($boss, 'Otro', 'samir', 'Sabor-Samir-2026')[0] === false && app_driver_create($boss, 'Samir Alami', 'otro1', 'Sabor-Samir-2026')[0] === false, 'usuario o nombre repetidos rechazados');
 $sm = q("SELECT * FROM cal_users WHERE username='samir'")->fetch(); ok($sm && app_role($sm) === 'driver' && (int)$sm['prof_done'] === 0 && tc_login('samir', 'Sabor-Samir-2026')[0] !== null, 'entra con su clave y le falta completar el perfil');
 
+/* --- el admin dentro de la app es solo para dirección --- */
+$_SERVER['HTTP_HOST'] = 'calendar.saborvoyage.com';
+ok(str_contains(app_admin_url(), '//admin.saborvoyage.com/'), 'URL del admin derivada de calendar.*');
+ok(app_day_payload($boss, gmdate('Y-m-d'))['admin_url'] !== '' && app_day_payload($hz, gmdate('Y-m-d'))['admin_url'] === '', 'admin_url solo para dirección, vacío para chóferes');
+$_SERVER['HTTP_HOST'] = 'admin.test';
+
 /* --- sincronización ligera: la versión cambia con cada cambio visible --- */
 $v0 = app_sync_ver($boss); ok($v0 === app_sync_ver($boss), 'versión estable sin cambios');
 app_set_state(['id' => $rNone . '-out', 'type' => 'transfer'] + ['who' => '', 'time' => '', 'from' => 'A', 'to' => 'B', 'label' => 'x'], 'doing', 'mohamed', null);

@@ -397,7 +397,7 @@ function stats_page(array $u): never {
     $boot = json_encode(['role' => $u['role'], 'on' => stats_on(), 'site' => rtrim(public_base(), '/')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors " . frame_anc() . "; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Statistiques · Sabor Voyage</title>'
        . '<link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"><link rel="stylesheet" href="/assets/stats.css?v=' . av('stats.css') . '">' . ui_css() . '</head>'
        . '<body class="' . ui_body('pn-page st-page') . '">' . topbar($u, 'stats') . '<main class="st" id="st"><noscript>JavaScript est nécessaire pour afficher les statistiques.</noscript></main>'

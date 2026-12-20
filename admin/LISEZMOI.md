@@ -105,3 +105,9 @@ PWA instalable (Chrome > ⋮ > « Installer l'application »), sans Play Store. 
 
 ### Telegram × application
 `admin/src/tgdrv.php`. Tema **« Statut des trajets »** del grupo (se crea con « Créer les thèmes » en Admin > Avis Telegram): programa del día a las 7 h y cada cambio (commencé, terminé, retard, sans chauffeur, problème signalé, annulation). **Mensajes privados** del bot a cada chauffeur (y a la dirección que se vincule): solo sus servicios, con botones « Commencer » / « Terminer » y `/today`. Vinculación: Admin > Équipe > ficha de la persona > Telegram (enlace + QR `t.me/<bot>?start=<id>-<código>`; basta pulsar « Démarrer » una vez). Requiere activar el webhook una vez (« Activer les messages privés » en Admin > Avis Telegram → `setWebhook` a `/tg/hook`, firmado con `secret_token`). « Détecter le groupe » retira el webhook y lo vuelve a poner. Test: `php admin/tests/tgdrv_test.php` (falso servidor `tg_stub.php`).
+
+## Admin dentro de la app (20-dic)
+- Pestaña «Admin» en la app, solo para dirección (rol admin): abre `admin.*` en un cuadro a pantalla completa (`admin_url` en `/app/api/day`). Conserva su login y su verificación en 2 pasos; no hay acceso saltándose el 2FA.
+- El admin admite ser mostrado solo por `calendar.*` (`frame_anc()` en `views.php`, CSP `frame-ancestors`); la app permite `frame-src` solo hacia el admin.
+- Menú lateral retráctil: en el admin web, botón «Réduire le menú» (se recuerda en localStorage); dentro de la app es siempre un cajón con botón ☰. Elegir una página lo vuelve a cerrar.
+- Barra de día de la app: ‹ fecha › y botón «Aujourd'hui».

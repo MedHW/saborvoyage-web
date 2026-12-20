@@ -108,3 +108,15 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .pin{padding:12px 14px;box-shadow:0 -8px 20px #0003}
 .pin .bt.big{min-height:84px;font-size:24px;font-weight:800;letter-spacing:.02em;box-shadow:0 6px 16px #0003}
 .pin .bt.big.go{background:var(--clay)}.pin .bt.big.fin{background:var(--done)}
+
+/* Barre de jour : ‹ date › + Aujourd'hui, centrée et claire (20-dic) */
+.hd{justify-content:space-between}.hd .dt{font-weight:800;font-size:16px;letter-spacing:.01em;text-align:right;color:#E8C88A}
+.dbar{flex:none;display:flex;align-items:center;gap:6px;background:#fff;border-bottom:1px solid var(--line);padding:6px 10px}
+.dbar .dpr{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--paper);font-size:26px;line-height:1;color:var(--ink)}.dbar .dpr:active{background:#e9e2d2}
+.dbar .dcur{flex:1;text-align:center;min-width:0}.dbar .dcur b{display:block;font-size:17px;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbar .tdy{height:48px;padding:0 14px;border-radius:12px;border:0;background:var(--clay);color:#fff;font-weight:800;font-size:14px}.dbar .tdy.on{background:var(--paper);color:var(--mute);border:1px solid var(--line)}
+
+/* Onglet Admin : l'administration réelle en plein cadre, sans défilement de l'interface */
+.body.adm{padding:0;overflow:hidden;display:flex}.admf{flex:1;width:100%;height:100%;border:0;background:#fff}
+.nav button{font-size:11px}.nav svg{width:26px;height:26px}
+.cwx{max-height:calc(var(--appH,100dvh) - 300px)}
