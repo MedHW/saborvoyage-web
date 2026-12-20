@@ -549,7 +549,7 @@ function exc(x){
   <div class="mos ex">${x.ph.slice(0,2).map((p,i)=>`<button data-photos="exc:${x.id}" data-start="${i}" aria-label="Voir les photos"><img src="${img(p)}" alt=""></button>`).join('')}${x.ph.length>2?`<button class="all" data-photos="exc:${x.id}">Voir les ${x.ph.length} photos</button>`:''}</div>
   <div class="dgrid"><div><p style="font-size:17px;margin:0 0 22px">${esc(x.s)}</p>
    <h2 style="font-size:24px;margin:0 0 8px">Le programme</h2><ol class="prog">${x.prog.map(p=>`<li><b>${esc(p[0])}</b><span>${esc(p[1])}</span></li>`).join('')}</ol>
-   <h2 style="font-size:24px;margin:26px 0 8px">Compris dans le prix</h2><p style="margin:0">${esc(x.inc||'')}</p></div>
+   <h2 style="font-size:24px;margin:26px 0 8px">Compris dans le prix</h2><p style="margin:0">${esc(x.inc||'')}</p>${x.cr?`<p class="note" style="margin-top:18px">${esc(x.cr)}</p>`:''}</div>
   <aside class="aside${sp?' gold':''}">${priceBlk}${mx?`<p class="note">Jusqu'à ${mx} personnes.</p>`:''}<p class="note">Payez tout en ligne ou un acompte de 30 %.</p><button class="btn" style="width:100%" data-book="exc:${x.id}">${x.t==='att'?'Réserver cette attraction':'Réserver cette excursion'}</button></aside></div></div>
   <div class="bar"><span><b>${money(e.price)}</b> / personne</span><button class="btn" data-book="exc:${x.id}">Réserver</button></div>
   <section class="band sand"><div class="wrap"><div class="head"><h2>Autres excursions et attractions</h2></div><div class="row three">${SV.exc.filter(y=>y!==x).slice(0,3).map(excCard).join('')}</div></div></section>`;
