@@ -126,3 +126,5 @@
 .tok.need input,.k-cgv.need input{outline:2px solid #B3261E;outline-offset:2px}
 @keyframes needok{0%,100%{box-shadow:0 0 0 0 rgba(179,38,30,0)}50%{box-shadow:0 0 0 5px rgba(179,38,30,.16)}}
 @media(prefers-reduced-motion:reduce){.tok.need,.k-cgv.need{animation:none}}
+
+.k-ac{position:relative}.k-list{left:0;right:0;width:100%;max-height:260px}.k-list li{align-items:flex-start}.k-slots .k-opt b{font-weight:600}

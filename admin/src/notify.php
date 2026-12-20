@@ -124,7 +124,7 @@ function tg_concept(array $b): array {
         $L[] = $T('Arrivée', 'Llegada') . ' : ' . str_replace(':', 'h', (string)($d['arr'] ?? '15:00')) . ' · ' . $T('départ avant 11h', 'salida antes de 11h');
     } else {
         $L[] = 'Excursion : ' . $b['item_label'];
-        $L[] = 'Date : ' . fdate((string)$b['starts_on']) . (!empty($d['people']) ? ' · ' . $d['people'] . ' ' . $T('pers.', 'pers.') : '') . (!empty($d['hotel']) ? ' · ' . $T('prise en charge', 'recogida') . ' : ' . $d['hotel'] : '');
+        $L[] = 'Date : ' . fdate((string)$b['starts_on']) . (!empty($d['people']) ? ' · ' . $d['people'] . ' ' . $T('pers.', 'pers.') : '') . (!empty($d['slot_label']) ? ' · ' . $d['slot_label'] : '') . (!empty($d['hotel']) ? ' · ' . $T('prise en charge', 'recogida') . ' : ' . $d['hotel'] : '');
     }
     return $L;
 }

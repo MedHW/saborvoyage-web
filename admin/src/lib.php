@@ -354,6 +354,27 @@ function exc_diner_migrate(): void {
     } catch (Throwable $e) { error_log('exc_diner_migrate: ' . $e->getMessage()); }
 }
 
+/* Montgolfière au-dessus d'Agafay : même principe, une seule fois (marqueur « exc_ballon »). */
+function exc_ballon_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_ballon'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        $seed = json_decode((string)@file_get_contents(__DIR__ . '/seed.json'), true);
+        $o = (int)(q("SELECT MAX(ord) m FROM docs WHERE kind='exc'")->fetch()['m'] ?? 0);
+        $n = 0;
+        foreach ($seed['exc'] ?? [] as $d) {
+            if (($d['id'] ?? '') !== 'montgolfiere-agafay' || doc_get('exc', 'montgolfiere-agafay') !== null) continue;
+            unset($d['id']); $d['o'] = ++$o;
+            doc_put('exc', 'montgolfiere-agafay', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ballon', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_ballon_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -361,6 +382,7 @@ function doc_all(): array {
     brand_migrate();
     exc_att_migrate();
     exc_diner_migrate();
+    exc_ballon_migrate();
     desc_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
