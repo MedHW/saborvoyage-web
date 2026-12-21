@@ -236,7 +236,7 @@ function editor(){
   }else if(e.kind==='exc'){
     h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (MAD), privée','p',d.p||'',{num:1,hint:'Vide du prix groupe : un seul prix.'})+fld('Prix par personne en groupe (MAD)','g',d.g||'',{num:1,hint:'Facultatif. Si rempli, le client choisit Privée ou En groupe.'})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
       sel('Type','t',d.t||'exc',[['exc','Excursion : le chauffeur emmène et ramène le client'],['att','Attraction : une activité sur place (quad, chameau, parapente…)']])+
-      '<div class="sv-2">'+fld('Nombre de personnes maximum','max',d.max||'',{num:1,ph:'20',hint:'Vide : 20. Excursion Spéciale : 4.'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
+      '<div class="sv-2">'+fld('Nombre de personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : 1. Plateau du Kik : 2.'})+fld('Nombre de personnes maximum','max',d.max||'',{num:1,ph:'20',hint:'Vide : 20. Excursion Spéciale : 4.'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
       fld('Horaires proposés','slots',(d.slots||[]).map(x=>x[1]).join('\n'),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
@@ -250,7 +250,7 @@ function editor(){
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
   }else if(e.kind==='fleet'){
-    h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
+    h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+fld('Passagers minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : pas de minimum. Le véhicule n\'est proposé qu\'à partir de ce nombre.'})+'</div></section>'+
       '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Prix par distance ».</p>'+(e.id?'<button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre ce véhicule à la corbeille</button>':'');
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
@@ -415,10 +415,10 @@ async function save(){
       if(!(pct>=1&&pct<=90)){toast('La réduction doit être entre 1 et 90 %.');return}
       if(!okd(dt(pr.from))||!okd(dt(pr.to))){toast('Dates de promotion : AAAA-MM-JJ (par exemple 2026-12-31).');return}
     }
-    const mx=Math.round(+d.max||0);
+    const mx=Math.round(+d.max||0),mn=Math.round(+d.min||0);
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
     const sl=String(d.slots||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
-    data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
+    data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
@@ -436,7 +436,7 @@ async function save(){
   }else if(e.kind==='fleet'){
     if(!need(d.n,'Donnez un nom au véhicule.'))return;
     if(!(+d.seats>0)){toast('Indiquez le nombre de places.');return}
-    data={o,n:d.n.trim(),u:(d.u||'').trim(),seats:Math.round(+d.seats),bags:Math.round(+d.bags)||Math.round(+d.seats)};id=id||freeId('fleet',d.n);
+    data={o,n:d.n.trim(),u:(d.u||'').trim(),seats:Math.round(+d.seats),bags:Math.round(+d.bags)||Math.round(+d.seats),...(Math.round(+d.min)>=2?{min:Math.min(Math.round(+d.min),Math.round(+d.seats))}:{})};id=id||freeId('fleet',d.n);
   }else{
     if(!need(d.tel1,'Le téléphone principal est nécessaire.'))return;
     const cg=(d.cgv||'').trim();

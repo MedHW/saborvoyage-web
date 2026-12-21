@@ -498,6 +498,8 @@ function price_booking(array $in): array {
         $mode = $two ? (($in['mode'] ?? '') === 'priv' ? 'priv' : 'grp') : '';
         $max = max(1, min(20, (int)($x['max'] ?? 20)));
         if ($mode === 'priv') $max = min($max, 4);
+        $min = max(1, min($max, (int)($x['min'] ?? 1)));
+        if ($n < $min) throw new BookingError('Cette sortie se réserve à partir de ' . $min . ' personnes.', 400, ['code' => 'min']);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
         $e = exc_price($x, $today, $mode);
         $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)];
@@ -528,7 +530,7 @@ function price_booking(array $in): array {
         $n = (int)($in['n'] ?? 0);
         if ($n < 1 || $n > 8) throw new BookingError('Pour plus de 8 personnes, contactez-nous.', 400, ['code' => 'group']);
         $v = null; foreach (doc_all()['fleet'] as $f) if ($f['id'] === ($in['vehicle'] ?? '')) $v = $f;
-        if (!$v || (int)($v['seats'] ?? 0) < $n) throw new BookingError('Véhicule indisponible pour ce nombre de passagers.');
+        if (!$v || (int)($v['seats'] ?? 0) < $n || (int)($v['min'] ?? 1) > $n) throw new BookingError('Véhicule indisponible pour ce nombre de passagers.');
         $conf = tarif_conf();
         $ti = transfer_info($from['lat'], $from['lng'], $to['lat'], $to['lng']);
         $km = $ti['km']; $dsrc = $ti['src']; $out = $ti['out'];

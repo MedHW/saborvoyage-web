@@ -354,6 +354,21 @@ function exc_diner_migrate(): void {
     } catch (Throwable $e) { error_log('exc_diner_migrate: ' . $e->getMessage()); }
 }
 
+/* Plateau du Kik : minimum 2 personnes (champ « min »), posé une seule fois sur la fiche existante sans toucher au reste (marqueur « kik_min »). */
+function exc_kikmin_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['kik_min'])->fetch()) return;
+        $d = doc_get('exc', 'kik');
+        $n = 0;
+        if ($d !== null && empty($d['min'])) { $d['min'] = 2; doc_put('exc', 'kik', $d, 'migration'); $n = 1; }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['kik_min', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_kikmin_migrate: ' . $e->getMessage()); }
+}
+
 /* Agafay au coucher du soleil : même principe que ci-dessus, une seule fois (marqueur « exc_sunset »). */
 function exc_sunset_migrate(): void {
     static $done = false;
@@ -424,6 +439,7 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    exc_kikmin_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
     desc_migrate();
