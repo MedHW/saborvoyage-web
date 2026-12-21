@@ -9,7 +9,7 @@ body.ui{
   background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;
 }
 body.ui *{box-shadow:none !important}
-body.ui *:not(.sv-dot):not(.dot):not(input[type=radio]):not(input[type=checkbox]){border-radius:var(--r) !important}
+body.ui *:not(.sv-dot):not(.dot):not(.rr):not(input[type=radio]):not(input[type=checkbox]){border-radius:var(--r) !important}
 body.ui *{background-image:none}
 body.ui a{text-underline-offset:2px}
 body.ui h1,body.ui h2,body.ui h3{letter-spacing:0;color:var(--ink)}
@@ -405,3 +405,52 @@ body.emb .sb-t{display:none}
 #pk-login{margin-top:10px;width:100%}
 .pk-l{list-style:none;margin:10px 0;padding:0}.pk-i{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.pk-i small{color:var(--mute)}
 .pk-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pk-add input{flex:1 1 200px;min-height:44px;padding:0 12px;border:1px solid var(--line);background:#fff}
+
+/* Dans l'application (iframe) : la barre du haut est un tiroir caché, donc les onglets collent tout en haut, à droite du bouton ☰ (plus de vide au-dessus) */
+body.ui.emb{--top:0px}
+body.emb .sv-tabs{top:0;z-index:44;margin-top:-60px;padding-left:62px;min-height:64px;align-items:flex-end;margin-left:-12px;margin-right:-12px}
+
+/* ---------- Trajets spéciaux (21-dic) : cartes, recherche, sens ---------- */
+.sp-sec{gap:12px}
+.sp-empty{margin:0;color:var(--mute)}
+.sp-card{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.sp-card.off .sp-route{opacity:.5}
+.sp-card.open{border-color:var(--ink)}
+.sp-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:14px}
+.sp-route{display:flex;align-items:center;gap:10px;flex:1 1 240px;min-width:0}
+.sp-route span{min-width:0;flex:1}
+.sp-route span:last-child{text-align:right}
+.sp-route small{display:block;font-size:12.5px;color:var(--mute)}
+.sp-route b{display:block;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.sp-route i{font-style:normal;color:var(--clay);font-size:18px;flex:none}
+.sp-meta{display:flex;align-items:center;gap:10px;margin-left:auto}
+.sp-p{font-weight:700;font-size:17px;white-space:nowrap}
+.sp-sw{width:46px;height:28px;border-radius:20px;background:var(--line);border:0;position:relative;flex:none;padding:0;cursor:pointer}
+.sp-sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .18s}
+.sp-sw[aria-checked=true]{background:var(--ok)}.sp-sw[aria-checked=true]::after{left:21px}
+.sp-ed{height:38px;padding:0 14px;border:1px solid var(--line);background:var(--surface);border-radius:10px;font-weight:600;cursor:pointer}
+.sp-body{border-top:1px solid var(--line);padding:14px;display:grid;gap:12px;background:var(--paper)}
+.sp-end{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}
+.sp-el{font-size:13.5px;font-weight:600;color:var(--mute)}.sp-el b{color:var(--ink)}
+.sp-seg{display:flex;background:var(--line2);border-radius:10px;padding:3px;gap:3px}
+.sp-seg button{flex:1;min-height:40px;border:0;background:transparent;border-radius:8px;font-weight:600;color:var(--mute);cursor:pointer}
+.sp-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px #0002 !important}
+.sp-q{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:var(--surface)}
+.sp-q:focus{outline:2px solid var(--clay);outline-offset:-1px}
+.sp-res{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.sp-res button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;background:transparent;border:0;border-radius:8px;padding:10px;min-height:44px;cursor:pointer;font-size:15px}
+.sp-res button:hover{background:var(--line2)}
+.sp-res button.on{background:var(--clay-bg);color:var(--clay);font-weight:600}
+.sp-res small{color:var(--mute);flex:none}
+.sp-none{color:var(--mute);padding:8px 10px;font-size:14px}
+.sp-dir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sp-dir button{min-height:48px;border:1px solid var(--line);background:var(--surface);border-radius:10px;font-weight:600;cursor:pointer}
+.sp-dir button.on{border-color:var(--clay);background:var(--clay-bg);color:var(--clay)}
+.sp-act{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.sp-add{min-height:50px;border:1.5px dashed var(--line);background:transparent;border-radius:12px;font-weight:600;cursor:pointer;width:100%}
+.sp-add:hover{border-color:var(--ink)}
+
+/* Barre Annuler / Enregistrer : collée au bas, d'un bord à l'autre, juste au-dessus de la barre d'onglets (ou tout en bas dans l'application) */
+@media(max-width:899px){.sv-save{position:fixed;left:0;right:0;margin:0;padding:10px 14px;z-index:58}#sv-form{padding-bottom:84px}}
+body.emb .sv-save{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+body.emb .sv-toast{bottom:90px}
