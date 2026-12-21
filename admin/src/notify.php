@@ -87,6 +87,16 @@ function tg_send(string $html, string $dest = 'tot'): int {
     if ($t[1]) $p['message_thread_id'] = $t[1];
     return (int)(tg_call('sendMessage', $p)['result']['message_id'] ?? 0);
 }
+/** Crea el tema de un destino si falta (una vez). Evita que los avisos de estado caigan en otro tema. true si existe. */
+function tg_ensure_topic(string $dest): bool {
+    if (tg_target($dest)) return true;
+    $chat = tg_chat(); if ($chat === '' || tg_token() === '' || !isset(TG_DEST[$dest]) || $dest === 'tot') return false;
+    try {
+        $id = (int)(tg_call('createForumTopic', ['chat_id' => $chat, 'name' => TG_DEST[$dest]])['result']['message_thread_id'] ?? 0);
+        if ($id < 1) return false;
+        nt_meta_set('tg_th_' . $dest, (string)$id); return true;
+    } catch (Throwable $e) { error_log('tg_ensure_topic: ' . $e->getMessage()); return false; }
+}
 function tg_h(string $s): string { return htmlspecialchars($s, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
 /** Crea (una vez) un tema por destino en el grupo con «Thèmes». Devuelve [ok, mensaje]. El bot debe ser administrador con permiso «Gérer les thèmes». */
