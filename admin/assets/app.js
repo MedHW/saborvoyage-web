@@ -58,6 +58,7 @@ function banner(){
   return '<p class="sv-ban warn">Lecture seule : votre rôle ne permet pas de modifier le contenu.</p>';
 }
 function list(kind){
+  if(kind==='fleet')return trView()+places();
   const L=SV()[kind],m=META[kind];
   const row=(x,i)=>{
     const th=kind==='acc'?x.cover:kind==='exc'?x.ph[0]:x.img;
@@ -162,6 +163,55 @@ function tarifEd(d){
   });
   return h+'<button type="button" class="sv-btn ghost wide" data-act="band-add">+ Ajouter une tranche</button>';
 }
+
+/* ---------- Transferts (21-dic, version E) : billets pour les trajets spéciaux, règle graduée des tranches, listes claires ---------- */
+const TI={
+plane:'<path d="M2.5 19h19M10.2 13.6 6 15.4 4 13.9l2.2-1.1-2-3.4 1.6-.7 3.1 2.7 4.6-2.2-3.6-5.7 2.2-.9 6 5.2 3.4-1.6c.9-.4 1.9 0 2.2.9.2.6-.1 1.3-.7 1.6z"/>',
+road:'<path d="M5 21 9 3M19 21 15 3M12 5v2M12 11v2M12 17v2"/>',clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+car:'<path d="M3 16.5V12l2.2-5A2 2 0 0 1 7 5.8h10a2 2 0 0 1 1.8 1.2L21 12v4.5a1 1 0 0 1-1 1h-1.5M3 16.5a1 1 0 0 0 1 1h1.5M8.5 17.5h7M3.5 12h17"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+van:'<path d="M2.5 17V8a2 2 0 0 1 2-2H15l4.5 5H21a.5.5 0 0 1 .5.5V17a.5.5 0 0 1-.5.5h-1.5M2.5 17a.5.5 0 0 0 .5.5h1.8M8.6 17.5h7M2.5 11h17M10 6v5"/><circle cx="6.8" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
+short:'<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M8.2 15.6 15.8 8.4"/>',route:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.5"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',chev:'<path d="m9 6 6 6-6 6"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>'};
+const tsvg=(n,c)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'+(c?' class="'+c+'"':'')+'>'+TI[n]+'</svg>';
+const vIcon=v=>/van|minivan|vito|classe|h1|scudo|bus/i.test((v.id||'')+' '+(v.n||''))||+v.seats>4?'van':'car';
+function trView(){
+  const c=tconf(),F=SV().fleet||[],k=A.tk||'air',doc=(SV().tarif||[]).find(y=>y.id===k)||{bands:[]};
+  const T=(doc.bands||[]).slice().sort((a,b)=>a.km-b.km),bi=Math.min(A.tb||0,Math.max(0,T.length-1)),cur=T[bi],tot=T.length?T[T.length-1].km:0;
+  const kind=x=>!x||!x.v?'':x.t==='place'?'Ce lieu seulement':'Toute la ville';
+  const pt=x=>'<span class="tr-pt"><small>'+kind(x)+'</small><b>'+esc(spName(x)||'…')+'</b></span>';
+  const row=(ic,cl,t,sub,v,a)=>'<button type="button" class="tr-it rr" '+a+'><span class="tr-ic rr'+(cl?' '+cl:'')+'">'+tsvg(ic)+'</span><span class="tr-w"><b>'+t+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span><span class="tr-v">'+v+'</span>'+tsvg('chev','tr-ch')+'</button>';
+  const sp=c.special||[];
+  return '<div class="tr">'+
+  '<div class="tr-hd"><h2>Transferts</h2><p>Tout ce qui fixe le prix d\'un trajet.</p></div>'+
+  '<section class="tr-sec"><div class="tr-st"><h3>Trajets spéciaux</h3><span>prioritaires sur tout</span></div>'+
+   sp.map((r,i)=>{const on=r.on!==false;return '<div class="tr-tk rr'+(on?'':' off')+'"><button type="button" class="tr-tp" data-act="tr-sp" data-i="'+i+'"><span class="tr-rail"><i class="rr f"></i><b></b><i class="rr"></i></span>'+pt(r.from)+pt(r.to)+'</button>'+
+     '<div class="tr-bt"><span><span class="tr-p">'+money(+r.price||0)+'</span><span class="tr-dr">'+(r.both===false?'→ aller seulement':'⇄ aller et retour')+' · tous véhicules</span></span><button type="button" class="sp-sw rr" role="switch" aria-checked="'+on+'" aria-label="Actif" data-act="tr-spon" data-i="'+i+'"></button></div></div>'}).join('')+
+   (sp.length?'':'<p class="tr-empty">Aucun trajet spécial pour le moment.</p>')+
+   '<button type="button" class="tr-add rr" data-act="tr-spadd">'+tsvg('plus')+'Ajouter un trajet spécial</button></section>'+
+  '<section class="tr-sec"><div class="tr-st"><h3>Prix par distance</h3><span>par véhicule</span></div>'+
+   '<div class="sp-seg rr tr-seg" role="group" aria-label="Type de transfert"><button type="button" class="rr'+(k==='air'?' on':'')+'" data-act="tr-k" data-v="air">Aéroport</button><button type="button" class="rr'+(k==='city'?' on':'')+'" data-act="tr-k" data-v="city">Ville</button></div>'+
+   '<div class="tr-rul rr">'+(T.length?'<div class="tr-trk">'+T.map((b,i)=>{const w=(b.km-(i?T[i-1].km:0))/(tot||1)*100;return '<button type="button" class="rr'+(i===bi?' on':'')+'" data-act="tr-b" data-i="'+i+'" style="flex:'+Math.max(w,13)+'">'+b.km+'<small>km</small></button>'}).join('')+'</div>'+
+    '<div class="tr-ax"><span>0 km</span><span>'+tot+' km</span></div>'+
+    '<div class="tr-bh"><b>'+(bi?'De '+T[bi-1].km+' à '+cur.km+' km':'Jusqu\'à '+cur.km+' km')+'</b><button type="button" class="tr-lk" data-act="tarif" data-id="'+k+'">Modifier les tranches</button></div>'+
+    '<div class="tr-vp">'+F.map(v=>'<label class="rr"><span class="tr-ic rr">'+tsvg(vIcon(v))+'</span><span class="tr-vn">'+esc(v.n)+'</span><input class="rr" data-tp="'+esc(v.id)+'" inputmode="numeric" value="'+esc((cur.p||{})[v.id]??'')+'" placeholder="—" aria-label="Prix '+esc(v.n)+'"></label>').join('')+'</div>'+
+    '<p class="tr-hint">Vide = véhicule non proposé sur cette distance.</p><button type="button" class="sv-btn tr-save" data-act="tr-bsave" hidden>Enregistrer ces prix</button>'
+    :'<p class="tr-empty">Aucune tranche.</p><button type="button" class="tr-lk" data-act="tarif" data-id="'+k+'">Créer les tranches</button>')+'</div></section>'+
+  '<section class="tr-sec"><div class="tr-st"><h3>Autres règles</h3></div><div class="tr-gc rr">'+
+   row('short','c','Court trajet en ville','Moins de '+c.short_km+' km, même ville',c.short_on==='off'?'Désactivé':money(+c.short_price||0),'data-act="tarif" data-id="conf"')+
+   row('road','','Entre deux villes','Prix au km, par ville de départ',String(+c.rate||7.7).replace('.',',')+' MAD','data-act="tarif" data-id="conf"')+
+   row('clock','','Délai minimum','Aéroport · ville · hors ville',c.lead_air+' · '+c.lead_city+' · '+c.lead_out+' min','data-act="tarif" data-id="conf"')+'</div></section>'+
+  '<section class="tr-sec"><div class="tr-st"><h3>Flotte</h3><button type="button" class="tr-lk" data-act="new">+ Ajouter un véhicule</button></div><div class="tr-gc rr">'+
+   F.map((v,i)=>'<div class="tr-it tr-fl"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(v.id)+'"><span class="tr-ic rr">'+tsvg(vIcon(v))+'</span><span class="tr-w"><b>'+esc(v.n)+'</b><small>'+(+v.seats||0)+' places · '+(+v.bags||0)+' valises</small></span></button>'+
+     '<span class="tr-ord"><button type="button" class="rr" data-act="up" data-id="'+esc(v.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>'+tsvg('up')+'</button><button type="button" class="rr" data-act="down" data-id="'+esc(v.id)+'" aria-label="Descendre"'+(i<F.length-1?'':' disabled')+'>'+tsvg('down')+'</button></span></div>').join('')+
+   '</div><p class="tr-hint">L\'ordre de la flotte est l\'ordre d\'affichage sur le site.</p></section></div>';
+}
+function spEdit(i,neu){
+  const d=clone(tconf());delete d.id;delete d.o;d.pairs=(d.pairs||[]).map(p=>({...p}));d.cities=(d.cities||[]).map(r=>({...r}));
+  d.special=(d.special||[]).map(r=>({...r,fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));
+  if(neu)d.special.push({from:{},to:{},fk:'',tk:'',ft:'c',tt:'p',price:'',both:true,on:true});
+  A.ed={kind:'tarif',id:'conf',d,before:null,only:'special'};A.spQ={};A.spOpen=neu?d.special.length-1:i;draw();scrollTo(0,0);
+}
+function rawConf(){const x=clone((SV().tarif||[]).find(y=>y.id==='conf')||{});delete x.id;delete x.o;return x}
 function places(){
   const L=SV().loc||[],Z=Loc.zones();
   return '<div class="sv-head" style="margin-top:28px"><h2>Lieux ajoutés</h2></div><p class="sv-hint">Le site connaît déjà les aéroports, gares, quartiers et grands hôtels du Maroc. Ajoutez ici vos adresses habituelles (riads, hôtels partenaires) : elles sortent dans la recherche des transferts.</p>'+
@@ -201,7 +251,7 @@ function editor(){
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
   }else if(e.kind==='fleet'){
     h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
-      '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
+      '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Prix par distance ».</p>'+(e.id?'<button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre ce véhicule à la corbeille</button>':'');
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
     h+='<section class="sv-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="sv-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyage » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="sv-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
@@ -402,7 +452,7 @@ async function move(kind,id,dir){
   const L=SV()[kind],i=L.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=L.length)return;
   L.forEach((x,k)=>x._n=k);[L[i]._n,L[j]._n]=[L[j]._n,L[i]._n];
   const ch=L.filter(x=>x.o!==x._n);ch.forEach(x=>x.o=x._n);L.forEach(x=>delete x._n);L.sort((a,b)=>a.o-b.o);S.emit();draw();
-  let ok=canStore();for(const x of ch)ok=await S.patch(kind,x.id,{o:x.o})&&ok;
+  let ok=canStore();for(const x of ch){const d=clone(x);delete d.id;ok=await S.save(kind,x.id,d)&&ok}   /* le document entier : le serveur remplace, un {o} seul effaçait le reste */
   if(!ok)saved(false);
 }
 async function upload(files,done,o){
@@ -425,6 +475,7 @@ root.addEventListener('submit',e=>{
   }else if(e.target.id==='sv-form'&&!A.busy)save();
 });
 root.addEventListener('input',e=>{
+  const tp=e.target.dataset.tp;if(tp){A.tbd=A.tbd||{};A.tbd[tp]=e.target.value;const sv=root.querySelector('.tr-save');if(sv)sv.hidden=false;return}
   const q=e.target.dataset.spq;if(q&&A.ed){A.spQ[q]=e.target.value;const u=root.querySelector('#spr-'+q);if(u)u.innerHTML=spRes(+q.slice(0,-1),q.slice(-1));return}
   const b=e.target.dataset.b;if(!b||!A.ed)return;
   setP(A.ed.d,b,e.target.dataset.num?e.target.value.replace(',','.'):e.target.value);
@@ -463,6 +514,14 @@ root.addEventListener('click',async e=>{
   else if(act==='down')move(kind,id,1);
   else if(act==='cancel'){A.ed=null;draw();scrollTo(0,0)}
   else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.pairs=(d.pairs||[]).map(p=>({...p}));d.special=(d.special||[]).map(r=>({...r,fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));d.cities=(d.cities||[]).map(r=>({...r}))}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null,only:b.dataset.only||''};A.spOpen=null;A.spQ={};draw();scrollTo(0,0)}
+  else if(act==='tr-k'){A.tk=b.dataset.v;A.tb=0;A.tbd=null;draw()}
+  else if(act==='tr-b'){if(A.tbd&&!(await ask('Les prix modifiés de cette tranche ne sont pas enregistrés. Continuer ?','Continuer')))return;A.tb=i;A.tbd=null;draw()}
+  else if(act==='tr-bsave'){const k=A.tk||'air',x=(SV().tarif||[]).find(y=>y.id===k)||{bands:[]},T=(x.bands||[]).slice().sort((a,c)=>a.km-c.km),bd=T[A.tb||0];if(!bd||!A.tbd)return;
+    const p={...(bd.p||{})};Object.entries(A.tbd).forEach(([v,n])=>{const z=Math.round(+String(n).replace(',','.'));if(z>0)p[v]=z;else delete p[v]});
+    const bands=T.map(y=>y===bd?{km:y.km,p}:{km:y.km,p:y.p||{}});A.tbd=null;const ok=await S.save('tarif',k,{bands});draw();saved(ok)}
+  else if(act==='tr-sp')spEdit(i,false);
+  else if(act==='tr-spadd')spEdit(0,true);
+  else if(act==='tr-spon'){const c0=rawConf(),L=(Array.isArray(c0.special)?c0.special:tconf().special).map(r=>({...r}));if(!L[i])return;L[i].on=L[i].on===false;const ok=await S.save('tarif','conf',{...c0,special:L});draw();saved(ok)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
   else if(act==='sp-add'){A.ed.d.special.push({from:{},to:{},fk:'',tk:'',ft:'c',tt:'p',price:'',both:true,on:true});A.spOpen=A.ed.d.special.length-1;draw()}
