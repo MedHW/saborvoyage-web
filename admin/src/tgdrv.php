@@ -16,9 +16,9 @@ function tgd_bot(): string {
 function tgd_code(array $u): string { return (int)$u['id'] . '-' . substr(ical_token('tglink|' . (int)$u['id']), 0, 12); }
 function tgd_link(array $u): string { $b = tgd_bot(); return $b !== '' ? 'https://t.me/' . $b . '?start=' . tgd_code($u) : ''; }
 
-/** Tema del grupo con el estado de los trayectos (si aún no existe, cae en «Trajets»). */
+/** Tema propio «Statut des trajets»: se crea solo si falta, para no mezclar con los avisos de reservas y pagos. Solo si no se puede crear cae en «Trajets». */
 function tgd_sta(string $html): void {
-    try { if (!tg_ready()) return; tg_send($html, tg_target('sta') ? 'sta' : 'trf'); } catch (Throwable $e) { error_log('tgd_sta: ' . $e->getMessage()); }
+    try { if (!tg_ready()) return; tg_send($html, tg_ensure_topic('sta') ? 'sta' : 'trf'); } catch (Throwable $e) { error_log('tgd_sta: ' . $e->getMessage()); }
 }
 /** Mensaje privado a una persona vinculada. Devuelve true si Telegram lo aceptó. */
 function tgd_private(array $u, string $html, ?array $kb = null): bool {
