@@ -530,7 +530,7 @@ function price_booking(array $in): array {
         $n = (int)($in['n'] ?? 0);
         if ($n < 1 || $n > 8) throw new BookingError('Pour plus de 8 personnes, contactez-nous.', 400, ['code' => 'group']);
         $v = null; foreach (doc_all()['fleet'] as $f) if ($f['id'] === ($in['vehicle'] ?? '')) $v = $f;
-        if (!$v || (int)($v['seats'] ?? 0) < $n) throw new BookingError('Véhicule indisponible pour ce nombre de passagers.');
+        if (!$v || (int)($v['seats'] ?? 0) < $n || (int)($v['min'] ?? 1) > $n) throw new BookingError('Véhicule indisponible pour ce nombre de passagers.');
         $conf = tarif_conf();
         $ti = transfer_info($from['lat'], $from['lng'], $to['lat'], $to['lng']);
         $km = $ti['km']; $dsrc = $ti['src']; $out = $ti['out'];

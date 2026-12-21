@@ -23,4 +23,10 @@ $r = $try('kik', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 80000, '
 $r = $try('kik', 4); ok(!($r instanceof Throwable) && $r['total_c'] === 160000, 'Kik : 4 personnes = 1 600 MAD');
 ok($try('kik', 5) instanceof BookingError, 'Kik : 5 personnes refusées');
 $r = $try('agafay', 1); ok(!($r instanceof Throwable) && $r['total_c'] === 38000, 'Agafay : 1 personne reste possible');
+/* véhicule premium avec minimum de passagers (réglage éteint par défaut) */
+doc_put('fleet', 'prem', ['n' => 'Premium', 'seats' => 6, 'bags' => 6, 'min' => 2], 't');
+doc_put('fleet', 'std', ['n' => 'Standard', 'seats' => 3, 'bags' => 3], 't');
+$tr = fn(string $veh, int $n) => (function () use ($veh, $n, $d) { try { return price_booking(['kind' => 'transfer', 'tkind' => 'air', 'from' => ['id' => 'rak', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6069, 'lng' => -8.0363], 'to' => ['id' => 'mk-jemaa', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6258, 'lng' => -7.9891], 'd' => date('Y-m-d', strtotime('+10 days')), 't' => '14:00', 'n' => $n, 'vehicle' => $veh, 'trip' => 'one']); } catch (BookingError $e) { return $e; } })();
+$r1 = $tr('prem', 1); ok($r1 instanceof BookingError && str_contains($r1->getMessage(), 'indisponible'), 'premium : 1 passager refusé (minimum 2)');
+$r2 = $tr('std', 1); ok(!($r2 instanceof BookingError) || !str_contains($r2->getMessage(), 'indisponible'), 'standard : sans minimum, 1 passager non bloqué par ce réglage');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);

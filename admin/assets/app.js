@@ -200,7 +200,7 @@ function editor(){
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
   }else if(e.kind==='fleet'){
-    h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+'</div></section>'+
+    h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+fld('Passagers minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : pas de minimum. Le véhicule n\'est proposé qu\'à partir de ce nombre.'})+'</div></section>'+
       '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Tarifs aéroport » et « Tarifs ville ».</p>';
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
@@ -386,7 +386,7 @@ async function save(){
   }else if(e.kind==='fleet'){
     if(!need(d.n,'Donnez un nom au véhicule.'))return;
     if(!(+d.seats>0)){toast('Indiquez le nombre de places.');return}
-    data={o,n:d.n.trim(),u:(d.u||'').trim(),seats:Math.round(+d.seats),bags:Math.round(+d.bags)||Math.round(+d.seats)};id=id||freeId('fleet',d.n);
+    data={o,n:d.n.trim(),u:(d.u||'').trim(),seats:Math.round(+d.seats),bags:Math.round(+d.bags)||Math.round(+d.seats),...(Math.round(+d.min)>=2?{min:Math.min(Math.round(+d.min),Math.round(+d.seats))}:{})};id=id||freeId('fleet',d.n);
   }else{
     if(!need(d.tel1,'Le téléphone principal est nécessaire.'))return;
     const cg=(d.cgv||'').trim();

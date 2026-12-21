@@ -133,7 +133,7 @@ function mount(el){
   const f=document.createElement('form');f.className='tb';f.noValidate=true;f.innerHTML=barHTML();el.replaceChildren(f);
   /* carte du trajet : une seule, replacée dans le formulaire à chaque redessin, mise à jour à chaque lieu choisi */
   const mapInfo=()=>{if(!T.from||!T.to||T.from.lat==null||T.to.lat==null)return null;
-    const t=trip(),vs=(SV.fleet||[]).filter(v=>(+v.seats||0)>=T.n&&one(v,t)>0),p=vs.length?Math.min(...vs.map(total)):0;
+    const t=trip(),vs=(SV.fleet||[]).filter(v=>(+v.seats||0)>=T.n&&(+v.min||1)<=T.n&&one(v,t)>0),p=vs.length?Math.min(...vs.map(total)):0;
     return {time:dur(t.m),km:t.k+' km',est:!!t.est,price:p>0?payAmt(p):''}};
   const sync=()=>{const s=f.querySelector('.lm-slot');if(!s||!window.Route)return;
     const a=T.from&&T.from.lat!=null?T.from:null,b=T.to&&T.to.lat!=null?T.to:null;
@@ -245,7 +245,7 @@ function options(){
     return '<section class="tcard tfar"><p class="tkick">Groupe de plus de 8 personnes</p><h2>Nous organisons votre transfert de groupe</h2><p>Minibus ou plusieurs véhicules : notre équipe vous répond en quelques minutes avec un prix fixe.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
   if(far){const m=manager(),msg='Bonjour Sabor Voyage, je souhaite un transfert de '+T.from.name+' à '+T.to.name+' le '+T.date+' à '+T.time+', '+T.n+' passager(s).';
     return '<section class="tcard tfar"><p class="tkick">Trajet longue distance · environ '+k+' km</p><h2>Pour ce trajet, un prix sur mesure</h2><p>Au-delà de cette distance, le prix dépend de l\'itinéraire, des pauses et du véhicule. Notre équipe vous répond en quelques minutes avec un prix ferme.</p><div class="tfar-a"><a class="btn wa" href="'+esc(m.wa)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">Écrire à '+esc(m.n)+' sur WhatsApp</a><a class="btn ghost" href="tel:'+esc(m.tel.replace(/[^+\d]/g,''))+'">Appeler '+esc(m.tel)+'</a></div></section>'}
-  const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&one(v,t)>0);
+  const vs=SV.fleet.filter(v=>(+v.seats||0)>=T.n&&(+v.min||1)<=T.n&&one(v,t)>0);
   let h='';
   if(air)h+='<section class="tcard"><h2>'+(arr?'Ajoutez votre vol : le chauffeur suit votre arrivée':'Ajoutez votre vol pour partir à la bonne heure')+'</h2><p>'+(arr?'Si l\'avion a du retard, l\'heure de prise en charge s\'adapte. Le chauffeur vous attend avec une pancarte à votre nom.':'Nous vérifions que l\'heure de prise en charge vous laisse le temps d\'enregistrer.')+'</p><label class="tf"><span>Numéro de vol (facultatif)</span><input data-t="flight" placeholder="ex. AT 801" autocapitalize="characters" value="'+esc(T.flight)+'"></label></section>';
   h+='<section class="tcard"><h2>'+(T.trip==='ret'?'Aller-retour':'Aller simple')+' pour '+T.n+' passager'+(T.n>1?'s':'')+'</h2><p>Véhicule privé avec chauffeur. Le prix est fixé maintenant, il ne change pas sur place.</p>';
