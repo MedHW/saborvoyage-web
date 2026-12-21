@@ -191,7 +191,6 @@ add({
 "Explorer":["Explore","Explorar"],
 "Le Maroc à la journée, depuis votre hôtel.":["Day trips across Morocco, from your hotel.","Marruecos en excursiones de un día, desde tu hotel."],
 "Prestataire direct":["Direct provider","Operador directo"],
-"En lien direct avec chaque fournisseur":["In direct contact with every supplier","En contacto directo con cada proveedor"],
 "Transferts privés, prix fixe":["Private transfers, fixed price","Traslados privados, precio fijo"],
 "Le prix dépend de la distance et du véhicule. Il est affiché avant de réserver et ne change pas.":["The price depends on the distance and the vehicle. You see it before booking and it does not change.","El precio depende de la distancia y del vehículo. Se muestra antes de reservar y no cambia."],
 "Réserver un transfert":["Book a transfer","Reservar un traslado"],
