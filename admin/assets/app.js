@@ -71,6 +71,7 @@ function list(kind){
    (L.length?'<ul class="sv-list">'+L.map(row).join('')+'</ul>':'<p class="sv-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
    '<p class="sv-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
 }
+const SPECIAL0=[{from:{t:'city',v:'Taghazout'},to:{t:'place',v:'aga'},price:300,both:true,on:true}];
 const PAIRS0=[{a:'Marrakech',b:'Casablanca',km:230},{a:'Marrakech',b:'Fès',km:550}];
 const cnorm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 /* une ligne par ville connue du site, avec ce qui est déjà réglé (anciens « rates » repris) ; vide = valeurs par défaut */
@@ -81,13 +82,31 @@ function citiesTable(c){
   src.forEach(x=>{if(x.city&&!used.has(cnorm(x.city)))L.push({city:x.city,lat:null,lng:null,rate:x.rate??'',short:x.short??'',lead_city:x.lead_city??'',lead_out:x.lead_out??''})});
   return L;
 }
-function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_on:'on',short_km:5,short_price:50,...c,cities:citiesTable(c),pairs:Array.isArray(c.pairs)?c.pairs:PAIRS0.map(p=>({...p}))}}
+function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_on:'on',short_km:5,short_price:50,...c,cities:citiesTable(c),pairs:Array.isArray(c.pairs)?c.pairs:PAIRS0.map(p=>({...p})),special:Array.isArray(c.special)?c.special:SPECIAL0.map(r=>({...r}))}}
+/* trajets spéciaux : une extrémité = une ville entière (« c:Taghazout ») ou un lieu précis du catalogue (« p:aga ») */
+const spKey=e=>e&&e.v?(e.t==='place'?'p:':'c:')+e.v:'';
+function spOpts(cur){
+  const P=Loc.list(),by={};P.forEach(l=>{(by[l.city]=by[l.city]||[]).push(l)});
+  const cities=Loc.cities().map(x=>x.city).sort((a,b)=>a.localeCompare(b));
+  const o=(v,t)=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(t)+'</option>';
+  return '<option value=""'+(cur?'':' selected')+'>Choisir…</option><optgroup label="Toute la ville">'+cities.map(c=>o('c:'+c,c+' (toute la ville)')).join('')+'</optgroup>'+
+   '<optgroup label="Un lieu précis seulement">'+Object.keys(by).sort((a,b)=>a.localeCompare(b)).flatMap(c=>by[c].filter(l=>l.type!=='autre').map(l=>o('p:'+l.id,l.name+' · '+c))).join('')+'</optgroup>';
+}
+const spName=e=>e?(e.t==='place'?((Loc.list().find(l=>l.id===e.v)||{}).name||e.v):e.v):'';
+function specialSec(d){
+  const f=(l,k,v)=>'<label class="sv-f"><span>'+l+'</span><select data-b="'+k+'">'+spOpts(v)+'</select></label>';
+  return '<section class="sv-sec"><h3>Trajets spéciaux</h3><p class="sv-hint">Un prix fixe pour un trajet précis, le même pour tous les véhicules. Il passe avant les tranches, le prix au km et le court trajet. Pour chaque extrémité, choisissez « toute la ville » (le client n\'a pas besoin de choisir un lieu exact : tout point de la ville compte) ou un lieu précis (un aéroport, une gare). Quatre combinaisons possibles : ville → ville, ville → lieu, lieu → ville, lieu → lieu. Un aller-retour compte deux trajets.</p>'+
+   d.special.map((r,i)=>'<div class="sv-sech sv-sp"><div class="sv-3">'+f('Départ','special.'+i+'.fk',spKey(r.from))+f('Arrivée','special.'+i+'.tk',spKey(r.to))+fld('Prix (MAD)','special.'+i+'.price',r.price,{num:1})+'</div><div class="sv-3">'+
+    sel('Sens','special.'+i+'.both',r.both===false?'0':'1',[['1','Dans les deux sens'],['0','Seulement départ → arrivée']])+sel('État','special.'+i+'.on',r.on===false?'0':'1',[['1','Actif'],['0','Désactivé']])+'</div><button type="button" class="sv-txt x" data-act="sp-del" data-i="'+i+'">Retirer ce trajet</button></div>').join('')+
+   '<button type="button" class="sv-btn ghost" data-act="sp-add">+ Ajouter un trajet spécial</button></section>';
+}
 function tarifs(){
   const c=tconf(),f=SV().fleet[0];
   const row=(id,t,s)=>{const x=(SV().tarif||[]).find(y=>y.id===id)||{bands:[]},B=(x.bands||[]).slice().sort((a,b)=>a.km-b.km);
     return '<li class="sv-item noimg"><div class="sv-it"><b>'+t+'</b><span>'+s+'</span><span>'+(B.length&&f?B.map(b=>'≤ '+b.km+' km : '+money(+((b.p||{})[f.id])||0)).join(' · ')+' ('+esc(f.n)+')':'Aucun tarif')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="'+id+'">Modifier les prix</button></div></li>'};
   return '<div class="sv-head" style="margin-top:28px"><h2>Tarifs</h2></div><p class="sv-hint">Prix fixe par tranche de kilomètres et par véhicule. Le client voit le prix final avant de réserver ; un aller-retour coûte deux trajets. Les trajets d\'une ville à une autre ne passent pas par ces tranches : ils ont leur tarif au km (ligne ci-dessous).</p><ul class="sv-list">'+
    row('air','Tarifs aéroport','Trajets depuis ou vers un aéroport')+row('city','Tarifs ville','Trajets dans une ville ou entre deux villes')+
+   '<li class="sv-item noimg"><div class="sv-it"><b>Trajets spéciaux</b><span>'+(c.special.filter(r=>r.on!==false).length?c.special.filter(r=>r.on!==false).map(r=>esc(spName(r.from)+(r.both===false?' → ':' ↔ ')+spName(r.to))+' : '+money(+r.price||0)).join(' · '):'Aucun')+'</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li>'+
    '<li class="sv-item noimg"><div class="sv-it"><b>Villes : prix au km et délais</b><span>Entre deux villes : '+(+c.rate||7.7)+' MAD par km par défaut ; '+c.cities.filter(r=>r.rate!==''||r.lead_out!==''||r.lead_city!=='').length+' ville(s) avec des réglages propres</span><span>Court trajet en ville : '+(c.short_on==='off'?'désactivé':'moins de '+c.short_km+' km = '+c.short_price+' MAD')+'</span><span>Délai minimum par défaut : aéroport de Marrakech '+c.lead_air+' min · en ville '+c.lead_city+' min · hors de la ville '+c.lead_out+' min</span></div><div class="sv-acts"><button class="w" data-act="tarif" data-id="conf">Modifier</button></div></li></ul>';
 }
 /* même règle que vehicle_mult() côté serveur : moyenne des prix par tranche ÷ prix du premier véhicule, arrondie à 0,05 */
@@ -106,6 +125,7 @@ function tarifEd(d){
      '<div class="sv-cm" id="sv-citymap" aria-label="Carte des villes"></div>'+
      '<div class="sv-ct" role="table"><div class="sv-cr h" role="row"><span>Ville de départ</span><span>MAD / km</span><span>Court trajet (MAD)</span><span>Délai en ville (min)</span><span>Délai hors ville (min)</span></div>'+
      d.cities.map((r,i)=>'<div class="sv-cr" role="row" data-city="'+i+'"><b>'+esc(r.city)+'</b>'+cell(i,'rate',esc(d.rate))+cell(i,'short',esc(d.short_price))+cell(i,'lead_city',esc(d.lead_city))+cell(i,'lead_out',esc(d.lead_out))+'</div>').join('')+'</div></section>'+
+     specialSec(d)+
      '<section class="sv-sec"><h3>Distances fixées entre deux villes</h3><p class="sv-hint">La distance par la route est calculée automatiquement. Pour qu\'un trajet entre deux villes ait toujours la même distance (donc le même prix), ajoutez-le ici. Elle compte dans les deux sens.</p>'+
      d.pairs.map((p,i)=>'<div class="sv-sech"><div class="sv-3">'+fld('Ville A','pairs.'+i+'.a',p.a)+fld('Ville B','pairs.'+i+'.b',p.b)+fld('Distance (km)','pairs.'+i+'.km',p.km,{num:1})+'</div><button type="button" class="sv-txt x" data-act="pair-del" data-i="'+i+'">Retirer</button></div>').join('')+
      '<button type="button" class="sv-btn ghost" data-act="pair-add">+ Ajouter une distance</button></section>'+
@@ -334,7 +354,7 @@ async function save(){
       const nn=(v,df,lo,hi)=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?Math.max(lo,Math.min(hi,x)):df};
     const rate=nn(d.rate,7.7,0,1000);if(!(rate>0)){toast('Le prix par km doit être supérieur à 0.');return}
     data={rate,short_on:d.short_on==='off'?'off':'on',short_km:nn(d.short_km,5,1,50),short_price:Math.round(nn(d.short_price,50,1,100000)),cities:(d.cities||[]).filter(r=>String(r.rate??'')!==''||String(r.short??'')!==''||String(r.lead_city??'')!==''||String(r.lead_out??'')!=='').map(r=>({city:r.city,short:String(r.short??'')===''?'':Math.round(nn(r.short,50,1,100000)),rate:String(r.rate??'')===''?'':nn(r.rate,0,0,1000),lead_city:String(r.lead_city??'')===''?'':Math.round(nn(r.lead_city,30,0,10080)),lead_out:String(r.lead_out??'')===''?'':Math.round(nn(r.lead_out,60,0,10080))})),lead_air:Math.round(nn(d.lead_air,30,0,10080)),lead_city:Math.round(nn(d.lead_city,30,0,10080)),lead_out:Math.round(nn(d.lead_out,60,0,10080)),out_km:Math.round(nn(d.out_km,10,1,500)),
-      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
+      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=k=>{const m=/^([cp]):(.+)$/.exec(k||'');return m?{t:m[1]==='p'?'place':'city',v:m[2]}:null};return {from:e(r.fk),to:e(r.tk),price:Math.round(nn(r.price,0,0,99999)),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
@@ -418,9 +438,11 @@ root.addEventListener('click',async e=>{
   else if(act==='up')move(kind,id,-1);
   else if(act==='down')move(kind,id,1);
   else if(act==='cancel'){A.ed=null;draw();scrollTo(0,0)}
-  else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.pairs=(d.pairs||[]).map(p=>({...p}));d.cities=(d.cities||[]).map(r=>({...r}))}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null};draw();scrollTo(0,0)}
+  else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.pairs=(d.pairs||[]).map(p=>({...p}));d.special=(d.special||[]).map(r=>({...r,fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));d.cities=(d.cities||[]).map(r=>({...r}))}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null};draw();scrollTo(0,0)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
+  else if(act==='sp-add'){A.ed.d.special.push({from:{},to:{},fk:'',tk:'',price:'',both:true,on:true});draw()}
+  else if(act==='sp-del'){A.ed.d.special.splice(i,1);draw()}
   else if(act==='pair-add'){A.ed.d.pairs.push({a:'',b:'',km:''});draw()}
   else if(act==='pair-del'){A.ed.d.pairs.splice(i,1);draw()}
   else if(act==='logo-reset'){A.ed.d.logo='';draw()}

@@ -25,13 +25,25 @@ const sub=l=>l.ext?(l.kind?l.kind+' · ':'')+(l.sub||l.city):(Loc.LABEL[l.type]|
    answer, an estimate is shown and the server has the last word at booking time. */
 const DEF={lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_km:5,short_price:50};
 const PAIRS=[['Marrakech','Casablanca',230],['Marrakech','Fès',550]];
+const SPECIAL=[{from:{t:'city',v:'Taghazout'},to:{t:'place',v:'aga'},price:300,both:true,on:true}];
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{},n=k=>{const v=parseFloat(String(c[k]).replace(',','.'));return isFinite(v)&&v>=0?v:DEF[k]};
-  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,short_on:![false,0,'0','off','non'].includes(c.short_on),short_km:n('short_km')||5,short_price:n('short_price')||50,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],mult:c.mult&&typeof c.mult==='object'?c.mult:{},pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]}))}};
+  return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,short_on:![false,0,'0','off','non'].includes(c.short_on),short_km:n('short_km')||5,short_price:n('short_price')||50,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],mult:c.mult&&typeof c.mult==='object'?c.mult:{},pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]})),special:Array.isArray(c.special)?c.special:SPECIAL}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
 const leadTxt=m=>m>=60&&m%60===0?(m/60)+' h':m+' min';
 const cityRow=(city,c)=>c.cities.find(x=>nrm(x.city)===nrm(city))||{},num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0&&v!==''&&v!=null?x:null};
 const rateFor=(city,c)=>{const v=num(cityRow(city,c).rate);return v>0?v:c.rate};
+/* special routes (admin: Transferts > Trajets spéciaux): one fixed price, both ends are a whole city or one catalogue place; same rule as special_fare() on the server (estimate only, the server decides) */
+function specialFare(A,B,c){
+  const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
+  for(const r of c.special||[]){
+    if(r.on===false||r.on==='off')continue;
+    const p=num(r.price);if(!(p>0))continue;
+    if(at(r.from,A)&&at(r.to,B))return p;
+    if(r.both!==false&&at(r.from,B)&&at(r.to,A))return p;
+  }
+  return null;
+}
 /* short trip inside one city (no airport): one fixed price for every vehicle; same rule as short_fare() on the server */
 function shortFare(A,B,k,c){
   const na=nrm(A.city),nb=nrm(B.city);
@@ -58,7 +70,7 @@ function estimate(){
   const area=x=>{x=nrm(x);return ['agafay','ourika','imlil','oukaimeden','lalla takerkoust'].includes(x)?'marrakech':x},na=area(A.city),nb=area(B.city),pr=na&&nb&&na!==nb&&c.pairs.find(p=>(nrm(p.a)===na&&nrm(p.b)===nb)||(nrm(p.a)===nb&&nrm(p.b)===na));
   if(pr)k=+pr.km;
   const inter=!na||!nb||na!==nb,rak=A.id==='rak'||B.id==='rak';
-  return {k,short:shortFare(A,B,k,c),m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
+  return {k,short:specialFare(A,B,c)??shortFare(A,B,k,c),m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
 }
 function trip(){
   const key=tripKey();if(T.dist&&T.dist.key===key)return T.dist;
