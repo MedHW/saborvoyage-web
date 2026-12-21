@@ -532,6 +532,7 @@ add({
 const N=n=>n,pl=(n,a,b)=>+n>1?b:a;
 const rules=[
 /* excursions et attractions */
+ [/^De (\d+) à (\d+) personnes\.?$/,m=>["From "+m[1]+" to "+m[2]+" people"+(m[0].endsWith('.')?'.':''),"De "+m[1]+" a "+m[2]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>["Up to "+m[1]+" people"+(m[0].endsWith('.')?'.':''),"Hasta "+m[1]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^Jusqu'au (\d{2}\/\d{2}\/\d{4})$/,m=>['Until '+m[1],'Hasta el '+m[1]]],
  [/^(\d+) à (\d+) h$/,m=>[m[1]+' to '+m[2]+' h',m[1]+' a '+m[2]+' h']],

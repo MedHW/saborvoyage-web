@@ -96,6 +96,8 @@ jobs:
         run: php admin/tests/pay_methods_test.php
       - name: Chauffeur privé (estimation de départ, sans écraser)
         run: php admin/tests/chauf_prices_test.php
+      - name: Excursions (minimum de personnes, prix par personne)
+        run: php admin/tests/exc_min_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

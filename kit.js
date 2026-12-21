@@ -82,7 +82,7 @@ function total(){
 }
 const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
 function openBooking(kind,item,unit,avail){
-  B={kind,item,unit,mode:kind==='exc'&&+item.g?'grp':'',step:1,n:Math.min(2,kind==='exc'&&+item.max||2),pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
+  B={kind,item,unit,mode:kind==='exc'&&+item.g?'grp':'',step:1,n:kind==='exc'?Math.max(+item.min||1,Math.min(2,+item.max||2)):2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
   if(avail&&kind==='acc'&&window.Avail)B.step=0;
@@ -209,7 +209,7 @@ body.addEventListener('click',e=>{
       onDone:(a,b)=>{B.a=a;B.b=b;render()}});return}
   if(e.target.closest('.cal-w'))return;
   const md=e.target.closest('[data-mode]');if(md){B.mode=md.dataset.mode;if(B.mode==='priv')B.n=Math.min(B.n,4);render();return}
-  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(1,Math.min(B.kind==='exc'?(B.mode==='priv'?Math.min(4,+B.item.max||20):(+B.item.max||20)):20,B.n+ +s.dataset.n));render();return}
+  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(B.kind==='exc'?+B.item.min||1:1,Math.min(B.kind==='exc'?(B.mode==='priv'?Math.min(4,+B.item.max||20):(+B.item.max||20)):20,B.n+ +s.dataset.n));render();return}
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;
   const to=+g.dataset.go;

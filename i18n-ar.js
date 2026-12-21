@@ -523,6 +523,7 @@ const cnt=(n,[a,b,c])=>{n=+n;return n===1?a:n===2?b:(n>=3&&n<=10)?n+' '+c:n+' '+
 const hm=(h,m)=>h+' س'+(m?' و'+String(m).trim()+' د':'');
 const dur=s=>s.replace(/^(\d+) h(?: (\d+))?$/,(a,h,m)=>hm(h,m));
 const rules=[
+ [/^De (\d+) à (\d+) personnes\.?$/,m=>'من '+m[1]+' إلى '+m[2]+' أشخاص'+(m[0].endsWith('.')?'.':'')],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>'حتى '+m[1]+' أشخاص'+(m[0].endsWith('.')?'.':'')],
  [/^Jusqu'au (\d{2}\/\d{2}\/\d{4})$/,m=>'حتى '+m[1]],
  [/^(\d+) à (\d+) h$/,m=>m[1]+' إلى '+m[2]+' ساعات'],
