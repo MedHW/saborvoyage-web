@@ -14,6 +14,10 @@ function load(){try{const j=JSON.parse(sessionStorage.getItem(KEY)||'null');if(j
 const norm=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16);
 const show=c=>c;
 load();
+/* Lien partenaire (QR) : saborvoyage.com/?promo=CODE. Le code est gardé le temps de la visite, puis appliqué
+   à l'ouverture du bloc de réservation ; le serveur le vérifie comme s'il avait été saisi. */
+const PRE='sv-promo-pre';
+try{const q=new URLSearchParams(location.search).get('promo'),c=norm(q);if(c.length>=4&&!S.ok)sessionStorage.setItem(PRE,c)}catch(e){}
 /* remise en dirhams pour un total en dirhams (mêmes arrondis que le serveur : au centime, moitié vers le haut) */
 /* code « paiement total seulement » : sans effet si le client choisit l'acompte (le serveur refuse aussi) */
 function blocked(pay){return !!(S.ok&&S.full&&pay==='dep')}
@@ -35,7 +39,11 @@ function html(kind,pay){
    '<p class="k-pm'+(bl?' bad':on?' ok':S.msg?' bad':'')+'" role="status">'+(bl?'Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».':on?'Code appliqué : −'+esc(offer())+' <small>(conservé jusqu\'au paiement)</small>'+(S.full?'<small>Valable avec le paiement total.</small>':''):esc(S.msg))+'</p></div>';
 }
 /* Appelé par la page qui affiche le bloc : où lire l'e-mail, quel type de réservation, comment redessiner */
-function attach(o){bind=o}
+function attach(o){
+  bind=o;
+  let c='';try{c=S.ok?'':sessionStorage.getItem(PRE)||''}catch(e){}
+  if(c){try{sessionStorage.removeItem(PRE)}catch(e){}S.typed=c;setTimeout(()=>{if(bind===o)check()},60)}
+}
 function check(){
   if(!bind||S.busy)return;
   const root=document.querySelector('[data-promo]'),inp=root&&root.querySelector('[data-promo-in]');if(!inp)return;
