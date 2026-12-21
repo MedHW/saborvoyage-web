@@ -187,6 +187,26 @@ must(function () {
     q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
 }, 'court trajet en ville');
 
+/* Trajets spéciaux : prix fixe, ville entière ou lieu précis, un ou deux sens */
+must(function () {
+    $c = tarif_conf();
+    ok(count($c['special']) === 1 && $c['special'][0]['price'] === 300, 'spécial : Taghazout ↔ aéroport d\'Agadir à 300 par défaut');
+    $tag = [30.5426, -9.7112]; $tag2 = [30.5500, -9.7000]; $aga = [30.3250, -9.4131]; $agc = [30.4202, -9.5982]; $es = [31.5125, -9.7700];
+    ok(special_fare($c, ...$tag, ...$aga) === 300, 'spécial : Taghazout → aéroport = 300');
+    ok(special_fare($c, ...$aga, ...$tag2) === 300, 'spécial : aéroport → autre point de Taghazout = 300 (ville entière, deux sens)');
+    ok(special_fare($c, ...$agc, ...$tag) === null, 'spécial : Taghazout → centre d\'Agadir n\'est pas concerné');
+    ok(special_fare($c, ...$tag, ...$agc) === null, 'spécial : lieu précis exigé côté aéroport');
+    ok(transfer_info($tag[0], $tag[1], $aga[0], $aga[1])['short'] === 300 && transfer_info($tag[0], $tag[1], $aga[0], $aga[1])['special'] === true, 'spécial : transfer_info renvoie le prix fixe');
+    doc_put('tarif', 'conf', ['special' => [
+        ['from' => ['t' => 'city', 'v' => 'Agadir'], 'to' => ['t' => 'city', 'v' => 'Essaouira'], 'price' => '900', 'both' => false, 'on' => true],
+        ['from' => ['t' => 'place', 'v' => 'aga'], 'to' => ['t' => 'place', 'v' => 'esu'], 'price' => '700', 'both' => true, 'on' => false]]], 'test');
+    $c = tarif_conf();
+    ok(special_fare($c, ...$agc, ...$es) === 900, 'spécial : ville → ville, sens aller = 900');
+    ok(special_fare($c, ...$es, ...$agc) === null, 'spécial : sens unique, le retour n\'est pas concerné');
+    ok(special_fare($c, 31.3975, -9.6817, 30.3250, -9.4131) === null, 'spécial : trajet désactivé = ignoré (retour Essaouira → aéroport)');
+    q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
+}, 'trajets spéciaux');
+
 /* Prix entre villes selon le véhicule : coefficient réglé, ou calculé d'après les tranches */
 must(function () {
     $fleet = [['id' => 'a'], ['id' => 'b'], ['id' => 'c']];
