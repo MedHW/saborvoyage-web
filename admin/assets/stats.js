@@ -16,15 +16,23 @@ sx_t:['Recherches seules · sans paiement','Searches only · no payment','Solo b
 sx_s:['Visites avec recherche','Visits with a search','Visitas con búsqueda'],sx_w:['Sans aucun paiement','With no payment','Sin ningún pago'],sx_cv:['Recherche → paiement réel','Search → real payment','Búsqueda → pago real'],sx_ab:['Paiements commencés mais non finis : {0}','Payments started but not completed: {0}','Pagos empezados sin terminar: {0}'],
 rs_pending:['en attente','pending','pendientes'],rs_failed:['refusés','declined','rechazados'],rs_expired:['expirés','expired','caducados'],
 tm_t:['Visites de l\'équipe','Team visits','Visitas del equipo'],
-tm_p:['Pour que les chiffres reflètent les vrais clients, excluez vos propres visites. Rien n\'est supprimé : une visite exclue peut être remise à tout moment.','So the figures reflect real customers, leave your own visits out. Nothing is deleted: an excluded visit can be put back at any time.','Para que las cifras reflejen a los clientes reales, excluye tus propias visitas. No se borra nada: una visita excluida se puede devolver cuando quieras.'],
-tm_a:['1 · Cet appareil','1 · This device','1 · Este aparato'],tm_ap:['Ouvrez ce lien une fois sur chaque téléphone et ordinateur de l\'équipe (Mohamed, Badr…) : il n\'enverra plus aucune visite.','Open this link once on every team phone and computer: it will stop sending visits.','Abre este enlace una vez en cada móvil y ordenador del equipo: dejará de enviar visitas.'],
-tm_b:['2 · Ce réseau','2 · This network','2 · Esta red'],tm_bp:['Ignore aussi toutes les visites venant de la connexion que vous utilisez en ce moment (maison, bureau), pendant 90 jours. Seule une empreinte illisible est gardée.','Also ignores every visit from the connection you are using now (home, office) for 90 days. Only an unreadable fingerprint is kept.','Ignora también todas las visitas de la conexión que usas ahora (casa, oficina) durante 90 días. Solo se guarda una huella ilegible.'],
-tm_bn:['Exclure ce réseau','Exclude this network','Excluir esta red'],tm_bm:['Ce réseau (vous)','This network (you)','Esta red (tú)'],tm_bu:['jusqu\'au {0}','until {0}','hasta el {0}'],tm_br:['Retirer','Remove','Quitar'],
-tm_c:['3 · Visites déjà enregistrées','3 · Visits already recorded','3 · Visitas ya registradas'],tm_cp:['Cochez les visites qui sont les vôtres. Les plus actives sont en haut, avec jour, heure et appareil pour les reconnaître.','Tick the visits that are yours. The most active are at the top, with day, time and device to help you recognise them.','Marca las visitas que son tuyas. Las más activas van arriba, con día, hora y aparato para reconocerlas.'],
-tm_s:['Compter seulement à partir du','Only count from','Contar solo desde el'],tm_sp:['Pratique pour écarter d\'un coup les premiers jours, quand seuls vous et Badr utilisiez le site.','Handy to drop the first days in one go, when only you and Badr were using the site.','Útil para descartar de golpe los primeros días, cuando solo usabais el sitio tú y Badr.'],tm_ss:['Appliquer','Apply','Aplicar'],tm_sx:['Tout compter','Count everything','Contar todo'],
-tm_t1:['Exclure les {0} visites liées à une réservation TEST','Exclude the {0} visits linked to a TEST booking','Excluir las {0} visitas ligadas a una reserva TEST'],
-tm_n:['{0} visite(s) exclue(s)','{0} visit(s) excluded','{0} visita(s) excluida(s)'],tm_d:['Derniers {0} jours','Last {0} days','Últimos {0} días'],
-tm_h:['{0} pages · {1} recherches · {2} réservations commencées','{0} pages · {1} searches · {2} bookings started','{0} páginas · {1} búsquedas · {2} reservas iniciadas'],tm_test:['TEST','TEST','TEST'],tm_err:['Action impossible, rechargez la page.','Could not do that, reload the page.','No se pudo, recarga la página.'],tm_none:['Aucune visite sur cette période.','No visits in this period.','Ninguna visita en este periodo.'],
+tm_p:['Écartez vos propres visites pour ne garder que les vrais clients. Rien n\'est effacé : chacune peut revenir dans les chiffres.','Leave out your own visits and keep only real customers. Nothing is erased: each one can go back into the figures.','Excluye tus propias visitas y quédate solo con los clientes reales. No se borra nada: cada una puede volver a las cifras.'],
+tm_x1:['{0} visite écartée','{0} visit left out','{0} visita excluida'],tm_x:['{0} visites écartées','{0} visits left out','{0} visitas excluidas'],tm_from:['compté depuis le {0}','counted since {0}','contado desde el {0}'],
+tm_a:['Vos appareils','Your devices','Tus aparatos'],tm_ok:['Ce navigateur ne compte plus','This browser no longer counts','Este navegador ya no cuenta'],
+tm_ap:['C\'est automatique pour toute personne de l\'équipe qui se connecte à l\'administration, au calendrier ou à l\'application. Pour un autre appareil, ouvrez-y ce lien une fois.','Automatic for anyone on the team who signs in to the admin, the calendar or the app. For any other device, open this link on it once.','Es automático para quien del equipo entre en el admin, el calendario o la app. En cualquier otro aparato, abre este enlace una vez.'],
+tm_cp:['Copier','Copy','Copiar'],tm_cd:['Copié','Copied','Copiado'],
+tm_b:['Votre wifi','Your Wi-Fi','Tu wifi'],tm_bp:['Écarte pendant 30 jours les nouvelles visites venues de votre connexion actuelle. À réserver au bureau ou à la maison, jamais en données mobiles ni sur le wifi d\'un logement loué.','Leaves out new visits from your current connection for 30 days. For the office or home only, never on mobile data or a rental\'s Wi-Fi.','Excluye durante 30 días las visitas nuevas desde tu conexión actual. Solo para la oficina o casa, nunca con datos móviles ni en el wifi de un alojamiento.'],
+tm_bn:['Écarter ce wifi','Leave out this Wi-Fi','Excluir este wifi'],tm_bm:['ici','here','aquí'],tm_bu:['jusqu\'au {0}','until {0}','hasta el {0}'],tm_br:['Arrêter','Stop','Parar'],tm_bz:['Annuler et remettre les visites ({0})','Undo and put visits back ({0})','Deshacer y devolver visitas ({0})'],
+tm_s:['Début des chiffres','Start of figures','Inicio de las cifras'],tm_sp:['Mesure en place depuis le {0}. Choisissez une date plus tardive pour ignorer les jours d\'essai, quand le site n\'était ouvert que par vous.','Measuring since {0}. Pick a later date to skip the trial days, when only you were opening the site.','Se mide desde el {0}. Elige una fecha posterior para ignorar los días de prueba, cuando solo entrabais vosotros.'],tm_ss:['Appliquer','Apply','Aplicar'],tm_sx:['Tout compter','Count everything','Contar todo'],
+tm_c:['Visites déjà enregistrées','Visits already recorded','Visitas ya registradas'],tm_ci:['Elles sont anonymes : aucune ne porte de nom. Les probables se reconnaissent à un indice ; vous décidez.','They are anonymous: none carries a name. Likely ones are spotted from a clue; you decide.','Son anónimas: ninguna lleva nombre. Las probables se reconocen por un indicio; tú decides.'],
+tm_f1:['Probables','Likely yours','Probables'],tm_f2:['Toutes','All','Todas'],tm_f3:['Écartées','Left out','Excluidas'],
+tm_all:['Écarter les {0} probables','Leave out all {0} likely','Excluir las {0} probables'],tm_all1:['Écarter la visite probable','Leave out the likely visit','Excluir la visita probable'],
+tm_h_test:['réservation test','test booking','reserva de prueba'],tm_h_busy:['très active','very active','muy activa'],tm_h_admin:['pendant un travail dans l\'admin','while someone was in the admin','mientras se trabajaba en el admin'],tm_net:['wifi de l\'équipe','team Wi-Fi','wifi del equipo'],tm_old:['avant le début','before the start','antes del inicio'],
+tm_pv:['page|pages','page|pages','página|páginas'],tm_se:['recherche|recherches','search|searches','búsqueda|búsquedas'],tm_bo:['réservation commencée|réservations commencées','booking started|bookings started','reserva iniciada|reservas iniciadas'],
+tm_n0:['Aucune visite probable en attente.','No likely visits waiting.','No queda ninguna visita probable.'],tm_n1:['Aucune visite enregistrée.','No visits recorded.','No hay visitas registradas.'],tm_n2:['Aucune visite écartée une par une.','No visit left out individually.','Ninguna visita excluida una a una.'],
+tm_d1:['{0} écartée','{0} left out','{0} excluida'],tm_dn:['{0} écartées','{0} left out','{0} excluidas'],tm_r1:['{0} remise dans les chiffres','{0} put back','{0} devuelta a las cifras'],tm_rn:['{0} remises dans les chiffres','{0} put back','{0} devueltas a las cifras'],tm_sv:['Enregistré','Saved','Guardado'],tm_undo:['Annuler','Undo','Deshacer'],
+tm_err:['L\'action n\'a pas abouti. Rechargez la page et réessayez.','That did not go through. Reload the page and try again.','No se ha podido guardar. Recarga la página e inténtalo de nuevo.'],
+tm_e1:['Toutes les visites sont écartées','All visits are left out','Todas las visitas están excluidas'],tm_e2:['Rien n\'est perdu : ouvrez « Visites de l\'équipe » ci-dessous pour en remettre.','Nothing is lost: open “Team visits” below to put some back.','No se ha perdido nada: abre «Visitas del equipo» aquí abajo para devolver algunas.'],
 dv_m:['mobile','mobile','móvil'],dv_d:['ordinateur','computer','ordenador'],dv_t:['tablette','tablet','tableta'],
 title:['Statistiques','Statistics','Estadísticas'],j_ov:['Aperçu','Overview','Resumen'],j_pay:['Cobros','Payments','Cobros'],j_fn:['Parcours','Funnel','Recorrido'],j_it:['Fiches','Listings','Fichas'],j_tr:['Transferts','Transfers','Traslados'],j_au:['Audience','Audience','Audiencia'],
 sub:['Du {0} au {1} · mesure anonyme, sans cookies · variations vs période précédente','{0} to {1} · anonymous, cookie-free · changes vs previous period','Del {0} al {1} · medición anónima, sin cookies · variaciones vs periodo anterior'],
@@ -301,7 +309,7 @@ function controls(){
 }
 function head(d){
   const [a,b]=d?d.range:['',''];
-  return `<div class="st-hd"><div><h1>${t('title')}</h1><p class="st-sub">${d?t('sub',fd(a,{day:'numeric',month:'long'}),fd(b,{day:'numeric',month:'long',year:'numeric'})):''}</p></div></div>`;
+  return `<div class="st-hd"><div><h1>${t('title')}</h1><p class="st-sub">${d?t('sub',fd(a,{day:'numeric',month:'long'}),fd(b,{day:'numeric',month:'long',year:'numeric'})):''}${d&&d.excl?' · '+(tmOk()?`<button type="button" class="tm-lk" data-team>${tmN(d.excl)}</button>`:tmN(d.excl)):''}</p></div></div>`;
 }
 const KL={acc:['Logement','Stay','Alojamiento'],exc:['Excursion','Excursion','Excursión'],transfer:['Transfert','Transfer','Traslado']};
 const mad=n=>N(Math.round(n*100)/100)+' MAD';
@@ -318,46 +326,106 @@ function realBlocks(d){
   <div class="st-card rl-sx"><h3>${t('sx_t')}</h3><p class="st-note">${t('sx_p')}</p><div class="rl-st"><div><b>${N(S.sessions)}</b><span>${t('sx_s')}</span></div><div><b>${N(S.without_payment)}</b><span>${t('sx_w')}</span></div><div><b>${S.conversion}%</b><span>${t('sx_cv')}</span></div></div>${ab?`<p class="st-note">${t('sx_ab',ab)}</p>`:''}</div></div></section>`;
 }
 
-/* ---- Visites de l'équipe (propriétaire et gestionnaire seulement ; le serveur revérifie le rôle) ---- */
-function teamBox(){const B=window.STBOOT||{};return ['owner','manager'].includes(B.role)?`<details class="st-team" id="st-team"><summary>${t('tm_t')}</summary><div class="st-tm-b"><p class="st-note">${t('tm_p')}</p><div id="st-tm-c"></div></div></details>`:''}
-function teamCall(op,x){const B=window.STBOOT||{};const f=new URLSearchParams(Object.assign({op,csrf:B.csrf||''},x||{}));
-  return fetch('/stats/team?days=30',{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:f}).then(r=>{if(!r.ok)throw 0;return r.json()})}
-function teamDraw(T){
-  const c=$('#st-tm-c');if(!c)return;const B=window.STBOOT||{},site=(B.site||'https://saborvoyage.com')+'/?stats=off';
-  const dv={m:t('dv_m'),d:t('dv_d'),t:t('dv_t')};
-  const ips=T.ips.map(i=>`<li><span>${esc(i.label)}${i.mine?' · <b>'+t('tm_bm')+'</b>':''} <small>${t('tm_bu',fd(i.until,{day:'numeric',month:'short'}))}</small></span><button class="st-lnk" data-ipdel="${esc(i.h)}">${t('tm_br')}</button></li>`).join('');
+/* ---- Visites de l'équipe (propriétaire et gestionnaire ; le serveur revérifie le rôle à chaque appel) ----
+   Le panneau est UN élément conservé d'un rendu à l'autre : cocher une visite ne le ferme pas, ne perd pas la position et ne clignote pas. */
+const TM={el:null,T:null,open:false,view:'hint',busy:Promise.resolve(),lt:0,tt:0};
+const tmOk=()=>['owner','manager'].includes((window.STBOOT||{}).role);
+const ICO={eye:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c5.5 0 9 7 9 7a16 16 0 0 1-3 3.7M6.6 6.6A15.7 15.7 0 0 0 3 12s3.5 7 9 7a9 9 0 0 0 4.5-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',chev:'<path d="M6 9l6 6 6-6"/>',ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'};
+const ico=n=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+const plu=(k,n)=>{const [a,b]=t(k).split('|');return N(n)+' '+(n===1||(n===0&&L==='fr')?a:b)};
+const tmN=n=>t(n===1||(n===0&&L==='fr')?'tm_x1':'tm_x',N(n));
+const tmMoves=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tmEl(){
+  if(TM.el)return TM.el;
+  const e=TM.el=document.createElement('section');e.className='tm';e.id='st-team';
+  e.innerHTML=`<button type="button" class="tm-hd" aria-expanded="false" aria-controls="tm-bd"><span class="tm-ic">${ico('eye')}</span><span class="tm-tt"><b>${t('tm_t')}</b><small id="tm-sum"></small></span><span class="tm-ch">${ico('chev')}</span></button>
+  <div class="tm-bd" id="tm-bd" inert><div class="tm-in"><p class="tm-lead">${t('tm_p')}</p><div id="tm-c"><p class="tm-note">${t('loading')}</p></div></div></div><div class="tm-toast" role="status" aria-live="polite"></div>`;
+  e.querySelector('.tm-hd').onclick=()=>tmOpen(!TM.open);
+  return e;
+}
+function tmOpen(on){
+  TM.open=on;const e=tmEl();e.classList.toggle('open',on);e.querySelector('.tm-hd').setAttribute('aria-expanded',on);e.querySelector('.tm-bd').inert=!on;
+  if(on&&!TM.T)tmSend().catch(()=>{const c=e.querySelector('#tm-c');c.innerHTML=`<p class="tm-note">${t('tm_err')}</p>`});
+}
+/* une action à la fois, dans l'ordre : deux clics rapides ne se croisent jamais */
+function tmSend(op,x){
+  const run=()=>{const o={credentials:'same-origin',headers:{Accept:'application/json'}};
+    if(op){o.method='POST';o.body=new URLSearchParams(Object.assign({op,csrf:(window.STBOOT||{}).csrf||''},x||{}))}
+    return fetch('/stats/team',o).then(r=>{if(!r.ok||r.redirected)throw 0;return r.json()}).then(T=>{TM.T=T;tmDraw()})};
+  const p=TM.busy.then(run);TM.busy=p.catch(()=>{});return p;
+}
+function tmDo(op,x,msg,undo){
+  return tmSend(op,x).then(()=>{tmToast(msg||t('tm_sv'),undo);clearTimeout(TM.lt);TM.lt=setTimeout(load,350)})
+    .catch(()=>{tmToast(t('tm_err'));return tmSend().catch(()=>{})});
+}
+function tmToast(m,undo){
+  const b=TM.el.querySelector('.tm-toast');clearTimeout(TM.tt);
+  b.innerHTML=`<span>${esc(m)}</span>${undo?`<button type="button">${t('tm_undo')}</button>`:''}`;
+  if(undo)b.querySelector('button').onclick=()=>{b.classList.remove('on');undo()};
+  requestAnimationFrame(()=>b.classList.add('on'));TM.tt=setTimeout(()=>b.classList.remove('on'),undo?8000:3500);
+}
+function tmMark(sids,on){
+  const x={sids:sids.join(',')},n=sids.length,say=o=>t((o?'tm_d':'tm_r')+(n===1?'1':'n'),N(n));
+  return tmDo(on?'mark':'unmark',x,say(on),()=>tmDo(on?'unmark':'mark',x,say(!on)));
+}
+function tmWhen(v){
+  const [d1,h1]=v.a.split(' '),[d2,h2]=v.b.split(' '),H=h=>L==='en'?h+':00':(+h)+' h';
+  return d1===d2?fd(d1)+' · '+H(h1)+(h1===h2?'':' – '+H(h2)):fd(d1)+' '+H(h1)+' – '+fd(d2)+' '+H(h2);
+}
+function tmRow(v){
+  const dv={m:t('dv_m'),d:t('dv_d'),t:t('dv_t')}[v.dev],why=v.net?t('tm_net'):v.hint?t('tm_h_'+v.hint):'';
+  const what=[plu('tm_pv',v.pv)];if(v.se)what.push(plu('tm_se',v.se));if(v.bo)what.push(plu('tm_bo',v.bo));
+  return `<li class="${v.ex?'ex':''}"><label><input type="checkbox" data-sid="${esc(v.sid)}" ${v.ex?'checked':''}><span class="tm-w"><b>${esc(tmWhen(v))}</b><small>${[dv,v.lg&&v.lg.toUpperCase(),...what].filter(Boolean).map(esc).join(' · ')}</small></span>${why||v.old?`<em>${esc(why||t('tm_old'))}</em>`:''}</label></li>`;
+}
+function tmSum(){const e=TM.el&&TM.el.querySelector('#tm-sum');if(!e||!DATA)return;
+  const n=DATA.excl||0,a=[tmN(n)];if(DATA.since)a.push(t('tm_from',fd(DATA.since)));e.textContent=a.join(' · ')}
+function tmDraw(){
+  const T=TM.T,c=TM.el.querySelector('#tm-c'),old=c.querySelector('.tm-ls'),top=old?old.scrollTop:0;
+  const link=((window.STBOOT||{}).site||'https://saborvoyage.com')+'/?stats=off',here=/(?:^|;\s*)sv_team=\d/.test(document.cookie);
+  const V={hint:T.list.filter(v=>v.hint&&!v.ex&&!v.old),all:T.list,ex:T.list.filter(v=>v.ex)}[TM.view];
   const mine=T.ips.some(i=>i.mine);
-  const rows=T.cand.map(r=>{const day=fd(r.d,{day:'numeric',month:'short'});const hr=r.h0===r.h1?r.h0+'h':r.h0+'h–'+r.h1+'h';
-    return `<label class="st-tm-r"><input type="checkbox" data-sid="${esc(r.sid)}" ${r.ex?'checked':''}><span><b>${day} · ${hr}</b> · ${esc(dv[r.dev]||'?')}${r.lg?' · '+esc(r.lg.toUpperCase()):''}${r.test?` <em class="st-tag">${t('tm_test')}</em>`:''}<small>${t('tm_h',r.pv,r.se,r.bo)}</small></span></label>`}).join('');
-  c.innerHTML=`<div class="st-tm-g">
-  <div><h3>${t('tm_a')}</h3><p class="st-note">${t('tm_ap')}</p><input class="st-tm-url" readonly value="${esc(site)}" onfocus="this.select()"></div>
-  <div><h3>${t('tm_b')}</h3><p class="st-note">${t('tm_bp')}</p>${ips?`<ul class="st-tm-ip">${ips}</ul>`:''}${mine?'':`<button class="sv-btn ghost" id="tm-ip">${t('tm_bn')}</button>`}</div>
-  <div class="st-tm-w"><h3>${t('tm_c')}</h3><p class="st-note">${t('tm_cp')} <b>${t('tm_n',T.marked)}</b></p>
-   ${T.tests?`<button class="sv-btn ghost" id="tm-tests">${t('tm_t1',T.tests)}</button>`:''}
-   <div class="st-tm-l">${rows||`<p class="st-note">${t('tm_none')}</p>`}</div><p class="st-note">${t('tm_d',T.days)}</p></div>
-  <div><h3>${t('tm_s')}</h3><p class="st-note">${t('tm_sp')}</p><div class="st-tm-s"><input type="date" id="tm-since" value="${esc(T.since)}" min="${esc(T.first)}" max="${esc(T.today)}"><button class="sv-btn ghost" id="tm-ss">${t('tm_ss')}</button>${T.since?`<button class="st-lnk" id="tm-sx">${t('tm_sx')}</button>`:''}</div></div></div>`;
-  const go=(op,x)=>teamCall(op,x).then(T2=>{teamDraw(T2);load()}).catch(()=>alert(t('tm_err')));
-  c.querySelectorAll('[data-sid]').forEach(b=>b.onchange=()=>go(b.checked?'mark':'unmark',{sid:b.dataset.sid}));
-  c.querySelectorAll('[data-ipdel]').forEach(b=>b.onclick=()=>go('ip_del',{h:b.dataset.ipdel}));
-  const e=id=>c.querySelector('#'+id);
-  if(e('tm-ip'))e('tm-ip').onclick=()=>go('ip_add');
-  if(e('tm-tests'))e('tm-tests').onclick=()=>go('tests');
-  if(e('tm-ss'))e('tm-ss').onclick=()=>{const d=e('tm-since').value;if(d)go('since',{d})};
-  if(e('tm-sx'))e('tm-sx').onclick=()=>go('since',{d:''});
+  const chip=(k,l,n)=>`<button type="button" data-view="${k}" aria-pressed="${TM.view===k}" class="${TM.view===k?'on':''}">${t(l)} <i>${N(n)}</i></button>`;
+  c.innerHTML=`<div class="tm-g">
+  <div><h3>${t('tm_a')}</h3>${here?`<p class="tm-ok">${ico('ok')}${t('tm_ok')}</p>`:''}<p class="tm-note">${t('tm_ap')}</p><div class="tm-f"><input class="tm-url" readonly value="${esc(link)}" aria-label="${t('tm_a')}"><button type="button" class="sv-btn ghost" data-copy>${t('tm_cp')}</button></div></div>
+  <div><h3>${t('tm_b')}</h3><p class="tm-note">${t('tm_bp')}</p>${T.ips.map(i=>`<div class="tm-ip"><span><b>${esc(i.label)}</b>${i.mine?' · '+t('tm_bm'):''}<small>${t('tm_bu',fd(i.until))}</small></span><span class="tm-ia"><button type="button" class="tm-lk" data-ip="ip_del" data-h="${esc(i.h)}">${t('tm_br')}</button>${i.n?`<button type="button" class="tm-lk" data-ip="ip_undo" data-h="${esc(i.h)}">${t('tm_bz',N(i.n))}</button>`:''}</span></div>`).join('')}${mine?'':`<div class="tm-f"><button type="button" class="sv-btn ghost" data-net>${t('tm_bn')}</button></div>`}</div>
+  <div><h3>${t('tm_s')}</h3><p class="tm-note">${T.first?t('tm_sp',fd(T.first,{day:'numeric',month:'long'})):t('tm_n1')}</p><div class="tm-f"><input type="date" aria-label="${t('tm_s')}" value="${esc(T.since)}" min="${esc(T.first)}" max="${esc(T.today)}"><button type="button" class="sv-btn ghost" data-since>${t('tm_ss')}</button>${T.since?`<button type="button" class="tm-lk" data-nosince>${t('tm_sx')}</button>`:''}</div></div>
+  </div>
+  <div class="tm-v"><h3>${t('tm_c')}</h3><p class="tm-note">${t('tm_ci')}</p>
+  <div class="tm-vb"><div class="tm-chips" role="group" aria-label="${t('tm_c')}">${chip('hint','tm_f1',T.tot.hint)}${chip('all','tm_f2',T.tot.all)}${chip('ex','tm_f3',T.tot.ex)}</div>${TM.view==='hint'&&V.length?`<button type="button" class="sv-btn" data-all>${V.length===1?t('tm_all1'):t('tm_all',N(V.length))}</button>`:''}</div>
+  ${V.length?`<ul class="tm-ls" tabindex="0" aria-label="${t('tm_c')}">${V.map(tmRow).join('')}</ul>`:`<p class="tm-nil">${t(TM.view==='hint'?'tm_n0':TM.view==='ex'?'tm_n2':'tm_n1')}</p>`}</div>`;
+  const ls=c.querySelector('.tm-ls');if(ls)ls.scrollTop=top;
+  const on=(q,f)=>c.querySelectorAll(q).forEach(b=>b.onclick=()=>f(b));
+  on('[data-view]',b=>{TM.view=b.dataset.view;tmDraw();const l=c.querySelector('.tm-ls');if(l){l.scrollTop=0;l.classList.add('in')}const n=c.querySelector(`[data-view="${TM.view}"]`);if(n)n.focus({preventScroll:true})});
+  on('[data-copy]',b=>{const i=c.querySelector('.tm-url'),ok=()=>{b.textContent=t('tm_cd');setTimeout(()=>{b.textContent=t('tm_cp')},1600)};i.select();
+    (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(ok).catch(()=>{try{if(document.execCommand('copy'))ok()}catch(e){}})});
+  on('[data-net]',b=>{b.disabled=true;tmDo('ip_add')});
+  on('[data-ip]',b=>{b.disabled=true;tmDo(b.dataset.ip,{h:b.dataset.h})});
+  on('[data-since]',b=>{const i=c.querySelector('input[type=date]');if(!i.reportValidity()||!i.value)return;b.disabled=true;const was=T.since;tmDo('since',{d:i.value},'',()=>tmDo('since',{d:was}))});
+  on('[data-nosince]',b=>{b.disabled=true;const was=T.since;tmDo('since',{d:''},'',()=>tmDo('since',{d:was}))});
+  on('[data-all]',b=>{b.disabled=true;tmOut([...c.querySelectorAll('.tm-ls li')]).then(()=>tmMark(V.map(v=>v.sid),true))});
+  c.querySelectorAll('[data-sid]').forEach(i=>i.onchange=()=>{const li=i.closest('li');li.classList.toggle('ex',i.checked);
+    (TM.view==='all'?Promise.resolve():tmOut([li])).then(()=>tmMark([i.dataset.sid],i.checked))});
 }
-let teamLoaded=false;
-function teamInit(){const d=$('#st-team');if(!d)return;
-  if(teamOpen)d.open=true;
-  d.addEventListener('toggle',()=>{teamOpen=d.open;if(d.open&&!teamLoaded){teamLoaded=true;fetch('/stats/team?days=30',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(teamDraw).catch(()=>{$('#st-tm-c').innerHTML='<p class="st-note">'+t('tm_err')+'</p>';teamLoaded=false})}});
+/* la ligne se replie en douceur avant de quitter la liste */
+function tmOut(li){
+  if(!tmMoves()||!li.length||!li[0].animate)return Promise.resolve();
+  return Promise.all(li.slice(0,20).map((e,n)=>{e.style.overflow='hidden';return e.animate([{height:e.offsetHeight+'px',opacity:1},{height:'0px',opacity:0}],{duration:240,delay:n*14,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).finished})).catch(()=>{});
 }
-let teamOpen=false;
+/* replace le panneau après chaque rendu, sans que la page bouge sous les yeux */
+function tmPlace(y){
+  const s=$('#tm-slot');if(!s)return;const e=tmEl(),l=TM.el.querySelector('.tm-ls'),top=TM.top||0;s.replaceWith(e);if(l)l.scrollTop=top;tmSum();
+  if(TM.open&&y!=null)scrollBy({top:e.getBoundingClientRect().top-y,behavior:'instant'});
+}
+function tmKeep(){if(!TM.el||!TM.el.isConnected)return null;const l=TM.el.querySelector('.tm-ls');TM.top=l?l.scrollTop:0;return TM.el.getBoundingClientRect().top}
 function render(){
   const B=window.STBOOT||{};
   let h=head(DATA)+controls();
   if(!DATA){root.innerHTML=h+`<div class="st-loading">${t('loading')}</div>`;return bind()}
   const d=DATA,site=esc((B.site||'https://saborvoyage.com')+'/?stats=off');
+  const slot=tmOk()?'<div id="tm-slot"></div>':'',put=()=>{const y=tmKeep();root.innerHTML=h;tmPlace(y)};
   if(B.on===false)h+=`<div class="st-ban">${t('off')}</div>`;
-  if(!d.first){h+=`<div class="st-empty"><h2>${t('em_t')}</h2><p>${t('em_p1')}</p><p>${t('em_p2','<code>'+site+'</code>')}</p></div>${teamBox()}`;root.innerHTML=h;teamLoaded=false;teamInit();return bind()}
+  if(!d.first&&(d.excl||d.since)){h+=`<div class="st-empty"><h2>${t('tm_e1')}</h2>${slot?`<p>${t('tm_e2')}</p>`:''}</div>`+slot;put();return bind()}
+  if(!d.first){h+=`<div class="st-empty"><h2>${t('em_t')}</h2><p>${t('em_p1')}</p><p>${t('em_p2','<code>'+site+'</code>')}</p></div>`+slot;put();return bind()}
   if(d.funnel.v<30)h+=`<div class="st-ban">${t('low',d.funnel.v)}</div>`;
   const adv=advice(d);
   const A=(id,x)=>x?`<div class="st-anchor" id="s-${id}">${x}</div>`:'';
@@ -365,14 +433,15 @@ function render(){
   h+=A('ov',kpis(d)+`<div class="st-lead"><h2>${t('lead')}</h2><ul>${adv.map(a=>`<li class="${a.tone}"><i>${a.tone==='warn'?'!':a.tone==='good'?'✓':'i'}</i><span>${a.h}</span></li>`).join('')}</ul></div>`+dailyChart(d));
   h+=`<nav class="st-jump" aria-label="Sections">${jump}</nav>`;
   h+=A('pay',realBlocks(d))+A('fn',funnel(d)+why(d))+A('it',items(d))+A('tr',Q.k===''||Q.k==='tr'?transfers(d):'')+A('au',audience(d)+heat(d)+journey(d));
-  h+=teamBox()+`<p class="st-foot">${t('foot','<code>'+site+'</code>')}</p>`;
-  root.innerHTML=h;teamLoaded=false;teamInit();bind();drawDaily(d);
+  h+=slot+`<p class="st-foot">${t('foot','<code>'+site+'</code>')}</p>`;
+  put();bind();drawDaily(d);
 }
 function bind(){
   root.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{Q.days=+b.dataset.days;load()});
   root.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{Q.k=b.dataset.k;load()});
   root.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{L=b.dataset.lang;LS.setItem('st_lang',L);document.cookie='adm_lang='+L+'; path=/; max-age=31536000; samesite=lax';location.reload()});
   root.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{const c=b.dataset.sort;sort=sort.c===c?{c,dir:-sort.dir}:{c,dir:c==='name'?1:-1};render()});
+  const tb=root.querySelector('[data-team]');if(tb)tb.onclick=()=>{tmOpen(true);const go=()=>TM.el.scrollIntoView({behavior:tmMoves()?'smooth':'auto',block:'start'});go();setTimeout(go,450);TM.el.querySelector('.tm-hd').focus({preventScroll:true})};
   const ck=$('#stest');if(ck)ck.onchange=()=>{Q.test=ck.checked?1:0;load()};
 }
 let seq=0;

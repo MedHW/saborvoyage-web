@@ -44,6 +44,21 @@ function client_ip(): string {
     return substr($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', 0, 45);
 }
 
+/** Appareil de l'équipe : dès qu'une personne ouvre une session (admin, calendrier ou application), son navigateur reçoit un témoin sans aucune donnée,
+ *  lisible par le site public : track.js n'envoie alors plus rien. Les visiteurs ne reçoivent jamais ce témoin. Il ne donne aucun droit. */
+const TEAM_COOKIE = 'sv_team';
+function team_cookie_domain(string $host, string $public): string {
+    $host = strtolower(explode(':', $host)[0]); $d = preg_replace('/^www\./', '', strtolower((string)parse_url($public, PHP_URL_HOST)));
+    return $d !== '' && str_contains($d, '.') && !filter_var($d, FILTER_VALIDATE_IP) && ($host === $d || str_ends_with($host, '.' . $d)) ? $d : '';
+}
+function team_cookie(): void {
+    if (headers_sent() || (int)($_COOKIE[TEAM_COOKIE] ?? 0) > time() + 300 * 86400) return;   // renouvelé seulement quand il approche de sa fin
+    $exp = time() + 390 * 86400;
+    $o = ['expires' => $exp, 'path' => '/', 'secure' => is_https(), 'httponly' => false, 'samesite' => 'Lax'];
+    if ($d = team_cookie_domain((string)($_SERVER['HTTP_HOST'] ?? ''), (string)(cfg()['public_url'] ?? 'https://saborvoyage.com/'))) $o['domain'] = $d;
+    setcookie(TEAM_COOKIE, (string)$exp, $o);
+}
+
 function is_https(): bool {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 }

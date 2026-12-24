@@ -300,12 +300,22 @@ must(function () {
     ok($cnt() === 2, 'équipe : la date de départ écarte les jours antérieurs');
     q("DELETE FROM st_ex WHERE sid IN ('~before','teamboss01')");
     ok($cnt() === 4, 'équipe : retirer la marque rend les données');
-    ok(!st_team_ip(), 'équipe : réseau inconnu non exclu');
-    q('INSERT INTO st_exip (h,label,until) VALUES (?,?,?)', [st_ip_hash(), 'test', date('Y-m-d', strtotime($d . ' +1 day'))]);
-    ok(st_team_ip(), 'équipe : réseau marqué exclu');
+    ok(st_team_net() === '', 'équipe : réseau inconnu non exclu');
+    q('INSERT INTO st_exip (h,label,until) VALUES (?,?,?)', [st_ip_hash(), 'test', $d]);
+    ok(st_team_net() === st_net_why(st_ip_hash()) && strlen(st_team_net()) === 12, 'équipe : réseau reconnu');
     q('UPDATE st_exip SET until=?', [date('Y-m-d', strtotime($d . ' -1 day'))]);
-    ok(!st_team_ip(), 'équipe : exclusion réseau expirée');
-    $st = st_team_state(30); ok(isset($st['cand']) && is_array($st['ips']), 'équipe : état du panneau');
+    ok(st_team_net() === '', 'équipe : réseau expiré');
+    ok(st_mark(['teamreal1', 'teamreal1', 'teamboss01'], 'manual') === ['teamreal1', 'teamboss01'], 'équipe : marquer deux fois ne casse rien');
+    ok(st_excluded($d, $d) === 2, 'équipe : nombre de visites écartées');
+    // enlace con reserva: visita ligada a TEST = indicio; la conversión no cuenta pagos de visitas excluidas
+    for ($n = 0; $n < 26; $n++) $ins('teambusy1', 'pv', $d);
+    $st = st_team_state(); $by = array_column($st['list'], null, 'sid');
+    ok($by['teambusy1']['hint'] === 'busy' && $by['teamreal2']['hint'] === '' && $by['teamboss01']['ex'] === true, 'équipe : indices et marques');
+    ok($st['list'][0]['hint'] !== '', 'équipe : les probables en premier');
+    ok(isset(stats_data()['excl']), 'équipe : /stats/data complet avec exclusions');
+    q("DELETE FROM st_ex WHERE sid LIKE 'team%'");
+    ok(team_cookie_domain('admin.saborvoyage.com', 'https://saborvoyage.com/') === 'saborvoyage.com' && team_cookie_domain('calendar.saborvoyage.com', 'https://www.saborvoyage.com') === 'saborvoyage.com', 'témoin : partagé avec le site');
+    ok(team_cookie_domain('127.0.0.1:8081', 'https://saborvoyage.com/') === '' && team_cookie_domain('evilsaborvoyage.com', 'https://saborvoyage.com/') === '', 'témoin : jamais pour un autre domaine');
     q("DELETE FROM st_ev WHERE sid LIKE 'team%'"); q('DELETE FROM st_exip');
 }, 'stats : exclusion de l\'équipe');
 

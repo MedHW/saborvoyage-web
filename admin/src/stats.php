@@ -48,6 +48,7 @@ function stats_migrate(): void {
 }
 /** Tablas de exclusión del equipo: st_ex (visitas marcadas + fila reservada '~before' con la fecha de corte) y st_exip (redes del equipo, hash con clave). Nada se borra: quitar la marca devuelve los datos. */
 function st_team_schema(): void {
+    static $ok = false; if ($ok) return;
     $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
     try { db()->query('SELECT 1 FROM st_ex LIMIT 1'); } catch (Throwable $e) {
         db()->exec("CREATE TABLE IF NOT EXISTS st_ex (sid VARCHAR(20) NOT NULL PRIMARY KEY, why VARCHAR(12) NOT NULL DEFAULT '', d VARCHAR(10) NOT NULL DEFAULT '')$eng");
@@ -55,6 +56,7 @@ function st_team_schema(): void {
     try { db()->query('SELECT 1 FROM st_exip LIMIT 1'); } catch (Throwable $e) {
         db()->exec("CREATE TABLE IF NOT EXISTS st_exip (h VARCHAR(16) NOT NULL PRIMARY KEY, label VARCHAR(40) NOT NULL DEFAULT '', until VARCHAR(10) NOT NULL DEFAULT '')$eng");
     }
+    $ok = true;
 }
 /** Toda lectura de estadísticas pasa por aquí: se leen solo las visitas NO marcadas del equipo y posteriores a la fecha de corte. */
 function st_scope(string $sql): string {
@@ -123,7 +125,6 @@ function stats_ingest(): never {
         $sid = preg_replace('/[^a-z0-9]/', '', strtolower((string)($j['s'] ?? '')));
         if (strlen($sid) < 8 || strlen($sid) > 20) { http_response_code(204); exit; }
         ensure_stats_schema();
-        if (st_team_ip()) { http_response_code(204); exit; }
         $now = st_local(); $day = $now->format('Y-m-d'); $hour = (int)$now->format('G');
         // limite diario por origen (hash con sal del dia: no se puede revertir ni cruzar entre dias)
         $rl = substr(hash_hmac('sha256', client_ip() . '|' . $day, app_secret()), 0, 16);
@@ -133,6 +134,8 @@ function stats_ingest(): never {
         $dev = in_array($j['d'] ?? '', ['m', 'd', 't'], true) ? $j['d'] : '';
         $lg = in_array($j['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $j['l'] : '';
         $src = in_array($j['r'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $j['r'] : '';
+        // red del equipo: la visita se guarda pero nace marcada, así se puede devolver si la red era también de un cliente
+        if (($net = st_team_net()) !== '' && !q('SELECT 1 FROM st_ev WHERE sid=? LIMIT 1', [$sid])->fetch()) st_mark([$sid], $net);
         $ins = db()->prepare('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src,sv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,' . ST_SCHEMA . ')');
         $c = 0;
         foreach (array_slice($j['e'], 0, 25) as $e) {
@@ -152,6 +155,8 @@ function stats_ingest(): never {
             $keep = max(30, (int)(cfg()['stats']['retention_days'] ?? 395));
             q('DELETE FROM st_ev WHERE d<?', [gmdate('Y-m-d', time() - 86400 * $keep)]);
             q('DELETE FROM st_se WHERE d<?', [gmdate('Y-m-d', time() - 86400 * $keep)]);
+            q("DELETE FROM st_ex WHERE sid<>'~before' AND d<?", [gmdate('Y-m-d', time() - 86400 * ($keep + 2))]);
+            q('DELETE FROM st_exip WHERE until<?', [$day]);
         }
     } catch (Throwable $e) {}
     http_response_code(204); exit;
@@ -164,6 +169,7 @@ function stats_link_booking(string $ref, array $in): void {
         $sid = preg_replace('/[^a-z0-9]/', '', strtolower((string)($in['sid'] ?? '')));
         if (strlen($sid) < 8 || strlen($sid) > 20) return;
         ensure_stats_schema();
+        if (($net = st_team_net()) !== '') st_mark([$sid], $net);
         $dev = in_array($in['sd'] ?? '', ['m', 'd', 't'], true) ? $in['sd'] : '';
         $src = in_array($in['sr'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $in['sr'] : '';
         $lg = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : '';
@@ -188,74 +194,128 @@ function stats_server_event(array $b, string $type): void {
 }
 
 
-/* ====================== Exclusión del equipo (visitas de Mohamed, Badr y colaboradores) ====================== */
-/* Como las webs profesionales (« trafic interne » de Google Analytics, Plausible, Matomo), se combinan tres filtros:
-   1) el aparato: ?stats=off en el navegador del equipo (lo hace track.js, nada se envía);
-   2) la red: la IP del equipo guardada solo como hash con clave, 90 días, y el servidor ignora sus eventos;
-   3) el historial: se marcan visitas (sid) o se fija una fecha de corte. Nada se borra: quitar la marca devuelve los datos. */
+/* ====================== Exclusión del equipo (Mohamed, Badr y colaboradores) ====================== */
+/* Como hacen las webs profesionales con el « tráfico interno »:
+   1) aparato: quien abre sesión en el admin, el calendario o la app recibe un testigo (team_cookie) y track.js ya no envía nada; ?stats=off hace lo mismo a mano;
+   2) red: las visitas nuevas desde el wifi del equipo nacen marcadas (la IP solo se guarda como hash con clave, 30 días);
+   3) historial: se marcan visitas ya guardadas o se fija una fecha de inicio.
+   Nada se borra: quitar la marca devuelve los datos. */
 
+const ST_NET_DAYS = 30;
 function st_ip_hash(): string { return substr(hash_hmac('sha256', client_ip() . '|team', app_secret()), 0, 16); }
-function st_team_ip(): bool {
+/** Marca que llevan las visitas excluidas por una red (cabe en st_ex.why, 12 caracteres). */
+function st_net_why(string $h): string { return 'n' . substr($h, 0, 11); }
+/** Marca de la red actual si es una red del equipo en vigor; '' si no. */
+function st_team_net(): string {
     try {
-        st_team_schema();
-        return (bool)q('SELECT 1 FROM st_exip WHERE h=? AND until>=?', [st_ip_hash(), st_local()->format('Y-m-d')])->fetch();
-    } catch (Throwable $e) { return false; }
+        st_team_schema(); $h = st_ip_hash();
+        return q('SELECT 1 FROM st_exip WHERE h=? AND until>=?', [$h, st_local()->format('Y-m-d')])->fetch() ? st_net_why($h) : '';
+    } catch (Throwable $e) { return ''; }
 }
-function st_team_state(int $days): array {
-    st_team_schema(); ensure_stats_schema();
-    $today = st_local()->format('Y-m-d');
-    $since = (string)(q("SELECT MAX(d) m FROM st_ex WHERE sid='~before'")->fetch()['m'] ?? '');
-    $me = st_ip_hash(); $ips = [];
-    foreach (q('SELECT h, label, until FROM st_exip WHERE until>=? ORDER BY label', [$today])->fetchAll() as $r) $ips[] = ['h' => $r['h'], 'label' => $r['label'], 'until' => $r['until'], 'mine' => hash_equals($r['h'], $me)];
-    $test = [];
-    try { ensure_test_column(); foreach (q('SELECT DISTINCT bk.sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.is_test=1')->fetchAll() as $r) $test[$r['sid']] = 1; } catch (Throwable $e) {}
+/** Marca visitas como del equipo. Devuelve las que no lo estaban ya. */
+function st_mark(array $sids, string $why): array {
+    $d = st_local()->format('Y-m-d'); $new = [];
+    foreach ($sids as $s) {
+        if (q('SELECT 1 FROM st_ex WHERE sid=?', [$s])->fetch()) continue;
+        try { q('INSERT INTO st_ex (sid, why, d) VALUES (?,?,?)', [$s, $why, $d]); $new[] = $s; } catch (PDOException $e) {}   // otra petición la marcó a la vez
+    }
+    return $new;
+}
+function st_since(): string { return (string)(q("SELECT d FROM st_ex WHERE sid='~before'")->fetch()['d'] ?? ''); }
+/** Visitas del periodo que no se cuentan (marcadas o anteriores a la fecha de inicio). */
+function st_excluded(string $a, string $b): int {
+    st_team_schema();
+    return (int)q("SELECT COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ? AND (sid IN (SELECT sid FROM st_ex) OR d < ?)", [$a, $b, st_since()])->fetch()['n'];
+}
+/** Visitas ligadas a una reserva TEST: solo el equipo las hace. */
+function st_test_sids(): array {
+    $o = [];
+    try { ensure_test_column(); foreach (q("SELECT DISTINCT bk.sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.is_test=1 OR b.gateway='sandbox'")->fetchAll() as $r) $o[$r['sid']] = true; } catch (Throwable $e) {}
+    return $o;
+}
+/** Horas (día y hora de Marruecos) en las que alguien trabajaba en el admin: una visita larga del sitio a esa misma hora suele ser del equipo. */
+function st_admin_hours(string $from): array {
+    $o = []; $tz = new DateTimeZone('Africa/Casablanca');
+    try {
+        foreach (q("SELECT DISTINCT SUBSTR(ts,1,13) t FROM audit WHERE user_id IS NOT NULL AND ts>=?", [$from])->fetchAll() as $r)
+            $o[(new DateTime($r['t'] . ':00:00', new DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d G')] = true;
+    } catch (Throwable $e) {}
+    return $o;
+}
+/** Estado del panel. El identificador de visita cambia con cada pestaña, así que el pasado se reconoce por indicios (hint), nunca con certeza: decide la persona. */
+function st_team_state(): array {
+    ensure_stats_schema(); st_team_schema();
+    $today = st_local()->format('Y-m-d'); $since = st_since();
     $marked = []; foreach (q("SELECT sid, why FROM st_ex WHERE sid<>'~before'")->fetchAll() as $r) $marked[$r['sid']] = $r['why'];
-    $from = date('Y-m-d', strtotime($today . ' -' . ($days - 1) . ' days'));
-    $rows = q("SELECT sid, MIN(d) d, MIN(h) h0, MAX(h) h1, COUNT(*) n, SUM(CASE WHEN t='pv' THEN 1 ELSE 0 END) pv, SUM(CASE WHEN t='se' THEN 1 ELSE 0 END) se, SUM(CASE WHEN t='bo' THEN 1 ELSE 0 END) bo, MAX(dev) dev, MAX(lg) lg, MAX(src) src FROM st_ev WHERE d>=? GROUP BY sid ORDER BY n DESC LIMIT 60", [$from])->fetchAll();
-    $c = [];
-    foreach ($rows as $r) $c[] = ['sid' => $r['sid'], 'd' => $r['d'], 'h0' => (int)$r['h0'], 'h1' => (int)$r['h1'], 'n' => (int)$r['n'], 'pv' => (int)$r['pv'], 'se' => (int)$r['se'], 'bo' => (int)$r['bo'], 'dev' => $r['dev'], 'lg' => $r['lg'], 'src' => $r['src'], 'ex' => isset($marked[$r['sid']]), 'test' => isset($test[$r['sid']])];
+    $nets = array_count_values($marked);
+    $me = st_ip_hash(); $ips = [];
+    foreach (q('SELECT h, label, until FROM st_exip WHERE until>=? ORDER BY label, until', [$today])->fetchAll() as $r)
+        $ips[] = ['h' => $r['h'], 'label' => $r['label'], 'until' => $r['until'], 'mine' => hash_equals($r['h'], $me), 'n' => $nets[st_net_why($r['h'])] ?? 0];
     $first = (string)(q('SELECT MIN(d) m FROM st_ev')->fetch()['m'] ?? '');
-    return ['since' => $since, 'first' => $first, 'ips' => $ips, 'marked' => count($marked), 'tests' => count(array_diff_key($test, $marked)), 'cand' => $c, 'days' => $days, 'today' => $today];
+    $test = st_test_sids(); $busy = st_admin_hours($first ?: $today);
+    $vis = [];
+    foreach (q("SELECT sid, d, h, COUNT(*) n, SUM(CASE WHEN t='pv' THEN 1 ELSE 0 END) pv, SUM(CASE WHEN t='se' THEN 1 ELSE 0 END) se, SUM(CASE WHEN t='bo' THEN 1 ELSE 0 END) bo, MAX(dev) dev, MAX(lg) lg FROM st_ev WHERE t NOT IN ('pd','pf') GROUP BY sid, d, h ORDER BY d DESC, h DESC LIMIT 20000")->fetchAll() as $r) {
+        $s = $r['sid']; $k = $r['d'] . ' ' . sprintf('%02d', $r['h']);
+        $v = &$vis[$s];
+        $v ??= ['sid' => $s, 'a' => $k, 'b' => $k, 'n' => 0, 'pv' => 0, 'se' => 0, 'bo' => 0, 'dev' => $r['dev'], 'lg' => $r['lg'], 'adm' => false];
+        $v['a'] = min($v['a'], $k); $v['b'] = max($v['b'], $k);
+        foreach (['n', 'pv', 'se', 'bo'] as $f) $v[$f] += (int)$r[$f];
+        if (isset($busy[$r['d'] . ' ' . (int)$r['h']])) $v['adm'] = true;
+        unset($v);
+    }
+    $out = [];
+    foreach ($vis as $s => $v) {
+        $s = (string)$s; $w = $marked[$s] ?? null;
+        $v['hint'] = isset($test[$s]) ? 'test' : ($v['pv'] + $v['se'] >= 25 ? 'busy' : ($v['adm'] && $v['pv'] + $v['se'] >= 8 ? 'admin' : ''));
+        $v['ex'] = $w !== null; $v['net'] = $w !== null && $w !== 'manual' && $w[0] === 'n';
+        $v['old'] = $since !== '' && substr($v['b'], 0, 10) < $since;
+        unset($v['adm']); $out[] = $v;
+    }
+    usort($out, fn($x, $y) => [$y['hint'] !== '', $y['n'], $y['b']] <=> [$x['hint'] !== '', $x['n'], $x['b']]);
+    $tot = ['all' => count($out), 'ex' => count(array_filter($out, fn($v) => $v['ex'])), 'hint' => count(array_filter($out, fn($v) => $v['hint'] !== '' && !$v['ex'] && !$v['old']))];
+    $k = 0; $list = array_values(array_filter($out, function ($v) use (&$k) { return $v['ex'] || $v['hint'] !== '' || $k++ < 150; }));
+    return ['since' => $since, 'first' => $first, 'today' => $today, 'ips' => $ips, 'tot' => $tot, 'list' => array_slice($list, 0, 600)];
 }
 /** GET/POST /stats/team — solo propietario y gestor; las acciones de escritura exigen token CSRF. */
-function stats_team(array $u): never {
+function stats_team(array $u, string $method): never {
     if (!in_array($u['role'] ?? '', ['owner', 'manager'], true)) json_out(['error' => 'forbidden'], 403);
+    if (!in_array($method, ['GET', 'POST'], true)) json_out(['error' => 'method'], 405);
+    if ($method === 'POST' && !csrf_ok($_POST['csrf'] ?? null)) json_out(['error' => 'csrf'], 403);
     try {
-        st_team_schema();
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            if (!csrf_ok($_POST['csrf'] ?? null)) json_out(['error' => 'csrf'], 403);
-            $op = (string)($_POST['op'] ?? ''); $sid = preg_replace('/[^a-z0-9]/', '', strtolower((string)($_POST['sid'] ?? '')));
-            $today = st_local()->format('Y-m-d');
-            if ($op === 'mark' && strlen($sid) >= 8) {
-                if (!q('SELECT 1 FROM st_ex WHERE sid=?', [$sid])->fetch()) q('INSERT INTO st_ex (sid, why, d) VALUES (?,?,?)', [$sid, 'manual', $today]);
-                audit('stats_equipe', $u, 'stats', $sid, 'Visite marquée comme équipe (exclue des statistiques)');
-            } elseif ($op === 'unmark' && strlen($sid) >= 8) {
-                q('DELETE FROM st_ex WHERE sid=?', [$sid]);
-                audit('stats_equipe', $u, 'stats', $sid, 'Visite remise dans les statistiques');
-            } elseif ($op === 'tests') {
-                ensure_test_column(); $n = 0;
-                foreach (q('SELECT DISTINCT bk.sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.is_test=1')->fetchAll() as $r)
-                    if (!q('SELECT 1 FROM st_ex WHERE sid=?', [$r['sid']])->fetch()) { q('INSERT INTO st_ex (sid, why, d) VALUES (?,?,?)', [$r['sid'], 'test', $today]); $n++; }
-                audit('stats_equipe', $u, 'stats', '', "$n visites liées à des réservations TEST marquées comme équipe");
-            } elseif ($op === 'ip_add') {
-                $h = st_ip_hash(); $label = mb_substr(trim(preg_replace('/[^\p{L}\p{N} _\-.]/u', '', (string)($u['username'] ?? 'équipe'))), 0, 40) ?: 'équipe';
-                q('DELETE FROM st_exip WHERE h=?', [$h]);
-                q('INSERT INTO st_exip (h, label, until) VALUES (?,?,?)', [$h, $label, date('Y-m-d', strtotime($today . ' +90 days'))]);
-                audit('stats_equipe', $u, 'stats', '', 'Réseau de l\'équipe exclu des statistiques pendant 90 jours (empreinte seulement, IP non conservée)');
-            } elseif ($op === 'ip_del') {
-                $h = preg_replace('/[^a-f0-9]/', '', (string)($_POST['h'] ?? '')); q('DELETE FROM st_exip WHERE h=?', [$h]);
-            } elseif ($op === 'since') {
-                $d = (string)($_POST['d'] ?? '');
-                q("DELETE FROM st_ex WHERE sid='~before'");
-                if ($d !== '') {
-                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || !checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4)) || $d > $today) json_out(['error' => 'date'], 400);
-                    q("INSERT INTO st_ex (sid, why, d) VALUES ('~before', 'before', ?)", [$d]);
-                }
-                audit('stats_equipe', $u, 'stats', '', $d === '' ? 'Date de départ des statistiques retirée' : "Statistiques comptées à partir du $d");
-            } else json_out(['error' => 'op'], 400);
-        }
-        json_out(st_team_state(max(1, min(90, (int)($_GET['days'] ?? 30)))));
+        ensure_stats_schema(); st_team_schema();
+        if ($method === 'POST') st_team_write($u, (string)($_POST['op'] ?? ''));
+        json_out(st_team_state());
     } catch (Throwable $e) { error_log('stats_team: ' . $e->getMessage()); json_out(['error' => 'server'], 500); }
+}
+function st_team_write(array $u, string $op): void {
+    $today = st_local()->format('Y-m-d');
+    $sids = array_slice(array_values(array_unique(array_filter(explode(',', strtolower((string)($_POST['sids'] ?? ''))), fn($s) => (bool)preg_match('/^[a-z0-9]{8,20}$/', $s)))), 0, 600);
+    $h = preg_match('/^[a-f0-9]{16}$/', (string)($_POST['h'] ?? '')) ? (string)$_POST['h'] : '';
+    $log = fn(string $ref, string $txt) => audit('stats_equipe', $u, 'stats', mb_substr($ref, 0, 80), $txt);
+    if ($op === 'mark' && $sids) { $n = st_mark($sids, 'manual'); if ($n) $log($n[0], count($n) . ' visite(s) de l\'équipe exclue(s) des statistiques : ' . implode(', ', $n)); return; }
+    if ($op === 'unmark' && $sids) {
+        q('DELETE FROM st_ex WHERE sid IN (' . implode(',', array_fill(0, count($sids), '?')) . ')', $sids);
+        $log($sids[0], count($sids) . ' visite(s) remise(s) dans les statistiques : ' . implode(', ', $sids)); return;
+    }
+    if ($op === 'ip_add') {
+        $h = st_ip_hash();
+        q('DELETE FROM st_exip WHERE h=?', [$h]);
+        q('INSERT INTO st_exip (h, label, until) VALUES (?,?,?)', [$h, mb_substr((string)($u['username'] ?? ''), 0, 40), date('Y-m-d', strtotime($today . ' +' . ST_NET_DAYS . ' days'))]);
+        $log($h, 'Réseau de l\'équipe exclu des statistiques pendant ' . ST_NET_DAYS . ' jours (empreinte seulement)'); return;
+    }
+    if (($op === 'ip_del' || $op === 'ip_undo') && $h !== '') {   // ip_undo: la red no era (solo) del equipo, sus visitas vuelven a contar
+        q('DELETE FROM st_exip WHERE h=?', [$h]);
+        $n = $op === 'ip_undo' ? q('DELETE FROM st_ex WHERE why=?', [st_net_why($h)])->rowCount() : 0;
+        $log($h, 'Réseau retiré des exclusions' . ($op === 'ip_undo' ? " ; $n visite(s) remise(s)" : '')); return;
+    }
+    if ($op === 'since') {
+        $d = (string)($_POST['d'] ?? '');   // se valida ANTES de tocar la fecha guardada
+        if ($d !== '' && (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1]) || $d > $today)) json_out(['error' => 'date'], 400);
+        q("DELETE FROM st_ex WHERE sid='~before'");
+        if ($d !== '') q("INSERT INTO st_ex (sid, why, d) VALUES ('~before', 'before', ?)", [$d]);
+        $log('', $d === '' ? 'Date de départ des statistiques retirée' : "Statistiques comptées à partir du $d"); return;
+    }
+    json_out(['error' => 'op'], 400);
 }
 
 /* ====================== Agregacion ====================== */
@@ -478,7 +538,7 @@ function stats_data(): array {
                   'conv' => [st_pct($f['paid'], $f['v']), st_pct($fp['paid'], $fp['v'])], 'contacts' => [$ct, $ctp], 'dwell' => $dwell['med']],
         'funnel' => $f, 'funnelPrev' => $fp, 'daily' => array_values($daily), 'items' => $items, 'units' => $units, 'dwell' => $dwell,
         'stop' => $stop + ['silent' => $silent, 'total' => array_sum($stop)], 'reasons' => $reasons, 'tr' => $tr, 'aud' => $aud, 'heat' => $heat, 'sec' => $sec, 'ct' => $ctw, 'pages' => $pages,
-        'bookings' => $bk, 'real' => st_real($a, $b, $kind, $test), 'now' => gmdate('c')];
+        'bookings' => $bk, 'real' => st_real($a, $b, $kind, $test), 'excl' => st_excluded($a, $b), 'since' => st_since(), 'now' => gmdate('c')];
 }
 
 /* ====================== Pagina ====================== */
@@ -588,12 +648,15 @@ function st_real(string $a, string $b, string $kind, bool $test): array {
     $aband = [];
     foreach (q("SELECT status, COUNT(*) n FROM bookings WHERE status IN ('pending','failed','expired') AND SUBSTR(created_at,1,10) BETWEEN ? AND ?$sb$kw GROUP BY status", $pr)->fetchAll() as $r) $aband[$r['status']] = (int)$r['n'];
     $realN = array_sum(array_map(fn($r) => (int)$r['n'], $by));
+    // conversión: si una visita no cuenta (equipo o antes de la fecha de inicio), su pago tampoco; los importes de arriba no cambian
+    $since = st_since();
+    $cntN = max(0, $realN - (int)q("SELECT COUNT(*) n FROM bookings WHERE $base AND (ref IN (SELECT ref FROM st_bk WHERE sid IN (SELECT sid FROM st_ex)) OR SUBSTR(paid_at,1,10) < ?)", [...$pr, $since])->fetch()['n']);
     return [
         'paid' => ['n' => $paidN, 'amount' => $money($paidC), 'done' => $g('paid', 'done'), 'kinds' => $kinds, 'promo_n' => (int)$pm['n'], 'promo_amount' => $money($pm['c']), 'last' => $last],
         'closed' => ['done_n' => $g('paid', 'done'), 'done_amount' => $money($g('paid', 'done_c')),
                      'cancelled_n' => $g('cancelled', 'n'), 'to_refund' => $money($g('cancelled', 'paid') - $g('cancelled', 'ref')),
                      'refunded_n' => $g('refunded', 'n'), 'refunded_amount' => $money($g('refunded', 'ref'))],
-        'searches' => ['sessions' => $intent, 'without_payment' => max(0, $intent - $paidSids), 'abandoned' => $aband, 'real' => $realN, 'conversion' => $intent ? round(100 * min($realN, $intent) / $intent, 1) : 0.0],
+        'searches' => ['sessions' => $intent, 'without_payment' => max(0, $intent - $paidSids), 'abandoned' => $aband, 'real' => $realN, 'conversion' => $intent ? round(100 * min($cntN, $intent) / $intent, 1) : 0.0],
         'currency' => 'MAD',
     ];
 }

@@ -105,6 +105,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
+    team_cookie();
     $isAdmin = app_role($au) === 'admin';
     $okDay = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
     if ($api === 'logout' && $method === 'POST') { app_logout(); unset($_SESSION['tc_uid']); json_out(['ok' => true]); }
@@ -238,6 +239,7 @@ if (!$u) {
     if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
     tc_login_page();
 }
+team_cookie();
 if ($path === '/password') {
     $msg = ''; $okm = false;
     if (rcp_locked_cal($u)) { header('Location: /', true, 302); exit; }   // le mot de passe de la réception est géré par le propriétaire
