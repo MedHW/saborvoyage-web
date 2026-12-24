@@ -128,8 +128,15 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
     $as = tc_assignments(array_column($out, 'id'));
     foreach ($out as &$e) $e['who'] = $as[$e['id']] ?? '';
     unset($e);
-    return $viewer ? tc_filter($viewer, $out, $cal) : $out;
+    if (!$viewer) return $out;
+    $out = tc_filter($viewer, $out, $cal);
+    if (tc_sees_money($viewer)) return $out;
+    $hide = array_flip(tc_role($viewer) === 'driver' ? array_diff(TC_PRIVATE, ['rest']) : TC_PRIVATE);   // le chauffeur ne reçoit que ses trajets : il voit ce qu'il doit encaisser, rien d'autre
+    return array_map(fn($e) => array_diff_key($e, $hide), $out);
 }
+/** Montants et e-mails des clients : réservés à la direction. Ni réception, ni coordination, ni gestionnaires : le serveur ne les envoie pas. */
+const TC_PRIVATE = ['total', 'paid', 'rest', 'email'];
+function tc_sees_money(array $u): bool { return tc_role($u) === 'boss' && !rcp_locked_cal($u); }
 /** Restriction côté serveur : un chauffeur ne reçoit QUE ses trajets, un gestionnaire QUE ses logements ou excursions. Les autres rôles voient tout ce que leur donne leur accès. */
 function tc_filter(array $u, array $events, string $cal): array {
     $r = tc_role($u);
