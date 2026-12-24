@@ -223,6 +223,8 @@ function app_find(string $ev, ?string $day = null): ?array {
     foreach (array_unique($days) as $d) foreach (app_services($d) as $s) if ($s['id'] === $ev) return $s;
     return null;
 }
+/** Une coordination ne reçoit que les calendriers cochés sur sa fiche ; la direction les a tous. */
+function app_only_mine(?array $u, array $sv): array { if (!$u) return $sv; $c = tc_user_cals($u); return array_values(array_filter($sv, fn($s) => in_array($s['cal'] ?? '', $c, true))); }
 function app_driver_user(string $label): ?array {
     if ($label === '') return null;
     foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1")->fetchAll() as $u) if (tc_label($u) === $label) return $u;
@@ -425,9 +427,9 @@ function app_loc_save(array $u, float $lat, float $lng, int $acc = 0): bool {
     return true;
 }
 /** Carte de la direction : chaque chauffeur actif avec sa dernière position, son service en cours ou le prochain, et la distance à sa cible. */
-function app_fleet(): array {
+function app_fleet(?array $viewer = null): array {
     ensure_app_schema();
-    $svc = app_services(today_ma(), null); $now = time(); $out = [];
+    $svc = app_only_mine($viewer, app_services(today_ma(), null)); $now = time(); $out = [];
     $col = [];
     $drv = q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll();
     $col = tc_colors(array_map('tc_label', $drv));
@@ -467,13 +469,13 @@ function app_admin_url(): string {
 /** Calendrier : les réservations d'une période, avec exactement le même périmètre que la journée (chauffeur : les siennes ; gestionnaires : leurs biens). */
 function app_range_payload(array $u, string $from, string $to): array {
     $role = app_role($u); $admin = $role === 'admin'; $money = tc_sees_money($u);
-    $sv = app_services_range($from, $to, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null);
+    $sv = app_only_mine($u, app_services_range($from, $to, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
     $col = tc_colors(array_values(array_unique(array_filter(array_column($sv, 'who')))));
     return ['events' => array_map(fn($s) => ['date' => $s['day'], 'whoc' => $col[$s['who'] ?? ''] ?? ''] + app_public($s, $admin, $money, $role === 'driver'), $sv), 'today' => today_ma()];
 }
 function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
-    $sv = app_services($day, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null);
+    $sv = app_only_mine($u, app_services($day, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
     $drivers = [];
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
