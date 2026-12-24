@@ -525,3 +525,5 @@ body.emb .sv-toast{bottom:90px}
 .sv-gpin small{display:block;margin-top:8px;color:#6F655C;font-size:13px;line-height:1.45}
 .sv-gpin small a{color:#8F3B1F;font-weight:600}
 @media(max-width:640px){.sv-gpin{max-width:none;flex-basis:100%;margin-inline-start:0}.sv-gpin-i{width:46px;height:46px}.sv-gpin-i svg{width:30px;height:30px}}
+/* compteur de caractères */
+.sv-f>span:has(>.sv-cnt){display:flex;justify-content:space-between;gap:12px}.sv-cnt{font-style:normal;font-weight:500;font-size:12.5px;color:#6F655C;font-variant-numeric:tabular-nums;transition:color .2s}.sv-cnt.over{color:#B3261E;font-weight:700}
