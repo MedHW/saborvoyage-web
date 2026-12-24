@@ -28,8 +28,8 @@ function ensure_stats_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
-    try { db()->query('SELECT 1 FROM st_ev LIMIT 1'); db()->query('SELECT 1 FROM st_bk LIMIT 1'); db()->query('SELECT 1 FROM st_rl LIMIT 1'); widen_stats_x(); stats_migrate(); return; } catch (Throwable $e) {}
-    try { create_stats_schema(); stats_migrate(); } catch (Throwable $e) {}
+    try { db()->query('SELECT 1 FROM st_ev LIMIT 1'); db()->query('SELECT 1 FROM st_bk LIMIT 1'); db()->query('SELECT 1 FROM st_rl LIMIT 1'); widen_stats_x(); stats_migrate(); st_team_schema(); return; } catch (Throwable $e) {}
+    try { create_stats_schema(); stats_migrate(); st_team_schema(); } catch (Throwable $e) {}
 }
 /** Los trayectos guardan ahora el nombre del lugar: x pasa de 90 a 200 caracteres (una sola vez, solo MySQL/MariaDB; SQLite no limita). */
 function stats_migrate(): void {
@@ -46,6 +46,23 @@ function stats_migrate(): void {
         } catch (Throwable $e2) {}
     }
 }
+/** Tablas de exclusión del equipo: st_ex (visitas marcadas + fila reservada '~before' con la fecha de corte) y st_exip (redes del equipo, hash con clave). Nada se borra: quitar la marca devuelve los datos. */
+function st_team_schema(): void {
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try { db()->query('SELECT 1 FROM st_ex LIMIT 1'); } catch (Throwable $e) {
+        db()->exec("CREATE TABLE IF NOT EXISTS st_ex (sid VARCHAR(20) NOT NULL PRIMARY KEY, why VARCHAR(12) NOT NULL DEFAULT '', d VARCHAR(10) NOT NULL DEFAULT '')$eng");
+    }
+    try { db()->query('SELECT 1 FROM st_exip LIMIT 1'); } catch (Throwable $e) {
+        db()->exec("CREATE TABLE IF NOT EXISTS st_exip (h VARCHAR(16) NOT NULL PRIMARY KEY, label VARCHAR(40) NOT NULL DEFAULT '', until VARCHAR(10) NOT NULL DEFAULT '')$eng");
+    }
+}
+/** Toda lectura de estadísticas pasa por aquí: se leen solo las visitas NO marcadas del equipo y posteriores a la fecha de corte. */
+function st_scope(string $sql): string {
+    $scope = fn(string $t) => "(SELECT * FROM $t WHERE sid NOT IN (SELECT sid FROM st_ex) AND d >= COALESCE((SELECT MAX(d) FROM st_ex WHERE sid='~before'), '0'))";
+    return preg_replace_callback('/\bFROM st_(ev|se)\b( e\b)?/', fn($m) => 'FROM ' . $scope('st_' . $m[1]) . (($m[2] ?? '') !== '' ? ' e' : ' st_' . $m[1]), $sql);
+}
+function stq(string $sql, array $p = []) { try { st_team_schema(); } catch (Throwable $e) { return q($sql, $p); } return q(st_scope($sql), $p); }
+
 function widen_stats_x(): void {
     if (!is_mysql()) return;
     try {
@@ -106,6 +123,7 @@ function stats_ingest(): never {
         $sid = preg_replace('/[^a-z0-9]/', '', strtolower((string)($j['s'] ?? '')));
         if (strlen($sid) < 8 || strlen($sid) > 20) { http_response_code(204); exit; }
         ensure_stats_schema();
+        if (st_team_ip()) { http_response_code(204); exit; }
         $now = st_local(); $day = $now->format('Y-m-d'); $hour = (int)$now->format('G');
         // limite diario por origen (hash con sal del dia: no se puede revertir ni cruzar entre dias)
         $rl = substr(hash_hmac('sha256', client_ip() . '|' . $day, app_secret()), 0, 16);
@@ -169,6 +187,77 @@ function stats_server_event(array $b, string $type): void {
     } catch (Throwable $e) {}
 }
 
+
+/* ====================== Exclusión del equipo (visitas de Mohamed, Badr y colaboradores) ====================== */
+/* Como las webs profesionales (« trafic interne » de Google Analytics, Plausible, Matomo), se combinan tres filtros:
+   1) el aparato: ?stats=off en el navegador del equipo (lo hace track.js, nada se envía);
+   2) la red: la IP del equipo guardada solo como hash con clave, 90 días, y el servidor ignora sus eventos;
+   3) el historial: se marcan visitas (sid) o se fija una fecha de corte. Nada se borra: quitar la marca devuelve los datos. */
+
+function st_ip_hash(): string { return substr(hash_hmac('sha256', client_ip() . '|team', app_secret()), 0, 16); }
+function st_team_ip(): bool {
+    try {
+        st_team_schema();
+        return (bool)q('SELECT 1 FROM st_exip WHERE h=? AND until>=?', [st_ip_hash(), st_local()->format('Y-m-d')])->fetch();
+    } catch (Throwable $e) { return false; }
+}
+function st_team_state(int $days): array {
+    st_team_schema(); ensure_stats_schema();
+    $today = st_local()->format('Y-m-d');
+    $since = (string)(q("SELECT MAX(d) m FROM st_ex WHERE sid='~before'")->fetch()['m'] ?? '');
+    $me = st_ip_hash(); $ips = [];
+    foreach (q('SELECT h, label, until FROM st_exip WHERE until>=? ORDER BY label', [$today])->fetchAll() as $r) $ips[] = ['h' => $r['h'], 'label' => $r['label'], 'until' => $r['until'], 'mine' => hash_equals($r['h'], $me)];
+    $test = [];
+    try { ensure_test_column(); foreach (q('SELECT DISTINCT bk.sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.is_test=1')->fetchAll() as $r) $test[$r['sid']] = 1; } catch (Throwable $e) {}
+    $marked = []; foreach (q("SELECT sid, why FROM st_ex WHERE sid<>'~before'")->fetchAll() as $r) $marked[$r['sid']] = $r['why'];
+    $from = date('Y-m-d', strtotime($today . ' -' . ($days - 1) . ' days'));
+    $rows = q("SELECT sid, MIN(d) d, MIN(h) h0, MAX(h) h1, COUNT(*) n, SUM(CASE WHEN t='pv' THEN 1 ELSE 0 END) pv, SUM(CASE WHEN t='se' THEN 1 ELSE 0 END) se, SUM(CASE WHEN t='bo' THEN 1 ELSE 0 END) bo, MAX(dev) dev, MAX(lg) lg, MAX(src) src FROM st_ev WHERE d>=? GROUP BY sid ORDER BY n DESC LIMIT 60", [$from])->fetchAll();
+    $c = [];
+    foreach ($rows as $r) $c[] = ['sid' => $r['sid'], 'd' => $r['d'], 'h0' => (int)$r['h0'], 'h1' => (int)$r['h1'], 'n' => (int)$r['n'], 'pv' => (int)$r['pv'], 'se' => (int)$r['se'], 'bo' => (int)$r['bo'], 'dev' => $r['dev'], 'lg' => $r['lg'], 'src' => $r['src'], 'ex' => isset($marked[$r['sid']]), 'test' => isset($test[$r['sid']])];
+    $first = (string)(q('SELECT MIN(d) m FROM st_ev')->fetch()['m'] ?? '');
+    return ['since' => $since, 'first' => $first, 'ips' => $ips, 'marked' => count($marked), 'tests' => count(array_diff_key($test, $marked)), 'cand' => $c, 'days' => $days, 'today' => $today];
+}
+/** GET/POST /stats/team — solo propietario y gestor; las acciones de escritura exigen token CSRF. */
+function stats_team(array $u): never {
+    if (!in_array($u['role'] ?? '', ['owner', 'manager'], true)) json_out(['error' => 'forbidden'], 403);
+    try {
+        st_team_schema();
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (!csrf_ok($_POST['csrf'] ?? null)) json_out(['error' => 'csrf'], 403);
+            $op = (string)($_POST['op'] ?? ''); $sid = preg_replace('/[^a-z0-9]/', '', strtolower((string)($_POST['sid'] ?? '')));
+            $today = st_local()->format('Y-m-d');
+            if ($op === 'mark' && strlen($sid) >= 8) {
+                if (!q('SELECT 1 FROM st_ex WHERE sid=?', [$sid])->fetch()) q('INSERT INTO st_ex (sid, why, d) VALUES (?,?,?)', [$sid, 'manual', $today]);
+                audit('stats_equipe', $u, 'stats', $sid, 'Visite marquée comme équipe (exclue des statistiques)');
+            } elseif ($op === 'unmark' && strlen($sid) >= 8) {
+                q('DELETE FROM st_ex WHERE sid=?', [$sid]);
+                audit('stats_equipe', $u, 'stats', $sid, 'Visite remise dans les statistiques');
+            } elseif ($op === 'tests') {
+                ensure_test_column(); $n = 0;
+                foreach (q('SELECT DISTINCT bk.sid FROM st_bk bk JOIN bookings b ON b.ref=bk.ref WHERE b.is_test=1')->fetchAll() as $r)
+                    if (!q('SELECT 1 FROM st_ex WHERE sid=?', [$r['sid']])->fetch()) { q('INSERT INTO st_ex (sid, why, d) VALUES (?,?,?)', [$r['sid'], 'test', $today]); $n++; }
+                audit('stats_equipe', $u, 'stats', '', "$n visites liées à des réservations TEST marquées comme équipe");
+            } elseif ($op === 'ip_add') {
+                $h = st_ip_hash(); $label = mb_substr(trim(preg_replace('/[^\p{L}\p{N} _\-.]/u', '', (string)($u['username'] ?? 'équipe'))), 0, 40) ?: 'équipe';
+                q('DELETE FROM st_exip WHERE h=?', [$h]);
+                q('INSERT INTO st_exip (h, label, until) VALUES (?,?,?)', [$h, $label, date('Y-m-d', strtotime($today . ' +90 days'))]);
+                audit('stats_equipe', $u, 'stats', '', 'Réseau de l\'équipe exclu des statistiques pendant 90 jours (empreinte seulement, IP non conservée)');
+            } elseif ($op === 'ip_del') {
+                $h = preg_replace('/[^a-f0-9]/', '', (string)($_POST['h'] ?? '')); q('DELETE FROM st_exip WHERE h=?', [$h]);
+            } elseif ($op === 'since') {
+                $d = (string)($_POST['d'] ?? '');
+                q("DELETE FROM st_ex WHERE sid='~before'");
+                if ($d !== '') {
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || !checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4)) || $d > $today) json_out(['error' => 'date'], 400);
+                    q("INSERT INTO st_ex (sid, why, d) VALUES ('~before', 'before', ?)", [$d]);
+                }
+                audit('stats_equipe', $u, 'stats', '', $d === '' ? 'Date de départ des statistiques retirée' : "Statistiques comptées à partir du $d");
+            } else json_out(['error' => 'op'], 400);
+        }
+        json_out(st_team_state(max(1, min(90, (int)($_GET['days'] ?? 30)))));
+    } catch (Throwable $e) { error_log('stats_team: ' . $e->getMessage()); json_out(['error' => 'server'], 500); }
+}
+
 /* ====================== Agregacion ====================== */
 
 /** « lugar|ciudad » -> [nombre, ciudad]. Los datos antiguos (sin '|') quedan como estaban: nombre genérico, sin ciudad. */
@@ -186,7 +275,7 @@ function st_fold(string $s): string {
 /** Trayectos más buscados: el mismo lugar escrito distinto (mayúsculas, acentos, Google u OSM) se agrupa por nombre+ciudad normalizados. */
 function st_routes(string $a, string $b, int $limit = 10): array {
     $g = [];
-    foreach (q("SELECT DISTINCT x, sid FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND x<>''", [$a, $b])->fetchAll() as $r) {
+    foreach (stq("SELECT DISTINCT x, sid FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND x<>''", [$a, $b])->fetchAll() as $r) {
         $parts = array_map('trim', explode(' > ', (string)$r['x'], 2));
         $from = st_place($parts[0] ?? ''); $to = st_place($parts[1] ?? '');
         $key = st_fold("$from[0] $from[1]") . '>' . st_fold("$to[0] $to[1]");
@@ -211,7 +300,7 @@ function st_range(): array {
     $days = in_array($days, [1, 7, 30, 90, 365], true) ? $days : 30;
     return [date('Y-m-d', strtotime($today . ' -' . ($days - 1) . ' days')), $today];
 }
-function st_n(string $sql, array $p = []): int { return (int)(q($sql, $p)->fetch(PDO::FETCH_NUM)[0] ?? 0); }
+function st_n(string $sql, array $p = []): int { return (int)(stq($sql, $p)->fetch(PDO::FETCH_NUM)[0] ?? 0); }
 
 /** Cuenta de visitas distintas por nivel del embudo. $kind: '' (todo) | acc | exc | tr. $test: incluir pagos de prueba. */
 function st_funnel(string $a, string $b, string $kind, bool $test): array {
@@ -271,8 +360,8 @@ function stats_data(): array {
     // serie diaria
     $daily = [];
     for ($t = strtotime($a); $t <= strtotime($b); $t += 86400) $daily[date('Y-m-d', $t)] = ['d' => date('Y-m-d', $t), 'v' => 0, 'bo' => 0, 'paid' => 0, 'rev' => 0];
-    foreach (q("SELECT d, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY d', [$a, $b, ...$kp])->fetchAll() as $r) if (isset($daily[$r['d']])) $daily[$r['d']]['v'] = (int)$r['c'];
-    foreach (q("SELECT d, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'$kw GROUP BY d", [$a, $b, ...$kp])->fetchAll() as $r) if (isset($daily[$r['d']])) $daily[$r['d']]['bo'] = (int)$r['c'];
+    foreach (stq("SELECT d, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY d', [$a, $b, ...$kp])->fetchAll() as $r) if (isset($daily[$r['d']])) $daily[$r['d']]['v'] = (int)$r['c'];
+    foreach (stq("SELECT d, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'$kw GROUP BY d", [$a, $b, ...$kp])->fetchAll() as $r) if (isset($daily[$r['d']])) $daily[$r['d']]['bo'] = (int)$r['c'];
     $kk = ['acc' => 'acc', 'exc' => 'exc', 'tr' => 'transfer'][$kind] ?? '';
     foreach (q("SELECT SUBSTR(paid_at,1,10) d, COUNT(*) c, COALESCE(SUM(paid_c),0) s FROM bookings WHERE status='paid' AND SUBSTR(paid_at,1,10) BETWEEN ? AND ?" . ($kk ? ' AND kind=?' : '') . ($test ? '' : ' AND ' . SV_SQL_REAL) . ' GROUP BY SUBSTR(paid_at,1,10)', [$a, $b, ...($kk ? [$kk] : [])])->fetchAll() as $r)
         if (isset($daily[$r['d']])) { $daily[$r['d']]['paid'] = (int)$r['c']; $daily[$r['d']]['rev'] = (int)$r['s'] / 100; }
@@ -285,15 +374,15 @@ function stats_data(): array {
         return $key;
     };
     $kin = $kind !== '' ? "('$kind')" : "('acc','exc','tr')";
-    foreach (q("SELECT k, i, COUNT(*) n, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pv' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['views'] = (int)$r['n']; $items[$x]['vis'] = (int)$r['s']; }
-    foreach (q("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='ph' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['photos'] = (int)$r['s']; }
-    foreach (q("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['bo'] = (int)$r['s']; }
-    foreach (q("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='st' AND s='contact' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['ct'] = (int)$r['s']; }
-    foreach (q("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='st' AND s='go' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['go'] = (int)$r['s']; }
-    foreach (q("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pd' AND k IN $kin AND i<>''$tw GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['paid'] = (int)$r['s']; }
-    foreach (q("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='er' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['err'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(*) n, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pv' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['views'] = (int)$r['n']; $items[$x]['vis'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='ph' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['photos'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['bo'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='st' AND s='contact' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['ct'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='st' AND s='go' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['go'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pd' AND k IN $kin AND i<>''$tw GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['paid'] = (int)$r['s']; }
+    foreach (stq("SELECT k, i, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='er' AND k IN $kin AND i<>'' GROUP BY k, i", [$a, $b])->fetchAll() as $r) { $x = $get($r['k'], $r['i']); $items[$x]['err'] = (int)$r['s']; }
     $dwAll = [];
-    foreach (q("SELECT k, i, sid, SUM(v) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='dw' AND k IN $kin AND i<>'' GROUP BY k, i, sid", [$a, $b])->fetchAll() as $r) {
+    foreach (stq("SELECT k, i, sid, SUM(v) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='dw' AND k IN $kin AND i<>'' GROUP BY k, i, sid", [$a, $b])->fetchAll() as $r) {
         $x = $get($r['k'], $r['i']); $items[$x]['dw'][] = min(1800, (int)$r['s']); $dwAll[] = min(1800, (int)$r['s']);
     }
     $med = function (array $a): ?int { if (!$a) return null; sort($a); $n = count($a); return $n % 2 ? $a[intdiv($n, 2)] : (int)round(($a[$n / 2 - 1] + $a[$n / 2]) / 2); };
@@ -314,7 +403,7 @@ function stats_data(): array {
 
     // apartamentos concretos (unidades)
     $units = [];
-    foreach (q("SELECT i, u, t, s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND k='acc' AND u<>'' AND ((t='bo') OR (t='st' AND s='go') OR (t='pd'$tw)) GROUP BY i, u, t, s", [$a, $b])->fetchAll() as $r) {
+    foreach (stq("SELECT i, u, t, s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND k='acc' AND u<>'' AND ((t='bo') OR (t='st' AND s='go') OR (t='pd'$tw)) GROUP BY i, u, t, s", [$a, $b])->fetchAll() as $r) {
         $key = $r['i'] . '/' . $r['u'];
         $units[$key] ??= ['name' => $names['acc'][$key] ?? $key, 'bo' => 0, 'go' => 0, 'paid' => 0];
         if ($r['t'] === 'bo') $units[$key]['bo'] = (int)$r['c']; elseif ($r['t'] === 'pd') $units[$key]['paid'] = (int)$r['c']; else $units[$key]['go'] = (int)$r['c'];
@@ -323,7 +412,7 @@ function stats_data(): array {
 
     // donde se quedan y por que (visitas que abrieron la reserva)
     $lvl = []; // sid => nivel mas alto (1 bo, 2 contact, 3 go, 4 paid) y tipo
-    foreach (q("SELECT sid, t, s, k FROM st_ev WHERE d BETWEEN ? AND ? AND (t='bo' OR (t='st' AND s IN ('contact','go')) OR (t='pd'$tw))" . ($kind !== '' ? ' AND k=?' : '') . ' LIMIT 60000', [$a, $b, ...$kp])->fetchAll() as $r) {
+    foreach (stq("SELECT sid, t, s, k FROM st_ev WHERE d BETWEEN ? AND ? AND (t='bo' OR (t='st' AND s IN ('contact','go')) OR (t='pd'$tw))" . ($kind !== '' ? ' AND k=?' : '') . ' LIMIT 60000', [$a, $b, ...$kp])->fetchAll() as $r) {
         $n = $r['t'] === 'bo' ? 1 : ($r['t'] === 'pd' ? 4 : ($r['s'] === 'go' ? 3 : 2));
         if (!isset($lvl[$r['sid']]) || $lvl[$r['sid']]['n'] < $n) $lvl[$r['sid']] = ['n' => $n, 'k' => $r['k']];
     }
@@ -331,7 +420,7 @@ function stats_data(): array {
     $left = [];
     foreach ($lvl as $sid => $l) { if ($l['n'] === 1) { $stop['bo']++; $left[$sid] = 1; } elseif ($l['n'] === 2) { $stop['contact']++; $left[$sid] = 1; } elseif ($l['n'] === 3) { $stop['go']++; $left[$sid] = 1; } }
     $reasons = []; $withReason = [];
-    foreach (q("SELECT sid, s, COUNT(*) n FROM st_ev WHERE d BETWEEN ? AND ? AND t='er'" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY sid, s LIMIT 60000', [$a, $b, ...$kp])->fetchAll() as $r) {
+    foreach (stq("SELECT sid, s, COUNT(*) n FROM st_ev WHERE d BETWEEN ? AND ? AND t='er'" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY sid, s LIMIT 60000', [$a, $b, ...$kp])->fetchAll() as $r) {
         $c = $r['s'] ?: 'other';
         $reasons[$c] ??= ['code' => $c, 'sessions' => 0, 'left' => 0, 'paid' => 0];
         $reasons[$c]['sessions']++;
@@ -344,7 +433,7 @@ function stats_data(): array {
     if ($pf) {
         $paidSids = [];
         foreach ($lvl as $sid => $l) if ($l['n'] === 4) $paidSids[$sid] = 1;
-        foreach (q("SELECT DISTINCT sid FROM st_ev WHERE d BETWEEN ? AND ? AND t='pf'$tw" . ($kind !== '' ? ' AND k=?' : ''), [$a, $b, ...$kp])->fetchAll(PDO::FETCH_COLUMN) as $sid) if (!isset($paidSids[$sid])) { $pfLeft++; $withReason[$sid] = 1; }
+        foreach (stq("SELECT DISTINCT sid FROM st_ev WHERE d BETWEEN ? AND ? AND t='pf'$tw" . ($kind !== '' ? ' AND k=?' : ''), [$a, $b, ...$kp])->fetchAll(PDO::FETCH_COLUMN) as $sid) if (!isset($paidSids[$sid])) { $pfLeft++; $withReason[$sid] = 1; }
         $reasons['pay_refused'] = ['code' => 'pay_refused', 'sessions' => $pf, 'left' => $pfLeft, 'paid' => $pf - $pfLeft];
     }
     $silent = 0; foreach ($left as $sid => $_) if (!isset($withReason[$sid])) $silent++;
@@ -353,7 +442,7 @@ function stats_data(): array {
     // transferts
     $tr = ['routes' => [], 'kinds' => ['air' => 0, 'city' => 0], 'veh' => [], 'funnel' => []];
     $tr['routes'] = st_routes($a, $b);
-    foreach (q("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND s IN ('air','city') GROUP BY s", [$a, $b])->fetchAll() as $r) $tr['kinds'][$r['s']] = (int)$r['c'];
+    foreach (stq("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='se' AND s IN ('air','city') GROUP BY s", [$a, $b])->fetchAll() as $r) $tr['kinds'][$r['s']] = (int)$r['c'];
     $tr['funnel'] = [
         'se' => st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='se'", [$a, $b]),
         'bo' => st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo' AND k='tr'", [$a, $b]),
@@ -362,26 +451,26 @@ function stats_data(): array {
         'paid' => st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='pd' AND k='tr'$tw", [$a, $b]),
     ];
     for ($n = 1, $keys = array_keys($tr['funnel']); $n < count($keys); $n++) $tr['funnel'][$keys[$n]] = min($tr['funnel'][$keys[$n]], $tr['funnel'][$keys[$n - 1]]);
-    foreach (q("SELECT i, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo' AND k='tr' AND i<>'' GROUP BY i ORDER BY c DESC", [$a, $b])->fetchAll() as $r) $tr['veh'][] = ['name' => $names['tr'][$r['i']] ?? $r['i'], 'n' => (int)$r['c']];
+    foreach (stq("SELECT i, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo' AND k='tr' AND i<>'' GROUP BY i ORDER BY c DESC", [$a, $b])->fetchAll() as $r) $tr['veh'][] = ['name' => $names['tr'][$r['i']] ?? $r['i'], 'n' => (int)$r['c']];
     $tr['far'] = st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='er' AND s IN ('far','group')", [$a, $b]);
 
     // audiencia
     $aud = ['dev' => [], 'lg' => [], 'src' => []];
     foreach (['dev', 'lg', 'src'] as $col) {
-        $vis = []; foreach (q("SELECT $col c, COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . " GROUP BY $col", [$a, $b, ...$kp])->fetchAll() as $r) $vis[$r['c']] = (int)$r['n'];
-        $paid = []; foreach (q("SELECT $col c, COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ? AND t='pd'$tw" . ($kind !== '' ? ' AND k=?' : '') . " GROUP BY $col", [$a, $b, ...$kp])->fetchAll() as $r) $paid[$r['c']] = (int)$r['n'];
-        $bo = []; foreach (q("SELECT $col c, COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'" . ($kind !== '' ? ' AND k=?' : '') . " GROUP BY $col", [$a, $b, ...$kp])->fetchAll() as $r) $bo[$r['c']] = (int)$r['n'];
+        $vis = []; foreach (stq("SELECT $col c, COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . " GROUP BY $col", [$a, $b, ...$kp])->fetchAll() as $r) $vis[$r['c']] = (int)$r['n'];
+        $paid = []; foreach (stq("SELECT $col c, COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ? AND t='pd'$tw" . ($kind !== '' ? ' AND k=?' : '') . " GROUP BY $col", [$a, $b, ...$kp])->fetchAll() as $r) $paid[$r['c']] = (int)$r['n'];
+        $bo = []; foreach (stq("SELECT $col c, COUNT(DISTINCT sid) n FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'" . ($kind !== '' ? ' AND k=?' : '') . " GROUP BY $col", [$a, $b, ...$kp])->fetchAll() as $r) $bo[$r['c']] = (int)$r['n'];
         foreach ($vis as $c => $n) $aud[$col][] = ['id' => $c ?: '?', 'v' => $n, 'bo' => $bo[$c] ?? 0, 'paid' => $paid[$c] ?? 0];
         usort($aud[$col], fn($x, $y) => $y['v'] <=> $x['v']);
     }
     // mapa de horas (semana x hora)
     $heat = array_fill(0, 7, array_fill(0, 24, 0));
-    foreach (q("SELECT d, h, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY d, h', [$a, $b, ...$kp])->fetchAll() as $r) $heat[(int)date('N', strtotime($r['d'])) - 1][(int)$r['h']] += (int)$r['c'];
+    foreach (stq("SELECT d, h, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ?" . ($kind !== '' ? ' AND k=?' : '') . ' GROUP BY d, h', [$a, $b, ...$kp])->fetchAll() as $r) $heat[(int)date('N', strtotime($r['d'])) - 1][(int)$r['h']] += (int)$r['c'];
     // secciones de la portada alcanzadas y contactos
-    $sec = []; foreach (q("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='sec' GROUP BY s", [$a, $b])->fetchAll() as $r) $sec[$r['s']] = (int)$r['c'];
-    $ctw = []; foreach (q("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='ct' GROUP BY s", [$a, $b])->fetchAll() as $r) $ctw[$r['s']] = (int)$r['c'];
-    $pages = []; foreach (q("SELECT k, i, COUNT(*) n, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pv' AND k IN ('home','legal','pay') GROUP BY k, i ORDER BY n DESC LIMIT 12", [$a, $b])->fetchAll() as $r) $pages[] = ['k' => $r['k'], 'i' => $r['i'], 'n' => (int)$r['n'], 's' => (int)$r['s']];
-    $firstDay = q('SELECT MIN(d) m FROM st_ev')->fetch()['m'] ?? null;
+    $sec = []; foreach (stq("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='sec' GROUP BY s", [$a, $b])->fetchAll() as $r) $sec[$r['s']] = (int)$r['c'];
+    $ctw = []; foreach (stq("SELECT s, COUNT(DISTINCT sid) c FROM st_ev WHERE d BETWEEN ? AND ? AND t='ct' GROUP BY s", [$a, $b])->fetchAll() as $r) $ctw[$r['s']] = (int)$r['c'];
+    $pages = []; foreach (stq("SELECT k, i, COUNT(*) n, COUNT(DISTINCT sid) s FROM st_ev WHERE d BETWEEN ? AND ? AND t='pv' AND k IN ('home','legal','pay') GROUP BY k, i ORDER BY n DESC LIMIT 12", [$a, $b])->fetchAll() as $r) $pages[] = ['k' => $r['k'], 'i' => $r['i'], 'n' => (int)$r['n'], 's' => (int)$r['s']];
+    $firstDay = stq('SELECT MIN(d) m FROM st_ev')->fetch()['m'] ?? null;
     $anyTest = st_n("SELECT COUNT(*) FROM bookings WHERE NOT (" . SV_SQL_REAL . ")");
 
     return ['range' => [$a, $b], 'prev' => [$pa, $pb], 'kind' => $kind, 'test' => $test, 'anyTest' => $anyTest > 0, 'first' => $firstDay,
@@ -394,7 +483,7 @@ function stats_data(): array {
 
 /* ====================== Pagina ====================== */
 function stats_page(array $u): never {
-    $boot = json_encode(['role' => $u['role'], 'on' => stats_on(), 'site' => rtrim(public_base(), '/')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+    $boot = json_encode(['role' => $u['role'], 'csrf' => csrf(), 'on' => stats_on(), 'site' => rtrim(public_base(), '/')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors " . frame_anc() . "; form-action 'self'; base-uri 'none'");
@@ -429,7 +518,7 @@ function stats_export(): never {
     $json = ($_GET['format'] ?? 'csv') === 'json';
     $fetch = function (string $name) use ($tables, $dict, $a, $b) {
         $cols = array_keys($dict[$name]);
-        return [$cols, q('SELECT ' . implode(',', $cols) . ' FROM ' . $tables[$name] . ' WHERE d BETWEEN ? AND ? ORDER BY id', [$a, $b])];
+        return [$cols, stq('SELECT ' . implode(',', $cols) . ' FROM ' . $tables[$name] . ' WHERE d BETWEEN ? AND ? ORDER BY id', [$a, $b])];
     };
     $fn = "sabor-voyage-$want-$a-$b";
     header('Cache-Control: no-store');

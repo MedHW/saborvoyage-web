@@ -70,3 +70,11 @@ Les paiements (`pd`, `pf`) sont écrits par le serveur après vérification Payz
 |---|---|---|
 | 1 | 2026-12-13 | Table `st_ev` (événements anonymes), `st_bk` (lien visite → réservation). |
 | 2 | 2026-12-15 | Colonne `sv`. Table `st_se` : recherches de transfert structurées (lieux avec id, nom, ville, type, coordonnées arrondies ; dates ; passagers). Événement `sy` : dates de séjour/excursion. `x` passe à 200 caractères. |
+
+## Exclusion de l'équipe
+
+Les visites de l'équipe ne sont jamais supprimées : elles sont ignorées à la lecture (statistiques, Accueil, exports).
+- `st_ex` : visites marquées (`sid`, `why` = manual|test, `d`). La ligne réservée `sid='~before'` porte la date de départ : rien avant ne compte.
+- `st_exip` : réseaux de l'équipe (empreinte HMAC de l'IP, jamais l'IP), valable 90 jours ; le serveur n'enregistre alors aucun événement venant de ce réseau.
+- Sur chaque appareil : ouvrir `https://saborvoyage.com/?stats=off`.
+Gestion : Admin > Statistiques > « Visites de l'équipe » (propriétaire et gestionnaire).

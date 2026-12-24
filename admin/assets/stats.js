@@ -15,6 +15,17 @@ cl_d:['Service réalisé','Service fulfilled','Servicio cumplido'],cl_c:['Annul�
 sx_t:['Recherches seules · sans paiement','Searches only · no payment','Solo búsquedas · sin pago'],sx_p:['Visites qui ont cherché ou commencé à réserver. Ce n\'est pas de l\'argent encaissé.','Visits that searched or started a booking. This is not money collected.','Visitas que buscaron o empezaron a reservar. No es dinero cobrado.'],
 sx_s:['Visites avec recherche','Visits with a search','Visitas con búsqueda'],sx_w:['Sans aucun paiement','With no payment','Sin ningún pago'],sx_cv:['Recherche → paiement réel','Search → real payment','Búsqueda → pago real'],sx_ab:['Paiements commencés mais non finis : {0}','Payments started but not completed: {0}','Pagos empezados sin terminar: {0}'],
 rs_pending:['en attente','pending','pendientes'],rs_failed:['refusés','declined','rechazados'],rs_expired:['expirés','expired','caducados'],
+tm_t:['Visites de l\'équipe','Team visits','Visitas del equipo'],
+tm_p:['Pour que les chiffres reflètent les vrais clients, excluez vos propres visites. Rien n\'est supprimé : une visite exclue peut être remise à tout moment.','So the figures reflect real customers, leave your own visits out. Nothing is deleted: an excluded visit can be put back at any time.','Para que las cifras reflejen a los clientes reales, excluye tus propias visitas. No se borra nada: una visita excluida se puede devolver cuando quieras.'],
+tm_a:['1 · Cet appareil','1 · This device','1 · Este aparato'],tm_ap:['Ouvrez ce lien une fois sur chaque téléphone et ordinateur de l\'équipe (Mohamed, Badr…) : il n\'enverra plus aucune visite.','Open this link once on every team phone and computer: it will stop sending visits.','Abre este enlace una vez en cada móvil y ordenador del equipo: dejará de enviar visitas.'],
+tm_b:['2 · Ce réseau','2 · This network','2 · Esta red'],tm_bp:['Ignore aussi toutes les visites venant de la connexion que vous utilisez en ce moment (maison, bureau), pendant 90 jours. Seule une empreinte illisible est gardée.','Also ignores every visit from the connection you are using now (home, office) for 90 days. Only an unreadable fingerprint is kept.','Ignora también todas las visitas de la conexión que usas ahora (casa, oficina) durante 90 días. Solo se guarda una huella ilegible.'],
+tm_bn:['Exclure ce réseau','Exclude this network','Excluir esta red'],tm_bm:['Ce réseau (vous)','This network (you)','Esta red (tú)'],tm_bu:['jusqu\'au {0}','until {0}','hasta el {0}'],tm_br:['Retirer','Remove','Quitar'],
+tm_c:['3 · Visites déjà enregistrées','3 · Visits already recorded','3 · Visitas ya registradas'],tm_cp:['Cochez les visites qui sont les vôtres. Les plus actives sont en haut, avec jour, heure et appareil pour les reconnaître.','Tick the visits that are yours. The most active are at the top, with day, time and device to help you recognise them.','Marca las visitas que son tuyas. Las más activas van arriba, con día, hora y aparato para reconocerlas.'],
+tm_s:['Compter seulement à partir du','Only count from','Contar solo desde el'],tm_sp:['Pratique pour écarter d\'un coup les premiers jours, quand seuls vous et Badr utilisiez le site.','Handy to drop the first days in one go, when only you and Badr were using the site.','Útil para descartar de golpe los primeros días, cuando solo usabais el sitio tú y Badr.'],tm_ss:['Appliquer','Apply','Aplicar'],tm_sx:['Tout compter','Count everything','Contar todo'],
+tm_t1:['Exclure les {0} visites liées à une réservation TEST','Exclude the {0} visits linked to a TEST booking','Excluir las {0} visitas ligadas a una reserva TEST'],
+tm_n:['{0} visite(s) exclue(s)','{0} visit(s) excluded','{0} visita(s) excluida(s)'],tm_d:['Derniers {0} jours','Last {0} days','Últimos {0} días'],
+tm_h:['{0} pages · {1} recherches · {2} réservations commencées','{0} pages · {1} searches · {2} bookings started','{0} páginas · {1} búsquedas · {2} reservas iniciadas'],tm_test:['TEST','TEST','TEST'],tm_err:['Action impossible, rechargez la page.','Could not do that, reload the page.','No se pudo, recarga la página.'],tm_none:['Aucune visite sur cette période.','No visits in this period.','Ninguna visita en este periodo.'],
+dv_m:['mobile','mobile','móvil'],dv_d:['ordinateur','computer','ordenador'],dv_t:['tablette','tablet','tableta'],
 title:['Statistiques','Statistics','Estadísticas'],j_ov:['Aperçu','Overview','Resumen'],j_pay:['Cobros','Payments','Cobros'],j_fn:['Parcours','Funnel','Recorrido'],j_it:['Fiches','Listings','Fichas'],j_tr:['Transferts','Transfers','Traslados'],j_au:['Audience','Audience','Audiencia'],
 sub:['Du {0} au {1} · mesure anonyme, sans cookies · variations vs période précédente','{0} to {1} · anonymous, cookie-free · changes vs previous period','Del {0} al {1} · medición anónima, sin cookies · variaciones vs periodo anterior'],
 p1:['Aujourd\'hui','Today','Hoy'],p7:['7 jours','7 days','7 días'],p30:['30 jours','30 days','30 días'],p90:['90 jours','90 days','90 días'],p365:['12 mois','12 months','12 meses'],
@@ -306,13 +317,47 @@ function realBlocks(d){
   <div class="st-card"><h3>${t('cl_t')}</h3><p class="st-note">${t('cl_p')}</p><div class="rl-st"><div><b>${N(C.done_n)}</b><span>${t('cl_d')}</span><small>${mad(C.done_amount)}</small></div><div><b>${N(C.cancelled_n)}</b><span>${t('cl_c')}</span><small>${mad(C.to_refund)}</small></div><div><b>${N(C.refunded_n)}</b><span>${t('cl_r')}</span><small>${mad(C.refunded_amount)}</small></div></div></div>
   <div class="st-card rl-sx"><h3>${t('sx_t')}</h3><p class="st-note">${t('sx_p')}</p><div class="rl-st"><div><b>${N(S.sessions)}</b><span>${t('sx_s')}</span></div><div><b>${N(S.without_payment)}</b><span>${t('sx_w')}</span></div><div><b>${S.conversion}%</b><span>${t('sx_cv')}</span></div></div>${ab?`<p class="st-note">${t('sx_ab',ab)}</p>`:''}</div></div></section>`;
 }
+
+/* ---- Visites de l'équipe (propriétaire et gestionnaire seulement ; le serveur revérifie le rôle) ---- */
+function teamBox(){const B=window.STBOOT||{};return ['owner','manager'].includes(B.role)?`<details class="st-team" id="st-team"><summary>${t('tm_t')}</summary><div class="st-tm-b"><p class="st-note">${t('tm_p')}</p><div id="st-tm-c"></div></div></details>`:''}
+function teamCall(op,x){const B=window.STBOOT||{};const f=new URLSearchParams(Object.assign({op,csrf:B.csrf||''},x||{}));
+  return fetch('/stats/team?days=30',{method:'POST',credentials:'same-origin',headers:{Accept:'application/json'},body:f}).then(r=>{if(!r.ok)throw 0;return r.json()})}
+function teamDraw(T){
+  const c=$('#st-tm-c');if(!c)return;const B=window.STBOOT||{},site=(B.site||'https://saborvoyage.com')+'/?stats=off';
+  const dv={m:t('dv_m'),d:t('dv_d'),t:t('dv_t')};
+  const ips=T.ips.map(i=>`<li><span>${esc(i.label)}${i.mine?' · <b>'+t('tm_bm')+'</b>':''} <small>${t('tm_bu',fd(i.until,{day:'numeric',month:'short'}))}</small></span><button class="st-lnk" data-ipdel="${esc(i.h)}">${t('tm_br')}</button></li>`).join('');
+  const mine=T.ips.some(i=>i.mine);
+  const rows=T.cand.map(r=>{const day=fd(r.d,{day:'numeric',month:'short'});const hr=r.h0===r.h1?r.h0+'h':r.h0+'h–'+r.h1+'h';
+    return `<label class="st-tm-r"><input type="checkbox" data-sid="${esc(r.sid)}" ${r.ex?'checked':''}><span><b>${day} · ${hr}</b> · ${esc(dv[r.dev]||'?')}${r.lg?' · '+esc(r.lg.toUpperCase()):''}${r.test?` <em class="st-tag">${t('tm_test')}</em>`:''}<small>${t('tm_h',r.pv,r.se,r.bo)}</small></span></label>`}).join('');
+  c.innerHTML=`<div class="st-tm-g">
+  <div><h3>${t('tm_a')}</h3><p class="st-note">${t('tm_ap')}</p><input class="st-tm-url" readonly value="${esc(site)}" onfocus="this.select()"></div>
+  <div><h3>${t('tm_b')}</h3><p class="st-note">${t('tm_bp')}</p>${ips?`<ul class="st-tm-ip">${ips}</ul>`:''}${mine?'':`<button class="sv-btn ghost" id="tm-ip">${t('tm_bn')}</button>`}</div>
+  <div class="st-tm-w"><h3>${t('tm_c')}</h3><p class="st-note">${t('tm_cp')} <b>${t('tm_n',T.marked)}</b></p>
+   ${T.tests?`<button class="sv-btn ghost" id="tm-tests">${t('tm_t1',T.tests)}</button>`:''}
+   <div class="st-tm-l">${rows||`<p class="st-note">${t('tm_none')}</p>`}</div><p class="st-note">${t('tm_d',T.days)}</p></div>
+  <div><h3>${t('tm_s')}</h3><p class="st-note">${t('tm_sp')}</p><div class="st-tm-s"><input type="date" id="tm-since" value="${esc(T.since)}" min="${esc(T.first)}" max="${esc(T.today)}"><button class="sv-btn ghost" id="tm-ss">${t('tm_ss')}</button>${T.since?`<button class="st-lnk" id="tm-sx">${t('tm_sx')}</button>`:''}</div></div></div>`;
+  const go=(op,x)=>teamCall(op,x).then(T2=>{teamDraw(T2);load()}).catch(()=>alert(t('tm_err')));
+  c.querySelectorAll('[data-sid]').forEach(b=>b.onchange=()=>go(b.checked?'mark':'unmark',{sid:b.dataset.sid}));
+  c.querySelectorAll('[data-ipdel]').forEach(b=>b.onclick=()=>go('ip_del',{h:b.dataset.ipdel}));
+  const e=id=>c.querySelector('#'+id);
+  if(e('tm-ip'))e('tm-ip').onclick=()=>go('ip_add');
+  if(e('tm-tests'))e('tm-tests').onclick=()=>go('tests');
+  if(e('tm-ss'))e('tm-ss').onclick=()=>{const d=e('tm-since').value;if(d)go('since',{d})};
+  if(e('tm-sx'))e('tm-sx').onclick=()=>go('since',{d:''});
+}
+let teamLoaded=false;
+function teamInit(){const d=$('#st-team');if(!d)return;
+  if(teamOpen)d.open=true;
+  d.addEventListener('toggle',()=>{teamOpen=d.open;if(d.open&&!teamLoaded){teamLoaded=true;fetch('/stats/team?days=30',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(teamDraw).catch(()=>{$('#st-tm-c').innerHTML='<p class="st-note">'+t('tm_err')+'</p>';teamLoaded=false})}});
+}
+let teamOpen=false;
 function render(){
   const B=window.STBOOT||{};
   let h=head(DATA)+controls();
   if(!DATA){root.innerHTML=h+`<div class="st-loading">${t('loading')}</div>`;return bind()}
   const d=DATA,site=esc((B.site||'https://saborvoyage.com')+'/?stats=off');
   if(B.on===false)h+=`<div class="st-ban">${t('off')}</div>`;
-  if(!d.first){h+=`<div class="st-empty"><h2>${t('em_t')}</h2><p>${t('em_p1')}</p><p>${t('em_p2','<code>'+site+'</code>')}</p></div>`;root.innerHTML=h;return bind()}
+  if(!d.first){h+=`<div class="st-empty"><h2>${t('em_t')}</h2><p>${t('em_p1')}</p><p>${t('em_p2','<code>'+site+'</code>')}</p></div>${teamBox()}`;root.innerHTML=h;teamLoaded=false;teamInit();return bind()}
   if(d.funnel.v<30)h+=`<div class="st-ban">${t('low',d.funnel.v)}</div>`;
   const adv=advice(d);
   const A=(id,x)=>x?`<div class="st-anchor" id="s-${id}">${x}</div>`:'';
@@ -320,8 +365,8 @@ function render(){
   h+=A('ov',kpis(d)+`<div class="st-lead"><h2>${t('lead')}</h2><ul>${adv.map(a=>`<li class="${a.tone}"><i>${a.tone==='warn'?'!':a.tone==='good'?'✓':'i'}</i><span>${a.h}</span></li>`).join('')}</ul></div>`+dailyChart(d));
   h+=`<nav class="st-jump" aria-label="Sections">${jump}</nav>`;
   h+=A('pay',realBlocks(d))+A('fn',funnel(d)+why(d))+A('it',items(d))+A('tr',Q.k===''||Q.k==='tr'?transfers(d):'')+A('au',audience(d)+heat(d)+journey(d));
-  h+=`<p class="st-foot">${t('foot','<code>'+site+'</code>')}</p>`;
-  root.innerHTML=h;bind();drawDaily(d);
+  h+=teamBox()+`<p class="st-foot">${t('foot','<code>'+site+'</code>')}</p>`;
+  root.innerHTML=h;teamLoaded=false;teamInit();bind();drawDaily(d);
 }
 function bind(){
   root.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{Q.days=+b.dataset.days;load()});
