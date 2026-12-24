@@ -102,7 +102,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'login' && $method === 'POST') {
         [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), !empty($in['keep']));
-        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
+        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
         $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
     }
     $au = app_me();
@@ -145,7 +145,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'profile' && $method === 'POST') { $e = app_profile_save($au, $in); $e ? json_out(['error' => $e], 400) : json_out(['ok' => true]); }
     if ($api === 'driver/create' && $method === 'POST') {
-        if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        if (!app_can_add($au)) json_out(['error' => 'forbidden'], 403);
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
@@ -240,18 +240,19 @@ if (str_starts_with($path, '/app/api/')) {
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
-    [$u, $err] = tc_login((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''));
+    [$u, $err] = tc_login(app_login_name((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? '')), (string)($_POST['password'] ?? ''));
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
-    $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_seen'] = time();
-    ensure_app_schema(); $keep = !empty($_POST['keep']);
+    $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
+    ensure_app_schema(); app_logout();   // l'application restait ouverte au nom de la personne précédente sur un navigateur partagé
+    $keep = !empty($_POST['keep']);
     if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }
 if ($path === '/logout') { unset($_SESSION['tc_uid']); ensure_app_schema(); app_logout(); header('Location: /login', true, 302); exit; }
 $u = tc_me();
-if (!$u && ($au0 = app_me(true))) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
+if (!$u && ($au0 = app_me(true))) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_pv'] = pw_mark($au0); $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
 if (!$u) {
     if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
     tc_login_page();
@@ -275,7 +276,7 @@ if ($path === '/password') {
             elseif ($new === $cur) $msg = tc_t('same');
             else {
                 q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($new), $u['id']]);
-                ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
+                $_SESSION['tc_pv'] = pw_mark(q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch()); ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
                 audit('cal_user_mdp_self', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
                 session_regenerate_id(true); $okm = true; $msg = tc_t('ok');
             }

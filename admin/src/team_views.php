@@ -197,20 +197,25 @@ function team_route(array $u, string $path, string $method): never {
             if ($do === 'photo_del') { tm_clear_photo($tbl, $id); tm_back($path, 'ok', 'Photo retirée.'); }
             if ($do === 'toggle') {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas désactiver votre propre compte.');
-                q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]); audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
+                q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]);
+                if ($type === 'a') { pk_forget($id, false); if ($r['role'] === 'reception') q('UPDATE cal_users SET active=? WHERE username=?', [$r['active'] ? 0 : 1, $r['username'] . '.app']); }
+                if ($type === 'c' && $r['active']) app_revoke_all($id);
+                audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
             }
             if ($type === 'c' && $do === 'dev_revoke') { $n = app_revoke_all($id); audit('app_appareils_deconnectes', $u, 'user', 'cal:' . $r['username'], $n . ' appareil(s)'); tm_back($path, 'ok', 'Tous les appareils sont déconnectés (' . $n . ').'); }
             if ($do === 'setpw') {
                 $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
-                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') app_revoke_all($id);
+                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') app_revoke_all($id); else pk_forget($id, false);
+                if ($self) $_SESSION['pv'] = pw_mark(q('SELECT pass_hash FROM users WHERE id=?', [$id])->fetch());
                 /* réception : un seul identifiant et un seul mot de passe pour l'administration et l'application */
                 if ($type === 'a' && $r['role'] === 'reception' && ($ca = q('SELECT id FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
                 if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr($r['username'], 0, -4)])->fetch())) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
-            if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
+            if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); pk_forget($id, true); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
             if ($type === 'a' && $do === 'role' && isset(ROLES[$_POST['role'] ?? ''])) {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rôle.');
-                q('UPDATE users SET role=? WHERE id=?', [$_POST['role'], $id]); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
+                $sc = $_POST['role'] === $r['role'] ? $r['scope'] : ($_POST['role'] === 'viewer' ? '-' : null);   // nouveau rôle : aucune option héritée ; un support technique commence sans aucune section
+                q('UPDATE users SET role=?, scope=? WHERE id=?', [$_POST['role'], $sc, $id]); pk_forget($id, false); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
             }
             if ($type === 'c' && $do === 'tg_unlink') { q('UPDATE cal_users SET tg_chat=? WHERE id=?', ['', $id]); audit('telegram_delie', $u, 'user', 'cal:' . $r['username']); tm_back($path, 'ok', 'Telegram délié.'); }
             if ($type === 'c' && $do === 'del') {

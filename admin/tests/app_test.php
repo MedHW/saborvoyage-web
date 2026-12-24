@@ -303,9 +303,9 @@ foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl ==
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign');
 doc_put('exc', 'dcrx', ['n' => 'Excursion DCR', 'o' => 99], 't'); doc_put('acc', 'dcra', ['name' => 'Villa DCR', 'units' => [['id' => 'u1', 'n' => 'Unité', 'p' => 500]], 'o' => 99], 't');
 $dd = ics_add_days(today_ma(), 3); $own = ['id' => 1, 'username' => 'mohamed', 'role' => 'owner'];
-$rT = dcr_create(['kind' => 'transfer', 'name' => 'Cliente WA', 'phone' => '+3460000000', 'date' => $dd, 'time' => '10:30', 'pax' => 3, 'from' => 'Aéroport Marrakech-Ménara (RAK)', 'to' => 'Riad X, Marrakech', 'price' => '300', 'src' => 'WhatsApp'], $own);
+$rT = dcr_create(['kind' => 'transfer', 'name' => 'Cliente WA', 'phone' => '+3460000000', 'date' => $dd, 'time' => '10:30', 'pax' => 3, 'from' => ['id' => 'rak', 'name' => 'x'], 'to' => json_encode(['id' => 'mk-jemaa', 'name' => 'x', 'lat' => 0, 'lng' => 0]), 'price' => '300', 'src' => 'WhatsApp'], $own);
 $rE = dcr_create(['kind' => 'exc', 'name' => 'Cliente Tel', 'date' => $dd, 'pax' => 4, 'item' => 'dcrx', 'price' => '0'], $own);
-$rC = dcr_create(['kind' => 'chauf', 'name' => 'Cliente C', 'date' => $dd, 'time' => '09:00', 'hours' => 5, 'pax' => 2, 'from' => 'Hivernage'], $own);
+$rC = dcr_create(['kind' => 'chauf', 'name' => 'Cliente C', 'date' => $dd, 'time' => '09:00', 'hours' => 5, 'pax' => 2, 'from' => ['id' => 'mk-jemaa', 'name' => 'x']], $own);
 $rb = q('SELECT * FROM bookings WHERE ref=?', [$rT])->fetch();
 ok($rb && $rb['gateway'] === 'manual' && $rb['status'] === 'paid' && (int)$rb['paid_c'] === 0 && (int)$rb['total_c'] === 30000 && (int)$rb['is_test'] === 0, 'DCR: transfer externo guardado (pasarela manual, nada cobrado)');
 $ev = array_values(array_filter(tc_events('tr', $dd, $dd), fn($e) => $e['ref'] === $rT)); $evc = array_values(array_filter(tc_events('tr', $dd, $dd), fn($e) => $e['ref'] === $rC));
@@ -321,7 +321,12 @@ if ($acc9 && !empty($acc9['units'][0])) {
     $dup = false; try { dcr_create($a9, $own); } catch (BookingError $e) { $dup = true; } ok($dup, 'DCR: no se puede reservar dos veces las mismas fechas');
     dcr_cancel($rL, $own); ok(q('SELECT status FROM bookings WHERE ref=?', [$rL])->fetch()['status'] === 'cancelled', 'DCR: anular no borra la reserva');
 }
-$bad = false; try { dcr_create(['kind' => 'transfer', 'name' => '', 'date' => $dd, 'time' => '10:00', 'from' => 'a', 'to' => 'b'], $own); } catch (BookingError $e) { $bad = true; } ok($bad, 'DCR: exige nombre del cliente');
+$no = function (array $in) use ($own): string { try { dcr_create($in, $own); return ''; } catch (BookingError $e) { return $e->getMessage(); } };
+$tb = ['kind' => 'transfer', 'name' => 'X', 'date' => $dd, 'time' => '10:00', 'from' => ['id' => 'rak', 'name' => 'x'], 'to' => ['id' => 'mk-jemaa', 'name' => 'x']];
+ok(str_contains($no(['from' => 'Riad escrito a mano'] + $tb), 'liste') && str_contains($no(['to' => ['id' => 'zz', 'name' => 'inventado', 'lat' => 1, 'lng' => 1]] + $tb), 'Lieu'), 'DCR: un lugar escrito a mano no se acepta');
+ok($no(['date' => ics_add_days(today_ma(), -1)] + $tb) !== '' && $no(['rdate' => $dd, 'rtime' => '09:00'] + $tb) !== '' && $no(['to' => ['id' => 'rak', 'name' => 'x']] + $tb) !== '', 'DCR: rechaza fecha pasada, vuelta antes de la ida y mismo lugar');
+$rd = json_decode((string)$rb['details'], true); ok($rd['from']['type'] === 'air' && $rd['to']['lat'] > 31 && $rd['km'] > 0, 'DCR: coordenadas y tipo salen del servidor, no del navegador');
+$bad = false; try { dcr_create(['kind' => 'transfer', 'name' => '', 'date' => $dd, 'time' => '10:00', 'from' => ['id' => 'rak', 'name' => 'x'], 'to' => ['id' => 'mk-jemaa', 'name' => 'x']], $own); } catch (BookingError $e) { $bad = true; } ok($bad, 'DCR: exige nombre del cliente');
 ok(rcp_page(['role' => 'reception'], '/reservations-externes') === true && rcp_page(['role' => 'reception'], '/reservations') === false, 'DCR: recepción entra en reservas externas pero no en Réservations');
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); doc_del('exc', 'dcrx'); doc_del('acc', 'dcra');
 /* --- ningun importe ni correo de cliente llega a recepcion, choferes ni viewers --- */

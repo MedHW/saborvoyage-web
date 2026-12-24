@@ -133,7 +133,7 @@ function app_me(bool $any = false): ?array {
     if (!$d) return null;
     if (strtotime($d['seen_at'] . ' UTC') < time() - ((int)$d['keep'] ? 90 * 86400 : 12 * 3600)) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
-    if (!$u || $u['pass_hash'] === '' || (!$any && app_role($u) === null)) return null;
+    if (!$u || $u['pass_hash'] === '' || rcp_pair_off($u) || (!$any && app_role($u) === null)) return null;
     if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
     $u['_dev'] = (int)$d['id'];
     return $u;
@@ -146,8 +146,8 @@ function app_logout(): void {
     if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
     setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
-/** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
-function app_login(string $un, string $pw, bool $keep = true): array {
+/** Un seul identifiant pour l'administration, l'application et le calendrier : « khadija » ouvre son accès « khadija.app ». */
+function app_login_name(string $un, string $pw): string {
     ensure_app_schema();
     $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
     if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role='reception' AND active=1", [$ul])->fetch())) {
@@ -157,6 +157,12 @@ function app_login(string $un, string $pw, bool $keep = true): array {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
         }
     }
+    return $un;
+}
+/** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
+function app_login(string $un, string $pw, bool $keep = true): array {
+    ensure_app_schema();
+    $un = app_login_name($un, $pw);
     [$u, $err] = tc_login($un, $pw);
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
@@ -230,7 +236,7 @@ function app_driver_user(string $label): ?array {
     foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1")->fetchAll() as $u) if (tc_label($u) === $label) return $u;
     return null;
 }
-function app_bosses(): array { return q("SELECT * FROM cal_users WHERE role='boss' AND active=1 AND pass_hash<>''")->fetchAll(); }
+function app_bosses(): array { return array_values(array_filter(q("SELECT * FROM cal_users WHERE role='boss' AND active=1 AND pass_hash<>''")->fetchAll(), fn($u) => !rcp_pair_off($u))); }
 function app_summary(array $s): string {
     $r = $s['type'] === 'chauf' ? ($s['from'] ?? '') . ' · ' . ($s['to'] ?? '') : (($s['from'] ?? '') !== '' ? ($s['from'] . ' → ' . ($s['to'] ?? '')) : ($s['label'] ?? ''));
     return trim(($s['time'] !== '' ? $s['time'] . ' · ' : '') . $r . ' · ' . ($s['client'] ?? '') . ((int)($s['pax'] ?? 0) > 0 ? ' · ' . (int)$s['pax'] . ' pers.' : ''));
@@ -479,7 +485,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = [];
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver'), $sv), 'drivers' => $drivers, 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
@@ -587,6 +593,8 @@ function app_profile_save(array $u, array $in): ?string {
     q('UPDATE cal_users SET phone=?, wa=?, email=?, prof_done=1 WHERE id=?', [$tel, $wa, $em, $u['id']]);
     return null;
 }
+/** Créer un chauffeur : direction et réception. La coordination attribue, elle ne crée pas de comptes. */
+function app_can_add(array $u): bool { return tc_role($u) === 'boss' && tc_can_edit($u); }
 function app_driver_create(array $by, string $name, string $username, string $pw): array {
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
     if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];
