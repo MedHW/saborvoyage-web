@@ -65,7 +65,7 @@ function rem_content(array $b, string $leg = 'o'): array {
 
 function rem_text_plain(array $c, array $b, bool $wa = false): string {
     $t = ($wa ? '*' . $c['T']['title'] . "*\n" : $c['T']['hello'] . ' ' . $b['customer_name'] . ",\n\n") . $c['intro'] . "\n\n";
-    foreach ($c['rows'] as $r) $t .= ($wa ? '▪ ' : '') . $r[0] . ' : ' . $r[1] . "\n";
+    foreach ($c['rows'] as $r) $t .= ($wa ? '▪ ' : '') . $r[0] . ' : ' . $r[1] . (isset($r[2]) ? ' ' . $r[2] : '') . "\n";
     return $t . "\n" . $c['T']['late'] . ($wa ? '' : (rem_wa() !== '' ? ' ' . rem_wa() : '')) . "\n" . $c['T']['bye'] . "\n";
 }
 
@@ -91,7 +91,7 @@ function wa_confirm_text(array $b): string {
     $lang = rem_lang($b); $M = mail_texts($lang); $T = rem_texts($lang);
     $intro = preg_replace('/\s*[^.!?。]*(PDF)[^.!?。]*[.!?。]?\s*$/u', '', $M['voucher_intro']) ?: $M['voucher_intro'];
     $t = '*' . $M['voucher_title'] . "*\n" . $T['hello'] . ' ' . $b['customer_name'] . ",\n" . $intro . "\n\n";
-    foreach (voucher_lines($b, $lang) as $r) $t .= '▪ ' . $r[0] . ' : ' . $r[1] . "\n";
+    foreach (voucher_lines($b, $lang) as $r) $t .= '▪ ' . $r[0] . ' : ' . $r[1] . (isset($r[2]) ? ' ' . $r[2] : '') . "\n";
     if (!empty($b['code'])) $t .= '▪ ' . ['fr' => 'Code', 'en' => 'Code', 'es' => 'Código', 'ar' => 'الرمز'][$lang] . ' : ' . $b['code'] . "\n";
     try { ensure_bureau_schema(); foreach (invoices_of($b) as $i) if ($i['type'] === 'FA') { $t .= "\n" . $T['bill'] . ' ' . admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $i['number'] . '.pdf?k=' . book_k($b['ref']) . "\n"; break; } } catch (Throwable $e) {}
     return $t . "\n" . $T['late'] . "\n" . $T['bye'];

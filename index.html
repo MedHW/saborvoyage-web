@@ -17,11 +17,12 @@
 <meta name="claude:search" content="Site d'agence de tourisme et de transport au Maroc, slogan Keep travel simple : photos réelles des appartements, excursions et transferts, réservation et paiement en ligne. Portada centrada en el transfer desde cualquier aeropuerto de Marruecos, colores terracota y ocre, el viaje en tres etapas: llegar, alojarse, explorar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link id="lk-font" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit.css?v=20261221d">
+<link rel="stylesheet" href="kit.css?v=20261224a">
 <link rel="stylesheet" href="transfer.css?v=20261224a">
-<link rel="stylesheet" href="look.css?v=20261221d">
-<link rel="stylesheet" href="cal.css?v=20261221d">
-<link rel="stylesheet" href="chauf.css?v=20261221d">
+<link rel="stylesheet" href="look.css?v=20261224a">
+<link rel="stylesheet" href="cal.css?v=20261224a">
+<link rel="stylesheet" href="chauf.css?v=20261224a">
+<link rel="stylesheet" href="stays-map.css?v=20261224a">
 <style>
 /* VOICE everyday, confident booking, a local agency that picks you up at the airport
    IDEA the trip in its real order: 1 arrive (transfer), 2 stay (logement), 3 explore (excursions)
@@ -397,25 +398,25 @@ html.anim .rv.on{opacity:1;transform:none}
 <script src="i18n.js?v=20261224a"></script>
 <script>/* les dictionnaires ne servent qu'en EN, ES et AR : le français ne les télécharge pas */
 if(I18N.L!=='fr')['i18n-dict','i18n-ar','i18n-legal','i18n-chauf','i18n-cond'].forEach(function(n){document.write('<script src="'+n+'.js?v=20261224a"><\/script>')})</script>
-<script src="data.js?v=20261221d"></script>
-<script src="store.js?v=20261221d"></script>
-<script src="cur.js?v=20261221d"></script>
-<script src="track.js?v=20261221d"></script>
-<script src="px.js?v=20261221d"></script>
-<script src="cal.js?v=20261221d"></script>
-<script src="avail.js?v=20261221d"></script>
-<script src="kit.js?v=20261221d"></script>
-<script src="loc.js?v=20261221d"></script>
+<script src="data.js?v=20261224a"></script>
+<script src="store.js?v=20261224a"></script>
+<script src="cur.js?v=20261224a"></script>
+<script src="track.js?v=20261224a"></script>
+<script src="px.js?v=20261224a"></script>
+<script src="cal.js?v=20261224a"></script>
+<script src="avail.js?v=20261224a"></script>
+<script src="kit.js?v=20261224a"></script>
+<script src="loc.js?v=20261224a"></script>
 <script src="legal.js?v=20261224a"></script>
-<script src="phone.js?v=20261221d"></script>
-<script src="geo.js?v=20261221d"></script>
-<script src="route.js?v=20261221d"></script>
-<script src="transfer.js?v=20261221d"></script>
-<script src="chauf.js?v=20261221d"></script>
-<script src="look.js?v=20261221d"></script>
-<script src="promo.js?v=20261221e"></script>
-<script src="pay.js?v=20261221d"></script>
-<script src="manage.js?v=20261224a"></script>
+<script src="phone.js?v=20261224a"></script>
+<script src="geo.js?v=20261224a"></script>
+<script src="route.js?v=20261224a"></script>
+<script src="stays-map.js?v=20261224a"></script>
+<script src="transfer.js?v=20261224a"></script>
+<script src="chauf.js?v=20261224a"></script>
+<script src="look.js?v=20261224a"></script>
+<script src="promo.js?v=20261224a"></script>
+<script src="pay.js?v=20261224a"></script>
 <script>
 {
 const {esc,money,img,allPhotos,findAcc,findExc}=K;
@@ -497,11 +498,13 @@ function home(){
    <div class="rv" style="margin-bottom:28px">${Transfer.steps()}</div>
    <div class="far rv"><p><b>Long trajet ou groupe ?</b> Notre équipe vous fait un prix sur mesure en quelques minutes.</p><a class="btn wa" href="${esc(m.wa)}" target="_blank" rel="noopener">Écrire à ${esc(m.n)}</a></div></div></section>
   <section class="band" id="logements"><div class="wrap"><div class="head rv"><div><span class="kick"><i>2</i>Séjourner</span><h2>Appartements et villas</h2><p>${SV.acc.length} résidences, ${nRes} logements, photos réelles.</p></div></div>
+   <div id="sm-slot"></div>
    <div class="row">${SV.acc.map((r,i)=>accCard(r).replace('class="card"',`class="card rv" style="--i:${i%4}"`)).join('')}</div></div></section>
   ${excSection()}
   <section class="band chb" id="chauffeur-prive"><div class="wrap"><div class="chb-in rv"><div><span class="kick">Service à part</span><h2>Voiture avec chauffeur privé</h2><p>Une voiture, un chauffeur, votre rythme. Partout au Maroc.</p><a class="btn" href="/chauffeur-prive">Voir les offres</a></div><img src="img/chauffeur-prive-v2.jpg?v=20261224a" alt="" loading="lazy" width="900" height="600"></div></div></section>
   <section class="band"><div class="wrap"><div class="cta rv"><h2>Une question ? On vous répond sur WhatsApp.</h2><a class="btn" href="${esc(m.wa)}" target="_blank" rel="noopener">${esc(m.watel)}</a></div></div></section>`;
   Transfer.mount(document.getElementById('fg'));
+  window.StaysMap&&StaysMap.mount(document.getElementById('sm-slot'));
   carousel();
   /* portada elegida: C2 (yeso tallado + tres fotos reveladas); ?look= para comparar las otras */
   {const l=new URLSearchParams(location.search).get('look');window.Look&&Look.mount(document.querySelector('.hero'),/^([abd]|c[1-4]?)$/.test(l||'')?l:'c2')}

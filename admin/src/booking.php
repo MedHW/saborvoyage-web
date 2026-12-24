@@ -3,6 +3,7 @@ declare(strict_types=1);
 /* Reservas: esquema, precio calculado en el servidor, creacion, confirmacion de pago (idempotente),
    correos y bloqueo de calendario. El navegador nunca decide si una reserva esta pagada:
    solo la verificacion servidor-a-servidor con la pasarela (src/pay.php) cambia el estado. */
+require_once __DIR__ . "/geo.php";   // posición Google Maps de los alojamientos (enlace en el bono)
 
 const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'failed' => 'Paiement refusé', 'expired' => 'Expirée', 'cancelled' => 'Annulée', 'refunded' => 'Remboursée'];
 const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'];
@@ -898,6 +899,7 @@ function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array
         $L[] = [$w['stay'], ldate($b['starts_on'], $l) . ' → ' . ldate($b['ends_on'], $l) . ' (' . $d['nights'] . ' ' . $w['nights'] . ')'];
         if (!empty($d['guests'])) $L[] = [$w['pax_l'], (int)$d['guests'] . ' ' . $w['ppl']];
         $L[] = [$w['arr'], str_replace(':', 'h', (string)($d['arr'] ?? '15:00')) . ' · ' . $w['ci']];
+        if ($mr = acc_map_row($b, $l)) $L[] = $mr;   // [etiqueta, texto, URL] : enlace a Google Maps del alojamiento
     } else {
         $L[] = [$w['date'], ldate($b['starts_on'], $l) . ' · ' . $d['people'] . ' ' . $w['ppl']];
         if (!empty($d['slot_label'])) $L[] = [$w['slot'] ?? 'Horaire', slot_text($d, $l)];
@@ -917,6 +919,6 @@ function send_voucher(array $b, ?array $row = null): bool {
 }
 function voucher_text(array $b): string {
     $t = "Sabor Voyage · réservation confirmée\n";
-    foreach (voucher_lines($b) as $l) $t .= $l[0] . ' : ' . $l[1] . "\n";
+    foreach (voucher_lines($b) as $l) $t .= $l[0] . ' : ' . $l[1] . (isset($l[2]) ? ' ' . $l[2] : '') . "\n";
     return $t;
 }

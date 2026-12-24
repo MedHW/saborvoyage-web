@@ -3,6 +3,15 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+/* carte des logements */
+"Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"المسوا علامة لرؤية السكن والمسارات نحو المطار ووسط المدينة والمحطات.",
+"Carte des logements":"خريطة أماكن الإقامة",
+"Villes":"المدن",
+"Voir le logement":"عرض السكن",
+"Trajets depuis le logement":"المسارات انطلاقاً من السكن",
+"Touchez un trajet pour le voir sur la carte.":"المسوا مساراً لرؤيته على الخريطة.",
+"Centre-ville":"وسط المدينة",
+"Gare routière":"محطة الحافلات",
 /* excursions et attractions */
 "Excursions et attractions":"رحلات وأنشطة",
 "Prise en charge à votre hôtel, transport compris pour les excursions.":"الاستقبال من فندقكم، والنقل مشمول في الرحلات.",
@@ -582,6 +591,9 @@ const rules=[
  /* lits : "Chambre 1: 1 grand lit double Salon : 2 canapés-lits" */
  [/^(Chambre|Salon)\b.*\blits?\b/,m=>[[/très grand lit double/g,'سرير كبير جداً مزدوج'],[/grand lit double/g,'سرير مزدوج كبير'],[/lit double/g,'سرير مزدوج'],[/lits simples/g,'سريران فرديان'],[/lit simple/g,'سرير فردي'],[/lits superposés/g,'سريران بطابقين'],[/lit superposé/g,'سرير بطابقين'],[/canapés-lits/g,'أريكتان سرير'],[/canapé-lit/g,'أريكة سرير'],[/Lits confortables/g,'أسرّة مريحة'],[/\s*:\s*/g,': '],[/Chambre/g,' · غرفة'],[/Salon/g,' · الصالون'],[/ et /g,' و'],[/^ · /,''],[/\s+·/g,' ·']].reduce((x,[a,b])=>x.replace(a,b),m.input)]
 ];
+ruleAr(/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,m=>'مطار '+place(m[1],true)+(m[2]?' ('+m[2]+')':''));
+ruleAr(/^Gare de (.+?)(?: \(ONCF\))?$/,m=>'محطة قطار '+place(m[1])+(/ONCF/.test(m[0])?' (ONCF)':''));
+ruleAr(/^(.+) centre-ville$/,m=>'وسط مدينة '+place(m[1]));
 rules.forEach(r=>ruleAr(r[0],r[1]));
 /* dernier recours : un nom de lieu seul (ville, quartier, hôtel de la base) */
 ruleAr(/^(?!.* · ).{2,80}$/,m=>{const o=place(m.input);return o!==m.input?o:null});

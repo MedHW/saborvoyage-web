@@ -511,3 +511,17 @@ body.emb .sv-toast{bottom:90px}
 .tr-save[hidden]{display:none !important}
 .tr-lk{color:var(--clay) !important}
 .tr-seg button{color:var(--mute) !important}.tr-seg button.on{color:var(--ink) !important}
+
+/* repère Google Maps d'une résidence : en haut à droite de la fiche */
+.sv-gpin{display:flex;gap:14px;align-items:flex-start;flex:1 1 380px;max-width:520px;margin-inline-start:auto;padding:14px 16px;border:1px solid var(--line,#E3E1DA);border-radius:3px;background:#fff}
+.sv-gpin.ok{border-color:#B4532A;background:#FBF6F1}
+.sv-gpin-i{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#F3EEE8;color:#B4532A}
+.sv-gpin.ok .sv-gpin-i{background:#B4532A;color:#fff}
+.sv-gpin-b{min-width:0;flex:1}
+.sv-gpin-b b{display:block;font-size:15px;margin-bottom:8px}
+.sv-gpin-r{display:flex;gap:8px;flex-wrap:wrap}
+.sv-gpin-r input{flex:1 1 200px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line,#D9D4CA);border-radius:3px;font:inherit;background:#fff}
+.sv-gpin-r .sv-btn{min-height:44px}
+.sv-gpin small{display:block;margin-top:8px;color:#6F655C;font-size:13px;line-height:1.45}
+.sv-gpin small a{color:#8F3B1F;font-weight:600}
+@media(max-width:640px){.sv-gpin{max-width:none;flex-basis:100%;margin-inline-start:0}.sv-gpin-i{width:46px;height:46px}.sv-gpin-i svg{width:30px;height:30px}}

@@ -68,8 +68,8 @@ jobs:
         run: php admin/tests/testmark_test.php
       - name: Ambassadeurs
         run: php admin/tests/ambassadors_test.php
-      - name: Modifications et annulations (DGM)
-        run: php admin/tests/dgm_test.php
+      - name: Position Google Maps des logements
+        run: php admin/tests/geo_test.php
       - name: Calendrier d'équipe (comptes, connexion, événements, attribution)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4

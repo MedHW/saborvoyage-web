@@ -3,6 +3,15 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+/* carte des logements */
+"Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":["Tap a marker to see the stay and the trips to the airport, the city centre and the stations.", "Toca un marcador para ver el alojamiento y los trayectos al aeropuerto, al centro y a las estaciones."],
+"Carte des logements":["Map of stays", "Mapa de alojamientos"],
+"Villes":["Cities", "Ciudades"],
+"Voir le logement":["View the stay", "Ver el alojamiento"],
+"Trajets depuis le logement":["Trips from the stay", "Trayectos desde el alojamiento"],
+"Touchez un trajet pour le voir sur la carte.":["Tap a trip to see it on the map.", "Toca un trayecto para verlo en el mapa."],
+"Centre-ville":["City centre", "Centro"],
+"Gare routière":["Bus station", "Estación de autobuses"],
 /* excursions et attractions */
 "Excursions et attractions":["Excursions and attractions", "Excursiones y atracciones"],
 "Prise en charge à votre hôtel, transport compris pour les excursions.":["Pick-up at your hotel, transport included for excursions.", "Recogida en tu hotel, transporte incluido en las excursiones."],
@@ -532,6 +541,10 @@ add({
 
 const N=n=>n,pl=(n,a,b)=>+n>1?b:a;
 const rules=[
+ /* carte des logements : noms de lieux de la base (aéroport, gare, centre) */
+ [/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,(m,t)=>[m[1]+' Airport'+(m[2]?' ('+m[2]+')':''),'Aeropuerto '+m[1]+(m[2]?' ('+m[2]+')':'')]],
+ [/^Gare de (.+?)(?: \(ONCF\))?$/,m=>[m[1]+' station'+(/ONCF/.test(m[0])?' (ONCF)':''),'Estación de '+m[1]+(/ONCF/.test(m[0])?' (ONCF)':'')]],
+ [/^(.+) centre-ville$/,m=>[m[1]+' city centre','Centro de '+m[1]]],
 /* excursions et attractions */
  [/^De (\d+) à (\d+) personnes\.?$/,m=>["From "+m[1]+" to "+m[2]+" people"+(m[0].endsWith('.')?'.':''),"De "+m[1]+" a "+m[2]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>["Up to "+m[1]+" people"+(m[0].endsWith('.')?'.':''),"Hasta "+m[1]+" personas"+(m[0].endsWith('.')?'.':'')]],
