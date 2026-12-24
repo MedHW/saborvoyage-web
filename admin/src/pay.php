@@ -255,12 +255,12 @@ function pay_methods_page(array $u): never {
     foreach (PAY_METHODS as $k => $label) {
         $ready = pay_method_ready($k); $shown = $k === 'card' ? $gw !== 'none' : (!empty($on[$k]) && $ready);
         $st = $k === 'card' ? ($gw === 'none' ? 'Fermé' : 'Toujours affiché') : (!$ready ? 'Pas encore possible' : (!empty($on[$k]) ? 'Affiché sur le site' : 'Masqué'));
-        $rows .= '<tr><td><label><input type="checkbox" name="m[' . $k . ']" value="1"' . (!empty($on[$k]) ? ' checked' : '') . ($k === 'card' || !can_edit($u) ? ' disabled' : '') . '> <b>' . h($label) . '</b></label>'
-            . (!$ready && $k !== 'card' ? '<br><small>' . h($why[$k]) . '</small>' : '') . '</td><td><span class="bd ' . ($shown ? 'bd-paid' : 'bd-pending') . '">' . h($st) . '</span></td></tr>';
+        $rows .= '<label class="ch-sw row"><span><b>' . h($label) . '</b>' . (!$ready && $k !== 'card' ? '<small>' . h($why[$k]) . '</small>' : '') . '</span><span class="bd ' . ($shown ? 'bd-paid' : 'bd-pending') . '">' . h($st) . '</span>'
+            . '<input type="checkbox" role="switch" name="m[' . $k . ']" value="1"' . (!empty($on[$k]) ? ' checked' : '') . ($k === 'card' || !can_edit($u) ? ' disabled' : '') . '></label>';
     }
     $inner = '<h1>Moyens de paiement</h1>' . nt_flash($err, $ok)
-      . '<p>Choisissez ce que vos clients voient sur le site. Un moyen n\'apparaît que s\'il est coché <b>et</b> prêt côté prestataire ; sinon il reste caché, sans erreur.</p>'
-      . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div class="tw"><table><thead><tr><th>Moyen</th><th>État</th></tr></thead><tbody>' . $rows . '</tbody></table></div>'
+      . '<p class="pg-s">Ce que vos clients voient au moment de payer. Un moyen n\'apparaît que s\'il est activé ici <b>et</b> prêt côté prestataire.</p>'
+      . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div class="tr-gc">' . $rows . '</div>'
       . (can_edit($u) ? '<p><button class="sv-btn">Enregistrer</button></p>' : '') . '</form>';
     shell($u, 'pm', 'Moyens de paiement', $inner);
 }

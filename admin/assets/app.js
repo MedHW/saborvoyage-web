@@ -31,10 +31,18 @@ function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowe
 function freeId(kind,name){const ids=new Set(SV()[kind].map(x=>x.id));let b=slug(name),id=b,n=2;while(ids.has(id))id=b+'-'+n++;return id}
 function setP(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]]??(x[k[i]]={});x[k[k.length-1]]=v}
 function fld(label,path,val,o){o=o||{};
-  const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
+  const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.type?' type="'+o.type+'"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
   return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
 }
-function sel(label,path,val,opts){return '<label class="sv-f"><span>'+label+'</span><select data-b="'+path+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>'}
+/* Non/Oui = interrupteur ; 2 ou 3 options = cartes à toucher ; au-delà = liste. Champs natifs : clavier et lecteurs d'écran compris. */
+function sel(label,path,val,opts){
+  const v=String(val??''),[o0,o1]=opts;
+  if(opts.length===2&&/^Non\b/.test(o0[1])&&/^Oui\b/.test(o1[1])){
+    const h=o1[1].split(' : ')[1]||'';
+    return '<label class="ch-sw"><span><b>'+label+'</b>'+(h?'<small>'+esc(h[0].toUpperCase()+h.slice(1))+'</small>':'')+'</span><input type="checkbox" role="switch" data-b="'+path+'" data-on="'+o1[0]+'" data-off="'+o0[0]+'"'+(v===o1[0]?' checked':'')+'></label>'}
+  if(opts.length<4)return '<fieldset class="ch"><legend>'+label+'</legend><div class="ch-o">'+opts.map(o=>{const [t,h]=o[1].split(' : ');
+    return '<label><input type="radio" name="ch-'+path+'" data-b="'+path+'" value="'+o[0]+'"'+(v===o[0]?' checked':'')+'><span><b>'+esc(t)+'</b>'+(h?'<small>'+esc(h[0].toUpperCase()+h.slice(1))+'</small>':'')+'</span></label>'}).join('')+'</div></fieldset>';
+  return '<label class="sv-f"><span>'+label+'</span><select data-b="'+path+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(v===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>'}
 function grid(arr,o){o=o||{};const L=A.ed.lists.push(arr)-1;
   return '<div class="sv-ph">'+arr.map((p,i)=>'<figure'+(o.cover&&A.ed.d.cover===p?' class="cov"':'')+'><img src="'+img(p)+'" alt="Photo '+(i+1)+'" loading="lazy">'+
     (o.cover&&A.ed.d.cover===p?'<em>Couverture</em>':!o.cover&&i===0&&o.first?'<em>'+o.first+'</em>':'')+
@@ -59,18 +67,20 @@ function banner(){
 }
 function list(kind){
   if(kind==='fleet')return trView()+places();
-  const L=SV()[kind],m=META[kind];
+  const L=SV()[kind],m=META[kind],acc=kind==='acc',pl=(n,w)=>n+' '+w+(n>1?'s':'');
   const row=(x,i)=>{
-    const th=kind==='acc'?x.cover:kind==='exc'?x.ph[0]:x.img;
-    const t=kind==='acc'?x.name:x.n;
-    const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+money(x.from)+' / nuit':''):kind==='exc'?(x.special?'★ Spéciale · ':'')+(x.t==='att'?'Attraction':'Excursion')+' · '+esc(x.d)+' · '+money(+x.p||0)+' / personne'+(x.promo&&x.promo.on?' · −'+(+x.promo.pct||0)+' %':''):x.seats+' places · '+x.bags+' valises';
-    return '<li class="sv-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="sv-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
-     '<div class="sv-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
-     '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button><button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button></div></li>';
+    const th=acc?x.cover:x.ph[0],t=acc?x.name:x.n,nph=acc?x.units.reduce((n,u)=>n+u.ph.length,0):x.ph.length;
+    const tags=acc?[]:[x.t==='att'?'Attraction':'',x.special?'<em>Spéciale</em>':'',x.promo&&x.promo.on?'<em>−'+(+x.promo.pct||0)+' %</em>':''].filter(Boolean);
+    const sub=acc?[esc(x.loc||''),pl(x.units.length,'appartement')]:[esc(x.d||''),x.g>0?'privée ou en groupe':''];
+    const price=acc?x.from:+x.p||0;
+    return '<li class="tr-it tr-fl it" data-row="'+esc(x.id)+'"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(x.id)+'">'+
+      (th?'<img class="it-ph" src="'+img(th)+'" alt="" loading="lazy">':'<span class="it-ph no">'+tsvg('photo')+'</span>')+
+      '<span class="tr-w"><b>'+esc(t)+'</b><small>'+sub.filter(Boolean).join(' · ')+(nph?'':' · <em class="no">sans photo</em>')+'</small>'+(tags.length?'<span class="it-tg">'+tags.map(t=>t[0]==='<'?t:'<i>'+t+'</i>').join('')+'</span>':'')+'</span>'+
+      '<span class="it-p">'+(price?'<small>'+(acc?'dès':x.g>0?'privée':'')+'</small><b>'+money(price)+'</b><small>'+(acc?'la nuit':'par personne')+'</small>':'<small>Prix à fixer</small>')+'</span></button>'+
+     '<span class="tr-ord"><button type="button" data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter '+esc(t)+'"'+(i?'':' disabled')+'>'+tsvg('up')+'</button><button type="button" data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre '+esc(t)+'"'+(i<L.length-1?'':' disabled')+'>'+tsvg('down')+'</button></span></li>';
   };
-  return '<div class="sv-head"><h2>'+m.tab+'</h2><button class="sv-btn" data-act="new">+ '+m.add+'</button></div>'+
-   (L.length?'<ul class="sv-list">'+L.map(row).join('')+'</ul>':'<p class="sv-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
-   '<p class="sv-hint">L\'ordre de cette liste est l\'ordre d\'affichage sur le site. Les flèches le changent.</p>'+(kind==='fleet'?tarifs()+places():'');
+  return '<div class="sv-head"><div><h2>'+m.tab+'</h2><p>Touchez une ligne pour la modifier. L\'ordre est celui du site.</p></div><button type="button" class="sv-btn" data-act="new">'+tsvg('plus')+(acc?'Ajouter une résidence':'Ajouter')+'</button></div>'+
+   (L.length?'<ul class="tr-gc it-l">'+L.map(row).join('')+'</ul>':'<div class="sv-empty"><b>Rien ici pour le moment</b><span>Ajoutez la première fiche avec le bouton ci-dessus.</span></div>');
 }
 const SPECIAL0=[{from:{t:'city',v:'Taghazout'},to:{t:'place',v:'aga'},price:300,both:true,on:true}];
 const PAIRS0=[{a:'Marrakech',b:'Casablanca',km:230},{a:'Marrakech',b:'Fès',km:550}];
@@ -171,7 +181,7 @@ road:'<path d="M5 21 9 3M19 21 15 3M12 5v2M12 11v2M12 17v2"/>',clock:'<circle cx
 car:'<path d="M3 16.5V12l2.2-5A2 2 0 0 1 7 5.8h10a2 2 0 0 1 1.8 1.2L21 12v4.5a1 1 0 0 1-1 1h-1.5M3 16.5a1 1 0 0 0 1 1h1.5M8.5 17.5h7M3.5 12h17"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
 van:'<path d="M2.5 17V8a2 2 0 0 1 2-2H15l4.5 5H21a.5.5 0 0 1 .5.5V17a.5.5 0 0 1-.5.5h-1.5M2.5 17a.5.5 0 0 0 .5.5h1.8M8.6 17.5h7M2.5 11h17M10 6v5"/><circle cx="6.8" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
 short:'<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M8.2 15.6 15.8 8.4"/>',route:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.5"/>',
-plus:'<path d="M12 5v14M5 12h14"/>',chev:'<path d="m9 6 6 6-6 6"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>'};
+photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',back:'<path d="m15 6-6 6 6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',chev:'<path d="m9 6 6 6-6 6"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>'};
 const tsvg=(n,c)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'+(c?' class="'+c+'"':'')+'>'+TI[n]+'</svg>';
 const vIcon=v=>/van|minivan|vito|classe|h1|scudo|bus/i.test((v.id||'')+' '+(v.n||''))||+v.seats>4?'van':'car';
 function trView(){
@@ -201,7 +211,7 @@ function trView(){
    row('road','','Entre deux villes','Prix au km, par ville de départ',String(+c.rate||7.7).replace('.',',')+' MAD','data-act="tarif" data-id="conf"')+
    row('clock','','Délai minimum','Aéroport · ville · hors ville',c.lead_air+' · '+c.lead_city+' · '+c.lead_out+' min','data-act="tarif" data-id="conf"')+'</div></section>'+
   '<section class="tr-sec"><div class="tr-st"><h3>Flotte</h3><button type="button" class="tr-lk" data-act="new">+ Ajouter un véhicule</button></div><div class="tr-gc rr">'+
-   F.map((v,i)=>'<div class="tr-it tr-fl"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(v.id)+'"><span class="tr-ic rr">'+tsvg(vIcon(v))+'</span><span class="tr-w"><b>'+esc(v.n)+'</b><small>'+(+v.seats||0)+' places · '+(+v.bags||0)+' valises</small></span></button>'+
+   F.map((v,i)=>'<div class="tr-it tr-fl" data-row="'+esc(v.id)+'"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(v.id)+'"><span class="tr-ic rr">'+tsvg(vIcon(v))+'</span><span class="tr-w"><b>'+esc(v.n)+'</b><small>'+(+v.seats||0)+' places · '+(+v.bags||0)+' valises</small></span></button>'+
      '<span class="tr-ord"><button type="button" class="rr" data-act="up" data-id="'+esc(v.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>'+tsvg('up')+'</button><button type="button" class="rr" data-act="down" data-id="'+esc(v.id)+'" aria-label="Descendre"'+(i<F.length-1?'':' disabled')+'>'+tsvg('down')+'</button></span></div>').join('')+
    '</div><p class="tr-hint">L\'ordre de la flotte est l\'ordre d\'affichage sur le site.</p></section></div>';
 }
@@ -219,6 +229,14 @@ function places(){
    '<label class="sv-f"><span>Quartier ou ville</span><select id="pl-z">'+Z.map(z=>'<option value="'+z.id+'">'+esc(z.city+' · '+z.name)+'</option>').join('')+'</select></label></div><button type="button" class="sv-btn" data-act="pl-add">Ajouter ce lieu</button></section>'+
    (L.length?'<ul class="sv-blocks sv-sec">'+L.map(p=>{const z=Loc.get(p.ref);return '<li><div><b>'+esc(p.n)+'</b><span>'+esc((p.t==='hotel'?'Hôtel ou riad':'Adresse')+(z?' · '+z.city+', '+z.name:''))+'</span></div><button type="button" class="sv-txt x" data-act="pl-del" data-id="'+esc(p.id)+'">Retirer</button></li>'}).join('')+'</ul>':'');
 }
+/* retour + nom de la fiche ouverte */
+function edBar(){
+  const e=A.ed;if(e.kind==='site')return '';
+  const nm=e.kind!=='tarif'&&e.id?(e.before&&(e.before.name||e.before.n))||'':'';
+  return '<div class="ed-top'+(nm?' nm':'')+'"><button type="button" data-act="cancel">'+tsvg('back')+(e.kind==='acc'?'Logements':e.kind==='exc'?'Excursions':'Transferts')+'</button>'+(nm?'<h1>'+esc(nm)+'</h1>':'')+'</div>'}
+const binBtn=(e,t)=>e.id&&canStore()&&!(RCP&&e.kind==='acc')?'<div class="ed-bin"><button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre '+t+' à la corbeille</button></div>':'';
+const dirty=()=>!!A.ed&&A.ed.snap!=null&&(A.busy>0||JSON.stringify(A.ed.d)!==A.ed.snap);
+const leave=()=>dirty()?ask('Quitter sans enregistrer les changements ?','Quitter'):Promise.resolve(true);
 function editor(){
   const e=A.ed,d=e.d;e.lists=[];let h='';
   const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':e.id==='conf'?(e.only==='special'?'Trajets spéciaux':'Distance et longs trajets'):'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
@@ -227,36 +245,42 @@ function editor(){
   else if(e.kind==='acc'){
     h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
       '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
+    if(!e.open)e.open=new Set(d.units.length===1?[d.units[0].id]:[]);
+    h+='<div class="ed-lab"><h3>Appartements</h3><span>'+d.units.length+'</span></div>';
     d.units.forEach((u,i)=>{
-      h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
-       '<div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (MAD)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
-       '<div class="sv-lab">Photos ('+u.ph.length+')</div>'+grid(u.ph,{cover:true})+'</section>';
+      h+='<details class="un" data-unit="'+esc(u.id)+'"'+(e.open.has(u.id)?' open':'')+'><summary>'+(u.ph[0]?'<img class="it-ph" src="'+img(u.ph[0])+'" alt="">':'<span class="it-ph no">'+tsvg('photo')+'</span>')+
+       '<span class="tr-w"><b>'+(esc(u.n)||'Nouvel appartement')+'</b><small>'+(u.ph.length?u.ph.length+(u.ph.length>1?' photos':' photo'):'sans photo')+'</small></span><span class="it-p">'+(+u.p?'<b>'+money(+u.p)+'</b><small>la nuit</small>':'<small>Prix à fixer</small>')+'</span>'+tsvg('down','tr-ch')+'</summary>'+
+       '<div class="un-b"><div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (MAD)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
+       '<div class="sv-lab">Photos</div>'+grid(u.ph,{cover:true})+'<button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Retirer cet appartement</button></div></details>';
     });
-    h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>';
+    h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>'+binBtn(e,'cette résidence');
   }else if(e.kind==='exc'){
-    h+='<section class="sv-sec"><h3>L\'excursion</h3>'+fld('Nom','n',d.n)+'<div class="sv-2">'+fld('Prix par personne (MAD), privée','p',d.p||'',{num:1,hint:'Vide du prix groupe : un seul prix.'})+fld('Prix par personne en groupe (MAD)','g',d.g||'',{num:1,hint:'Facultatif. Si rempli, le client choisit Privée ou En groupe.'})+fld('Durée','d',d.d,{ph:'8 h'})+'</div>'+
+    h+='<section class="sv-sec"><h3>L\'essentiel</h3>'+fld('Nom','n',d.n)+
       sel('Type','t',d.t||'exc',[['exc','Excursion : le chauffeur emmène et ramène le client'],['att','Attraction : une activité sur place (quad, chameau, parapente…)']])+
-      '<div class="sv-2">'+fld('Nombre de personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : 1. Plateau du Kik : 2.'})+fld('Nombre de personnes maximum','max',d.max||'',{num:1,ph:'20',hint:'Vide : 20. Excursion Spéciale : 4.'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
-      sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+
+      '<div class="sv-2">'+fld('Durée','d',d.d,{ph:'8 h'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
+      sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+'</section>'+
+      '<section class="sv-sec"><h3>Prix et places</h3><div class="sv-2">'+fld('Privée, par personne (MAD)','p',d.p||'',{num:1})+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+
+      fld('Personnes minimum','min',d.min||'',{num:1,ph:'1'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
+      '<section class="sv-sec"><h3>Réservation et fiche</h3>'+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
       fld('Horaires proposés','slots',(d.slots||[]).map(x=>x[1]).join('\n'),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
       fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
-      '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Valable pour tous les clients, sans code. Le prix barré, l\'étiquette rouge et le nouveau prix s\'affichent sur le site, et le paiement utilise le prix réduit. Pour la retirer : « Non ».</p>'+
+      '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Pour tous les clients, sans code. Le site affiche le prix barré et l\'étiquette ; le paiement suit le prix réduit.</p>'+
       sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
       '<div class="sv-2">'+fld('Réduction (%)','promo.pct',(d.promo&&d.promo.pct)||'',{num:1,ph:'60'})+fld('Étiquette','promo.label',d.promo&&d.promo.label,{ph:'Offre de lancement'})+'</div>'+
-      '<div class="sv-2">'+fld('Début (facultatif)','promo.from',d.promo&&d.promo.from,{ph:'2026-12-20'})+fld('Fin (facultatif)','promo.to',d.promo&&d.promo.to,{ph:'2027-01-31'})+'</div>'+
-      '<p class="sv-hint">Dates au format AAAA-MM-JJ. Vides : la promotion dure tant qu\'elle est active.</p></section>'+
+      '<div class="sv-2">'+fld('Début (facultatif)','promo.from',d.promo&&d.promo.from,{type:'date'})+fld('Fin (facultatif)','promo.to',d.promo&&d.promo.to,{type:'date'})+'</div>'+
+      '<p class="sv-hint">Sans dates, la promotion dure tant qu\'elle est active.</p></section>'+
       '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
-      '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
+      '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>'+binBtn(e,'cette excursion');
   }else if(e.kind==='fleet'){
     h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+fld('Passagers minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : pas de minimum. Le véhicule n\'est proposé qu\'à partir de ce nombre.'})+'</div></section>'+
-      '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Prix par distance ».</p>'+(e.id?'<button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre ce véhicule à la corbeille</button>':'');
+      '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Prix par distance ».</p>'+binBtn(e,'ce véhicule');
   }else{
     if(!Array.isArray(d.slides))d.slides=(SV().site.slides||[]).slice();
     h+='<section class="sv-sec"><h3>Accueil à l\'aéroport (« Voici ce que vous verrez »)</h3><p class="sv-hint">Photo du chauffeur avec un panneau vide : le site écrit dessus « Sabor Voyage » et le nom du client. Vide : la photo fournie.</p>'+one('greet',d.greet)+(d.greet?'<button type="button" class="sv-txt x" data-act="greet-reset">Revenir à la photo d\'origine</button>':'')+
       '<p class="sv-hint">Position du panneau dans votre photo, en % (gauche, haut, largeur, hauteur). Laissez vide pour afficher le nom sous la photo.</p><div class="sv-2">'+fld('Gauche (%)','greetPos.x',(d.greetPos||{}).x??'',{num:1})+fld('Haut (%)','greetPos.y',(d.greetPos||{}).y??'',{num:1})+fld('Largeur (%)','greetPos.w',(d.greetPos||{}).w??'',{num:1})+fld('Hauteur (%)','greetPos.h',(d.greetPos||{}).h??'',{num:1})+'</div></section>'+
-      '<section class="sv-sec"><h3>Logo</h3><p class="sv-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="sv-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="sv-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
+      '<section class="sv-sec"><h3>Logo</h3><p class="sv-hint">Apparaît en haut de chaque page, sur la photo d\'accueil et en bas du site. PNG à fond transparent de préférence, en grand (1000 px de large ou plus).</p>'+'<div class="site-logo">'+one('logo',d.logo)+'</div>'+(d.logo?'<button type="button" class="sv-txt x" data-act="logo-reset">Revenir au logo d\'origine</button>':'')+'</section>'+
       '<section class="sv-sec"><h3>Page d\'accueil</h3><label class="sv-f"><span>Style du haut de page</span><select data-b="heroStyle">'+[['a','A · Nuit : fond brun foncé, logo'],['b','B · Affiche : fond safran, nom en grand'],['c','C · Rempart : fond terracotta, logo']].map(o=>'<option value="'+o[0]+'"'+((d.heroStyle||'a')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select><small>Pour comparer : saborvoyage.com/?portada=a, ?portada=b, ?portada=c</small></label>'+fld('Ligne sous le slogan','sub',d.sub,{area:2,hint:'Vide : « Transferts · Logements · Excursions, partout au Maroc »'})+'<div class="sv-lab">Photos du carrousel ('+d.slides.length+')</div><p class="sv-hint">Elles défilent derrière le logo. Les flèches changent l\'ordre. Photos larges (paysage) de préférence.</p>'+grid(d.slides)+'</section>'+
       '<section class="sv-sec"><h3>Coordonnées</h3><div class="sv-2">'+fld('Téléphone (appels, pas de WhatsApp)','tel1',d.tel1)+fld('Téléphone fixe du bureau (pas de WhatsApp)','tel2',d.tel2)+fld('Numéro WhatsApp (avec indicatif)','wa',d.wa,{ph:'+212 6…'})+'</div><p class="sv-hint">Le bouton WhatsApp flottant, le pied de page, les courriels et les demandes de groupe utilisent le numéro WhatsApp. Les deux autres numéros sont indiqués comme téléphone.</p>'+fld('E-mail','mail',d.mail)+fld('Adresse','addr',d.addr,{area:2})+'</section>'+
       '<section class="sv-sec"><h3>Mentions légales</h3><p class="sv-hint">Elles s\'affichent à la fin des conditions générales. La banque et le CMI les demandent pour activer le paiement.</p><div class="sv-2">'+fld('Raison sociale','raison',d.raison)+fld('Registre du commerce (RC)','rc',d.rc)+fld('ICE','ice',d.ice)+fld('Licence d\'agence de tourisme et de transport','licence',d.licence)+fld('Numéro de déclaration CNDP','cndp',d.cndp)+'</div></section>'+
@@ -377,10 +401,14 @@ function draw(){
   if(!A.open)return;
   if(!A.in){root.innerHTML=login();return}
   if(A.tab==='site'&&!A.ed)A.ed={kind:'site',id:'main',d:clone(SV().site),before:clone(SV().site)};
-  const y=scrollY;
+  root.classList.toggle('ro',!canStore());
+  const y=scrollY,old=root.querySelector('.sv-tabs'),tx=old?old.scrollLeft:0,view=A.tab+(A.ed?'/'+A.ed.kind+'/'+(A.ed.id||'new'):''),fresh=draw.view!==view;draw.view=view;
   root.innerHTML=
    '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
-   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+'">'+banner()+(A.ed?editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+  if(A.ed&&A.ed.snap==null)A.ed.snap=JSON.stringify(A.ed.d);
+  const tabs=root.querySelector('.sv-tabs'),on=tabs.querySelector('.on');tabs.scrollLeft=tx;   // l'onglet actif reste visible sur téléphone
+  if(fresh&&on&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollTo({left:on.offsetLeft-(tabs.clientWidth-on.offsetWidth)/2,behavior:old?'smooth':'auto'});
   if(A.tab==='txt'&&!A.ed)TX.paint(root);
   if(A.ed&&A.ed.kind==='tarif'&&A.ed.id==='conf')cityMap();
   if(A.tab==='px'&&!A.ed)PXV.after();
@@ -388,7 +416,7 @@ function draw(){
   scrollTo(0,y);
 }
 window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;root.hidden=true;root.innerHTML=''}};
-addEventListener('sv:data',()=>{if(A.open&&A.in&&(!A.ed||!root.querySelector('#sv-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.sv-ban'),n=banner();if(b&&!n)b.remove()}});
+addEventListener('sv:data',()=>{if(A.still)return;if(A.open&&A.in&&(!A.ed||!root.querySelector('#sv-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.sv-ban'),n=banner();if(b&&!n)b.remove()}});
 
 /* ---------- saving ---------- */
 function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,d.greet,...(d.slides||[])]}
@@ -443,16 +471,25 @@ async function save(){
     data={tel1:d.tel1.trim(),tel2:(d.tel2||'').trim(),wa:(d.wa||'').trim(),mail:(d.mail||'').trim(),addr:(d.addr||'').trim(),h1:(d.h1||'').trim(),sub:(d.sub||'').trim(),hero:d.hero||'',logo:/^p:[a-f0-9]{20}$/.test(d.logo||'')?d.logo:'',greet:d.greet||'',greetPos:(g=>g&&[g.x,g.y,g.w,g.h].every(v=>v!==''&&v!=null&&isFinite(+v))&&+g.w>0&&+g.h>0?{x:+g.x,y:+g.y,w:+g.w,h:+g.h}:null)(d.greetPos),heroStyle:/^[abc]$/.test(d.heroStyle||'')?d.heroStyle:'a',slides:(d.slides||[]).filter(Boolean),raison:(d.raison||'').trim(),rc:(d.rc||'').trim(),ice:(d.ice||'').trim(),licence:(d.licence||'').trim(),cndp:(d.cndp||'').trim(),cgv:cg===Legal.DEF.trim()?'':cg};
     if(SV().site.seeded)data.seeded=true;
   }
-  const before=e.before;A.ed=null;
-  const ok=await S.save(e.kind,id,data);
-  if(ok)await cleanup(e.kind,before);
-  draw();saved(ok);
+  if(A.saving)return;A.saving=true;
+  const bt=root.querySelector('.sv-save .sv-btn:not(.ghost)');if(bt){bt.disabled=true;bt.classList.add('load')}
+  const bak=clone(SV()[e.kind]??null),ok=await S.save(e.kind,id,data);A.saving=false;
+  if(!ok){   // la fiche reste ouverte avec ses changements ; la liste reprend l'état du serveur
+    if(Array.isArray(bak))SV()[e.kind].splice(0,1e9,...bak);else if(bak)SV()[e.kind]=bak;
+    if(bt){bt.disabled=false;bt.classList.remove('load')}toast('Échec de l\'enregistrement. Vos changements sont toujours là : réessayez.');return}
+  A.ed=null;await cleanup(e.kind,e.before);
+  draw();if(e.kind!=='site')scrollTo(0,0);saved(true);
 }
+/* réordonner : chaque ligne glisse de son ancienne place à la nouvelle */
+function glide(change){
+  const at=()=>new Map([...root.querySelectorAll('[data-row]')].map(e=>[e.dataset.row,e])),was=new Map([...at()].map(([k,e])=>[k,e.getBoundingClientRect().top]));
+  change();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  at().forEach((e,k)=>{const d=(was.get(k)??NaN)-e.getBoundingClientRect().top;if(d)e.animate([{transform:'translateY('+d+'px)'},{transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})})}
 async function move(kind,id,dir){
-  const L=SV()[kind],i=L.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=L.length)return;
+  const L=SV()[kind],i=L.findIndex(x=>x.id===id),j=i+dir;if(i<0||j<0||j>=L.length||A.still)return;A.still=true;   // l'écran est déjà à jour : pas de nouveau dessin pendant l'envoi
   L.forEach((x,k)=>x._n=k);[L[i]._n,L[j]._n]=[L[j]._n,L[i]._n];
-  const ch=L.filter(x=>x.o!==x._n);ch.forEach(x=>x.o=x._n);L.forEach(x=>delete x._n);L.sort((a,b)=>a.o-b.o);S.emit();draw();
-  let ok=canStore();for(const x of ch){const d=clone(x);delete d.id;ok=await S.save(kind,x.id,d)&&ok}   /* le document entier : le serveur remplace, un {o} seul effaçait le reste */
+  const ch=L.filter(x=>x.o!==x._n);ch.forEach(x=>x.o=x._n);L.forEach(x=>delete x._n);L.sort((a,b)=>a.o-b.o);glide(()=>{draw();const b=[...root.querySelectorAll('[data-act='+(dir<0?'up':'down')+']')].find(x=>x.dataset.id===id);if(b&&!b.disabled)b.focus({preventScroll:true})});
+  let ok=canStore();for(const x of ch){const d=clone(x);delete d.id;ok=await S.save(kind,x.id,d)&&ok}setTimeout(()=>A.still=false,60);   /* le document entier : le serveur remplace, un {o} seul effaçait le reste */
   if(!ok)saved(false);
 }
 async function upload(files,done,o){
@@ -478,8 +515,10 @@ root.addEventListener('input',e=>{
   const tp=e.target.dataset.tp;if(tp){A.tbd=A.tbd||{};A.tbd[tp]=e.target.value;const sv=root.querySelector('.tr-save');if(sv)sv.hidden=false;return}
   const q=e.target.dataset.spq;if(q&&A.ed){A.spQ[q]=e.target.value;const u=root.querySelector('#spr-'+q);if(u)u.innerHTML=spRes(+q.slice(0,-1),q.slice(-1));return}
   const b=e.target.dataset.b;if(!b||!A.ed)return;
-  setP(A.ed.d,b,e.target.dataset.num?e.target.value.replace(',','.'):e.target.value);
+  const t=e.target;setP(A.ed.d,b,t.type==='checkbox'?(t.checked?t.dataset.on:t.dataset.off):t.dataset.num?t.value.replace(',','.'):t.value);
 });
+root.addEventListener('toggle',e=>{const u=e.target.dataset&&e.target.dataset.unit;if(u&&A.ed&&A.ed.open)A.ed.open[e.target.open?'add':'delete'](u)},true);
+addEventListener('beforeunload',e=>{if(dirty())e.preventDefault()});
 root.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.up!=null&&A.ed){const arr=A.ed.lists[+t.dataset.up],d=A.ed.d;upload([...t.files],ref=>{arr.push(ref);if('cover' in d&&!d.cover)d.cover=ref});return}
@@ -494,7 +533,7 @@ root.addEventListener('change',async e=>{
 });
 root.addEventListener('click',async e=>{
   const tab=e.target.closest('[data-tab]');
-  if(tab){if(A.ed&&A.ed.kind!=='site'&&!(await ask('Quitter sans enregistrer les changements ?','Quitter')))return;A.ed=null;A.tab=tab.dataset.tab;draw();scrollTo(0,0);return}
+  if(tab){if(!(await leave()))return;A.ed=null;A.tab=tab.dataset.tab;draw();scrollTo(0,0);return}
   const pa=e.target.closest('[data-pa]');
   if(pa&&A.ed){const arr=A.ed.lists[+pa.dataset.l],i=+pa.dataset.i,k=pa.dataset.pa,d=A.ed.d;
     if(k==='left'&&i>0)[arr[i-1],arr[i]]=[arr[i],arr[i-1]];
@@ -509,10 +548,10 @@ root.addEventListener('click',async e=>{
     const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{t:'exc',n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:{n:'',u:'',seats:'',bags:''};
     A.ed={kind,id:null,d,before:null};draw();scrollTo(0,0)}
   else if(act==='edit'){const x=SV()[kind].find(x=>x.id===id);if(x){const d=clone(x);delete d.id;delete d.from;A.ed={kind,id,d,before:clone(d)};draw();scrollTo(0,0)}}
-  else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del,'Mettre à la corbeille')){const before=clone(x);const ok=await S.remove(kind,id);if(ok)await cleanup(kind,before);draw();saved(ok)}}
+  else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del,'Mettre à la corbeille')){const before=clone(x);const ok=await S.remove(kind,id);if(ok){A.ed=null;await cleanup(kind,before)}draw();scrollTo(0,0);toast(ok?'Dans la corbeille. Vous pouvez la restaurer à tout moment.':'Échec de la suppression. Rechargez la page et réessayez.')}}
   else if(act==='up')move(kind,id,-1);
   else if(act==='down')move(kind,id,1);
-  else if(act==='cancel'){A.ed=null;draw();scrollTo(0,0)}
+  else if(act==='cancel'){if(!(await leave()))return;A.ed=null;draw();scrollTo(0,0)}
   else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.pairs=(d.pairs||[]).map(p=>({...p}));d.special=(d.special||[]).map(r=>({...r,fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));d.cities=(d.cities||[]).map(r=>({...r}))}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null,only:b.dataset.only||''};A.spOpen=null;A.spQ={};draw();scrollTo(0,0)}
   else if(act==='tr-k'){A.tk=b.dataset.v;A.tb=0;A.tbd=null;draw()}
   else if(act==='tr-b'){if(A.tbd&&!(await ask('Les prix modifiés de cette tranche ne sont pas enregistrés. Continuer ?','Continuer')))return;A.tb=i;A.tbd=null;draw()}
@@ -521,7 +560,7 @@ root.addEventListener('click',async e=>{
     const bands=T.map(y=>y===bd?{km:y.km,p}:{km:y.km,p:y.p||{}});A.tbd=null;const ok=await S.save('tarif',k,{bands});draw();saved(ok)}
   else if(act==='tr-sp')spEdit(i,false);
   else if(act==='tr-spadd')spEdit(0,true);
-  else if(act==='tr-spon'){const c0=rawConf(),L=(Array.isArray(c0.special)?c0.special:tconf().special).map(r=>({...r}));if(!L[i])return;L[i].on=L[i].on===false;const ok=await S.save('tarif','conf',{...c0,special:L});draw();saved(ok)}
+  else if(act==='tr-spon'){const c0=rawConf(),L=(Array.isArray(c0.special)?c0.special:tconf().special).map(r=>({...r}));if(!L[i]||b.disabled)return;const on=L[i].on===false;L[i].on=on;b.disabled=true;b.setAttribute('aria-checked',on);b.closest('.tr-tk').classList.toggle('off',!on);await new Promise(r=>setTimeout(r,220));const ok=await S.save('tarif','conf',{...c0,special:L});draw();saved(ok)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
   else if(act==='sp-add'){A.ed.d.special.push({from:{},to:{},fk:'',tk:'',ft:'c',tt:'p',price:'',both:true,on:true});A.spOpen=A.ed.d.special.length-1;draw()}
@@ -536,7 +575,7 @@ root.addEventListener('click',async e=>{
   else if(act==='pair-del'){A.ed.d.pairs.splice(i,1);draw()}
   else if(act==='logo-reset'){A.ed.d.logo='';draw()}
   else if(act==='greet-reset'){A.ed.d.greet='';A.ed.d.greetPos=null;draw()}
-  else if(act==='unit-add'){A.ed.d.units.push({id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]});draw()}
+  else if(act==='unit-add'){const nid='u'+Date.now().toString(36);A.ed.d.units.push({id:nid,n:'',p:'',b:'',ph:[]});A.ed.open.add(nid);draw();const n=root.querySelector('[data-unit="'+nid+'"]');n.scrollIntoView({block:'start',behavior:'smooth'});n.querySelector('input').focus({preventScroll:true})}
   else if(act==='unit-del'){if(await ask('Retirer cet appartement ? Il disparaît à l\'enregistrement ; l\'ancienne version de la fiche reste dans « Corbeille » (historique).','Retirer')){A.ed.d.units.splice(i,1);draw()}}
   else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
   else if(act==='prog-del'){A.ed.d.prog.splice(i,1);draw()}
