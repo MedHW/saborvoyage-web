@@ -23,7 +23,7 @@ const okp=p=>p&&p.lat!=null&&p.lng!=null&&isFinite(p.lat)&&isFinite(p.lng)&&Math
 const soft=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const HOME={lat:31.629,lng:-7.99};/* Marrakech */
 
-const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/'};
+const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'2'}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien */;
 
 /* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
 const FALL={majorelle:'sv-majorelle',coralia:'sv-coralia',luxury:'sv-luxury',villa:'sv-targa',dar:{lat:35.41376,lng:-5.06926},
@@ -134,7 +134,7 @@ const HELP={fr:['Ctrl + molette pour zoomer','⌘ + molette pour zoomer','Deux d
   ar:['Ctrl مع العجلة للتكبير','⌘ مع العجلة للتكبير','استخدموا إصبعين لتحريك الخريطة']};
 const ZOOM={fr:['Agrandir','Réduire'],en:['Zoom in','Zoom out'],es:['Acercar','Alejar'],ar:['تكبير','تصغير']};
 function axoStyle(){
-  const u=new URL('.',new URL(base.axo+'x',document.baseURI)).href+'{z}/{x}_{y}.webp',e=.5;
+  const u=new URL('.',new URL(base.axo+'x',document.baseURI)).href+'{z}/{x}_{y}.webp?v='+base.rev,e=.5;
   const box=(x0,y0,x1,y1)=>{const a=ll(x0+e,y1-e),b=ll(x1-e,y0+e);return [a[0],a[1],b[0],b[1]]};
   const size=(window.devicePixelRatio||1)>1.4?256:512;/* écran fin : un niveau de tuiles de plus */
   const src=(o,z0,z1)=>({type:'raster',tiles:[u],tileSize:size,minzoom:z0,maxzoom:z1,bounds:o});
@@ -173,7 +173,7 @@ async function build(v){
       if(ax)MARKS.forEach(k=>{const el=document.createElement('span');el.className='sm-mark';el.setAttribute('translate','no');el.setAttribute('aria-hidden','true');/* MapLibre écrit l'opacité du repère : la nôtre va sur l'enfant */
         el.appendChild(document.createElement('span')).textContent=k[{fr:3,en:4,es:5,ar:6}[lang()]||3];
         v.marks.push({rank:k[0],el:el.firstChild,mk:new v.gl.Marker({element:el,anchor:'center',offset:[0,-8]}).setLngLat(v.P(k[1],k[2])).addTo(m)})});
-      if(ax&&window.StaysLife)try{v.life=StaysLife.on(m,{url:new URL(base.axo,document.baseURI).href,ll,off:[AX.X,AX.Y]})}catch(e){}
+      if(ax&&window.StaysLife)try{v.life=StaysLife.on(m,{url:new URL(base.axo,document.baseURI).href,rev:base.rev,ll,off:[AX.X,AX.Y]})}catch(e){}
       let last=0;
       m.on('move',()=>{if(S.v!==v)return;edges();const n=performance.now();if(n-last>90){last=n;tidy()}});
       m.on('moveend',()=>{if(S.v===v){edges();tidy()}});

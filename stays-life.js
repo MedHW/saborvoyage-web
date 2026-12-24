@@ -8,11 +8,11 @@ const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 /* pastilles : à quel zoom (pixels d'écran par pixel d'image) chaque famille apparaît */
 const FROM={calesa:.075,coche:.13,taxi:.13,moto:.2,peaton:.2};
 let data=null;
-function load(url,off){
+function load(url,off,rev){
   if(data)return data;
   data=(async()=>{
-    const r=await fetch(url+'vida.json');if(!r.ok)throw new Error('vida');
-    const j=await r.json(),img=new Image();img.src=url+(j.atlas||'vida.webp');await img.decode();
+    const r=await fetch(url+'vida.json'+rev);if(!r.ok)throw new Error('vida');
+    const j=await r.json(),img=new Image();img.src=url+(j.atlas||'vida.webp')+rev;await img.decode();
     j.paths=(j.paths||[]).filter(p=>j.sprites&&j.sprites[p.kind]&&p.pts&&p.pts.length>1).map(p=>prep(p,(j.off||[0,0])[0]-off[0],(j.off||[0,0])[1]-off[1]));
     return {j,img}})();
   data.catch(()=>{data=null});
@@ -74,7 +74,7 @@ function on(map,opt){
   try{calm.addEventListener('change',()=>{draw();kick()})}catch(e){}
   try{const io=new IntersectionObserver(es=>{L.seen=es[es.length-1].isIntersecting;kick()});io.observe(cv.parentNode.parentNode)}catch(e){}
   map.once('remove',()=>{L.dead=true;cancelAnimationFrame(L.raf)});
-  load(opt.url,opt.off||[0,0]).then(d=>{if(L.dead)return;L.d=d;
+  load(opt.url,opt.off||[0,0],opt.rev?'?v='+opt.rev:'').then(d=>{if(L.dead)return;L.d=d;
     /* départs répartis sur le trajet, allures un peu différentes */
     d.j.paths.forEach((p,pi)=>{const s=d.j.sprites[p.k];for(let i=0;i<p.c;i++){const r=((pi*7919+i*104729)%997)/997;
       L.cars.push({p,o:p.L*((i+r*.6)/p.c),v:p.v*(.88+r*.24),i:Math.floor(r*997)%(s.variants||1),u:((pi*31+i*61)%97)/97,h:0,f:0,a:1})}});
