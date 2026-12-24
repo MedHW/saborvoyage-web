@@ -69,7 +69,7 @@ function tgd_reply(string $chat, string $html, ?array $kb = null): void {
     try { tg_call('sendMessage', $p); } catch (Throwable $e) {}
 }
 function tgd_today_for(array $u): array {   // [texto, teclado]
-    $adm = app_role($u) === 'admin'; $sv = array_values(array_filter(app_services(today_ma(), $adm ? null : tc_label($u)), fn($s) => $s['cal'] !== 'ac'));
+    $adm = app_role($u) === 'admin'; $sv = array_values(array_filter(app_only_mine($adm ? $u : null, app_services(today_ma(), $adm ? null : tc_label($u))), fn($s) => $s['cal'] !== 'ac'));
     if (!$sv) return ['📅 ' . tgd_t('No services today.', 'Aucun service aujourd\'hui.', 'Ningún servicio hoy.'), null];
     $L = []; $kb = [];
     foreach ($sv as $s) {
