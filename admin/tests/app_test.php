@@ -222,4 +222,7 @@ if ($m) {
     $claims = json_decode(base64_decode(strtr($m[2], '-_', '+/')), true); ok($claims['aud'] === 'https://fcm.googleapis.com' && $claims['exp'] > time(), 'aud = origen del servicio push');
 }
 $pub = base64_decode(strtr(app_vapid_pub(), '-_', '+/')); ok(strlen($pub) === 65 && $pub[0] === "\x04", 'clave pública VAPID: punto sin comprimir de 65 octetos');
+/* --- el importe pendiente de cobro no llega a recepcion, ni a los choferes --- */
+$svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'client' => 'C'];
+ok(!isset(app_public($svx, true, false)['rest']) && !isset(app_public($svx, false, true)['rest']) && (app_public($svx, true, true)['rest'] ?? '') === '100 MAD', 'app_public: recepcion y chofer sin importe pendiente; direccion lo ve');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
