@@ -23,7 +23,7 @@ const okp=p=>p&&p.lat!=null&&p.lng!=null&&isFinite(p.lat)&&isFinite(p.lng)&&Math
 const soft=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const HOME={lat:31.629,lng:-7.99};/* Marrakech */
 
-const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'2'}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien */;
+const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'3'}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien */;
 
 /* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
 const FALL={majorelle:'sv-majorelle',coralia:'sv-coralia',luxury:'sv-luxury',villa:'sv-targa',dar:{lat:35.41376,lng:-5.06926},
