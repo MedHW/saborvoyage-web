@@ -258,4 +258,7 @@ bk_log_add($rChf, $rChf . '-out', 'addr', 'Riad Y', 'Hôtel Z', 'Mohamed'); bk_l
 $lg9 = bk_log_get([$rChf])[$rChf] ?? []; ok(count($lg9) === 2 && $lg9[0]['f'] === 'addr' && $lg9[0]['old'] === 'Riad Y' && $lg9[1]['f'] === 'note', 'notas de cambio guardadas (campo desconocido → nota)');
 $ev9 = array_column(tc_events('tr', $day9, $day9), null, 'id'); ok(count($ev9[$rChf . '-out']['log']) === 2 && $ev9[$rArr . '-out']['log'] === [], 'cada reserva lleva sus notas de cambio');
 db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
+/* --- el importe pendiente de cobro no llega a recepcion, ni a los choferes --- */
+$svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'client' => 'C'];
+ok(!isset(app_public($svx, true, false)['rest']) && !isset(app_public($svx, false, true)['rest']) && (app_public($svx, true, true)['rest'] ?? '') === '100 MAD', 'app_public: recepcion y chofer sin importe pendiente; direccion lo ve');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
