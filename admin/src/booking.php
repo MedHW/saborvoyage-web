@@ -860,12 +860,13 @@ function trip_info(array $b): string {
         return $o;
     }
     if ($b['kind'] === 'exc' && !empty($d['pickup'])) {
-        $o = 'Prise en charge : ' . $d['hotel'] . "\nCarte : " . ($d['pickup']['map'] ?? '') . "\n";
+        $o = 'Prise en charge : ' . $d['hotel'] . "\n" . (!empty($d['pickup']['map']) ? 'Carte : ' . $d['pickup']['map'] . "\n" : '');
         foreach ($d['pickup']['alert'] ?? [] as $a) $o .= 'À VÉRIFIER : ' . $a . "\n";
         return $o;
     }
     if ($b['kind'] !== 'transfer' || empty($d['from'])) return '';
-    $o = 'Trajet : ' . $d['from']['name'] . ' (' . $d['from']['city'] . ') → ' . $d['to']['name'] . ' (' . $d['to']['city'] . ') · ' . ($d['km'] ?? '?') . " km retenus\nCarte : " . ($d['map'] ?? '') . "\n";
+    $pl = fn(array $x) => (string)($x['name'] ?? '') . (!empty($x['city']) ? ' (' . $x['city'] . ')' : '');
+    $o = 'Trajet : ' . $pl($d['from']) . ' → ' . $pl($d['to']) . ' · ' . ($d['km'] ?? '?') . " km retenus\n" . (!empty($d['map']) ? 'Carte : ' . $d['map'] . "\n" : '');
     foreach ($d['alerts'] ?? [] as $a) $o .= 'À VÉRIFIER : ' . $a . "\n";
     foreach ($d['notes'] ?? [] as $a) $o .= 'Note : ' . $a . "\n";
     return $o;
