@@ -54,7 +54,7 @@
       + '<span class="svc-ref">' + esc(e.ref || '') + '</span></header>';
     if (e.ext) h += '<p class="svc-extb">' + esc(tr('extb', l)) + '</p>';
     h += '<div class="svc-when"><b>' + esc(e.time || tr('notime', l)) + '</b><span>' + esc(when) + '</span></div>';
-    if (e.mod && e.mod.st === 'wait' && e.mod.ask && e.mod.ask.date) h += '<div class="svc-swap"><div><small>' + esc(tr('now', l)) + '</small><b>' + esc(cap(fmt(e.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + (e.time ? ' · ' + esc(e.time) : '') + '</b></div><i aria-hidden="true">→</i><div class="ask"><small>' + esc(tr('ask', l)) + '</small><b>' + esc(cap(fmt(e.mod.ask.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + (e.mod.ask.time ? ' · ' + esc(e.mod.ask.time) : '') + '</b></div></div>';
+    if (e.mod && e.mod.st === 'wait' && e.mod.ask && e.mod.ask.date) h += '<div class="svc-swap"><div><small>' + esc(tr('now', l)) + '</small><b>' + esc(cap(fmt(e.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.time ? '<b class="t">' + esc(e.time) + '</b>' : '') + '</div><i aria-hidden="true">→</i><div class="ask"><small>' + esc(tr('ask', l)) + '</small><b>' + esc(cap(fmt(e.mod.ask.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.mod.ask.time ? '<b class="t">' + esc(e.mod.ask.time) + '</b>' : '') + '</div></div>';
     if (isRide(e)) h += '<ol class="svc-route"><li>' + esc(e.from || '') + '</li><li>' + esc(e.to || '') + '</li></ol>';
     else if (k === 'chauf') h += '<ol class="svc-route one"><li>' + esc(e.from || '') + '</li></ol>' + (e.to ? '<p class="svc-sub">' + esc(String(e.to).replace(/^Chauffeur privé · /, '')) + '</p>' : '');
     else h += '<h3 class="svc-h">' + esc(e.label || '') + '</h3>';
