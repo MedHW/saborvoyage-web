@@ -323,4 +323,11 @@ db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FRO
 /* --- el importe pendiente de cobro no llega a recepcion, ni a los choferes --- */
 $svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'client' => 'C'];
 ok(!isset(app_public($svx, true, false)['rest']) && !isset(app_public($svx, false, true)['rest']) && (app_public($svx, true, true)['rest'] ?? '') === '100 MAD', 'app_public: recepcion y chofer sin importe pendiente; direccion lo ve');
+/* --- solo propietarios y direccion reciben importes y correos (ni coordinacion con edicion, ni recepcion, ni choferes) --- */
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('cmoney','Coord','x','tr,ex','edit','" . gmdate('Y-m-d H:i:s') . "','coord')");
+$tr('Dinero', 25);
+$mkeys = function ($u) use ($day) { $k = []; foreach (app_day_payload($u, $day)['services'] as $sv) $k = array_merge($k, array_keys($sv)); return array_values(array_intersect(array_unique($k), ['rest', 'total', 'paid', 'email'])); };
+$cm = q("SELECT * FROM cal_users WHERE username='cmoney'")->fetch();
+ok(app_role($cm) === 'admin' && $mkeys($cm) === [] && in_array("rest", $mkeys($boss), true), 'coordinacion con edicion: sin importes ni correos; direccion los recibe');
+db()->exec("DELETE FROM cal_users WHERE username='cmoney'");
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
