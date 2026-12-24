@@ -171,6 +171,16 @@ const D = {
   k_co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل المغادرة'],
   from_l: ['Départ', 'From', 'Origen', 'من'], to_l: ['Arrivée', 'To', 'Destino', 'إلى'], pax_l: ['Personnes', 'People', 'Personas', 'الأشخاص'], flight_l: ['Vol', 'Flight', 'Vuelo', 'الرحلة'], email_l: ['E-mail', 'Email', 'Correo', 'البريد'], note_l: ['Note', 'Note', 'Nota', 'ملاحظة'],
   f_stay: ['Logement', 'Stay', 'Alojamiento', 'الإقامة'], f_dur: ['Durée', 'Length', 'Duración', 'المدة'],
+  cat_owner: ['Propriétaire', 'Owner', 'Propietario', 'المالك'], cat_reception: ['Réception', 'Reception', 'Recepción', 'الاستقبال'], cat_boss: ['Direction', 'Management', 'Dirección', 'الإدارة'], cat_coord: ['Coordination', 'Coordination', 'Coordinación', 'التنسيق'], cat_coordv: ['Coordination (lecture)', 'Coordination (read only)', 'Coordinación (lectura)', 'التنسيق (قراءة)'], cat_driver: ['Chauffeur', 'Driver', 'Chófer', 'سائق'], cat_stays: ['Gestionnaire de logements', 'Stays manager', 'Gestor de alojamientos', 'مدير الإقامات'], cat_tours: ['Gestionnaire d\'excursions', 'Tours manager', 'Gestor de excursiones', 'مدير الرحلات'],
+  cd_owner: ['Tout : services, équipe, chauffeurs, administration.', 'Everything: services, team, drivers, administration.', 'Todo: servicios, equipo, chóferes, administración.', 'كل شيء: الخدمات والفريق والسائقون والإدارة.'],
+  cd_reception: ['Trajets et alertes, chauffeurs, logements. Rien d\'autre.', 'Trips and alerts, drivers, stays. Nothing else.', 'Trayectos y alertas, chóferes, alojamientos. Nada más.', 'الرحلات والتنبيهات والسائقون والإقامات فقط.'],
+  cd_boss: ['Tous les services, les alertes et les chauffeurs.', 'All services, alerts and drivers.', 'Todos los servicios, alertas y chóferes.', 'كل الخدمات والتنبيهات والسائقين.'],
+  cd_coord: ['Les calendriers qui vous sont confiés ; vous attribuez les chauffeurs.', 'The calendars entrusted to you; you assign drivers.', 'Los calendarios que se te confían; asignas chóferes.', 'التقاويم المسندة إليك؛ تعيّن السائقين.'],
+  cd_coordv: ['Les calendriers qui vous sont confiés, en lecture seule.', 'The calendars entrusted to you, read only.', 'Los calendarios que se te confían, solo lectura.', 'التقاويم المسندة إليك للقراءة فقط.'],
+  cd_driver: ['Vos propres services (trajets et excursions) et vos messages.', 'Your own services (trips and excursions) and your messages.', 'Tus propios servicios (trayectos y excursiones) y tus mensajes.', 'خدماتك (الرحلات والجولات) ورسائلك.'],
+  cd_stays: ['Les réservations de vos logements, en lecture seule.', 'Bookings of your stays, read only.', 'Las reservas de tus alojamientos, solo lectura.', 'حجوزات إقاماتك للقراءة فقط.'],
+  cd_tours: ['Les réservations de vos excursions, en lecture seule.', 'Bookings of your excursions, read only.', 'Las reservas de tus excursiones, solo lectura.', 'حجوزات رحلاتك للقراءة فقط.'],
+  my_role: ['Votre rôle', 'Your role', 'Tu rol', 'دورك'], my_see: ['Vous voyez', 'You can see', 'Puedes ver', 'يمكنك رؤية'], my_items: ['Vos éléments', 'Your items', 'Tus elementos', 'عناصرك'], all_items: ['Tous', 'All', 'Todos', 'الكل'],
   ext_b: ['Réservation externe · saisie à la main', 'External booking · added by hand', 'Reserva externa · añadida a mano', 'حجز خارجي · أُضيف يدويًا'],
   legend: ['Couleurs', 'Colours', 'Colores', 'الألوان'],
   no_hour: ['Sans heure', 'No time', 'Sin hora', 'بدون وقت'],
@@ -439,8 +449,8 @@ function heroCard(s, label, d) {
 function rowCard(s, d, admin) {
   const o = S.open[s.id] ? true : false, st = stClass(s);
   const chip = s.late ? `<span class="chip" style="--c:var(--late)">${esc(T('late'))}</span>` : s.nodrv ? `<span class="chip" style="--c:var(--late)">${esc(T('unassigned_s'))}</span>` : s.state === 'doing' ? `<span class="chip" style="--c:var(--doing)">${esc(T('doing'))}</span>` : '';
-  let h = `<button class="vr ${st === 'done' ? 'done' : ''} ${s.late || s.nodrv ? 'pend' : ''} ${s.ext ? 'ext' : ''}" style="--c:${esc(kcol(s))}" data-open="${esc(s.id)}"><span class="tm3">${esc(s.time || '—')}</span><span class="m"><span class="kt" style="color:${esc(kcol(s))}">${esc(kLabel(s))}</span><span class="rt">${routeTxt(s)}</span>${mini(s, admin, d)}</span>${chip}</button>`;
-  if (o) h += `<div class="exp">${cardDetail(s, d, admin)}${admin ? adminActions(s, d) : driverActions(s)}</div>`;
+  let h = `<button class="vr ${st === 'done' ? 'done' : ''} ${s.late || s.nodrv ? 'pend' : ''} ${s.ext ? 'ext' : ''}" style="--c:${esc(kcol(s))}" data-open="${esc(s.id)}"><span class="tm3">${esc(s.time || '—')}</span><span class="m"><span class="kt" style="color:${esc(kcol(s))}">${esc(kLabel(s))}</span><span class="rt">${routeTxt(s)}</span>${mini(s, admin === true, d)}</span>${chip}</button>`;
+  if (o) h += `<div class="exp">${cardDetail(s, d, admin === true)}${admin === 'ro' ? '' : admin ? adminActions(s, d) : driverActions(s)}</div>`;
   return h;
 }
 function groupRows(list, d, admin) {
@@ -475,6 +485,13 @@ function driverDay(d) {
   if (!svc.length && !acc.length) h += `<p class="no">${esc(T('none'))}</p>`;
   S.pin = exact && prim && doing.length <= 1 ? primaryBtn(prim) : '';
   return h;
+}
+/* ---- Gestionnaires et coordination en lecture : leurs services du jour, sans acciones ---- */
+function viewerDay(d) {
+  const list = d.services.slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  let h = `<div class="rolec"><b>${esc(T('cat_' + d.cat))}</b><span>${esc(T('cd_' + d.cat))}</span></div>`;
+  if (!list.length) return h + `<p class="no">${esc(T('none'))}</p>`;
+  return h + groupRows(list, d, 'ro');
 }
 /* ---- Direction ---- */
 function filtered(d) {
@@ -532,21 +549,21 @@ function alertsTab(d) {
 }
 /* ---- Calendrier : une colonne par chauffeur ---- */
 function calTab(d) {
-  const admin = d.role === 'admin', H0 = 7, H1 = 22, PX = 60, top = m => (m - H0 * 60) / 60 * PX;
+  const ro = d.role === 'viewer', admin = d.role === 'admin', H0 = 7, H1 = 22, PX = 60, top = m => (m - H0 * 60) / 60 * PX;
   const mm = t => { if (!/^\d\d:\d\d$/.test(t || '')) return null; const [a, b] = t.split(':').map(Number); return a * 60 + b; };
   const list = (admin ? filtered(d) : d.services).filter(s => mm(s.time) !== null);
   const untimed = (admin ? filtered(d) : d.services).filter(s => mm(s.time) === null);
   let h = admin ? filterBar(d) : `<h2 class="h">${esc(T('n_cal'))}</h2>`;
   h += legendBar();
   if (untimed.length) h += `<div class="sec2"><span>${esc(T('no_hour'))} · ${untimed.length}</span></div><div class="ut">${untimed.map(s => `<button class="uc ${s.ext ? 'ext' : ''} ${S.cs === s.id ? 'sel' : ''}" data-csel="${esc(s.id)}" style="--k:${esc(kcol(s))}"><b>${esc(kLabel(s))}</b>${esc(short(s.label || s.from || ''))}${s.who ? ' · ' + esc(s.who) : ''}</button>`).join('')}</div>`;
-  const names = admin ? (S.f.drv !== 'all' && S.f.drv !== '-' ? [S.f.drv] : d.drivers.map(x => x.name).concat([''])) : [d.me.name];
+  const names = ro ? ['*'] : admin ? (S.f.drv !== 'all' && S.f.drv !== '-' ? [S.f.drv] : d.drivers.map(x => x.name).concat([''])) : [d.me.name];
   const sel = list.concat(untimed).find(s => s.id === S.cs);
   let gut = ''; for (let hr = H0; hr <= H1; hr++) gut += `<div class="hr" style="top:${(hr - H0) * PX}px">${pad(hr)}</div>`;
-  let head = '<div></div>' + names.map(n => `<div class="chd" style="--c:${n ? esc(d.colors[n] || '#555') : 'var(--late)'}">${n ? `<i class="dot" style="background:${esc(d.colors[n] || '#555')}"></i>${esc(n)}` : esc(T('unassigned'))}</div>`).join('');
+  let head = '<div></div>' + names.map(n => n === '*' ? `<div class="chd" style="--c:var(--clay)">${esc(T('cat_' + d.cat))}</div>` : `<div class="chd" style="--c:${n ? esc(d.colors[n] || '#555') : 'var(--late)'}">${n ? `<i class="dot" style="background:${esc(d.colors[n] || '#555')}"></i>${esc(n)}` : esc(T('unassigned'))}</div>`).join('');
   let body = `<div class="gut" style="height:${(H1 - H0) * PX}px">${gut}</div>`;
   const nowM = (() => { const t = new Date(d.now); const p = new Intl.DateTimeFormat('fr', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', hour12: false }).format(t).split(':'); return +p[0] * 60 + +p[1]; })();
   names.forEach(n => {
-    const ev = list.filter(s => (admin ? (s.who || '') === n : true)).map(s => ({ s, a: mm(s.time), b: mm(s.time) + (s.min || (s.type === 'acc' ? 45 : 60)) }));
+    const ev = list.filter(s => (admin && !ro ? (s.who || '') === n : true)).map(s => ({ s, a: mm(s.time), b: mm(s.time) + (s.min || (s.type === 'acc' ? 45 : 60)) }));
     ev.forEach(e => { const used = ev.filter(o => o !== e && o.lane !== undefined && o.a < e.b && o.b > e.a).map(o => o.lane); let k = 0; while (used.includes(k)) k++; e.lane = k; });
     ev.forEach(e => { e.n = Math.max(e.lane + 1, ...ev.filter(o => o.a < e.b && o.b > e.a).map(o => o.lane + 1)); });
     let g = ''; ev.forEach(e => { const s = e.s, w = 100 / e.n, col = s.who ? (d.colors[s.who] || '#555') : '#fff';
@@ -555,7 +572,7 @@ function calTab(d) {
     body += `<div class="cc" style="height:${(H1 - H0) * PX}px">${g}</div>`;
   });
   h += `<div class="cwx"><div class="cgrid" style="grid-template-columns:36px repeat(${names.length},minmax(${names.length > 3 ? 112 : 0}px,1fr))">${head}${body}</div></div>`;
-  if (sel) S.pin = `<div class="dockd" style="border-left:5px solid ${esc(kcol(sel))}"><div class="r1"><span class="ty">${esc(sel.time || T('no_hour'))}${sel.city ? ' · ' + esc(sel.city) : ''}</span><span class="pill st-${stClass(sel)}">${esc(sel.type === 'acc' ? kLabel(sel) : stLabel(sel))}</span></div><div class="rt">${routeTxt(sel)}</div>${cardDetail(sel, d, admin)}${admin ? adminActions(sel, d) : driverActions(sel)}</div>`;
+  if (sel) S.pin = `<div class="dockd" style="border-left:5px solid ${esc(kcol(sel))}"><div class="r1"><span class="ty">${esc(sel.time || T('no_hour'))}${sel.city ? ' · ' + esc(sel.city) : ''}</span><span class="pill st-${stClass(sel)}">${esc(sel.type === 'acc' ? kLabel(sel) : stLabel(sel))}</span></div><div class="rt">${routeTxt(sel)}</div>${cardDetail(sel, d, admin)}${ro ? '' : admin ? adminActions(sel, d) : driverActions(sel)}</div>`;
   else S.hint = 1;
   return h;
 }
@@ -587,8 +604,10 @@ function teamTab(d) {
 /* ---- Compte ---- */
 function accTab(d) {
   const drv = d.role === 'driver';
-  const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('dir'))}</div></span></div></div>`;
-  return `<h2 class="h">${esc(T('n_acc'))}</h2>${prof}<div class="set">
+  const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('cat_' + d.cat))}</div></span></div></div>`;
+  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', msg: 'n_msg', acc: 'n_acc' };
+  const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><span>${esc(T('cd_' + d.cat))}</span><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
+  return `<h2 class="h">${esc(T('n_acc'))}</h2>${role}${prof}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
@@ -612,7 +631,8 @@ function render() {
   const d = S.data; if (!d) return; setDir();
   if (d.role === 'driver' && !d.me.prof) return renderOnb();
   const admin = d.role === 'admin', keep = $('#mainb') && S.tabShown === S.tab ? $('#mainb').scrollTop : 0;
-  const tabs = admin ? [['day', 'day'], ['cal', 'cal'], ['alerts', 'bell'], ['team', 'team'], ...(d.admin_url ? [['adm', 'gear']] : []), ['acc', 'user']] : [['day', 'day'], ['cal', 'cal'], ['msg', 'mail'], ['acc', 'user']];
+  const TI = { day: 'day', cal: 'cal', alerts: 'bell', team: 'team', adm: 'gear', msg: 'mail', acc: 'user' }, ro = d.role === 'viewer';
+  const tabs = (d.tabs || ['day', 'cal', 'acc']).map(k => [k, TI[k] || 'user']);
   if (!tabs.find(t => t[0] === S.tab)) S.tab = 'day';
   if (S.tab === 'team' && S.map && !S.th && S.mapOn && $('#fleetmap')) return;   // la carte reste en place : se met à jour toute seule
   if (!(S.tab === 'team' && S.map && !S.th) && (S.mapOn || fleetMap)) stopFleet();
@@ -626,8 +646,8 @@ function render() {
   if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
   if (S.push === 'denied' && S.tab === 'day') main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
   if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
-  else main += S.tab === 'day' ? (admin ? adminDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
-  if (S.tab === 'day' && !admin && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
+  else main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'cal' ? calTab(d) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
+  if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   const showDay = ['day', 'cal'].includes(S.tab), isToday = d.day === d.today;
   const ttl = showDay ? (admin ? T('dir') : T('n_day')) : T('n_' + (S.tab === 'alerts' ? 'alerts' : S.tab === 'team' ? 'team' : S.tab === 'msg' ? 'msg' : S.tab === 'adm' ? 'adm' : 'acc'));
   const dayHdr = `<div class="dt">${esc(ttl)}</div>`;

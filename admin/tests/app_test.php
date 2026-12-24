@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_app_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'team_views'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
@@ -117,7 +117,10 @@ $mkdev((int)$hz['id'], 0, 0, 5); ok(app_me() !== null, 'sin marcar: dentro duran
 $mkdev((int)$hz['id'], 0, 0, 13); ok(app_me() === null, 'sin marcar: a las 13 h se cierra');
 db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,scope) VALUES ('gest','Gestor','" . pw_hash('motdepasse123') . "','ac','view','" . gmdate('Y-m-d H:i:s') . "','stays','*')");
 $gs = q("SELECT id FROM cal_users WHERE username='gest'")->fetch(); $mkdev((int)$gs['id'], 1, 1);
-ok(app_me() === null && app_me(true) !== null, 'un gestor de alojamientos no entra en la app pero sí conserva la sesión del calendario');
+ok(app_me() !== null && app_role(app_me()) === 'viewer', 'un gestor de alojamientos entra en la app, en solo lectura');
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,scope) VALUES ('sincal','Sin','" . pw_hash('motdepasse123') . "','','view','" . gmdate('Y-m-d H:i:s') . "','coord','')");
+$sc9 = q("SELECT id FROM cal_users WHERE username='sincal'")->fetch(); $mkdev((int)$sc9['id'], 1, 1);
+ok(app_me() === null && app_me(true) !== null, 'una cuenta de coordinación sin calendarios no entra en la app');
 $n0 = app_device_count((int)$hz['id']); ok($n0 >= 1 && app_revoke_all((int)$hz['id']) === $n0 && app_device_count((int)$hz['id']) === 0, 'revocar cierra todos los dispositivos de la persona');
 
 /* --- Itinéraire, position en attente de départ, ville --- */
@@ -257,5 +260,31 @@ ok(tc_events('ac', $day9, $day9, $exd) === [], 'el chófer sigue sin ver los alo
 bk_log_add($rChf, $rChf . '-out', 'addr', 'Riad Y', 'Hôtel Z', 'Mohamed'); bk_log_add($rChf, $rChf . '-out', 'zzz', '', 'texto libre', 'Badr');
 $lg9 = bk_log_get([$rChf])[$rChf] ?? []; ok(count($lg9) === 2 && $lg9[0]['f'] === 'addr' && $lg9[0]['old'] === 'Riad Y' && $lg9[1]['f'] === 'note', 'notas de cambio guardadas (campo desconocido → nota)');
 $ev9 = array_column(tc_events('tr', $day9, $day9), null, 'id'); ok(count($ev9[$rChf . '-out']['log']) === 2 && $ev9[$rArr . '-out']['log'] === [], 'cada reserva lleva sus notas de cambio');
-db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
+/* --- roles de solo lectura en la app: gestor de alojamientos / excursiones / coordinación --- */
+$nw9 = gmdate('Y-m-d H:i:s');
+$ins9 = fn($un, $role, $cals, $lvl, $scope) => db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,scope) VALUES ('$un','$un','x','$cals','$lvl','$nw9','$role','$scope')");
+$ins9('gst', 'stays', '', 'view', 'maj'); $ins9('gst2', 'stays', '', 'view', 'otra'); $ins9('gtr', 'tours', '', 'view', 'agafay'); $ins9('gcv', 'coord', 'tr', 'view', ''); $ins9('gce', 'coord', 'tr,ex', 'edit', ''); $ins9('gnone', 'coord', '', 'view', '');
+$U9 = fn($un) => q('SELECT * FROM cal_users WHERE username=?', [$un])->fetch();
+ok(app_role($U9('gst')) === 'viewer' && app_role($U9('gtr')) === 'viewer' && app_role($U9('gcv')) === 'viewer' && app_role($U9('gce')) === 'admin' && app_role($U9('gnone')) === null, 'rol app: gestores y coordinación lectura = viewer; sin calendarios = sin acceso');
+ok(app_tabs($U9('exd')) === ['day', 'cal', 'msg', 'acc'] && app_tabs($U9('gst')) === ['day', 'cal', 'acc'] && app_tabs($boss9) === ['day', 'cal', 'alerts', 'team', 'adm', 'acc'] && app_tabs($U9('gnone')) === [], 'pestañas por rol, las manda el servidor');
+$sv9 = fn($un) => array_column(app_services($day9, null, $U9($un)), 'id');
+$rAcc2 = $mk9('acc', ['guests' => 1, 'nights' => 1, 'arr' => '16:00'], 'otra', 'Otra villa', $day9, ics_add_days($day9, 1));
+$rAcc3 = $mk9('acc', ['guests' => 2, 'nights' => 1, 'arr' => '17:00'], 'maj', 'Majorelle 2', $day9, ics_add_days($day9, 1));
+ok(in_array($rAcc3, $sv9('gst'), true) && !in_array($rAcc2, $sv9('gst'), true) && !in_array($rExc, $sv9('gst'), true) && !in_array($rArr . '-out', $sv9('gst'), true), 'gestor de alojamientos: solo SUS alojamientos, ni excursiones ni trayectos');
+ok($sv9('gtr') === [$rExc] || $sv9('gtr') === [], 'gestor de excursiones: solo sus excursiones');
+ok(in_array($rArr . '-out', $sv9('gcv'), true) && !in_array($rExc, $sv9('gcv'), true) && !in_array($rAcc3, $sv9('gcv'), true), 'coordinación (lectura) con calendario de trayectos: solo trayectos');
+$pl9 = app_day_payload($U9('gst'), $day9); ok($pl9['role'] === 'viewer' && $pl9['edit'] === false && $pl9['drivers'] === [] && $pl9['tabs'] === ['day', 'cal', 'acc'] && $pl9['cat'] === 'stays' && $pl9['scope'] === ['Majorelle'] || $pl9['scope'] === [], 'payload del gestor: sin edición, sin chóferes, categoría y elementos');
+ok(array_filter($pl9['services'], fn($x) => isset($x['total']) || isset($x['email']) || isset($x['rest'])) === [], 'el gestor no recibe dinero ni correos');
+ok(app_action('start', $U9('gst'), array_column(app_services($day9), null, 'id')[$rArr . '-out'], null) !== null, 'un gestor de solo lectura no puede empezar un servicio');
+ok(app_loc_save($U9('gst'), 31.6, -8.0) === false, 'solo el chófer guarda posición');
+db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings');; foreach (['gst','gst2','gtr','gcv','gce','gnone'] as $x9) db()->exec("DELETE FROM cal_users WHERE username='$x9'"); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
+
+/* --- «Qui voit quoi» se calcula con las barreras reales --- */
+$mx = tm_role_matrix();
+ok(in_array('Équipe', $mx['admin'][2], true) && in_array('Journal d\'activité', $mx['admin'][2], true) && in_array('Codes promo et ambassadeurs', $mx['admin'][2], true), 'matriz: el administrador lo ve todo (también Équipe y Journal)');
+ok(!in_array('Équipe', $mx['manager'][2], true) && !in_array('Journal d\'activité', $mx['manager'][2], true) && in_array('Réservations et clients', $mx['manager'][2], true), 'matriz: el gestor admin no ve Équipe ni Journal');
+ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_array('Factures', $mx['reception'][2], true) && !in_array('Réservations et clients', $mx['reception'][2], true) && count(array_filter($mx['reception'][2], fn($x) => str_starts_with($x, 'Logements'))) === 1 && in_array('Chauffeurs (créer, modifier, retirer)', $mx['reception'][2], true), 'matriz: recepción solo logements y chóferes');
+ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
+ok($mx['driver'][2] === [] && $mx['stays'][2] === [] && $mx['boss'][2] === [], 'matriz: las cuentas del calendario no tienen acceso al admin');
+foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl === 'owner') === (tm_probe_admin(['role' => $rl]) !== [] && in_array('Équipe', tm_probe_admin(['role' => $rl]), true)), "Équipe solo para el propietario ($rl)");
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
