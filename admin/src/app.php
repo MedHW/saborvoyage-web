@@ -375,10 +375,11 @@ function app_tick(bool $force = false): array {
 function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token('cron-app'); }
 
 /* ---------- Réponses JSON pour l'application ---------- */
-function app_public(array $s, bool $admin): array {
+function app_public(array $s, bool $admin, bool $money = true): array {
     $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref'];
     $o = array_intersect_key($s, array_flip($keep));
-    if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
+    if ($admin) $o['pos'] = $s['pos'];
+    if ($admin && $money) $o['rest'] = $s['rest'] ?? '';   // la recepción no ve importes de clientes
     return $o;
 }
 /* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */
@@ -437,7 +438,7 @@ function app_day_payload(array $u, string $day): array {
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
     return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
-        'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col,
+        'services' => array_map(fn($s) => app_public($s, $admin, !rcp_locked_cal($u)), $sv), 'drivers' => $drivers, 'colors' => $col,
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
