@@ -1,0 +1,82 @@
+/* Carte des logements (stays-map.js). Sobre : papier, encre, arcille. Panneau à droite sur ordinateur, feuille en bas sur mobile. */
+.sm-wrap{margin:0 0 30px}
+.sm-cap{margin:0 0 12px;font-size:15px;color:var(--mut)}
+.sm{position:relative;height:min(580px,74vh);min-height:420px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#F6EEE1;isolation:isolate}
+.sm .sm-map{position:absolute;inset:0;width:auto;height:auto}
+.sm .maplibregl-canvas{outline:0}
+.sm .maplibregl-ctrl-group{border-radius:6px;box-shadow:0 1px 0 rgba(26,21,18,.08),0 6px 16px -8px rgba(26,21,18,.35)}
+.sm .maplibregl-ctrl-group button{width:36px;height:36px}
+.sm .maplibregl-ctrl-attrib{font-size:11px}
+
+/* pastilles de villes */
+.sm-cities{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.sm-cities[hidden]{display:none}
+.sm-cities button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.sm-cities button small{color:var(--mut);font-weight:600;margin-left:4px}
+.sm-cities button[aria-pressed=true]{background:var(--earth);border-color:var(--earth);color:#fff}
+.sm-cities button[aria-pressed=true] small{color:rgba(255,255,255,.7)}
+.sm-cities button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* repères : prix « dès … » dans une pastille avec petite pointe */
+.sm-pin{position:relative;display:block;border:0;background:none;padding:0 0 9px;margin:0;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+.sm-chip{display:block;white-space:nowrap;background:#fff;color:var(--ink);border:1px solid rgba(26,21,18,.18);border-radius:6px;padding:7px 11px;font-weight:700;font-size:14px;line-height:1;letter-spacing:-.01em;box-shadow:0 1px 0 rgba(26,21,18,.06),0 8px 18px -8px rgba(26,21,18,.45);transition:background .18s,color .18s,transform .18s}
+.sm-chip small{font-weight:600;font-size:11px;color:var(--mut);margin-right:2px;transition:color .18s}
+.sm-tip{position:absolute;left:50%;bottom:2px;width:10px;height:10px;margin-left:-5px;background:#fff;border-right:1px solid rgba(26,21,18,.18);border-bottom:1px solid rgba(26,21,18,.18);transform:rotate(45deg);transition:background .18s}
+.sm-pin:hover .sm-chip,.sm-pin:focus-visible .sm-chip{transform:translateY(-2px)}
+.sm-pin:focus-visible{outline:0}.sm-pin:focus-visible .sm-chip{outline:2px solid var(--acc);outline-offset:2px}
+.sm-pin.on .sm-chip{background:var(--acc);color:#fff;border-color:var(--acc2)}
+.sm-pin.on .sm-chip small{color:rgba(255,255,255,.8)}
+.sm-pin.on .sm-tip{background:var(--acc);border-color:var(--acc2)}
+
+/* carte très dézoomée : pastille réduite, sans prix */
+.sm.sm-far .sm-chip{width:16px;height:16px;padding:0;font-size:0;border-radius:50%;background:var(--acc);border:2px solid #fff;box-shadow:0 2px 8px rgba(26,21,18,.4)}
+.sm.sm-far .sm-chip *{display:none}.sm.sm-far .sm-tip{display:none}.sm.sm-far .sm-pin{padding-bottom:0;transform:translateY(8px)}
+
+/* point d'arrivée du trajet affiché */
+.sm-poi{display:grid;place-items:center}
+.sm-poi span{background:var(--earth);color:#fff;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 8px 18px -8px rgba(26,21,18,.6);border:2px solid #fff}
+
+/* fiche du logement */
+.sm-panel{position:absolute;z-index:3;top:12px;right:12px;bottom:12px;width:336px;max-width:calc(100% - 24px);background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 20px 44px -22px rgba(26,21,18,.55);overflow:auto;overscroll-behavior:contain;
+  transform:translateX(calc(100% + 24px));visibility:hidden;transition:transform .32s cubic-bezier(.22,.8,.3,1),visibility 0s .32s}
+.sm.open .sm-panel{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.22,.8,.3,1)}
+.sm-x{position:absolute;z-index:2;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.94);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(26,21,18,.25)}
+.sm-x:focus-visible,.sm-sp button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sm-ph{display:block;aspect-ratio:16/9;background:var(--sand);overflow:hidden}
+.sm-ph img{display:block;width:100%;height:100%;object-fit:cover}
+.sm-bd{padding:16px 16px 18px}
+.sm-bd h3{margin:0;font-size:21px;line-height:1.15;letter-spacing:-.02em}
+.sm-loc{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.sm-pr{margin:10px 0 0;font-size:14px;color:var(--mut)}.sm-pr b{font-size:19px;color:var(--acc);letter-spacing:-.02em}
+.sm-go{width:100%;margin-top:14px;min-height:46px}
+.sm-bd h4{margin:20px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.sm-sp{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sm-sp li{border-bottom:1px solid var(--line)}
+.sm-sp button{width:100%;display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:12px;padding:12px 4px;border:0;background:none;font:inherit;color:var(--ink);text-align:start;cursor:pointer;border-radius:6px;-webkit-tap-highlight-color:transparent}
+.sm-sp button:hover{background:var(--soft)}
+.sm-sp svg{color:var(--acc)}
+.sm-n{min-width:0}.sm-n b{display:block;font-size:15px;font-weight:700}.sm-n small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-t{text-align:end;white-space:nowrap}.sm-t b{display:block;font-size:15px}.sm-t span{display:block;font-size:12.5px;color:var(--mut)}
+.sm-w{display:inline-block;width:46px;height:14px;border-radius:4px;background:linear-gradient(90deg,var(--soft),#fff,var(--soft));background-size:200% 100%;animation:smw 1.1s linear infinite}
+@keyframes smw{to{background-position:-200% 0}}
+.sm-sp button[aria-pressed=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--acc)}
+[dir=rtl] .sm-sp button[aria-pressed=true]{box-shadow:inset -3px 0 0 var(--acc)}
+.sm-hint{margin:10px 0 0;font-size:13px;color:var(--mut)}
+
+/* mobile : la fiche monte du bas, la carte reste visible au-dessus */
+@media(max-width:720px){
+  .sm{height:min(600px,calc(100svh - 190px));min-height:430px}
+  body.sm-open .chpill{display:none}
+  body.sm-open .wafab{display:none}
+  .sm-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:62%;transform:translateY(calc(100% + 16px))}
+  .sm-panel{max-height:56%}
+  .sm-ph{position:absolute;top:12px;inset-inline-start:12px;width:72px;height:72px;aspect-ratio:auto;border-radius:6px}
+  .sm-bd{padding:12px 14px 14px}
+  .sm-bd h3,.sm-loc,.sm-pr{margin-inline-start:84px}
+  .sm-bd h3{font-size:18px;padding-inline-end:40px;min-height:0}
+  .sm-pr{margin-top:6px}
+  .sm-go{margin-top:20px}
+  .sm-chip{padding:8px 11px;font-size:14px}
+  .sm-cap{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.sm-panel,.sm.open .sm-panel,.sm-chip,.sm-w{transition:none;animation:none}}

@@ -270,7 +270,7 @@ function resa_detail(array $u, string $ref): never {
     $alerts = ''; foreach ($d['alerts'] ?? [] as $al) $alerts .= '<li>' . h((string)$al) . '</li>';
     $dl = function(array $L): string { $o = ''; foreach ($L as $l) $o .= '<dt>' . h($l[0]) . '</dt><dd>' . $l[1] . '</dd>'; return '<dl class="rs-dl">' . $o . '</dl>'; };
     $svc = [];
-    foreach (voucher_lines($b) as $l) { if (in_array($l[0], ['Référence', 'Service', 'Total', 'Payé en ligne', 'Reste à régler sur place'], true)) continue; $svc[] = [$l[0], h($l[1])]; }
+    foreach (voucher_lines($b) as $l) { if (in_array($l[0], ['Référence', 'Service', 'Total', 'Payé en ligne', 'Reste à régler sur place'], true)) continue; $svc[] = [$l[0], isset($l[2]) ? '<a href="' . h($l[2]) . '" target="_blank" rel="noopener">' . h($l[1]) . '</a>' : h($l[1])]; }
     if ($b['kind'] === 'transfer' && !empty($d['from'])) {
         $svc[] = ['Trajet retenu', (int)($d['km'] ?? 0) . ' km · ' . (($d['tkind'] ?? '') === 'city' ? 'tarif ville' : 'tarif aéroport') . (!empty($d['map']) && str_starts_with((string)$d['map'], 'http') ? ' · <a href="' . h($d['map']) . '" target="_blank" rel="noopener">voir la carte</a>' : '')
           . '<small>Départ : ' . h(($d['from']['name'] ?? '') . ' (' . ($d['from']['city'] ?? '') . ', ' . ($d['from']['src'] ?? '') . ')') . '<br>Arrivée : ' . h(($d['to']['name'] ?? '') . ' (' . ($d['to']['city'] ?? '') . ', ' . ($d['to']['src'] ?? '') . ')') . '</small>'];

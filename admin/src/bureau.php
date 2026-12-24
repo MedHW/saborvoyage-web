@@ -382,6 +382,7 @@ function mail_table(array $rows, bool $hl = false): string {
     $n = count($rows); $i = 0;
     foreach ($rows as $r) { $i++; $bd = $i < $n ? 'border-bottom:1px solid #E2D9CC;' : '';
         $o .= '<tr><td valign="top" style="padding:11px 14px 11px 0;' . $bd . 'color:#6F655C;font-size:12px;letter-spacing:.08em;text-transform:uppercase;width:38%">' . h($r[0]) . '</td><td valign="top" style="padding:10px 0;' . $bd . 'color:#1A1512;font-size:15px"><b style="font-weight:600">'
-          . ($hl ? '<span style="background:#dbe8ff;color:#0b3f9a;border-radius:3px;padding:0 2px">' . h($r[1]) . '</span>' : h($r[1])) . '</b></td></tr>'; }
+          . (isset($r[2]) && preg_match('#^https://#', (string)$r[2]) ? '<a href="' . h($r[2]) . '" style="color:#8F3B1F;text-decoration:underline">' . h($r[1]) . '</a>'   // fila con enlace [etiqueta, texto, URL]
+             : ($hl ? '<span style="background:#dbe8ff;color:#0b3f9a;border-radius:3px;padding:0 2px">' . h($r[1]) . '</span>' : h($r[1]))) . '</b></td></tr>'; }
     return $o . '</table></td></tr></table>';
 }

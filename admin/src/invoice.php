@@ -288,7 +288,7 @@ function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
       . ($btns !== '' ? '<p style="margin:20px 0 6px">' . $btns . '</p>' : '')
       . '<p style="margin:14px 0 0;font-size:14px"><a href="' . h(public_base() . lang_prefix($lang) . '/annulation') . '" style="color:#8F3B1F">' . h($T['btn_policy']) . '</a></p>'
       . ($test ? '<p style="background:#fff3cd;color:#5c4a00;padding:10px 14px;border-radius:4px;font-size:13px;margin:16px 0 0">TEST : aucun paiement réel.</p>' : '');
-    $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . mail_fill_text($intro, $V) . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n";
+    $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . mail_fill_text($intro, $V) . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . (isset($r[2]) ? ' ' . $r[2] : '') . "\n";
     if ($row) $text .= "\n" . ($T['btn_invoice'] ?? 'PDF') . ' : ' . admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k . "\n";
     $text .= "\n" . mail_fill_text($T['closing'], $V) . "\n" . mail_fill_text($T['footer_note'], $V) . "\n"; $title = mail_fill_text($title, $V);
     $subject = ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']);

@@ -66,7 +66,7 @@ function rcp_page(array $u, string $path): bool {
 }
 function rcp_api_ok(string $path, string $method): bool {
     if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
-    return (bool)preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete)$#', $path);
+    return (bool)preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete|geo/resolve)$#', $path);
 }
 function rcp_gate(array $u, string $path, string $method): void {
     if (($u['role'] ?? '') !== 'reception') return;
