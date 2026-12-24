@@ -115,7 +115,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
-    if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet(), 'now' => gmdate('c')]); }
+    if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet($au), 'now' => gmdate('c')]); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');
@@ -175,6 +175,7 @@ if (str_starts_with($path, '/app/api/')) {
     if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');
         $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping', 'issue'], true) ? (string)($in['d'] ?? '') : null);
+        if ($s && $isAdmin && !app_only_mine($au, [$s])) $s = null;   // calendrier non autorisé pour cette coordination
         if (!$s) json_out(['error' => 'Service introuvable (réservation annulée, non payée ou hors de la période).'], 404);
         $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($au);
         $lat = isset($in['lat']) && is_numeric($in['lat']) ? (float)$in['lat'] : null; $lng = isset($in['lng']) && is_numeric($in['lng']) ? (float)$in['lng'] : null;
