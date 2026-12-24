@@ -59,7 +59,11 @@ function dgm_page(array $u, string $path = '/modifications', string $method = 'G
     if (!dgm_role_view($u)) { if ($path === '/modifications/cal.json') json_out(['error' => 'accès refusé'], 403); http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>'); }
     ensure_booking_schema(); dgm_schema();
     if (preg_match('#^/modifications/(SV-[A-Z0-9]{7})$#', $path, $m)) dgm_detail($u, $m[1], $method);
-    if ($path === '/modifications/cal.json') json_out(['ev' => dgm_cal_events((string)($_GET['from'] ?? ''), (string)($_GET['to'] ?? ''))]);
+    if ($path === '/modifications/cal.json') {   // l'e-mail du client ne sort que pour le propriétaire (les montants, jamais)
+        $ev = dgm_cal_events(is_string($_GET['from'] ?? null) ? $_GET['from'] : '', is_string($_GET['to'] ?? null) ? $_GET['to'] : '');
+        if (!dgm_role_manual($u)) foreach ($ev as &$e) unset($e['email']);
+        unset($e); json_out(['ev' => $ev]);
+    }
     if ($path === '/modifications/calendrier' && dgm_cal_ready()) dgm_cal_page($u);
     if ($path !== '/modifications') { http_response_code(404); shell($u, 'dgm', 'Introuvable', '<h1>Introuvable</h1>'); }
     $all = ($_GET['f'] ?? '') === 'all'; $qs = is_string($_GET['q'] ?? null) ? trim(mb_substr($_GET['q'], 0, 60)) : '';
@@ -178,7 +182,7 @@ function dgm_cal_events(string $from, string $to): array {
     foreach ($raw as [$cal, $e]) {
         $m = $mods[$e['ref']] ?? null; $ch = $m ? array_column($m['ch'], 'new', 'f') : [];
         $v = array_intersect_key($e, array_flip(['id', 'ref', 'kc', 'ext', 'date', 'min', 'client', 'phone', 'email', 'pax', 'from', 'to', 'label', 'vehicle', 'flight', 'note', 'who', 'lang', 'hotel', 'nights', 'sign'])) + ['ext' => false, 'time' => (string)($e['time'] ?? ''), 'kc' => 'exc'];
-        $v['whoc'] = $col[$e['who'] ?? ''] ?? ''; $v['log'] = array_map(fn($l) => ['f' => $l['f'], 'o' => $l['old'], 'n' => $l['new'], 'by' => $l['by'], 'at' => $l['at']], $e['log'] ?? []);
+        $v['whoc'] = $col[$e['who'] ?? ''] ?? ''; $v['log'] = array_map(fn($l) => ['f' => $l['f'], 'old' => $l['old'], 'new' => $l['new'], 'by' => $l['by'], 'at' => $l['at']], $e['log'] ?? []);
         $put = function (array $v, string $fd, string $ft) use ($m, $ch, &$out): void {
             if ($m) {
                 $st = ['pending' => 'wait', 'applied' => 'done', 'rejected' => 'no'][$m['status']];
