@@ -46,18 +46,42 @@ q("INSERT INTO amb_payouts (partner,amount_c,paid_on,created_at) VALUES ('Ana',1
 ok(amb_week('2026-12-19') === '2026-S51', 'semana ISO');
 
 /* ---- avis au collaborateur ---- */
-q("UPDATE promo_campaigns SET partner_email='ana@collab.test' WHERE id=2");
-ok(amb_clean_email(' Ana@Collab.test ') === 'ana@collab.test' && amb_clean_email('') === '' && amb_clean_email('nope') === null, 'validación del e-mail');
-q("UPDATE bookings SET customer_name='Jean Dupont', phone='+33600000000', starts_on='2026-12-30' WHERE ref='SV-T1'");
-$b1 = q("SELECT * FROM bookings WHERE ref='SV-T1'")->fetch();
-$sent = amb_notify($b1, 'pay'); $raw = (string)@file_get_contents($cap);
-ok($sent, 'aviso de reserva enviado');
-$dec = quoted_printable_decode($raw) . base64_decode(preg_replace('/\s+/', '', (string)(preg_match('/base64\R\R([\s\S]*?)(\R--|$)/', $raw, $m) ? $m[1] : '')) ?: '');
-ok(str_contains($raw . $dec, 'SV-T1') && str_contains($raw . $dec, 'Jean Dupont') && str_contains($raw . $dec, '2026-12-30') && str_contains($raw . $dec, '1 000,00'), 'lleva cliente, referencia, fecha y precio pagado');
-ok(!str_contains($raw . $dec, '+33600000000') && !str_contains($raw . $dec, 'a@x.com'), 'sin teléfono ni correo del cliente');
-$len = strlen($raw); ok(!amb_notify($b1, 'pay') && strlen((string)file_get_contents($cap)) === $len, 'no se repite');
-$bt = q("SELECT * FROM bookings WHERE ref='SV-T4'")->fetch(); ok(!amb_notify($bt, 'pay'), 'las reservas TEST no avisan');
-$bp = q("SELECT * FROM bookings WHERE ref='SV-T5'")->fetch(); ok(!amb_notify($bp, 'pay'), 'las no pagadas no avisan');
-$bz = q("SELECT * FROM bookings WHERE ref='SV-T6'")->fetch(); ok(!amb_notify($bz, 'pay'), 'sin e-mail del colaborador no se envía');
-ok(amb_notify($b1, 'mod', [['Date', '2026-12-30', '2027-01-02']], 'SV-T1-M1') && ($raw2 = (string)file_get_contents($cap)) && str_contains(quoted_printable_decode($raw2) . implode('', array_map(fn($x) => (string)base64_decode(preg_replace('/\\s+/', '', $x)), preg_match_all('/base64\\R\\R([\\s\\S]*?)(?=\\R--|$)/', $raw2, $mm) ? $mm[1] : [])), 'Réservation modifiée'), 'aviso de modificación');
+function mails(): array { // [destinatario, asunto, cuerpos decodificados] de cada correo capturado
+    global $cap; $o = [];
+    foreach (preg_split('/^(?=To: )/m', (string)@file_get_contents($cap), -1, PREG_SPLIT_NO_EMPTY) as $r) {
+        $body = quoted_printable_decode($r);
+        if (preg_match_all('/base64\s*?\R(?:[\w-]+:.*\R)*\R([A-Za-z0-9+\/=\s]+)/', $r, $m)) foreach ($m[1] as $x) $body .= base64_decode(preg_replace('/\s+/', '', $x));
+        preg_match('/^To: (.*)$/m', $r, $t); preg_match('/^Subject: (.*(?:\R[ \t].*)*)/m', $r, $su);
+        $o[] = [trim($t[1] ?? ''), iconv_mime_decode($su[1] ?? '', 2, 'UTF-8'), $body];
+    }
+    return $o;
+}
+function b(string $ref): array { return booking_get($ref); }
+ok(amb_clean_email(' Ana@Collab.test ') === 'ana@collab.test' && amb_clean_email('') === '' && amb_clean_email('nope') === null && amb_clean_email("a@x.fr\nBcc: b@x.fr") === null, 'validación del e-mail');
+ok(amb_sync_email(2, 'Ana', 'ana@collab.test', true) === 'ana@collab.test', 'e-mail guardado');
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,active,unlimited,partner,comm_bp,created_at) VALUES ('Ana 2',0,'pct',5,'acc',1,1,'Ana',2000,'2026-12-01')");
+ok(amb_sync_email(4, 'Ana', '', true) === 'ana@collab.test', 'una campaña nueva hereda el e-mail del mismo embajador');
+amb_sync_email(4, 'Ana', '', false); ok(q("SELECT COUNT(*) c FROM promo_campaigns WHERE partner_email<>''")->fetch()['c'] == 0, 'borrarlo lo quita de todas sus campañas');
+amb_sync_email(2, 'Ana', 'ana@collab.test', false);
+q("UPDATE bookings SET customer_name='Jean Dupont', email='jean@client.test', phone='+33600000000', item_label='RAK → Riad Secret', starts_on='2026-12-30', ends_on='2026-12-30'");
+ok(amb_notify(b('SV-T1')), 'aviso de reserva enviado');
+$m = mails()[0] ?? ['', '', ''];
+ok($m[0] === 'ana@collab.test' && str_contains($m[1], 'SV-T1'), 'destinatario y asunto');
+ok(str_contains($m[2], 'Jean Dupont') && str_contains($m[2], 'mercredi 30 décembre 2026') && str_contains($m[2], '1 000,00 MAD'), 'cliente, fecha y precio pagado');
+ok(!preg_match('/600000000|jean@client|Riad Secret/', $m[2]), 'sin teléfono, correo ni trayecto del cliente');
+ok(!amb_notify(b('SV-T1')) && count(mails()) === 1, 'no se repite');
+ok(!amb_notify(b('SV-T4')) && !amb_notify(b('SV-T5')) && !amb_notify(b('SV-T6')) && !amb_notify(b('SV-T7')), 'sin aviso: TEST, no pagada, sin e-mail, código normal');
+ok(amb_notify(b('SV-T2')) && str_contains(mails()[1][2], '700,00 MAD'), 'acompte: indica lo que falta por pagar');
+ok(amb_notify(b('SV-T3')) && str_contains(mails()[2][2], '500,00 MAD') && !str_contains(mails()[2][2], 'Reste'), 'saldo cobrado en destino: cuenta como pagado');
+ok(!amb_notify(b('SV-T1'), 'mod', [['Téléphone', '+33600000000', '+33611111111'], ['E-mail', 'jean@client.test', 'j2@client.test']], 'M1') && count(mails()) === 3, 'cambio de teléfono o correo: no se envía nada');
+ok(amb_notify(b('SV-T1'), 'mod', [['Date', 'mercredi 30 décembre 2026', 'samedi 2 janvier 2027'], ['Téléphone', '+33600000000', '+33611111111']], 'M2'), 'cambio de fecha: aviso');
+$m = mails()[3]; ok(str_contains($m[2], 'samedi 2 janvier 2027') && !preg_match('/6(0{8}|1{8})/', $m[2]) && str_contains($m[1], 'modifiée'), 'solo la fecha, nunca el teléfono');
+ok(!amb_notify(b('SV-T1'), 'mod', [['Date', 'x', 'y']], 'M2') && amb_notify(b('SV-T1'), 'mod', [['Heure', '10:00', '11:00']], 'M3'), 'una vez por modificación');
+$pre = b('SV-T1'); q("UPDATE bookings SET status='cancelled' WHERE ref='SV-T1'");
+ok(amb_notify($pre, 'mod', [['Statut', 'Confirmée', 'Annulée']], 'M4') && str_contains(mails()[5][1], 'annulée'), 'cancelación desde Modifications');
+q("UPDATE bookings SET status='refunded', refunded_c=paid_c WHERE ref='SV-T1'");
+ok(!amb_notify(b('SV-T1'), 'cancel') && count(mails()) === 6, 'reembolso posterior: no se avisa dos veces');
+q("UPDATE bookings SET status='refunded', refunded_c=paid_c WHERE ref='SV-T2'");
+ok(amb_notify(b('SV-T2'), 'cancel') && str_contains(mails()[6][2], 'Remboursé au client') && str_contains(mails()[6][2], '300,00 MAD'), 'reembolso directo: importe reembolsado');
+ok((int)q("SELECT MAX(LENGTH(k)) c FROM meta WHERE k LIKE 'amb:%'")->fetch()['c'] <= 40, 'la clave cabe en meta.k (40)');
 echo $fail ? "$fail fallos\n" : "OK\n"; exit($fail ? 1 : 0);

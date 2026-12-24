@@ -203,7 +203,7 @@ function resa_detail(array $u, string $ref): never {
             } else $err = 'Rien à encaisser : le solde est déjà marqué comme encaissé.';
         } elseif ($a === 'cancel') {
             $n = q("UPDATE bookings SET status='cancelled', updated_at=? WHERE id=? AND status IN ('pending','failed','paid')", [$now, $b['id']])->rowCount();
-            if ($n) { unblock_calendar($b); if ($b['status'] === 'paid') app_booking_closed($b); if ($b['status'] !== 'paid') promo_release($ref); audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $ok = 'Réservation annulée, les dates sont libérées.' . ($b['status'] === 'paid' ? ' Pensez à rembourser le client dans l\'espace Payzone, puis à le noter ici.' : ''); }
+            if ($n) { unblock_calendar($b); if ($b['status'] === 'paid') { app_booking_closed($b); try { amb_notify(booking_get($ref), 'cancel'); } catch (Throwable $e) {} } if ($b['status'] !== 'paid') promo_release($ref); audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $ok = 'Réservation annulée, les dates sont libérées.' . ($b['status'] === 'paid' ? ' Pensez à rembourser le client dans l\'espace Payzone, puis à le noter ici.' : ''); }
             else $err = 'Cette réservation ne peut plus être annulée.';
         } elseif ($a === 'refund') {
             $n = q("UPDATE bookings SET status='refunded', refunded_c=paid_c, updated_at=? WHERE id=? AND status IN ('paid','cancelled') AND paid_c>0", [$now, $b['id']])->rowCount();
@@ -212,6 +212,7 @@ function resa_detail(array $u, string $ref): never {
                 audit('remboursement_note', $u, 'booking', $ref, rs_mad((int)$b['paid_c']) . ' remboursés (virement fait dans l\'espace Payzone)'); $ok = 'Remboursement enregistré. Le virement lui-même se fait dans l\'espace Payzone.';
                 try { ensure_bureau_schema(); invoice_after_refund(booking_get($ref), $u); $ok .= ' L\'avoir correspondant est émis.'; } catch (Throwable $e) {}
                 tg_notify_booking('refund', booking_get($ref));
+                try { amb_notify(booking_get($ref), 'cancel'); } catch (Throwable $e) {}   // sans effet si l'annulation a déjà été annoncée
             } else $err = 'Aucun remboursement à enregistrer pour cette réservation.';
         } elseif ($a === 'done' || $a === 'undone') {
             ensure_done_column();
