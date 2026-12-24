@@ -154,6 +154,15 @@ function note_attempt(string $user, bool $ok): void {
     q('INSERT INTO attempts (ts,ip,username,ok) VALUES (?,?,?,?)', [gmdate('Y-m-d H:i:s'), client_ip(), $user, $ok ? 1 : 0]);
     q('DELETE FROM attempts WHERE ts<?', [gmdate('Y-m-d H:i:s', time() - 86400)]);
 }
+/** Aviso a Telegram (una vez por hora y IP) cuando un inicio de sesion se bloquea por demasiados intentos. Nunca rompe el login. */
+function login_alert(string $user): void {
+    try {
+        if (!function_exists('tg_ready') || !tg_ready()) return;
+        $ip = client_ip();
+        if (!nt_claim('la:' . substr(sha1($ip), 0, 12) . ':' . gmdate('YmdH'))) return;
+        tg_send('🔐 <b>Login admin bloqué</b> : trop de tentatives pour « ' . tg_h(mb_substr($user, 0, 40)) . ' » depuis ' . tg_h($ip) . '.', 'tot');
+    } catch (Throwable $e) {}
+}
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 function b32_enc(string $b): string {
     $bits = ''; foreach (str_split($b) as $c) $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
@@ -180,6 +189,31 @@ function totp_check(string $secret, string $code, int $last): ?int {
         if ($s > $last && hash_equals(totp_code($secret, $s), $code)) return $s;
     }
     return null;
+}
+
+
+/* ---------- Freno de peticiones (APIs publicas) ----------
+   Cuenta golpes por IP y cubo en la base; pasado el maximo responde 429. Si la base falla, deja pasar (nunca bloquea al cliente por un fallo nuestro). */
+function rate_limit(string $bucket, int $max, int $window): void {
+    try {
+        $ip = client_ip(); $now = time();
+        $k = substr($bucket . ':' . $ip, 0, 64);
+        $run = function () use ($k, $now, $window, $max) {
+            $n = (int)q('SELECT COUNT(*) c FROM rl_hits WHERE k=? AND ts>?', [$k, $now - $window])->fetch()['c'];
+            if ($n >= $max) return false;
+            q('INSERT INTO rl_hits (k,ts) VALUES (?,?)', [$k, $now]);
+            if (mt_rand(1, 50) === 1) q('DELETE FROM rl_hits WHERE ts<?', [$now - 3600]);
+            return true;
+        };
+        try { $ok = $run(); }
+        catch (Throwable $e) {
+            $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+            db()->exec("CREATE TABLE IF NOT EXISTS rl_hits (id $ai, k VARCHAR(64) NOT NULL, ts INT NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+            try { db()->exec('CREATE INDEX rl_hits_k ON rl_hits (k, ts)'); } catch (Throwable $e2) {}
+            $ok = $run();
+        }
+    } catch (Throwable $e) { return; }
+    if (!$ok) { header('Retry-After: ' . $window); json_out(['error' => 'Trop de requêtes, réessayez dans un instant.'], 429); }
 }
 
 /* ---------- Esquema ---------- */

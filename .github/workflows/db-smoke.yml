@@ -48,6 +48,8 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/perms_test.php
+      - name: Frein de requêtes (429)
+        run: php admin/tests/ratelimit_test.php
       - name: Clients (agrégats et page)
         run: php admin/tests/clients_test.php
       - name: Avisos Telegram (servidor simulado) y calendarios de reservas
