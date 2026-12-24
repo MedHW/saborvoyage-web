@@ -121,6 +121,8 @@ function shell(){
     const s=e.target.closest('[data-spot]');if(s)trip(+s.dataset.spot)});
   root.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sel){e.stopPropagation();close(true)}});
   swipe();
+  /* mobile : les boutons flottants s'effacent tant que la carte passe dessous, pour ne pas couvrir ses repères */
+  try{new IntersectionObserver(es=>document.body.classList.toggle('sm-under',es[es.length-1].isIntersecting),{rootMargin:'-78% 0px -9% 0px'}).observe(S.sm)}catch(e){}
   const wake=()=>{S.awake=true;show(0)};
   try{const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();wake()}},{rootMargin:'300px'});io.observe(root)}catch(e){wake()}
 }
