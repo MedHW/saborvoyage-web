@@ -72,9 +72,15 @@ function me(): ?array {
     if (empty($_SESSION['uid']) || empty($_SESSION['full'])) return null;
     if (time() - ($_SESSION['seen'] ?? 0) > (!empty($_SESSION['long']) ? 2592000 : 28800)) { session_destroy(); return null; }
     $u = q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['uid']])->fetch();
-    if (!$u) return null;
+    if (!$u || !sess_pw_ok('pv', $u)) { if ($u) { $_SESSION = []; session_destroy(); } return null; }
     $_SESSION['seen'] = time();
     return $u;
+}
+/** Une session ouverte ne survit pas à un changement de mot de passe : son empreinte est comparée à chaque requête. */
+function pw_mark(array $u): string { return substr(hash('sha256', 'pv|' . (string)$u['pass_hash']), 0, 16); }
+function sess_pw_ok(string $k, array $u): bool {
+    if (!isset($_SESSION[$k])) { $_SESSION[$k] = pw_mark($u); return true; }   // sessions ouvertes avant cette version
+    return hash_equals((string)$_SESSION[$k], pw_mark($u));
 }
 function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception'], true); }
 

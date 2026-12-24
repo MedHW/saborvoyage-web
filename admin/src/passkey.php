@@ -131,6 +131,8 @@ function pk_trusted(array $u): bool {
     pk_schema();
     return (bool)q('SELECT 1 FROM adm_trust WHERE user_id=? AND tok_hash=? AND expires_at>?', [$u['id'], hash('sha256', $t), gmdate('Y-m-d H:i:s')])->fetch();
 }
+/** Compte repris en main par le propriétaire (mot de passe, 2FA, rôle, désactivation) : plus aucun appareil de confiance ; $keys : retire aussi empreintes et Face ID. */
+function pk_forget(int $uid, bool $keys): void { pk_schema(); q('DELETE FROM adm_trust WHERE user_id=?', [$uid]); if ($keys) q('DELETE FROM adm_passkey WHERE user_id=?', [$uid]); }
 function pk_trust_clear(array $u): void {
     pk_schema(); q('DELETE FROM adm_trust WHERE user_id=?', [$u['id']]);
     setcookie(PK_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
@@ -139,7 +141,7 @@ function pk_trust_clear(array $u): void {
 function pk_open_session(array $u, bool $long): void {
     session_regenerate_id(true);
     unset($_SESSION['pre']);
-    $_SESSION['uid'] = (int)$u['id']; $_SESSION['full'] = 1; $_SESSION['seen'] = time(); $_SESSION['long'] = $long ? 1 : 0;
+    $_SESSION['uid'] = (int)$u['id']; $_SESSION['full'] = 1; $_SESSION['pv'] = pw_mark($u); $_SESSION['seen'] = time(); $_SESSION['long'] = $long ? 1 : 0;
     q('UPDATE users SET last_login=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $u['id']]);
 }
 

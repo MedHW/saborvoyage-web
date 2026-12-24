@@ -463,7 +463,7 @@ if ($path === '/account') {
         elseif (!password_verify((string)$_POST['old'], $u['pass_hash'])) { $err = 'Mot de passe actuel incorrect.'; audit('mdp_echec', $u); }
         elseif ($_POST['new'] !== $_POST['new2']) $err = 'Les deux nouveaux mots de passe sont différents.';
         elseif ($e = pw_strong((string)$_POST['new'])) $err = $e;
-        else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
+        else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); $_SESSION['pv'] = pw_mark(q('SELECT pass_hash FROM users WHERE id=?', [$u['id']])->fetch()); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
     }
     shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>' . pk_account_card($u) . ($rcpA ? '<p class="hint">Votre mot de passe est géré par le propriétaire.</p>' . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') : '')
       . ($rcpA ? '' : ('<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'

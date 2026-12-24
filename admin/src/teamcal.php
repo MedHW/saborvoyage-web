@@ -61,7 +61,7 @@ function tc_me(): ?array {
     if (time() - ($_SESSION['tc_seen'] ?? 0) > 28800) { unset($_SESSION['tc_uid']); return null; }
     ensure_tc_schema();
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$_SESSION['tc_uid']])->fetch();
-    if (!$u) { unset($_SESSION['tc_uid']); return null; }
+    if (!$u || rcp_pair_off($u) || !sess_pw_ok('tc_pv', $u)) { unset($_SESSION['tc_uid'], $_SESSION['tc_pv']); return null; }
     $_SESSION['tc_seen'] = time();
     return $u;
 }
@@ -71,7 +71,7 @@ function tc_login(string $username, string $password): array {
     $un = mb_strtolower(trim($username)); $key = mb_substr('tc:' . $un, 0, 40);
     if (throttled($key)) return [null, 'Trop d\'essais. Patientez un quart d\'heure.'];
     $u = q('SELECT * FROM cal_users WHERE username=? AND active=1', [$un])->fetch();
-    if ($u && $u['pass_hash'] === '') $u = null; // fiche sans accès (chauffeur sans connexion)
+    if ($u && ($u['pass_hash'] === '' || rcp_pair_off($u))) $u = null; // fiche sans accès (chauffeur sans connexion)
     $ok = password_verify($password, $u['pass_hash'] ?? '$2y$10$usesomesillystringforsaltuQyMmd0hx0b6gX2n1b8e9o3yCnqXe');
     note_attempt($key, $u && $ok);
     if (!$u || !$ok) return [null, 'Identifiant ou mot de passe incorrect.'];
@@ -273,6 +273,9 @@ function tc_assign(array $u, string $ev, string $who): array {
     $who = mb_substr($who, 0, 60);
     $cur = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
     if ($who !== '' && $who !== $cur && !in_array($who, tc_people(), true)) return [false, 'Choisissez un chauffeur de la liste.'];
+    if ($cur !== '' && $cur !== $who && function_exists('app_driver_user')) {   // le service n'est plus à lui : ses anciens avis (client, adresse) disparaissent
+        try { ensure_app_schema(); if ($od = app_driver_user($cur)) q('DELETE FROM app_msg WHERE user_id=? AND ev=?', [$od['id'], $ev]); } catch (Throwable $e) {}
+    }
     if ($who === '') q('DELETE FROM cal_assign WHERE ev=?', [$ev]);
     elseif (q('SELECT 1 FROM cal_assign WHERE ev=?', [$ev])->fetch()) q('UPDATE cal_assign SET who=?, by_user=?, updated_at=? WHERE ev=?', [$who, $u['username'], gmdate('Y-m-d H:i:s'), $ev]);
     else q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, $who, $u['username'], gmdate('Y-m-d H:i:s')]);

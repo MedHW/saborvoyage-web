@@ -63,7 +63,7 @@ function tgd_hook_set(): array {
 function tgd_hook_active(): bool { try { return (tg_call('getWebhookInfo')['result']['url'] ?? '') === tgd_hook_url(); } catch (Throwable $e) { return false; } }
 
 /* ---------- Entrada del webhook ---------- */
-function tgd_user_by_chat(string $chat): ?array { $u = q('SELECT * FROM cal_users WHERE tg_chat=? AND active=1', [$chat])->fetch(); return $u ?: null; }
+function tgd_user_by_chat(string $chat): ?array { $u = q('SELECT * FROM cal_users WHERE tg_chat=? AND active=1', [$chat])->fetch(); return $u && !rcp_pair_off($u) ? $u : null; }
 function tgd_reply(string $chat, string $html, ?array $kb = null): void {
     $p = ['chat_id' => $chat, 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true]; if ($kb) $p['reply_markup'] = ['inline_keyboard' => $kb];
     try { tg_call('sendMessage', $p); } catch (Throwable $e) {}

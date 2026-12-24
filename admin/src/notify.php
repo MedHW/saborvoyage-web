@@ -409,8 +409,8 @@ function calendars_page(array $u): never {
         $url = cal_url($f); $wc = preg_replace('#^https?://#', 'webcal://', $url); $ev = cal_events($f);
         $up = array_values(array_filter($ev, fn($e) => substr($e['a'], 0, 10) >= today_ma()));
         $blocks .= '<section class="cl-sec"><div class="cl-head"><h2>' . h($label) . '</h2>'
-          . '<div class="cl-sub"><label class="cl-link"><span>Lien d\'abonnement (secret)</span><input readonly value="' . h($url) . '" onclick="this.select()"></label>'
-          . '<a class="sv-btn ghost" href="' . h($wc) . '">S\'abonner (Apple / Outlook)</a></div></div>'
+          . (can_edit($u) ? '<div class="cl-sub"><label class="cl-link"><span>Lien d\'abonnement (secret)</span><input readonly value="' . h($url) . '" onclick="this.select()"></label>'
+          . '<a class="sv-btn ghost" href="' . h($wc) . '">S\'abonner (Apple / Outlook)</a></div>' : '') . '</div>'
           . '<h3 class="cl-h3">À venir <small>' . count($up) . ' sur ' . count($ev) . ' au total</small></h3>' . cal_upcoming_html($up) . '</section>';
     }
     $inner = '<h1>Calendriers</h1>' . nt_flash($err, $ok)

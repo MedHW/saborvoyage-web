@@ -4,7 +4,7 @@ declare(strict_types=1);
 const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendriers', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
-    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => 'contenu', '/taches' => 'contenu', '/api' => 'contenu', '/promos' => 'promos', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/api' => 'contenu', '/promos' => 'promos', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
         '/calendriers' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
@@ -20,7 +20,7 @@ function sup_scope(array $u): ?array {
 function sup_allows(array $u, string $section): bool {
     if ($section === '') return true;
     if ($section === '#owner') return ($u['role'] ?? '') === 'owner';
-    $sc = sup_scope($u);
+    $sc = sup_scope($u);   // '#team' : travail interne, jamais pour un compte limité à des sections
     return $sc === null || in_array($section, $sc, true);
 }
 /** Clé du jeton de connexion directe dans `meta` : la colonne k est un VARCHAR(40), la clé doit y tenir EXACTEMENT (sinon MySQL la tronque et le jeton n'est jamais retrouvé). */
@@ -29,7 +29,13 @@ function sso_key(string $prefix, string $t): string { return $prefix . substr(ha
 function rcp_locked_cal(array $c): bool {
     $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
     $r = q('SELECT role FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
-    return $r && $r['role'] === 'reception';
+    return $r && $r['role'] !== 'owner';   // si le propriétaire change ensuite son rôle, l'accès application ne devient pas « direction » pour autant
+}
+/** L'accès application d'une réceptionniste suit son compte : désactivé dans l'administration, il l'est partout, tout de suite. */
+function rcp_pair_off(array $c): bool {
+    $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
+    $r = q('SELECT role, active FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
+    return $r && (!(int)$r['active'] || !in_array($r['role'], ['reception', 'owner'], true));
 }
 /** Accueil de la réception : trois grandes entrées. */
 function rcp_home(array $u): never {
