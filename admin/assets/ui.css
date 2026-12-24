@@ -647,6 +647,13 @@ body.ui .mx input:not([type=checkbox]){width:100%;box-sizing:border-box;min-widt
 .sv-t{width:100%;background:var(--surface);border:1px solid var(--line);font-size:14.5px}.sv-t th{font-size:13px;font-weight:600;color:var(--mute);text-align:left}.sv-t th,.sv-t td{padding:12px 14px}.sv-t td{border-top:1px solid var(--line2)}
 .dg-card{border-radius:var(--rl)}.dg-chip{border-radius:var(--rs)}
 
+.sv-card{box-sizing:border-box;max-width:100%}
+@media(min-width:760px){.sv-card.g2{width:min(820px,100%);max-width:none !important;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.sv-card.g2>.sv-btn,.sv-card.g2>.full{grid-column:1/-1}}
+@media(max-width:899px){.sv-t{display:block;overflow-x:auto}}
+/* position Google Maps d'une résidence (carte ouverte dans l'en-tête de la fiche) */
+.sv-head>.sv-gpin{flex:1 1 100%;min-width:0;max-width:none;box-sizing:border-box;border-radius:var(--rl);background:var(--surface);border-color:var(--line);margin:0}
+.ed-top.nm+form>.sv-head:has(>.sv-gpin){flex-wrap:wrap}
+
 /* accueil : chiffres et listes */
 .kpi b,.rs-kp b,.kp b{font-size:26px}
 .hp .blk h2,.rs h2,.st-lead h2,.sv-tm-sec h2,.sv-tm-h2,.cl-h3{text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}
