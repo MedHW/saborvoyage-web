@@ -66,13 +66,14 @@ const fmtT=m=>m>=60?Math.floor(m/60)+(AR()?' س ':' h ')+String(m%60).padStart(2
 const fmtK=k=>num(k<10?Math.round(k*10)/10:Math.round(k),1)+(AR()?' كم':' km');
 
 /* ---------- projection de la carte dessinée ---------- */
-const AX={W:8192,H:4608,lat0:31.629,lon0:-8,S:.9752380952380952,OFF:350,R:6378137};
+/* W,H : cadre du dessin ; X,Y : décalage du cadre par rapport au dessin d'origine 8192×4608 ; SQ : côté du carré (512×2^n) de la pyramide de tuiles */
+const AX={W:8192,H:4608,X:0,Y:0,SQ:8192,lat0:31.629,lon0:-8,S:.9752380952380952,OFF:350,R:6378137};
 function axo(lat,lng){
   const q=Math.PI/180,my=l=>AX.R*Math.log(Math.tan(Math.PI/4+l*q/2)),k=Math.cos(AX.lat0*q);
   const E=AX.R*(lng-AX.lon0)*q*k,N=(my(lat)-my(AX.lat0))*k;
-  return [AX.W/2+((E-N)/Math.SQRT2-AX.OFF)*AX.S,AX.H/2-(E+N)/Math.SQRT2*.5*AX.S]}
-const ll=(x,y)=>[(.25+x/AX.W*.25)*360-180,Math.atan(Math.sinh(Math.PI*(1-2*(.25+y/AX.W*.25))))*180/Math.PI];
-const zoomOf=k=>2+Math.log2(k*AX.W/512);/* k : pixels d'écran par pixel d'image */
+  return [4096+AX.X+((E-N)/Math.SQRT2-AX.OFF)*AX.S,2304+AX.Y-(E+N)/Math.SQRT2*.5*AX.S]}
+const ll=(x,y)=>[(.25+x/AX.SQ*.25)*360-180,Math.atan(Math.sinh(Math.PI*(1-2*(.25+y/AX.SQ*.25))))*180/Math.PI];
+const zoomOf=k=>2+Math.log2(k*AX.SQ/512);/* k : pixels d'écran par pixel d'image */
 const inside=([x,y],m)=>x>m&&x<AX.W-m&&y>m&&y<AX.H-m;
 /* quelques lieux nommés sur le dessin : fr, en, es, ar ; le rang dit à partir de quel zoom */
 const MARKS=[
@@ -135,7 +136,7 @@ function axoStyle(){
   const box=(x0,y0,x1,y1)=>{const a=ll(x0+e,y1-e),b=ll(x1-e,y0+e);return [a[0],a[1],b[0],b[1]]};
   const size=(window.devicePixelRatio||1)>1.4?256:512;/* écran fin : un niveau de tuiles de plus */
   const src=(o,z0,z1)=>({type:'raster',tiles:[u],tileSize:size,minzoom:z0,maxzoom:z1,bounds:o});
-  return {version:8,sources:{all:src(box(0,0,AX.W,AX.H),2,7)},
+  return {version:8,sources:{all:src(box(0,0,AX.W,AX.H),2,3+Math.log2(AX.SQ/512))},
     layers:[{id:'bg',type:'background',paint:{'background-color':PAPER}},
       {id:'all',type:'raster',source:'all',paint:{'raster-fade-duration':260}}]}}
 function view(n){
@@ -151,7 +152,7 @@ async function build(v){
   return new Promise(res=>{
     let m,done=false;const fin=ok=>{if(done)return;done=true;clearTimeout(t);res(ok)};
     const t=setTimeout(()=>fin(false),12000);
-    try{m=v.map=new v.gl.Map({container:box,style:ax?axoStyle():base.style,center:ax?ll(4100,2500):[HOME.lng,HOME.lat],zoom:ax?zoomOf(.16):11,
+    try{m=v.map=new v.gl.Map({container:box,style:ax?axoStyle():base.style,center:ax?ll(4100+AX.X,2500+AX.Y):[HOME.lng,HOME.lat],zoom:ax?zoomOf(.16):11,
       maxZoom:ax?zoomOf(1.900):18,renderWorldCopies:!ax,attributionControl:false,cooperativeGestures:true,fadeDuration:0,dragRotate:false,pitchWithRotate:false,
       pixelRatio:Math.min(window.devicePixelRatio||1,2),canvasContextAttributes:{antialias:false},
       locale:{'CooperativeGesturesHandler.WindowsHelpText':h[0],'CooperativeGesturesHandler.MacHelpText':h[1],'CooperativeGesturesHandler.MobileHelpText':h[2],'NavigationControl.ZoomIn':z[0],'NavigationControl.ZoomOut':z[1]}})}catch(e){return fin(false)}
@@ -160,7 +161,7 @@ async function build(v){
     m.addControl(new v.gl.AttributionControl({compact:true,customAttribution:ax?'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>':undefined}),'bottom-left');
     m.once('load',()=>{try{
       if(!ax)R.tint(m);
-      const none={type:'FeatureCollection',features:[]},cap={'line-cap':'round','line-join':'round'},w=ax?(a,b)=>['interpolate',['linear'],['zoom'],3,a,6,b]:(a,b)=>['interpolate',['linear'],['zoom'],8,a,15,b],tr={duration:240};
+      const none={type:'FeatureCollection',features:[]},cap={'line-cap':'round','line-join':'round'},w=ax?(a,b)=>['interpolate',['linear'],['zoom'],zoomOf(.125),a,zoomOf(1),b]:(a,b)=>['interpolate',['linear'],['zoom'],8,a,15,b],tr={duration:240};
       m.addSource('sm-r',{type:'geojson',data:none});m.addSource('sm-h',{type:'geojson',data:none});
       m.addLayer({id:'sm-case',type:'line',source:'sm-r',layout:cap,paint:{'line-color':'#fff','line-width':w(8,12),'line-opacity-transition':tr}});
       m.addLayer({id:'sm-line',type:'line',source:'sm-r',layout:cap,paint:{'line-color':ACC,'line-width':w(4.500,7),'line-opacity-transition':tr}});
@@ -169,6 +170,7 @@ async function build(v){
       if(ax)MARKS.forEach(k=>{const el=document.createElement('span');el.className='sm-mark';el.setAttribute('translate','no');el.setAttribute('aria-hidden','true');/* MapLibre écrit l'opacité du repère : la nôtre va sur l'enfant */
         el.appendChild(document.createElement('span')).textContent=k[{fr:3,en:4,es:5,ar:6}[lang()]||3];
         v.marks.push({rank:k[0],el:el.firstChild,mk:new v.gl.Marker({element:el,anchor:'center',offset:[0,-8]}).setLngLat(v.P(k[1],k[2])).addTo(m)})});
+      if(ax&&window.StaysLife)try{v.life=StaysLife.on(m,{url:new URL(base.axo,document.baseURI).href,ll,off:[AX.X,AX.Y]})}catch(e){}
       let last=0;
       m.on('move',()=>{if(S.v!==v)return;edges();const n=performance.now();if(n-last>90){last=n;tidy()}});
       m.on('moveend',()=>{if(S.v===v){edges();tidy()}});
@@ -290,6 +292,7 @@ async function show(dur){
   S.root.style.display='';
   place(v);
   const swap=S.v!==v,first=!S.v;S.v=v;S.moved=false;
+  if(V.axo&&V.axo.life)V.axo.life.run(v===V.axo);
   v.map.resize();v.map.stop();leash(v,true);
   if(swap){/* la nouvelle vue part d'un peu plus loin et se pose pendant le fondu */
     S.sm.dataset.view=v.n;aim(0);
