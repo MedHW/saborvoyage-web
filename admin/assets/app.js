@@ -66,7 +66,7 @@ function list(kind){
     const s=kind==='acc'?x.units.length+(x.units.length>1?' appartements':' appartement')+(x.from?' · dès '+money(x.from)+' / nuit':''):kind==='exc'?(x.special?'★ Spéciale · ':'')+(x.t==='att'?'Attraction':'Excursion')+' · '+esc(x.d)+' · '+money(+x.p||0)+' / personne'+(x.promo&&x.promo.on?' · −'+(+x.promo.pct||0)+' %':''):x.seats+' places · '+x.bags+' valises';
     return '<li class="sv-item'+(kind==='fleet'?' noimg':'')+'">'+(kind==='fleet'?'':'<img src="'+img(th)+'" alt="" loading="lazy">')+'<div class="sv-it"><b>'+esc(t)+'</b><span>'+s+'</span></div>'+
      '<div class="sv-acts"><button data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter"'+(i?'':' disabled')+'>↑</button><button data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre"'+(i<L.length-1?'':' disabled')+'>↓</button>'+
-     '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button><button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button></div></li>';
+     '<button class="w" data-act="edit" data-id="'+esc(x.id)+'">Modifier</button>'+(RCP?'':'<button class="w x" data-act="del" data-id="'+esc(x.id)+'">Supprimer</button>')+'</div></li>';
   };
   return '<div class="sv-head"><h2>'+m.tab+'</h2><button class="sv-btn" data-act="new">+ '+m.add+'</button></div>'+
    (L.length?'<ul class="sv-list">'+L.map(row).join('')+'</ul>':'<p class="sv-empty">Rien ici pour le moment. Ajoutez le premier avec le bouton ci-dessus.</p>')+
