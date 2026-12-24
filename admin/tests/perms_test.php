@@ -16,7 +16,8 @@ foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'tgdrv'] as $f) requ
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $fail = 0; $n = 0;
 function ok(bool $c, string $w): void { global $fail, $n; $n++; if (!$c) { $fail++; echo " FAIL $w\n"; } elseif (getenv('SV_V')) echo "  ok  $w\n"; }
 
-if (getenv('SV_RESET') && is_mysql()) { db()->exec('SET FOREIGN_KEY_CHECKS=0'); foreach (db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t) db()->exec("DROP TABLE `$t`"); }
+$wipe = function () { if (!getenv('SV_RESET') || !is_mysql()) return; db()->exec('SET FOREIGN_KEY_CHECKS=0'); foreach (db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t) db()->exec("DROP TABLE `$t`"); };
+$wipe();
 create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure(); mad_mark(); ensure_tc_schema(); ensure_app_schema();
 $seed = json_decode(file_get_contents("$root/src/seed.json"), true);
 foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? [] as $i => $d) { $id = $d['id']; unset($d['id']); $d['o'] = $i; doc_put($k, $id, $d, 'install'); }
@@ -132,4 +133,5 @@ $post(['do' => 'setpw', 'password' => 'otra-clave-22']); $r = $alive(); ok($r[0]
 app('recep', null, 'otra-clave-22'); ok($code === 200, 'clave nueva válida en la app'); web('recep', null, 'otra-clave-22'); ok($code === 302, 'clave nueva válida en el calendario'); app('recep'); ok($code !== 200, 'clave antigua rechazada');
 $b = app('chofer'); $jefe->go("$A/users/c/$ch", ['do' => 'toggle', 'csrf' => $jefe->csrf("$A/users/c/$ch")]); ok($b->go("$C/app/api/day?d=$day")[0] === 401, 'chófer desactivado: fuera al instante');
 
+$wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
