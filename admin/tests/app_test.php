@@ -312,4 +312,8 @@ if ($acc9 && !empty($acc9['units'][0])) {
 $bad = false; try { dcr_create(['kind' => 'transfer', 'name' => '', 'date' => $dd, 'time' => '10:00', 'from' => 'a', 'to' => 'b'], $own); } catch (BookingError $e) { $bad = true; } ok($bad, 'DCR: exige nombre del cliente');
 ok(rcp_page(['role' => 'reception'], '/reservations-externes') === true && rcp_page(['role' => 'reception'], '/reservations') === false, 'DCR: recepción entra en reservas externas pero no en Réservations');
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); doc_del('exc', 'dcrx'); doc_del('acc', 'dcra');
+/* --- ningun importe ni correo de cliente llega a recepcion, choferes ni viewers --- */
+$mny = ['total', 'paid', 'rest', 'email'];
+$svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'total' => '300 MAD', 'paid' => '200 MAD', 'email' => 'a@b.c', 'client' => 'C'];
+ok(array_intersect($mny, array_keys(app_public($svx, true, false))) === [] && array_intersect($mny, array_keys(app_public($svx, false, true))) === [] && count(array_intersect($mny, array_keys(app_public($svx, true, true)))) === 4, 'app_public: recepcion y chofer sin importes ni correos (incl. pendiente de cobro); direccion con todo');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
