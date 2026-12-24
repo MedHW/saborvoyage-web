@@ -67,3 +67,6 @@
   .dg-r{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px}.dg-dl{column-gap:18px}.dg-bt .sv-btn{flex:1 1 100%}.dg-dlg .sv-btn{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.dg *,.dg *::after,.dg *::details-content,.dg-dlg{animation:none !important;transition:none !important}}
+
+/* rayons : ceux du thème de l'admin (ui.css) */
+.dg-list,.dg-empty,.dg-card,.dg-side,.dg-dlg{border-radius:var(--rl,3px)}.dg-ic,.dg-money,.dg-opt label{border-radius:var(--r,3px)}.dg-chip,.dg-tabs b{border-radius:var(--rs,3px)}.dg-list{overflow:hidden}.dg-dec::before{border-radius:50%}
