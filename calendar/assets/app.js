@@ -162,6 +162,26 @@ const D = {
   push_state: ['Prévenu 1 h avant, même app fermée', 'Alerts 1 h before, even when closed', 'Aviso 1 h antes, aun cerrada', 'تنبيه قبل ساعة حتى والتطبيق مغلق'],
   keep_note: ['Connecté 90 jours sur cet appareil', 'Signed in 90 days on this device', 'Sesión de 90 días en este dispositivo', 'متصل 90 يومًا على هذا الجهاز'],
   back_trip: ['retour', 'return', 'regreso', 'عودة'],
+  k_ville: ['Trajet en ville', 'City transfer', 'Traslado en ciudad', 'نقل داخل المدينة'],
+  k_depart: ['Départ vers l\'aéroport', 'Departure to airport', 'Salida al aeropuerto', 'مغادرة إلى المطار'],
+  k_arrive: ['Arrivée à l\'aéroport', 'Airport arrival', 'Llegada al aeropuerto', 'وصول إلى المطار'],
+  k_chauf: ['Chauffeur privé', 'Private driver', 'Conductor privado', 'سائق خاص'],
+  k_exc: ['Excursion', 'Excursion', 'Excursión', 'رحلة'],
+  k_ci: ['Check-in', 'Check-in', 'Check-in', 'تسجيل الوصول'],
+  k_co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل المغادرة'],
+  from_l: ['Départ', 'From', 'Origen', 'من'], to_l: ['Arrivée', 'To', 'Destino', 'إلى'], pax_l: ['Personnes', 'People', 'Personas', 'الأشخاص'], flight_l: ['Vol', 'Flight', 'Vuelo', 'الرحلة'], email_l: ['E-mail', 'Email', 'Correo', 'البريد'], note_l: ['Note', 'Note', 'Nota', 'ملاحظة'],
+  f_stay: ['Logement', 'Stay', 'Alojamiento', 'الإقامة'], f_dur: ['Durée', 'Length', 'Duración', 'المدة'],
+  ext_b: ['Réservation externe · saisie à la main', 'External booking · added by hand', 'Reserva externa · añadida a mano', 'حجز خارجي · أُضيف يدويًا'],
+  legend: ['Couleurs', 'Colours', 'Colores', 'الألوان'],
+  no_hour: ['Sans heure', 'No time', 'Sin hora', 'بدون وقت'],
+  pax_n: ['%d pers.', '%d pax', '%d pers.', '%d أشخاص'],
+  lg_t: ['Changements', 'Changes', 'Cambios', 'تغييرات'],
+  lg_addr: ['Adresse', 'Address', 'Dirección', 'العنوان'], lg_day: ['Jour', 'Day', 'Día', 'اليوم'], lg_time: ['Heure', 'Time', 'Hora', 'الوقت'], lg_pax: ['Personnes', 'People', 'Personas', 'الأشخاص'], lg_note: ['Note', 'Note', 'Nota', 'ملاحظة'],
+  lg_add: ['Ajouter une note de changement', 'Add a change note', 'Añadir nota de cambio', 'إضافة ملاحظة تغيير'],
+  lg_ph: ['Ex. : nouvelle adresse du client…', 'E.g. client\'s new address…', 'Ej.: nueva dirección del cliente…', 'مثال: عنوان العميل الجديد…'],
+  lg_ok: ['Note ajoutée', 'Note added', 'Nota añadida', 'تمت الإضافة'],
+  p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
+  f_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'السيارة'], f_seats: ['Sièges enfant', 'Child seats', 'Sillas infantiles', 'مقاعد أطفال'], f_hotel: ['Prise en charge', 'Pick-up', 'Recogida', 'نقطة الانطلاق'], f_slot: ['Horaire', 'Time slot', 'Horario', 'الموعد'], f_sign: ['Pancarte', 'Name sign', 'Cartel', 'لافتة'], f_nights: ['%d nuit(s)', '%d night(s)', '%d noche(s)', '%d ليلة'], f_ref: ['Réf.', 'Ref.', 'Ref.', 'المرجع'],
 };
 let LANG = localStorage.getItem('sv_lang') || (navigator.language || 'fr').slice(0, 2);
 if (!LANGS.includes(LANG)) LANG = 'fr';
@@ -335,6 +355,39 @@ const tyIcon = s => s.type === 'exc' ? 'compass' : s.type === 'acc' ? 'key' : 'c
 const short = x => String(x || '').replace(/^Aéroport (de )?(Marrakech[- ]Menara|RAK)$/i, 'Aéroport');
 function routeTxt(s) { if (s.type === 'trf') return esc(short(s.from)) + ' <i>→</i> ' + esc(short(s.to)); if (s.type === 'chauf') return esc(s.from); return esc(s.label || s.from || ''); }
 function routeSub(s) { return s.type === 'exc' ? (s.hotel ? esc(s.hotel) : '') : s.type === 'chauf' ? esc(s.to || '') : ''; }
+/* Couleur par type de service : transferts (ville bleu, départ vert, arrivée rouge), chauffeur privé, excursion, check-in / check-out ; cadre jaune = réservation externe */
+const KIND_ORDER = ['ville', 'depart', 'arrive', 'chauf', 'exc', 'ci', 'co'];
+const kcOf = s => s.kc || (s.type === 'chauf' ? 'chauf' : s.type === 'exc' ? 'exc' : s.type === 'acc' ? 'ci' : 'ville');
+const kcol = s => ((S.data && S.data.kinds) || {})[kcOf(s)] || '#555';
+const kLabel = s => T('k_' + kcOf(s));
+const kBadge = s => `<span class="kb ${s.ext ? 'ext' : ''}" style="--k:${esc(kcol(s))}">${esc(kLabel(s))}</span>`;
+function legendBar() {
+  const K = (S.data && S.data.kinds) || {};
+  if (!S.lg) return `<button class="lk lgb" data-lg>${esc(T('legend'))} ${KIND_ORDER.map(k => `<i class="lgi" style="background:${esc(K[k] || '#555')}"></i>`).join('')}</button>`;
+  return `<div class="lgd"><button class="lk lgb" data-lg>${esc(T('legend'))} ▾</button>${KIND_ORDER.map(k => `<span><i style="background:${esc(K[k] || '#555')}"></i>${esc(T('k_' + k))}</span>`).join('')}<span><i class="ext" style="background:${esc(K.ci || '#555')}"></i>${esc(T('ext_b').split(' · ')[0])}</span></div>`;
+}
+const logTxt = l => (l.old ? esc(l.old) + ' → ' : '') + `<b>${esc(l.new)}</b>`;
+/* Tarjeta de una reserva: todas sus propiedades de un vistazo (misma para chófer y dirección; el dinero solo lo ve la dirección) */
+function cardDetail(s, d, admin) {
+  const row = (k, v) => v ? `<div class="kv"><span>${esc(T(k))}</span><b>${v}</b></div>` : '';
+  let h = `<div class="cd" style="--k:${esc(kcol(s))}"><div class="cdh">${kBadge(s)}<span class="cdr">${esc(s.ref || '')}</span></div>`;
+  if (s.ext) h += `<div class="extb">${esc(T('ext_b'))}</div>`;
+  if (s.type === 'acc') h += row('f_stay', esc(s.label || '')) + row('f_dur', s.nights ? esc(T('f_nights', s.nights)) : '');
+  else if (s.type === 'exc') h += row('k_exc', esc(s.label || '')) + row('f_slot', esc(s.slot || '')) + row('f_hotel', esc(s.hotel || ''));
+  else h += row('from_l', esc(s.from || '')) + row('to_l', esc(s.type === 'chauf' ? (s.to || '') : (s.to || ''))) + row('f_veh', esc(s.vehicle || '')) + row('f_sign', esc(s.sign || ''));
+  h += row('client_', esc(s.client || ''));
+  if (s.pax) h += row('pax_l', esc(T('pax_n', s.pax)));
+  if (s.flight) h += row('flight_l', esc(s.flight));
+  if (s.seats) h += row('f_seats', s.seats);
+  if (admin && s.email) h += row('email_l', esc(s.email));
+  if (s.note) h += row('note_l', esc(s.note));
+  if (admin && (s.total || s.rest)) h += row('p_total', esc(s.total || '')) + row('p_paid', esc(s.paid || '')) + (s.rest ? `<div class="kv rest"><span>${esc(T('p_rest'))}</span><b>${esc(s.rest)}</b></div>` : '');
+  if ((s.log || []).length) h += `<div class="lg"><small>${esc(T('lg_t'))}</small>${s.log.map(l => `<div class="lgl"><span class="lgf">${esc(T('lg_' + l.f))}</span>${logTxt(l)}<small>${esc(l.by)} · ${esc(String(l.at).slice(5, 16).replace('T', ' '))}</small></div>`).join('')}</div>`;
+  if (admin && d.edit) h += S.nf === s.id
+    ? `<form class="nf" data-nf="${esc(s.id)}"><div class="qs">${['addr', 'day', 'time', 'pax', 'note'].map(k => `<button type="button" data-nk="${k}" class="${(S.nk || 'note') === k ? 'on' : ''}">${esc(T('lg_' + k))}</button>`).join('')}</div><div class="row"><input name="t" maxlength="300" placeholder="${esc(T('lg_ph'))}"><button class="bt s">${esc(T('send'))}</button></div></form>`
+    : `<button class="lk nb" data-nf-open="${esc(s.id)}">+ ${esc(T('lg_add'))}</button>`;
+  return h + '</div>';
+}
 function mini(s, admin, d) {
   const px = s.pax ? `<span>${I('users')} ${s.pax}</span>` : '', fl = s.flight ? `<span>${I('plane')} ${esc(s.flight)}</span>` : '';
   const who = admin && s.who ? `<span style="color:${esc(d.colors[s.who] || '#555')}"><i class="dot" style="background:${esc(d.colors[s.who] || '#555')}"></i>${esc(s.who)}</span>` : '';
@@ -379,15 +432,15 @@ function primaryBtn(s) {
   return '';
 }
 function heroCard(s, label, d) {
-  return `<section class="hero st-${stClass(s)}"><div class="hl"><span>${esc(label)}${s.late ? ' · ' + esc(T('late')) : ''}</span><span>${I(tyIcon(s))}</span></div>
+  return `<section class="hero st-${stClass(s)} ${s.ext ? 'ext' : ''}" style="--k:${esc(kcol(s))}"><div class="hl"><span>${esc(label)} · ${esc(kLabel(s))}${s.late ? ' · ' + esc(T('late')) : ''}</span><span>${I(tyIcon(s))}</span></div>
     <div class="big">${esc(s.time || '—')}</div><div class="rt">${routeTxt(s)}${routeSub(s) ? `<small>${routeSub(s)}</small>` : ''}</div>
-    ${mini(s, false, d)}${s.client ? `<div class="cl">${esc(s.client)}</div>` : ''}${when(s)}${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}${driverActions(s, 1)}</section>`;
+    ${mini(s, false, d)}${s.client ? `<div class="cl">${esc(s.client)}</div>` : ''}${when(s)}${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}${(s.log || []).length ? `<div class="nt">${(s.log || []).slice(-2).map(l => esc(T('lg_' + l.f)) + ' : ' + logTxt(l)).join('<br>')}</div>` : ''}${driverActions(s, 1)}</section>`;
 }
 function rowCard(s, d, admin) {
   const o = S.open[s.id] ? true : false, st = stClass(s);
   const chip = s.late ? `<span class="chip" style="--c:var(--late)">${esc(T('late'))}</span>` : s.nodrv ? `<span class="chip" style="--c:var(--late)">${esc(T('unassigned_s'))}</span>` : s.state === 'doing' ? `<span class="chip" style="--c:var(--doing)">${esc(T('doing'))}</span>` : '';
-  let h = `<button class="vr ${st === 'done' ? 'done' : ''} ${s.late || s.nodrv ? 'pend' : ''}" style="--c:${stColor(s)}" data-open="${esc(s.id)}"><span class="tm3">${esc(s.time || '—')}</span><span class="m"><span class="rt">${routeTxt(s)}</span>${mini(s, admin, d)}</span>${chip}</button>`;
-  if (o) h += `<div class="exp">${admin ? adminActions(s, d) : driverActions(s)}</div>`;
+  let h = `<button class="vr ${st === 'done' ? 'done' : ''} ${s.late || s.nodrv ? 'pend' : ''} ${s.ext ? 'ext' : ''}" style="--c:${esc(kcol(s))}" data-open="${esc(s.id)}"><span class="tm3">${esc(s.time || '—')}</span><span class="m"><span class="kt" style="color:${esc(kcol(s))}">${esc(kLabel(s))}</span><span class="rt">${routeTxt(s)}</span>${mini(s, admin, d)}</span>${chip}</button>`;
+  if (o) h += `<div class="exp">${cardDetail(s, d, admin)}${admin ? adminActions(s, d) : driverActions(s)}</div>`;
   return h;
 }
 function groupRows(list, d, admin) {
@@ -482,9 +535,12 @@ function calTab(d) {
   const admin = d.role === 'admin', H0 = 7, H1 = 22, PX = 60, top = m => (m - H0 * 60) / 60 * PX;
   const mm = t => { if (!/^\d\d:\d\d$/.test(t || '')) return null; const [a, b] = t.split(':').map(Number); return a * 60 + b; };
   const list = (admin ? filtered(d) : d.services).filter(s => mm(s.time) !== null);
+  const untimed = (admin ? filtered(d) : d.services).filter(s => mm(s.time) === null);
   let h = admin ? filterBar(d) : `<h2 class="h">${esc(T('n_cal'))}</h2>`;
+  h += legendBar();
+  if (untimed.length) h += `<div class="sec2"><span>${esc(T('no_hour'))} · ${untimed.length}</span></div><div class="ut">${untimed.map(s => `<button class="uc ${s.ext ? 'ext' : ''} ${S.cs === s.id ? 'sel' : ''}" data-csel="${esc(s.id)}" style="--k:${esc(kcol(s))}"><b>${esc(kLabel(s))}</b>${esc(short(s.label || s.from || ''))}${s.who ? ' · ' + esc(s.who) : ''}</button>`).join('')}</div>`;
   const names = admin ? (S.f.drv !== 'all' && S.f.drv !== '-' ? [S.f.drv] : d.drivers.map(x => x.name).concat([''])) : [d.me.name];
-  const sel = list.find(s => s.id === S.cs);
+  const sel = list.concat(untimed).find(s => s.id === S.cs);
   let gut = ''; for (let hr = H0; hr <= H1; hr++) gut += `<div class="hr" style="top:${(hr - H0) * PX}px">${pad(hr)}</div>`;
   let head = '<div></div>' + names.map(n => `<div class="chd" style="--c:${n ? esc(d.colors[n] || '#555') : 'var(--late)'}">${n ? `<i class="dot" style="background:${esc(d.colors[n] || '#555')}"></i>${esc(n)}` : esc(T('unassigned'))}</div>`).join('');
   let body = `<div class="gut" style="height:${(H1 - H0) * PX}px">${gut}</div>`;
@@ -494,12 +550,12 @@ function calTab(d) {
     ev.forEach(e => { const used = ev.filter(o => o !== e && o.lane !== undefined && o.a < e.b && o.b > e.a).map(o => o.lane); let k = 0; while (used.includes(k)) k++; e.lane = k; });
     ev.forEach(e => { e.n = Math.max(e.lane + 1, ...ev.filter(o => o.a < e.b && o.b > e.a).map(o => o.lane + 1)); });
     let g = ''; ev.forEach(e => { const s = e.s, w = 100 / e.n, col = s.who ? (d.colors[s.who] || '#555') : '#fff';
-      g += `<button class="ev ${s.who ? '' : 'none'} ${s.state === 'done' ? 'done' : ''} ${S.cs === s.id ? 'sel' : ''}" data-csel="${esc(s.id)}" style="top:${top(e.a)}px;height:${Math.max(36, (e.b - e.a) / 60 * PX - 2)}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px);background:${esc(col)}"><b>${esc(s.time)}</b>${esc(short(s.type === 'trf' ? s.from : (s.label || s.from)))}</button>`; });
+      g += `<button class="ev ${s.who || !admin || s.type === 'acc' ? '' : 'none'} ${s.ext ? 'ext' : ''} ${s.state === 'done' ? 'done' : ''} ${S.cs === s.id ? 'sel' : ''}" data-csel="${esc(s.id)}" style="top:${top(e.a)}px;height:${Math.max(36, (e.b - e.a) / 60 * PX - 2)}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px);background:${esc(kcol(s))}"><b>${esc(s.time)}${s.pax ? ' · ' + s.pax + ' ' + I('users') : ''}</b>${esc(short(s.type === 'trf' ? s.from : (s.label || s.from)))}</button>`; });
     if (d.day === d.today && nowM >= H0 * 60 && nowM <= H1 * 60) g += `<div class="nowline" style="top:${top(nowM)}px"></div>`;
     body += `<div class="cc" style="height:${(H1 - H0) * PX}px">${g}</div>`;
   });
   h += `<div class="cwx"><div class="cgrid" style="grid-template-columns:36px repeat(${names.length},minmax(${names.length > 3 ? 112 : 0}px,1fr))">${head}${body}</div></div>`;
-  if (sel) S.pin = `<div class="dockd" style="border-left:5px solid ${sel.who ? esc(d.colors[sel.who] || '#555') : 'var(--late)'}"><div class="r1"><span class="ty">${esc(sel.time)} · ${esc(T('t_' + (sel.type === 'chauf' ? 'trf' : sel.type)))}${sel.city ? ' · ' + esc(sel.city) : ''}</span><span class="pill st-${stClass(sel)}">${esc(sel.type === 'acc' ? T('t_acc') : stLabel(sel))}</span></div><div class="rt">${routeTxt(sel)}</div>${sel.client ? `<div class="cl">${esc(sel.client)}</div>` : ''}${mini(sel, admin, d)}${admin ? adminActions(sel, d) : driverActions(sel)}</div>`;
+  if (sel) S.pin = `<div class="dockd" style="border-left:5px solid ${esc(kcol(sel))}"><div class="r1"><span class="ty">${esc(sel.time || T('no_hour'))}${sel.city ? ' · ' + esc(sel.city) : ''}</span><span class="pill st-${stClass(sel)}">${esc(sel.type === 'acc' ? kLabel(sel) : stLabel(sel))}</span></div><div class="rt">${routeTxt(sel)}</div>${cardDetail(sel, d, admin)}${admin ? adminActions(sel, d) : driverActions(sel)}</div>`;
   else S.hint = 1;
   return h;
 }
@@ -610,7 +666,7 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-pickx],[data-thread],[data-back],[data-cw],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-open],[data-csel],[data-assign],[data-pick],[data-pickx],[data-thread],[data-back],[data-cw],[data-lg],[data-nf-open],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a')) return;
   const g = k => b.dataset[k];
@@ -626,6 +682,9 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }
+  else if (b.hasAttribute('data-lg')) { S.lg = !S.lg; render(); }
+  else if (b.hasAttribute('data-nf-open')) { S.nf = g('nfOpen'); S.nk = 'note'; render(); }
+  else if (g('nk') !== undefined) { S.nk = g('nk'); render(); }
   else if (g('ik') !== undefined) { S.ik[b.dataset.ev] = g('ik'); render(); }
   else if (g('go') !== undefined) { S.tab = 'day'; S.focus = g('go'); S.open[g('go')] = true; render(); }
   else if (g('open') !== undefined) { if (e.target.closest('.exp,.act,.dp,.tl,.issue')) return; S.open[g('open')] = !S.open[g('open')]; render(); }
@@ -663,6 +722,7 @@ root.addEventListener('change', async e => {
 });
 root.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
+  if (f.hasAttribute('data-nf')) { const ev = f.dataset.nf, t = f.t.value.trim(); if (!t) return; try { await api('note', { ev, d: S.day, field: S.nk || 'note', text: t }); S.nf = null; toast(T('lg_ok')); await load(undefined, true); } catch (x) { toast(x.msg || T('err')); } return; }
   if (f.hasAttribute('data-if')) { const ev = f.dataset.if; if (!S.ik[ev]) return toast(T('pick_kind')); try { await api('issue', { ev, d: S.day, kind: S.ik[ev], text: f.t.value }); S.iss[ev] = false; S.ik[ev] = null; toast(T('issue_sent')); render(); } catch (x) { toast(x.msg || T('err')); } return; }
   if (f.hasAttribute('data-chat')) { const t = f.t.value; f.t.value = ''; await sendChat(t); return; }
   if (f.hasAttribute('data-prof')) {
