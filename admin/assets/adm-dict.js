@@ -277,4 +277,5 @@ ADM.rule(/^Commission gagnée (.+) · déjà versé (.+)$/,r=>['Commission earne
 ADM.rule(/^Versement enregistré : (.+) pour (.+)\.$/,r=>['Payout recorded: '+r[1]+' for '+r[2]+'.','Pago registrado: '+r[1]+' para '+r[2]+'.']);
 ADM.rule(/^Le montant dépasse ce qui reste à verser \((.+)\)\.$/,r=>['The amount exceeds what is left to pay ('+r[1]+').','El importe supera lo que queda por pagar ('+r[1]+').']);
 ADM.rule(/^Connecté : (.+)$/,r=>['Signed in: '+r[1],'Conectado: '+r[1]]);
+ADM.add({"Site et offre": ["Site and offer", "Web y oferta"], "Modifications": ["Changes", "Modificaciones"], "Réservations externes": ["External bookings", "Reservas externas"], "Trajets et alertes": ["Trips and alerts", "Trayectos y alertas"], "Mises à jour en attente": ["Pending updates", "Actualizaciones pendientes"], "Chauffeurs": ["Drivers", "Conductores"]});
 })();
