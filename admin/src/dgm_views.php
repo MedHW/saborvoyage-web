@@ -29,7 +29,8 @@ function dgm_card_rows(array $b, array $vals, array $changed = [], array $olds =
     $o = '<dl class="dg-dl">';
     foreach ($rows as [$f, $l, $v]) {
         $c = $f !== '' && isset($changed[$f]);
-        $o .= '<div' . ($c ? ' class="chg"' : '') . '><dt>' . h($l) . '</dt><dd>' . ($c && ($olds[$f] ?? '') !== '' ? '<s>' . h(in_array($f, ['total', 'status'], true) ? (string)$olds[$f] : dgm_show($f, (string)$olds[$f])) . '</s> ' : '') . '<span translate="no">' . h($v) . '</span></dd></div>';
+        $free = in_array($l, ['Nom', 'Véhicule'], true) || in_array($f, ['from', 'to', 'phone', 'email', 'flight'], true);   // valeurs saisies : jamais traduites
+        $o .= '<div class="' . ($f !== '' ? 'f-' . $f : '') . ($c ? ' chg' : '') . '"><dt>' . h($l) . '</dt><dd>' . ($c && ($olds[$f] ?? '') !== '' ? '<s>' . h(in_array($f, ['total', 'status'], true) ? (string)$olds[$f] : dgm_show($f, (string)$olds[$f])) . '</s> ' : '') . '<span' . ($free ? ' translate="no"' : '') . '>' . h($v) . '</span></dd></div>';
     }
     return $o . '</dl>';
 }

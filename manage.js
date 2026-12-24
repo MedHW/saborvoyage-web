@@ -3,7 +3,7 @@
    Rien n'est enregistré sans un récapitulatif confirmé par le client. */
 (function(){
 const {esc}=K;
-const T=x=>window.I18N?I18N.t(x):x;
+const T=x=>(window.I18N?I18N.t(x):x).replace(/ ([?!:])/g,'\u00a0$1');
 const API=()=>window.SV_API||'https://admin.saborvoyage.com';
 const L=(window.I18N&&I18N.L)||'fr';
 const U=p=>(L==='fr'?'':'/'+L)+p;

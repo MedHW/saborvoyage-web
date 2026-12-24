@@ -256,6 +256,7 @@
 .cd>div{display:grid;grid-template-columns:200px 1fr;gap:6px 24px;padding:14px 0;border-bottom:1px solid #E3E1DA}
 .cd dt{font-weight:700}
 .cd dd{margin:0;color:#3B2A20;max-width:60ch}
+.lg-txt h3{margin:22px 0 4px}.lg-txt .btn{text-decoration:none}
 .cd-more{display:flex;flex-wrap:wrap;gap:8px 18px}
 .cd-more a,.k-cd a{color:var(--acc);font-weight:700}
 .k-cd{margin:-4px 0 12px;font-size:14px}
@@ -290,6 +291,7 @@
 .btn.danger{background:#9B3326;color:#fff}.btn.danger:hover{background:#7F281D}
 .go .mg-in,.mg-one.mg-in{animation:mg-in .5s var(--ez) both}.go .mg-in:nth-child(2){animation-delay:.07s}.go .mg-in:nth-child(3){animation-delay:.14s}
 @keyframes mg-in{from{opacity:0;transform:translateY(10px)}}@keyframes mg-sp{to{transform:rotate(1turn)}}@keyframes mg-sk{to{background-position:-220% 0}}
+body:has(.mg) .chpill{display:none}
 @media(max-width:860px){.mg-g{grid-template-columns:minmax(0,1fr)}.mg-sum{position:static}.mg{padding-bottom:120px}}
 @media(max-width:480px){.mg-f{grid-template-columns:minmax(0,1fr)}.mg-dlg .btn,.mg-form>.mg-acts .btn{flex:1 1 100%}.mg-dlg{padding:22px}}
 @media(prefers-reduced-motion:reduce){.mg *,.mg-dlg{animation:none!important;transition:none!important}}
