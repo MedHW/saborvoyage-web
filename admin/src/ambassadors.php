@@ -46,9 +46,12 @@ function amb_got(array $b): int {
     $base = max(0, (int)$b['total_c'] - (int)$b['refunded_c']);
     return min($base, !empty($b['balance_paid_at']) ? $base : max(0, (int)$b['paid_c'] - (int)$b['refunded_c']));
 }
-function amb_dates(array $b): string {
+/** Une ligne pour un jour, deux pour un séjour ou un aller-retour. */
+function amb_dates(array $b): array {
     $a = (string)$b['starts_on']; $z = (string)$b['ends_on'];
-    return $z === '' || $z === $a ? ldate($a, 'fr') : ldate($a, 'fr') . ' → ' . ldate($z, 'fr');
+    if ($z === '' || $z === $a) return [['Date', ldate($a, 'fr')]];
+    [$x, $y] = $b['kind'] === 'acc' ? ['Arrivée', 'Départ'] : ['Aller', 'Retour'];
+    return [[$x, ldate($a, 'fr')], [$y, ldate($z, 'fr')]];
 }
 /** Seuls changements communiqués à un tiers. Tout autre libellé (téléphone, e-mail, vol, pancarte…) reste interne : la liste est fermée exprès. */
 const AMB_SHARED = ['Date', 'Heure', 'Date du retour', 'Heure du retour', 'Arrivée', 'Départ', 'Heure d\'arrivée'];
@@ -89,7 +92,7 @@ function amb_mail(array $b, string $event, array $changes, string $partner): arr
         'cancel' => ['Réservation annulée', 'Une réservation faite avec votre code a été annulée.'],
     ][$event];
     $amount = $event === 'cancel' && $refunded ? ['Remboursé au client', money((int)$b['refunded_c'])] : ['Payé par le client', money($got)];
-    $rows = [['Date', amb_dates($b)], ['Service', B_KIND[$b['kind']] ?? 'Service'], ['Référence', (string)$b['ref']]];
+    $rows = [...amb_dates($b), ['Service', B_KIND[$b['kind']] ?? 'Service'], ['Référence', (string)$b['ref']]];
     if ($event !== 'cancel' && $rest > 0) $rows[] = ['Reste à payer', money($rest)];
     $hello = 'Bonjour' . ($partner !== '' ? ' ' . $partner : '') . ',';
     $closing = 'Merci de faire voyager vos clients avec nous. Une question ? Répondez simplement à ce message.';
