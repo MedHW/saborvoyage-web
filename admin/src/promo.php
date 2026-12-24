@@ -71,7 +71,7 @@ function promo_extra_cols(): void {
     if ($done) return;
     $done = true;
     promo_scope_migrate();
-    foreach (['unlimited TINYINT NOT NULL DEFAULT 0', 'full_only TINYINT NOT NULL DEFAULT 0', "partner VARCHAR(80) NOT NULL DEFAULT ''", 'comm_bp INT NOT NULL DEFAULT 0'] as $def) {
+    foreach (['unlimited TINYINT NOT NULL DEFAULT 0', 'full_only TINYINT NOT NULL DEFAULT 0', "partner VARCHAR(80) NOT NULL DEFAULT ''", 'comm_bp INT NOT NULL DEFAULT 0', "partner_email VARCHAR(160) NOT NULL DEFAULT ''"] as $def) {
         $col = strtok($def, ' ');
         try { db()->query("SELECT $col FROM promo_campaigns LIMIT 1"); } catch (Throwable $e) { try { db()->exec("ALTER TABLE promo_campaigns ADD COLUMN $def"); } catch (Throwable $e2) {} }
     }

@@ -8,6 +8,7 @@ const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'fa
 const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'];
 require_once __DIR__ . '/promo.php';
 require_once __DIR__ . '/chauf.php';
+require_once __DIR__ . '/ambassadors.php';
 
 function pay_cfg(): array {
     $c = cfg()['payments'] ?? [];
@@ -744,6 +745,7 @@ function booking_apply_result(array $b, array $r): string {
     try { ensure_bureau_schema(); $b = booking_get($ref); invoice_after_payment($b, 'pay'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
     try { notify_manager(booking_get($ref), $conflict ? 'Réservation payée (CONFLIT DE DATES)' : 'Nouvelle réservation payée', ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : '') . 'Détails dans l\'administration.', $conflict ? 'alert' : 'booking'); } catch (Throwable $e) {}
     try { tg_notify_booking('pay', booking_get($ref)); } catch (Throwable $e) {}   // aviso Telegram: nunca afecta al pago
+    try { amb_notify(booking_get($ref), 'pay'); } catch (Throwable $e) {}   // aviso al embajador: nunca afecta al pago
     return 'paid';
 }
 
