@@ -149,6 +149,7 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
     }
     /* Conversations individuelles : seuls le chauffeur et la personne de la direction concernés les voient (même la propriété n'a pas accès aux autres). */
+    if (str_starts_with($api, 'chat') && !in_array(app_role($au), ['admin', 'driver'], true)) json_out(['error' => 'forbidden'], 403);   // mensajería: solo chóferes y dirección
     if ($api === 'chat') {
         $other = fn(int $id) => q('SELECT * FROM cal_users WHERE id=? AND active=1', [$id])->fetch();
         if ($method === 'POST') {
