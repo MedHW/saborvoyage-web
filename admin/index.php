@@ -16,7 +16,7 @@ require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
-require __DIR__ . '/src/ambassadors.php';
+require_once __DIR__ . '/src/ambassadors.php';
 require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';

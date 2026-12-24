@@ -17,6 +17,53 @@ function amb_ensure(): void {
     try { db()->exec("CREATE TABLE IF NOT EXISTS amb_payouts (id $ai, partner VARCHAR(80) NOT NULL, amount_c INT NOT NULL, paid_on VARCHAR(10) NOT NULL, note VARCHAR(160) NOT NULL DEFAULT '', created_by VARCHAR(40) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng"); } catch (Throwable $e) {}
 }
 
+
+/** E-mail du collaborateur : '' si vide, null si invalide. */
+function amb_clean_email($v): ?string {
+    $v = trim((string)$v); if ($v === '') return '';
+    return filter_var($v, FILTER_VALIDATE_EMAIL) && mb_strlen($v) <= 160 ? mb_strtolower($v) : null;
+}
+
+/** Campagne (avec collaborateur et e-mail) liee a la reservation par son code promo, ou null. */
+function amb_campaign_of(array $b): ?array {
+    $code = (string)($b['promo_code'] ?? ''); if ($code === '') return null;
+    promo_ensure();
+    $c = q('SELECT k.id, k.name, k.partner, k.partner_email, k.comm_bp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=?', [$code])->fetch();
+    return ($c && (string)$c['partner_email'] !== '') ? $c : null;
+}
+
+/** Avis au collaborateur (en francais) : 'pay' = reservation payee ; 'mod' = modification ($changes = [[libelle, avant, apres], ...], $key = identifiant unique, p. ex. 'SV-XXXX-M1').
+    Contient seulement : client (nom), reference, date, service et prix reellement paye. Jamais telephone ni e-mail du client. Un seul envoi par evenement. */
+function amb_notify(array $b, string $event = 'pay', array $changes = [], string $key = ''): bool {
+    if (b_test($b) || ($b['status'] ?? '') !== 'paid') return false;
+    $c = amb_campaign_of($b); if (!$c) return false;
+    $once = 'amb:' . $b['ref'] . ':' . ($event === 'mod' ? 'mod:' . ($key !== '' ? $key : md5(json_encode($changes))) : 'pay');
+    if (!nt_claim($once)) return false;
+    $got = (int)$b['paid_c'] - (int)($b['refunded_c'] ?? 0); $rest = max(0, (int)$b['total_c'] - (int)($b['refunded_c'] ?? 0) - $got);
+    $date = ($b['kind'] ?? '') === 'acc' ? $b['starts_on'] . ' → ' . $b['ends_on'] : (string)$b['starts_on'];
+    $rows = [['Client', (string)$b['customer_name']], ['Référence', (string)$b['ref']], [B_KIND[$b['kind']] ?? 'Service', (string)$b['item_label']], ['Date', $date], ['Montant payé par le client', money($got)]];
+    if ($rest > 0) $rows[] = ['Reste à régler sur place', money($rest)];
+    $text = '';
+    if ($event === 'mod') {
+        $title = 'Réservation modifiée';
+        $intro = 'La réservation de ' . $b['customer_name'] . ' apportée par votre code vient d\'être modifiée.';
+        foreach ($changes as $ch) $text .= $ch[0] . ' : ' . $ch[1] . ' → ' . $ch[2] . "\n";
+        $chr = []; foreach ($changes as $ch) $chr[] = [(string)$ch[0], (string)$ch[1] . ' → ' . (string)$ch[2]];
+        $inner = '<p style="margin:0">' . h($intro) . '</p>' . ($chr ? mail_table($chr) : '') . '<p style="margin:14px 0 0">Situation actuelle :</p>' . mail_table($rows);
+    } else {
+        $title = 'Nouvelle réservation avec votre code';
+        $intro = 'Un client vient de réserver et de payer avec votre code.';
+        $inner = '<p style="margin:0">' . h($intro) . '</p>' . mail_table($rows);
+    }
+    $plain = $intro . "\n\n" . ($text !== '' ? $text . "\n" : '');
+    foreach ($rows as $r) $plain .= $r[0] . ' : ' . $r[1] . "\n";
+    $inner .= '<p style="margin:14px 0 0;color:#6F655C;font-size:14px">Bonjour ' . h((string)$c['partner'] ?: 'et merci') . ', merci de faire connaître Sabor Voyage.</p>';
+    $ok = mailer_send($c['partner_email'], ($event === 'mod' ? 'Réservation modifiée' : 'Nouvelle réservation') . ' · ' . $b['ref'], $plain, mail_layout($title, $inner), ['replyTo' => manager_mail()]);
+    audit($ok ? 'ambassadeur_avise' : 'ambassadeur_avis_erreur', null, 'booking', (string)$b['ref'], ($event === 'mod' ? 'modification' : 'réservation') . ' · ' . $c['partner']);
+    if (!$ok) nt_release($once);
+    return $ok;
+}
+
 /** Cle d'un ambassadeur : le nom du collaborateur, sinon celui de la campagne. */
 function amb_key(array $camp): string { return $camp['partner'] !== '' ? (string)$camp['partner'] : (string)$camp['name']; }
 
