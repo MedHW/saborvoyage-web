@@ -117,7 +117,7 @@
   .sm-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:calc(100% - 150px);opacity:1;transform:translateY(calc(100% + 20px));touch-action:pan-y}
   .sm-panel.sm-drag,.sm.open .sm-panel.sm-drag{transition:none}
   .sm-grip{display:block;width:36px;height:4px;margin:8px auto 0;border-radius:2px;background:var(--line)}
-  .sm-x{top:6px;right:6px;box-shadow:none}
+  .sm-x{top:6px;right:auto;inset-inline-end:6px;box-shadow:none}
   .sm-ph{position:absolute;top:20px;inset-inline-start:12px;width:76px;height:76px;aspect-ratio:auto;border-radius:6px}
   .sm-bd{padding:8px 12px 12px}
   .sm-hd{min-height:76px;margin-inline-start:88px;padding-inline-end:36px}

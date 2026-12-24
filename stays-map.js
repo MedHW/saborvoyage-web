@@ -135,10 +135,9 @@ function axoStyle(){
   const box=(x0,y0,x1,y1)=>{const a=ll(x0+e,y1-e),b=ll(x1-e,y0+e);return [a[0],a[1],b[0],b[1]]};
   const size=(window.devicePixelRatio||1)>1.4?256:512;/* écran fin : un niveau de tuiles de plus */
   const src=(o,z0,z1)=>({type:'raster',tiles:[u],tileSize:size,minzoom:z0,maxzoom:z1,bounds:o});
-  return {version:8,sources:{all:src(box(0,0,AX.W,AX.H),2,6),med:src(box(13*256,5*256,26*256,12*256),7,7)},
+  return {version:8,sources:{all:src(box(0,0,AX.W,AX.H),2,7)},
     layers:[{id:'bg',type:'background',paint:{'background-color':PAPER}},
-      {id:'all',type:'raster',source:'all',paint:{'raster-fade-duration':260}},
-      {id:'med',type:'raster',source:'med',minzoom:size===256?5.500:6.500,paint:{'raster-fade-duration':260}}]}}
+      {id:'all',type:'raster',source:'all',paint:{'raster-fade-duration':260}}]}}
 function view(n){
   if(V[n])return V[n].ready;
   const v=V[n]={n,map:null,gl:null,pins:{},marks:[],sig:'',P:n==='axo'?(lat,lng)=>ll(...axo(lat,lng)):(lat,lng)=>[lng,lat]};
@@ -271,7 +270,7 @@ function aim(dur){
   const ax=v.n==='axo';let it=item();dur=ms(dur||0);
   if(ax&&it&&!it.in)it=null;/* plan indisponible : on garde la ville entière */
   if(it&&S.ways){fit(v,S.ways.map(c=>v.P(c[1],c[0])).concat([v.P(it.p.lat,it.p.lng)]),dur,ax?zoomOf(.7):15);return}
-  if(it){const q=pad();fly(v,v.P(it.p.lat,it.p.lng),ax?zoomOf(mobile()?.3:.42):13.400,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2]);return}
+  if(it){const q=pad();fly(v,v.P(it.p.lat,it.p.lng),ax?zoomOf(mobile()?.45:.62):13.400,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2]);return}
   const L=S.items.filter(i=>i.city===S.city),A=ax?L.filter(i=>i.in):L;
   if(ax&&!A.length){fly(v,ll(AX.W/2,AX.H/2),v.map.getMinZoom(),dur,[0,0]);return}
   fit(v,A.map(i=>v.P(i.p.lat,i.p.lng)),dur,ax?zoomOf(.3):13)}
