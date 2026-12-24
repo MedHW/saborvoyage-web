@@ -231,5 +231,11 @@ $tr('Dinero', 25);
 $mkeys = function ($u) use ($day) { $k = []; foreach (app_day_payload($u, $day)['services'] as $sv) $k = array_merge($k, array_keys($sv)); return array_values(array_intersect(array_unique($k), ['rest', 'total', 'paid', 'email'])); };
 $cm = q("SELECT * FROM cal_users WHERE username='cmoney'")->fetch();
 ok(app_role($cm) === 'admin' && $mkeys($cm) === [] && in_array("rest", $mkeys($boss), true), 'coordinacion con edicion: sin importes ni correos; direccion los recibe');
+/* --- una coordinación solo recibe los calendarios marcados en su ficha (día, mapa y Telegram) --- */
+$cals = fn($c) => array_values(array_unique(array_column(app_day_payload(['cals' => $c] + $cm, $day)['services'], 'cal')));
+$all = array_values(array_unique(array_column(app_services($day), 'cal')));
+ok(count($all) > 1 && $cals('ex') === array_values(array_intersect($all, ['ex'])) && $cals('tr') === ['tr'] && $cals('') === [], 'coordinacion: solo los calendarios de su ficha');
+ok(app_only_mine($boss, app_services($day)) == app_services($day), 'direccion: los recibe todos');
+ok(!array_filter(app_fleet(['cals' => 'ac'] + $cm), fn($x) => $x['svc'] !== null), 'mapa: sin trayectos para quien no tiene ese calendario');
 db()->exec("DELETE FROM cal_users WHERE username='cmoney'");
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
