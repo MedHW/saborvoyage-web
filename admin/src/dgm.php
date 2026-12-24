@@ -255,6 +255,14 @@ function dgm_apply_changes(array $b, array $changes, int $delta = 0): void {
     q('UPDATE bookings SET starts_on=?, ends_on=?, details=?, email=?, phone=?, total_c=?, updated_at=? WHERE id=?',
       [$start, $end, json_encode($d, JSON_UNESCAPED_UNICODE), $mail, $tel, $total, now_utc(), $b['id']]);
     if ($b['kind'] === 'acc' && $dateChanged) { $nb = booking_get((string)$b['ref']); if ($nb) block_calendar($nb); }
+    /* Notes de changement (2G) : visibles sur la carte de réservation, dans l'app et les calendriers (si bk_log_add existe). */
+    if (function_exists('bk_log_add')) {
+        $kinds = ['date' => 'day', 'rdate' => 'day', 'a' => 'day', 'b' => 'day', 'time' => 'time', 'rtime' => 'time'];
+        foreach ($changes as $c) {
+            try { bk_log_add((string)$b['ref'], 'Modification', $kinds[$c['f']] ?? 'note', (string)($c['old'] ?? ''), (string)($c['new'] ?? ''), 'DGM'); }
+            catch (Throwable $e) { error_log('dgm bk_log_add: ' . $e->getMessage()); }
+        }
+    }
 }
 
 /* ---------- Courriels ---------- */
