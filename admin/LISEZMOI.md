@@ -74,7 +74,7 @@ Menu **Bureaucratie** dans l'admin : Factures · Données fiscales · Codes de r
 Un document `rev` par appartement (id `résidence--appartement`) : lien Booking, note globale, avis copiés à la main (`show` = coché, l'ordre de la liste = ordre d'affichage). Booking interdit la lecture automatique de ses pages, donc pas de scraping. `/api/catalogue` ne publie que les avis cochés ; le serveur nettoie tout ce qui arrive (`rev_clean`, lien limité à booking.com). Étoiles = note sur 10 ÷ 2.
 
 ## Statistiques (/stats)
-Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (track.js) ; les paiements « payé » et « refusé » sont notés par le serveur après vérification Payzone. Tables créées toute seules : `st_ev`, `st_bk`, `st_rl`. Conservation 13 mois. Options dans `config.local.php` : `'stats' => ['enabled' => true, 'retention_days' => 395]`. Pour exclure un appareil : ouvrir `https://saborvoyage.com/?stats=off` une fois.
+Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (track.js) ; les paiements « payé » et « refusé » sont notés par le serveur après vérification Payzone. Tables créées toute seules : `st_ev`, `st_bk`, `st_rl`. Conservation 13 mois. Options dans `config.local.php` : `'stats' => ['enabled' => true, 'retention_days' => 395]`. Les appareils de l'équipe s'excluent seuls à la connexion (témoin `sv_team`, voir docs/DATA_DICTIONARY.md) ; à la main : `https://saborvoyage.com/?stats=off`.
 
 ## Avis Telegram et calendriers de réservations
 

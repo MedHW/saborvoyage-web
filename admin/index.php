@@ -329,6 +329,7 @@ if (!$u) {
     header('Location: /login'); exit;
 }
 
+team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);
 if (str_starts_with($path, '/passkey/') && $method === 'POST') {
@@ -500,7 +501,7 @@ if ($path === '/account') {
 
 /* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */
 if ($path === '/stats') stats_page($u);
-if ($path === '/stats/team') stats_team($u);
+if ($path === '/stats/team') stats_team($u, $method);
 if ($path === '/stats/data') json_out(stats_data());
 if ($path === '/stats/export') { if (!can_edit($u)) json_out(['error' => 'forbidden'], 403); stats_export(); }
 if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tables' => st_dictionary()]);
