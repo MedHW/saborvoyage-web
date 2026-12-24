@@ -408,8 +408,8 @@ function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token
 function app_public(array $s, bool $admin, bool $money = true): array {
     $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
-    if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
-    if ($admin && $money) { $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }   // la recepción no ve importes ni correos de clientes
+    if ($admin) $o['pos'] = $s['pos'];
+    if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }   // la recepción no ve importes ni correos de clientes
     return $o;
 }
 /* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */

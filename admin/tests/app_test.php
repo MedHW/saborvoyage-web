@@ -287,4 +287,8 @@ ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_ar
 ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
 ok($mx['driver'][2] === [] && $mx['stays'][2] === [] && $mx['boss'][2] === [], 'matriz: las cuentas del calendario no tienen acceso al admin');
 foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl === 'owner') === (tm_probe_admin(['role' => $rl]) !== [] && in_array('Équipe', tm_probe_admin(['role' => $rl]), true)), "Équipe solo para el propietario ($rl)");
+/* --- ningun importe ni correo de cliente llega a recepcion, choferes ni viewers --- */
+$mny = ['total', 'paid', 'rest', 'email'];
+$svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'total' => '300 MAD', 'paid' => '200 MAD', 'email' => 'a@b.c', 'client' => 'C'];
+ok(array_intersect($mny, array_keys(app_public($svx, true, false))) === [] && array_intersect($mny, array_keys(app_public($svx, false, true))) === [] && count(array_intersect($mny, array_keys(app_public($svx, true, true)))) === 4, 'app_public: recepcion y chofer sin importes ni correos (incl. pendiente de cobro); direccion con todo');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
