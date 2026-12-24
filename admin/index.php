@@ -52,6 +52,7 @@ if ($path === '/api/catalogue') {
 
 /* ---------- API publica: disponibilidad de un apartamento (calendario de la ficha) ---------- */
 if ($path === '/api/avail') {
+    rate_limit('av', 120, 60);
     $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     header('Cache-Control: no-store');
@@ -65,6 +66,7 @@ if ($path === '/api/avail') {
    Calculo en src/booking.php (transfer_info): pares de ciudades del admin, cache, Google/ORS (claves del servidor, nunca salen), OSRM publico, estimacion.
    Respuesta: {km, min, src, out, lead}. Resultados en cache para no pagar dos veces el mismo trayecto. */
 if ($path === '/api/distance') {
+    rate_limit('dist', 60, 60);
     $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     $pt = function (string $k): ?array {
@@ -120,6 +122,7 @@ function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage
 
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
+    if ($method === 'POST') rate_limit('bk', 12, 600);
     try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
 }
 /* Metodos de pago disponibles (circulos de la web): solo los activados Y con proveedor listo */
@@ -130,6 +133,7 @@ if ($path === '/api/pay/methods') {
 /* Comprobar un codigo promocional (solo informa; el canje real se decide al reservar, en el servidor) */
 if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
+    rate_limit('promo', 30, 600);
     ensure_booking_schema();
     try { header('Cache-Control: no-store'); json_out(promo_api_check(book_json_in())); } catch (BookingError $e) { book_fail($e); }
 }
@@ -140,6 +144,7 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4
     send_pdf(invoice_pdf(invoice_snap($inv)), invoice_filename($inv));
 }
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
+    rate_limit('bkref', 60, 600);
     public_cors();
     ensure_booking_schema();
     $b = booking_get($m[1]);
@@ -253,7 +258,7 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
     $un = mb_strtolower(trim((string)($_POST['username'] ?? '')));
-    if (throttled($un)) { audit('login_bloque', null, '', $un); login_page('Trop de tentatives. Patientez 15 minutes.', $un); }
+    if (throttled($un)) { audit('login_bloque', null, '', $un); login_alert($un); login_page('Trop de tentatives. Patientez 15 minutes.', $un); }
     $u = q('SELECT * FROM users WHERE username=? AND active=1', [$un])->fetch();
     // mismo coste aunque el usuario no exista (evita enumerar usuarios)
     $ok = password_verify((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');

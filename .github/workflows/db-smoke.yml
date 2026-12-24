@@ -41,6 +41,8 @@ jobs:
         run: php admin/tests/pay_e2e.php
       - name: Trajets entre villes (lieu, distance, prix)
         run: php admin/tests/transfer_places.php
+      - name: Frein de requêtes (429)
+        run: php admin/tests/ratelimit_test.php
       - name: Clients (agrégats et page)
         run: php admin/tests/clients_test.php
       - name: Avisos Telegram (servidor simulado) y calendarios de reservas
