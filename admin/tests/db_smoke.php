@@ -283,5 +283,31 @@ must(function () {
     q("DELETE FROM docs WHERE kind='tarif' AND id='chauf'");
 }, 'chauffeur privé');
 
+/* Estadísticas del equipo: visitas marcadas, fecha de corte y red del equipo se excluyen de TODAS las lecturas, sin borrar nada */
+must(function () {
+    ensure_stats_schema(); st_team_schema();
+    $d = st_local()->format('Y-m-d'); $old = date('Y-m-d', strtotime($d . ' -10 days'));
+    $ins = fn($sid, $t, $day) => q('INSERT INTO st_ev (d,h,sid,t,k,i) VALUES (?,?,?,?,?,?)', [$day, 12, $sid, $t, 'acc', 'x']);
+    foreach (['teamreal1', 'teamreal2'] as $s) $ins($s, 'pv', $d);
+    $ins('teamboss01', 'pv', $d); $ins('teamboss01', 'bo', $d); $ins('teamold001', 'pv', $old);
+    $cnt = fn() => st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE sid LIKE 'team%'");
+    ok($cnt() === 4, 'équipe : 4 visites avant exclusion');
+    q("INSERT INTO st_ex (sid, why, d) VALUES ('teamboss01','manual',?)", [$d]);
+    ok($cnt() === 3, 'équipe : visite marquée exclue des lectures');
+    ok((int)q("SELECT COUNT(*) FROM st_ev WHERE sid='teamboss01'")->fetchColumn() === 2, 'équipe : les lignes brutes ne sont pas supprimées');
+    ok(st_n("SELECT COUNT(DISTINCT e.sid) FROM st_ev e WHERE e.sid LIKE 'team%' AND e.t='pv'") === 3, 'équipe : alias « st_ev e » filtré aussi');
+    q("INSERT INTO st_ex (sid, why, d) VALUES ('~before','before',?)", [date('Y-m-d', strtotime($d . ' -5 days'))]);
+    ok($cnt() === 2, 'équipe : la date de départ écarte les jours antérieurs');
+    q("DELETE FROM st_ex WHERE sid IN ('~before','teamboss01')");
+    ok($cnt() === 4, 'équipe : retirer la marque rend les données');
+    ok(!st_team_ip(), 'équipe : réseau inconnu non exclu');
+    q('INSERT INTO st_exip (h,label,until) VALUES (?,?,?)', [st_ip_hash(), 'test', date('Y-m-d', strtotime($d . ' +1 day'))]);
+    ok(st_team_ip(), 'équipe : réseau marqué exclu');
+    q('UPDATE st_exip SET until=?', [date('Y-m-d', strtotime($d . ' -1 day'))]);
+    ok(!st_team_ip(), 'équipe : exclusion réseau expirée');
+    $st = st_team_state(30); ok(isset($st['cand']) && is_array($st['ips']), 'équipe : état du panneau');
+    q("DELETE FROM st_ev WHERE sid LIKE 'team%'"); q('DELETE FROM st_exip');
+}, 'stats : exclusion de l\'équipe');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);
