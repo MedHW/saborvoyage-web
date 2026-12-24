@@ -9,7 +9,8 @@ add({
 "Villes":["Cities", "Ciudades"],
 "Voir le logement":["View the stay", "Ver el alojamiento"],
 "Trajets depuis le logement":["Trips from the stay", "Trayectos desde el alojamiento"],
-"Touchez un trajet pour le voir sur la carte.":["Tap a trip to see it on the map.", "Toca un trayecto para verlo en el mapa."],
+"Position approximative.":["Approximate location.", "Ubicación aproximada."],
+"La carte est momentanément indisponible.":["The map is unavailable for the moment.", "El mapa no está disponible por el momento."],
 "Centre-ville":["City centre", "Centro"],
 "Gare routière":["Bus station", "Estación de autobuses"],
 /* excursions et attractions */

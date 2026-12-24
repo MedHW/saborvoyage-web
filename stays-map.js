@@ -1,34 +1,38 @@
 /* Carte des logements (page d'accueil, section « Séjourner »).
    Un repère par résidence, au prix « dès … ». Au toucher : fiche (panneau à droite sur ordinateur, feuille en bas sur mobile)
    avec les trajets vers l'aéroport, le centre-ville, la gare et la gare routière. Un trajet touché se dessine sur la carte.
-   - Position : doc `acc` → geo:{lat,lng,url} (Admin > Logements > repère « Position Google Maps »).
-     Sans position exacte, on utilise le repère approximatif de la base des lieux (loc.js, type « sabor ») ; sans rien, pas de repère.
-   - Fond de carte : OpenFreeMap + couleurs du site (comme les cartes de transferts). Pour changer de fond (carte axonométrique de
-     Marrakech), StaysMap.base.style = 'url du style' et/ou StaysMap.use(fn) : fn(map, maplibregl) est appelé quand la carte est prête.
-   - Une seule carte pour toute la page : quand le site se redessine (données du serveur), on la replace dans le nouvel emplacement. */
+   Deux vues, une seule visible à la fois, avec un fondu entre les deux :
+   - « axo »  : Marrakech, carte axonométrique dessinée (img/axo). Elle s'affiche dans MapLibre avec un repère fictif : axo(lat,lng) donne le
+     pixel de l'image 8192×4608, ll(x,y) le place dans le monde MapLibre (l'image occupe un seizième du monde, d'où le décalage z+2 des tuiles).
+   - « plan » : fond OpenFreeMap aux couleurs du site, pour les autres villes et pour ce qui sort du cadre du dessin.
+   Une résidence de Marrakech hors du cadre est signalée au bord de la carte, dans sa direction ; la toucher ouvre le plan.
+   Position : doc `acc` → geo:{lat,lng,url} (Admin > Logements). Sans position exacte, repère approximatif, et la fiche le dit.
+   Une seule carte pour toute la page : quand le site se redessine (données du serveur), on la replace dans le nouvel emplacement. */
 (()=>{
 const R=window.Route,K=window.K;
 if(!R||!K)return;
-const ACC='#B4532A',INK='#2A1610',OCRE='#EDB74A';
+const ACC='#B4532A',PAPER='#E9DABE';
 const esc=K.esc;
 const PRE=(location.pathname.match(/^\/(en|es|ar)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
 const lang=()=>document.documentElement.lang||'fr';
 const AR=()=>lang()==='ar';
-const nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+const ms=d=>still()?0:d;
 const mobile=()=>matchMedia('(max-width:720px)').matches;
-const okp=p=>p&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180;
+const okp=p=>p&&p.lat!=null&&p.lng!=null&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180;
+const soft=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const HOME={lat:31.629,lng:-7.99};/* Marrakech */
 
-const base={style:'https://tiles.openfreemap.org/styles/positron',tint:true};
-const hooks=[];
+const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/'};
 
-/* position de chaque résidence : exacte (admin) ou approximative (base des lieux) */
-const FALL={majorelle:'sv-majorelle',coralia:'sv-coralia',luxury:'sv-luxury',villa:'sv-targa',cycas:'sv-targa',dar:'sv-dar'};
+/* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
+const FALL={majorelle:'sv-majorelle',coralia:'sv-coralia',luxury:'sv-luxury',villa:'sv-targa',dar:{lat:35.41376,lng:-5.06926},
+  cycas:{lat:31.55461,lng:-7.97856},'prestigia-luxury-golf-pool-view-residenc':{lat:31.60023,lng:-8.00917},'palm-glof-villa-4ch-piscine-privee':'mk-ourika-rd'};
 function where(r){
   const g=r.geo;
-  if(g&&okp(g)&&(+g.lat||+g.lng))return {lat:+g.lat,lng:+g.lng,exact:true};
-  const l=window.Loc&&Loc.get&&Loc.get(FALL[r.id]);
-  return l&&okp(l)?{lat:l.lat,lng:l.lng,exact:false}:null}
+  if(okp(g)&&(+g.lat||+g.lng))return {lat:+g.lat,lng:+g.lng,exact:true};
+  const f=FALL[r.id],l=typeof f==='string'?window.Loc&&Loc.get&&Loc.get(f):f;
+  return okp(l)?{lat:+l.lat,lng:+l.lng,exact:false}:null}
 
 /* repères proches : l'aéroport, le centre-ville, la gare et la gare routière les plus proches (moins de 120 km) */
 const KINDS=[
@@ -37,12 +41,16 @@ const KINDS=[
   {k:'train',n:'Gare',f:l=>l.type==='rail'&&!/routi[eè]re|ctm/i.test(l.name),ic:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4M9 7v.01M15 7v.01"/>'},
   {k:'bus',n:'Gare routière',f:l=>l.type==='rail'&&/routi[eè]re|ctm/i.test(l.name),ic:'<rect x="4" y="4" width="16" height="13" rx="2.500"/><path d="M4 11h16M7 20v-3M17 20v-3M8 14v.01M16 14v.01"/>'}
 ];
+/* position précise (OpenStreetMap) de l'arrivée, quand celle de la base des lieux est trop approximative pour être dessinée */
+const FINE={rak:[31.60204,-8.02686],'mk-centre':[31.62583,-7.98892,'Place Jemaa el-Fna, Médina'],'mk-gare':[31.63043,-8.01767],'mk-ctm':[31.62979,-8.01898]};
 function spots(p){
   const L=window.Loc&&Loc.list?Loc.list():[];
   return KINDS.map(K0=>{
     let best=null,bd=1e9;
-    L.forEach(l=>{if(!K0.f(l))return;const d=R.hav([p.lng,p.lat],[l.lng,l.lat]);if(d<bd){bd=d;best=l}});
-    return best&&bd<120?{...K0,to:{lat:best.lat,lng:best.lng,name:best.name},d:bd}:null}).filter(Boolean)}
+    L.forEach(l=>{if(!K0.f(l)||!okp(l))return;const d=R.hav([p.lng,p.lat],[l.lng,l.lat]);if(d<bd){bd=d;best=l}});
+    if(!best||bd>=120)return null;
+    const f=FINE[best.id];
+    return {...K0,to:f?{lat:f[0],lng:f[1],name:f[2]||best.name}:{lat:best.lat,lng:best.lng,name:best.name}}}).filter(Boolean)}
 
 /* durée et distance : par la route si le service répond, sinon estimation (≈) à vol d'oiseau majorée */
 function guess(a,b){const k=R.hav([a.lng,a.lat],[b.lng,b.lat])*1.35;return {km:k,min:Math.max(2,Math.round(k<25?k/28*60+3:k/65*60+5)),est:true}}
@@ -57,162 +65,331 @@ const num=(n,d)=>{try{return n.toLocaleString(AR()?'ar-MA-u-nu-latn':lang(),{max
 const fmtT=m=>m>=60?Math.floor(m/60)+(AR()?' س ':' h ')+String(m%60).padStart(2,'0'):m+(AR()?' د':' min');
 const fmtK=k=>num(k<10?Math.round(k*10)/10:Math.round(k),1)+(AR()?' كم':' km');
 
+/* ---------- projection de la carte dessinée ---------- */
+const AX={W:8192,H:4608,lat0:31.629,lon0:-8,S:.9752380952380952,OFF:350,R:6378137};
+function axo(lat,lng){
+  const q=Math.PI/180,my=l=>AX.R*Math.log(Math.tan(Math.PI/4+l*q/2)),k=Math.cos(AX.lat0*q);
+  const E=AX.R*(lng-AX.lon0)*q*k,N=(my(lat)-my(AX.lat0))*k;
+  return [AX.W/2+((E-N)/Math.SQRT2-AX.OFF)*AX.S,AX.H/2-(E+N)/Math.SQRT2*.5*AX.S]}
+const ll=(x,y)=>[(.25+x/AX.W*.25)*360-180,Math.atan(Math.sinh(Math.PI*(1-2*(.25+y/AX.W*.25))))*180/Math.PI];
+const zoomOf=k=>2+Math.log2(k*AX.W/512);/* k : pixels d'écran par pixel d'image */
+const inside=([x,y],m)=>x>m&&x<AX.W-m&&y>m&&y<AX.H-m;
+/* quelques lieux nommés sur le dessin : fr, en, es, ar ; le rang dit à partir de quel zoom */
+const MARKS=[
+  [1,31.62583,-7.98892,'Jemaa el-Fna','Jemaa el-Fna','Jemaa el-Fna','جامع الفنا'],
+  [1,31.64147,-8.00291,'Jardin Majorelle','Majorelle Garden','Jardín Majorelle','حديقة ماجوريل'],
+  [1,31.61411,-8.01917,'La Ménara','Menara Gardens','La Menara','المنارة'],
+  [1,31.59385,-7.97678,'L\'Agdal','Agdal Gardens','El Agdal','أكدال'],
+  [1,31.63218,-8.00829,'Guéliz','Gueliz','Guéliz','جليز'],
+  [2,31.62256,-8.00831,'Hivernage','Hivernage','Hivernage','الحي الشتوي'],
+  [2,31.62366,-7.99358,'Koutoubia','Koutoubia','Koutoubia','الكتبية'],
+  [2,31.62163,-7.98194,'Palais Bahia','Bahia Palace','Palacio de la Bahía','قصر الباهية'],
+  [2,31.63199,-7.98604,'Médersa Ben Youssef','Ben Youssef Madrasa','Madraza Ben Youssef','مدرسة ابن يوسف'],
+  [2,31.63399,-7.99899,'Bab Doukkala','Bab Doukkala','Bab Doukkala','باب دكالة']];
+
 /* ---------- état ---------- */
-const S={root:null,box:null,panel:null,map:null,gl:null,wait:null,items:[],sel:null,pins:{},poi:null,route:null,sig:'',tok:0,io:null};
+const S={root:null,sm:null,panel:null,items:[],sig:'',city:'',sel:null,sp:[],on:-1,ways:null,v:null,tk:0,raf:0,moved:false,awake:false};
+const V={};
+/* la traduction change la largeur des pastilles après coup : on replace */
+let rq=0;const ro=window.ResizeObserver?new ResizeObserver(()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{edges();tidy()})}):null;
+const item=()=>S.items.find(x=>x.r.id===S.sel);
 
 function items(){
   const out=[];
-  (window.SV.acc||[]).forEach(r=>{const p=where(r);if(p)out.push({r,p,city:String(r.loc||'').split(',')[0].trim()||'Maroc'})});
-  /* deux résidences au même endroit : le second repère est décalé sur l'écran (pas sur la carte) pour rester touchable */
-  const seen={};
-  out.forEach(it=>{const k=it.p.lat.toFixed(4)+','+it.p.lng.toFixed(4);const n=seen[k]=(seen[k]||0)+1;
-    it.v={lat:it.p.lat,lng:it.p.lng};it.off=[(n-1)*66,0]});
+  (window.SV.acc||[]).forEach(r=>{const p=where(r);if(!p)return;
+    const mk=R.hav([p.lng,p.lat],[HOME.lng,HOME.lat])<40,seg=String(r.loc||'').split(',')[0].trim();
+    out.push({r,p,mk,city:mk?'Marrakech':seg||'Maroc',in:mk&&inside(axo(p.lat,p.lng),240)})});
   return out}
-/* villes : une pastille par ville (à partir de deux), la ville qui compte le plus de logements s'affiche d'abord */
-function cities(){
-  const m=new Map();S.items.forEach(it=>m.set(it.city,(m.get(it.city)||0)+1));
-  return [...m].sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
-
-const PIN_I='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+/* villes : une pastille par ville (à partir de deux), la ville qui compte le plus de logements d'abord */
+function cities(){const m=new Map();S.items.forEach(it=>m.set(it.city,(m.get(it.city)||0)+1));return [...m].sort((a,b)=>b[1]-a[1])}
+function chips(){
+  const c=cities();if(!c.some(x=>x[0]===S.city))S.city=c.length?c[0][0]:'';
+  S.ch.hidden=c.length<2;
+  const sig=JSON.stringify(c);
+  if(S.ch._s!==sig){S.ch._s=sig;S.ch.innerHTML=c.map(([n,k])=>'<button type="button" data-city="'+esc(n)+'">'+esc(n)+' <small>'+k+'</small></button>').join('')}
+  S.ch.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.city===S.city)))}
 
 function shell(){
   const root=document.createElement('div');root.className='sm-wrap';
   root.innerHTML='<p class="sm-cap">Touchez un repère pour voir le logement et les trajets vers l\'aéroport, le centre-ville et les gares.</p>'+
-   '<div class="sm-cities" role="group" aria-label="Villes" hidden></div><div class="sm" role="region" aria-label="Carte des logements"><div class="sm-map"></div><aside class="sm-panel" aria-live="polite" aria-hidden="true"></aside></div>';
-  S.root=root;S.ch=root.querySelector('.sm-cities');S.box=root.querySelector('.sm-map');S.panel=root.querySelector('.sm-panel');S.sm=root.querySelector('.sm');
-  S.ch.addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;S.city=b.dataset.city;chips();if(S.sel)close();else overview(700)});
+   '<div class="sm-cities" role="group" aria-label="Villes" hidden></div><div class="sm sm-busy" role="region" aria-label="Carte des logements"><div class="sm-map" data-v="plan"></div><div class="sm-map" data-v="axo"></div><div class="sm-edges"></div><p class="sm-off" role="status" hidden>La carte est momentanément indisponible.</p><aside class="sm-panel" aria-live="polite" aria-hidden="true"></aside></div>';
+  S.root=root;S.ch=root.querySelector('.sm-cities');S.panel=root.querySelector('.sm-panel');S.sm=root.querySelector('.sm');S.ed=root.querySelector('.sm-edges');S.off=root.querySelector('.sm-off');
+  S.ch.addEventListener('click',e=>{const b=e.target.closest('[data-city]');if(!b)return;S.city=b.dataset.city;chips();if(S.sel)close();else show(1000)});
   S.panel.addEventListener('click',e=>{
-    const x=e.target.closest('[data-x]');if(x){close();return}
-    const s=e.target.closest('[data-spot]');if(s){toggleSpot(+s.dataset.spot)}});
-  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sel)close()});
-  try{S.io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){S.io.disconnect();ensure().then(draw)}},{rootMargin:'300px'});S.io.observe(root)}catch(e){ensure().then(draw)}
+    if(e.target.closest('[data-x]')){close(e.detail===0);return}
+    const s=e.target.closest('[data-spot]');if(s)trip(+s.dataset.spot)});
+  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sel){e.stopPropagation();close(true)}});
+  swipe();
+  const wake=()=>{S.awake=true;show(0)};
+  try{const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();wake()}},{rootMargin:'300px'});io.observe(root)}catch(e){wake()}
 }
 
-async function ensure(){
-  if(S.wait)return S.wait;
-  S.wait=(async()=>{
-    if(!R.webgl())return null;
-    let gl;try{gl=await R.lib()}catch(e){return null}
-    S.gl=gl;
-    return await new Promise(res=>{
-      let m,done=false;const fin=v=>{if(done)return;done=true;clearTimeout(t);res(v)};
-      const t=setTimeout(()=>{try{m&&m.remove()}catch(e){}fin(null)},10000);
-      const L={fr:['Utilisez Ctrl + molette pour zoomer','Utilisez ⌘ + molette pour zoomer','Utilisez deux doigts pour déplacer la carte'],
-               en:['Use Ctrl + scroll to zoom','Use ⌘ + scroll to zoom','Use two fingers to move the map'],
-               es:['Usa Ctrl + rueda para hacer zoom','Usa ⌘ + rueda para hacer zoom','Usa dos dedos para mover el mapa'],
-               ar:['استخدموا Ctrl مع العجلة للتكبير','استخدموا ⌘ مع العجلة للتكبير','استخدموا إصبعين لتحريك الخريطة']}[lang()]||[];
-      try{m=new gl.Map({container:S.box,style:base.style,center:[-7.99,31.63],zoom:11,attributionControl:{compact:true},cooperativeGestures:true,fadeDuration:0,dragRotate:false,pitchWithRotate:false,
-        pixelRatio:Math.min(window.devicePixelRatio||1,2),canvasContextAttributes:{antialias:false},
-        locale:{'CooperativeGesturesHandler.WindowsHelpText':L[0],'CooperativeGesturesHandler.MacHelpText':L[1],'CooperativeGesturesHandler.MobileHelpText':L[2],'NavigationControl.ZoomIn':'+','NavigationControl.ZoomOut':'−'}})}catch(e){return fin(null)}
-      m.touchZoomRotate.disableRotation();
-      m.addControl(new gl.NavigationControl({showCompass:false}),'top-left');
-      m.once('load',()=>{try{
-        if(base.tint)R.tint(m);
-        m.addSource('sm-r',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-        const w=(a,b,c)=>['interpolate',['linear'],['zoom'],5,a,10,b,15,c];
-        m.addLayer({id:'sm-case',type:'line',source:'sm-r',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':w(5,9,12)}});
-        m.addLayer({id:'sm-line',type:'line',source:'sm-r',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':ACC,'line-width':w(3,5.500,8)}});
-        const a=S.box.querySelector('.maplibregl-ctrl-attrib');if(a)a.classList.remove('maplibregl-compact-show');
-        hooks.forEach(f=>{try{f(m,gl)}catch(e){}});
-        fin(m)}catch(e){try{m.remove()}catch(_){}fin(null)}});
-      m.on('error',ev=>{if(!done&&ev&&ev.error&&!ev.tile&&!ev.sourceId){try{m.remove()}catch(e){}fin(null)}});
-      m.on('zoom',far);
-      S.map=m;
-    })})();
-  S.wait.then(m=>{if(!m){S.map=null;S.root.style.display='none'}});
-  return S.wait}
+/* ---------- les deux vues ---------- */
+const HELP={fr:['Ctrl + molette pour zoomer','⌘ + molette pour zoomer','Deux doigts pour déplacer la carte'],
+  en:['Ctrl + scroll to zoom','⌘ + scroll to zoom','Use two fingers to move the map'],
+  es:['Ctrl + rueda para hacer zoom','⌘ + rueda para hacer zoom','Usa dos dedos para mover el mapa'],
+  ar:['Ctrl مع العجلة للتكبير','⌘ مع العجلة للتكبير','استخدموا إصبعين لتحريك الخريطة']};
+const ZOOM={fr:['Agrandir','Réduire'],en:['Zoom in','Zoom out'],es:['Acercar','Alejar'],ar:['تكبير','تصغير']};
+function axoStyle(){
+  const u=new URL('.',new URL(base.axo+'x',document.baseURI)).href+'{z}/{x}_{y}.webp',e=.5;
+  const box=(x0,y0,x1,y1)=>{const a=ll(x0+e,y1-e),b=ll(x1-e,y0+e);return [a[0],a[1],b[0],b[1]]};
+  const size=(window.devicePixelRatio||1)>1.4?256:512;/* écran fin : un niveau de tuiles de plus */
+  const src=(o,z0,z1)=>({type:'raster',tiles:[u],tileSize:size,minzoom:z0,maxzoom:z1,bounds:o});
+  return {version:8,sources:{all:src(box(0,0,AX.W,AX.H),2,6),med:src(box(13*256,5*256,26*256,12*256),7,7)},
+    layers:[{id:'bg',type:'background',paint:{'background-color':PAPER}},
+      {id:'all',type:'raster',source:'all',paint:{'raster-fade-duration':260}},
+      {id:'med',type:'raster',source:'med',minzoom:size===256?5.500:6.500,paint:{'raster-fade-duration':260}}]}}
+function view(n){
+  if(V[n])return V[n].ready;
+  const v=V[n]={n,map:null,gl:null,pins:{},marks:[],sig:'',P:n==='axo'?(lat,lng)=>ll(...axo(lat,lng)):(lat,lng)=>[lng,lat]};
+  v.ready=build(v).then(ok=>{if(ok)return v;try{v.map&&v.map.remove()}catch(e){}v.map=null;delete V[n];return null});
+  return v.ready}
+async function build(v){
+  if(!R.webgl())return false;
+  try{v.gl=await R.lib()}catch(e){return false}
+  const ax=v.n==='axo',box=S.sm.querySelector('[data-v="'+v.n+'"]'),h=HELP[lang()]||HELP.fr,z=ZOOM[lang()]||ZOOM.fr;
+  box.replaceChildren();
+  return new Promise(res=>{
+    let m,done=false;const fin=ok=>{if(done)return;done=true;clearTimeout(t);res(ok)};
+    const t=setTimeout(()=>fin(false),12000);
+    try{m=v.map=new v.gl.Map({container:box,style:ax?axoStyle():base.style,center:ax?ll(4100,2500):[HOME.lng,HOME.lat],zoom:ax?zoomOf(.16):11,
+      maxZoom:ax?zoomOf(1.900):18,renderWorldCopies:!ax,attributionControl:false,cooperativeGestures:true,fadeDuration:0,dragRotate:false,pitchWithRotate:false,
+      pixelRatio:Math.min(window.devicePixelRatio||1,2),canvasContextAttributes:{antialias:false},
+      locale:{'CooperativeGesturesHandler.WindowsHelpText':h[0],'CooperativeGesturesHandler.MacHelpText':h[1],'CooperativeGesturesHandler.MobileHelpText':h[2],'NavigationControl.ZoomIn':z[0],'NavigationControl.ZoomOut':z[1]}})}catch(e){return fin(false)}
+    m.touchZoomRotate.disableRotation();m.keyboard.disableRotation();
+    m.addControl(new v.gl.NavigationControl({showCompass:false}),'top-left');
+    m.addControl(new v.gl.AttributionControl({compact:true,customAttribution:ax?'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>':undefined}),'bottom-left');
+    m.once('load',()=>{try{
+      if(!ax)R.tint(m);
+      const none={type:'FeatureCollection',features:[]},cap={'line-cap':'round','line-join':'round'},w=ax?(a,b)=>['interpolate',['linear'],['zoom'],3,a,6,b]:(a,b)=>['interpolate',['linear'],['zoom'],8,a,15,b],tr={duration:240};
+      m.addSource('sm-r',{type:'geojson',data:none});m.addSource('sm-h',{type:'geojson',data:none});
+      m.addLayer({id:'sm-case',type:'line',source:'sm-r',layout:cap,paint:{'line-color':'#fff','line-width':w(8,12),'line-opacity-transition':tr}});
+      m.addLayer({id:'sm-line',type:'line',source:'sm-r',layout:cap,paint:{'line-color':ACC,'line-width':w(4.500,7),'line-opacity-transition':tr}});
+      m.addLayer({id:'sm-head',type:'circle',source:'sm-h',paint:{'circle-radius':6.500,'circle-color':'#fff','circle-stroke-color':ACC,'circle-stroke-width':3.500}});
+      const a=box.querySelector('.maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open')}
+      if(ax)MARKS.forEach(k=>{const el=document.createElement('span');el.className='sm-mark';el.setAttribute('translate','no');el.setAttribute('aria-hidden','true');/* MapLibre écrit l'opacité du repère : la nôtre va sur l'enfant */
+        el.appendChild(document.createElement('span')).textContent=k[{fr:3,en:4,es:5,ar:6}[lang()]||3];
+        v.marks.push({rank:k[0],el:el.firstChild,mk:new v.gl.Marker({element:el,anchor:'center',offset:[0,-8]}).setLngLat(v.P(k[1],k[2])).addTo(m)})});
+      let last=0;
+      m.on('move',()=>{if(S.v!==v)return;edges();const n=performance.now();if(n-last>90){last=n;tidy()}});
+      m.on('moveend',()=>{if(S.v===v){edges();tidy()}});
+      m.on('movestart',e=>{if(e.originalEvent)S.moved=true});
+      m.on('resize',()=>{if(S.v!==v)return;leash(v);if(!S.moved||S.sel)aim(0);edges();tidy()});
+      fin(true)}catch(e){fin(false)}});
+    m.on('error',ev=>{if(!done&&ev&&ev.error&&!ev.tile&&!ev.sourceId)fin(false)})})}
+/* la carte dessinée a des bords : on la tient dans son cadre, sauf quand la fiche a besoin de la pousser sur le côté */
+function leash(v,free){
+  if(v.n!=='axo'||!v.map)return;
+  const W=S.sm.clientWidth||350,H=S.sm.clientHeight||500,k=Math.max(W/AX.W,H/AX.H)*(free||S.sel?.5:mobile()?.72:.96),e=free||S.sel?2600:0;
+  const mx=Math.max(160,(W/k-AX.W)/2+40)+e,my=Math.max(160,(H/k-AX.H)/2+40)+e;
+  const a=ll(-mx,AX.H+my),b=ll(AX.W+mx,-my);
+  v.map.setMaxBounds(null);v.map.setMinZoom(zoomOf(k));v.map.setMaxBounds([a,b])}
 
-/* repères sur la carte */
-function pin(it){
-  const b=document.createElement('button');b.type='button';b.className='sm-pin';
-  const from=it.r.from?K.money(it.r.from):'';
-  b.setAttribute('aria-label',it.r.name+(from?' · '+from:''));
-  b.innerHTML='<span class="sm-chip">'+(from?'<small>dès</small> '+esc(from):esc(it.r.name))+'</span><i class="sm-tip" aria-hidden="true"></i>';
-  b.addEventListener('click',e=>{e.stopPropagation();pick(it.r.id)});
-  return b}
-function draw(m){
-  m=m||S.map;if(!m||!S.gl)return;
-  Object.values(S.pins).forEach(p=>p.remove());S.pins={};
-  S.items.forEach(it=>{const mk=new S.gl.Marker({element:pin(it),anchor:'bottom',offset:it.off}).setLngLat([it.v.lng,it.v.lat]).addTo(m);S.pins[it.r.id]=mk});
-  chips();paint();far();
-  if(!S.sel)overview(0)}
-function paint(){Object.entries(S.pins).forEach(([id,mk])=>{const on=id===S.sel;mk.getElement().classList.toggle('on',on);mk.getElement().style.zIndex=on?5:1})}
-const pad=()=>{
-  const W=S.sm.clientWidth||320,H=S.sm.clientHeight||420;
-  const p=mobile()?{top:56,left:36,right:36,bottom:S.sel?Math.min(S.panel.offsetHeight||H*.5,H*.55)+54:56}:{top:56,left:56,bottom:56,right:S.sel?(S.panel.offsetWidth||336)+44:56};
-  /* jamais plus de rembourrage que de carte : sinon MapLibre refuse d'ajuster */
-  if(p.top+p.bottom>H-80){const k=(H-80)/(p.top+p.bottom);p.top*=k;p.bottom*=k}
-  if(p.left+p.right>W-80){const k=(W-80)/(p.left+p.right);p.left*=k;p.right*=k}
-  return p};
-function chips(){
-  const c=cities();if(!S.city||!c.includes(S.city))S.city=c[0];
-  S.ch.hidden=c.length<2;
-  S.ch.innerHTML=c.length<2?'':c.map(x=>'<button type="button" data-city="'+esc(x)+'" aria-pressed="'+(x===S.city)+'">'+esc(x)+' <small>'+S.items.filter(i=>i.city===x).length+'</small></button>').join('')}
-function overview(dur){
-  const m=S.map;if(!m||!S.items.length)return;
-  const L=S.items.filter(i=>i.city===S.city),A=L.length?L:S.items;
-  const b=new S.gl.LngLatBounds();A.forEach(it=>b.extend([it.v.lng,it.v.lat]));
-  if(A.length===1){m.easeTo({center:[A[0].v.lng,A[0].v.lat],zoom:13.500,duration:dur||0,offset:[(pad().left-pad().right)/2,(pad().top-pad().bottom)/2]});return}
-  m.fitBounds(b,{padding:pad(),maxZoom:13.500,duration:still()?0:dur==null?800:dur})}
-const far=()=>{if(S.map&&S.sm)S.sm.classList.toggle('sm-far',S.map.getZoom()<10.800)};
+/* ---------- repères ---------- */
+const price=r=>r.from?K.money(r.from):'';
+const chipOf=r=>{const f=price(r);return f?'<small>dès</small> '+esc(f):esc(r.name)};
+function place(v){
+  if(v.sig===S.sig)return;v.sig=S.sig;
+  ro&&Object.values(v.pins).forEach(p=>ro.unobserve(p.chip));
+  Object.values(v.pins).forEach(p=>p.mk.remove());v.pins={};
+  S.items.filter(it=>v.n==='plan'||it.in).forEach((it,i)=>{
+    const b=document.createElement('button');b.type='button';b.className='sm-pin';b.style.setProperty('--i',i);
+    b.setAttribute('aria-label',it.r.name+(price(it.r)?' · '+price(it.r):''));
+    b.innerHTML='<span class="sm-in"><span class="sm-chip">'+chipOf(it.r)+'</span><i class="sm-stem" aria-hidden="true"></i><i class="sm-dot" aria-hidden="true"></i></span>';
+    b.addEventListener('click',e=>{e.stopPropagation();pick(it.r.id,e.detail===0)});
+    const chip=b.querySelector('.sm-chip');ro&&ro.observe(chip);
+    v.pins[it.r.id]={el:b,chip,h:14,mk:new v.gl.Marker({element:b,anchor:'bottom',offset:[0,5]}).setLngLat(v.P(it.p.lat,it.p.lng)).addTo(v.map)}});
+  if(v.n==='axo'){S.ed.replaceChildren();v.edge=S.items.filter(it=>it.mk&&!it.in).map(it=>{
+    const b=document.createElement('button');b.type='button';b.className='sm-edge';
+    b.setAttribute('aria-label',it.r.name+(price(it.r)?' · '+price(it.r):''));b.title=it.r.name;
+    b.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>'+chipOf(it.r)+'</span>';
+    b.addEventListener('click',e=>pick(it.r.id,e.detail===0));S.ed.append(b);ro&&ro.observe(b);
+    return {el:b,ll:v.P(it.p.lat,it.p.lng),w:0}})}}
+/* résidences hors du dessin : au bord de la carte, dans leur direction */
+function edges(){
+  const v=S.v;if(!v||v.n!=='axo'||!v.edge||S.sel)return;
+  if(mobile()){/* petit écran : une rangée sous le dessin, la flèche garde la direction */
+    const C=v.map.project(ll(AX.W/2,AX.H/2));v.rects=null;
+    v.edge.forEach(e=>{const p=v.map.project(e.ll);e.el.style.transform='';e.el.firstChild.style.transform='rotate('+Math.atan2(p.y-C.y,p.x-C.x).toFixed(3)+'rad)'});return}
+  const W=S.sm.clientWidth,H=S.sm.clientHeight,used=[];
+  v.rects=v.edge.map(e=>{
+    e.w=e.el.offsetWidth||e.w||90;const hh=17,hw=e.w/2,p=v.map.project(e.ll),cx=W/2,cy=H/2,dx=p.x-cx,dy=p.y-cy;
+    const bx=W/2-hw-10,by=H/2-hh-12,t=Math.min(1,bx/(Math.abs(dx)||1e-6),by/(Math.abs(dy)||1e-6));
+    return {e,hw,hh,x:cx+dx*t,y:cy+dy*t,a:Math.atan2(dy,dx),side:Math.abs(dx)*by>Math.abs(dy)*bx}})
+   .sort((a,b)=>a.y-b.y||a.x-b.x).map(o=>{
+    /* deux au même endroit : le suivant glisse le long du bord */
+    for(let i=0;i<8;i++){const c=used.find(u=>Math.abs(u.x-o.x)<u.hw+o.hw+6&&Math.abs(u.y-o.y)<u.hh+o.hh+6);if(!c)break;
+      if(o.side)o.y=c.y+c.hh+o.hh+7;else o.x=c.x+(o.a>-Math.PI/2&&o.a<Math.PI/2?-1:1)*(c.hw+o.hw+7)}
+    if(o.y>H-o.hh-12){/* plus de place en bas : on remonte la pile */const d=o.y-(H-o.hh-12);o.y-=d;used.filter(u=>Math.abs(u.x-o.x)<u.hw+o.hw).forEach(u=>{u.y-=d})}
+    used.push(o);return o});
+  v.rects.forEach(o=>{o.e.el.style.transform='translate('+(o.x-o.hw).toFixed(1)+'px,'+(o.y-o.hh).toFixed(1)+'px)';o.e.el.firstChild.style.transform='rotate('+o.a.toFixed(3)+'rad)'})}
+/* des tiges plus ou moins hautes pour que les prix ne se recouvrent jamais ; les noms de lieux s'effacent sous un repère */
+function tidy(){
+  const v=S.v;if(!v||!v.map)return;
+  S.sm.classList.toggle('sm-far',v.n==='plan'&&v.map.getZoom()<9.500);
+  const put=v.n==='axo'&&!S.sel&&v.rects?v.rects.map(o=>[o.x-o.hw,o.y-o.hh,o.x+o.hw,o.y+o.hh]):[];
+  const W=S.sm.clientWidth,foot=[],hit=(r,g)=>put.find(p=>r[0]<p[2]+g&&r[2]>p[0]-g&&r[1]<p[3]+g&&r[3]>p[1]-g);
+  const all=Object.entries(v.pins).map(([id,p])=>({id,p,q:v.map.project(p.mk.getLngLat())}));
+  /* une pastille ne cache pas non plus le point d'un autre repère */
+  const dot=(r,q)=>{const o=all.find(o=>Math.hypot(o.q.x-q.x,o.q.y-q.y)>16&&r[0]<o.q.x+8&&r[2]>o.q.x-8&&r[1]<o.q.y+8&&r[3]>o.q.y-8);return o&&[0,o.q.y-10]};
+  all.sort((a,b)=>(b.id===S.sel)-(a.id===S.sel)||b.q.y-a.q.y).forEach(({id,p,q},i)=>{
+    const c=p.chip,w=(c.offsetWidth||80)/2,H=c.offsetHeight||30;let h=14,dx=0;
+    for(let k=0;k<8;k++){
+      /* près d'un bord, la pastille glisse sur sa tige pour rester entière */
+      const lo=q.y-h-H<98?60:8,on=q.x>0&&q.x<W;dx=on?Math.max(lo-(q.x-w),0)+Math.min(W-8-(q.x+w),0):0;dx=Math.max(8-w,Math.min(w-8,dx));
+      const r=[q.x-w+dx,q.y-h-H,q.x+w+dx,q.y-h],o=hit(r,5)||dot(r,q);if(!o||h>170){put.push(r);break}h=Math.max(h+4,q.y-o[1]+6)}
+    foot.push([q.x-10,q.y-h,q.x+10,q.y+7]);
+    if(Math.abs(dx-(p.dx||0))>.5){p.dx=dx;p.el.style.setProperty('--dx',dx.toFixed(0)+'px')}
+    if(h!==p.h){p.h=h;p.el.style.setProperty('--h',h.toFixed(0)+'px')}
+    p.el.classList.toggle('on',id===S.sel);p.el.style.zIndex=id===S.sel?500:100+i});
+  if(S.poi){const q=v.map.project(S.poi.getLngLat()),e=S.poi.getElement(),w=e.offsetWidth/2,h=e.offsetHeight;
+    e.style.setProperty('--dx',(Math.max(8-(q.x-w),0)+Math.min(W-8-(q.x+w),0)).toFixed(0)+'px');put.push([q.x-w,q.y-h,q.x+w,q.y+8])}
+  if(v.marks.length){const z=v.map.getZoom();put.push(...foot);
+    v.marks.forEach(k=>{const q=v.map.project(k.mk.getLngLat()),w=(k.el.offsetWidth||80)/2,r=[q.x-w,q.y-18,q.x+w,q.y+2],
+      ok=(k.rank===1?z>zoomOf(.115):z>zoomOf(.2))&&r[0]>4&&r[2]<W-4&&!hit(r,4);k.el.classList.toggle('ok',ok);if(ok)put.push(r)})}}
 
-/* ---------- sélection ---------- */
-const route=c=>{const m=S.map;if(!m||!m.getSource('sm-r'))return;m.getSource('sm-r').setData(c?{type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'LineString',coordinates:c}}]}:{type:'FeatureCollection',features:[]})};
-function poiOff(){if(S.poi){S.poi.remove();S.poi=null}route(null);S.route=null}
-function pick(id){
-  const it=S.items.find(x=>x.r.id===id);if(!it)return;
-  poiOff();S.sel=id;S.city=it.city;chips();S.sp=spots(it.p);S.on=-1;
-  S.sm.classList.add('open');document.body.classList.add('sm-open');S.panel.setAttribute('aria-hidden','false');paint();panel(it);
+/* ---------- caméra ---------- */
+function pad(){
+  const v2=()=>S.v&&S.v.n==='axo'?S.ed.offsetHeight+24:40;
+  const W=S.sm.clientWidth||320,H=S.sm.clientHeight||420,mob=mobile(),ph=S.panel.offsetHeight||H*.45,pw=S.panel.offsetWidth||336;
+  const p=mob?{top:78,left:46,right:46,bottom:S.sel?ph+36:v2()}:{top:86,left:76,bottom:56,right:S.sel?pw+76:76};
+  /* jamais plus de marge que de carte : sinon MapLibre refuse d'ajuster */
+  const cut=(a,b,L)=>{if(p[a]+p[b]>L-90){const k=Math.max(0,L-90)/(p[a]+p[b]);p[a]*=k;p[b]*=k}};cut('top','bottom',H);cut('left','right',W);
+  return p}
+function fit(v,pts,dur,max){
+  const b=pts.reduce((bb,p)=>bb.extend(p),new v.gl.LngLatBounds(pts[0],pts[0])),c=v.map.cameraForBounds(b,{padding:pad(),maxZoom:max});
+  if(!c)return;
+  /* le dessin a un zoom minimal : on garde alors le centre voulu, dans la partie libre de la carte */
+  const q=pad(),z=Math.max(v.map.getMinZoom(),c.zoom);
+  fly(v,b.getCenter(),z,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2])}
+function fly(v,center,zoom,dur,offset){
+  const o={center,zoom,offset,easing:soft};
+  if(dur)v.map.easeTo({...o,duration:dur,essential:true});else v.map.easeTo({...o,duration:0})}
+/* où regarder, selon ce qui est ouvert : un trajet, un logement, ou toute la ville */
+function aim(dur){
+  const v=S.v;if(!v||!v.map)return;
+  const it=item(),ax=v.n==='axo';dur=ms(dur||0);
+  if(it&&S.ways){fit(v,S.ways.map(c=>v.P(c[1],c[0])).concat([v.P(it.p.lat,it.p.lng)]),dur,ax?zoomOf(.7):15);return}
+  if(it){const q=pad();fly(v,v.P(it.p.lat,it.p.lng),ax?zoomOf(mobile()?.3:.42):13.400,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2]);return}
+  const L=S.items.filter(i=>i.city===S.city),A=ax?L.filter(i=>i.in):L;
+  if(ax&&!A.length){fly(v,ll(AX.W/2,AX.H/2),v.map.getMinZoom(),dur,[0,0]);return}
+  fit(v,A.map(i=>v.P(i.p.lat,i.p.lng)),dur,ax?zoomOf(.3):13)}
+/* le dessin sert à Marrakech ; le plan au reste, et à ce qui sort du cadre */
+function wants(){
+  const it=item();
+  if(it)return it.in&&!(S.ways&&!S.ways.every(c=>inside(axo(c[1],c[0]),0)))?'axo':'plan';
+  return S.items.some(i=>i.mk&&i.city===S.city)?'axo':'plan'}
+async function show(dur){
+  if(!S.awake)return null;
+  const tk=++S.tk,n=wants();
+  if(!V[n]||!V[n].map)S.sm.classList.add('sm-busy');
+  let v=await view(n);if(tk!==S.tk)return null;
+  if(!v&&(n==='axo'||S.items.some(i=>i.city===S.city&&i.in))){v=await view(n==='axo'?'plan':'axo');if(tk!==S.tk)return null}
+  S.sm.classList.remove('sm-busy');S.off.hidden=!!v;
+  if(!v){if(!S.v)S.root.style.display='none';else S.sm.removeAttribute('data-view');S.v=null;return null}
+  S.root.style.display='';
+  place(v);
+  const swap=S.v!==v,first=!S.v;S.v=v;S.moved=false;
+  v.map.resize();v.map.stop();leash(v,true);
+  if(swap){/* la nouvelle vue part d'un peu plus loin et se pose pendant le fondu */
+    S.sm.dataset.view=v.n;aim(0);
+    if(!first&&!still()){const z=v.map.getZoom(),o=v.map.getCenter();v.map.jumpTo({zoom:Math.max(v.map.getMinZoom(),z-.45),center:o});aim(900)}
+  }else aim(dur);
+  edges();tidy();
+  const tight=()=>{if(S.v===v&&!S.sel)leash(v)};
+  if(v.map.isMoving())v.map.once('moveend',tight);else tight();
+  S.sm.classList.add('sm-in');
+  return v}
+
+/* ---------- trajet ---------- */
+const line=(v,c)=>{const s=v&&v.map&&v.map.getSource('sm-r');if(s)s.setData(c&&c.length>1?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}:{type:'FeatureCollection',features:[]})};
+const head=(v,p)=>{const s=v&&v.map&&v.map.getSource('sm-h');if(s)s.setData(p?{type:'Feature',properties:{},geometry:{type:'Point',coordinates:p}}:{type:'FeatureCollection',features:[]})};
+const ink=(v,o)=>{if(v&&v.map)['sm-case','sm-line'].forEach(l=>{try{v.map.setPaintProperty(l,'line-opacity',o)}catch(e){}})};
+function wipe(){
+  cancelAnimationFrame(S.raf);clearTimeout(S.wt);S.wt=0;S.ways=null;S.sm.classList.remove('sm-trip');
+  if(S.poi){const p=S.poi,e=p.getElement();S.poi=null;e.classList.remove('ok');setTimeout(()=>p.remove(),220)}
+  Object.values(V).forEach(v=>{head(v,null);ink(v,0)});
+  S.wt=setTimeout(()=>Object.values(V).forEach(v=>line(v,null)),260)}
+/* le trait part du logement et avance jusqu'à l'arrivée, dont le nom apparaît quand il la touche */
+function trace(v,way,s,val){
+  const c=way.map(p=>v.P(p[1],p[0])),n=c.length,cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]));
+  const L=cum[n-1]||1e-9;
+  const el=document.createElement('div');el.className='sm-poi';el.innerHTML='<span class="sm-in"><span class="sm-pc"><b>'+esc(s.n)+'</b><em translate="no">'+fmtT(val.min)+'</em></span><i></i></span>';
+  S.poi=new v.gl.Marker({element:el,anchor:'bottom',offset:[0,8]}).setLngLat(c[n-1]).addTo(v.map);el.style.zIndex=400;
+  /* l'ancien trait finit de s'effacer avant que le nouveau parte */
+  const open=()=>{clearTimeout(S.wt);S.wt=0;line(v,null);ink(v,1);try{v.map.setPaintProperty('sm-line','line-dasharray',val.est?[.2,1.8]:undefined)}catch(e){}};
+  const end=()=>{line(v,c);head(v,null);el.classList.add('ok');tidy()};
+  if(still()){open();return end()}
+  const T=1150+Math.min(650,n*2),t0=performance.now()+380;let j=1,on=false;
+  const step=now=>{
+    const u=Math.min(1,(now-t0)/T);
+    if(u>0&&!on){on=true;open()}
+    if(u>=1)return end();
+    if(u>0){const d=L*soft(u);while(j<n-1&&cum[j]<d)j++;
+      const f=(d-cum[j-1])/((cum[j]-cum[j-1])||1e-9),p=[c[j-1][0]+(c[j][0]-c[j-1][0])*f,c[j-1][1]+(c[j][1]-c[j-1][1])*f];
+      line(v,c.slice(0,j).concat([p]));head(v,p)}
+    S.raf=requestAnimationFrame(step)};
+  S.raf=requestAnimationFrame(step)}
+async function trip(i){
+  const it=item(),s=S.sp[i];if(!it||!s)return;
+  const off=S.on===i,id=S.sel;S.on=off?-1:i;
+  S.panel.querySelectorAll('[data-spot]').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===S.on)));
+  wipe();
+  if(off){show(800);return}
+  const val=await drive(it.p,s.to);if(S.sel!==id||S.on!==i)return;
+  /* le service part de la rue la plus proche : on relie le trait aux deux repères */
+  S.ways=[[it.p.lng,it.p.lat],...(val.line&&val.line.c||[]),[s.to.lng,s.to.lat]];
+  const way=S.ways,v=await show(950);if(!v||S.ways!==way)return;
+  S.sm.classList.add('sm-trip');
+  trace(v,way,s,val)}
+
+/* ---------- fiche ---------- */
+function pick(id,kb){
+  const it=S.items.find(x=>x.r.id===id);if(!it||S.sel===id)return;
+  const was=S.sel;wipe();S.sel=id;S.city=it.city;S.on=-1;S.sp=spots(it.p);chips();
+  const fill=()=>{panel(it);S.sm.classList.add('open');S.panel.setAttribute('aria-hidden','false');if(kb)S.panel.querySelector('.sm-x').focus({preventScroll:true})};
+  fill();S.panel.classList.toggle('sm-swap',!!was);
   /* mobile : la carte entière doit tenir au-dessus de la barre du bas, sinon la fiche passe dessous */
-  if(mobile()){const r=S.sm.getBoundingClientRect(),h=innerHeight;if(r.bottom>h-92||r.top<70)scrollBy({top:r.bottom-(h-96),behavior:still()?'auto':'smooth'})}
-  const m=S.map;if(m){const c=[it.v.lng,it.v.lat],q=pad();
-    /* le logement se place à gauche (ordinateur) ou en haut (mobile), à côté de la fiche */
-    m.easeTo({center:c,zoom:Math.max(m.getZoom(),13),offset:[(q.left-q.right)/2,(q.top-q.bottom)/2],duration:still()?0:700})}
-  /* temps et distances, en parallèle */
-  S.sp.forEach((s,i)=>drive(it.p,s.to).then(v=>{if(S.sel!==id)return;s.v=v;const el=S.panel.querySelector('[data-spot="'+i+'"] .sm-t');if(el)el.innerHTML=tm(v)}))}
-function close(){
-  poiOff();S.sel=null;S.sm.classList.remove('open');document.body.classList.remove('sm-open');S.panel.setAttribute('aria-hidden','true');paint();
-  const m=S.map;if(m)overview(600)}
-const tm=v=>'<b translate="no">'+fmtT(v.min)+'</b><span translate="no">'+(v.est?'≈ ':'')+fmtK(v.km)+'</span>';
+  if(mobile()){const r=S.sm.getBoundingClientRect(),low=innerHeight-88;if(r.bottom>low||r.top<64)scrollBy({top:Math.min(r.bottom-low,r.top-64),behavior:still()?'auto':'smooth'})}
+  show(1000);times()}
+function times(){const id=S.sel,it=item();
+  S.sp.forEach((s,i)=>drive(it.p,s.to).then(v=>{if(S.sel!==id)return;const el=S.panel.querySelector('[data-spot="'+i+'"] .sm-t');if(el)el.innerHTML='<b translate="no">'+fmtT(v.min)+'</b><span translate="no">'+(v.est?'≈ ':'')+fmtK(v.km)+'</span>'}))}
+function close(kb){
+  const id=S.sel;wipe();S.sel=null;S.on=-1;S.sm.classList.remove('open');S.panel.setAttribute('aria-hidden','true');
+  show(900).then(v=>{if(kb&&v&&v.pins[id])v.pins[id].el.focus({preventScroll:true})})}
 function panel(it){
-  const r=it.r,from=r.from?K.money(r.from):'';
-  S.panel.innerHTML='<button type="button" class="sm-x" data-x aria-label="Fermer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'+
-   '<a class="sm-ph" href="'+esc(U('logement/'+r.id))+'">'+(r.cover?'<img src="'+esc(K.img(r.cover))+'" alt="'+esc(r.name)+'" loading="lazy">':'')+'</a>'+
-   '<div class="sm-bd"><h3>'+esc(r.name)+'</h3><p class="sm-loc">'+esc(r.loc||'Maroc')+'</p>'+
-   (from?'<p class="sm-pr">dès <b>'+esc(from)+'</b> / nuit</p>':'')+
-   '<a class="btn sm-go" href="'+esc(U('logement/'+r.id))+'">Voir le logement</a>'+
-   (S.sp.length?'<h4>Trajets depuis le logement</h4><ul class="sm-sp">'+S.sp.map((s,i)=>'<li><button type="button" data-spot="'+i+'" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s.ic+'</svg><span class="sm-n"><b>'+s.n+'</b><small>'+esc(s.to.name)+'</small></span><span class="sm-t" translate="no"><i class="sm-w" aria-hidden="true"></i></span></button></li>').join('')+'</ul><p class="sm-hint">Touchez un trajet pour le voir sur la carte.</p>':'')+
-   (it.p.exact===false?'':'')+'</div>';
-  S.panel.scrollTop=0}
-async function toggleSpot(i){
-  const it=S.items.find(x=>x.r.id===S.sel),s=S.sp&&S.sp[i];if(!it||!s)return;
-  const btns=S.panel.querySelectorAll('[data-spot]');
-  if(S.on===i){S.on=-1;btns.forEach(b=>b.setAttribute('aria-pressed','false'));poiOff();S.root.classList.remove('sm-route');pick(it.r.id);return}
-  const id=S.sel;poiOff();S.on=i;btns.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)));
-  const v=await drive(it.p,s.to);if(S.sel!==id||S.on!==i)return;
-  const m=S.map;if(!m)return;
-  const c=v.line&&v.line.c&&v.line.c.length>1?v.line.c:[[it.v.lng,it.v.lat],[s.to.lng,s.to.lat]];
-  route(c);
-  const el=document.createElement('div');el.className='sm-poi';el.innerHTML='<span>'+esc(s.n)+'</span>';
-  S.poi=new S.gl.Marker({element:el,anchor:'center'}).setLngLat([s.to.lng,s.to.lat]).addTo(m);
-  const b=c.reduce((bb,p)=>bb.extend(p),new S.gl.LngLatBounds(c[0],c[0]));
-  m.fitBounds(b,{padding:pad(),maxZoom:15,duration:still()?0:800})}
+  const r=it.r,from=price(r);
+  S.panel.innerHTML='<i class="sm-grip" aria-hidden="true"></i><button type="button" class="sm-x" data-x aria-label="Fermer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>'+
+   '<a class="sm-ph" href="'+esc(U('logement/'+r.id))+'" tabindex="-1" aria-hidden="true">'+(r.cover?'<img src="'+esc(K.img(r.cover))+'" alt="">':'')+'</a>'+
+   '<div class="sm-bd"><div class="sm-hd"><h3>'+esc(r.name)+'</h3><p class="sm-loc">'+esc(r.loc||it.city)+'</p>'+(it.p.exact?'':'<p class="sm-hint">Position approximative.</p>')+
+   (from?'<p class="sm-pr">dès <b>'+esc(from)+'</b> / nuit</p>':'')+'</div>'+
+   (S.sp.length?'<h4>Trajets depuis le logement</h4><ul class="sm-sp">'+S.sp.map((s,i)=>'<li><button type="button" data-spot="'+i+'" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s.ic+'</svg><span class="sm-n"><b>'+s.n+'</b><small>'+esc(s.to.name)+'</small></span><span class="sm-t"><i class="sm-w" aria-hidden="true"></i></span></button></li>').join('')+'</ul>':'')+
+   '<a class="btn sm-go" href="'+esc(U('logement/'+r.id))+'">Voir le logement</a></div>';
+  S.panel.scrollTop=0;S.panel.style.transform=''}
+/* mobile : la feuille se referme en la glissant vers le bas */
+function swipe(){
+  let y0=null,dy=0;const P=S.panel;
+  P.addEventListener('touchstart',e=>{y0=mobile()&&e.touches.length===1&&P.scrollTop<=0?e.touches[0].clientY:null;dy=0},{passive:true});
+  P.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){if(P.style.transform)P.style.transform='';return}
+    if(e.cancelable)e.preventDefault();P.classList.add('sm-drag');P.style.transform='translateY('+dy+'px)'},{passive:false});
+  const up=()=>{if(y0==null)return;y0=null;P.classList.remove('sm-drag');P.style.transform='';if(dy>80)close();dy=0};
+  P.addEventListener('touchend',up);P.addEventListener('touchcancel',up)}
 
 /* ---------- API ---------- */
 function mount(slot){
   if(!slot||!window.SV)return;
   const list=items();
-  if(!list.length){slot.replaceChildren();return}   // aucune position connue : pas de carte
-  const sig=JSON.stringify(list.map(i=>[i.r.id,i.r.name,i.r.from,i.r.cover,i.v.lat,i.v.lng]));
+  if(!list.length){slot.replaceChildren();return}/* aucune position connue : pas de carte */
   if(!S.root)shell();
-  if(S.root.parentNode!==slot)slot.replaceChildren(S.root);
+  const moved=S.root.parentNode!==slot;
+  if(moved)slot.replaceChildren(S.root);
+  const sig=JSON.stringify([lang(),list.map(i=>[i.r.id,i.r.name,i.r.loc,price(i.r),i.r.cover,i.p])]);
   if(sig!==S.sig){
-    const was=S.sel;S.sig=sig;S.items=list;
-    if(was&&!list.some(i=>i.r.id===was)){S.sel=null;S.sm.classList.remove('open')}
-    if(S.map)draw();
-    else if(S.wait&&!S.map){/* WebGL absent : rien à dessiner */}
-    if(S.sel&&S.map){const it=list.find(i=>i.r.id===S.sel);if(it)panel(it)}
-  }
-  if(S.map)requestAnimationFrame(()=>{try{S.map.resize()}catch(e){}})}
-window.StaysMap={mount,base,use:f=>hooks.push(f),spots,where};
+    S.sig=sig;S.items=list;const gone=S.sel&&!item();
+    chips();
+    if(gone)close();
+    else{if(S.sel){const on=S.on;S.sp=spots(item().p);panel(item());times();const b=S.panel.querySelector('[data-spot="'+on+'"]');if(b)b.setAttribute('aria-pressed','true')}
+      if(!S.ways)show(0);else if(S.v){place(S.v);tidy()}}}
+  if(moved&&S.v)requestAnimationFrame(()=>{try{S.v.map.resize()}catch(e){}})}
+window.StaysMap={mount,base,spots,where};
 })();
