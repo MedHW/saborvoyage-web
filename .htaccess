@@ -14,8 +14,8 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteRule ^(en|es|ar)$ /$1/ [L,R=301]
 RewriteRule ^(en|es|ar)/$ lang.php?l=$1 [L,QSA]
 # Liens propres (sans #) : /transferts, /logement/ID, /conditions… servent la même page ; elle lit l'adresse
-RewriteRule ^(en|es|ar)/(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|conditions|conditions/(transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|paiement/[^/]+/[^/]+)/?$ lang.php?l=$1 [L,QSA]
-RewriteRule ^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|conditions|conditions/(transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|paiement/[^/]+/[^/]+)/?$ index.html [L]
+RewriteRule ^(en|es|ar)/(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|conditions|conditions/(transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|gerer|gerer/[^/]+/[^/]+|paiement/[^/]+/[^/]+)/?$ lang.php?l=$1 [L,QSA]
+RewriteRule ^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|conditions|conditions/(transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|gerer|gerer/[^/]+/[^/]+|paiement/[^/]+/[^/]+)/?$ index.html [L]
 RewriteCond %{DOCUMENT_ROOT}/$2 -f
 RewriteRule ^(en|es|ar)/(.+)$ $2 [L]
 </IfModule>

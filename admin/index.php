@@ -12,6 +12,8 @@ require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
+require __DIR__ . '/src/dgm.php';
+require __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/review_mail.php';
@@ -132,6 +134,21 @@ if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)
     public_cors('POST, OPTIONS');
     ensure_booking_schema();
     try { header('Cache-Control: no-store'); json_out(promo_api_check(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
+/* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
+if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
+    public_cors('POST, OPTIONS'); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
+    $in = book_json_in();
+    $r = dgm_find(strtoupper(trim((string)($in['ref'] ?? ''))), (string)($in['name'] ?? ''), (string)($in['email'] ?? ''), (string)($in['l'] ?? 'fr'));
+    json_out($r, (int)($r['http'] ?? 200));
+}
+if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
+    public_cors('GET, POST, OPTIONS'); ensure_booking_schema(); header('Cache-Control: no-store');
+    $b = booking_get($m[1]);
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
+    $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
+    if ($method === 'POST') { $r = dgm_public_post($b, book_json_in() + ['l' => $lg]); json_out($r, (int)($r['http'] ?? 200)); }
+    dgm_schema(); json_out(dgm_client_state($b, $lg));
 }
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4}-\d{3,9})\.pdf$#', $path, $m)) {
     ensure_booking_schema(); ensure_bureau_schema();
@@ -487,6 +504,8 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     if (isset($rm[1])) resa_detail($u, $rm[1]);
     resa_list($u);
 }
+
+if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm_page($u, $path, $method);
 
 if ($path === '/clients') clients_page($u);
 

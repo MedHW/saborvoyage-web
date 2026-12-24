@@ -20,13 +20,21 @@ No extra charge is requested on site, except for a new request from the client (
 The client chooses to pay the full amount online, or a 30% deposit online and the balance on site, in cash or by card, at the latest at the start of the service.
 Online payment is made on the secure Payzone page, with 3-D Secure authentication by the client's bank. Visa, Mastercard and Moroccan cards are accepted. Sabor Voyage never sees nor stores any card number.
 
-## 5. Cancellation or change by the client
-Transfers: free change or cancellation up to 48 hours before the pick-up time, with a full refund. Less than 48 hours before, no change is possible and, in case of cancellation or no-show, the full amount paid is kept by the agency.
-Excursions: free cancellation up to 48 hours before departure. After that, or if the client is absent at departure, the amount paid online is kept by the agency.
-Private driver: full refund if the cancellation is requested more than 5 days before pick-up. Within the 5 days before pick-up, or if the client does not show up, the agency keeps the amount already paid online.
-Accommodation: free cancellation up to 7 days before arrival. Between 7 days and 48 hours before arrival, the 30% deposit is kept by the agency. Less than 48 hours before, or if the client does not show up, the amount paid online is kept by the agency. Check-in from 3:00 pm, check-out by 11:00 am.
-A change of date or time is free, subject to availability, if requested within the same deadlines.
-Refunds are made to the card used for payment, within 14 days.
+## 5. Changes and cancellation by the client
+The "Manage my booking" link in the confirmation email lets the client change the date, time or contact details, or cancel, within the deadlines below. Each request receives a number (M1, M2…) and an answer by email.
+### Transfers
+Change: more than 48 hours before pick-up, the change is applied immediately. Between 48 and 12 hours, the request goes to the team, who do their best to accept it without being able to guarantee it. Less than 12 hours before, write to us on WhatsApp.
+Cancellation: full refund up to 48 hours before pick-up. After that, or in case of no-show, the amount paid is kept by the agency.
+### Accommodation
+Change: up to 14 days before arrival, subject to availability and confirmation by the team.
+Cancellation: full refund up to 14 days before arrival. After that, whatever amount was paid is kept by the agency.
+Check-in from 3:00 pm, check-out by 11:00 am.
+### Excursions
+Change or cancellation up to 72 hours before departure, with a full refund; changes are confirmed by the team. After that, or in case of no-show, the amount paid is kept by the agency.
+### Private driver
+Change or cancellation with a full refund if requested more than 5 days before pick-up. After that, or in case of no-show, the agency keeps the amount already paid.
+### Refund
+Refunds are made to the card used for payment, within 14 days. If a change is declined, the booking remains valid as it was.
 
 ## 6. Cancellation by the agency
 If Sabor Voyage has to cancel a service (breakdown, dangerous weather, closed road, accommodation unavailable), the client chooses between an equivalent solution and a full refund of the amounts paid.
@@ -86,13 +94,21 @@ No se cobra ningún suplemento en destino, salvo nueva petición del cliente (pa
 El cliente elige pagar el total en línea, o un anticipo del 30 % en línea y el resto en destino, en efectivo o con tarjeta, como muy tarde al comienzo del servicio.
 El pago en línea se hace en la página segura de Payzone, con autenticación 3-D Secure por el banco del cliente. Se aceptan Visa, Mastercard y tarjetas marroquíes. Sabor Voyage no ve ni guarda ningún número de tarjeta.
 
-## 5. Cancelación o modificación por el cliente
-Traslados: modificación o cancelación gratuita hasta 48 horas antes de la hora de recogida, con reembolso íntegro. A menos de 48 horas no es posible ninguna modificación y, en caso de cancelación o ausencia, el importe total pagado queda en poder de la agencia.
-Excursiones: cancelación gratuita hasta 48 horas antes de la salida. Pasado ese plazo, o si el cliente no se presenta a la salida, el importe pagado en línea queda en poder de la agencia.
-Conductor privado: reembolso íntegro si la cancelación se pide más de 5 días antes de la recogida. En los 5 días anteriores a la recogida, o si el cliente no se presenta, la agencia se queda con el importe ya pagado en línea.
-Alojamientos: cancelación gratuita hasta 7 días antes de la llegada. Entre 7 días y 48 horas antes de la llegada, el anticipo del 30 % queda en poder de la agencia. A menos de 48 horas, o si el cliente no se presenta, el importe pagado en línea queda en poder de la agencia. Llegada a partir de las 15:00, salida antes de las 11:00.
-Un cambio de fecha u hora es gratuito, según disponibilidad, si se pide dentro de los mismos plazos.
-Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días.
+## 5. Modificación y cancelación por el cliente
+El enlace «Gestionar mi reserva» del correo de confirmación permite cambiar la fecha, la hora o los datos de contacto, o cancelar, dentro de los plazos siguientes. Cada solicitud recibe un número (M1, M2…) y una respuesta por correo.
+### Traslados
+Modificación: con más de 48 horas de antelación a la recogida, el cambio se aplica al instante. Entre 48 y 12 horas, la solicitud pasa al equipo, que hace lo posible por aceptarla sin poder garantizarlo. Con menos de 12 horas, escríbanos por WhatsApp.
+Cancelación: reembolso íntegro hasta 48 horas antes de la recogida. Después, o si el cliente no se presenta, el importe pagado queda en poder de la agencia.
+### Alojamientos
+Modificación: hasta 14 días antes de la llegada, según disponibilidad y tras la confirmación del equipo.
+Cancelación: reembolso íntegro hasta 14 días antes de la llegada. Después, sea cual sea el importe pagado, queda en poder de la agencia.
+Llegada a partir de las 15:00, salida antes de las 11:00.
+### Excursiones
+Modificación o cancelación hasta 72 horas antes de la salida, con reembolso íntegro; el equipo confirma los cambios. Pasado ese plazo, o si el cliente no se presenta, el importe pagado queda en poder de la agencia.
+### Conductor privado
+Modificación o cancelación con reembolso íntegro si se piden más de 5 días antes de la recogida. Después, o si el cliente no se presenta, la agencia se queda con el importe ya pagado.
+### Reembolso
+Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días. Si se rechaza un cambio, la reserva sigue vigente tal como estaba.
 
 ## 6. Cancelación por la agencia
 Si Sabor Voyage tiene que cancelar un servicio (avería, meteorología peligrosa, carretera cortada, alojamiento no disponible), el cliente elige entre una solución equivalente y el reembolso íntegro de lo pagado.
@@ -152,13 +168,21 @@ def:`## 1. من نحن
 يختار العميل دفع المبلغ كاملاً عبر الإنترنت، أو دفع عربون بنسبة 30 % عبر الإنترنت وأداء الباقي في عين المكان، نقداً أو بالبطاقة، في موعد أقصاه بداية الخدمة.
 يتم الدفع عبر الإنترنت في صفحة Payzone الآمنة، مع مصادقة 3-D Secure من مصرف العميل. تُقبل بطاقات Visa وMastercard والبطاقات المغربية. لا ترى Sabor Voyage أي رقم بطاقة ولا تحتفظ به.
 
-## 5. الإلغاء أو التعديل من طرف العميل
-الترانسفير: تعديل أو إلغاء مجاني حتى 48 ساعة قبل موعد الاستقبال، مع استرداد كامل. قبل أقل من 48 ساعة لا يمكن إجراء أي تعديل، وفي حال الإلغاء أو عدم الحضور تحتفظ الوكالة بكامل المبلغ المدفوع.
-الرحلات: إلغاء مجاني حتى 48 ساعة قبل الانطلاق. بعد ذلك، أو في حال غياب العميل عند الانطلاق، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
-السائق الخاص: استرداد كامل إذا طُلب الإلغاء قبل أكثر من 5 أيام من موعد الاستقبال. خلال الأيام الخمسة التي تسبق الاستقبال، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت.
-الإقامة: إلغاء مجاني حتى 7 أيام قبل الوصول. بين 7 أيام و48 ساعة قبل الوصول، تحتفظ الوكالة بعربون 30 %. قبل أقل من 48 ساعة، أو في حال عدم حضور العميل، تحتفظ الوكالة بالمبلغ المدفوع عبر الإنترنت. الوصول ابتداءً من الساعة 15:00 والمغادرة قبل الساعة 11:00.
-تغيير التاريخ أو الساعة مجاني، حسب التوفر، إذا طُلب ضمن الآجال نفسها.
-يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً.
+## 5. التعديل والإلغاء من طرف العميل
+يتيح رابط «إدارة حجزي» في رسالة التأكيد تغيير التاريخ أو الساعة أو بيانات الاتصال، أو الإلغاء، ضمن الآجال أدناه. يحصل كل طلب على رقم (M1، M2…) وعلى جواب بالبريد الإلكتروني.
+### الترانسفير
+التعديل: قبل أكثر من 48 ساعة من موعد الاستقبال يُطبَّق التغيير فوراً. بين 48 و12 ساعة يُحال الطلب إلى الفريق الذي يبذل ما في وسعه لقبوله دون ضمان. قبل أقل من 12 ساعة راسلونا عبر واتساب.
+الإلغاء: استرداد كامل حتى 48 ساعة قبل موعد الاستقبال. بعد ذلك، أو عند عدم الحضور، يبقى المبلغ المدفوع لدى الوكالة.
+### الإقامة
+التعديل: حتى 14 يوماً قبل الوصول، حسب التوفر وبعد تأكيد الفريق.
+الإلغاء: استرداد كامل حتى 14 يوماً قبل الوصول. بعد ذلك، مهما كان المبلغ المدفوع، يبقى لدى الوكالة.
+الوصول ابتداءً من الساعة 15:00 والمغادرة قبل الساعة 11:00.
+### الرحلات
+التعديل أو الإلغاء حتى 72 ساعة قبل الانطلاق، مع استرداد كامل؛ ويؤكد الفريق التعديلات. بعد ذلك، أو عند عدم الحضور، يبقى المبلغ المدفوع لدى الوكالة.
+### السائق الخاص
+التعديل أو الإلغاء مع استرداد كامل إذا طُلب قبل أكثر من 5 أيام من موعد الاستقبال. بعد ذلك، أو عند عدم الحضور، تحتفظ الوكالة بالمبلغ المدفوع.
+### الاسترداد
+يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً. إذا رُفض تعديل ما، يبقى الحجز ساري المفعول كما كان.
 
 ## 6. الإلغاء من طرف الوكالة
 إذا اضطرت Sabor Voyage إلى إلغاء خدمة (عطل، طقس خطير، طريق مغلق، إقامة غير متاحة)، يختار العميل بين حل معادل واسترداد كامل للمبالغ المدفوعة.

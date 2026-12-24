@@ -260,3 +260,13 @@
 .cd-more a,.k-cd a{color:var(--acc);font-weight:700}
 .k-cd{margin:-4px 0 12px;font-size:14px}
 @media(max-width:640px){.cd>div{grid-template-columns:1fr}}
+/* Gérer ma réservation (DGM) */
+.mg .tcard{max-width:640px;margin:0 auto}
+.mg-id{margin:0 0 14px;line-height:1.5}
+.mg-pol{color:var(--mut);font-size:15px;margin:0 0 14px}
+.mg-msg{margin:0 0 14px}
+.mg-acts{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 0}
+.mg-hr{border:0;border-top:1px solid var(--line);margin:22px 0 16px}
+.mg-cx h3{margin:0 0 6px}
+.mg-h{list-style:none;margin:0 0 12px;padding:0;font-size:14.5px}.mg-h li{padding:8px 0;border-top:1px solid var(--line)}.mg-h small{color:var(--mut)}.mg-h div{color:var(--mut)}
+.mg form .k-f input[disabled]{background:transparent;color:var(--mut)}

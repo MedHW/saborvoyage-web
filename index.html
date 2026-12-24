@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link id="lk-font" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="kit.css?v=20261221d">
-<link rel="stylesheet" href="transfer.css?v=20261221d">
+<link rel="stylesheet" href="transfer.css?v=20261224a">
 <link rel="stylesheet" href="look.css?v=20261221d">
 <link rel="stylesheet" href="cal.css?v=20261221d">
 <link rel="stylesheet" href="chauf.css?v=20261221d">
@@ -393,7 +393,7 @@ html.anim .rv.on{opacity:1;transform:none}
 <script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!(navigator.connection&&navigator.connection.saveData))document.documentElement.classList.add('anim')</script>
 <script src="i18n.js?v=20261221d"></script>
 <script>/* les dictionnaires ne servent qu'en EN, ES et AR : le français ne les télécharge pas */
-if(I18N.L!=='fr')['i18n-dict','i18n-ar','i18n-legal','i18n-chauf','i18n-cond'].forEach(function(n){document.write('<script src="'+n+'.js?v=20261221d"><\/script>')})</script>
+if(I18N.L!=='fr')['i18n-dict','i18n-ar','i18n-legal','i18n-chauf','i18n-cond'].forEach(function(n){document.write('<script src="'+n+'.js?v=20261224a"><\/script>')})</script>
 <script src="data.js?v=20261221d"></script>
 <script src="store.js?v=20261221d"></script>
 <script src="cur.js?v=20261221d"></script>
@@ -403,7 +403,7 @@ if(I18N.L!=='fr')['i18n-dict','i18n-ar','i18n-legal','i18n-chauf','i18n-cond'].f
 <script src="avail.js?v=20261221d"></script>
 <script src="kit.js?v=20261221d"></script>
 <script src="loc.js?v=20261221d"></script>
-<script src="legal.js?v=20261221d"></script>
+<script src="legal.js?v=20261224a"></script>
 <script src="phone.js?v=20261221d"></script>
 <script src="geo.js?v=20261221d"></script>
 <script src="route.js?v=20261221d"></script>
@@ -412,6 +412,7 @@ if(I18N.L!=='fr')['i18n-dict','i18n-ar','i18n-legal','i18n-chauf','i18n-cond'].f
 <script src="look.js?v=20261221d"></script>
 <script src="promo.js?v=20261221e"></script>
 <script src="pay.js?v=20261221d"></script>
+<script src="manage.js?v=20261224a"></script>
 <script>
 {
 const {esc,money,img,allPhotos,findAcc,findExc}=K;
@@ -419,7 +420,7 @@ const V=document.getElementById('view');
 /* liens propres : /transferts, /logement/ID… ; /en/… et /es/… pour les autres langues */
 const PRE=(location.pathname.match(/^\/(en|es|ar)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
 const here=()=>decodeURIComponent(location.pathname.slice(PRE.length)).replace(/^\/+|\/+$/g,'');
-const ROUTE=/^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive\/(?:offre|reservation)|conditions|conditions\/(?:transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement\/[^\/]+|excursion\/[^\/]+|paiement\/SV-[A-Z0-9]+\/[a-f0-9]+)$/;
+const ROUTE=/^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive\/(?:offre|reservation)|conditions|conditions\/(?:transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement\/[^\/]+|excursion\/[^\/]+|gerer|gerer\/SV-[A-Z0-9]+\/[a-f0-9]+|paiement\/SV-[A-Z0-9]+\/[a-f0-9]+)$/;
 /* anciens liens avec # (e-mails, favoris) : on les convertit */
 {const o=location.hash.slice(1).replace(/^(logement|excursion)-/,'$1/');if(o&&ROUTE.test(o))history.replaceState(null,'',U(o)+location.search)}
 const ic={ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>'};
@@ -584,6 +585,8 @@ function route(force){
   if(h.startsWith('logement/')&&findAcc(h.slice(9))){acc(findAcc(h.slice(9)));if(force!==true)scrollTo(0,0)}
   else if(h.startsWith('excursion/')&&findExc(h.slice(10))){exc(findExc(h.slice(10)));if(force!==true)scrollTo(0,0)}
   else if(/^paiement\/SV-[A-Z0-9]+\/[a-f0-9]+$/.test(h)){const p=h.split('/');Pay.page(p[1],p[2]);scrollTo(0,0)}
+  else if(h==='gerer'){Manage.find();scrollTo(0,0)}
+  else if(/^gerer\/SV-[A-Z0-9]+\/[a-f0-9]+$/.test(h)){const p=h.split('/');Manage.page(p[1],p[2]);scrollTo(0,0)}
   else if(h==='chauffeur-prive'||h.startsWith('chauffeur-prive/')){Chauf.page(h.slice(15).replace(/^\//,'')||'search');if(force!==true)scrollTo(0,0)}
   else if(h==='transfert'){Transfer.page();if(force!==true)scrollTo(0,0)}
   else if(Legal.pages[h]){Legal.page(V,h);if(force!==true)scrollTo(0,0)}
