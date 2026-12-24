@@ -60,7 +60,7 @@ function dgm_page(array $u, string $path = '/modifications', string $method = 'G
     ensure_booking_schema(); dgm_schema();
     if (preg_match('#^/modifications/(SV-[A-Z0-9]{7})$#', $path, $m)) dgm_detail($u, $m[1], $method);
     if ($path === '/modifications/cal.json') {   // l'e-mail du client ne sort que pour le propriétaire (les montants, jamais)
-        $ev = dgm_cal_events((string)($_GET['from'] ?? ''), (string)($_GET['to'] ?? ''));
+        $ev = dgm_cal_events(is_string($_GET['from'] ?? null) ? $_GET['from'] : '', is_string($_GET['to'] ?? null) ? $_GET['to'] : '');
         if (!dgm_role_manual($u)) foreach ($ev as &$e) unset($e['email']);
         unset($e); json_out(['ev' => $ev]);
     }

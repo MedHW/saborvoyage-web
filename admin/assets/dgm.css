@@ -70,3 +70,4 @@
 
 /* rayons : ceux du thème de l'admin (ui.css) */
 .dg-list,.dg-empty,.dg-card,.dg-side,.dg-dlg{border-radius:var(--rl,3px)}.dg-ic,.dg-money,.dg-opt label{border-radius:var(--r,3px)}.dg-chip,.dg-tabs b{border-radius:var(--rs,3px)}.dg-list{overflow:hidden}.dg-dec::before{border-radius:50%}
+#dg-cal .svc-acts .sv-btn{min-height:46px;padding:0 18px;border:1px solid var(--ink);border-radius:var(--r,3px);background:var(--ink);color:#fff;font-weight:600;transition:background .2s,transform .12s}#dg-cal .svc-acts .sv-btn:hover{background:#34322A}#dg-cal .svc-acts .sv-btn:active{transform:scale(.985)}

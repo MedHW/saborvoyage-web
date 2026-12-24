@@ -18,7 +18,7 @@ document.addEventListener('submit',e=>{
 addEventListener('pageshow',e=>{if(e.persisted)document.querySelectorAll('.dg form').forEach(f=>{delete f.dataset.sent;delete f.dataset.ok;f.querySelectorAll('button').forEach(x=>x.disabled=false)})});
 const el=document.getElementById('dg-cal');
 if(el&&window.SVCal){
-  SVCal.mount(el,{lang:document.documentElement.lang||'fr',date:el.dataset.today,view:matchMedia('(max-width:720px)').matches?'day':'month',
+  SVCal.mount(el,{lang:document.documentElement.lang||'fr',date:el.dataset.today,view:matchMedia('(max-width:720px)').matches?'week':'month',
     load:(from,to)=>fetch('/modifications/cal.json?from='+from+'&to='+to,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>j.ev),
     actions:ev=>'<button type="button" class="sv-btn" data-act="open">'+(ev.mod&&ev.mod.st==='wait'?'Traiter la demande':'Voir le fil')+'</button>',
     onAction:(n,ev)=>{if(n==='open')location.href='/modifications/'+encodeURIComponent(ev.ref)}});
