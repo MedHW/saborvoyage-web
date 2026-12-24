@@ -23,7 +23,7 @@ Online payment is made on the secure Payzone page, with 3-D Secure authenticatio
 ## 5. Changes and cancellation by the client
 The "Manage my booking" link in the confirmation email lets the client change the date, time or contact details, or cancel, within the deadlines below. Each request receives a number (M1, M2…) and an answer by email.
 ### Transfers
-Change: more than 48 hours before pick-up, the change is applied immediately. Between 48 and 12 hours, the request goes to the team, who do their best to accept it without being able to guarantee it. Less than 12 hours before, write to us on WhatsApp.
+Change: more than 48 hours before pick-up, the change is applied immediately. Between 48 and 12 hours, the request goes to the team, who do their best to accept it without being able to guarantee it. Less than 12 hours before, write to us on WhatsApp. For a return trip, the deadline is counted for each leg.
 Cancellation: full refund up to 48 hours before pick-up. After that, or in case of no-show, the amount paid is kept by the agency.
 ### Accommodation
 Change: up to 14 days before arrival, subject to availability and confirmation by the team.
@@ -97,7 +97,7 @@ El pago en línea se hace en la página segura de Payzone, con autenticación 3-
 ## 5. Modificación y cancelación por el cliente
 El enlace «Gestionar mi reserva» del correo de confirmación permite cambiar la fecha, la hora o los datos de contacto, o cancelar, dentro de los plazos siguientes. Cada solicitud recibe un número (M1, M2…) y una respuesta por correo.
 ### Traslados
-Modificación: con más de 48 horas de antelación a la recogida, el cambio se aplica al instante. Entre 48 y 12 horas, la solicitud pasa al equipo, que hace lo posible por aceptarla sin poder garantizarlo. Con menos de 12 horas, escríbanos por WhatsApp.
+Modificación: con más de 48 horas de antelación a la recogida, el cambio se aplica al instante. Entre 48 y 12 horas, la solicitud pasa al equipo, que hace lo posible por aceptarla sin poder garantizarlo. Con menos de 12 horas, escríbanos por WhatsApp. En un viaje de ida y vuelta, el plazo se cuenta para cada trayecto.
 Cancelación: reembolso íntegro hasta 48 horas antes de la recogida. Después, o si el cliente no se presenta, el importe pagado queda en poder de la agencia.
 ### Alojamientos
 Modificación: hasta 14 días antes de la llegada, según disponibilidad y tras la confirmación del equipo.
@@ -171,7 +171,7 @@ def:`## 1. من نحن
 ## 5. التعديل والإلغاء من طرف العميل
 يتيح رابط «إدارة حجزي» في رسالة التأكيد تغيير التاريخ أو الساعة أو بيانات الاتصال، أو الإلغاء، ضمن الآجال أدناه. يحصل كل طلب على رقم (M1، M2…) وعلى جواب بالبريد الإلكتروني.
 ### الترانسفير
-التعديل: قبل أكثر من 48 ساعة من موعد الاستقبال يُطبَّق التغيير فوراً. بين 48 و12 ساعة يُحال الطلب إلى الفريق الذي يبذل ما في وسعه لقبوله دون ضمان. قبل أقل من 12 ساعة راسلونا عبر واتساب.
+التعديل: قبل أكثر من 48 ساعة من موعد الاستقبال يُطبَّق التغيير فوراً. بين 48 و12 ساعة يُحال الطلب إلى الفريق الذي يبذل ما في وسعه لقبوله دون ضمان. قبل أقل من 12 ساعة راسلونا عبر واتساب. في رحلة الذهاب والإياب يُحتسب الأجل لكل رحلة على حدة.
 الإلغاء: استرداد كامل حتى 48 ساعة قبل موعد الاستقبال. بعد ذلك، أو عند عدم الحضور، يبقى المبلغ المدفوع لدى الوكالة.
 ### الإقامة
 التعديل: حتى 14 يوماً قبل الوصول، حسب التوفر وبعد تأكيد الفريق.

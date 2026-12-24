@@ -619,7 +619,7 @@ const rules=[
  [/^Numéro de téléphone incomplet : (\d+(?: à \d+)?) chiffres attendus\.$/,m=>'رقم الهاتف غير مكتمل: المطلوب '+m[1].replace(' à ',' إلى ')+' أرقام.'],
  [/^Appeler (.+)$/,m=>'اتصل بـ '+m[1]],
  [/^Indicatif du pays : (.+)$/,m=>'رمز البلد: '+m[1]],
- [/^Écrivez à (.+) ou sur WhatsApp au (.+) avec votre numéro de référence\. Le remboursement est fait sur la carte utilisée pour le paiement\.$/,m=>'راسل '+m[1]+' أو عبر واتساب على الرقم '+m[2]+' مع رقمك المرجعي. يتم الاسترداد على البطاقة المستعملة في الدفع.'],
+ [/^Annulez avec votre lien : le remboursement part sur la carte utilisée pour le paiement, sous 14 jours\. Une question \? Écrivez à (.+) avec votre numéro de réservation\.$/,m=>'ألغِ عبر رابطك: يُعاد المبلغ إلى البطاقة المستعملة في الدفع خلال 14 يوماً. لديك سؤال؟ راسل '+m[1]+' مع رقم حجزك.'],
  [/^(Éditeur du site|Adresse|Téléphone|E-mail|Registre du commerce|ICE|Licence d'agence de tourisme et de transport|Déclaration CNDP|Raison sociale) : (.+)$/,(m,t)=>t(m[1])+': '+m[2]],
  /* lits : "Chambre 1: 1 grand lit double Salon : 2 canapés-lits" */
  [/^(Chambre|Salon)\b.*\blits?\b/,m=>[[/très grand lit double/g,'سرير كبير جداً مزدوج'],[/grand lit double/g,'سرير مزدوج كبير'],[/lit double/g,'سرير مزدوج'],[/lits simples/g,'سريران فرديان'],[/lit simple/g,'سرير فردي'],[/lits superposés/g,'سريران بطابقين'],[/lit superposé/g,'سرير بطابقين'],[/canapés-lits/g,'أريكتان سرير'],[/canapé-lit/g,'أريكة سرير'],[/Lits confortables/g,'أسرّة مريحة'],[/\s*:\s*/g,': '],[/Chambre/g,' · غرفة'],[/Salon/g,' · الصالون'],[/ et /g,' و'],[/^ · /,''],[/\s+·/g,' ·']].reduce((x,[a,b])=>x.replace(a,b),m.input)]

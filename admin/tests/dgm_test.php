@@ -11,7 +11,7 @@ register_shutdown_function(function () use ($conf, $dbf) { @unlink($conf); @unli
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'promo_views', 'resa_views', 'ambassadors', 'notify', 'teamcal', 'app', 'dgm', 'dgm_views'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0; function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
-create_schema(); ensure_booking_schema(); ensure_app_schema(); ensure_tc_schema(); ensure_bureau_schema(); dgm_schema();
+create_schema(); ensure_booking_schema(); ensure_app_schema(); ensure_tc_schema(); ensure_bureau_schema(); dgm_schema(); mad_mark();
 $cap = sys_get_temp_dir() . '/sv_dgm_mail.txt';
 function mails(): string {   // correos capturados, con los cuerpos base64 ya decodificados
     global $cap; $t = is_file($cap) ? (string)file_get_contents($cap) : ''; $o = $t;
@@ -28,7 +28,7 @@ function mk(string $kind, array $d, string $a, string $z, int $total = 100000, i
       [$ref, $kind, 'paid', 'full', $total, $total, $paid, 'Ana Cliente', 'ana@x.com', '+34 600 111 222', $lang, 'payzone', '2026-12-01', '2026-12-01', '2026-12-01 10:00:00', json_encode($d), '', $x['item'] ?? '', $x['unit'] ?? '', 'Servicio ' . $n, $a, $z]);
     return booking_get($ref);
 }
-function tr(string $mod, string $lang = 'fr', int $total = 20000): array { [$d, $t] = plush($mod); return mk('transfer', ['date' => $d, 'time' => $t, 'trip' => 'one', 'from' => ['name' => 'A', 'city' => 'Marrakech'], 'to' => ['name' => 'B', 'city' => 'Marrakech'], 'flight' => '', 'passengers' => 2], $d, $d, $total, $total, $lang); }
+function tr(string $mod, string $lang = 'fr', int $total = 20000): array { [$d, $t] = plush($mod); return mk('transfer', ['date' => $d, 'time' => $t, 'trip' => 'one', 'from' => ['name' => 'A', 'city' => 'Marrakech'], 'to' => ['name' => 'B', 'city' => 'Marrakech'], 'flight' => '', 'passengers' => 2, 'vehicle_label' => 'Berline', 'child_seats' => 0], $d, $d, $total, $total, $lang); }
 
 /* 1. Transfer >= 48 h: automatico */
 $b = tr('+5 days', 'en'); $d2 = plus('+6 days');
@@ -46,8 +46,9 @@ $b = tr('+24 hours'); [$nd] = plush('+4 days');
 $r = dgm_change($b, ['date' => $nd]);
 $bx = booking_get($b['ref']);
 ok($r['tier'] === 'request' && $bx['starts_on'] !== $nd, 'transfer 12–48 h: solo solicitud, nada cambia aún');
-try { dgm_change($bx, ['phone' => '+34 611 222 333']); ok(false, 'segunda solicitud con una pendiente'); } catch (BookingError $e) { ok($e->http === 409, 'no se acepta otra mientras hay una pendiente'); }
+try { dgm_change($bx, ['date' => plus('+5 days')]); ok(false, 'segunda solicitud con una pendiente'); } catch (BookingError $e) { ok($e->http === 409, 'no se acepta otra fecha mientras hay una pendiente'); }
 $m = q('SELECT * FROM mods WHERE ref=?', [$b['ref']])->fetch();
+dgm_change($bx, ['phone' => '+34 611 222 333']); ok(booking_get($b['ref'])['phone'] === '+34 611 222 333', 'el teléfono sí se corrige mientras hay una pendiente');
 $u = ['username' => 'mohamed', 'role' => 'owner'];
 $er = dgm_decide($m, true, $u, ''); $by = booking_get($b['ref']);
 ok($er === '' && $by['starts_on'] === $nd && $by['ends_on'] === $nd, 'confirmar la solicitud la aplica');
@@ -102,6 +103,40 @@ ok($r['tier'] === 'manual' && booking_get($b['ref'])['d']['time'] === '23:30', '
 $b = tr('+5 days', 'es'); $st = dgm_client_state($b, 'es');
 ok($st['change'] === 'auto' && $st['cancel'] === 'full' && count($st['fields']) >= 4, 'estado público: política y campos');
 ok(str_contains(dgm_manage_url($b), '/es/gerer/' . $b['ref'] . '/' . book_k($b['ref'])), 'URL de gestión con idioma y firma');
+/* 9b. Ida y vuelta: cada trayecto con su plazo */
+function rt(string $o, string $r): array { [$d, $t] = plush($o); [$rd, $rt] = plush($r); return mk('transfer', ['date' => $d, 'time' => $t, 'rdate' => $rd, 'rtime' => $rt, 'trip' => 'ret', 'from' => ['name' => 'Aéroport RAK', 'city' => 'Marrakech', 'lat' => 31.6, 'lng' => -8.0], 'to' => ['name' => 'Riad X', 'city' => 'Marrakech', 'lat' => 31.6, 'lng' => -7.9], 'flight' => '', 'passengers' => 2, 'vehicle_label' => 'Berline', 'child_seats' => 0], $d, $rd, 40000, 40000); }
+$b = rt('-1 day', '+6 days'); $p = dgm_policy($b);
+ok(dgm_open($b) && $p['change'] === 'closed' && $p['back'] === 'auto' && $p['cancel'] === 'none', 'ida hecha: la vuelta aún se puede cambiar, la ida y la cancelación no');
+$nr = plus('+7 days'); $r = dgm_change($b, ['rdate' => $nr]); $x = booking_get($b['ref']); ok($r['tier'] === 'auto' && $x['d']['rdate'] === $nr && $x['ends_on'] === $nr && $x['starts_on'] === $b['starts_on'], 'cambio de la vuelta aplicado');
+$b = rt('+24 hours', '+6 days'); ok(dgm_sched_tier($b, ['rdate' => $nr]) === 'auto' && dgm_sched_tier($b, ['rdate' => $nr, 'time' => '23:59']) !== 'auto', 'el plazo lo marca el trayecto que se cambia');
+/* 9c. Vista previa: no escribe nada */
+$b = tr('+5 days'); $o = dgm_public_post($b, ['action' => 'change', 'f' => ['time' => '09:15']]);
+ok(!empty($o['preview']) && $o['tier'] === 'auto' && !dgm_list($b['ref']) && booking_get($b['ref'])['d']['time'] === $b['d']['time'], 'sin confirmar solo hay resumen');
+$o = dgm_public_post($b, ['action' => 'change', 'confirm' => true, 'f' => ['time' => '09:15', 'pax' => '7', 'from' => 'Otro', 'total' => '1']]); $x = booking_get($b['ref']);
+ok(!empty($o['ok']) && $x['d']['time'] === '09:15' && (int)$x['d']['passengers'] === 2 && $x['d']['from']['name'] === 'A' && (int)$x['total_c'] === 20000, 'el cliente no puede tocar personas, lugar ni precio');
+$o = dgm_public_post($x, ['action' => 'change', 'confirm' => true, 'f' => ['time' => ['x'], 'phone' => 'abc']]); ok(isset($o['error']), 'valores raros: error, sin aviso de PHP');
+/* 9d. Manual: lugar, personas y total; el mapa deja de usar las coordenadas viejas */
+$b = rt('+5 days', '+8 days'); q('UPDATE bookings SET item_label=? WHERE id=?', ['Aéroport RAK → Riad X (aller-retour)', $b['id']]); $b = booking_get($b['ref']);
+dgm_change($b, ['to' => 'Riad Nuevo', 'pax' => '4', 'total' => '450'], 'mohamed', true, '', false); $x = booking_get($b['ref']);
+ok($x['item_label'] === 'Aéroport RAK → Riad Nuevo (aller-retour)' && (int)$x['d']['passengers'] === 4 && !isset($x['d']['to']['lat']) && isset($x['d']['from']['lat']) && (int)$x['total_c'] === 45000 && str_contains($x['d']['map'], 'Riad%20Nuevo'), 'manual: lugar, personas y total');
+$og = dgm_original($x, dgm_list($b['ref'])); ok($og['to'] === 'Riad X' && $og['pax'] === '2' && $og['_total_c'] === 40000, 'la tarjeta original conserva lugar, personas y total');
+/* 9e. Reserva externa sin correo */
+$b = tr('+5 days'); q("UPDATE bookings SET email='' WHERE id=?", [$b['id']]); $b = booking_get($b['ref']);
+$r = dgm_change($b, ['time' => '08:00', 'email' => ''], 'mohamed', true); ok($r['tier'] === 'manual', 'reserva sin correo: se puede modificar a mano');
+/* 9f. Correo sustituido: la dirección anterior recibe un aviso */
+$b = tr('+5 days'); @unlink($cap); dgm_change($b, ['email' => 'otra@x.com']); $ms = mails(); ok(str_contains($ms, 'otra@x.com') && str_contains($ms, 'ana@x.com') && str_contains($ms, 'a été remplacée'), 'cambio de correo: aviso a la dirección anterior');
+/* 9g. Chófer atribuido: avisado del cambio y alertas rearmadas */
+$b = tr('+5 days'); $ev = $b['ref'] . '-out';
+q("INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES ('ch1','Chofer Uno','x','','view',0,'driver','','2026-12-01')"); $du = q("SELECT * FROM cal_users WHERE username='ch1'")->fetch();
+q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, tc_label($du), 'x', now_utc()]); app_notify((int)$du['id'], 'pre', 't', '', $ev, 'pre:' . $ev . ':' . $du['id']);
+dgm_change($b, ['time' => '07:45']); $ms = q('SELECT kind,title,body,dkey FROM app_msg WHERE user_id=? ORDER BY id', [$du['id']])->fetchAll();
+ok(count($ms) === 2 && str_contains($ms[1]['body'], '07:45') && !str_starts_with($ms[0]['dkey'], 'pre:'), 'el chófer recibe el cambio y la alerta de 1 h se rearma');
+/* 9h. Código promo: el descuento se mantiene al alargar la estancia */
+$b = mk('acc', ['arr' => '15:00', 'nights' => 2], plus('+60 days'), plus('+62 days'), 80000, 80000, 'fr', ['item' => 'villa', 'unit' => 'u1']); q("UPDATE bookings SET promo_code='X', promo_c=20000 WHERE id=?", [$b['id']]); $b = booking_get($b['ref']);
+$pd = dgm_plan($b, ['b' => plus('+63 days')])['delta']; if ($pd !== 40000) var_dump($pd, $b['promo_c'] ?? 'n/a', $b['total_c']);
+ok($pd === 40000, 'una noche más con código −20 %: +400 MAD, no +500');
+/* 9i. Textos en árabe */
+ok(dgm_t('ar', 'ok_title') !== dgm_t('en', 'ok_title') && dgm_t('ar', 'f_a') !== 'f_a', 'correos y etiquetas en árabe');
 /* 10. Rol */
 ok(dgm_role_decide(['role' => 'manager']) && !dgm_role_decide(['role' => 'reception']) && !dgm_role_decide(['role' => 'viewer']), 'decidir: propietario y gestor');
 ok(dgm_role_manual(['role' => 'owner']) && !dgm_role_manual(['role' => 'manager']), 'manual: solo propietario');

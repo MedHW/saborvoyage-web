@@ -633,7 +633,7 @@ const rules=[
  [/^Numéro de téléphone incomplet : (\d+(?: à \d+)?) chiffres attendus\.$/,m=>['Incomplete phone number: '+m[1].replace(' à ',' to ')+' digits expected.','Número de teléfono incompleto: se esperan '+m[1].replace(' à ',' a ')+' cifras.']],
  [/^Appeler (.+)$/,m=>['Call '+m[1],'Llamar al '+m[1]]],
  [/^Indicatif du pays : (.+)$/,(m,t)=>['Country code: '+m[1],'Prefijo del país: '+m[1]]],
- [/^Écrivez à (.+) ou sur WhatsApp au (.+) avec votre numéro de référence\. Le remboursement est fait sur la carte utilisée pour le paiement\.$/,m=>['Write to '+m[1]+' or on WhatsApp at '+m[2]+' with your reference number. The refund is made to the card used for payment.','Escribe a '+m[1]+' o por WhatsApp al '+m[2]+' con tu número de referencia. El reembolso se hace en la tarjeta usada para el pago.']],
+ [/^Annulez avec votre lien : le remboursement part sur la carte utilisée pour le paiement, sous 14 jours\. Une question \? Écrivez à (.+) avec votre numéro de réservation\.$/,m=>['Cancel with your link: the refund goes to the card used for payment, within 14 days. A question? Write to '+m[1]+' with your booking number.','Cancela con tu enlace: el reembolso llega a la tarjeta usada para el pago, en 14 días. ¿Una pregunta? Escribe a '+m[1]+' con tu número de reserva.']],
  [/^(Éditeur du site|Adresse|Téléphone|E-mail|Registre du commerce|ICE|Licence d'agence de tourisme et de transport|Déclaration CNDP|Raison sociale) : (.+)$/,(m,t)=>[t(m[1])+': '+m[2],t(m[1])+': '+m[2]]],
  /* camas: "Chambre 1: 1 grand lit double Salon : 2 canapés-lits" */
  [/^(Chambre|Salon)\b.*\blits?\b/,m=>{const s=m.input,w=(p)=>p.reduce((x,[a,b])=>x.replace(a,b),s);

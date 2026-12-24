@@ -76,6 +76,7 @@ function route(){
   else if(h.startsWith('excursion/'))view('exc',h.slice(10));
   else if(h==='transfert')view('tr','');
   else if(/^paiement\//.test(h))view('pay','');
+  else if(/^gerer(\/|$)/.test(h)){endView();cur=null}   /* gestion d'une réservation : ni compté ni enregistré */
   else if(/^(conditions|annulation|confidentialite|mentions-legales)$/.test(h))view('legal',h);
   else{view('home','');watchSections()}
 }

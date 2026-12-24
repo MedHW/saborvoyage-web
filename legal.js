@@ -20,9 +20,9 @@ Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne
 Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentification 3-D Secure par la banque du client. Les cartes Visa, Mastercard et les cartes marocaines sont acceptées. Sabor Voyage ne voit ni ne conserve aucun numéro de carte.
 
 ## 5. Modification et annulation par le client
-Le lien « Gérer ma réservation » du courriel de confirmation permet de changer la date, l'heure ou les coordonnées, ou d'annuler, dans les délais ci-dessous. Chaque demande reçoit un numéro (M1, M2…) et une réponse par e-mail.
+Le lien « Gérer ma réservation » de l'e-mail de confirmation permet de changer la date, l'heure ou les coordonnées, ou d'annuler, dans les délais ci-dessous. Chaque demande reçoit un numéro (M1, M2…) et une réponse par e-mail.
 ### Transferts
-Modification : à plus de 48 heures de la prise en charge, le changement est appliqué tout de suite. Entre 48 et 12 heures, la demande est transmise à l'équipe, qui fait son possible pour l'accepter sans pouvoir le garantir. À moins de 12 heures, écrivez-nous sur WhatsApp.
+Modification : à plus de 48 heures de la prise en charge, le changement est appliqué tout de suite. Entre 48 et 12 heures, la demande est transmise à l'équipe, qui fait son possible pour l'accepter sans pouvoir le garantir. À moins de 12 heures, écrivez-nous sur WhatsApp. Pour un aller-retour, le délai se compte pour chaque trajet.
 Annulation : remboursement intégral jusqu'à 48 heures avant la prise en charge. Après, ou en cas d'absence, le montant payé reste acquis à l'agence.
 ### Logements
 Modification : jusqu'à 14 jours avant l'arrivée, selon les disponibilités et après confirmation de l'équipe.
@@ -97,7 +97,7 @@ Pour améliorer le site, nous comptons de façon anonyme les pages vues, le temp
 Le site n'utilise aucun cookie publicitaire ni de suivi. Seuls les éléments nécessaires au fonctionnement du site et à la réservation sont utilisés.`;
 const pages={
   'conditions':['Conditions générales de vente',()=>html()],
-  'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2><p>Pour modifier ou annuler, utilisez le lien « Gérer ma réservation » de votre e-mail de confirmation. <a href="/gerer">Recevoir mon lien</a></p>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],
+  'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Annulez avec votre lien : le remboursement part sur la carte utilisée pour le paiement, sous 14 jours. Une question ? Écrivez à '+esc(SV.site.mail)+' avec votre numéro de réservation.</p><p><a class="btn" href="/gerer">Recevoir mon lien</a></p>'],
   'confidentialite':['Politique de confidentialité',()=>NOTE()+para((G()?G().priv:PRIV).replace(/\{mail\}/g,SV.site.mail||''))+(SV.site.cndp?'<p>Déclaration CNDP : '+esc(SV.site.cndp)+'</p>':'')],
   'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyage'],['Adresse',s.addr],['Téléphone',s.tel1],...(s.wa?[['WhatsApp',s.wa]]:[]),['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
 };
@@ -130,7 +130,7 @@ const CD={
 };
 function cond(k){const c=CD[k];
   return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'
-   +'<p class="cd-more">'+Object.keys(CD).filter(x=>x!==k).map(x=>'<a href="/conditions/'+x+'">'+esc(CD[x][0])+'</a>').join('')+'<a href="/conditions">Conditions générales complètes</a></p>'}
+   +'<p class="cd-more">'+Object.keys(CD).filter(x=>x!==k).map(x=>'<a href="/conditions/'+x+'">'+esc(CD[x][0])+'</a>').join('')+'<a href="/gerer">Gérer ma réservation</a><a href="/conditions">Conditions générales complètes</a></p>'}
 Object.keys(CD).forEach(k=>{pages['conditions/'+k]=['Conditions · '+CD[k][0],()=>cond(k)]});
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="/">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};
 })();
