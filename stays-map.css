@@ -51,7 +51,9 @@
 /* hors du dessin : au bord, dans la bonne direction */
 .sm-edges{position:absolute;inset:0;z-index:2;pointer-events:none;transition:opacity .35s,visibility 0s .35s;opacity:0;visibility:hidden;direction:ltr}
 .sm[data-view=axo]:not(.open) .sm-edges{opacity:1;visibility:visible;transition:opacity .35s .25s}
-.sm-edge{position:absolute;left:0;top:0;height:34px;display:flex;align-items:center;gap:7px;padding:0 11px;border:0;border-radius:6px;background:var(--earth);color:#fff;font:inherit;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:0 10px 20px -10px rgba(26,21,18,.7);transition:background .25s}
+.sm-edge{position:absolute;left:0;top:0;height:34px;display:flex;align-items:center;gap:7px;padding:0 11px;border:0;border-radius:6px;background:var(--earth);color:#fff;font:inherit;font-size:13px;opacity:0;visibility:hidden;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:0 10px 20px -10px rgba(26,21,18,.7);transition:background .25s,opacity .3s,visibility 0s .3s}
+.sm-edge.sm-out{opacity:1;visibility:visible;transition:background .25s,opacity .3s}
+.sm-pin .sm-in{transition:opacity .3s}.sm-pin.sm-gone .sm-in{opacity:0;visibility:hidden}
 .sm-edge small{color:rgba(255,255,255,.72)}
 .sm-edge:hover{background:var(--acc)}
 
@@ -117,7 +119,7 @@
   .sm .maplibregl-ctrl-top-left{transition:opacity .3s}.sm.open .maplibregl-ctrl-top-left{opacity:0;visibility:hidden}
   .sm-edges{inset:auto 8px 12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
   .sm-edge{position:static;height:38px;font-size:12.5px;padding:0 10px;gap:5px}
-  .sm-edge small{display:none}
+  .sm-edge small,.sm-edge:not(.sm-out){display:none}
   .sm-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:calc(100% - 150px);opacity:1;transform:translateY(calc(100% + 20px));touch-action:pan-y}
   .sm-panel.sm-drag,.sm.open .sm-panel.sm-drag{transition:none}
   .sm-grip{display:block;width:36px;height:4px;margin:8px auto 0;border-radius:2px;background:var(--line)}
