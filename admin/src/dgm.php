@@ -266,11 +266,15 @@ function dgm_apply_changes(array $b, array $changes, int $delta = 0): void {
 }
 
 /* ---------- Courriels ---------- */
+/** Nombre de personnes de la réservation (2I) : logement guests, transfert passengers, excursion people. */
+function dgm_pax(array $b): int { $d = $b['d'] ?? []; return (int)($d['guests'] ?? $d['passengers'] ?? $d['people'] ?? $d['pax'] ?? 0); }
+function dgm_pax_label(string $lang): string { return ['en' => 'Guests', 'es' => 'Personas', 'ar' => 'الأشخاص'][$lang] ?? 'Personnes'; }
 function dgm_mail_client(array $b, array $m, string $kind): void {
     try {
         $lang = dgm_lang($b); $t = fn(string $k, array $v = []) => dgm_t($lang, $k, $v);
         $title = $t($kind . '_title'); $intro = $t($kind . '_intro', ['amount' => money((int)$m['refund_c'])]);
         $rows = [[$t('ref'), (string)(($b['code'] ?? '') !== '' ? $b['code'] : $b['ref']) . ' · ' . dgm_code($b, (int)$m['n'])], [$t('service'), (string)$b['item_label']]];
+        if (dgm_pax($b) > 0) $rows[] = [dgm_pax_label($lang), (string)dgm_pax($b)];
         foreach ($m['ch'] ?? [] as $c) $rows[] = [dgm_label($c['f'], $lang), dgm_show($c['f'], (string)$c['old'], $lang) . ' → ' . dgm_show($c['f'], (string)$c['new'], $lang)];
         if ($m['kind'] === 'cancel') $rows[] = [$m['refund_c'] > 0 ? $t('refund') : $t('kept'), money((int)($m['refund_c'] > 0 ? $m['refund_c'] : $m['kept_c']))];
         if (!empty($m['admin_note']) && $kind === 'rej') $rows[] = [$t('note'), (string)$m['admin_note']];
@@ -290,7 +294,7 @@ function dgm_notify_team(array $b, array $m, string $what): void {
     try {
         $code = dgm_code($b, (int)$m['n']);
         $msg = $what . ' · ' . $code;
-        $lines = []; foreach (dgm_changes_fr($m['ch'] ?? []) as $c) $lines[] = $c[0] . ' : ' . $c[1] . ' → ' . $c[2];
+        $lines = []; if (dgm_pax($b) > 0) $lines[] = 'Personnes : ' . dgm_pax($b); foreach (dgm_changes_fr($m['ch'] ?? []) as $c) $lines[] = $c[0] . ' : ' . $c[1] . ' → ' . $c[2];
         if ($m['kind'] === 'cancel') $lines[] = $m['refund_c'] > 0 ? 'Remboursement à faire : ' . money((int)$m['refund_c']) : 'Montant conservé : ' . money((int)$m['kept_c']);
         $body = $msg . ($lines ? "\n" . implode("\n", $lines) : '') . ($m['status'] === 'pending' ? "\nÀ confirmer ou refuser dans Modifications." : '');
         notify_manager($b, $what, $body, 'alert');
