@@ -25,6 +25,8 @@ function view(host,B,done){
   let busy=[],info=null,a=B.a0||'',b=B.b0||'',phase=a?'b':'a',seq=0;
   const nightBusy=d=>busy.some(k=>k.a<=d&&d<k.b);
   const limit=()=>{if(!a)return '';for(let i=0,d=a;i<400;i++,d=add(d,1))if(nightBusy(d)&&d>a)return d;return ''};
+  const pxd=()=>(SV.px||{})[it.id+'--'+B.unit.id]||{};
+  const night=d=>window.PX&&B.unit.p?PX.night(pxd(),B.unit.p,d).p:0;
   const price=()=>window.PX&&B.unit.p?PX.stay((SV.px||{})[it.id+'--'+B.unit.id]||{},B.unit.p,a,b):null;
   function draw(){
     const lim=limit();
@@ -38,7 +40,8 @@ function view(host,B,done){
         if(oc)c+=' busy';else if(s>=today)c+=' free';
         if(!can)c+=' off';if(s===today)c+=' now';
         if(a&&s===a)c+=' sel a'+(b?' has':'');if(b&&s===b)c+=' sel b';if(a&&b&&s>a&&s<b)c+=' mid';
-        g+='<button type="button" class="'+c+'" data-d="'+s+'" '+(can?'':'aria-disabled="true" ')+'aria-label="'+esc(fLong.format(parse(s))+(oc?', '+W[1]:s>=today?', '+W[0]:''))+'">'+d+'</button>';
+        const np=!oc&&s>=today?night(s):0,deal=np&&np<B.unit.p;if(deal)c+=' deal';
+        g+='<button type="button" class="'+c+'" data-d="'+s+'" '+(can?'':'aria-disabled="true" ')+'aria-label="'+esc(fLong.format(parse(s))+(oc?', '+W[1]:s>=today?', '+W[0]+(np?', '+np+' MAD'+(deal?', Sabor Special Offers':''):''):''))+'">'+d+(np?'<small>'+Math.round(np)+'</small>':'')+'</button>';
       }
       months+='<section class="cal-m"><h3>'+esc(fMonth.format(first))+'</h3><div class="cal-g">'+g+'</div></section>';
       if(++m>11){m=0;y++}
@@ -52,7 +55,7 @@ function view(host,B,done){
     else if(info)sync='<p class="av-sync off"><span>Calendrier indisponible, réessayez dans un instant.</span></p>';
     host.innerHTML='<p class="k-kick">Disponibilité</p><h2 id="k-bk-h">'+esc(it.name)+'</h2>'+
      (it.units.length>1?'<label class="k-f" for="av-u"><span>Appartement</span><select id="av-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+K.money(u.p)+' / nuit':'')+'</option>').join('')+'</select></label>':'')+
-     '<div class="av-leg"><span class="av-k free"></span><span>Libre</span><span class="av-k busy"></span><span>Occupé</span></div>'+
+     '<div class="av-leg"><span class="av-k free"></span><span>Libre</span><span class="av-k busy"></span><span>Occupé</span><span class="av-k deal"></span><span class="notranslate">Sabor Special Offers</span></div><p class="av-pn">Prix par nuit, en MAD</p>'+
      '<div class="av-wd" aria-hidden="true">'+wd.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>'+
      '<div class="av-sc'+(info?'':' wait')+'">'+months+'</div>'+sync+
      '<p class="av-sum" aria-live="polite">'+sum+'</p><button class="k-go" '+(a&&b?'':'disabled ')+'data-av-go>Continuer</button>';

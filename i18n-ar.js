@@ -379,6 +379,8 @@ addAr({
 "Autres logements":"إقامات أخرى",
 "Le programme":"البرنامج",
 "Compris dans le prix":"مشمول في السعر",
+"Non compris dans le prix":"غير مشمول في السعر",
+"Prix par nuit, en MAD":"السعر لليلة، بالدرهم",
 "Par personne":"للشخص الواحد",
 "Réserver cette excursion":"احجز هذه الرحلة",
 "Autres excursions":"رحلات أخرى",

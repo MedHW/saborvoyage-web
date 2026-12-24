@@ -393,6 +393,8 @@ add({
 "Le programme":["The programme","El programa"],
 "Compris dans le prix":["Included in the price","Incluido en el precio"],
 "Par personne":["Per person","Por persona"],
+"Non compris dans le prix":["Not included in the price","No incluido en el precio"],
+"Prix par nuit, en MAD":["Price per night, in MAD","Precio por noche, en MAD"],
 "Réserver cette excursion":["Book this excursion","Reservar esta excursión"],
 "Autres excursions":["Other excursions","Otras excursiones"],
 "Réservation":["Booking","Reserva"],

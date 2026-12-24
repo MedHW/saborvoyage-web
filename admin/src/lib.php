@@ -281,6 +281,45 @@ function brand_migrate(): void {
     } catch (Throwable $e) { error_log('brand_migrate: ' . $e->getMessage()); }
 }
 
+/* Excursions : une description collée trop longue (ex. Cascades d'Ouzoud) est découpée une seule fois (marqueur « exc_short_v1 ») :
+   première phrase ou deux dans « s » (carte), la suite dans « more » (fiche), la liste après « Non compris dans le prix » dans « ninc ».
+   Les « informations pratiques » sortent de la fiche ; le texte d'origine est gardé dans meta (bak_exc_s_<id>). Un texte déjà court n'est jamais touché. */
+function exc_short_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_short_v1'])->fetch()) return;
+        $len = fn($t) => function_exists('mb_strlen') ? mb_strlen($t) : strlen($t);
+        $cut = fn($t, $n) => function_exists('mb_substr') ? mb_substr($t, 0, $n) : substr($t, 0, $n);
+        $n = 0;
+        foreach (q("SELECT id FROM docs WHERE kind='exc'")->fetchAll() as $r) {
+            $d = doc_get('exc', $r['id']);
+            if (!$d) continue;
+            $t = trim((string)($d['s'] ?? ''));
+            if ($len($t) <= 160 || !empty($d['more'])) continue;
+            q('DELETE FROM meta WHERE k=?', ['bak_exc_s_' . $r['id']]); q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_s_' . $r['id'], $t]);
+            if (preg_match('/Non compris dans le prix\s*:?\s*(.+)$/isu', $t, $m)) {
+                $items = array_filter(array_map('trim', preg_split('/\.\s*/u', $m[1])));
+                if ($items && empty($d['ninc'])) $d['ninc'] = implode("\n", $items);
+                $t = trim(preg_replace('/Non compris dans le prix.*$/isu', '', $t));
+            }
+            $t = trim(preg_replace('/Informations pratiques.*$/isu', '', $t));
+            $sent = preg_split('/(?<=[.!?])\s+/u', $t, -1, PREG_SPLIT_NO_EMPTY);
+            $short = array_shift($sent) ?? '';
+            if ($len($short) > 150) { $short = rtrim($cut($short, 147), " ,;:") . '…'; }
+            elseif ($sent && $len($short . ' ' . $sent[0]) <= 150) $short .= ' ' . array_shift($sent);
+            $more = '';
+            foreach ($sent as $x) { if ($len($more . ' ' . $x) > 420) break; $more = trim($more . ' ' . $x); }
+            $d['s'] = $short;
+            if ($more !== '') $d['more'] = $more;
+            doc_put('exc', $r['id'], $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_short_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_short_migrate: ' . $e->getMessage()); }
+}
+
 /* Descriptions : une seule fois, remplace la longue fiche collée de « Anas Majorelle » (plus de 400 caractères) par le texte court,
    et la liste d'équipements de Villa Targa par une ligne. Un texte déjà court (modifié à la main) n'est jamais touché ; l'ancien est gardé dans meta. */
 function desc_migrate(): void {
@@ -443,6 +482,7 @@ function doc_all(): array {
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
     desc_migrate();
+    exc_short_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {

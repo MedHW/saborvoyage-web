@@ -240,7 +240,7 @@ function editor(){
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
       fld('Horaires proposés','slots',(d.slots||[]).map(x=>x[1]).join('\n'),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
-      fld('Présentation','s',d.s,{area:3})+fld('Compris dans le prix','inc',d.inc,{area:2})+'</section>'+
+      fld('Présentation courte (carte)','s',d.s,{area:2,hint:'Une ou deux phrases : c\'est ce qui s\'affiche sur la carte (maximum 150 caractères).'})+fld('Description (fiche)','more',d.more,{area:3,hint:'Facultatif. Un court paragraphe de plus, visible seulement dans la fiche (maximum 420 caractères).'})+fld('Compris dans le prix','inc',d.inc,{area:4,hint:'Un élément par ligne, par exemple « Transport aller-retour ».'})+fld('Non compris dans le prix','ninc',d.ninc,{area:3,hint:'Un élément par ligne, par exemple « Déjeuner et boissons ». Vide : la rubrique n\'apparaît pas.'})+'</section>'+
       '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Valable pour tous les clients, sans code. Le prix barré, l\'étiquette rouge et le nouveau prix s\'affichent sur le site, et le paiement utilise le prix réduit. Pour la retirer : « Non ».</p>'+
       sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
       '<div class="sv-2">'+fld('Réduction (%)','promo.pct',(d.promo&&d.promo.pct)||'',{num:1,ph:'60'})+fld('Étiquette','promo.label',d.promo&&d.promo.label,{ph:'Offre de lancement'})+'</div>'+
@@ -415,12 +415,14 @@ async function save(){
       if(!(pct>=1&&pct<=90)){toast('La réduction doit être entre 1 et 90 %.');return}
       if(!okd(dt(pr.from))||!okd(dt(pr.to))){toast('Dates de promotion : AAAA-MM-JJ (par exemple 2026-12-31).');return}
     }
+    if(String(d.s||'').trim().length>150){toast('La présentation courte est trop longue : 150 caractères au maximum. Le reste va dans « Description ».');return}
+    if(String(d.more||'').trim().length>420){toast('La description est trop longue : 420 caractères au maximum.');return}
     const mx=Math.round(+d.max||0),mn=Math.round(+d.min||0);
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
     const sl=String(d.slots||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
     data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
-      n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),inc:(d.inc||'').trim(),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
+      n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
   }else if(e.kind==='tarif'){
     if(e.id==='conf'){
