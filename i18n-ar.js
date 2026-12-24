@@ -9,7 +9,8 @@ addAr({
 "Villes":"المدن",
 "Voir le logement":"عرض السكن",
 "Trajets depuis le logement":"المسارات انطلاقاً من السكن",
-"Touchez un trajet pour le voir sur la carte.":"المسوا مساراً لرؤيته على الخريطة.",
+"Position approximative.":"الموقع تقريبي.",
+"La carte est momentanément indisponible.":"الخريطة غير متاحة مؤقتاً.",
 "Centre-ville":"وسط المدينة",
 "Gare routière":"محطة الحافلات",
 /* excursions et attractions */
