@@ -278,9 +278,18 @@ ok(array_filter($pl9['services'], fn($x) => isset($x['total']) || isset($x['emai
 ok(app_action('start', $U9('gst'), array_column(app_services($day9), null, 'id')[$rArr . '-out'], null) !== null, 'un gestor de solo lectura no puede empezar un servicio');
 ok(app_loc_save($U9('gst'), 31.6, -8.0) === false, 'solo el chófer guarda posición');
 $mk9k = function ($u) use ($day9) { $k = []; foreach (app_day_payload($u, $day9)['services'] as $s) $k = array_merge($k, array_keys($s)); return array_values(array_intersect(array_unique($k), ['rest', 'total', 'paid', 'email'])); };
-$noMoney9 = true; foreach (['gst', 'gst2', 'gtr', 'gcv', 'gce', 'exd'] as $x9) if ($mk9k($U9($x9)) !== []) { $noMoney9 = false; echo "   dinero visible para $x9\n"; }
+$noMoney9 = true; foreach (['gst', 'gst2', 'gtr', 'gcv', 'gce'] as $x9) if ($mk9k($U9($x9)) !== []) { $noMoney9 = false; echo "   dinero visible para $x9\n"; }
 ok($noMoney9 && count($mk9k($boss9)) === 4, 'ninguna categoria salvo propietarios/direccion recibe importes ni correos (coordinacion con edicion incluida); una categoria nueva queda cubierta por defecto');
-db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings');; foreach (['gst','gst2','gtr','gcv','gce','gnone'] as $x9) db()->exec("DELETE FROM cal_users WHERE username='$x9'"); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
+/* el chófer: solo lo que debe cobrar, y solo en lo suyo */
+$pd9 = app_day_payload($U9('exd'), $day9); ok($mk9k($U9('exd')) === ['rest'] && !array_filter($pd9['services'], fn($x) => $x['who'] !== tc_label($U9('exd'))), 'chófer: solo el importe a cobrar de sus servicios');
+/* el calendario por periodo respeta el mismo límite que el día */
+$rg9 = fn($un) => app_range_payload($U9($un), $day9, ics_add_days($day9, 6))['events'];
+ok(array_diff(array_column($rg9('gst'), 'kc'), ['ci', 'co']) === [] && $rg9('gst') !== [], 'periodo: el gestor de alojamientos solo recibe entradas y salidas');
+ok(array_diff(array_column($rg9('gtr'), 'kc'), ['exc']) === [], 'periodo: el gestor de excursiones solo recibe excursiones');
+ok(!array_filter($rg9('exd'), fn($x) => $x['who'] !== tc_label($U9('exd')) || isset($x['total']) || isset($x['email']) || isset($x['pos'])), 'periodo: el chófer solo recibe lo suyo, sin total ni correo');
+ok(!array_filter(array_merge($rg9('gce'), $rg9('gcv')), fn($x) => isset($x['rest']) || isset($x['total']) || isset($x['email'])), 'periodo: coordinación sin importes ni correos');
+$ids9 = array_column(app_range_payload($boss9, $day9, ics_add_days($day9, 6))['events'], 'id'); ok(count($ids9) === count(array_unique($ids9)), 'periodo: cada tarjeta una sola vez');
+db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings'); foreach (['gst','gst2','gtr','gcv','gce','gnone'] as $x9) db()->exec("DELETE FROM cal_users WHERE username='$x9'"); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
 
 /* --- «Qui voit quoi» se calcula con las barreras reales --- */
 $mx = tm_role_matrix();
