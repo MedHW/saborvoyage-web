@@ -385,7 +385,7 @@ function cityMap(){
     let map;try{map=new gl.Map({container:box,style:'https://tiles.openfreemap.org/styles/positron',bounds:[[-17.2,21.5],[-1,36]],fitBoundsOptions:{padding:20},attributionControl:{compact:true}})}catch(e){box.innerHTML='<p class="sv-hint">Carte indisponible sur cet appareil.</p>';return}
     map.addControl(new gl.NavigationControl({showCompass:false}),'top-right');
     rows.forEach((r,i)=>{if(r.lat==null)return;
-      const b=document.createElement('button');b.type='button';b.className='sv-gpin'+(set(r)?' on':'');b.title=r.city;b.setAttribute('aria-label',r.city);b.dataset.pin=i;
+      const b=document.createElement('button');b.type='button';b.className='sv-pin'+(set(r)?' on':'');b.title=r.city;b.setAttribute('aria-label',r.city);b.dataset.pin=i;
       b.addEventListener('click',()=>{const row=root.querySelector('[data-city="'+i+'"]');if(row){row.scrollIntoView({block:'center',behavior:'smooth'});row.classList.add('hl');setTimeout(()=>row.classList.remove('hl'),1600);const f=row.querySelector('input');f&&f.focus({preventScroll:true})}});
       new gl.Marker({element:b}).setLngLat([r.lng,r.lat]).addTo(map)});
   }).catch(e=>{console.error('citymap',e&&e.message);box.innerHTML='<p class="sv-hint">Carte indisponible : le tableau reste utilisable.</p>'});
