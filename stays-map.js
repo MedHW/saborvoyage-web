@@ -268,7 +268,8 @@ function fly(v,center,zoom,dur,offset){
 /* où regarder, selon ce qui est ouvert : un trajet, un logement, ou toute la ville */
 function aim(dur){
   const v=S.v;if(!v||!v.map)return;
-  const it=item(),ax=v.n==='axo';dur=ms(dur||0);
+  const ax=v.n==='axo';let it=item();dur=ms(dur||0);
+  if(ax&&it&&!it.in)it=null;/* plan indisponible : on garde la ville entière */
   if(it&&S.ways){fit(v,S.ways.map(c=>v.P(c[1],c[0])).concat([v.P(it.p.lat,it.p.lng)]),dur,ax?zoomOf(.7):15);return}
   if(it){const q=pad();fly(v,v.P(it.p.lat,it.p.lng),ax?zoomOf(mobile()?.3:.42):13.400,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2]);return}
   const L=S.items.filter(i=>i.city===S.city),A=ax?L.filter(i=>i.in):L;
@@ -340,6 +341,7 @@ async function trip(i){
   /* le service part de la rue la plus proche : on relie le trait aux deux repères */
   S.ways=[[it.p.lng,it.p.lat],...(val.line&&val.line.c||[]),[s.to.lng,s.to.lat]];
   const way=S.ways,v=await show(950);if(!v||S.ways!==way)return;
+  if(v.n==='axo'&&!it.in)return;
   S.sm.classList.add('sm-trip');
   trace(v,way,s,val)}
 
