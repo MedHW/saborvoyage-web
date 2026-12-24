@@ -11,6 +11,8 @@ function norm(){
     r.units.forEach((u,i)=>{u.ph=u.ph||[];if(!u.id)u.id='u'+(i+1)})});
   SV.exc.forEach(x=>{x.ph=x.ph||[];x.prog=x.prog||[]});
   SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};SV.rev=SV.rev||[];
+  /* même « à partir de » partout (cartes, fiche, carte des logements) : la nuit libre la moins chère du mois */
+  if(window.Avail&&window.PX)SV.acc.forEach(r=>{r.from=Avail.from(r).p||r.from});
 }
 ['acc','exc','fleet'].forEach(k=>SV[k].forEach((x,i)=>{if(x.o==null)x.o=i}));
 norm();
