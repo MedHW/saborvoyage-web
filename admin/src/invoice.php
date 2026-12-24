@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/dgm.php';   // « Gérer ma réservation » dans le courriel de confirmation : toujours disponible, quel que soit le point d entrée
 /* Facturas y abonos (avoirs). Reglas:
    - numeracion secuencial por serie y año, sin huecos (se toma dentro de la misma transaccion que la insercion);
    - una factura emitida NUNCA se modifica ni se borra: se corrige con un abono (AV) y, si procede, una factura nueva;
