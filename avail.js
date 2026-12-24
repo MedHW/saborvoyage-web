@@ -20,49 +20,88 @@ function load(acc,unit,fallback){
     .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!d||!Array.isArray(d.blocks))throw 0;d.live=true;d.t=now;CACHE[k]=d;return d})
     .catch(()=>CACHE[k]||{blocks:fallback(),live:false,age:null,linked:[]});
 }
+/* prix d'une nuit de l'appartement u (résidence r) */
+const pxDoc=(r,u)=>(SV.px||{})[r.id+'--'+u.id]||{};
+const nightP=(r,u,d)=>window.PX&&+u.p?PX.night(pxDoc(r,u),+u.p,d).p:+u.p||0;
+const taken=(L,d)=>L.some(k=>k.a<=d&&d<k.b);
+const IN={fr:'en ',en:'in ',es:'en ',ar:'في '}[L]||'en ';
+/* « À partir de » : la nuit LIBRE la moins chère du mois en cours, ou du premier mois où il reste une nuit libre.
+   p = prix, base = prix habituel du même appartement, pct = remise réelle sur ce prix (0 s'il n'y en a pas), mo = « en décembre ». */
+function from(r,only){
+  const today=iso(new Date()),t=new Date();let y=t.getFullYear(),m=t.getMonth();
+  const U=(only?[only]:r.units||[]).filter(u=>+u.p>0);
+  for(let i=0;i<MONTHS&&U.length;i++){
+    const n=new Date(y,m+1,0).getDate();let w=null;
+    for(const u of U){const bl=((SV.cal||{})[r.id+'--'+u.id]||{}).blocks||[],base=+u.p;
+      for(let d=1;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d);if(s<today||taken(bl,s))continue;const p=nightP(r,u,s);
+        if(p>0&&(!w||p<w.p||(p===w.p&&base>w.base)))w={p,base}}}
+    if(w)return {p:w.p,base:w.base,pct:w.p<w.base?Math.max(1,Math.round((1-w.p/w.base)*100)):0,mo:IN+new Intl.DateTimeFormat(TAG,{month:'long'}).format(new Date(y,m,1,12))};
+    if(++m>11){m=0;y++}
+  }
+  const b=U.length?Math.min(...U.map(u=>+u.p)):0;return {p:b,base:b,pct:0,mo:''};
+}
+/* prix court dans la case d'un jour, dans la monnaie choisie */
+const cell=p=>{const C=window.CUR;return C&&C.on()?C.conv(p,C.cur):Math.round(p).toLocaleString(TAG)};
+/* offre du mois : le prix le plus bas, s'il est sous le prix habituel (prix de base, ou prix le plus courant du mois) */
+function offer(P,base){
+  if(!P.length)return null;
+  const min=Math.min(...P),q={};let mode=0;P.forEach(p=>{q[p]=(q[p]||0)+1;if(!mode||q[p]>q[mode])mode=p});
+  const all=P.every(p=>p===min);
+  return {min,all,on:min<base||min<mode};
+}
 function view(host,B,done){
   const it=B.item,today=iso(new Date());
-  let busy=[],info=null,a=B.a0||'',b=B.b0||'',phase=a?'b':'a',seq=0;
-  const nightBusy=d=>busy.some(k=>k.a<=d&&d<k.b);
+  let busy=[],info=null,a=B.a0||'',b=B.b0||'',phase=a&&!b?'b':'a',seq=0;
+  const nightBusy=d=>taken(busy,d);
   const limit=()=>{if(!a)return '';for(let i=0,d=a;i<400;i++,d=add(d,1))if(nightBusy(d)&&d>a)return d;return ''};
-  const pxd=()=>(SV.px||{})[it.id+'--'+B.unit.id]||{};
-  const night=d=>window.PX&&B.unit.p?PX.night(pxd(),B.unit.p,d).p:0;
-  const price=()=>window.PX&&B.unit.p?PX.stay((SV.px||{})[it.id+'--'+B.unit.id]||{},B.unit.p,a,b):null;
+  const price=()=>window.PX&&B.unit.p?PX.stay(pxDoc(it,B.unit),B.unit.p,a,b):null;
+  /* le calendrier est dessiné une fois par appartement ; un clic ne change que l'état des cases (paint) */
   function draw(){
-    const lim=limit();
-    const ok=d=>d>=today&&(phase==='b'&&a&&d>a?(!lim||d<=lim):!nightBusy(d));
-    let months='';const t0=new Date();let y=t0.getFullYear(),m=t0.getMonth();
+    let months='',deals=false;const t0=new Date();let y=t0.getFullYear(),m=t0.getMonth();
     for(let i=0;i<MONTHS;i++){
-      const first=new Date(y,m,1,12),lead=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+      const first=new Date(y,m,1,12),n=new Date(y,m+1,0).getDate();
+      /* mois en cours : on commence à la semaine d'aujourd'hui */
+      const d0=i?1:Math.max(1,t0.getDate()-(t0.getDay()+6)%7),lead=i||d0===1?(first.getDay()+6)%7:0;
+      const D=[];for(let d=d0;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d),oc=nightBusy(s);D.push({d,s,oc,p:info&&!oc&&s>=today?nightP(it,B.unit,s):0})}
+      const of=offer(D.filter(x=>x.p>0).map(x=>x.p),+B.unit.p);if(of&&of.on)deals=true;
       let g='';for(let q=0;q<lead;q++)g+='<span></span>';
-      for(let d=1;d<=n;d++){
-        const s=y+'-'+pad(m+1)+'-'+pad(d),oc=nightBusy(s),can=ok(s);let c='cal-d av';
-        if(oc)c+=' busy';else if(s>=today)c+=' free';
-        if(!can)c+=' off';if(s===today)c+=' now';
-        if(a&&s===a)c+=' sel a'+(b?' has':'');if(b&&s===b)c+=' sel b';if(a&&b&&s>a&&s<b)c+=' mid';
-        const np=!oc&&s>=today?night(s):0,deal=np&&np<B.unit.p;if(deal)c+=' deal';
-        g+='<button type="button" class="'+c+'" data-d="'+s+'" '+(can?'':'aria-disabled="true" ')+'aria-label="'+esc(fLong.format(parse(s))+(oc?', '+W[1]:s>=today?', '+W[0]+(np?', '+np+' MAD'+(deal?', Sabor Special Offers':''):''):''))+'">'+d+(np?'<small>'+Math.round(np)+'</small>':'')+'</button>';
+      for(const x of D){
+        const deal=of&&of.on&&!of.all&&x.p===of.min;
+        g+='<button type="button" class="cal-d av'+(x.oc?' busy':x.s>=today?' free':'')+(x.s===today?' now':'')+(deal?' deal':'')+'" data-d="'+x.s+'" aria-label="'+
+          esc(fLong.format(parse(x.s))+(x.oc?', '+W[1]:x.s>=today?', '+W[0]+(x.p?', '+K.money(x.p)+(deal?', Sabor Special Offers':''):''):''))+'"><span>'+x.d+'</span><small>'+(x.p?esc(cell(x.p)):'')+'</small></button>';
       }
-      months+='<section class="cal-m"><h3>'+esc(fMonth.format(first))+'</h3><div class="cal-g">'+g+'</div></section>';
+      months+='<section class="cal-m"><h3><span>'+esc(fMonth.format(first))+'</span>'+(of?'<em'+(of.on?' class="on"':'')+'><span>dès</span> <b>'+esc(K.money(of.min))+'</b></em>':'')+'</h3><div class="cal-g">'+g+'</div></section>';
       if(++m>11){m=0;y++}
     }
-    const n=a&&b?Math.round((parse(b)-parse(a))/864e5):0,st=a&&b?price():null;
-    const sum=!a?'<span>Choisissez votre arrivée</span>':!b?'<span>Choisissez votre départ</span>':'<span>'+esc(fShort.format(parse(a)))+' → '+esc(fShort.format(parse(b)))+'</span> · <span>'+n+'</span> <span>'+(n>1?'nuits':'nuit')+'</span>'+(st?' · <b>'+K.payAmt(st.total)+'</b>':'');
     const src=info&&info.linked&&info.linked.length;
     let sync='';
     if(info&&info.live){const mn=info.age==null?null:Math.max(1,Math.round(info.age/60));
       sync='<p class="av-sync"><i aria-hidden="true"></i><span>'+(src?'Synchronisé avec Airbnb et Booking':'Calendrier à jour')+'</span>'+(mn!=null&&mn<600?' · <span>mis à jour il y a</span> <span>'+mn+'</span> <span>minutes</span>':'')+'</p>'}
     else if(info)sync='<p class="av-sync off"><span>Calendrier indisponible, réessayez dans un instant.</span></p>';
+    const conv=window.CUR&&CUR.on();
     host.innerHTML='<p class="k-kick">Disponibilité</p><h2 id="k-bk-h">'+esc(it.name)+'</h2>'+
-     (it.units.length>1?'<label class="k-f" for="av-u"><span>Appartement</span><select id="av-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+K.money(u.p)+' / nuit':'')+'</option>').join('')+'</select></label>':'')+
-     '<div class="av-leg"><span class="av-k free"></span><span>Libre</span><span class="av-k busy"></span><span>Occupé</span><span class="av-k deal"></span><span class="notranslate">Sabor Special Offers</span></div><p class="av-pn">Prix par nuit, en MAD</p>'+
+     (it.units.length>1?'<label class="k-f" for="av-u"><span>Appartement</span><select id="av-u">'+it.units.map((u,i)=>'<option value="'+i+'"'+(u===B.unit?' selected':'')+'>'+esc(u.n)+(u.p?' · '+K.money(from(it,u).p)+' / nuit':'')+'</option>').join('')+'</select></label>':'')+
+     '<div class="av-leg"><span class="av-k free"></span><span>Libre</span><span class="av-k busy"></span><span>Occupé</span>'+(deals?'<span class="av-k deal"></span><span class="notranslate">Sabor Special Offers</span>':'')+'</div>'+
+     (B.unit.p?'<p class="av-pn">'+(conv?'Prix par nuit, conversion indicative':'Prix par nuit, en MAD')+'</p>':'')+
      '<div class="av-wd" aria-hidden="true">'+wd.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>'+
      '<div class="av-sc'+(info?'':' wait')+'">'+months+'</div>'+sync+
-     '<p class="av-sum" aria-live="polite">'+sum+'</p><button class="k-go" '+(a&&b?'':'disabled ')+'data-av-go>Continuer</button>';
-    const sc=host.querySelector('.av-sc'),pos=draw.sc||0;sc.scrollTop=pos;sc.addEventListener('scroll',()=>{draw.sc=sc.scrollTop},{passive:true});
+     '<p class="av-sum" aria-live="polite"></p><button class="k-go" data-av-go>Continuer</button>';
+    const sc=host.querySelector('.av-sc');
+    const go=a&&sc.querySelector('[data-d="'+a+'"]');if(go)sc.scrollTop=Math.max(0,go.closest('.cal-m').offsetTop-sc.offsetTop);
+    paint();
+  }
+  function paint(){
+    const lim=limit(),ok=d=>d>=today&&(phase==='b'&&a&&d>a?(!lim||d<=lim):!nightBusy(d));
+    host.querySelectorAll('.cal-d.av').forEach(e=>{const s=e.dataset.d,c=e.classList,can=ok(s);
+      const A=!!a&&s===a,Z=!!b&&s===b;c.toggle('off',!can&&!A&&!Z);if(can)e.removeAttribute('aria-disabled');else e.setAttribute('aria-disabled','true');
+      c.toggle('sel',A||Z);c.toggle('a',A);c.toggle('has',A&&!!b);c.toggle('b',Z);c.toggle('mid',!!(a&&b&&s>a&&s<b));
+      if(A||Z)e.setAttribute('aria-pressed','true');else e.removeAttribute('aria-pressed')});
+    const n=a&&b?Math.round((parse(b)-parse(a))/864e5):0,st=a&&b?price():null;
+    host.querySelector('.av-sum').innerHTML=!a?'<span>Choisissez votre arrivée</span>':!b?'<span>Choisissez votre départ</span>':'<span>'+esc(fShort.format(parse(a)))+' → '+esc(fShort.format(parse(b)))+'</span> · <span>'+n+'</span> <span>'+(n>1?'nuits':'nuit')+'</span>'+(st?' · <b>'+K.payAmt(st.total)+'</b>':'');
+    host.querySelector('[data-av-go]').disabled=!(a&&b);
   }
   function fetchUnit(){
-    const my=++seq;info=null;draw();
+    const my=++seq;info=null;busy=[];draw();
     load(it.id,B.unit.id,()=>((SV.cal||{})[it.id+'--'+B.unit.id]||{}).blocks||[]).then(d=>{if(my!==seq)return;info=d;busy=d.blocks;
       /* des dates déjà choisies qui viennent d'être prises : on repart de zéro */
       if(a&&b&&busy.some(k=>k.a<b&&a<k.b)){a='';b='';phase='a'}draw()});
@@ -70,11 +109,11 @@ function view(host,B,done){
   host.onclick=e=>{
     const d=e.target.closest('.cal-d.av');
     if(d){const s=d.dataset.d;if(d.getAttribute('aria-disabled')==='true')return;
-      if(phase==='b'&&a&&s>a){b=s;phase='a'}else{a=s;b='';phase='b'}draw();return}
+      if(phase==='b'&&a&&s>a){b=s;phase='a'}else{a=s;b='';phase='b'}paint();return}
     if(e.target.closest('[data-av-go]')&&a&&b){B.a=a;B.b=b;done()}
   };
-  host.onchange=e=>{if(e.target.id==='av-u'){B.unit=B.item.units[+e.target.value];a='';b='';phase='a';draw.sc=0;fetchUnit()}};
-  draw.sc=0;fetchUnit();
+  host.onchange=e=>{if(e.target.id==='av-u'){B.unit=B.item.units[+e.target.value];a='';b='';phase='a';fetchUnit();const u=host.querySelector('#av-u');if(u)u.focus()}};
+  fetchUnit();
 }
-window.Avail={view};
+window.Avail={view,from};
 })();

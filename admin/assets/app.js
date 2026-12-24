@@ -30,9 +30,13 @@ function ask(text,yes){
 function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'item'}
 function freeId(kind,name){const ids=new Set(SV()[kind].map(x=>x.id));let b=slug(name),id=b,n=2;while(ids.has(id))id=b+'-'+n++;return id}
 function setP(o,path,v){const k=path.split('.');let x=o;for(let i=0;i<k.length-1;i++)x=x[k[i]]??(x[k[i]]={});x[k[k.length-1]]=v}
+/* horaires : liste [[id, texte]] tant qu'on n'y touche pas, texte (un par ligne) dès qu'on écrit dans le champ */
+function slotTxt(v){return Array.isArray(v)?v.map(x=>x[1]).join('\n'):String(v||'')}
+/* compteur de caractères à droite du nom du champ */
+function cnt(path,val,max){const n=String(val??'').trim().length;return '<em class="sv-cnt'+(n>max?' over':'')+'" data-cnt="'+path+'" data-max="'+max+'">'+n+' / '+max+'</em>'}
 function fld(label,path,val,o){o=o||{};
   const a='data-b="'+path+'"'+(o.num?' data-num="1" inputmode="decimal"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'');
-  return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
+  return '<label class="sv-f'+(o.cls?' '+o.cls:'')+'"><span>'+label+(o.max?cnt(path,val,o.max):'')+'</span>'+(o.area?'<textarea rows="'+o.area+'" '+a+'>'+esc(val??'')+'</textarea>':'<input '+a+' value="'+esc(val??'')+'">')+(o.hint?'<small>'+o.hint+'</small>':'')+'</label>';
 }
 function sel(label,path,val,opts){return '<label class="sv-f"><span>'+label+'</span><select data-b="'+path+'">'+opts.map(o=>'<option value="'+o[0]+'"'+(String(val)===o[0]?' selected':'')+'>'+esc(o[1])+'</option>').join('')+'</select></label>'}
 function grid(arr,o){o=o||{};const L=A.ed.lists.push(arr)-1;
@@ -225,7 +229,7 @@ function editor(){
   h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
   else if(e.kind==='acc'){
-    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
+    h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,max:320,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
       '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
     d.units.forEach((u,i)=>{
       h+='<section class="sv-sec"><div class="sv-sech"><h3>Appartement '+(i+1)+'</h3><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Supprimer cet appartement</button></div>'+
@@ -239,15 +243,15 @@ function editor(){
       '<div class="sv-2">'+fld('Nombre de personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : 1. Plateau du Kik : 2.'})+fld('Nombre de personnes maximum','max',d.max||'',{num:1,ph:'20',hint:'Vide : 20. Excursion Spéciale : 4.'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
-      fld('Horaires proposés','slots',(d.slots||[]).map(x=>x[1]).join('\n'),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
-      fld('Présentation courte (carte)','s',d.s,{area:2,hint:'Une ou deux phrases : c\'est ce qui s\'affiche sur la carte (maximum 150 caractères).'})+fld('Description (fiche)','more',d.more,{area:3,hint:'Facultatif. Un court paragraphe de plus, visible seulement dans la fiche (maximum 420 caractères).'})+fld('Compris dans le prix','inc',d.inc,{area:4,hint:'Un élément par ligne, par exemple « Transport aller-retour ».'})+fld('Non compris dans le prix','ninc',d.ninc,{area:3,hint:'Un élément par ligne, par exemple « Déjeuner et boissons ». Vide : la rubrique n\'apparaît pas.'})+'</section>'+
+      fld('Horaires proposés','slots',slotTxt(d.slots),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
+      fld('Présentation courte','s',d.s,{area:2,max:150,hint:'Une ou deux phrases, affichées sur la carte et en haut de la fiche.'})+fld('Description','more',d.more,{area:4,max:420,hint:'Facultatif. Un court paragraphe de plus, visible seulement dans la fiche.'})+'<div class="sv-2" style="align-items:start">'+fld('Compris dans le prix','inc',d.inc,{area:5,hint:'Un élément par ligne, par exemple « Transport aller-retour ».'})+fld('Non compris dans le prix','ninc',d.ninc,{area:5,hint:'Un élément par ligne, par exemple « Déjeuner et boissons ». Vide : la rubrique n\'apparaît pas.'})+'</div></section>'+
       '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Valable pour tous les clients, sans code. Le prix barré, l\'étiquette rouge et le nouveau prix s\'affichent sur le site, et le paiement utilise le prix réduit. Pour la retirer : « Non ».</p>'+
       sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
       '<div class="sv-2">'+fld('Réduction (%)','promo.pct',(d.promo&&d.promo.pct)||'',{num:1,ph:'60'})+fld('Étiquette','promo.label',d.promo&&d.promo.label,{ph:'Offre de lancement'})+'</div>'+
       '<div class="sv-2">'+fld('Début (facultatif)','promo.from',d.promo&&d.promo.from,{ph:'2026-12-20'})+fld('Fin (facultatif)','promo.to',d.promo&&d.promo.to,{ph:'2027-01-31'})+'</div>'+
       '<p class="sv-hint">Dates au format AAAA-MM-JJ. Vides : la promotion dure tant qu\'elle est active.</p></section>'+
       '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
-      '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1])+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
+      '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1],{max:90})+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>';
   }else if(e.kind==='fleet'){
     h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+fld('Passagers minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : pas de minimum. Le véhicule n\'est proposé qu\'à partir de ce nombre.'})+'</div></section>'+
@@ -416,10 +420,11 @@ async function save(){
       if(!okd(dt(pr.from))||!okd(dt(pr.to))){toast('Dates de promotion : AAAA-MM-JJ (par exemple 2026-12-31).');return}
     }
     if(String(d.s||'').trim().length>150){toast('La présentation courte est trop longue : 150 caractères au maximum. Le reste va dans « Description ».');return}
+    if((d.prog||[]).some(p=>String(p[1]||'').trim().length>90)){toast('Une étape du programme est trop longue : 90 caractères au maximum, une ligne par étape.');return}
     if(String(d.more||'').trim().length>420){toast('La description est trop longue : 420 caractères au maximum.');return}
     const mx=Math.round(+d.max||0),mn=Math.round(+d.min||0);
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
-    const sl=String(d.slots||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
+    const sl=slotTxt(d.slots).split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
     data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
@@ -480,6 +485,7 @@ root.addEventListener('input',e=>{
   const tp=e.target.dataset.tp;if(tp){A.tbd=A.tbd||{};A.tbd[tp]=e.target.value;const sv=root.querySelector('.tr-save');if(sv)sv.hidden=false;return}
   const q=e.target.dataset.spq;if(q&&A.ed){A.spQ[q]=e.target.value;const u=root.querySelector('#spr-'+q);if(u)u.innerHTML=spRes(+q.slice(0,-1),q.slice(-1));return}
   const b=e.target.dataset.b;if(!b||!A.ed)return;
+  const cn=root.querySelector('[data-cnt="'+b+'"]');if(cn){const n=e.target.value.trim().length;cn.textContent=n+' / '+cn.dataset.max;cn.classList.toggle('over',n>+cn.dataset.max)}
   setP(A.ed.d,b,e.target.dataset.num?e.target.value.replace(',','.'):e.target.value);
 });
 root.addEventListener('change',async e=>{

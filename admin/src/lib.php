@@ -281,40 +281,73 @@ function brand_migrate(): void {
     } catch (Throwable $e) { error_log('brand_migrate: ' . $e->getMessage()); }
 }
 
-/* Excursions : une description collée trop longue (ex. Cascades d'Ouzoud) est découpée une seule fois (marqueur « exc_short_v1 ») :
-   première phrase ou deux dans « s » (carte), la suite dans « more » (fiche), la liste après « Non compris dans le prix » dans « ninc ».
-   Les « informations pratiques » sortent de la fiche ; le texte d'origine est gardé dans meta (bak_exc_s_<id>). Un texte déjà court n'est jamais touché. */
+/* Excursions : une description trop longue pour la carte (plus de 150 caractères) est mise en forme une seule fois (marqueur « exc_short_v1 »).
+   Les trois fiches connues reçoivent un texte court rédigé à partir de leur propre contenu ; toute autre est découpée par exc_split().
+   Leur programme, aussi long, est ramené à une ligne par étape, aux mêmes heures. Prix, photos et promotions ne changent pas ;
+   un texte déjà court n'est jamais touché ; la fiche d'origine complète reste dans meta (bak_exc_<id>, JSON). */
+function exc_split(string $t): array {
+    $len = fn(string $x): int => function_exists('mb_strlen') ? mb_strlen($x) : strlen($x);
+    $o = ['s' => '', 'more' => '', 'ninc' => ''];
+    if (preg_match('/^(.*?)\bNon (?:compris|inclus)(?: dans le (?:prix|tarif))?\s*:\s*(.+)$/isu', $t, $m)) {
+        $t = $m[1];
+        $o['ninc'] = implode("\n", array_values(array_filter(array_map(fn($x) => trim($x, " \t\r\n.•-–"), preg_split('/\R+|\.\s+/u', $m[2])))));
+    }
+    $t = preg_replace('/\bInformations pratiques\s*:.*$/isu', '', $t);
+    $l = preg_split('/\R+/u', trim($t));
+    while (count($l) > 1 && !preg_match('/[.!?…]\s*$/u', $l[0])) array_shift($l); // titres collés en tête
+    $sent = preg_split('/(?<=[.!?…])\s+/u', trim(implode(' ', $l)), -1, PREG_SPLIT_NO_EMPTY);
+    foreach ($sent as $k => $x) if (str_ends_with(rtrim($x), '?') && count($sent) > 1) unset($sent[$k]); // questions d'accroche
+    $sent = array_values($sent);
+    $s = (string)array_shift($sent);
+    if ($len($s) > 150) {
+        $w = ''; foreach (preg_split('/\s+/u', $s) as $x) { if ($len($w . ' ' . $x) > 148) break; $w = trim($w . ' ' . $x); }
+        $sent = array_merge([$s], $sent); $s = rtrim($w, ' ,;:–-') . '…';
+    } elseif ($sent && $len($s . ' ' . $sent[0]) <= 150) $s .= ' ' . array_shift($sent);
+    foreach ($sent as $x) { if ($len($o['more'] . ' ' . $x) > 420) break; $o['more'] = trim($o['more'] . ' ' . $x); }
+    $o['s'] = $s;
+    return $o;
+}
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
     $done = true;
+    $known = [
+        'ouzoud' => ['Partez à la découverte des majestueuses cascades', [
+            's' => 'Les plus hautes chutes du Maroc, la descente à pied et les singes magots.',
+            'more' => "Une journée au pied de chutes de 110 mètres, dans un paysage verdoyant. Prévoyez des chaussures confortables, de l'eau et une protection solaire. Les horaires varient selon la route et la météo.",
+            'prog' => [["8 h", "Prise en charge à votre hôtel ou riad"], ["11 h", "Arrivée, descente au pied des chutes avec un guide local"], ["12 h", "Singes magots et, selon les conditions, promenade en barque"], ["13 h", "Déjeuner libre face aux cascades"], ["14 h 30", "Temps libre et boutiques artisanales"], ["16 h", "Retour vers Marrakech"], ["19 h", "Dépose à votre hôtel ou riad"]]]],
+        'quad-palmeraie' => ['Vivez une aventure inoubliable', [
+            's' => 'Une sortie en quad sur les pistes de la Palmeraie, avec un guide.',
+            'more' => 'Pistes désertiques, oasis de palmiers, pauses photos et thé à la menthe. Accessible aux débutants comme aux conducteurs confirmés.',
+            'prog' => [["Accueil", "Rendez-vous au centre de quad de la Palmeraie"], ["Préparation", "Équipement, consignes de sécurité et initiation"], ["Départ", "Pistes désertiques avec votre guide"], ["Exploration", "Oasis de palmiers et environs de Marrakech"], ["Pause", "Photos et thé à la menthe"], ["Retour", "Retour au point de départ"]]]],
+        'chez-ali-fantasia' => ['Fantasia', [
+            's' => 'Dîner-spectacle sous des tentes berbères : méchoui, folklore marocain et Tbourida.',
+            'more' => 'Une soirée dans la Palmeraie de Marrakech, transfert offert.',
+            'inc' => "Dîner-spectacle\nTransfert",
+            'prog' => [["20 h", "Départ de votre hôtel ou riad"], ["20 h 45", "Accueil en musique sous les tentes caïdales"], ["21 h", "Dîner marocain : harira, méchoui ou tajine, pâtisseries"], ["22 h", "Cavaliers, voltige équestre et tirs de baroud"], ["23 h", "Parade finale, puis retour vers Marrakech"]]]],
+    ];
     try {
         if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
         if (q('SELECT 1 FROM meta WHERE k=?', ['exc_short_v1'])->fetch()) return;
-        $len = fn($t) => function_exists('mb_strlen') ? mb_strlen($t) : strlen($t);
-        $cut = fn($t, $n) => function_exists('mb_substr') ? mb_substr($t, 0, $n) : substr($t, 0, $n);
         $n = 0;
-        foreach (q("SELECT id FROM docs WHERE kind='exc'")->fetchAll() as $r) {
-            $d = doc_get('exc', $r['id']);
-            if (!$d) continue;
+        /* horaires de la montgolfière abîmés par un ancien enregistrement de l'admin (« h1,h1,Au lever… » en un seul choix) */
+        $b = doc_get('exc', 'montgolfiere-agafay');
+        if ($b && count($b['slots'] ?? []) === 1 && preg_match('/^(h\d,)+Au lever du soleil/u', (string)($b['slots'][0][1] ?? ''))) {
+            $b['slots'] = [['h1', 'Au lever du soleil'], ['h2', 'Deux heures après le lever du soleil']]; doc_put('exc', 'montgolfiere-agafay', $b, 'migration');
+        }
+        foreach (q("SELECT id FROM docs WHERE kind='exc'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $id = (string)$id; $d = doc_get('exc', $id);
             $t = trim((string)($d['s'] ?? ''));
-            if ($len($t) <= 160 || !empty($d['more'])) continue;
-            q('DELETE FROM meta WHERE k=?', ['bak_exc_s_' . $r['id']]); q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_s_' . $r['id'], $t]);
-            if (preg_match('/Non compris dans le prix\s*:?\s*(.+)$/isu', $t, $m)) {
-                $items = array_filter(array_map('trim', preg_split('/\.\s*/u', $m[1])));
-                if ($items && empty($d['ninc'])) $d['ninc'] = implode("\n", $items);
-                $t = trim(preg_replace('/Non compris dans le prix.*$/isu', '', $t));
-            }
-            $t = trim(preg_replace('/Informations pratiques.*$/isu', '', $t));
-            $sent = preg_split('/(?<=[.!?])\s+/u', $t, -1, PREG_SPLIT_NO_EMPTY);
-            $short = array_shift($sent) ?? '';
-            if ($len($short) > 150) { $short = rtrim($cut($short, 147), " ,;:") . '…'; }
-            elseif ($sent && $len($short . ' ' . $sent[0]) <= 150) $short .= ' ' . array_shift($sent);
-            $more = '';
-            foreach ($sent as $x) { if ($len($more . ' ' . $x) > 420) break; $more = trim($more . ' ' . $x); }
-            $d['s'] = $short;
-            if ($more !== '') $d['more'] = $more;
-            doc_put('exc', $r['id'], $d, 'migration'); $n++;
+            if (!$d || (function_exists('mb_strlen') ? mb_strlen($t) : strlen($t)) <= 150) continue;
+            $new = exc_split($t);
+            if (isset($known[$id]) && str_starts_with($t, $known[$id][0])) $new = array_merge($new, $known[$id][1]);
+            $bk = 'bak_exc_' . (strlen($id) > 30 ? substr(md5($id), 0, 12) : $id); // meta.k : 40 caractères
+            if (!q('SELECT 1 FROM meta WHERE k=?', [$bk])->fetch()) q('INSERT INTO meta (k,v) VALUES (?,?)', [$bk, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            $d['s'] = $new['s'];
+            foreach (['more', 'ninc', 'inc'] as $f) if (($new[$f] ?? '') !== '' && trim((string)($d[$f] ?? '')) === '') $d[$f] = $new[$f];
+            $long = array_filter((array)($d['prog'] ?? []), fn($x) => strlen((string)($x[1] ?? '')) > 70);
+            if (isset($new['prog']) && $long) $d['prog'] = $new['prog'];
+            doc_put('exc', $id, $d, 'migration'); $n++;
         }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_short_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
     } catch (Throwable $e) { error_log('exc_short_migrate: ' . $e->getMessage()); }
