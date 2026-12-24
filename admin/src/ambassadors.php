@@ -18,50 +18,102 @@ function amb_ensure(): void {
 }
 
 
+/* ---------- Avis par e-mail au collaborateur ---------- */
 /** E-mail du collaborateur : '' si vide, null si invalide. */
 function amb_clean_email($v): ?string {
     $v = trim((string)$v); if ($v === '') return '';
     return filter_var($v, FILTER_VALIDATE_EMAIL) && mb_strlen($v) <= 160 ? mb_strtolower($v) : null;
 }
-
-/** Campagne (avec collaborateur et e-mail) liee a la reservation par son code promo, ou null. */
+/** Un ambassadeur = un nom, parfois plusieurs campagnes : son adresse est la même partout.
+    $inherit : adresse laissée vide sur une campagne nouvelle (ou qui change de collaborateur) -> on reprend celle déjà connue. Renvoie l'adresse retenue. */
+function amb_sync_email(int $id, string $partner, string $mail, bool $inherit): string {
+    if ($partner !== '') {
+        if ($mail === '' && $inherit) $mail = (string)(q("SELECT partner_email FROM promo_campaigns WHERE partner=? AND partner_email<>'' AND id<>? ORDER BY id DESC LIMIT 1", [$partner, $id])->fetch()['partner_email'] ?? '');
+        q('UPDATE promo_campaigns SET partner_email=? WHERE partner=?', [$mail, $partner]);
+    }
+    q('UPDATE promo_campaigns SET partner_email=? WHERE id=?', [$mail, $id]);
+    return $mail;
+}
+/** Campagne (avec e-mail du collaborateur) liée à la réservation par son code promo, ou null. */
 function amb_campaign_of(array $b): ?array {
     $code = (string)($b['promo_code'] ?? ''); if ($code === '') return null;
     promo_ensure();
-    $c = q('SELECT k.id, k.name, k.partner, k.partner_email, k.comm_bp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=?', [$code])->fetch();
+    $c = q('SELECT k.id, k.name, k.partner, k.partner_email FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=?', [$code])->fetch();
     return ($c && (string)$c['partner_email'] !== '') ? $c : null;
 }
+/** Encaissé réellement, en centimes : même règle que le tableau des ambassadeurs (solde sur place compris, remboursé déduit). */
+function amb_got(array $b): int {
+    $base = max(0, (int)$b['total_c'] - (int)$b['refunded_c']);
+    return min($base, !empty($b['balance_paid_at']) ? $base : max(0, (int)$b['paid_c'] - (int)$b['refunded_c']));
+}
+function amb_dates(array $b): string {
+    $a = (string)$b['starts_on']; $z = (string)$b['ends_on'];
+    return $z === '' || $z === $a ? ldate($a, 'fr') : ldate($a, 'fr') . ' → ' . ldate($z, 'fr');
+}
+/** Seuls changements communiqués à un tiers. Tout autre libellé (téléphone, e-mail, vol, pancarte…) reste interne : la liste est fermée exprès. */
+const AMB_SHARED = ['Date', 'Heure', 'Date du retour', 'Heure du retour', 'Arrivée', 'Départ', 'Heure d\'arrivée'];
 
-/** Avis au collaborateur (en francais) : 'pay' = reservation payee ; 'mod' = modification ($changes = [[libelle, avant, apres], ...], $key = identifiant unique, p. ex. 'SV-XXXX-M1').
-    Contient seulement : client (nom), reference, date, service et prix reellement paye. Jamais telephone ni e-mail du client. Un seul envoi par evenement. */
+/** Avis au collaborateur, une seule fois par événement :
+      'pay'    réservation payée ;
+      'mod'    modification appliquée, $changes = [[libellé, avant, après], ...], $key = numéro de la modification ('M1') ;
+      'cancel' réservation annulée ou remboursée (un 'mod' dont le statut devient « Annulée » compte comme tel).
+    Contenu : nom du client, référence, service, date et montant payé. Jamais ses coordonnées, son trajet ni son logement. */
 function amb_notify(array $b, string $event = 'pay', array $changes = [], string $key = ''): bool {
-    if (b_test($b) || ($b['status'] ?? '') !== 'paid') return false;
-    $c = amb_campaign_of($b); if (!$c) return false;
-    $once = 'amb:' . $b['ref'] . ':' . ($event === 'mod' ? 'mod:' . ($key !== '' ? $key : md5(json_encode($changes))) : 'pay');
-    if (!nt_claim($once)) return false;
-    $got = (int)$b['paid_c'] - (int)($b['refunded_c'] ?? 0); $rest = max(0, (int)$b['total_c'] - (int)($b['refunded_c'] ?? 0) - $got);
-    $date = ($b['kind'] ?? '') === 'acc' ? $b['starts_on'] . ' → ' . $b['ends_on'] : (string)$b['starts_on'];
-    $rows = [['Client', (string)$b['customer_name']], ['Référence', (string)$b['ref']], [B_KIND[$b['kind']] ?? 'Service', (string)$b['item_label']], ['Date', $date], ['Montant payé par le client', money($got)]];
-    if ($rest > 0) $rows[] = ['Reste à régler sur place', money($rest)];
-    $text = '';
+    if (b_test($b) || (int)$b['paid_c'] <= 0) return false;
     if ($event === 'mod') {
-        $title = 'Réservation modifiée';
-        $intro = 'La réservation de ' . $b['customer_name'] . ' apportée par votre code vient d\'être modifiée.';
-        foreach ($changes as $ch) $text .= $ch[0] . ' : ' . $ch[1] . ' → ' . $ch[2] . "\n";
-        $chr = []; foreach ($changes as $ch) $chr[] = [(string)$ch[0], (string)$ch[1] . ' → ' . (string)$ch[2]];
-        $inner = '<p style="margin:0">' . h($intro) . '</p>' . ($chr ? mail_table($chr) : '') . '<p style="margin:14px 0 0">Situation actuelle :</p>' . mail_table($rows);
-    } else {
-        $title = 'Nouvelle réservation avec votre code';
-        $intro = 'Un client vient de réserver et de payer avec votre code.';
-        $inner = '<p style="margin:0">' . h($intro) . '</p>' . mail_table($rows);
+        foreach ($changes as $ch) if ($ch[0] === 'Statut' && $ch[2] === 'Annulée') $event = 'cancel';
+        $changes = array_values(array_filter($changes, fn($ch) => in_array($ch[0], AMB_SHARED, true)));
+        if ($event === 'mod' && !$changes) return false;
     }
-    $plain = $intro . "\n\n" . ($text !== '' ? $text . "\n" : '');
-    foreach ($rows as $r) $plain .= $r[0] . ' : ' . $r[1] . "\n";
-    $inner .= '<p style="margin:14px 0 0;color:#6F655C;font-size:14px">Bonjour ' . h((string)$c['partner'] ?: 'et merci') . ', merci de faire connaître Sabor Voyage.</p>';
-    $ok = mailer_send($c['partner_email'], ($event === 'mod' ? 'Réservation modifiée' : 'Nouvelle réservation') . ' · ' . $b['ref'], $plain, mail_layout($title, $inner), ['replyTo' => manager_mail()]);
-    audit($ok ? 'ambassadeur_avise' : 'ambassadeur_avis_erreur', null, 'booking', (string)$b['ref'], ($event === 'mod' ? 'modification' : 'réservation') . ' · ' . $c['partner']);
-    if (!$ok) nt_release($once);
+    if ($event !== 'cancel' && $b['status'] !== 'paid') return false;
+    $c = amb_campaign_of($b); if (!$c) return false;
+    // meta.k est un VARCHAR(40) : la clé doit y tenir, sinon MySQL la refuse ou la tronque
+    $once = 'amb:' . substr(hash('sha256', $b['ref'] . '|' . $event . ($event === 'mod' ? '|' . ($key !== '' ? $key : json_encode($changes)) : '')), 0, 32);
+    if (!nt_claim($once)) return false;
+    $ok = false;
+    try {
+        [$subject, $text, $html] = amb_mail($b, $event, $changes, (string)$c['partner']);
+        $ok = mailer_send($c['partner_email'], $subject, $text, $html, ['replyTo' => bureau_get('fiscal')['email'] ?: manager_mail()]);
+    } finally { if (!$ok) nt_release($once); }
+    audit($ok ? 'ambassadeur_avise' : 'ambassadeur_avis_erreur', null, 'booking', (string)$b['ref'], ['pay' => 'Réservation', 'mod' => 'Modification', 'cancel' => 'Annulation'][$event] . ' · ' . ($c['partner'] !== '' ? $c['partner'] : $c['name']));
     return $ok;
+}
+
+/** Le message : [objet, texte, html]. */
+function amb_mail(array $b, string $event, array $changes, string $partner): array {
+    $name = trim((string)$b['customer_name']); $got = amb_got($b); $refunded = (int)$b['refunded_c'] > 0;
+    $rest = max(0, (int)$b['total_c'] - (int)$b['refunded_c'] - $got);
+    [$title, $intro] = [
+        'pay' => ['Nouvelle réservation', 'Une réservation vient d\'être payée avec votre code.'],
+        'mod' => ['Réservation modifiée', 'Une réservation faite avec votre code a changé.'],
+        'cancel' => ['Réservation annulée', 'Une réservation faite avec votre code a été annulée.'],
+    ][$event];
+    $amount = $event === 'cancel' && $refunded ? ['Remboursé au client', money((int)$b['refunded_c'])] : ['Payé par le client', money($got)];
+    $rows = [['Date', amb_dates($b)], ['Service', B_KIND[$b['kind']] ?? 'Service'], ['Référence', (string)$b['ref']]];
+    if ($event !== 'cancel' && $rest > 0) $rows[] = ['Reste à payer', money($rest)];
+    $hello = 'Bonjour' . ($partner !== '' ? ' ' . $partner : '') . ',';
+    $closing = 'Merci de faire voyager vos clients avec nous. Une question ? Répondez simplement à ce message.';
+
+    $text = $hello . "\n\n" . $intro . "\n\n";
+    foreach ($changes as $ch) $text .= $ch[0] . ' : ' . $ch[1] . ' → ' . $ch[2] . "\n";
+    if ($changes) $text .= "\n";
+    foreach (array_merge([['Client', $name], $amount], $rows) as $r) $text .= $r[0] . ' : ' . $r[1] . "\n";
+    $text .= "\n" . $closing . "\n";
+
+    $lab = 'color:#6F655C;font-size:12px;letter-spacing:.08em;text-transform:uppercase';
+    $big = 'font:400 24px/1.3 Georgia,\'Times New Roman\',serif;color:#1A1512';
+    $line = ''; $n = count($rows);
+    foreach ($rows as $i => $r) $line .= '<tr><td valign="top" style="padding:12px 14px 12px 0;' . ($i < $n - 1 ? 'border-bottom:1px solid #E2D9CC;' : '') . $lab . ';width:34%">' . h($r[0]) . '</td><td valign="top" style="padding:11px 0;' . ($i < $n - 1 ? 'border-bottom:1px solid #E2D9CC;' : '') . 'color:#1A1512;font-size:15px">' . h($r[1]) . '</td></tr>';
+    $diff = '';
+    foreach ($changes as $ch) $diff .= '<tr><td style="padding:0 0 14px 16px;border-left:3px solid #8F3B1F"><div style="' . $lab . '">' . h($ch[0]) . '</div>'
+        . '<div style="color:#6F655C;font-size:14px;text-decoration:line-through">' . h($ch[1]) . '</div><div style="color:#8F3B1F;font-size:17px;font-weight:bold">' . h($ch[2]) . '</div></td></tr>';
+    $inner = '<p style="margin:0 0 10px">' . h($hello) . '</p><p style="margin:0">' . h($intro) . '</p>'
+        . ($diff !== '' ? '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;margin:22px 0 0">' . $diff . '</table>' : '')
+        . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="#F5F1EA" style="width:100%;margin:22px 0 18px;background:#F5F1EA;border:1px solid #E2D9CC;border-radius:4px"><tr><td style="padding:22px 22px 10px">'
+        . '<div style="' . $lab . '">Client</div><div style="' . $big . '">' . h($name) . '</div>'
+        . '<div style="' . $lab . ';padding-top:16px">' . h($amount[0]) . '</div><div style="' . $big . ';color:#8F3B1F">' . h(str_replace(' ', "\u{00A0}", $amount[1])) . '</div>'
+        . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;margin-top:16px;border-top:1px solid #E2D9CC">' . $line . '</table></td></tr></table>';
+    return [$title . ' · ' . $b['ref'], $text, mail_layout($title, $inner, 'fr', [], false, null, $closing)];
 }
 
 /** Cle d'un ambassadeur : le nom du collaborateur, sinon celui de la campagne. */
@@ -70,20 +122,19 @@ function amb_key(array $camp): string { return $camp['partner'] !== '' ? (string
 /** Tableau des ambassadeurs : [lignes, totaux]. Chaque ligne : montants en centimes. */
 function amb_report(): array {
     amb_ensure();
-    $camps = q('SELECT id, name, partner, comm_bp FROM promo_campaigns WHERE unlimited=1 OR partner<>\'\' OR comm_bp>0 ORDER BY id')->fetchAll();
+    $camps = q('SELECT id, name, partner, partner_email, comm_bp FROM promo_campaigns WHERE unlimited=1 OR partner<>\'\' OR comm_bp>0 ORDER BY id')->fetchAll();
     $exc = []; foreach (doc_all()['exc'] ?? [] as $x) $exc[$x['id']] = ($x['t'] ?? 'exc') === 'att' ? 'att' : 'exc';
     $rows = [];
     foreach ($camps as $c) {
         $k = amb_key($c);
         $r = &$rows[$k];
         $r ??= ['name' => $k, 'codes' => [], 'bps' => [], 'clients' => [], 'n' => 0, 'by' => array_fill_keys(array_keys(AMB_KINDS), 0), 'paid_c' => 0, 'rest_c' => 0, 'saved_c' => 0, 'comm_c' => 0, 'last' => ''];
-        $r['bps'][(int)$c['comm_bp']] = 1;
+        $r['bps'][(int)$c['comm_bp']] = 1; $r['camp'] = (int)$c['id']; if ((string)$c['partner_email'] !== '') $r['mail'] = (string)$c['partner_email'];
         foreach (q('SELECT code FROM promo_codes WHERE campaign_id=? ORDER BY id', [$c['id']])->fetchAll() as $cd) $r['codes'][] = promo_show((string)$cd['code']);
         foreach (q("SELECT b.kind, b.item_id, b.email, b.total_c, b.paid_c, b.refunded_c, b.promo_c, b.balance_paid_at, b.paid_at FROM bookings b
                     WHERE b.status='paid' AND " . sql_real('b') . " AND b.promo_code IN (SELECT code FROM promo_codes WHERE campaign_id=?)", [$c['id']])->fetchAll() as $b) {
             $base = max(0, (int)$b['total_c'] - (int)$b['refunded_c']);
-            $got = !empty($b['balance_paid_at']) ? $base : max(0, (int)$b['paid_c'] - (int)$b['refunded_c']);
-            $got = min($got, $base);
+            $got = amb_got($b);
             $kind = $b['kind'] === 'exc' ? ($exc[$b['item_id']] ?? 'exc') : (string)$b['kind'];
             if (!isset($r['by'][$kind])) $kind = 'exc';
             $r['n']++; $r['by'][$kind]++; $r['clients'][mb_strtolower((string)$b['email'])] = 1;
@@ -132,7 +183,7 @@ function amb_table(array $u): never {
     foreach ($rows as $r) {
         $sub = ''; foreach (AMB_KINDS as $k => $l) if ($r['by'][$k] > 0) $sub .= '<span title="' . h($l) . '">' . h($l) . ' <b>' . $r['by'][$k] . '</b></span>';
         $body .= '<tr data-name="' . h(mb_strtolower($r['name'])) . '" data-n="' . $r['n'] . '" data-paid="' . $r['paid_c'] . '" data-rest="' . $r['rest_c'] . '" data-saved="' . $r['saved_c'] . '" data-pct="' . max(array_keys($r['bps'])) . '" data-owed="' . $r['owed_c'] . '" data-given="' . $r['given_c'] . '" data-keep="' . $r['keep_c'] . '">'
-          . '<th scope="row"><b>' . h($r['name']) . '</b></th>'
+          . '<th scope="row"><b>' . h($r['name']) . '</b><small>' . (isset($r['mail']) ? h($r['mail']) : '<a href="/promos/c/' . $r['camp'] . '">Ajouter son e-mail</a>') . '</small></th>'
           . '<td>' . ($r['codes'] ? '<code>' . h(implode(' · ', $r['codes'])) . '</code>' : '<small>—</small>') . '</td>'
           . '<td class="n"><b>' . $r['n_clients'] . '</b><small>' . ($r['n'] > 0 ? $sub : '') . '</small></td>'
           . '<td class="n">' . h(rs_mad($r['paid_c'])) . '</td>'

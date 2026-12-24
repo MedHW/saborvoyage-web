@@ -354,7 +354,7 @@ function mail_button(string $url, string $label, bool $primary = true): string {
       . '<a href="' . h($url) . '" style="display:inline-block;padding:12px 22px;font:600 14px Arial,Helvetica,sans-serif;color:' . $fg . ';text-decoration:none;letter-spacing:.02em">' . h($label) . '</a></td></tr></table>';
 }
 /** Envoltorio comun de todos los correos: cabecera con logo, contenido, pie con datos de contacto. */
-function mail_layout(string $title, string $inner, string $lang = 'fr', array $vars = [], bool $hl = false, ?string $titleHtml = null): string {
+function mail_layout(string $title, string $inner, string $lang = 'fr', array $vars = [], bool $hl = false, ?string $titleHtml = null, ?string $closing = null): string {
     $f = bureau_get('fiscal'); $T = mail_texts($lang);
     $logo = public_base() . '/img/logo-v2.png';
     $ed = fn(string $x) => mail_ed($x, $hl);
@@ -370,7 +370,7 @@ function mail_layout(string $title, string $inner, string $lang = 'fr', array $v
       . '<img src="' . h($logo) . '" alt="Sabor Voyage" width="150" height="78" style="display:block;border:0;outline:none;width:150px;height:auto;max-width:150px;margin:0 auto"></td></tr>'
       . '<tr><td height="3" bgcolor="#C9A46A" style="background:#C9A46A;height:3px;line-height:3px;font-size:3px">&nbsp;</td></tr>'
       . '<tr><td style="padding:36px 32px 6px"><h1 style="margin:0 0 14px;font:400 28px/1.25 Georgia,\'Times New Roman\',serif;color:#1A1512;letter-spacing:-.005em">' . ($titleHtml !== null ? $titleHtml : h($title)) . '</h1>' . $inner . '</td></tr>'
-      . '<tr><td style="padding:6px 32px 32px"><p style="margin:18px 0 0;padding-top:18px;border-top:1px solid #E2D9CC;color:#6F655C;font-size:14px">' . $ed(mail_fill($T['closing'], $vars, $hl)) . '</p></td></tr>'
+      . '<tr><td style="padding:6px 32px 32px"><p style="margin:18px 0 0;padding-top:18px;border-top:1px solid #E2D9CC;color:#6F655C;font-size:14px">' . ($closing !== null ? h($closing) : $ed(mail_fill($T['closing'], $vars, $hl))) . '</p></td></tr>'
       . '<tr><td bgcolor="#1A1512" style="background:#1A1512;color:#BFB6A8;padding:22px 32px;font-size:12.5px;line-height:1.7;border-radius:0 0 4px 4px">'
       . '<span style="color:#C9A46A;font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:bold">' . $ed(mail_fill($T['footer_note'], $vars, $hl)) . '</span><br>' . $foot
       . ($f['tel'] ? '<br>' . $ed(h($f['tel'])) : '') . (($wa = trim((string)((doc_get('site', 'main') ?? [])['wa'] ?? ''))) !== '' ? ($f['tel'] ? ' · ' : '<br>') . 'WhatsApp ' . $ed(h($wa)) : '') . ($f['email'] ? ' · <a href="mailto:' . h($f['email']) . '" style="color:#C9A46A;text-decoration:none">' . $ed(h($f['email'])) . '</a>' : '')

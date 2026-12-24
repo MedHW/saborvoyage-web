@@ -114,6 +114,7 @@ function promo_home_post(array $u): never {
         elseif ($comm === null) $err = 'La commission doit être un pourcentage entre 0 et 50.';
         elseif ($comm > 0 && $partner === '') $err = 'Indiquez le nom du collaborateur qui touche la commission.';
         elseif ($pmail === null) $err = 'Adresse e-mail du collaborateur invalide.';
+        elseif ($pmail !== '' && $partner === '') $err = 'Indiquez le nom du collaborateur qui reçoit les avis.';
         elseif ($custom !== '' && ($e2 = promo_custom_error($custom)) !== '') $err = $e2;
         $L = null;
         if (!$err && $dest === 'list') { $L = q('SELECT * FROM promo_lists WHERE id=?', [$list])->fetch(); if (!$L) $err = 'Choisissez une liste (ou des codes sans destinataire).'; }
@@ -121,14 +122,14 @@ function promo_home_post(array $u): never {
         if ($err) pr_redirect('/promos', null, $err);
         q('INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,partner_email,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?,?,?)',
           [$name, $L ? (int)$L['id'] : 0, $type, $type === 'pct' ? (int)$val : (int)round($val * 100), implode(',', $scope), $exp, !empty($_POST['bind']) && $L ? 1 : 0, $unl ? 1 : 0, $full ? 1 : 0, $partner, (string)$pmail, (int)$comm, now_utc(), $u['username']]);
-        $id = (int)db()->lastInsertId();
+        $id = (int)db()->lastInsertId(); $pmail = amb_sync_email($id, $partner, (string)$pmail, true);
         $camp = q('SELECT * FROM promo_campaigns WHERE id=?', [$id])->fetch();
         if ($L) $n = promo_generate_list($camp, $L);
         elseif ($unl || $custom !== '') {
             try { promo_issue($id, '', '', 'fr', $custom); $n = 1; }
             catch (BookingError $e) { q('DELETE FROM promo_campaigns WHERE id=?', [$id]); pr_redirect('/promos', null, 'Ce code existe déjà. Choisissez-en un autre.'); }
         } else { for ($i = 0; $i < $count; $i++) promo_issue($id, '', '', 'fr'); $n = $count; }
-        audit('promo_campagne', $u, 'promo', (string)$id, $name . ' · ' . pr_offer($camp) . ' · ' . pr_scope($camp['scope']) . ' · ' . $n . ' code(s) générés' . ($unl ? ' · illimité' : '') . ($full ? ' · paiement total obligatoire' : '') . ($partner !== '' ? ' · collaborateur ' . $partner . ' (' . promo_comm_text((int)$comm) . ')' : '') . ($L ? ' pour la liste « ' . $L['name'] . ' »' : ''));
+        audit('promo_campagne', $u, 'promo', (string)$id, $name . ' · ' . pr_offer($camp) . ' · ' . pr_scope($camp['scope']) . ' · ' . $n . ' code(s) générés' . ($unl ? ' · illimité' : '') . ($full ? ' · paiement total obligatoire' : '') . ($partner !== '' ? ' · collaborateur ' . $partner . ' (' . promo_comm_text((int)$comm) . ')' : '') . ($pmail !== '' ? ' · avis à ' . $pmail : '') . ($L ? ' pour la liste « ' . $L['name'] . ' »' : ''));
         pr_redirect('/promos/c/' . $id, $unl ? 'Code créé. Il peut servir un nombre illimité de fois.' : $n . ' code' . ($n > 1 ? 's' : '') . ' généré' . ($n > 1 ? 's' : '') . '. Chacun ne peut servir qu\'une seule fois.');
     }
     if ($a === 'new_list') {
@@ -183,7 +184,7 @@ function promo_home(array $u): never {
       . field('Code personnalisé (facultatif, 4 à 16 lettres ou chiffres)', 'custom', 'text', 'maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="SABOR20"')
       . '<label class="chk"><input type="checkbox" name="full_only" value="1"> Valable seulement si le client paie la totalité maintenant (pas avec l\'acompte de 30 %)</label>'
       . field('Collaborateur (facultatif, pour suivre ses clients)', 'partner', 'text', 'maxlength="80" placeholder="Ex. Karim, guide"')
-      . field('E-mail du collaborateur (facultatif : il reçoit un avis à chaque réservation)', 'partner_email', 'email', 'maxlength="160" autocomplete="off"')
+      . field('E-mail du collaborateur (il est prévenu des réservations, changements et annulations)', 'partner_email', 'email', 'maxlength="160" autocomplete="off"')
       . field('Commission du collaborateur, en % (facultatif)', 'comm', 'text', 'inputmode="decimal" placeholder="10"')
       . '<p class="hint">Le client paie toujours au moins 10 MAD. Un code à usage unique ne peut servir qu\'une fois, même si la réservation est annulée ensuite. Un code illimité sert à un collaborateur : chaque réservation payée avec ce code lui est attribuée. Avec un code personnalisé, un seul code est créé.</p>'
       . '<button class="sv-btn">Créer et générer les codes</button></form></details>' : '';
@@ -269,10 +270,15 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
             elseif ($comm === null) $err = 'La commission doit être un pourcentage entre 0 et 50.';
             elseif ($comm > 0 && $partner === '') $err = 'Indiquez le nom du collaborateur qui touche la commission.';
             elseif ($pmail === null) $err = 'Adresse e-mail du collaborateur invalide.';
+            elseif ($pmail !== '' && $partner === '') $err = 'Indiquez le nom du collaborateur qui reçoit les avis.';
             if ($err) pr_redirect($self, null, $err);
             $nv = $pct ? (int)$val : (int)round($val * 100); $full = !empty($_POST['full_only']) ? 1 : 0;
             q('UPDATE promo_campaigns SET name=?, partner=?, partner_email=?, comm_bp=?, value=?, expires_on=?, full_only=? WHERE id=?', [$name, $partner, (string)$pmail, (int)$comm, $nv, $exp, $full, $id]);
-            audit('promo_campagne_etat', $u, 'promo', (string)$id, 'Campagne modifiée : remise ' . ($pct ? $nv . ' %' : money($nv)) . ', commission ' . promo_comm_text((int)$comm) . ($partner !== '' ? ' (' . $partner . ')' : '') . ($full ? ', paiement total obligatoire' : '') . ($exp !== '' ? ', jusqu\'au ' . $exp : ', sans date de fin'));
+            // autre collaborateur mais adresse laissée telle quelle : c'est celle de l'ancien ; on prend la sienne si elle est connue
+            $moved = $partner !== (string)$camp['partner']; $old = (string)$camp['partner_email'];
+            $pmail = amb_sync_email($id, $partner, $moved && $pmail === $old ? '' : (string)$pmail, $moved);
+            if ($moved && $pmail === '' && $old !== '' && !empty($_POST['partner_email'])) $pmail = amb_sync_email($id, $partner, $old, false);   // simple correction du nom
+            audit('promo_campagne_etat', $u, 'promo', (string)$id, 'Campagne modifiée : remise ' . ($pct ? $nv . ' %' : money($nv)) . ', commission ' . promo_comm_text((int)$comm) . ($partner !== '' ? ' (' . $partner . ')' : '') . ($pmail !== (string)($camp['partner_email'] ?? '') ? ', avis à ' . ($pmail !== '' ? $pmail : 'personne') : '') . ($full ? ', paiement total obligatoire' : '') . ($exp !== '' ? ', jusqu\'au ' . $exp : ', sans date de fin'));
             pr_redirect($self, 'Modifications enregistrées. Elles comptent pour les prochaines réservations.');
         }
         if ($a === 'rename' && $row) {
@@ -327,7 +333,7 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
       . field('Valable jusqu\'au (facultatif)', 'expires_on', 'date', '', (string)$camp['expires_on'])
       . '<label class="chk"><input type="checkbox" name="full_only" value="1"' . ((int)$camp['full_only'] ? ' checked' : '') . '> Valable seulement si le client paie la totalité maintenant</label>'
       . field('Collaborateur (facultatif)', 'partner', 'text', 'maxlength="80"', $camp['partner'])
-      . field('E-mail du collaborateur (avis de réservation)', 'partner_email', 'email', 'maxlength="160" autocomplete="off"', (string)($camp['partner_email'] ?? ''))
+      . field('E-mail du collaborateur (il est prévenu des réservations, changements et annulations)', 'partner_email', 'email', 'maxlength="160" autocomplete="off"', (string)($camp['partner_email'] ?? ''))
       . field('Commission du collaborateur, en %', 'comm', 'text', 'inputmode="decimal"', (int)$camp['comm_bp'] ? rtrim(rtrim(number_format((int)$camp['comm_bp'] / 100, 2, '.', ''), '0'), '.') : '')
       . '<p class="hint">Les changements comptent pour les prochaines réservations. Les réservations déjà payées gardent leur remise ; la commission du rapport est recalculée avec le pourcentage actuel.</p><button class="sv-btn">Enregistrer</button></form></details>' : '';
     $report = '';
