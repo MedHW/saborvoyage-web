@@ -291,4 +291,8 @@ foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl ==
 $mny = ['total', 'paid', 'rest', 'email'];
 $svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'total' => '300 MAD', 'paid' => '200 MAD', 'email' => 'a@b.c', 'client' => 'C'];
 ok(array_intersect($mny, array_keys(app_public($svx, true, false))) === [] && array_intersect($mny, array_keys(app_public($svx, false, true))) === [] && count(array_intersect($mny, array_keys(app_public($svx, true, true)))) === 4, 'app_public: recepcion y chofer sin importes ni correos (incl. pendiente de cobro); direccion con todo');
+db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
+/* --- el importe pendiente de cobro no llega a recepcion, ni a los choferes --- */
+$svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'client' => 'C'];
+ok(!isset(app_public($svx, true, false)['rest']) && !isset(app_public($svx, false, true)['rest']) && (app_public($svx, true, true)['rest'] ?? '') === '100 MAD', 'app_public: recepcion y chofer sin importe pendiente; direccion lo ve');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);
