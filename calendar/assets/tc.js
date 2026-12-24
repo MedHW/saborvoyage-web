@@ -225,7 +225,7 @@
     if (e.pax) rows.push([ac ? 'Voyageurs' : 'Personnes', e.pax]);
     if (tr) { if (e.vehicle) rows.push(['Véhicule', esc(e.vehicle)]); if (e.flight) rows.push(['Vol', esc(e.flight)]); if (e.seats) rows.push(['Sièges enfant', e.seats]); if (e.km) rows.push(['Distance', '≈ ' + e.km + ' km']); }
     if (ex && e.hotel) rows.push(['Prise en charge', esc(e.hotel)]);
-    rows.push(['Payé en ligne', esc(e.paid)]); if (e.rest) rows.push(['À encaisser', '<span class="due">' + esc(e.rest) + ' sur place</span>']);
+    if (e.paid) rows.push(['Payé en ligne', esc(e.paid)]); if (e.rest) rows.push(['À encaisser', '<span class="due">' + esc(e.rest) + ' sur place</span>']);
     rows.push(['Réservation', esc(e.ref)]);
     if (e.note) rows.push(['Note', esc(e.note)]);
     var wa = e.phone ? 'https://wa.me/' + e.phone.replace(/\D/g, '') : '';
