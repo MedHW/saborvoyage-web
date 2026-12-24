@@ -195,6 +195,7 @@ function totp_check(string $secret, string $code, int $last): ?int {
 /* ---------- Freno de peticiones (APIs publicas) ----------
    Cuenta golpes por IP y cubo en la base; pasado el maximo responde 429. Si la base falla, deja pasar (nunca bloquea al cliente por un fallo nuestro). */
 function rate_limit(string $bucket, int $max, int $window): void {
+    if (!empty(cfg()['rate_limit_off'])) return;   // solo para pruebas automaticas
     try {
         $ip = client_ip(); $now = time();
         $k = substr($bucket . ':' . $ip, 0, 64);
