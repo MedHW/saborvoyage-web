@@ -334,6 +334,7 @@ if ($path === '/api/i18n-dict.js') {
 
 /* Tâches (liste partagée avec calendar.saborvoyage.com) : le jeton CSRF voyage dans le corps de la requête, comme sur le calendrier */
 if ($path === '/api/tasks') { ensure_tc_schema(); admin_tasks_api($u, $method); }
+if ($path === '/api/lieux' && $method === 'GET') { if (!can_edit($u)) json_out(['error' => 'forbidden'], 403); dcr_places_api(); }   // recherche d'adresses (réservations externes)
 /* ---------- API privada ---------- */
 if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
