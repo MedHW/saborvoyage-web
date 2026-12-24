@@ -81,7 +81,7 @@ function topbar(array $u, string $cur = ''): string {
     $rk = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $nsv($k) . '<span>' . $t . '</span></a>';
     $nav = $grp('', $l('/', 'Accueil', 'home'))
       . $grp('Réservations', $l('/reservations', 'Réservations', 'resa', $badge)
-          . (function_exists('dgm_page') ? $l('/modifications', 'Modifications', 'dgm') : '')
+          . (function_exists('dgm_page') ? $l('/modifications', 'Modifications', 'dgm', function_exists('dgm_pending_count') && sup_allows($u, sup_section_of('/modifications')) && rcp_page($u, '/modifications') && ($dn = dgm_pending_count()) ? '<i class="nb" title="En attente">' . $dn . '</i>' : '') : '')
           . (function_exists('dcr_page') ? $l('/reservations-externes', 'Réservations externes', 'dcr') : '')
           . $l('/clients', 'Clients', 'clients') . $l('/calendriers', 'Calendriers', 'cal') . ($rcp ? $rk('/trajets', 'Trajets et alertes', 'trajets') : ''))
       . $grp($rcp ? '' : 'Site et offre', $l('/contenu', $rcp ? 'Logements' : 'Contenu du site', 'panel') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb'))
