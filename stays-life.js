@@ -6,7 +6,7 @@
 (()=>{
 const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v;
 /* pastilles : à quel zoom (pixels d'écran par pixel d'image) chaque famille apparaît */
-const FROM={calesa:0,coche:.13,taxi:.13,moto:.3,peaton:.3};
+const FROM={calesa:.075,coche:.13,taxi:.13,moto:.2,peaton:.2};
 let data=null;
 function load(url,off){
   if(data)return data;
@@ -42,17 +42,18 @@ function on(map,opt){
     if(!L.d||!W)return;
     const {j,img}=L.d,a=map.project(O),b=map.project(U),k=(b.x-a.x)/1000,ky=(b.y-a.y)/1000;
     /* taille à l'écran : volontairement plus grands que nature, sinon une calèche ferait deux pixels */
-    const big=clamp(30*Math.pow(k/.3,.55),17,58),m=60/k,vx0=-a.x/k-m,vy0=-a.y/ky-m,vx1=(W-a.x)/k+m,vy1=(H-a.y)/ky+m;
+    const big=clamp(30*Math.pow(k/.3,.55),20,58),m=60/k,vx0=-a.x/k-m,vy0=-a.y/ky-m,vx1=(W-a.x)/k+m,vy1=(H-a.y)/ky+m;
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.imageSmoothingQuality='high';
-    const cap=W<720?70:150,list=[];
+    /* petit écran : la vie commence de plus loin, avec moins de monde pour rester lisible */
+    const cap=W<720?70:150,list=[],near=W<720?.6:1,part=clamp(k/.2,.35,1);
     for(const c of L.cars){
-      const p=c.p,B=p.box,from=FROM[p.k]||0;
-      if(k<from||B[0]>vx1||B[2]<vx0||B[1]>vy1||B[3]<vy0||list.length>=cap)continue;
+      const p=c.p,B=p.box,from=(FROM[p.k]||0)*near;
+      if(k<from||c.u>part||B[0]>vx1||B[2]<vx0||B[1]>vy1||B[3]<vy0||list.length>=cap)continue;
       const d=(c.o+L.t*c.v)%p.L;at(p,d,o);
       if(o.x<vx0||o.x>vx1||o.y<vy0||o.y>vy1)continue;
       /* caché derrière un bâtiment : il s'efface en douceur, comme aux deux bouts d'un trajet ouvert */
       const end=p.loop?1:clamp(Math.min(d,p.L-d)/14,0,1);
-      c.a+=((o.s?1:0)-c.a)*.18;const al=Math.min(c.a,end,clamp((k-from)/.04+(from?0:1),0,1));
+      c.a+=((o.s?1:0)-c.a)*.18;const al=Math.min(c.a,end,clamp((k-from)/.02,0,1));
       if(al<.03)continue;
       at(p,Math.min(p.L,d+5),w);const dx=w.x-o.x,dy=(w.y-o.y)*2;
       if(Math.abs(dx)+Math.abs(dy)>.01){let e=Math.atan2(dy,dx)-c.h;e-=Math.round(e/TAU)*TAU;c.h+=c.f?e*.25:e;c.f=1}
@@ -76,7 +77,7 @@ function on(map,opt){
   load(opt.url,opt.off||[0,0]).then(d=>{if(L.dead)return;L.d=d;
     /* départs répartis sur le trajet, allures un peu différentes */
     d.j.paths.forEach((p,pi)=>{const s=d.j.sprites[p.k];for(let i=0;i<p.c;i++){const r=((pi*7919+i*104729)%997)/997;
-      L.cars.push({p,o:p.L*((i+r*.6)/p.c),v:p.v*(.88+r*.24),i:Math.floor(r*997)%(s.variants||1),h:0,f:0,a:1})}});
+      L.cars.push({p,o:p.L*((i+r*.6)/p.c),v:p.v*(.88+r*.24),i:Math.floor(r*997)%(s.variants||1),u:((pi*31+i*61)%97)/97,h:0,f:0,a:1})}});
     L.cars.sort((a,b)=>(a.p.k==='calesa'?0:1)-(b.p.k==='calesa'?0:1));/* les calèches d'abord quand il faut limiter */
     size();draw();cv.classList.add('ok');kick()}).catch(()=>cv.remove());
   return map._life={run(v){L.go=v;kick()},draw,count:()=>L.cars.length}}
