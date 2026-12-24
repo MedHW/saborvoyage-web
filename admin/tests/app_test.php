@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_app_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'team_views'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'team_views', 'dcr'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
@@ -287,6 +287,31 @@ ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_ar
 ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
 ok($mx['driver'][2] === [] && $mx['stays'][2] === [] && $mx['boss'][2] === [], 'matriz: las cuentas del calendario no tienen acceso al admin');
 foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl === 'owner') === (tm_probe_admin(['role' => $rl]) !== [] && in_array('Équipe', tm_probe_admin(['role' => $rl]), true)), "Équipe solo para el propietario ($rl)");
+/* --- DCR: reservas externas (no vienen de la web) --- */
+db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign');
+doc_put('exc', 'dcrx', ['n' => 'Excursion DCR', 'o' => 99], 't'); doc_put('acc', 'dcra', ['name' => 'Villa DCR', 'units' => [['id' => 'u1', 'n' => 'Unité', 'p' => 500]], 'o' => 99], 't');
+$dd = ics_add_days(today_ma(), 3); $own = ['id' => 1, 'username' => 'mohamed', 'role' => 'owner'];
+$rT = dcr_create(['kind' => 'transfer', 'name' => 'Cliente WA', 'phone' => '+3460000000', 'date' => $dd, 'time' => '10:30', 'pax' => 3, 'from' => 'Aéroport Marrakech-Ménara (RAK)', 'to' => 'Riad X, Marrakech', 'price' => '300', 'src' => 'WhatsApp'], $own);
+$rE = dcr_create(['kind' => 'exc', 'name' => 'Cliente Tel', 'date' => $dd, 'pax' => 4, 'item' => 'dcrx', 'price' => '0'], $own);
+$rC = dcr_create(['kind' => 'chauf', 'name' => 'Cliente C', 'date' => $dd, 'time' => '09:00', 'hours' => 5, 'pax' => 2, 'from' => 'Hivernage'], $own);
+$rb = q('SELECT * FROM bookings WHERE ref=?', [$rT])->fetch();
+ok($rb && $rb['gateway'] === 'manual' && $rb['status'] === 'paid' && (int)$rb['paid_c'] === 0 && (int)$rb['total_c'] === 30000 && (int)$rb['is_test'] === 0, 'DCR: transfer externo guardado (pasarela manual, nada cobrado)');
+$ev = array_values(array_filter(tc_events('tr', $dd, $dd), fn($e) => $e['ref'] === $rT)); $evc = array_values(array_filter(tc_events('tr', $dd, $dd), fn($e) => $e['ref'] === $rC));
+ok(count($ev) === 1 && $ev[0]['ext'] === true && $ev[0]['kc'] === 'arrive' && $ev[0]['pax'] === 3 && $ev[0]['src'] === 'manual', 'DCR: sale en el calendario de trayectos con marco (ext), color llegada y 3 personas');
+ok(count($evc) === 1 && $evc[0]['ext'] === true && $evc[0]['kc'] === 'chauf' && $evc[0]['pax'] === 2, 'DCR: chófer privado externo visible');
+$exe = array_values(array_filter(tc_events('ex', $dd, $dd), fn($e) => $e['ref'] === $rE)); ok(count($exe) === 1 && $exe[0]['ext'] === true && $exe[0]['pax'] === 4, 'DCR: excursión externa visible');
+ok((int)q('SELECT COUNT(*) c FROM bookings b WHERE b.status=\'paid\' AND b.paid_c>0 AND b.gateway=\'manual\'')->fetch()['c'] === 0, 'DCR: no genera facturas ni cuenta como cobrado online');
+$acc9 = ['id' => 'dcra', 'units' => [['id' => 'u1']]];
+if ($acc9 && !empty($acc9['units'][0])) {
+    $a9 = ['kind' => 'acc', 'name' => 'Cliente L', 'item' => $acc9['id'], 'unit' => $acc9['units'][0]['id'], 'date' => $dd, 'end' => ics_add_days($dd, 2), 'pax' => 2];
+    $rL = dcr_create($a9, $own); $e9 = array_values(array_filter(tc_events('ac', $dd, ics_add_days($dd, 2)), fn($e) => $e['ref'] === $rL));
+    ok(count($e9) === 1 && $e9[0]['ext'] === true, 'DCR: alojamiento externo en el calendario de estancias');
+    $dup = false; try { dcr_create($a9, $own); } catch (BookingError $e) { $dup = true; } ok($dup, 'DCR: no se puede reservar dos veces las mismas fechas');
+    dcr_cancel($rL, $own); ok(q('SELECT status FROM bookings WHERE ref=?', [$rL])->fetch()['status'] === 'cancelled', 'DCR: anular no borra la reserva');
+}
+$bad = false; try { dcr_create(['kind' => 'transfer', 'name' => '', 'date' => $dd, 'time' => '10:00', 'from' => 'a', 'to' => 'b'], $own); } catch (BookingError $e) { $bad = true; } ok($bad, 'DCR: exige nombre del cliente');
+ok(rcp_page(['role' => 'reception'], '/reservations-externes') === true && rcp_page(['role' => 'reception'], '/reservations') === false, 'DCR: recepción entra en reservas externas pero no en Réservations');
+db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); doc_del('exc', 'dcrx'); doc_del('acc', 'dcra');
 /* --- ningun importe ni correo de cliente llega a recepcion, choferes ni viewers --- */
 $mny = ['total', 'paid', 'rest', 'email'];
 $svx = ['id' => 'x', 'type' => 'trf', 'pos' => null, 'rest' => '100 MAD', 'total' => '300 MAD', 'paid' => '200 MAD', 'email' => 'a@b.c', 'client' => 'C'];

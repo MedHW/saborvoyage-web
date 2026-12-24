@@ -62,7 +62,7 @@ function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
 }
 function rcp_page(array $u, string $path): bool {
     if (($u['role'] ?? '') !== 'reception') return true;
-    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
+    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets', '/reservations-externes'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
 }
 function rcp_api_ok(string $path, string $method): bool {
     if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
@@ -74,7 +74,7 @@ function rcp_gate(array $u, string $path, string $method): void {
     if (str_starts_with($path, '/passkey/')) return;
     if ($path === '/trajets') rcp_trajets($u);
     if (str_starts_with($path, '/api/')) { if (rcp_api_ok($path, $method)) return; json_out(['error' => 'forbidden'], 403); }
-    if (rcp_page($u, $path) && ($path === '/' || !preg_match('#^/(reservations|clients|stats)#', $path) || rcp_feature_ok($u, $path, $method))) return;
+    if (rcp_page($u, $path) && ($path === '/' || !preg_match('#^/(reservations(?!-externes)|clients|stats)#', $path) || rcp_feature_ok($u, $path, $method))) return;
     http_response_code(403);
     shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>');
 }
