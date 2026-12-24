@@ -52,6 +52,7 @@ function tc_t(string $k): string {
 }
 
 if ($path === '/assets/logo-v2.png') { header('Content-Type: image/png'); header('Cache-Control: public, max-age=86400'); readfile($A . '/assets/logo-v2.png'); exit; }
+if (preg_match('#^/assets/(svcal\.(js|css))$#', $path, $pm)) { header('Content-Type: ' . ($pm[2] === 'js' ? 'text/javascript' : 'text/css') . '; charset=utf-8'); header('Cache-Control: public, max-age=604800'); readfile($A . '/assets/' . $pm[1]); exit; }   // calendrier commun à l'administration, au calendrier et à l'application
 if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($A . '/uploads/' . $pm[1] . '.jpg')) { header('Content-Type: image/jpeg'); header('Cache-Control: public, max-age=604800'); readfile($A . '/uploads/' . $pm[1] . '.jpg'); exit; }
 /* ---------- Application Android (PWA) : /app ---------- */
 function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/assets/' . $f) ?: 1); }
@@ -112,6 +113,11 @@ if (str_starts_with($path, '/app/api/')) {
         $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);
         try { app_tick(); } catch (Throwable $e) {}
         json_out(app_day_payload($au, $d));
+    }
+    if ($api === 'range') {
+        $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
+        if (!$okDay($a) || !$okDay($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
+        json_out(app_range_payload($au, $a, $b));
     }
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
