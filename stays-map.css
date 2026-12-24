@@ -114,6 +114,8 @@
 /* mobile : la fiche monte du bas, la carte reste visible au-dessus ; les quatre trajets tiennent sur une ligne */
 @media(max-width:720px){
   .sm{height:min(640px,calc(100svh - 170px));min-height:480px}
+  body :is(.chpill,.wafab){transition:opacity .3s,visibility 0s}
+  body.sm-under :is(.chpill,.wafab){opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
   body:has(.sm.open) :is(.chpill,.wafab){display:none}
   .sm-cap{font-size:14px}
   .sm .maplibregl-ctrl-top-left{transition:opacity .3s}.sm.open .maplibregl-ctrl-top-left{opacity:0;visibility:hidden}
