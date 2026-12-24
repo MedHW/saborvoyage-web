@@ -277,6 +277,9 @@ $pl9 = app_day_payload($U9('gst'), $day9); ok($pl9['role'] === 'viewer' && $pl9[
 ok(array_filter($pl9['services'], fn($x) => isset($x['total']) || isset($x['email']) || isset($x['rest'])) === [], 'el gestor no recibe dinero ni correos');
 ok(app_action('start', $U9('gst'), array_column(app_services($day9), null, 'id')[$rArr . '-out'], null) !== null, 'un gestor de solo lectura no puede empezar un servicio');
 ok(app_loc_save($U9('gst'), 31.6, -8.0) === false, 'solo el chófer guarda posición');
+$mk9k = function ($u) use ($day9) { $k = []; foreach (app_day_payload($u, $day9)['services'] as $s) $k = array_merge($k, array_keys($s)); return array_values(array_intersect(array_unique($k), ['rest', 'total', 'paid', 'email'])); };
+$noMoney9 = true; foreach (['gst', 'gst2', 'gtr', 'gcv', 'gce', 'exd'] as $x9) if ($mk9k($U9($x9)) !== []) { $noMoney9 = false; echo "   dinero visible para $x9\n"; }
+ok($noMoney9 && count($mk9k($boss9)) === 4, 'ninguna categoria salvo propietarios/direccion recibe importes ni correos (coordinacion con edicion incluida); una categoria nueva queda cubierta por defecto');
 db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings');; foreach (['gst','gst2','gtr','gcv','gce','gnone'] as $x9) db()->exec("DELETE FROM cal_users WHERE username='$x9'"); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
 
 /* --- «Qui voit quoi» se calcula con las barreras reales --- */
