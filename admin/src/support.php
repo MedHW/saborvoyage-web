@@ -4,7 +4,7 @@ declare(strict_types=1);
 const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendriers', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
-    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => 'contenu', '/taches' => 'contenu', '/api' => 'contenu', '/promos' => 'promos', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/modifications' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => 'contenu', '/taches' => 'contenu', '/api' => 'contenu', '/promos' => 'promos', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
         '/calendriers' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
