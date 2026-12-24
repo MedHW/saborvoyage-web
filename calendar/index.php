@@ -15,7 +15,7 @@ function tc_page(string $title, string $body, string $boot = ''): never {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
-       . '<title>' . h($title) . ' · Sabor Voyage</title><link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '<script src="/assets/pwtoggle.js?v=' . tc_av('pwtoggle.js') . '"></script></body></html>';
+       . '<title>' . h($title) . ' · Sabor Voyage</title><link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '<script src="/assets/pwtoggle.js?v=' . tc_av('pwtoggle.js') . '"></script></body></html>';
     exit;
 }
 function tc_login_page(string $err = '', string $user = ''): never {
@@ -300,6 +300,14 @@ if ($path === '/api/events') {
     $ppl = $drv ? array_column($drv, 'name') : [];
     json_out(['events' => $ev, 'people' => $ppl, 'drivers' => $drv, 'colors' => tc_colors(array_values(array_unique(array_merge($ppl, $names)))), 'photos' => tc_photos(), 'rows' => $c === 'ac' ? tc_rows($u) : [], 'now' => gmdate('c')]);
 }
+/* Calendrier commun : exactement les mêmes données que l'application, limitées aux calendriers de la personne. */
+if ($path === '/api/range') {
+    $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
+    $ok = fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
+    if (!$mine || app_role($u) === null) json_out(['error' => 'forbidden'], 403);
+    if (!$ok($a) || !$ok($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
+    json_out(app_range_payload($u, $a, $b) + ['drivers' => tc_can_edit($u) ? tc_drivers() : []]);
+}
 if ($path === '/api/assign' && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
@@ -324,10 +332,10 @@ if ($path === '/api/tasks') {
 }
 
 $hasTasks = tc_can_tasks($u);
-$home = $mine ? array_search($mine[0], $slug, true) : ($hasTasks ? 'taches' : '');
+$home = $mine ? 'calendrier' : ($hasTasks ? 'taches' : '');
 if (!$mine && !$hasTasks) tc_page('Calendrier', '<main class="lg"><div class="lg-c"><h1>Aucun calendrier</h1><p>Votre compte n\'a accès à aucun calendrier. Demandez au propriétaire de vous en donner un.</p><a class="bt" href="/logout">Se déconnecter</a></div></main>');
-$tabs = function (string $on) use ($mine, $slug, $hasTasks): string {
-    $t = ''; foreach ($mine as $k) { $s = array_search($k, $slug, true); $t .= '<a href="/' . $s . '"' . ($k === $on ? ' class="on" aria-current="page"' : '') . '>' . h(TC_CALS[$k]) . '</a>'; }
+$tabs = function (string $on) use ($mine, $hasTasks): string {
+    $t = ''; foreach (($mine ? ['all' => ['calendrier', 'Calendrier']] : []) + (in_array('ac', $mine, true) ? ['ac' => ['logements', 'Occupation']] : []) as $k => [$s, $n]) $t .= '<a href="/' . $s . '"' . ($k === $on ? ' class="on" aria-current="page"' : '') . '>' . $n . '</a>';
     if ($hasTasks) $t .= '<a href="/taches"' . ($on === 'tk' ? ' class="on" aria-current="page"' : '') . '>Tâches</a>';
     return $t;
 };
@@ -338,11 +346,11 @@ if (trim($path, '/') === 'taches') {
     $boot = '<script>window.TK=' . json_encode(['csrf' => csrf(), 'user' => tc_label($u)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tk.js?v=' . tc_av('tk.js') . '"></script>';
     tc_page('Tâches', '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Sections">' . $tabs('tk') . '</nav>' . $meBox() . '</header><div id="app" class="tk"></div>', $boot);
 }
-$cal = $slug[trim($path, '/')] ?? null;
-if ($cal === null) { header('Location: /' . $home, true, 302); exit; }
-if (!in_array($cal, $mine, true)) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
-
-$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'restricted' => !in_array(tc_role($u), ['coord', 'boss'], true), 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
-    JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
-tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs($cal) . '</nav>'
+$pg = trim($path, '/');
+if ($pg !== 'calendrier' && $pg !== 'logements') { header('Location: /' . $home, true, 302); exit; }   // /trajets et /excursions vivent désormais dans le calendrier unique
+if (!$mine || ($pg === 'logements' && !in_array('ac', $mine, true))) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
+$occ = $pg === 'logements'; $tl = $occ ? 'Occupation' : 'Calendrier';
+$kinds = array_merge(in_array('tr', $mine, true) ? ['ville', 'depart', 'arrive', 'chauf'] : [], in_array('ex', $mine, true) ? ['exc'] : [], in_array('ac', $mine, true) ? ['ci', 'co'] : []);
+$boot = '<script>window.TC=' . json_encode(['mode' => $occ ? 'ac' : 'cal', 'kinds' => $kinds, 'edit' => tc_can_edit($u), 'driver' => tc_role($u) === 'driver', 'csrf' => csrf(), 'today' => today_ma()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
+tc_page($tl, '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Sections">' . $tabs($occ ? 'ac' : 'all') . '</nav>'
   . $meBox() . '</header><div id="app"></div>', $boot);
