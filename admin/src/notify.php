@@ -127,6 +127,7 @@ function tg_concept(array $b): array {
     } elseif ($b['kind'] === 'chauf') {
         $L[] = $T('Chauffeur privé', 'Conductor privado') . ' : ' . ($d['city'] ?? '?') . ' · ' . chauf_dur_label((string)($d['dur'] ?? ''), 'fr') . ' · ' . ($d['km_incl'] ?? '?') . ' km';
         $L[] = $T('Prise en charge', 'Recogida') . ' : ' . ($d['pick']['name'] ?? '?') . ' · ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '');
+        if (!empty($d['pax'])) $L[] = $T('Passagers', 'Pasajeros') . ' : ' . (int)$d['pax'];
         if (!empty($d['sign'])) $L[] = $T('Pancarte', 'Cartel') . ' : ' . $d['sign'];
     } elseif ($b['kind'] === 'acc') {
         $L[] = $T('Logement', 'Alojamiento') . ' : ' . $b['item_label'];

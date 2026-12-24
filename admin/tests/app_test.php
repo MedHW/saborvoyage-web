@@ -222,4 +222,40 @@ if ($m) {
     $claims = json_decode(base64_decode(strtr($m[2], '-_', '+/')), true); ok($claims['aud'] === 'https://fcm.googleapis.com' && $claims['exp'] > time(), 'aud = origen del servicio push');
 }
 $pub = base64_decode(strtr(app_vapid_pub(), '-_', '+/')); ok(strlen($pub) === 65 && $pub[0] === "\x04", 'clave pública VAPID: punto sin comprimir de 65 octetos');
+
+/* --- tipos y colores, tarjeta, nº de personas, notas de cambio, excursiones del chófer --- */
+db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM app_svc'); db()->exec('DELETE FROM bk_log');
+$day9 = today_ma(); $mk9 = function (string $kind, array $d, string $item, string $label, string $s, string $e) { $ref = new_ref($kind);
+    q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [$ref, $kind, 'paid', 'full', 'MAD', 48000, 48000, 'MAD', 48000, 'Cli ' . $kind, 'c@x.com', '+33612345678', 'fr', $item, 'u1', $label, $s, $e, json_encode($d), 'payzone', '', '127.0.0.1', now_utc(), now_utc(), 48000]); return $ref; };
+$air = ['name' => 'Aéroport Marrakech-Ménara', 'type' => 'air', 'lat' => 31.6, 'lng' => -8.03]; $hot = ['name' => 'Hôtel Test', 'type' => 'hotel', 'lat' => 31.63, 'lng' => -8.0];
+$rArr = $mk9('transfer', ['date' => $day9, 'time' => '10:00', 'trip' => 'one', 'from' => $air, 'to' => $hot, 'passengers' => 3], 'x', 'Arr', $day9, $day9);
+$rDep = $mk9('transfer', ['date' => $day9, 'time' => '11:00', 'trip' => 'one', 'from' => $hot, 'to' => $air, 'passengers' => 2], 'x', 'Dep', $day9, $day9);
+$rVil = $mk9('transfer', ['date' => $day9, 'time' => '12:00', 'trip' => 'ret', 'rdate' => $day9, 'rtime' => '18:00', 'from' => $hot, 'to' => $hot + ['name' => 'Riad X'], 'passengers' => 4], 'x', 'Vil', $day9, $day9);
+$rChf = $mk9('chauf', ['city' => 'Marrakech', 'dur' => 'd5', 'km_incl' => 50, 'pax' => 5, 'date' => $day9, 'time' => '14:00', 'pick' => ['name' => 'Riad Y', 'lat' => 31.6, 'lng' => -8.0]], 'd5', 'Chauffeur privé', $day9, $day9);
+$rExc = $mk9('exc', ['people' => 2, 'hotel' => 'H', 'ext' => 1], 'agafay', 'Agafay', $day9, $day9);
+$rAcc = $mk9('acc', ['guests' => 3, 'nights' => 2, 'arr' => '15:00', 'checkout' => '10:30'], 'maj', 'Majorelle', ics_add_days($day9, -2), $day9);
+$kc9 = []; foreach (['tr', 'ex', 'ac'] as $c9) foreach (tc_events($c9, $day9, $day9) as $e9) $kc9[$e9['id']] = $e9['kc'] ?? '';
+ok(($kc9[$rArr . '-out'] ?? '') === 'arrive' && ($kc9[$rDep . '-out'] ?? '') === 'depart' && ($kc9[$rVil . '-out'] ?? '') === 'ville' && ($kc9[$rVil . '-back'] ?? '') === 'ville', 'color: llegada=rojo, salida=verde, ciudad=azul');
+ok(($kc9[$rChf . '-out'] ?? '') === 'chauf' && ($kc9[$rExc] ?? '') === 'exc' && ($kc9[$rAcc] ?? '') === 'ci', 'color: chófer, excursión y check-in');
+$sv9 = array_column(app_services($day9), null, 'id');
+ok(isset($sv9[$rAcc . '-co']) && $sv9[$rAcc . '-co']['kc'] === 'co' && $sv9[$rAcc . '-co']['time'] === '10:30' && !isset($sv9[$rAcc]), 'el check-out del día es una tarjeta propia (con su hora)');
+ok(app_action('start', ['username' => 'x', 'role' => 'boss', 'level' => 'edit'], $sv9[$rAcc . '-co'], null) === 'Un logement ne se démarre pas.', 'un logement no se «empieza»');
+ok($sv9[$rChf . '-out']['pax'] === 5 && $sv9[$rExc]['ext'] === true && $sv9[$rArr . '-out']['ext'] === false, 'personas del chófer privado y marca de reserva externa');
+ok(str_contains(app_summary($sv9[$rArr . '-out']), '3 pers.'), 'el resumen (Telegram interno) lleva el nº de personas');
+ok(bk_pax('acc', ['guests' => 3]) === 3 && bk_pax('exc', ['people' => 4]) === 4 && bk_pax('chauf', ['pax' => 2]) === 2 && bk_pax('transfer', ['passengers' => 6]) === 6 && bk_pax('exc', []) === 0, 'bk_pax en todos los tipos');
+ok(str_contains(implode('|', array_map(fn($r) => $r[0] . '=' . $r[1], voucher_lines(['ref' => 'R', 'kind' => 'chauf', 'item_label' => 'Chauffeur', 'd' => ['pick' => ['name' => 'P'], 'date' => $day9, 'time' => '09:00', 'dur' => 'd5', 'km_incl' => 50, 'pax' => 5], 'total_c' => 100, 'paid_c' => 100, 'starts_on' => $day9, 'ends_on' => $day9], 'es'))), '5 pasajero(s)'), 'el bono del chófer privado dice cuántos pasajeros');
+/* excursiones en el calendario del chófer: solo las suyas */
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('exd','Chofer Exc','x','','view','" . gmdate('Y-m-d H:i:s') . "','driver')");
+$exd = q("SELECT * FROM cal_users WHERE username='exd'")->fetch(); $boss9 = q("SELECT * FROM cal_users WHERE role='boss' AND level='edit' LIMIT 1")->fetch();
+ok(tc_user_cals($exd) === ['tr', 'ex'], 'el chófer tiene calendario de trayectos y de excursiones');
+ok(count(tc_events('ex', $day9, $day9, $exd)) === 0, 'sin asignar, el chófer no ve la excursión');
+tc_assign($boss9, $rExc, 'Chofer Exc');
+$mine9 = tc_events('ex', $day9, $day9, $exd); ok(count($mine9) === 1 && $mine9[0]['ref'] === $rExc, 'asignada, la excursión sale en SU calendario');
+ok(tc_events('ac', $day9, $day9, $exd) === [], 'el chófer sigue sin ver los alojamientos');
+/* notas de cambio */
+bk_log_add($rChf, $rChf . '-out', 'addr', 'Riad Y', 'Hôtel Z', 'Mohamed'); bk_log_add($rChf, $rChf . '-out', 'zzz', '', 'texto libre', 'Badr');
+$lg9 = bk_log_get([$rChf])[$rChf] ?? []; ok(count($lg9) === 2 && $lg9[0]['f'] === 'addr' && $lg9[0]['old'] === 'Riad Y' && $lg9[1]['f'] === 'note', 'notas de cambio guardadas (campo desconocido → nota)');
+$ev9 = array_column(tc_events('tr', $day9, $day9), null, 'id'); ok(count($ev9[$rChf . '-out']['log']) === 2 && $ev9[$rArr . '-out']['log'] === [], 'cada reserva lleva sus notas de cambio');
+db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bk_log');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);

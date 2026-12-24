@@ -134,3 +134,10 @@ Accueil de la réception (`/`) : trois entrées, **Trajets et alertes**, **Chauf
 ## Messagerie individuelle (comme WhatsApp)
 
 Chaque conversation relie un chauffeur à UNE personne de la direction ou de la réception (`app_chat.staff_id`). Seuls ces deux-là la voient, pas même la propriété. Le chauffeur choisit son interlocuteur dans l'onglet Messages. Les anciens fils partagés sont répartis une fois (`chat_priv_1`). Le chauffeur ne peut plus être supprimé depuis l'application : uniquement dans l'admin (Équipe / Chauffeurs).
+
+## Types de service, couleurs, carte de réservation (24 déc.)
+
+Un code par service (`kc`) : ville (bleu), départ aéroport (vert), arrivée aéroport (rouge), chauffeur privé (gris foncé), excursion (violet), check-in (marron clair), check-out (marron foncé). Une réservation saisie à la main (`details.ext`) garde sa couleur avec un cadre jaune. Constantes : `TC_KINDS` (teamcal.php).
+Chaque réservation s'ouvre en carte (`cardDetail` dans app.js) avec toutes ses propriétés ; l'argent et l'e-mail ne sont donnés qu'à la direction. Le nombre de personnes (`bk_pax`) figure dans le bon, Telegram, la carte et le résumé interne ; le chauffeur privé le demande désormais (champ `pax`, 1 à 8).
+Notes de changement (adresse, jour, heure, personnes, note) : table `bk_log`, `bk_log_add()` / `bk_log_get()` ; l'heure fixée dans l'app y est inscrite toute seule ; la direction qui peut modifier ajoute une note depuis la carte (`POST /app/api/note`). Les modifications approuvées (DGM) doivent appeler `bk_log_add()`.
+Un chauffeur voit dans son calendrier ses trajets ET ses excursions (`TC_DRIVER_CALS`) ; les services sans heure vont dans la bande « Sans heure ».

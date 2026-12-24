@@ -154,8 +154,12 @@ function app_services(string $day, ?string $who = null): array {
     $out = [];
     foreach (['tr', 'ex', 'ac'] as $cal) {
         foreach (tc_events($cal, $day, $day) as $e) {
-            if ($cal === 'ac' && ($e['date'] ?? '') !== $day) continue; // logement : seulement l'arrivée du jour
             if ($who !== null && ($e['who'] ?? '') !== $who) continue;
+            if ($cal === 'ac') {   // logement : l'arrivée (check-in) et le départ (check-out) du jour, deux cartes distinctes
+                if (($e['date'] ?? '') === $day) $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $day] + $e;
+                if (($e['end'] ?? '') === $day) { $c = $e; $c['id'] = $e['id'] . '-co'; $c['kc'] = 'co'; $c['arr'] = ''; $c['time'] = (string)($e['out'] ?? '11:00'); $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $day] + $c; }
+                continue;
+            }
             $out[] = ['cal' => $cal, 'type' => app_type_of($e, $cal), 'day' => $day] + $e;
         }
     }
@@ -186,7 +190,7 @@ function app_services(string $day, ?string $who = null): array {
 }
 /** Retrouve un service par son identifiant (aujourd'hui ± 1 jour) : sert de contrôle « réservation payée et réelle ». */
 function app_find(string $ev, ?string $day = null): ?array {
-    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back)?$/', $ev)) return null;
+    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev)) return null;
     $today = today_ma(); $days = [$today, ics_add_days($today, -1), ics_add_days($today, 1)];
     if ($day !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) && abs(nights_between($today, $day)) <= 120) array_unshift($days, $day); // l'administration peut préparer les jours à venir
     foreach (array_unique($days) as $d) foreach (app_services($d) as $s) if ($s['id'] === $ev) return $s;
@@ -200,7 +204,7 @@ function app_driver_user(string $label): ?array {
 function app_bosses(): array { return q("SELECT * FROM cal_users WHERE role='boss' AND active=1 AND pass_hash<>''")->fetchAll(); }
 function app_summary(array $s): string {
     $r = $s['type'] === 'chauf' ? ($s['from'] ?? '') . ' · ' . ($s['to'] ?? '') : (($s['from'] ?? '') !== '' ? ($s['from'] . ' → ' . ($s['to'] ?? '')) : ($s['label'] ?? ''));
-    return trim(($s['time'] !== '' ? $s['time'] . ' · ' : '') . $r . ' · ' . ($s['client'] ?? ''));
+    return trim(($s['time'] !== '' ? $s['time'] . ' · ' : '') . $r . ' · ' . ($s['client'] ?? '') . ((int)($s['pax'] ?? 0) > 0 ? ' · ' . (int)$s['pax'] . ' pers.' : ''));
 }
 
 /* ---------- Actions ---------- */
@@ -219,6 +223,7 @@ function app_set_state(array $s, string $state, string $by, ?array $pos = null, 
 function app_action(string $act, array $u, array $s, ?array $pos): ?string {
     $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($u);
     if (!$mine && app_role($u) !== 'admin') return 'Ce service n\'est pas attribué à votre compte.';
+    if ($s['cal'] === 'ac') return 'Un logement ne se démarre pas.';
     if ($act === 'start') { if ($s['state'] !== 'todo') return 'Déjà commencé.'; app_set_state($s, 'doing', $u['username'], $pos); return null; }
     if ($s['state'] !== 'doing') return $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.';
     app_set_state($s, 'done', $u['username'], $pos, 'manual'); return null;
@@ -376,9 +381,9 @@ function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token
 
 /* ---------- Réponses JSON pour l'application ---------- */
 function app_public(array $s, bool $admin): array {
-    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref'];
+    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
-    if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; }
+    if ($admin) { $o['pos'] = $s['pos']; $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }
     return $o;
 }
 /* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */
@@ -437,7 +442,7 @@ function app_day_payload(array $u, string $day): array {
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
     return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
-        'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col,
+        'services' => array_map(fn($s) => app_public($s, $admin), $sv), 'drivers' => $drivers, 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];

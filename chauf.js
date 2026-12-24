@@ -10,7 +10,7 @@ const TXT=s=>window.I18N?I18N.t(s):s;
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>0?x:null};
 const today=()=>iso(new Date());
-const C={city:'',dur:'d5',pick:null,date:iso(addDays(new Date(),7)),time:'09:00',c:{fn:'',ln:'',mail:'',cc:'+212',tel:''},sign:'',signTouched:false,notes:'',pay:'full',ok:false,t0:0};
+const C={city:'',dur:'d5',pick:null,date:iso(addDays(new Date(),7)),time:'09:00',c:{fn:'',ln:'',mail:'',cc:'+212',tel:''},pax:2,sign:'',signTouched:false,notes:'',pay:'full',ok:false,t0:0};
 const KIC={
  pin:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
  ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>',
@@ -117,7 +117,7 @@ function offer(){
 function sums(){const p=priceOf(C.city,C.dur),dd=window.Promo?Promo.disc(p,'chauf',C.pay):0;return {p,dd,S:K.split(p,dd,C.pay),dep:K.split(p,dd,'dep').dep}}
 function sumBox(){
   const {p,dd,S}=sums(),k=conf().km[C.dur],row=(a,b)=>'<p class="trow"><span>'+a+'</span><span>'+b+'</span></p>';
-  return '<aside class="ch-sum"><h3>Votre réservation</h3>'+row('Service','Voiture avec chauffeur privé')+row('Prise en charge','<span class="notranslate">'+esc(C.pick.name)+'</span>, '+esc(C.city))+row('Quand',esc(dfr(C.date))+' · '+esc(C.time))+row('Durée',LAB[C.dur])+row('Kilométrage',k+' km')
+  return '<aside class="ch-sum"><h3>Votre réservation</h3>'+row('Service','Voiture avec chauffeur privé')+row('Prise en charge','<span class="notranslate">'+esc(C.pick.name)+'</span>, '+esc(C.city))+row('Quand',esc(dfr(C.date))+' · '+esc(C.time))+row('Passagers',C.pax)+row('Durée',LAB[C.dur])+row('Kilométrage',k+' km')
    +'<div class="ch-due">'+row('Chauffeur privé · '+LAB[C.dur],payAmt(p))+(dd?row('Remise (code promo)','−'+payAmt(dd)):'')+row('Total',payAmt(S.net))+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+row('Km supplémentaires',payAmt(conf().km_extra)+' / km')+'<p class="ch-mut ch-xk">Au-delà du kilométrage inclus, à régler au chauffeur.</p></div>'
    +'<button class="btn ch-cta" data-ch-pay>'+KIC.lock+'<span>Réserver maintenant</span></button><p class="ch-secure">'+KIC.lock+' Paiement sécurisé par Payzone</p></aside>';
 }
@@ -128,6 +128,7 @@ function book(){
    +'<div class="tgrid"><label class="tf"><span>Prénom</span><input data-c="fn" autocomplete="given-name" value="'+esc(c.fn)+'"></label><label class="tf"><span>Nom</span><input data-c="ln" autocomplete="family-name" value="'+esc(c.ln)+'"></label></div>'
    +'<label class="tf"><span>E-mail</span><input data-c="mail" type="email" autocomplete="email" value="'+esc(c.mail)+'"></label>'
    +'<div class="tf"><span id="ch-tel-l">Téléphone (WhatsApp de préférence)</span><div class="ttel">'+Phone.html({value:c.cc,iso:c.iso})+'<input data-c="tel" type="tel" autocomplete="tel-national" inputmode="tel" placeholder="6 12 34 56 78" aria-labelledby="ch-tel-l" value="'+esc(c.tel)+'"></div></div>'
+   +'<label class="tf"><span>Nombre de passagers</span><select data-ch="pax">'+[1,2,3,4,5,6,7,8].map(n=>'<option value="'+n+'"'+(C.pax===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label>'
    +'<hr><h2>Détails supplémentaires</h2><p class="ch-mut">Ajoutez des notes pour le chauffeur ou personnalisez la pancarte d\'accueil.</p>'
    +'<label class="tf"><span>Notes pour le chauffeur</span><textarea data-ch="notes" rows="3" maxlength="500" placeholder="Vol, nombre de bagages, siège enfant…">'+esc(C.notes)+'</textarea></label>'
    +'<label class="tf"><span>Pancarte d\'accueil</span><input data-ch="sign" maxlength="60" placeholder="Le chauffeur accueillera le passager avec ce nom" value="'+esc(C.sign)+'"></label>'
@@ -156,6 +157,7 @@ const V=document.getElementById('view');
 V.addEventListener('input',e=>{const t=e.target;if(!t.closest('.ch-pg'))return;
   if(t.dataset.c){C.c[t.dataset.c]=t.value;if(t.dataset.iso)C.c.iso=t.dataset.iso;if(!C.signTouched&&(t.dataset.c==='fn'||t.dataset.c==='ln')){C.sign=((C.c.fn||'')+' '+(C.c.ln||'')).trim();const s=V.querySelector('[data-ch=sign]');if(s)s.value=C.sign;board()}}
   if(t.dataset.ch==='notes')C.notes=t.value;
+  if(t.dataset.ch==='pax')C.pax=Math.max(1,Math.min(8,+t.value||1));
   if(t.dataset.ch==='sign'){C.sign=t.value;C.signTouched=true;board()}});
 function board(){const b=document.getElementById('ch-board');if(!b)return;b.textContent=C.sign||'—';b.classList.toggle('e',!C.sign);fit()}
 V.addEventListener('change',e=>{const t=e.target;if(!t.closest('.ch-pg'))return;
@@ -176,7 +178,7 @@ V.addEventListener('click',e=>{
   const {p,dd,S}=sums(),lab=btn.innerHTML,pl=l=>({id:l.id,name:l.name,city:l.city,type:l.type,lat:l.lat,lng:l.lng});
   V.querySelectorAll('[data-ch-pay]').forEach(b=>b.disabled=true);btn.textContent='Redirection vers le paiement sécurisé…';
   window.Stats&&Stats.step('go');
-  Pay.start((window.Stats||{pay:x=>x}).pay({kind:'chauf',city:C.city,dur:C.dur,pick:pl(C.pick),d:C.date,t:C.time,sign:C.sign,notes:C.notes,pay:C.pay,expect:S.net,expect_due:S.due,promo:window.Promo?Promo.code('chauf'):'',
+  Pay.start((window.Stats||{pay:x=>x}).pay({kind:'chauf',city:C.city,dur:C.dur,pick:pl(C.pick),d:C.date,t:C.time,sign:C.sign,pax:C.pax,notes:C.notes,pay:C.pay,expect:S.net,expect_due:S.due,promo:window.Promo?Promo.code('chauf'):'',
     customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(C.t0||Date.now()),website:''}))
    .then(r=>{if(!r.ok){V.querySelectorAll('[data-ch-pay]').forEach(b=>b.disabled=false);btn.innerHTML=lab;err(Pay.errText(r))}});
 });

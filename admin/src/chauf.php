@@ -100,7 +100,7 @@ function chauf_price_booking(array $in): array {
     $sign = s_clean($in['sign'] ?? '', 60);
     return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $price * 100,
         'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'km_extra' => $conf['km_extra'], 'cancel_days' => $conf['cancel_days'], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],
-            'date' => $d, 'time' => $t, 'sign' => $sign, 'notes' => s_clean($in['notes'] ?? '', 500), 'alerts' => $pick['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pick['lat'] . ',' . $pick['lng']]];
+            'date' => $d, 'time' => $t, 'pax' => max(1, min(8, (int)($in['pax'] ?? 1))), 'sign' => $sign, 'notes' => s_clean($in['notes'] ?? '', 500), 'alerts' => $pick['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pick['lat'] . ',' . $pick['lng']]];
 }
 
 /* ---------- Administration : Chauffeur privé > Durées et kilomètres ---------- */

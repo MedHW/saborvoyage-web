@@ -171,7 +171,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
     /* --- actions sur un service --- */
-    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue'], true) && $method === 'POST') {
+    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');
         $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping', 'issue'], true) ? (string)($in['d'] ?? '') : null);
         if (!$s) json_out(['error' => 'Service introuvable (réservation annulée, non payée ou hors de la période).'], 404);
@@ -208,6 +208,14 @@ if (str_starts_with($path, '/app/api/')) {
             if ($t !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) json_out(['error' => 'time'], 400);
             if (!q('SELECT 1 FROM app_svc WHERE ev=?', [$ev])->fetch()) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$ev, 'todo']);
             q('UPDATE app_svc SET t_set=? WHERE ev=?', [$t, $ev]); app_rev_bump();
+            if ($t !== (string)($s['time'] ?? '')) bk_log_add((string)($s['ref'] ?? ''), $ev, 'time', (string)($s['time'] ?? ''), $t, tc_label($au));
+            json_out(['ok' => true]);
+        }
+        if ($api === 'note') {   // note de changement (adresse, jour, heure…) sur une réservation : direction qui peut modifier uniquement
+            if (!tc_can_edit($au)) json_out(['error' => 'Lecture seule.'], 403);
+            $txt = trim(mb_substr(strip_tags((string)($in['text'] ?? '')), 0, 300)); $f = (string)($in['field'] ?? 'note');
+            if ($txt === '' || !isset(BK_LOG_FIELDS[$f])) json_out(['error' => 'Note vide.'], 400);
+            bk_log_add((string)($s['ref'] ?? ''), $ev, $f, '', $txt, tc_label($au));
             json_out(['ok' => true]);
         }
         if ($api === 'msg') {
