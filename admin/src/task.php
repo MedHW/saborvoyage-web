@@ -225,7 +225,7 @@ function task_km($v): int {
 /** Une action du chauffeur. Tout ou rien : la photo, la ligne et le passage d'étape vont ensemble. Retourne le dossier à jour. */
 function task_do(array $u, string $ev, string $act, array $in, ?array $pos): array {
     ensure_task_schema();
-    if (function_exists('veh_schema')) veh_schema();   // jamais de CREATE TABLE au milieu d'une transaction (MariaDB la fermerait)
+    if (function_exists('veh_schema')) veh_schema(); if (function_exists('bank_ensure')) bank_ensure();   // jamais de CREATE TABLE au milieu d'une transaction (MariaDB la fermerait)
     if (app_role($u) !== 'driver') throw new TaskError('forbidden', 403);
     if (!preg_match('/^SV-[A-Z0-9]{7}(-out|-back|-co)?$/', $ev)) throw new TaskError('notfound', 404);
     $cid = (string)($in['cid'] ?? ''); if (!preg_match('/^[A-Za-z0-9-]{8,36}$/', $cid)) throw new TaskError('cid');
@@ -290,6 +290,15 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
                 break;
             case 'photo': task_rec($u, $ev, 'photo', $cid, ['file' => $photo('trip'), 'body' => task_text($in['text'] ?? ''), 'pos' => $pos]); break;
             case 'comment': $txt = task_text($in['text'] ?? ''); if ($txt === '') throw new TaskError('text'); task_rec($u, $ev, 'comment', $cid, ['body' => $txt, 'pos' => $pos]); break;
+            case 'collab':   // commission de collaboration (boutique, bazar) : seulement excursions et attractions ; même déclaration et même validation que dans Gains, liée à ce service
+                if (($t['kind'] ?? '') !== 'exc' || !function_exists('bank_collab_declare')) throw new TaskError('collab_kind', 409);
+                $ct = task_text($in['text'] ?? '', 80); $ca = task_amount($in['amount'] ?? '');
+                if (mb_strlen($ct) < 2) throw new TaskError('collab_concept'); if (!$ca || $ca < 100) throw new TaskError('collab_amount');
+                bank_ensure();
+                if (q("SELECT 1 FROM bank_collab WHERE ev=? AND received_c=? AND LOWER(concept)=? AND status<>'no'", [$ev, $ca, mb_strtolower($ct)])->fetch()) throw new TaskError('collab_dup', 409);   // pas deux fois la même sans le vouloir
+                task_rec($u, $ev, 'collab', $cid, ['amount' => $ca, 'cur' => 'MAD', 'body' => $ct, 'pos' => $pos]);
+                [$okc, $ec] = bank_collab_declare($u, $ev, $ct, $ca); if (!$okc) throw new TaskError('collab');
+                break;
             case 'expense':
                 $cat = (string)($in['cat'] ?? ''); if (!in_array($cat, TASK_EXP, true)) throw new TaskError('cat');
                 $a = task_amount($in['amount'] ?? ''); if (!$a) throw new TaskError('amount');
