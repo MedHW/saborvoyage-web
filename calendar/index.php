@@ -4,7 +4,7 @@ declare(strict_types=1);
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'bank'] as $f) require $A . '/src/' . $f . '.php';
-if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
+if (!is_file(conf_file())) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
 $method = $_SERVER['REQUEST_METHOD'];

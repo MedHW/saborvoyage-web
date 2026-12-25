@@ -9,7 +9,7 @@ function root_dir(): string { return dirname(__DIR__); }
 function cfg(): array {
     static $c = null;
     if ($c === null) {
-        $f = root_dir() . '/config.local.php';
+        $f = conf_file();
         $c = is_file($f) ? (require $f) : [];
         if (essai_host() || !empty($c['essai_env'])) $c = essai_overrides($c);
     }
@@ -25,6 +25,8 @@ function essai_overrides(array $c): array {
     if (essai_host()) { $c['public_url'] = 'https://essai.saborvoyage.com/'; unset($c['admin_url'], $c['calendar_url']); }
     return $c;
 }
+/** Archivo de configuración: el del sitio real, o el del entorno de pruebas (otra base de datos; nunca se carga config.local.php desde un sitio de pruebas). */
+function conf_file(): string { return root_dir() . '/' . (essai_host() ? 'config.essai.php' : 'config.local.php'); }
 function essai_env(): bool { return !empty(cfg()['essai_env']); }
 
 function db(): PDO {

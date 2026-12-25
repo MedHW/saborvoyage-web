@@ -37,7 +37,7 @@ require __DIR__ . '/src/bank.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
 
-if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
+if (!is_file(conf_file())) { header('Location: /install.php'); exit; }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
 $method = $_SERVER['REQUEST_METHOD'];

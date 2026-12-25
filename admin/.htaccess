@@ -23,7 +23,7 @@ RewriteRule ^ index.php [L,QSA]
 
 # Nada de configuracion, codigo ni datos accesibles por URL
 RedirectMatch 404 ^/(src|storage|tests)(/|$)
-<FilesMatch "^(config\.local\.php|.*\.(sql|json|log|md))$">
+<FilesMatch "^(config\.(local|essai)\.php|.*\.(sql|json|log|md))$">
   Require all denied
 </FilesMatch>
 
