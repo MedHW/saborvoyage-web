@@ -44,10 +44,10 @@ function home_page(array $u): never {
     // visites : 7 derniers jours (mesure anonyme)
     $vis = $go = 0;
     try {
-        ensure_stats_schema();
+        ensure_stats_schema(); st_team_schema();
         $a = (clone $now)->modify('-6 days')->format('Y-m-d');
-        $vis = $c("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ?", [$a, $today]);
-        $go = $c("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'", [$a, $today]);
+        $vis = $c(st_scope("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ?"), [$a, $today]);
+        $go = $c(st_scope("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE d BETWEEN ? AND ? AND t='bo'"), [$a, $today]);
     } catch (Throwable $e) {}
 
     static $J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];

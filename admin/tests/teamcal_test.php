@@ -80,10 +80,19 @@ tc_assign($coord, $r1 . '-out', 'Karim'); tc_assign($coord, $r2 . '-out', 'Samir
 $all = tc_events('tr', $day, $day, $coord); $dk = tc_events('tr', $day, $day, $getu('d1')); $ds = tc_events('tr', $day, $day, $getu('d2'));
 ok(count($all) >= 2 && count($dk) === 1 && $dk[0]['who'] === 'Karim' && count($ds) === 1 && $ds[0]['who'] === 'Samir', 'chauffeur : ne reçoit QUE ses trajets');
 ok(tc_events('ex', $day, $day, $getu('d1')) === [] && tc_events('ac', $day, ics_add_days($day, 7), $getu('d1')) === [], 'chauffeur : aucune excursion ni logement');
-ok(tc_user_cals($getu('d1')) === ['tr'] && tc_user_cals($getu('s1')) === ['ac'] && tc_user_cals($getu('t1')) === ['ex'], 'calendrier accessible déduit du rôle');
+ok(tc_user_cals($getu('d1')) === ['tr', 'ex'] && tc_user_cals($getu('s1')) === ['ac'] && tc_user_cals($getu('t1')) === ['ex'], 'calendrier accessible déduit du rôle');
 ok(tc_events('ac', $day, ics_add_days($day, 7), $getu('s1')) === [], 'gestionnaire de logements : pas de logement hors de sa liste');
 ok(count(tc_events('ac', $day, ics_add_days($day, 7), $getu('s2'))) === 1 && tc_events('tr', $day, $day, $getu('s2')) === [], 'gestionnaire « tous » : tous les logements, aucun trajet');
 ok(count(tc_events('ex', $day, $day, $getu('t1'))) === 0 && tc_rows($getu('s1')) === [], 'gestionnaire d\'excursions / lignes de logements : filtrés');
+/* montants et e-mails des clients : la direction seulement */
+$ins('patron', 'Patron', 'boss'); $ins('khadija.app', 'Khadija', 'boss');
+q('INSERT INTO users (username,name,role,pass_hash,created_at) VALUES (?,?,?,?,?)', ['khadija', 'Khadija', 'reception', '', gmdate('Y-m-d H:i:s')]);
+$prv = fn($un) => array_intersect_key(tc_events('tr', $day, $day, $getu($un))[0] ?? [], array_flip(['total', 'paid', 'rest', 'email']));
+ok(count($prv('patron')) === 4, 'direction : voit montants et e-mails');
+ok($prv('badr') === [] && $prv('khadija.app') === [], 'coordination et réception : ni montants ni e-mails');
+ok(array_keys($prv('d1')) === ['rest'] && array_keys($prv('d2')) === ['rest'], 'chauffeur : seulement le montant à encaisser');
+ok(!array_filter(tc_events('tr', $day, $day, $getu('d1')), fn($e) => $e['who'] !== 'Karim'), 'chauffeur : jamais le trajet (ni le montant) d\'un autre');
+$acS = tc_events('ac', $day, ics_add_days($day, 7), $getu('s2'))[0]; ok(!isset($acS['total']) && !isset($acS['email']) && $acS['client'] !== '', 'gestionnaire de logements : le séjour sans montant ni e-mail');
 [$g5] = tc_assign($getu('d1'), $r1 . '-out', 'Samir'); [$g6] = tc_assign($getu('s2'), $r1 . '-out', 'Samir'); ok(!$g5 && !$g6, 'seuls les coordinateurs en mode « attribue » peuvent attribuer');
 q('UPDATE cal_users SET level=? WHERE username=?', ['view', 'badr']); [$g7] = tc_assign($getu('badr'), $r1 . '-out', 'Samir'); ok(!$g7, 'coordination en lecture seule : refusé'); q('UPDATE cal_users SET level=? WHERE username=?', ['edit', 'badr']);
 

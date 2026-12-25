@@ -11,7 +11,7 @@ $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_e2e_' . getmypi
 $port = (int)(getenv('SV_PORT') ?: 8765); $base = "http://127.0.0.1:$port";
 const SECRET = 'fake-paywall-secret', NKEY = 'fake-notification-key', MERCH = 'FAKEMERCHANT';
 file_put_contents($conf, '<?php return ' . var_export([
-    'dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'admin_url' => $base, 'public_url' => 'https://saborvoyage.test/',
+    'dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'rate_limit_off' => true, 'admin_url' => $base, 'public_url' => 'https://saborvoyage.test/',
     'distance_daily' => 0, 'payments' => ['gateway' => 'payzone', 'ip_hourly' => 1000, 'ip_pending_acc' => 50, 'payzone' => ['paywall_url' => 'https://paywall.example/pay', 'merchant_account' => MERCH, 'paywall_secret' => SECRET, 'notification_key' => NKEY]],
     'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com',
 ], true) . ';');

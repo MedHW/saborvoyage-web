@@ -11,7 +11,7 @@ declare(strict_types=1);
 const TM_GROUPS = [
     'admin'   => ['Administrateurs', 'Accès complet : réservations, contenu, prix, équipe.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
-    'reception' => ['Réception', 'Alojamientos + trajets : gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
+    'reception' => ['Réception', 'Gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
     'driver'  => ['Chauffeurs', 'Ne voit que ses propres services (calendrier et application).'],
@@ -124,6 +124,52 @@ function tm_role_fields(string $g, ?array $r): string {
     return $o;
 }
 
+
+/* ===== Qui voit quoi : la grille se calcule avec les barrières réelles (sup_allows, rcp_page, app_tabs, tc_user_cals), elle ne peut donc pas mentir ===== */
+const TM_AREAS = ['resa' => ['Réservations et clients', '/reservations'], 'resx' => ['Réservations externes', '/reservations-externes'], 'stats' => ['Statistiques', '/stats'], 'contenu' => ['Contenu du site', '/contenu'], 'promos' => ['Codes promo et ambassadeurs', '/promos'], 'factures' => ['Factures', '/bureaucratie'],
+    'calendriers' => ['Calendriers iCal', '/calendriers'], 'telegram' => ['Avis Telegram', '/telegram'], 'paiement' => ['Moyens de paiement', '/moyens-paiement'], 'trash' => ['Corbeille', '/trash'], 'equipe' => ['Équipe', '/users'], 'journal' => ['Journal d\'activité', '/log']];
+function tm_probe_admin(array $u): array {
+    $o = [];
+    foreach (TM_AREAS as $k => [$label, $path]) {
+        $ok = ($u['role'] ?? '') === 'reception' ? rcp_page($u, $path) && !in_array($k, ['equipe'], true) : (($path === '/users' || $path === '/log') ? ($u['role'] ?? '') === 'owner' : sup_allows($u, sup_section_of($path)));
+        if ($k === 'contenu' && ($u['role'] ?? '') === 'reception') $label = 'Logements (textes, prix, photos, calendriers)';
+        if ($ok) $o[] = $label;
+    }
+    if (($u['role'] ?? '') === 'reception') array_unshift($o, 'Chauffeurs (créer, modifier, retirer)');
+    return $o;
+}
+/** [clé => [titre, description, admin[], app[], calendriers[], notes]] : une ligne par catégorie, avec ce que le serveur laisse réellement voir. */
+function tm_role_matrix(): array {
+    $tabsOf = fn(array $u) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'alerts' => 'Alertes', 'team' => 'Chauffeurs', 'adm' => 'Admin', 'msg' => 'Messages', 'acc' => 'Compte'][$k] ?? $k, app_tabs($u));
+    $calsOf = fn(array $u) => array_map(fn($k) => TC_CALS[$k], tc_user_cals($u));
+    $m = [];
+    $m['admin'] = [TM_GROUPS['admin'][0], TM_GROUPS['admin'][1], tm_probe_admin(['role' => 'owner']), array_merge($tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'mohamed']), []), $calsOf(['role' => 'boss']), 'Seul rôle qui voit tout. Seul à voir Équipe et Journal, à créer des comptes et à modifier les droits.'];
+    $m['manager'] = ['Gestionnaire (compte admin)', 'Ancien rôle : tout sauf Équipe et Journal.', tm_probe_admin(['role' => 'manager']), [], [], 'Peut modifier les réservations et le contenu ; ne gère pas les comptes.'];
+    $m['support'] = [TM_GROUPS['support'][0], TM_GROUPS['support'][1], ['Au choix, section par section (fiche de la personne)'], [], [], 'Ne modifie rien : lecture seule, y compris exports et recherche.'];
+    $m['reception'] = [TM_GROUPS['reception'][0], TM_GROUPS['reception'][1], tm_probe_admin(['role' => 'reception', 'scope' => '']), $tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'x.app']), $calsOf(['role' => 'boss']), 'Se connecte une seule fois (même identifiant dans l\'administration et dans l\'application). Les options Réservations et Statistiques (lecture) sont à activer sur sa fiche.'];
+    $m['boss'] = [TM_GROUPS['boss'][0], TM_GROUPS['boss'][1], [], $tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'zz']), $calsOf(['role' => 'boss']), 'Voit tous les services, attribue les chauffeurs, reçoit les alertes. Pas d\'accès à l\'administration (sauf Mohamed et Badr, via l\'onglet Admin).'];
+    $m['coord'] = [TM_GROUPS['coord'][0], TM_GROUPS['coord'][1], [], $tabsOf(['role' => 'coord', 'level' => 'edit', 'cals' => 'tr,ex,ac']), ['Ceux cochés sur sa fiche'], 'Avec « Peut attribuer » : modifie les chauffeurs d\'un service ; sinon lecture seule.'];
+    $m['driver'] = [TM_GROUPS['driver'][0], TM_GROUPS['driver'][1], [], $tabsOf(['role' => 'driver']), $calsOf(['role' => 'driver']), 'Ses trajets et excursions attribués. Ni prix, ni autres chauffeurs ; messages privés avec la direction uniquement.'];
+    $m['stays'] = [TM_GROUPS['stays'][0], TM_GROUPS['stays'][1], [], $tabsOf(['role' => 'stays', 'scope' => '*']), $calsOf(['role' => 'stays']), 'Lecture seule, uniquement les logements qui lui sont confiés.'];
+    $m['tours'] = [TM_GROUPS['tours'][0], TM_GROUPS['tours'][1], [], $tabsOf(['role' => 'tours', 'scope' => '*']), $calsOf(['role' => 'tours']), 'Lecture seule, uniquement les excursions qui lui sont confiées.'];
+    return $m;
+}
+function tm_roles_page(array $u): never {
+    $mat = tm_role_matrix(); $mem = [];
+    foreach (q('SELECT * FROM users WHERE active=1 ORDER BY id')->fetchAll() as $r) $mem[$r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : ($r['role'] === 'manager' ? 'manager' : 'admin'))][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+    foreach (q('SELECT * FROM cal_users WHERE active=1 ORDER BY name')->fetchAll() as $r) if (!rcp_locked_cal($r)) $mem[tc_role($r)][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+    $li = fn(array $a, string $none) => $a ? implode('', array_map(fn($x) => '<span class="sv-tm-b on">' . h($x) . '</span>', $a)) : '<span class="sv-tm-none">' . h($none) . '</span>';
+    $o = '<p class="hint">Ce tableau se calcule avec les barrières réelles du serveur : ce qui est écrit ici est exactement ce que chaque personne peut ouvrir. Seul l\'administrateur voit tout.</p><style>.rm{display:grid;gap:14px;margin-top:14px}.rm section{border:1px solid var(--line);padding:14px 16px;background:var(--surface)}.rm h2{margin:0 0 2px;font-size:17px}.rm .d{color:var(--mute);font-size:13.5px;margin:0 0 10px}.rm dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;margin:0}.rm dt{color:var(--mute);font-size:13px;padding-top:3px}.rm dd{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rm .n{font-size:13px;color:var(--mute);margin:10px 0 0}@media(max-width:600px){.rm dl{grid-template-columns:1fr}.rm dt{padding:0}}</style><div class="rm">';
+    foreach ($mat as $k => [$title, $desc, $adm, $app, $cals, $note]) {
+        $who = $mem[$k] ?? [];
+        $o .= '<section><h2>' . h($title) . '</h2><p class="d">' . h($desc) . '</p><dl>'
+           . '<dt>Membres (' . count($who) . ')</dt><dd>' . $li($who, 'Personne pour le moment') . '</dd>'
+           . '<dt>Administration</dt><dd>' . $li($adm, 'Aucun accès à l\'administration') . '</dd>'
+           . '<dt>Application</dt><dd>' . $li($app, 'Pas d\'application') . '</dd>'
+           . '<dt>Calendriers</dt><dd>' . $li($cals, '—') . '</dd></dl><p class="n">' . h($note) . '</p></section>';
+    }
+    tm_page($u, 'Qui voit quoi', $o . '</div>', '1');
+}
 function team_route(array $u, string $path, string $method): never {
     ensure_tc_schema();
     $post = $method === 'POST';
@@ -151,20 +197,25 @@ function team_route(array $u, string $path, string $method): never {
             if ($do === 'photo_del') { tm_clear_photo($tbl, $id); tm_back($path, 'ok', 'Photo retirée.'); }
             if ($do === 'toggle') {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas désactiver votre propre compte.');
-                q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]); audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
+                q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]);
+                if ($type === 'a') { pk_forget($id, false); if ($r['role'] === 'reception') q('UPDATE cal_users SET active=? WHERE username=?', [$r['active'] ? 0 : 1, $r['username'] . '.app']); }
+                if ($type === 'c' && $r['active']) app_revoke_all($id);
+                audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
             }
             if ($type === 'c' && $do === 'dev_revoke') { $n = app_revoke_all($id); audit('app_appareils_deconnectes', $u, 'user', 'cal:' . $r['username'], $n . ' appareil(s)'); tm_back($path, 'ok', 'Tous les appareils sont déconnectés (' . $n . ').'); }
             if ($do === 'setpw') {
                 $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
-                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') app_revoke_all($id);
+                q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') app_revoke_all($id); else pk_forget($id, false);
+                if ($self) $_SESSION['pv'] = pw_mark(q('SELECT pass_hash FROM users WHERE id=?', [$id])->fetch());
                 /* réception : un seul identifiant et un seul mot de passe pour l'administration et l'application */
                 if ($type === 'a' && $r['role'] === 'reception' && ($ca = q('SELECT id FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
                 if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr($r['username'], 0, -4)])->fetch())) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
-            if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
+            if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); pk_forget($id, true); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
             if ($type === 'a' && $do === 'role' && isset(ROLES[$_POST['role'] ?? ''])) {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rôle.');
-                q('UPDATE users SET role=? WHERE id=?', [$_POST['role'], $id]); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
+                $sc = $_POST['role'] === $r['role'] ? $r['scope'] : ($_POST['role'] === 'viewer' ? '-' : null);   // nouveau rôle : aucune option héritée ; un support technique commence sans aucune section
+                q('UPDATE users SET role=?, scope=? WHERE id=?', [$_POST['role'], $sc, $id]); pk_forget($id, false); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
             }
             if ($type === 'c' && $do === 'tg_unlink') { q('UPDATE cal_users SET tg_chat=? WHERE id=?', ['', $id]); audit('telegram_delie', $u, 'user', 'cal:' . $r['username']); tm_back($path, 'ok', 'Telegram délié.'); }
             if ($type === 'c' && $do === 'del') {
@@ -310,6 +361,7 @@ function team_route(array $u, string $path, string $method): never {
     }
 
     /* ===== Ensemble ===== */
+    if ($path === '/users/roles' && !$rcp) tm_roles_page($u);
     if ($path !== '/users') { http_response_code(404); shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>'); }
     $buckets = array_fill_keys(array_keys(TM_GROUPS), []);
     foreach (q('SELECT * FROM users ORDER BY id')->fetchAll() as $r) $buckets[tm_group('a', $r)][] = ['a', $r];
@@ -344,5 +396,5 @@ function team_route(array $u, string $path, string $method): never {
     $appBox = '<section class="sv-tm-g"><header><div><h2>Application Android</h2><p>Les chauffeurs et la direction l\'installent depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez ce lien (ou scannez le code) AVANT de vous connecter : l\'écran de connexion propose le bouton « Installer l\'application ».</p></div></header>'
       . '<div class="sv-tm-qr" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0">' . qr_svg(tc_base() . '/app', 180) . '<div><p class="hint"><b>Envoyer aux chauffeurs</b> : WhatsApp avec le lien <a href="' . h(tc_base()) . '/app">' . h(tc_base()) . '/app</a>, ou montrez ce code à l\'écran.</p></div></div>'
       . '<p class="hint">Pour les avis 1 h avant et les alertes de retard même application fermée, créez UNE fois ce Cron dans Hostinger (hPanel > Avancé > Tâches Cron), toutes les 5 minutes : <code>wget -q -O /dev/null "' . h(app_cron_url()) . '"</code><br>Dernier passage : <b>' . ($tick ? h(gmdate('Y-m-d H:i', $tick)) . ' UTC' : 'jamais') . '</b></p></section>';
-    tm_page($u, 'Équipe', '<p class="hint">Chaque personne a un rôle. Le rôle décide ce qu\'elle voit, et le serveur le fait respecter.</p>' . $out . $appBox . '<p class="sv-tm-foot"><a class="sv-btn" href="/users/new">Ajouter une personne</a></p>');
+    tm_page($u, 'Équipe', '<p class="hint">Chaque personne a un rôle. Le rôle décide ce qu\'elle voit, et le serveur le fait respecter. <a href="/users/roles">Qui voit quoi, par catégorie</a></p>' . $out . $appBox . '<p class="sv-tm-foot"><a class="sv-btn" href="/users/new">Ajouter une personne</a></p>');
 }

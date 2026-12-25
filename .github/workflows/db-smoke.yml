@@ -41,6 +41,15 @@ jobs:
         run: php admin/tests/pay_e2e.php
       - name: Trajets entre villes (lieu, distance, prix)
         run: php admin/tests/transfer_places.php
+      - name: Permisos y cruces de permisos, con cada rol
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: '1'
+        run: php admin/tests/perms_test.php
+      - name: Frein de requêtes (429)
+        run: php admin/tests/ratelimit_test.php
       - name: Clients (agrégats et page)
         run: php admin/tests/clients_test.php
       - name: Avisos Telegram (servidor simulado) y calendarios de reservas
@@ -68,8 +77,16 @@ jobs:
         run: php admin/tests/testmark_test.php
       - name: Ambassadeurs
         run: php admin/tests/ambassadors_test.php
+      - name: Modifications et annulations (DGM)
+        run: php admin/tests/dgm_test.php
       - name: Position Google Maps des logements
         run: php admin/tests/geo_test.php
+      - name: Excursions, textes courts
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/exc_short_test.php
       - name: Calendrier d'équipe (comptes, connexion, événements, attribution)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4

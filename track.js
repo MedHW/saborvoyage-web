@@ -11,12 +11,14 @@ const qs=new URLSearchParams(location.search);
 if(qs.get('stats')==='off'&&ls){ls.setItem(KEY,'1')}
 if(qs.get('stats')==='on'&&ls){ls.removeItem(KEY)}
 const optedOut=()=>{try{return ls&&ls.getItem(KEY)==='1'}catch(e){return false}};
+/* appareil de l'équipe : témoin posé à la connexion à l'administration, au calendrier ou à l'application (jamais chez un visiteur) */
+const team=/(?:^|;\s*)sv_team=\d/.test(document.cookie);
 const dnt=navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl===true;
-const off=dnt||navigator.webdriver||optedOut()||!/^https?:$/.test(location.protocol)||/^(localhost|127\.|\[::1\])/.test(location.hostname);
+const off=dnt||navigator.webdriver||team||optedOut()||!/^https?:$/.test(location.protocol)||/^(localhost|127\.|\[::1\])/.test(location.hostname);
 const NOOP={on:false,stay(){},ev(){},err(){},step(){},search(){},bo(){},setCtx(){},pay:p=>p,view(){},optedOut,toggle(){return false},dnt};
 if(off){window.Stats=NOOP;
   /* même désactivé, le lien du pied de page doit pouvoir réactiver la mesure */
-  window.Stats.toggle=()=>{if(dnt)return false;try{ls.removeItem(KEY)}catch(e){}return true};return}
+  window.Stats.toggle=()=>{if(dnt||team)return false;try{ls.removeItem(KEY)}catch(e){}return true};return}
 
 const ss=(()=>{try{return window.sessionStorage}catch(e){return null}})();
 const rnd=()=>{const a=new Uint8Array(9);(window.crypto||{getRandomValues:x=>x.forEach((_,i)=>x[i]=Math.random()*256)}).getRandomValues(a);return [...a].map(b=>(b%36).toString(36)).join('')};
@@ -74,6 +76,7 @@ function route(){
   else if(h.startsWith('excursion/'))view('exc',h.slice(10));
   else if(h==='transfert')view('tr','');
   else if(/^paiement\//.test(h))view('pay','');
+  else if(/^gerer(\/|$)/.test(h)){endView();cur=null}   /* gestion d'une réservation : ni compté ni enregistré */
   else if(/^(conditions|annulation|confidentialite|mentions-legales)$/.test(h))view('legal',h);
   else{view('home','');watchSections()}
 }

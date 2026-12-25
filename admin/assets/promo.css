@@ -27,7 +27,7 @@ fieldset.sv-f{border:0;padding:0;margin:0}
 .pr-g{margin:22px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6F655C;font-weight:600}
 .pr-f{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}.pr-f a{border:1px solid #E2D9CC;border-radius:999px;padding:6px 14px;font-size:13.5px;text-decoration:none;color:inherit;background:#fff}.pr-f a.on{background:#1A1512;color:#fff;border-color:#1A1512}
 /* Ambassadeurs */
-.amb-wrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line,#E3E1DA);border-radius:3px;background:#fff}
+.amb-wrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line,#E3E1DA);border-radius:14px;background:#fff}
 table.amb{border-collapse:collapse;width:100%;min-width:980px;font-size:14px}
 table.amb th,table.amb td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid #EEECE6}
 table.amb thead th{font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6F655C;white-space:nowrap;background:#FAF9F6}
@@ -42,7 +42,7 @@ table.amb code{font:600 13px ui-monospace,Menlo,Consolas,monospace;letter-spacin
 table.amb tfoot th,table.amb tfoot td{border-top:2px solid #1A1512;border-bottom:0;font-weight:600;background:#FAF9F6}
 .amb-w{color:#8F3B1F;font-weight:600}
 .amb-pl{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:10px}
-.amb-p{background:#fff;border:1px solid var(--line,#E3E1DA);border-radius:3px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
+.amb-p{background:#fff;border:1px solid var(--line,#E3E1DA);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
 .amb-p small{display:block;color:#6F655C;font-size:13px}.amb-amt{font-weight:700;font-size:18px;color:#8F3B1F}
 .amb-p form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-.amb-p label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#6F655C;flex:1 1 130px}.amb-p input{min-height:44px;border:1px solid #C9C6BC;border-radius:3px;padding:0 10px;font-size:16px}
+.amb-p label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#6F655C;flex:1 1 130px}.amb-p input{min-height:44px;border:1px solid #C9C6BC;border-radius:14px;padding:0 10px;font-size:16px}
