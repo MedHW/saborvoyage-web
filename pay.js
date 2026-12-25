@@ -9,8 +9,10 @@ const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:
 /* Lista propia de metodos de pago (circulos). El servidor solo ofrece los activados y con proveedor listo; el elegido se vuelve a validar al reservar. */
 const LBL={card:['Carte bancaire','Visa, Mastercard, carte marocaine'],gpay:['Google Pay',''],apple:['Apple Pay',''],paypal:['PayPal','']};
 let M=['card'],sel='card';
+/* Apple Pay solo se ofrece donde el aparato puede usarlo (Safari en iPhone, iPad o Mac con Apple Pay); en el resto no sale, para no dar una opcion que falla. */
+function canApple(){try{return !!(window.ApplePaySession&&ApplePaySession.canMakePayments())}catch(e){return false}}
 fetch(API()+'/api/pay/methods',{credentials:'omit'}).then(r=>r.ok?r.json():null).then(j=>{
-  if(j&&Array.isArray(j.methods)&&j.methods.length){M=j.methods.map(m=>m.id).filter(id=>LBL[id]);if(!M.includes(sel))sel=M[0]||'card'}}).catch(()=>{});
+  if(j&&Array.isArray(j.methods)&&j.methods.length){M=j.methods.map(m=>m.id).filter(id=>LBL[id]&&(id!=='apple'||canApple()));if(!M.includes(sel))sel=M[0]||'card'}}).catch(()=>{});
 function methodsHtml(){
   if(M.length<2)return '';
   const T=x=>window.I18N?I18N.t(x):x;
