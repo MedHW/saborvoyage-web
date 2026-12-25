@@ -1,0 +1,64 @@
+/* Sabor Voyage Équipe : aspect commun à tous les écrans (même gabarit que le calendrier).
+   Échelle unique 4·8·12·16, rayon 12 (pilules pour les boutons), bordures de 1 px, sans ombres. Présentation seulement. */
+:root{--r:12px;--s1:4px;--s2:8px;--s3:12px;--s4:16px}
+/* en-tête et barre du bas, plus légers */
+.hd{min-height:52px;padding-block:calc(var(--s2) + env(safe-area-inset-top)) var(--s2);gap:var(--s3)}
+.hd .dt{font-size:14px;font-weight:500;color:#CFC8B8}
+.bell{width:40px;height:40px}
+.nav{padding:var(--s1) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom))}
+.nav button{font-size:11.5px;font-weight:600;padding:var(--s2) 0 var(--s1);gap:var(--s1)}
+.nav svg{width:24px;height:24px;stroke-width:1.6}
+.nav button::before{top:-5px;width:24px;height:2px}
+/* titres */
+.h{font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.02em;margin:var(--s2) 2px var(--s4)}
+.hrow{gap:var(--s3)}
+.sec{font-size:12.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:var(--s4) 2px var(--s2)}
+/* boutons en pilule */
+.bt{border-radius:999px;min-height:52px;font-size:16px;font-weight:600;padding:0 20px}
+.bt.s{min-height:40px;font-size:14.5px;padding:0 16px;border-radius:999px}
+.hrow .bt.s{background:var(--card);color:var(--ink);border-color:var(--line)}
+.bt.big{min-height:56px;font-size:17px}.pin .bt.big{min-height:60px;font-size:18px;border-radius:999px}
+.bt.ghost{background:var(--card)}
+.ib{border-radius:50%;width:48px;height:48px}.act .ib{border-radius:var(--r)}
+.lk{font-weight:600}
+/* cartes : un seul rayon */
+.card,.set,.rolec,.vcard,.crw,.hero,.vr,.vh,.tiles,.notes,.bn,.alert,.flr,.fmap{border-radius:var(--r)}
+.card,.set,.rolec,.crw,.flr{padding-inline:var(--s4)}
+.set{padding-inline:0}.set>div{padding:var(--s3) var(--s4);min-height:56px}
+.vcard{padding:var(--s4)}
+.hero{padding:var(--s4) var(--s4) var(--s2) calc(var(--s4) + 6px)}
+.hero::before{width:6px}
+/* listes groupées : une carte, des lignes séparées par un trait fin */
+.grp{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin-bottom:var(--s3);overflow:hidden}
+.grp>.drv,.grp>.fleetbtn{border:0;border-radius:0;margin:0;background:none;border-top:1px solid var(--line2);padding:var(--s3) var(--s4);min-height:64px}
+.grp>:first-child{border-top:0}
+.grp>.drv:active,.grp>.fleetbtn:active{transform:none;background:var(--paper)}
+.drv{border-radius:var(--r);padding:var(--s3) var(--s4)}
+.drv .m b{font-size:16px;font-weight:600}.drv .mt{font-size:13.5px;margin-top:1px}
+.drv>.ico{width:18px;height:18px;opacity:.55}
+.av{width:40px;height:40px;font-size:16px;font-weight:600}
+.fleetbtn{border-radius:var(--r)}
+.fleetbtn .ico{width:24px;height:24px;stroke-width:1.6}
+.fleetbtn b{font-size:16px;font-weight:600}
+.fleetbtn>i{font-size:22px;opacity:.55}
+.ico.ti,.fleetbtn>.ico{background:var(--paper);box-sizing:content-box;padding:var(--s2);border-radius:var(--s3)}
+/* sélecteurs, champs, interrupteurs, langues */
+.fs{border-radius:var(--r);height:44px;font-weight:600}
+input,textarea,select{border-radius:var(--r)}
+.lgs{gap:2px;background:var(--line2);border-radius:999px;padding:3px}
+.lgs button{border:0;border-radius:999px;height:34px;min-width:44px;background:none;color:var(--mute)}
+.lgs .on{background:var(--card);color:var(--ink)}
+.rsee i{border-radius:999px}
+/* messages */
+.b{border-radius:var(--r)}.b.ot{border-end-start-radius:var(--s1)}.b.me{border-end-end-radius:var(--s1)}
+.chatp input{border-radius:999px;min-height:48px;padding:0 var(--s4)}
+.chatp .bt{min-height:48px;width:48px;padding:0;border-radius:50%}
+.chatp .qs button,#lay .qs button{border-radius:999px;height:36px}
+/* barre du jour */
+.dbar{background:var(--paper);border-bottom:0;padding:var(--s3) var(--s4) var(--s1);gap:var(--s2)}
+.dpr{border-radius:50%;background:var(--card)}
+.dcur b{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.tdy{border-radius:999px;height:44px;padding:0 var(--s4)}
+.tiles{margin-bottom:var(--s3)}
+.fn{text-align:center}
+.fn{text-align:center}
