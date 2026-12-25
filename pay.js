@@ -16,9 +16,11 @@ fetch(API()+'/api/pay/methods',{credentials:'omit'}).then(r=>r.ok?r.json():null)
 function methodsHtml(){
   if(M.length<2)return '';
   const T=x=>window.I18N?I18N.t(x):x;
-  return '<fieldset class="k-pay k-meth"><legend>'+T('Moyen de paiement')+'</legend>'+M.map(id=>'<label class="k-opt'+(sel===id?' on':'')+'"><input type="radio" name="pmeth" value="'+id+'"'+(sel===id?' checked':'')+'><span><b>'+T(LBL[id][0])+'</b>'+(LBL[id][1]?'<small>'+T(LBL[id][1])+'</small>':'')+'</span></label>').join('')+'</fieldset>';
+  return '<fieldset class="k-pay k-meth"><legend>'+T('Moyen de paiement')+'</legend>'+M.map(id=>'<label class="k-opt'+(sel===id?' on':'')+'"><input type="radio" name="pmeth" value="'+id+'"'+(sel===id?' checked':'')+'><span><b>'+T(LBL[id][0])+'</b>'+(LBL[id][1]?'<small>'+T(LBL[id][1])+'</small>':'')+'</span></label>').join('')+'</fieldset><p class="k-meth-note"'+(sel==='apple'?'':' hidden')+'>'+T('Sur la page de paiement qui s\'ouvre, touchez le bouton Apple Pay.')+'</p>';
 }
-document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='pmeth'){sel=t.value;document.querySelectorAll('.k-meth .k-opt').forEach(l=>l.classList.toggle('on',l.contains(t)))}});
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.name!=='pmeth')return;sel=t.value;
+  /* otros escuchadores pueden volver a dibujar el paso con el valor anterior: se sincroniza el DOM actual con lo elegido */
+  setTimeout(()=>{document.querySelectorAll('.k-meth input[name=pmeth]').forEach(i=>{i.checked=i.value===sel;i.closest('.k-opt').classList.toggle('on',i.checked)});document.querySelectorAll('.k-meth-note').forEach(n=>n.hidden=sel!=='apple')},0)});
 function start(payload){
   payload=Object.assign({method:sel},payload);
   return fetch(API()+'/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit'}).then(J)
