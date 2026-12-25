@@ -66,7 +66,7 @@ function mount() {
   if (!st.data) { g._v = ''; g.innerHTML = `<div class="sh on" style="--h:calc(100% - 26px);--y:12px;--s:1;--o:1"><div class="in"><p class="gn-n">${esc(st.err || '…')}</p></div></div>`; return; }
   const v = lang + now() + st.ver; if (g._v === v) return; const same = !!g._v, at = same && g.querySelector('.on .gn-l') ? g.querySelector('.on .gn-l').scrollTop : 0;
   S = sheets(); if (st.at === null || st.at >= S.length) st.at = S.now; g._v = v;
-  g.innerHTML = S.map((x, n) => `<section class="sh"><button type="button" class="pk" data-go="${n}"><span>${x.ok ? I('ok') : ''}${esc(x.k)}</span><b>${esc(x.v)}</b></button><div class="in">${x.h}</div></section>`).join('');
+  g.innerHTML = S.map((x, n) => `<section class="sh"><button type="button" class="pk" data-gs="${n}"><span>${x.ok ? I('ok') : ''}${esc(x.k)}</span><b>${esc(x.v)}</b></button><div class="in">${x.h}</div></section>`).join('');
   lay(g); const l = g.querySelector('.on .gn-l'); if (l && at) l.scrollTop = at;
   if (window.ResizeObserver) { if (ro) ro.disconnect(); ro = new ResizeObserver(() => lay(g)); ro.observe(g); }
 }
@@ -111,7 +111,7 @@ async function load() { try { put(await call('bank')); } catch (e) { if (e.messa
 document.addEventListener('input', e => { const k = e.target; if (!k.closest || !k.closest('[data-gf]') || k.dataset.gi === undefined) return; st.dr[k.name] = k.value; pn.querySelector('.er').textContent = ''; const s = split(); pn.querySelector('[data-g1]').textContent = s[0]; pn.querySelector('[data-g2]').textContent = s[1]; });
 document.addEventListener('click', e => {
   if (!e.target.closest) return; if (e.target.closest('[data-gx]')) return shut(); const b = e.target.closest('.gn button'); if (!b || !st.data) return; const d = b.dataset;
-  if (d.go !== undefined) go(+d.go); else if (d.gd) detail(d.gd); else if (d.gnew !== undefined) form();
+  if (d.gs !== undefined) go(+d.gs); else if (d.gd) detail(d.gd); else if (d.gnew !== undefined) form();
 });
 document.addEventListener('keydown', e => { if (!pn) return; if (e.key === 'Escape') return shut(); if (e.key !== 'Tab') return; const f = [...pn.querySelectorAll('button,input,select')]; if (!f.length) return; const a = f[0], z = f[f.length - 1], c = document.activeElement; if (e.shiftKey && (c === a || c === pn.lastChild)) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && c === z) { e.preventDefault(); a.focus(); } });
 /* glisser une feuille vers le haut ou vers le bas change aussi de feuille */
