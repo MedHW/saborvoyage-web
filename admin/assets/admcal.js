@@ -139,12 +139,12 @@
   nx.className = 'cdr-nx'; nx.hidden = true; root.insertBefore(nx, tb);
   /* ---------- attribuer : même serveur et mêmes avis que dans l'application ---------- */
   var pk = B.assign ? SVCal.sheet(root, { lang: L, cls: 'up', top: true }) : null, pkEv = null;
-  function person(n, c, cur) { return '<button type="button" class="cdr-pk-i' + (cur ? ' cur' : '') + '" data-pick="' + esc(n) + '"><i class="svc-av" style="--w:' + esc(c || '#555') + '">' + esc(n.charAt(0).toUpperCase()) + '</i><span>' + esc(n) + '</span>' + (cur ? '<em>' + esc(T('cur')) + '</em>' : '') + '</button>'; }
+  function pkPerson(n, c, cur) { return '<button type="button" class="cdr-pk-i' + (cur ? ' cur' : '') + '" data-pick="' + esc(n) + '"><i class="svc-av" style="--w:' + esc(c || '#555') + '">' + esc(n.charAt(0).toUpperCase()) + '</i><span>' + esc(n) + '</span>' + (cur ? '<em>' + esc(T('cur')) + '</em>' : '') + '</button>'; }
   function chooser(e) {
     pkEv = e; var h = '<div class="cdr-pk"><h3>' + esc(T(isStay(e) ? 'pkm' : 'pkd')) + '</h3><p>' + esc((e.time ? e.time + ' · ' : '') + SVCal.title(e)) + '</p>';
-    if (isStay(e) && B.stays.length) h += '<h4>' + esc(T('sm')) + '</h4>' + B.stays.map(function (n) { return person(n, '#8A6A2F', e.who === n); }).join('') + '<h4>' + esc(T('dr1')) + '</h4>';
+    if (isStay(e) && B.stays.length) h += '<h4>' + esc(T('sm')) + '</h4>' + B.stays.map(function (n) { return pkPerson(n, '#8A6A2F', e.who === n); }).join('') + '<h4>' + esc(T('dr1')) + '</h4>';
     if (B.gain && !isStay(e)) h += '<label class="cdr-gn">' + esc(T('gain')) + '<input id="cdr-gain" inputmode="decimal" value="' + esc(e.gain != null ? String(e.gain / 100).replace('.', ',') : '') + '" placeholder="' + esc(T('gainp')) + '"></label>';
-    h += B.drivers.map(function (d) { return person(d.name, d.color, e.who === d.name); }).join('');
+    h += B.drivers.map(function (d) { return pkPerson(d.name, d.color, e.who === d.name); }).join('');
     if (e.who) h += '<button type="button" class="cdr-pk-rm" data-pick="">' + esc(T('rm')) + '</button>';
     h += '<p class="cdr-pk-m" role="status"></p></div>'; pk.show(h, T('pkd'));
   }
