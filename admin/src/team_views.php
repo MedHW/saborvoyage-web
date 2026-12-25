@@ -284,7 +284,7 @@ function team_route(array $u, string $path, string $method): never {
         $devs = $type === 'c' ? app_device_count($id) : 0;
         $devList = '';
         if ($type === 'c') foreach (app_devices($id) as $dv) $devList .= '<form method="post" class="inl" style="display:block;margin:4px 0">' . tm_hidden('dev_revoke1', ['dev' => (int)$dv['id']]) . '<span class="hint">' . h(app_dev_label((string)$dv['ua'])) . ' · connecté le ' . h(substr((string)$dv['created_at'], 0, 10)) . ' · vu ' . h(substr((string)$dv['seen_at'], 0, 16)) . ' UTC </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter cet appareil ?\')">Déconnecter</button></form>';
-        $devBox = $devList . ($devs ? '<form method="post" class="inl">' . tm_hidden('dev_revoke') . '<span class="hint">' . $devs . ' appareil(s) connecté(s) (« Rester connecté »). </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter tous les appareils de cette personne ?\')">Déconnecter tous les appareils</button></form></form>' : '');
+        $devBox = $devList . ($devs ? '<form method="post" class="inl">' . tm_hidden('dev_revoke') . '<span class="hint">' . $devs . ' appareil(s) connecté(s) (« Rester connecté »). </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter tous les appareils de cette personne ?\')">Déconnecter tous les appareils</button></form>' : '');
         $tgBox = '';
         if ($type === 'c' && in_array($g, ['driver', 'boss'], true) && !$login && tgd_on()) {
             $lnk = tgd_link($r); $linked = trim((string)($r['tg_chat'] ?? '')) !== '';

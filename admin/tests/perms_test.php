@@ -99,6 +99,9 @@ $adm('solocal', 'viewer', 'calendriers'); q("UPDATE bookings SET note='NOTA-INTE
 ok($c === 200 && str_contains($raw, 'Marca Dupont') && !str_contains($raw, '698765432') && !str_contains($raw, 'NOTA-INTERNA') && leaks($raw) === '', 'calendrier · soutien sin «Réservations» ve el plan, sin teléfono, nota, correo ni importe');
 [, $raw] = admin('lector')->go("$A/calendriers/cal.json?from=$day&to=$day"); ok(str_contains($raw, '698765432') && str_contains($raw, 'NOTA-INTERNA'), 'calendrier · lectura completa conserva teléfono y nota');
 q("UPDATE bookings SET note='' WHERE ref=?", [$rT]);
+foreach (['jefe' => 200, 'lector' => 200, 'recep' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) { [$c, $raw, $js] = admin($as)->go("$A/calendriers/ver.json"); ok($c === $want && ($want !== 200 || (array_keys($js) === ['v'] && strlen($js['v']) === 12)), "calendrier · huella de cambios · $as ($c)"); }
+[, , $v1] = admin('jefe')->go("$A/calendriers/ver.json"); q('UPDATE bookings SET updated_at=? WHERE ref=?', [gmdate('Y-m-d H:i:s', time() + 5), $rT]); [, , $v2] = admin('jefe')->go("$A/calendriers/ver.json"); ok($v1['v'] !== $v2['v'], 'calendrier · la huella cambia cuando cambia una reserva');
+ok((new Nav)->go("$A/calendriers/ver.json")[0] !== 200, 'calendrier · huella sin sesión no');
 [$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
 [, $t] = admin('lector')->go("$A/synchronisation"); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t) && !str_contains($t, 'wget'), 'sincronización · lectura sin enlaces ni comandos secretos');
 [, $t] = admin('gestor')->go("$A/synchronisation"); ok(!str_contains($t, 'wget') && str_contains($t, '.ics?t='), 'sincronización · el gestor ve los enlaces pero no los comandos Cron');
