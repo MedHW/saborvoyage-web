@@ -113,7 +113,7 @@ addAr({
 "Total":"المجموع",
 "Nouveau total":"المجموع الجديد",
 "Remise (code promo)":"الخصم (رمز الخصم)",
-"Saisissez votre code en entier.":"أدخل الرمز كاملاً.","Ce code n'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».":"هذا الرمز صالح فقط إذا دفعتم المبلغ كاملاً الآن. اختاروا «دفع كل المبلغ الآن».","Valable avec le paiement total.":"صالح مع الدفع الكامل.","Ce code n'est valable que si vous payez la totalité maintenant. Faites une nouvelle réservation.":"هذا الرمز صالح فقط إذا دفعتم المبلغ كاملاً الآن. قوموا بحجز جديد.",
+"Les codes promo ne s'appliquent pas aux attractions.":"لا تُطبَّق رموز الخصم على المعالم السياحية.","Saisissez votre code en entier.":"أدخل الرمز كاملاً.","Ce code n'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».":"هذا الرمز صالح فقط إذا دفعتم المبلغ كاملاً الآن. اختاروا «دفع كل المبلغ الآن».","Valable avec le paiement total.":"صالح مع الدفع الكامل.","Ce code n'est valable que si vous payez la totalité maintenant. Faites une nouvelle réservation.":"هذا الرمز صالح فقط إذا دفعتم المبلغ كاملاً الآن. قوموا بحجز جديد.",
 "Indiquez d'abord votre adresse e-mail.":"أدخل بريدك الإلكتروني أولاً.",
 "Vérifiez d'abord votre adresse e-mail.":"تحقق من بريدك الإلكتروني أولاً.",
 "Ce code n'est pas valable ou a déjà été utilisé.":"هذا الرمز غير صالح أو سبق استخدامه.",

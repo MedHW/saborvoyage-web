@@ -186,8 +186,16 @@ function promo_discount_c(array $row, int $totalC): int {
     return max(0, min($d, $totalC - PROMO_MIN_PAY_C));
 }
 /** Valida un codigo para una reserva. Devuelve [fila, descuento en centimos] o lanza BookingError generico. */
-function promo_validate(string $code, string $kind, string $email, int $totalC, string $ref = '', string $mode = ''): array {
+/** Una «atraccion» es una ficha de excursiones con t=att. Ningun codigo promocional vale en ellas (decision de Mohamed, 25-dic). */
+function promo_is_att(string $kind, string $itemId): bool {
+    if ($kind !== 'exc' || $itemId === '') return false;
+    try { foreach (doc_all()['exc'] ?? [] as $x) if (($x['id'] ?? '') === $itemId) return ($x['t'] ?? 'exc') === 'att'; } catch (Throwable $e) {}
+    return false;
+}
+function promo_att_fail(): never { throw new BookingError('Les codes promo ne s\'appliquent pas aux attractions.', 422, ['code' => 'promo_att']); }
+function promo_validate(string $code, string $kind, string $email, int $totalC, string $ref = '', string $mode = '', string $itemId = ''): array {
     promo_ensure();
+    if (promo_is_att($kind, $itemId)) promo_att_fail();
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code, $ref);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();
@@ -312,6 +320,7 @@ function promo_api_check(array $in): array {
     $code = promo_norm($in['code'] ?? ''); $kind = (string)($in['kind'] ?? ''); $email = s_clean($in['email'] ?? '', 160); $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     if (!isset(B_KIND[$kind])) throw new BookingError('Type de réservation inconnu.');
     if (strlen($code) < PROMO_MIN_LEN) promo_fail();
+    if (promo_is_att($kind, (string)($in['item'] ?? ''))) promo_att_fail();
     if (essai_is_code($code)) return essai_check_reply();   // código de ensayo del equipo (solo con el modo ensayo abierto)
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code);

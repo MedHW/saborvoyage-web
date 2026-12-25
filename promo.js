@@ -51,7 +51,7 @@ function check(){
   if(code.length<4){S.msg='Saisissez votre code en entier.';bind.redraw();return}
   const email=(bind.email()||'').trim();
   S.busy=true;S.msg='';bind.redraw();
-  fetch(API()+'/api/promo/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,kind:bind.kind,email}),credentials:'omit'})
+  fetch(API()+'/api/promo/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,kind:bind.kind,email,item:bind.item||''}),credentials:'omit'})
    .then(r=>r.json().then(j=>({ok:r.ok,j}),()=>({ok:false,j:{}})))
    .then(r=>{
      S.busy=false;
