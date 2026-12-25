@@ -104,3 +104,12 @@
   .ac{grid-template-columns:1fr;gap:2px}
   .rs-tx{font-size:13px}
 }
+.bk-rt{display:grid;grid-template-columns:1fr 1fr 130px;gap:10px 12px;align-items:end;padding:12px 0;border-top:1px solid var(--line,#E6E0D3)}
+.bk-rt .chk{grid-column:1/-1;flex-direction:row;display:flex;align-items:center;gap:8px;font-weight:400}.bk-rt .chk input{width:auto}
+@media(max-width:640px){.bk-rt{grid-template-columns:1fr 1fr}.bk-rt select{min-width:0}}
+form.inl:has(.bk-rt){display:grid!important;gap:14px;align-items:start;max-width:760px}
+form.inl:has(.bk-rt)>label{display:grid;gap:6px;font-weight:600;font-size:14.5px}
+form.inl:has(.bk-rt) input:not([type=checkbox]),form.inl:has(.bk-rt) select{width:100%;min-height:44px}
+form.inl:has(.bk-rt) .bk-rt label{display:grid;gap:6px;font-weight:600;font-size:14.5px}
+.bk-rt .chk{display:flex!important}
+form.inl:has(.bk-rt) .sv-btn{justify-self:start}

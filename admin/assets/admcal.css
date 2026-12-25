@@ -65,3 +65,4 @@
 .cdr-pk-rm{margin-top:14px;border:0;background:none;color:#a03a2a;font:inherit;font-size:13px;cursor:pointer;padding:6px 0}
 .cdr-pk-m{color:#a03a2a;font-size:13px;min-height:1em}
 .svc-in.busy{opacity:.55;pointer-events:none}
+.cdr-gn{display:grid;gap:6px;margin:6px 0 14px;font-weight:600;font-size:14.5px}.cdr-gn input{min-height:46px;border:1px solid #D9D3C5;border-radius:10px;padding:0 12px;font:inherit;font-size:16px;background:#fff;color:inherit}

@@ -13,6 +13,7 @@
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
     asg: ['Attribuer un chauffeur', 'Assign a driver', 'Asignar chófer'], chg: ['Changer de chauffeur', 'Change driver', 'Cambiar chófer'], asm: ['Attribuer un gestionnaire', 'Assign a manager', 'Asignar gestor'], chm: ['Changer de gestionnaire', 'Change manager', 'Cambiar gestor'],
+    gain: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)'], gainp: ['À fixer à la validation', 'Set at approval', 'Se fija al validar'],
     pkd: ['Choisir un chauffeur', 'Choose a driver', 'Elegir chófer'], pkm: ['Choisir un gestionnaire ou un chauffeur', 'Choose a manager or a driver', 'Elegir gestor o chófer'], rm: ['Retirer l\'attribution', 'Remove assignment', 'Quitar asignación'], cur: ['Actuel', 'Current', 'Actual'], saved: ['Enregistré', 'Saved', 'Guardado'], bad: ['Impossible d\'enregistrer. Réessayez.', 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], sm: ['Gestionnaires', 'Managers', 'Gestores'], dr1: ['Chauffeurs', 'Drivers', 'Chóferes'],
     load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
   };
@@ -142,13 +143,14 @@
   function chooser(e) {
     pkEv = e; var h = '<div class="cdr-pk"><h3>' + esc(T(isStay(e) ? 'pkm' : 'pkd')) + '</h3><p>' + esc((e.time ? e.time + ' · ' : '') + SVCal.title(e)) + '</p>';
     if (isStay(e) && B.stays.length) h += '<h4>' + esc(T('sm')) + '</h4>' + B.stays.map(function (n) { return pkItem(n, '#8A6A2F', e.who === n); }).join('') + '<h4>' + esc(T('dr1')) + '</h4>';
+    if (B.gain && !isStay(e)) h += '<label class="cdr-gn">' + esc(T('gain')) + '<input id="cdr-gain" inputmode="decimal" value="' + esc(e.gain != null ? String(e.gain / 100).replace('.', ',') : '') + '" placeholder="' + esc(T('gainp')) + '"></label>';
     h += B.drivers.map(function (d) { return pkItem(d.name, d.color, e.who === d.name); }).join('');
     if (e.who) h += '<button type="button" class="cdr-pk-rm" data-pick="">' + esc(T('rm')) + '</button>';
     h += '<p class="cdr-pk-m" role="status"></p></div>'; pk.show(h, T('pkd'));
   }
   function pick(who) {
     var e = pkEv, m = pk.box.querySelector('.cdr-pk-m'); if (!e) return; pk.box.classList.add('busy');
-    fetch('/calendriers/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: B.csrf, ev: e.id, who: who }) })
+    fetch('/calendriers/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify((function () { var o = { csrf: B.csrf, ev: e.id, who: who }, g = pk.box.querySelector('#cdr-gain'); if (g && who) o.gain = g.value; return o; })()) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (z) {
         pk.box.classList.remove('busy'); if (!z[0] || !z[1].ok) { if (m) m.textContent = (z[1] && z[1].error) || T('bad'); return; }

@@ -121,6 +121,12 @@ if ($tev) {
     [, , $cj2] = admin('jefe')->go("$A/calendriers/cal.json?from=$day&to=$day"); $got = array_values(array_filter($cj2['ev'] ?? [], fn($e) => $e['id'] === $tev['id']))[0]['who'] ?? ''; ok($got === 'Otro', 'asignar · el calendario lo refleja');
     [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => '']); ok($c === 200 && (q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === '', 'asignar · se puede retirar');
     [$c] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer']); ok($c === 200, 'asignar · el gestor (dirección con edición) también puede');
+    /* importe del chófer al asignar: solo el propietario lo ve, lo fija y lo recibe; el gestor asigna pero ni lo ve ni lo guarda */
+    $gv = fn() => (function () use ($tev) { try { $r = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$tev['id']])->fetch(); return $r ? (int)$r['amount_c'] : null; } catch (Throwable $e) { return null; } })();
+    [$c, , $r] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => '777']); ok($c === 200 && $gv() === null, 'gain · el gestor asigna pero no puede fijar el importe');
+    [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => 'abc']); ok($c === 400 && $gv() === null, 'gain · importe inválido rechazado');
+    [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => '65']); ok($c === 200 && $gv() === 6500, 'gain · el propietario fija 65 MAD al asignar');
+    foreach (['jefe' => true, 'gestor' => false, 'lector' => false, 'recep' => false] as $as => $sees) { [, $raw] = admin($as)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok(str_contains($raw, '"gain"') === $sees, "gain · $as " . ($sees ? 've' : 'NO ve') . ' el importe en el calendario'); }
 }
 [$c, , $js] = admin('jefe')->go("$A/calendriers/next.json?after=" . gmdate('Y-m-d', strtotime($day) - 86400 * 30)); ok($c === 200 && ($js['next'] ?? '') === $day, 'calendrier · la prochaine réservation se retrouve (' . ($js['next'] ?? '—') . ')');
 foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/next.json"); ok($c !== 200 && !str_contains($raw, '"next"'), "calendrier · $as sin next.json ($c)"); }

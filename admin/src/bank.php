@@ -33,15 +33,35 @@ function bank_conf(): array {
     $o['def'] = is_array($c['def'] ?? null) ? $c['def'] : BANK_DEFAULTS['def'];
     foreach ($o['def'] as $k => $v) if (!isset(TC_KINDS[$k]) || $v === null || $v === '') unset($o['def'][$k]); else $o['def'][$k] = max(0, (int)$v);
     foreach (['ci_c', 'co_c'] as $k) $o[$k] = max(0, (int)$o[$k]);
+    $o['routes'] = []; $o['exc'] = [];
+    $end = function ($e) { $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
+    foreach (is_array($c['routes'] ?? null) ? $c['routes'] : [] as $r) {
+        $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $a = (int)($r['amount_c'] ?? -1);
+        if ($f && $t && $a >= 0 && $a <= 10000000) $o['routes'][] = ['from' => $f, 'to' => $t, 'amount_c' => $a, 'both' => !in_array($r['both'] ?? true, [false, 0, '0'], true)];
+    }
+    foreach (is_array($c['exc'] ?? null) ? $c['exc'] : [] as $id => $a) if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', (string)$id) && is_numeric($a) && (int)$a >= 0 && (int)$a <= 10000000) $o['exc'][(string)$id] = (int)$a;
     $o['collab_pct'] = max(0, min(100, (int)$o['collab_pct'])); $o['amb_bp'] = max(0, min(5000, (int)$o['amb_bp'])); $o['amb_off'] = max(1, min(100, (int)$o['amb_off']));
     return $o;
 }
 /** Valeur prévue pour un type de service (code TC_KINDS) : null = variable, la direction la fixe à la validation. */
-function bank_default_c(string $kc, ?array $conf = null): ?int {
+function bank_default_c(string $kc, ?array $conf = null, ?array $info = null): ?int {
     $conf ??= bank_conf();
+    if ($info && ($v = bank_fixed_c($info, $conf)) !== null) return $v;
     if ($kc === 'ci') return $conf['ci_c'];
     if ($kc === 'co') return $conf['co_c'];
     return $conf['def'][$kc] ?? null;
+}
+
+/** Importe fijado para ESE trayecto (Marrakech ↔ aeropuerto…) o para ESA excursión en Tarifs ; null = nada fijado, vale el del tipo de servicio. */
+function bank_fixed_c(array $info, array $conf): ?int {
+    if ($info['kc'] === 'exc' && isset($conf['exc'][$info['item']])) return $conf['exc'][$info['item']];
+    $p = $info['pts'] ?? null; if (!$p || !$conf['routes']) return null;
+    $c1 = norm_txt(city_of($p[0], $p[1])); $c2 = norm_txt(city_of($p[2], $p[3]));
+    foreach ($conf['routes'] as $r) {
+        if (tarif_end_at($r['from'], $p[0], $p[1], $c1) && tarif_end_at($r['to'], $p[2], $p[3], $c2)) return $r['amount_c'];
+        if ($r['both'] && tarif_end_at($r['from'], $p[2], $p[3], $c2) && tarif_end_at($r['to'], $p[0], $p[1], $c1)) return $r['amount_c'];
+    }
+    return null;
 }
 
 /* ---------- Semaines : on valide du lundi au dimanche, on paie le lundi suivant ---------- */
@@ -65,10 +85,31 @@ function bank_task_info(string $ev): ?array {
     if ($b['kind'] === 'transfer' && $suf === '-back' && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($d['rdate'] ?? ''))) $day = (string)$d['rdate'];
     $label = (string)$b['item_label'];
     if ($b['kind'] === 'transfer') { [$f, $t] = [(string)($d['from']['name'] ?? '?'), (string)($d['to']['name'] ?? '?')]; if ($suf === '-back') [$f, $t] = [$t, $f]; $label = $f . ' → ' . $t; }
-    return ['ev' => $ev, 'ref' => (string)$b['ref'], 'kc' => $kc, 'label' => $label, 'day' => $day, 'client' => (string)$b['customer_name'], 'test' => b_test($b)];
+    $pts = null;
+    if ($b['kind'] === 'transfer' && isset($d['from']['lat'], $d['from']['lng'], $d['to']['lat'], $d['to']['lng'])) $pts = [(float)$d['from']['lat'], (float)$d['from']['lng'], (float)$d['to']['lat'], (float)$d['to']['lng']];
+    return ['item' => (string)$b['item_id'], 'pts' => $pts, 'ev' => $ev, 'ref' => (string)$b['ref'], 'kc' => $kc, 'label' => $label, 'day' => $day, 'client' => (string)$b['customer_name'], 'test' => b_test($b)];
 }
 function bank_driver_by_id(int $id): ?array { $u = q("SELECT * FROM cal_users WHERE id=? AND role='driver'", [$id])->fetch(); return $u ?: null; }
 function bank_drivers(): array { return q("SELECT * FROM cal_users WHERE role='driver' ORDER BY active DESC, name, username")->fetchAll(); }
+
+/* ---------- Gain prévu dès l'attribution du chauffeur (le même champ servira à la validation) ---------- */
+/** Gain prévu d'un service : celui fixé à l'attribution, sinon le gain fixe du trajet/de l'excursion, sinon la valeur du type de service ; null = à fixer à la validation. */
+function bank_plan_c(string $ev): ?int {
+    bank_ensure(); $info = bank_task_info($ev); if (!$info) return null;
+    $cur = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$ev])->fetch();
+    return $cur ? (int)$cur['amount_c'] : bank_default_c($info['kc'], null, $info);
+}
+/** Fixe (ou efface, avec '') le gain prévu à l'attribution. Seulement avant validation : un service déjà au registre ne bouge plus. Retourne un message d'erreur ou null. */
+function bank_plan_set(string $ev, string $raw, string $by): ?string {
+    bank_ensure(); if (!bank_task_info($ev)) return 'Service introuvable.';
+    $raw = trim($raw);
+    if (q('SELECT 1 FROM bank_lines WHERE ukey=?', ['task:' . $ev])->fetch()) return 'Ce service est déjà validé.';
+    if ($raw === '') { q('DELETE FROM bank_vals WHERE ev=?', [$ev]); return null; }
+    $a = bank_amount_in($raw); if ($a === null || $a < 0) return 'Montant invalide.';
+    q('DELETE FROM bank_vals WHERE ev=?', [$ev]);
+    q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$ev, $a, mb_substr($by, 0, 40), now_utc()]);
+    return null;
+}
 
 /* ---------- Écriture au registre (unique par clé : jamais deux fois la même chose) ---------- */
 function bank_post(int $driver, string $kind, string $ukey, string $ev, string $ref, string $label, string $day, int $amount, string $by): ?int {
@@ -94,7 +135,7 @@ function bank_confirm_task(string $ev, string $by, ?int $amountC = null, ?array 
     if ($info['test'] && !essai_env()) return null;   // ensayo: se valida el servicio, pero no hay ganancia que anotar
     if (!$driver) $driver = bank_ev_driver($ev);
     if (!$driver) return 'Aucun chauffeur sur ce service.';
-    $amountC ??= bank_default_c($info['kc']);
+    $amountC ??= bank_default_c($info['kc'], null, $info);
     if ($amountC === null) return 'Indiquez ce que ce service rapporte au chauffeur.';
     $kind = in_array($info['kc'], ['ci', 'co'], true) ? $info['kc'] : 'task';
     $id = bank_post((int)$driver['id'], $kind, 'task:' . $ev, $ev, $info['ref'], ($kind === 'task' ? (TC_KINDS[$info['kc']][0] ?? 'Service') . ' · ' : (BANK_KINDS[$kind] . ' · ')) . $info['label'], $info['day'], $amountC, $by);
@@ -120,7 +161,7 @@ function bank_pending_tasks(): array {
     foreach (array_keys($seen) as $ev) {
         $info = bank_task_info($ev); if (!$info || ($info['test'] && !essai_env())) continue;
         $drv = bank_ev_driver($info['ev']); if (!$drv) continue;
-        $out[] = $info + ['driver' => $drv, 'def' => bank_default_c($info['kc'], $conf)];
+        $out[] = $info + ['driver' => $drv, 'def' => bank_default_c($info['kc'], $conf, $info)];
     }
     return $out;
 }
@@ -130,14 +171,14 @@ function bank_pending_tasks(): array {
 function bank_task_field(array $task): string {
     bank_ensure();
     $ev = (string)($task['ev'] ?? ''); $info = bank_task_info($ev); if (!$info) return '';
-    $cur = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$ev])->fetch(); $v = $cur ? (int)$cur['amount_c'] : bank_default_c($info['kc']);
+    $cur = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$ev])->fetch(); $v = $cur ? (int)$cur['amount_c'] : bank_default_c($info['kc'], null, $info);
     return '<label class="bank-f">Gain du chauffeur (MAD)<input name="bank_amount" inputmode="decimal" value="' . ($v !== null ? h(rtrim(rtrim(number_format($v / 100, 2, '.', ''), '0'), '.')) : '') . '"' . ($v === null ? ' required placeholder="à fixer"' : '') . '>' . ($v === null ? '<small>Montant variable : fixez-le pour ce service.</small>' : '') . '</label>';
 }
 /** Se llama antes de confirmar: devuelve un error o null. Guarda el importe fijado por el administrador. */
 function bank_task_value(string $ev, array $in, array $by): ?string {
     bank_ensure(); $info = bank_task_info($ev); if (!$info) return 'Service introuvable.';
     $raw = trim((string)($in['bank_amount'] ?? ''));
-    $a = $raw === '' ? bank_default_c($info['kc']) : bank_amount_in($raw);
+    $a = $raw === '' ? bank_default_c($info['kc'], null, $info) : bank_amount_in($raw);
     if ($a === null) return $raw === '' ? 'bank_need' : 'bank_bad';
     q('DELETE FROM bank_vals WHERE ev=?', [$ev]);
     q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$ev, $a, (string)($by['username'] ?? ''), now_utc()]);
@@ -318,7 +359,16 @@ function bank_post_route(array $u, string $path): never {
         if ($ci === null || $co === null || $ci < 0 || $co < 0) pr_redirect($path, null, 'Indiquez les tarifs de check-in et de check-out.');
         if ($pct < 0 || $pct > 100) pr_redirect($path, null, 'La part du chauffeur est un pourcentage entre 0 et 100.');
         if ($bp < 0 || $bp > 5000) pr_redirect($path, null, 'La commission du code promo est un pourcentage entre 0 et 50.');
-        nt_meta_set('bank_conf', json_encode(['ci_c' => $ci, 'co_c' => $co, 'collab_pct' => $pct, 'amb_bp' => $bp, 'amb_off' => max(1, min(100, $off)), 'def' => $def]));
+        $routes = []; $rf = (array)($_POST['rt_from'] ?? []); $rt = (array)($_POST['rt_to'] ?? []); $ra = (array)($_POST['rt_amt'] ?? []); $rb = (array)($_POST['rt_both'] ?? []);
+        $endIn = function ($v) { $v = (string)$v; if (!preg_match('/^(city|place):(.{1,60})$/u', $v, $m)) return null; return ['t' => $m[1], 'v' => $m[2]]; };
+        foreach ($rf as $i => $f) {
+            $a = trim((string)($ra[$i] ?? '')); if ($a === '') continue;
+            $amt = bank_amount_in($a); $F = $endIn($f); $T = $endIn($rt[$i] ?? '');
+            if ($amt === null || $amt < 0 || !$F || !$T) pr_redirect($path, null, 'Trajet à gain fixe incomplet : choisissez les deux lieux et un montant.');
+            $routes[] = ['from' => $F, 'to' => $T, 'amount_c' => $amt, 'both' => isset($rb[$i])];
+        }
+        $excs = []; foreach ((array)($_POST['exc_amt'] ?? []) as $id => $a) { if (trim((string)$a) === '') continue; $amt = bank_amount_in($a); if ($amt === null || $amt < 0) pr_redirect($path, null, 'Montant d\'excursion invalide.'); $excs[(string)$id] = $amt; }
+        nt_meta_set('bank_conf', json_encode(['ci_c' => $ci, 'co_c' => $co, 'collab_pct' => $pct, 'amb_bp' => $bp, 'amb_off' => max(1, min(100, $off)), 'def' => $def, 'routes' => $routes, 'exc' => $excs]));
         audit('gains_tarifs', $u, 'chauffeur', '', 'Tarifs des gains chauffeurs modifiés');
         pr_redirect($path, 'Tarifs enregistrés. Ils valent pour les prochaines validations.');
     }
@@ -417,6 +467,15 @@ function bank_week_page(array $u): never {
 function bank_rates_page(array $u): never {
     $c = bank_conf(); $mad = fn($v) => $v === null ? '' : h(rtrim(rtrim(number_format($v / 100, 2, '.', ''), '0'), '.'));
     $rows = ''; foreach (TC_KINDS as $k => [$lab]) { if (in_array($k, ['ci', 'co'], true)) continue; $rows .= '<label>' . h($lab) . ' (MAD, vide = variable)<input name="def_' . $k . '" inputmode="decimal" value="' . $mad($c['def'][$k] ?? null) . '"></label>'; }
+    $opt = function (string $sel) { $o = '<option value="">—</option>'; $cs = [];
+        foreach (loc_base() as $b) if ($b['city'] !== '') $cs[$b['city']] = 1;
+        foreach (array_keys($cs) as $c) $o .= '<option value="city:' . h($c) . '"' . ($sel === 'city:' . $c ? ' selected' : '') . '>Ville · ' . h($c) . '</option>';
+        foreach (loc_base() as $b) $o .= '<option value="place:' . h($b['id']) . '"' . ($sel === 'place:' . $b['id'] ? ' selected' : '') . '>' . h($b['name']) . '</option>';
+        return $o; };
+    $rr = $c['routes']; for ($i = 0; $i < 2; $i++) $rr[] = ['from' => ['t' => '', 'v' => ''], 'to' => ['t' => '', 'v' => ''], 'amount_c' => null, 'both' => true];
+    $rt = ''; foreach ($rr as $i => $r) $rt .= '<div class="bk-rt"><label>De<select name="rt_from[' . $i . ']">' . $opt($r['from']['t'] . ':' . $r['from']['v']) . '</select></label><label>À<select name="rt_to[' . $i . ']">' . $opt($r['to']['t'] . ':' . $r['to']['v']) . '</select></label>'
+        . '<label>Gain (MAD)<input name="rt_amt[' . $i . ']" inputmode="decimal" value="' . $mad($r['amount_c']) . '"></label><label class="chk"><input type="checkbox" name="rt_both[' . $i . ']" value="1"' . ($r['both'] ? ' checked' : '') . '> Dans les deux sens</label></div>';
+    $ex = ''; foreach (doc_all()['exc'] ?? [] as $x) $ex .= '<label>' . h((string)($x['n'] ?? $x['id'])) . ' (MAD, vide = variable)<input name="exc_amt[' . h($x['id']) . ']" inputmode="decimal" value="' . $mad($c['exc'][$x['id']] ?? null) . '"></label>';
     $codes = ''; foreach (bank_drivers() as $d) {
         if (!(int)$d['active']) continue; $cp = bank_amb_live($d);
         $codes .= '<li class="amb-p"><div><b>' . h(tc_label($d)) . '</b><small>' . ($cp ? 'Code actif · commission ' . h(promo_comm_text((int)$cp[0]['comm_bp'])) : 'Pas de code promo') . '</small></div>'
@@ -427,7 +486,9 @@ function bank_rates_page(array $u): never {
         . '<label>Check-in (MAD)<input name="ci" inputmode="decimal" value="' . $mad($c['ci_c']) . '"></label><label>Check-out (MAD)<input name="co" inputmode="decimal" value="' . $mad($c['co_c']) . '"></label>'
         . '<label>Part du chauffeur sur une commission collaboration (%)<input name="collab_pct" inputmode="numeric" value="' . (int)$c['collab_pct'] . '"></label>'
         . '<label>Commission sur ce que paie un client avec son code (%)<input name="amb_pct" inputmode="decimal" value="' . h(rtrim(rtrim(number_format($c['amb_bp'] / 100, 2, '.', ''), '0'), '.')) . '"></label>'
-        . '<label>Remise du client avec le code d\'un chauffeur (%)<input name="amb_off" inputmode="numeric" value="' . (int)$c['amb_off'] . '"></label><button class="sv-btn">Enregistrer</button>')
+        . '<label>Remise du client avec le code d\'un chauffeur (%)<input name="amb_off" inputmode="numeric" value="' . (int)$c['amb_off'] . '"></label>'
+        . '<h2 class="pr-h">Trajets à gain fixe</h2><p class="hint">Un trajet précis rapporte toujours le même montant, quel que soit le chauffeur. Pour les autres, vous le fixez à la validation. Vide = pas de gain fixe.</p>' . $rt
+        . ($ex !== '' ? '<h2 class="pr-h">Gain par excursion</h2>' . $ex : '') . '<button class="sv-btn">Enregistrer</button>')
       . '<h2 class="pr-h">Codes promo des chauffeurs</h2><ul class="amb-pl">' . $codes . '</ul></div>' . rs_js());
 }
 
