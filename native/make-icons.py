@@ -1,0 +1,21 @@
+"""Genera iconos y pantallas de arranque de Android a partir de los iconos de la app (calendar/assets). Uso: python3 make-icons.py"""
+from PIL import Image
+import glob, os
+here = os.path.dirname(os.path.abspath(__file__))
+res = os.path.join(here, 'android/app/src/main/res')
+icon = Image.open(os.path.join(here, '../calendar/assets/app-512.png')).convert('RGBA')
+mask = Image.open(os.path.join(here, '../calendar/assets/app-maskable-512.png')).convert('RGBA')
+BG = mask.getpixel((4, 4))
+for d, s in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
+    p = os.path.join(res, 'mipmap-' + d)
+    icon.resize((s, s), Image.LANCZOS).save(os.path.join(p, 'ic_launcher.png'))
+    icon.resize((s, s), Image.LANCZOS).save(os.path.join(p, 'ic_launcher_round.png'))
+    f = s * 108 // 48  # capa adaptable: 108 dp, el dibujo en los 72 dp centrales
+    fg = Image.new('RGBA', (f, f), (0, 0, 0, 0)); m = mask.resize((f * 72 // 108, f * 72 // 108), Image.LANCZOS)
+    fg.paste(m, ((f - m.width) // 2, (f - m.height) // 2)); fg.save(os.path.join(p, 'ic_launcher_foreground.png'))
+for f in glob.glob(os.path.join(res, 'drawable*/splash.png')):
+    w, h = Image.open(f).size
+    im = Image.new('RGB', (w, h), BG[:3]); s = min(w, h) // 3; m = mask.resize((s, s), Image.LANCZOS)
+    im.paste(m, ((w - s) // 2, (h - s) // 2), m); im.save(f)
+open(os.path.join(res, 'values/ic_launcher_background.xml'), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#%02X%02X%02X</color>\n</resources>\n' % BG[:3])
+print('fondo', BG)

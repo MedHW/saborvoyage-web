@@ -67,6 +67,8 @@ const D = {
   e_noaccess: ['Ce compte n\'a pas accès à l\'application.', 'This account has no access to the app.', 'Esta cuenta no tiene acceso a la app.', 'هذا الحساب لا يملك صلاحية استخدام التطبيق.'],
   err: ['Erreur : réessayez.', 'Error: try again.', 'Error: inténtalo de nuevo.', 'خطأ: حاول مجددًا.'],
   bad: ['Identifiant ou mot de passe incorrect.', 'Wrong username or password.', 'Usuario o contraseña incorrectos.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
+  adm_open: ['Ouvrir l\'administration', 'Open administration', 'Abrir la administración', 'فتح الإدارة'],
+  adm_hint: ['Elle s\'ouvre à part, avec sa propre connexion.', 'It opens separately, with its own sign-in.', 'Se abre aparte, con su propio acceso.', 'تُفتح على حدة، بتسجيل دخول خاص بها.'],
   unsupported: ['Ce navigateur ne gère pas les notifications. Utilisez Chrome.', 'This browser does not support notifications. Use Chrome.', 'Este navegador no admite notificaciones. Usa Chrome.', 'هذا المتصفح لا يدعم الإشعارات. استخدم Chrome.'],
   next: ['Prochain service', 'Next service', 'Próximo servicio', 'الخدمة التالية'],
   alerts: ['À traiter', 'Needs attention', 'Requiere atención', 'يتطلب انتباهًا'],
@@ -211,7 +213,7 @@ S.focus = new URLSearchParams(location.search).get('ev');
 function wipeCache() { Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 let cal = null, cardS = null, pickS = null;
 async function api(path, body) {
-  const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+  const r = await fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
   if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; throw e; }
@@ -235,7 +237,7 @@ const tel = p => String(p || '').replace(/[^\d+]/g, '');
 const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 
 /* ---------- Connexion ---------- */
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const standalone = () => !!window.SV_NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function renderLogin(err, user) {
   setDir();
   root.innerHTML = `<main class="login"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
@@ -638,7 +640,8 @@ function render(dir) {
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
   S.pin = '';
   let main = '';
-  if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  if (S.tab === 'adm' && window.SV_NATIVE) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
+  else if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
   else if (S.tab !== 'cal') {
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
@@ -704,6 +707,7 @@ root.addEventListener('click', async e => {
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
+  else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }
@@ -798,12 +802,12 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.
 })();
 async function boot() {
   setDir();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if (!window.SV_BASE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');
   try { await load(dd || undefined); } catch (e) {}
   if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
-  if (Notification.permission === 'granted') subscribePush(false);
+  if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
 }
 boot();
 })();

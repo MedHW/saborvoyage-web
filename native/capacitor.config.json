@@ -1,0 +1,11 @@
+{
+  "appId": "com.saborvoyage.equipe",
+  "appName": "Sabor Voyage Équipe",
+  "webDir": "www",
+  "backgroundColor": "#1C1B18",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "CapacitorCookies": { "enabled": true }
+  }
+}
