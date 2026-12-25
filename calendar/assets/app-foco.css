@@ -76,12 +76,14 @@ html[data-th=light] .nav{--nav:#f4f5f7}
 .calw .svc,.calw.svc,#lay .svc{--s-ink:#0a0a0b;--s-mute:#3d3f45;--s-line:#cdd0d6;--s-line2:#e4e6ea;--s-bg:#fff;--s-paper:#eef0f3;--s-clay:#0a0a0b}
 .svc-c.now{background-color:#eef0f3}
 
-/* Recherche : même gris froid et même encre que le reste ; la barre de gauche prend la couleur du type de réservation (--k) */
-.srq{width:100%;box-sizing:border-box;font:inherit;font-size:17px;font-weight:550;padding:0 16px;height:54px;border:0;border-radius:19px;background:var(--well);color:var(--on);box-shadow:var(--wsh,none);margin:0 0 14px;outline:0}
-.srq:focus-visible{box-shadow:0 0 0 2px var(--on)}.srq::placeholder{color:var(--on3)}
-.srr{display:grid;gap:10px;padding-bottom:12px}
-.srx{display:grid;gap:3px;text-align:start;width:100%;min-height:68px;font:inherit;color:var(--on);background:var(--slab);border:0;border-radius:14px;padding:12px 16px 12px 22px;position:relative;overflow:hidden}
-.srx::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--k,var(--on))}
-.srx:active{background:var(--well)}
-.srx b{font-size:17px;font-weight:600}.srx em{font-style:normal;font-size:14px;font-weight:650;color:var(--on2);letter-spacing:.02em}
-.srx span{font-size:15px;font-weight:500;color:var(--on2)}
+/* Recherche : même gris froid et même encre que les autres feuilles (toujours claires) ; la barre de gauche prend la couleur du type de réservation (--k) */
+#lay .srw{--on:#0a0a0b;--on2:#3d3f45;--on3:#5a5d64;--slab:#eef0f3;--well:#e3e5e9;--wsh:inset 0 2px 6px #2b334022;color:var(--on)}
+#lay .srw .h{color:var(--on)}
+#lay .srq{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:17px;font-weight:550;padding:0 16px;height:54px;border:0;border-radius:19px;background:var(--well);color:var(--on);box-shadow:var(--wsh);margin:0 0 14px;outline:0}
+#lay .srq:focus,#lay .srq:focus-visible{border:0;box-shadow:var(--wsh),0 0 0 2px var(--on)}#lay .srq::placeholder{color:var(--on3)}
+#lay .srr{display:grid;gap:10px;padding-bottom:12px}
+#lay .srx{display:grid;gap:3px;justify-items:start;text-align:start;width:100%;min-height:68px;font:inherit;color:var(--on);background:var(--slab);border:0;border-radius:14px;padding:12px 16px 12px 24px;position:relative;overflow:hidden;margin:0}
+#lay .srx::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:var(--k,var(--on))}
+#lay .srx:active{background:var(--well)}
+#lay .srx b{font-size:17px;font-weight:600;color:var(--on)}#lay .srx em{font-style:normal;font-size:14px;font-weight:650;color:var(--on2);letter-spacing:.02em}
+#lay .srx span{font-size:15px;font-weight:500;color:var(--on2)}

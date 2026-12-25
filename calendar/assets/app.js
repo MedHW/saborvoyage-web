@@ -840,7 +840,7 @@ trip.bindSlide(root);
 let srT = 0, srN = 0;
 function searchOpen() {
   S.sr = [];
-  srS.show(`<h2 class="h">${esc(T('srch'))}</h2><input id="srq" class="srq" type="search" autocomplete="off" enterkeyhint="search" maxlength="80" placeholder="${esc(T('srch_ph'))}" aria-label="${esc(T('srch'))}"><div id="srr" class="srr"></div>`, T('srch'));
+  srS.show(`<div class="srw"><h2 class="h">${esc(T('srch'))}</h2><input id="srq" class="srq" type="search" autocomplete="off" enterkeyhint="search" maxlength="80" placeholder="${esc(T('srch_ph'))}" aria-label="${esc(T('srch'))}"><div id="srr" class="srr"></div></div>`, T('srch'));
   setTimeout(() => { const i = $('#srq'); if (i) i.focus(); }, 60);
 }
 function searchRows(list) {
