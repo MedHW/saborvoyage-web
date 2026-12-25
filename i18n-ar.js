@@ -3,6 +3,9 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+"Complet":"نفدت المقاعد",
+"Temporairement complet. De nouvelles places arrivent bientôt.":"المقاعد مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
+"Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"هذه الرحلة مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"المسوا علامة لرؤية السكن والمسارات نحو المطار ووسط المدينة والمحطات.",
 "Carte des logements":"خريطة أماكن الإقامة",
@@ -609,6 +612,7 @@ const rules=[
  [/^(.+) × (\d+) nuits?$/,m=>m[1]+' × '+cnt(m[2],['ليلة','ليلتان','ليالٍ'])],
  [/^(.+) × (\d+) personnes?$/,m=>m[1]+' × '+cnt(m[2],['شخص','شخصان','أشخاص'])],
  [/^Code appliqué : −(.+)$/,m=>'تم تطبيق الرمز: −'+m[1]],
+ [/^Mode essai : réservation de test, sans paiement\.$/,m=>'وضع التجربة: حجز تجريبي بدون دفع.'],
  [/^Le prix a changé : le nouveau total est (.+)\. Rechargez la page pour le voir\.$/,m=>'تغيّر السعر: المجموع الجديد هو '+m[1]+'. أعد تحميل الصفحة لتراه.'],
  [/^Réservation en ligne possible au moins (\d+ (?:min|h)) avant la prise en charge\. Pour un départ plus proche, écrivez-nous sur WhatsApp\.$/,m=>'الحجز عبر الإنترنت ممكن قبل الاستقبال بـ '+m[1].replace('min','دقيقة').replace('h','ساعة')+' على الأقل. لموعد أقرب، راسلنا على واتساب.'],
  [/^Réservation au moins (\d+ (?:min|h)) à l'avance pour l'aéroport de Marrakech, (\d+ (?:min|h)) pour Marrakech, (\d+ (?:min|h)) pour les trajets hors de Marrakech \(à partir de (\d+) km\)\.$/,m=>{const t=x=>x.replace('min','دقيقة').replace('h','ساعة');return 'احجز قبل '+t(m[1])+' على الأقل لمطار مراكش، و'+t(m[2])+' لمراكش، و'+t(m[3])+' للرحلات خارج مراكش (ابتداءً من '+m[4]+' كم).'}],

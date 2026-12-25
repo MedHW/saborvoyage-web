@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe (ser
 $tmp = sys_get_temp_dir() . '/sv_perms_' . getmypid(); mkdir($tmp);
 $pa = (int)(getenv('SV_PORT') ?: 8791); $pc = $pa + 1; $A = "http://127.0.0.1:$pa"; $C = "http://127.0.0.1:$pc";
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => getenv('SV_DSN') ?: "sqlite:$tmp/t.db", 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null,
-    'secret' => 'test-secret', 'admin_url' => $A, 'calendar_url' => $C, 'public_url' => 'https://saborvoyage.test/', 'payments' => ['gateway' => 'none'], 'notify_email' => 't@example.com', 'mail_from' => 'n@example.com', 'files_dir' => "$tmp/files"], true) . ';');
+    'secret' => 'test-secret', 'essai_env' => true, 'admin_url' => $A, 'calendar_url' => $C, 'public_url' => 'https://saborvoyage.test/', 'payments' => ['gateway' => 'none'], 'notify_email' => 't@example.com', 'mail_from' => 'n@example.com', 'files_dir' => "$tmp/files"], true) . ';');
 $srv = [];
 register_shutdown_function(function () use ($conf, &$srv, $tmp) { @unlink($conf); foreach ($srv as $s) proc_terminate($s); foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? @rmdir((string)$f) : @unlink((string)$f); @rmdir($tmp); });
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis'] as $f) require_once "$root/src/$f.php";
@@ -27,7 +27,7 @@ db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM users'); db()->exec(
 const PW = 'clave-de-prueba-1'; $now = gmdate('Y-m-d H:i:s');
 $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$u, ucfirst($u), $role, pw_hash(PW), $now, $scope]); };
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
-$adm('jefe', 'owner'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
+$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
 $cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('vehdrv', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Reservas con marcas fáciles de buscar ---------- */
@@ -69,7 +69,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi'];
+$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/users', '/reservations-externes'],
@@ -85,6 +85,19 @@ ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/
 $b = admin('lector'); foreach (['/calendriers', '/telegram', '/promos', '/users'] as $p) { [, $t] = $b->go($A . $p); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t), "lectura · $p sin enlaces secretos"); }
 $sc = $uid('users', 'nada'); [$c] = $b->go("$A/users/a/$sc", ['do' => 'role', 'role' => 'owner', 'csrf' => 'x']); ok(q('SELECT role FROM users WHERE id=?', [$sc])->fetch()['role'] === 'viewer', 'lectura no cambia roles');
 
+/* Reservas de ENSAYO: solo propietarios, comprobado en el servidor (no solo ocultando el botón) */
+$tot0 = (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'];
+foreach (['gestor', 'recep', 'lector', 'soloresa', 'nada'] as $as) { $nv = admin($as); [$c, $t] = $nv->go("$A/essais"); ok($c === 403 || $c === 302, "essais · $as no abre la página ($c)");
+    foreach ([['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00'], ['do' => 'mode', 'min' => '60'], ['do' => 'purge_all'], ['do' => 'purge', 'ref' => $rT]] as $post) { $nv->go("$A/essais", $post + ['csrf' => 'x']); } }
+ok((int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $tot0, 'essais · ningún no-propietario crea ni borra nada');
+ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · una reserva real sobrevive a los intentos de borrado');
+[, $t] = admin('gestor')->go("$A/reservations"); ok(!str_contains($t, 'href="/essais"'), 'essais · el gestor ni siquiera ve el enlace del menú');
+[, $t] = admin('jefe')->go("$A/reservations"); ok(str_contains($t, 'href="/essais"'), 'essais · el propietario sí lo ve');
+$jb = admin('jefe'); $tk = $jb->csrf("$A/essais");
+$jb->go("$A/essais", ['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00', 'pax' => '2', 'name' => 'Cliente', 'price' => '300', 'csrf' => $tk]);
+$er = q("SELECT * FROM bookings WHERE is_test=1 AND details LIKE '%test_demo%' ORDER BY id DESC LIMIT 1")->fetch(); ok($er !== false, 'essais · el propietario crea un ensayo');
+$jb->go("$A/essais", ['do' => 'purge', 'ref' => $rT, 'csrf' => $tk]); ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · el propietario tampoco puede borrar una reserva real');
+$jb->go("$A/essais", ['do' => 'purge', 'ref' => $er['ref'], 'csrf' => $tk]); ok(q('SELECT 1 FROM bookings WHERE ref=?', [$er['ref']])->fetch() === false, 'essais · el propietario borra su ensayo');
 $csrf = admin('lector'); [$c, $t] = $csrf->go("$A/reservations-externes", ['do' => 'create', 'kind' => 'transfer', 'csrf' => 'x']); ok($c === 403, 'lectura no crea reservas externas');
 foreach (['jefe' => true, 'recep' => true, 'lector' => false, 'soloresa' => false, 'nada' => false] as $as => $y) ok((admin($as)->go("$A/api/lieux?q=x")[0] !== 403) === $y, "búsqueda de lugares · $as");
 $b = admin('recep'); [, $t] = $b->go("$A/reservations-externes"); ok(leaks($t) === '', 'recepción: reservas externas sin importes');
@@ -235,5 +248,35 @@ q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('clave-lar
 $w5 = new Nav; $r = $w5->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => 'clave-larga-ok-1', 'keep' => true]); ok($r[0] === 200 && $w5->go("$C/app/api/day")[0] === 200, 'clave de 10 o más: entra');
 $r = $w5->go("$C/password", ['csrf' => $w5->csrf("$C/password"), 'cur' => 'clave-larga-ok-1', 'new' => 'corta2', 'rep' => 'corta2']); ok(!str_contains($r[1], 'class="ok"'), 'la web rechaza una clave nueva de menos de 10');
 q("DELETE FROM cal_users WHERE username='corta'");
+
+/* ---------- Campañas promo: papelera y borrado definitivo, solo dirección, comprobado en el servidor ---------- */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,active,unlimited,partner,comm_bp,created_at) VALUES ('Camp Papelera',0,'pct',10,'transfer',1,1,'Zoe',1000,'2026-12-01')");
+$cid = (int)q("SELECT id FROM promo_campaigns WHERE name='Camp Papelera'")->fetch()['id'];
+q("INSERT INTO promo_codes (campaign_id,code,created_at) VALUES (?,?,?)", [$cid, 'PAPELERA2345', '2026-12-01']);
+q("UPDATE bookings SET promo_code='PAPELERA2345', promo_c=1000 WHERE ref=?", [$rT2]);
+$tr = fn() => q('SELECT trashed_at FROM promo_campaigns WHERE id=?', [$cid])->fetch()['trashed_at'];
+[$rep0] = amb_report(); $zoe0 = array_values(array_filter($rep0, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
+foreach (['recep', 'lector', 'soloresa', 'nada'] as $as) {
+    $nv = admin($as); $tok = $nv->csrf("$A/promos/c/$cid");
+    foreach (['trash', 'purge', 'restore'] as $do) $nv->go("$A/promos/c/$cid", ['do' => $do, 'confirm' => 'SUPPRIMER', 'csrf' => $tok]);
+    ok($tr() === null && (int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, "campaña · $as no puede borrar (servidor)");
+    [, $pg] = $nv->go("$A/promos/c/$cid"); ok(!str_contains($pg, 'value="trash"'), "campaña · $as no ve el botón");
+}
+$jb = admin('gestor'); $tok = $jb->csrf("$A/promos/c/$cid");
+$jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
+ok($tr() !== null, 'campaña · gestor la manda a la papelera');
+ok(promo_find('PAPELERA2345') === null, 'papelera: el código deja de valer');
+[, $pg] = $jb->go("$A/promos/corbeille"); ok(str_contains($pg, 'Camp Papelera'), 'la papelera la lista');
+[, $pg] = $jb->go("$A/promos"); ok(!str_contains($pg, 'Camp Papelera'), 'ya no sale entre las campañas');
+$jb->go("$A/promos/c/$cid", ['do' => 'restore', 'csrf' => $tok]); ok($tr() === null && promo_find('PAPELERA2345') !== null, 'restaurar: el código vuelve a valer');
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'SUPPRIMER', 'csrf' => $tok]); ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, 'no se borra del todo sin pasar por la papelera');
+$jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'x', 'csrf' => $tok]); ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, 'sin escribir SUPPRIMER no se borra');
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'SUPPRIMER', 'csrf' => $tok]);
+ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM promo_codes WHERE campaign_id=?', [$cid])->fetch()['c'] === 0, 'borrado definitivo: campaña y códigos fuera');
+ok(promo_find('PAPELERA2345') === null && promo_custom_error('PAPELERA2345') !== '', 'el código no vale ni se puede reutilizar');
+[$rep1] = amb_report(); $zoe1 = array_values(array_filter($rep1, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
+ok($zoe0 !== null && $zoe1 !== null && $zoe0['n'] === $zoe1['n'] && $zoe0['comm_c'] === $zoe1['comm_c'] && $zoe0['saved_c'] === $zoe1['saved_c'], 'ambassadeurs: importes y comisión idénticos tras borrar');
+ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND promo_c=1000', [$rT2])->fetch()['c'] === 1, 'la reserva conserva su descuento');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

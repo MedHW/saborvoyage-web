@@ -33,7 +33,7 @@ function ensure_task_schema(): void {
 /** Dossiers possibles, le premier utilisable sert à écrire : sabor-private (à côté de public_html), sinon admin/storage (fermé par .htaccess). */
 function app_file_dirs(): array {
     $c = []; if ($d = (string)(cfg()['files_dir'] ?? '')) $c[] = $d;
-    foreach (private_dirs() as $d) if (@is_dir($d)) $c[] = $d . '/files';
+    if (empty(cfg()['files_local'])) foreach (private_dirs() as $d) if (@is_dir($d)) $c[] = $d . '/files';   // pruebas: nunca la carpeta de fotos reales
     $c[] = root_dir() . '/storage/files';
     return array_values(array_unique($c));
 }

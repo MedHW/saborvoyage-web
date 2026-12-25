@@ -489,7 +489,7 @@ function app_admin_url(): string {
     $c = cfg()['admin_url'] ?? '';
     if ($c) return rtrim($c, '/') . '/';
     $b = (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'calendar.saborvoyage.com');
-    return preg_replace('#//calendar\.#', '//admin.', $b, 1) . '/';
+    return preg_replace(['#//calendar-essai\.#', '#//calendar\.#'], ['//admin-essai.', '//admin.'], $b, 1) . '/';
 }
 /** Calendrier : les réservations d'une période, avec exactement le même périmètre que la journée (chauffeur : les siennes ; gestionnaires : leurs biens). */
 function app_range_payload(array $u, string $from, string $to): array {

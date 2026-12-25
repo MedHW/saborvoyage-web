@@ -37,7 +37,7 @@ require __DIR__ . '/src/bank.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
 
-if (!is_file(__DIR__ . '/config.local.php')) { header('Location: /install.php'); exit; }
+if (!is_file(conf_file())) { header('Location: /install.php'); exit; }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
 $method = $_SERVER['REQUEST_METHOD'];
@@ -126,6 +126,10 @@ function book_invoice_links(array $b): array {
 }
 function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage()] + $e->extra, $e->http); }
 
+if ($path === '/api/essai/access' && in_array($method, ['POST', 'OPTIONS'], true)) {
+    public_cors('POST, OPTIONS'); ensure_booking_schema();
+    try { header('Cache-Control: no-store'); json_out(essai_access_api(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
     if ($method === 'POST') rate_limit('bk', 12, 600);
@@ -443,6 +447,7 @@ if (str_starts_with($path, '/api/')) {
         }
     }
     if ($path === '/api/upload' && $method === 'POST') {
+        if (essai_env()) json_out(['error' => 'Envoi de photos désactivé dans l\'environnement d\'essai.'], 403); // la carpeta uploads es la misma que la real
         $f = $_FILES['file'] ?? null;
         if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) json_out(['error' => 'fichier'], 400);
         $info = @getimagesize($f['tmp_name']);
@@ -527,6 +532,7 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 
 if ($path === '/clients') clients_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }

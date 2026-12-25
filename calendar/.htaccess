@@ -10,7 +10,7 @@ Header always set Strict-Transport-Security "max-age=31536000"
 <IfModule mod_rewrite.c>
 RewriteEngine On
 # Ce dossier ne se sert que depuis le sous-domaine calendar.*
-RewriteCond %{HTTP_HOST} !^calendar\. [NC]
+RewriteCond %{HTTP_HOST} !^calendar(-essai)?\. [NC]
 RewriteCond %{HTTP_HOST} !^localhost [NC]
 RewriteRule ^ - [R=404,L]
 RewriteCond %{HTTPS} !=on

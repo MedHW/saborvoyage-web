@@ -9,11 +9,25 @@ function root_dir(): string { return dirname(__DIR__); }
 function cfg(): array {
     static $c = null;
     if ($c === null) {
-        $f = root_dir() . '/config.local.php';
+        $f = conf_file();
         $c = is_file($f) ? (require $f) : [];
+        if (essai_host() || !empty($c['essai_env'])) $c = essai_overrides($c);
     }
     return $c;
 }
+/** Entorno de PRUEBAS (essai.saborvoyage.com, admin-essai.…, calendar-essai.…): se reconoce por el nombre del sitio, sin depender de ninguna configuración, para que no pueda confundirse con lo real. */
+function essai_host(): bool { return (bool)preg_match('/^(admin-|calendar-)?essai\./i', (string)($_SERVER['HTTP_HOST'] ?? '')); }
+/** En el entorno de pruebas: pasarela simulada (nunca Payzone), ningún correo sale, sin Telegram, fotos en su propia carpeta y todo apunta a los sitios de prueba. */
+function essai_overrides(array $c): array {
+    $c['essai_env'] = true; $c['mail_off'] = true; $c['smtp'] = null; $c['telegram'] = []; $c['telegram_off'] = true; $c['files_local'] = true;
+    $c['payments'] = ['gateway' => 'sandbox', 'payzone' => []] + (is_array($c['payments'] ?? null) ? $c['payments'] : []);
+    $c['payments']['gateway'] = 'sandbox'; $c['payments']['payzone'] = [];
+    if (essai_host()) { $c['public_url'] = 'https://essai.saborvoyage.com/'; $c['cors'] = 'https://essai.saborvoyage.com'; unset($c['admin_url'], $c['calendar_url']); }
+    return $c;
+}
+/** Archivo de configuración: el del sitio real, o el del entorno de pruebas (otra base de datos; nunca se carga config.local.php desde un sitio de pruebas). */
+function conf_file(): string { return root_dir() . '/' . (essai_host() ? 'config.essai.php' : 'config.local.php'); }
+function essai_env(): bool { return !empty(cfg()['essai_env']); }
 
 function db(): PDO {
     static $pdo = null;
@@ -605,6 +619,24 @@ function exc_ballon_migrate(): void {
     } catch (Throwable $e) { error_log('exc_ballon_migrate: ' . $e->getMessage()); }
 }
 
+/* 25-12-2026 : « Désert d'Agafay » (9 h) et la montgolfière passent en Complet, une seule fois (marqueur « exc_soldout_1225 »).
+   Ensuite la direction règle « Disponibilité » dans l'admin. */
+function exc_soldout_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_soldout_1225'])->fetch()) return;
+        $n = 0;
+        foreach (['agafay', 'montgolfiere-agafay'] as $id) {
+            $d = doc_get('exc', $id);
+            if (!$d || !empty($d['soldout'])) continue;
+            $d['soldout'] = true; doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_soldout_1225', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_soldout_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -616,6 +648,7 @@ function doc_all(): array {
     exc_kikmin_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
+    exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
     geo_seed_migrate();

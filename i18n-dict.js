@@ -3,6 +3,9 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+"Complet":["Sold out", "Agotado"],
+"Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
+"Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":["Tap a marker to see the stay and the trips to the airport, the city centre and the stations.", "Toca un marcador para ver el alojamiento y los trayectos al aeropuerto, al centro y a las estaciones."],
 "Carte des logements":["Map of stays", "Mapa de alojamientos"],
@@ -623,6 +626,7 @@ const rules=[
  [/^(.+) × (\d+) nuits?$/,m=>[m[1]+' × '+m[2]+' night'+pl(m[2],'','s'),m[1]+' × '+m[2]+' noche'+pl(m[2],'','s')]],
  [/^(.+) × (\d+) personnes?$/,m=>[m[1]+' × '+m[2]+' '+pl(m[2],'person','people'),m[1]+' × '+m[2]+' persona'+pl(m[2],'','s')]],
  [/^Code appliqué : −(.+)$/,m=>['Code applied: −'+m[1],'Código aplicado: −'+m[1]]],
+ [/^Mode essai : réservation de test, sans paiement\.$/,m=>['Test mode: a test booking, no payment.','Modo de prueba: reserva de prueba, sin pago.']],
  [/^Le prix a changé : le nouveau total est (.+)\. Rechargez la page pour le voir\.$/,m=>['The price has changed: the new total is '+m[1]+'. Reload the page to see it.','El precio ha cambiado: el nuevo total es '+m[1]+'. Recarga la página para verlo.']],
  [/^Réservation en ligne possible au moins (\d+ (?:min|h)) avant la prise en charge\. Pour un départ plus proche, écrivez-nous sur WhatsApp\.$/,m=>['Online booking is possible at least '+m[1]+' before pick-up. For an earlier departure, message us on WhatsApp.','Reserva en línea posible al menos '+m[1]+' antes de la recogida. Para una salida más próxima, escríbenos por WhatsApp.']],
  [/^Réservation au moins (\d+ (?:min|h)) à l'avance pour l'aéroport de Marrakech, (\d+ (?:min|h)) pour Marrakech, (\d+ (?:min|h)) pour les trajets hors de Marrakech \(à partir de (\d+) km\)\.$/,m=>['Book at least '+m[1]+' ahead for Marrakech airport, '+m[2]+' for Marrakech, '+m[3]+' for trips outside Marrakech (from '+m[4]+' km).','Reserva al menos '+m[1]+' antes para el aeropuerto de Marrakech, '+m[2]+' para Marrakech, '+m[3]+' para trayectos fuera de Marrakech (desde '+m[4]+' km).']],

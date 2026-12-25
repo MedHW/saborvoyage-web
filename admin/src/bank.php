@@ -74,6 +74,8 @@ function bank_drivers(): array { return q("SELECT * FROM cal_users WHERE role='d
 function bank_post(int $driver, string $kind, string $ukey, string $ev, string $ref, string $label, string $day, int $amount, string $by): ?int {
     bank_ensure();
     if (!isset(BANK_KINDS[$kind])) return null;
+    $rf = $ref !== '' ? $ref : (preg_match('/^(SV-[A-Z0-9]{7})/', $ev, $mm) ? $mm[1] : '');
+    if ($rf !== '' && ($tb = booking_get($rf)) && b_test($tb) && !essai_env()) return null;   // un servicio de ENSAYO nunca genera ganancias reales
     $now = now_utc(); $pay = bank_pay_on(today_ma());
     try {
         q('INSERT INTO bank_lines (ukey,driver_id,kind,ev,ref,label,service_day,amount_c,pay_on,approved_by,approved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
@@ -89,6 +91,7 @@ function bank_post(int $driver, string $kind, string $ukey, string $ev, string $
 function bank_confirm_task(string $ev, string $by, ?int $amountC = null, ?array $driver = null): ?string {
     bank_ensure();
     $info = bank_task_info($ev); if (!$info) return 'Service introuvable.';
+    if ($info['test'] && !essai_env()) return null;   // ensayo: se valida el servicio, pero no hay ganancia que anotar
     if (!$driver) $driver = bank_ev_driver($ev);
     if (!$driver) return 'Aucun chauffeur sur ce service.';
     $amountC ??= bank_default_c($info['kc']);
@@ -115,7 +118,7 @@ function bank_pending_tasks(): array {
         $seen[(string)$r['ev']] = 1;
     }
     foreach (array_keys($seen) as $ev) {
-        $info = bank_task_info($ev); if (!$info || $info['test']) continue;
+        $info = bank_task_info($ev); if (!$info || ($info['test'] && !essai_env())) continue;
         $drv = bank_ev_driver($info['ev']); if (!$drv) continue;
         $out[] = $info + ['driver' => $drv, 'def' => bank_default_c($info['kc'], $conf)];
     }
@@ -151,14 +154,14 @@ function bank_task_approved(array $task, array $by): void {
 /* ---------- Commission du code promo du chauffeur (ambassadeur) ---------- */
 function bank_amb_campaigns(array $drv): array {
     promo_ensure();
-    return q("SELECT * FROM promo_campaigns WHERE partner=? AND unlimited=1 AND comm_bp>0 ORDER BY id", [tc_label($drv)])->fetchAll();
+    return array_values(array_filter(promo_comm_camps('unlimited=1 AND comm_bp>0'), fn($c) => $c['partner'] === tc_label($drv)));
 }
 /** Réservations réelles, payées, déjà passées, portant son code, qui n'ont pas encore été validées. */
 function bank_pending_amb(): array {
     bank_ensure(); promo_ensure(); $out = [];
     foreach (bank_drivers() as $drv) {
         foreach (bank_amb_campaigns($drv) as $c) {
-            foreach (q("SELECT b.* FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.starts_on<=? AND b.promo_code IN (SELECT code FROM promo_codes WHERE campaign_id=?) ORDER BY b.starts_on", [today_ma(), $c['id']])->fetchAll() as $b) {
+            foreach (q("SELECT b.* FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.starts_on<=? AND b.promo_code IN (" . PROMO_CODES_OF_SQL . ") ORDER BY b.starts_on", [today_ma(), $c['id'], $c['id']])->fetchAll() as $b) {
                 if (q('SELECT 1 FROM bank_lines WHERE ukey=?', ['amb:' . $b['ref'] . ':' . $drv['id']])->fetch()) continue;
                 $got = amb_got($b); $comm = intdiv($got * (int)$c['comm_bp'] + 5000, 10000);
                 $out[] = ['driver' => $drv, 'ref' => (string)$b['ref'], 'client' => (string)$b['customer_name'], 'label' => (string)$b['item_label'], 'day' => (string)$b['starts_on'], 'got_c' => $got, 'bp' => (int)$c['comm_bp'], 'comm_c' => $comm];
