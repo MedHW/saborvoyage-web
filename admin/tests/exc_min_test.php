@@ -15,14 +15,14 @@ foreach (['docs', 'meta'] as $t) { try { db()->exec("DELETE FROM $t"); } catch (
 db()->exec('CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v TEXT NOT NULL)');
 q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', 'test']);
 doc_put('exc', 'kik', ['n' => 'Kik', 'p' => 400, 'min' => 2, 'max' => 4, 't' => 'exc'], 't');
-doc_put('exc', 'agafay', ['n' => 'Agafay', 'p' => 380, 't' => 'exc'], 't');
+doc_put('exc', 'essaouira', ['n' => 'Essaouira', 'p' => 380, 't' => 'exc'], 't');
 $d = date('Y-m-d', strtotime('+10 days'));
 $try = function (string $item, int $n) use ($d) { try { return price_booking(['kind' => 'exc', 'item' => $item, 'd' => $d, 'n' => $n]); } catch (BookingError $e) { return $e; } };
 ok($try('kik', 1) instanceof BookingError, 'Kik : 1 personne refusée par le serveur');
 $r = $try('kik', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 80000, 'Kik : 2 personnes = 800 MAD (400 par personne)');
 $r = $try('kik', 4); ok(!($r instanceof Throwable) && $r['total_c'] === 160000, 'Kik : 4 personnes = 1 600 MAD');
 ok($try('kik', 5) instanceof BookingError, 'Kik : 5 personnes refusées');
-$r = $try('agafay', 1); ok(!($r instanceof Throwable) && $r['total_c'] === 38000, 'Agafay : 1 personne reste possible');
+$r = $try('essaouira', 1); ok(!($r instanceof Throwable) && $r['total_c'] === 38000, 'Essaouira : 1 personne reste possible');
 /* véhicule premium avec minimum de passagers (réglage éteint par défaut) */
 doc_put('fleet', 'prem', ['n' => 'Premium', 'seats' => 6, 'bags' => 6, 'min' => 2], 't');
 doc_put('fleet', 'std', ['n' => 'Standard', 'seats' => 3, 'bags' => 3], 't');

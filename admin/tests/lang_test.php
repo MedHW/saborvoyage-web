@@ -42,7 +42,7 @@ $off = random_int(100, 3000);   // fechas lejanas y distintas en cada pasada: la
 $day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * ($n + $off));
 $cat = doc_all();
 $acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
-$exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0) { $exc = $e; break; }
+$exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0 && empty($e['soldout'])) { $exc = $e; break; }
 ok($acc && $unit && $exc, 'catálogo semilla con alojamiento y excursión');
 $in = fn(array $x) => $x + ['accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
 $mkIn = [

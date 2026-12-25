@@ -494,6 +494,7 @@ function price_booking(array $in): array {
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;
         if (!$x || (float)($x['p'] ?? 0) <= 0) throw new BookingError('Excursion introuvable.', 404);
+        if (!empty($x['soldout'])) throw new BookingError('Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.', 409, ['code' => 'soldout']);
         $d = ok_date($in['d'] ?? ''); $n = (int)($in['n'] ?? 0);
         if ($d < $today) throw new BookingError('La date est passée.');
         $two = (float)($x['g'] ?? 0) > 0; // deux formules : en groupe (g) ou privée (p, 4 personnes au maximum)

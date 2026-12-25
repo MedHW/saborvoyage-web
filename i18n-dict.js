@@ -3,6 +3,9 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+"Complet":["Sold out", "Agotado"],
+"Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
+"Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":["Tap a marker to see the stay and the trips to the airport, the city centre and the stations.", "Toca un marcador para ver el alojamiento y los trayectos al aeropuerto, al centro y a las estaciones."],
 "Carte des logements":["Map of stays", "Mapa de alojamientos"],

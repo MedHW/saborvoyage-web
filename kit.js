@@ -82,6 +82,7 @@ function total(){
 }
 const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
 function openBooking(kind,item,unit,avail){
+  if(kind==='exc'&&item&&item.soldout)return;
   B={kind,item,unit,mode:kind==='exc'&&+item.g?'grp':'',step:1,n:kind==='exc'?Math.max(+item.min||1,Math.min(2,+item.max||2)):2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
@@ -271,7 +272,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-book]');
   if(b){e.preventDefault();const [k,id,u]=b.dataset.book.split(':');
     if(k==='acc'){const r=findAcc(id);if(r&&r.units.length)openBooking('acc',r,u!=null?r.units[+u]:null,b.hasAttribute('data-avail'))}
-    else if(k==='exc')openBooking('exc',findExc(id));
+    else if(k==='exc'){const x=findExc(id);if(x&&!x.soldout)openBooking('exc',x)}
     else openBooking('tr',{});
   }
 });
