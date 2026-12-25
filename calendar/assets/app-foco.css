@@ -77,7 +77,7 @@ html[data-th=light] .nav{--nav:#f4f5f7}
 .svc-c.now{background-color:#eef0f3}
 
 /* Recherche : même gris froid et même encre que les autres feuilles (toujours claires) ; la barre de gauche prend la couleur du type de réservation (--k) */
-#lay .srw{--on:#0a0a0b;--on2:#3d3f45;--on3:#5a5d64;--slab:#eef0f3;--well:#e3e5e9;--wsh:inset 0 2px 6px #2b334022;color:var(--on)}
+#lay .srw{color:var(--on)}
 #lay .srw .h{color:var(--on)}
 #lay .srq{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:17px;font-weight:550;padding:0 16px;height:54px;border:0;border-radius:19px;background:var(--well);color:var(--on);box-shadow:var(--wsh);margin:0 0 14px;outline:0}
 #lay .srq:focus,#lay .srq:focus-visible{border:0;box-shadow:var(--wsh),0 0 0 2px var(--on)}#lay .srq::placeholder{color:var(--on3)}
@@ -87,3 +87,23 @@ html[data-th=light] .nav{--nav:#f4f5f7}
 #lay .srx:active{background:var(--well)}
 #lay .srx b{font-size:17px;font-weight:600;color:var(--on)}#lay .srx em{font-style:normal;font-size:14px;font-weight:650;color:var(--on2);letter-spacing:.02em}
 #lay .srx span{font-size:15px;font-weight:500;color:var(--on2)}
+
+/* Feuilles (fiche, choix du chauffeur, recherche) : gris froid, encre noire ; en sombre, vraie feuille sombre. Plus de crème. */
+#lay.svc,#lay .svc-ov{--s-ink:#0a0a0b;--s-mute:#3d3f45;--s-line:#cdd0d6;--s-line2:#e1e4e8;--s-bg:#f4f5f7;--s-paper:#e9ebee;--s-clay:#0a0a0b;--grab:#aeb2ba}
+html[data-th=dark] #lay.svc,html[data-th=dark] #lay .svc-ov{--s-ink:#fff;--s-mute:#ffffffb8;--s-line:#ffffff26;--s-line2:#ffffff1c;--s-bg:#232326;--s-paper:#2d2d31;--s-clay:#fff;--grab:#ffffff40}
+#lay .svc-sh{background:var(--s-bg);color:var(--s-ink)}
+#lay .svc-grab{background:var(--grab)}
+#lay .svc-sh .svc-x{background:var(--s-line2);color:var(--s-ink)}
+#lay .svc-sh .ib,#lay .svc-sh .pick,#lay .svc-sh .bt.ghost{color:var(--on)}
+#lay .svc-sh .pick,#lay .svc-sh .ib{background:var(--well)}
+html[data-th=dark] #lay .svc-sh .pick,html[data-th=dark] #lay .svc-sh .ib{background:#17171a}
+#lay .srw .h{margin:8px 2px 18px}
+#lay .svc-ov{--ink:var(--s-ink);--mute:var(--s-mute);--line:var(--s-line)}
+#lay .svc-sh .svc-money{background:var(--s-paper)}
+#lay .svc-sh .svc-dl{border-color:var(--s-line2)}#lay .svc-sh .svc-dl>div,#lay .svc-sh .svc-money>div{border-color:var(--s-line2)}
+#lay .svc-sh .svc-dl dt,#lay .svc-sh .svc-money dt{color:var(--s-mute)}
+#lay .svc-sh .svc-dl a{text-decoration-color:var(--s-line)}
+#lay .svc-sh .svc-money .due dt,#lay .svc-sh .svc-money .due dd{color:#8a1f14}
+html[data-th=dark] #lay .svc-sh .svc-money .due dt,html[data-th=dark] #lay .svc-sh .svc-money .due dd{color:#ff8a80}
+#lay .svc-sh .svc-card{color:var(--s-ink)}
+#lay .svc-sh .svc-when span,#lay .svc-sh .svc-sub{color:var(--s-mute)}
