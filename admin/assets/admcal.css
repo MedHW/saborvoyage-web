@@ -48,3 +48,20 @@
 
 .cdr-nx{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border:1px solid #E6E0D3;border-radius:10px;background:#FFFEFB;color:#6F6A5E;font-size:14px}.cdr-nx[hidden]{display:none}.cdr-nx b{color:#1C1B18}
 .cdr-nx button{font:inherit;font-weight:600;font-size:14px;height:34px;padding:0 14px;border:1px solid #1C1B18;border-radius:8px;background:#1C1B18;color:#fff;cursor:pointer;min-height:0;box-shadow:none}
+
+/* attribuer un chauffeur */
+.cdr-todo{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line,#d9d2c3);background:transparent;color:inherit;border-radius:3px;cursor:pointer}
+.cdr-todo b{font-weight:600;margin-left:4px}
+.cdr-todo.set{background:#1b1b1b;color:#fff;border-color:#1b1b1b}
+.cdr-asg{font-weight:600}
+.cdr-pk h3{margin:0 0 4px;font-size:18px;font-weight:600}
+.cdr-pk>p{margin:0 0 14px;color:#6b665c;font-size:13px}
+.cdr-pk h4{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b8577}
+.cdr-pk-i{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:0;border-bottom:1px solid #ece6d8;background:none;font:inherit;text-align:left;cursor:pointer}
+.cdr-pk-i:hover,.cdr-pk-i:focus-visible{background:#f6f2e8}
+.cdr-pk-i .svc-av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px;background:var(--w,#555)}
+.cdr-pk-i span{flex:1}.cdr-pk-i em{font-style:normal;font-size:12px;color:#8b8577}
+.cdr-pk-i.cur{font-weight:600}
+.cdr-pk-rm{margin-top:14px;border:0;background:none;color:#a03a2a;font:inherit;font-size:13px;cursor:pointer;padding:6px 0}
+.cdr-pk-m{color:#a03a2a;font-size:13px;min-height:1em}
+.svc-in.busy{opacity:.55;pointer-events:none}
