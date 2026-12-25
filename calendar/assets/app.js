@@ -841,7 +841,7 @@ function searchOpen() {
 }
 function searchRows(list) {
   if (!list.length) return `<p class="fn">${esc(T('srch_none'))}</p>`;
-  return list.map(x => `<button type="button" class="srx" data-sro="${esc(x.id)}"><b>${esc(x.client || x.label || x.id)}</b><span>${esc(fmtDay(x.date))}${x.time ? ' · ' + esc(x.time) : ''}${x.label && x.client ? ' · ' + esc(x.label) : ''}${x.from ? ' · ' + esc(x.from) + (x.to ? ' → ' + esc(x.to) : '') : ''}</span></button>`).join('');
+  return list.map(x => `<button type="button" class="srx" style="--k:${esc(kcol(x))}" data-sro="${esc(x.id)}"><b>${esc(x.client || x.label || x.id)}</b><em>${esc(String(x.id).replace(/-(out|back|co)$/, ''))} · ${esc(kLabel(x))}</em><span>${esc(fmtDay(x.date))}${x.time ? ' · ' + esc(x.time) : ''}${x.from ? ' · ' + esc(x.from) + (x.to ? ' → ' + esc(x.to) : '') : x.label ? ' · ' + esc(x.label) : ''}</span></button>`).join('');
 }
 root.addEventListener('input', e => {
   if (e.target.id !== 'srq') return;

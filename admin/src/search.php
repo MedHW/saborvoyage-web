@@ -17,6 +17,12 @@ function search_hit(array $words, string ...$hay): bool {
     foreach ($words as $w) if (!str_contains($t, $w)) return false;
     return true;
 }
+/** « Ven. 25 déc. » */
+function search_day(string $d): string {
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) return $d;
+    static $W = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+    return $W[(int)date('w', strtotime($d . ' 12:00:00 UTC'))] . ' ' . fr_day($d, false);
+}
 /** @return array<string, list<array{t:string,s:string,h:string}>> */
 function search_run(array $u, string $q): array {
     $out = [];
@@ -38,7 +44,7 @@ function search_run(array $u, string $q): array {
         foreach ($words as $w) { $cl[] = '(LOWER(ref) LIKE ? OR LOWER(code) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(email) LIKE ? OR phone LIKE ? OR LOWER(item_label) LIKE ? OR LOWER(details) LIKE ?)';
             $l = '%' . str_replace(['%', '_'], ['\%', '\_'], $w) . '%'; array_push($pr, $l, $l, $l, $l, $l, $l, $l); }
         $rows = q('SELECT ref, kind, customer_name, item_label, starts_on FROM bookings WHERE ' . SV_SQL_REAL . ' AND ' . implode(' AND ', $cl) . ' ORDER BY id DESC LIMIT 8', $pr)->fetchAll();
-        foreach ($rows as $r) $out['Réservations'][] = ['t' => $r['customer_name'] . ' · ' . $r['ref'], 's' => trim($r['item_label'] . ($r['starts_on'] ? ' · ' . $r['starts_on'] : '')), 'h' => '/reservations/' . $r['ref']];
+        foreach ($rows as $r) $out['Réservations'][] = ['t' => $r['customer_name'] . ' · ' . $r['ref'], 's' => trim($r['item_label'] . ($r['starts_on'] ? ' · ' . search_day($r['starts_on']) : '')), 'h' => '/reservations/' . $r['ref']];
         if (count($rows) >= 8) $out['Réservations'][] = ['t' => 'Voir toutes les réservations', 's' => '', 'h' => '/reservations?q=' . rawurlencode($q)];
     }
     // Clients
