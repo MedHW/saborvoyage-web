@@ -98,7 +98,7 @@ ok($do("$A-co", 'start', [], $omar)['stage'] === 'road' && err(fn() => $do("$A-c
 ok($do($X, 'start')['stage'] === 'manifest' && task_flow('exc') === TASK_CAR, 'excursión: recorrido completo');
 /* ---------- Último control: el pago ---------- */
 $bk = function (int $total, int $paid, string $kind = 'transfer') use ($mk, $P, $as) { $r = $mk($kind, $P); q('UPDATE bookings SET total_c=?, paid_c=? WHERE ref=?', [$total, $paid, $r]); $e = $r . '-out'; $as($e, 'Ali T'); return $e; };
-$sd = 100; $toClose = function (string $e) use ($do, $img, $chk, &$sd) { $do($e, 'start'); $do($e, 'manifest', ['img' => $img($sd += 7)]); $do($e, 'odo_start', ['km' => '1000', 'img' => $img($sd += 7)]); $do($e, 'car', ['checks' => $chk]); $do($e, 'arrive', [], null, ['lat' => 31.63, 'lng' => -8.0]); $do($e, 'odo_end', ['km' => '1010', 'img' => $img($sd += 7)]); };
+$sd = 100; $toClose = function (string $e) use ($do, $img, $chk, &$sd) { $do($e, 'start'); $do($e, 'manifest', ['img' => $img($sd += 7)]); $do($e, 'odo_start', ['km' => '1000', 'img' => $img($sd += 7)]); $do($e, 'car', ['checks' => $chk]); $do($e, 'arrive', [], null, ['lat' => 31.63, 'lng' => -8.0]); $do($e, 'odo_end', ['km' => '1020', 'img' => $img($sd += 7)]); };
 $rec = fn(string $e) => q("SELECT * FROM app_rec WHERE ev=? AND kind='pay'", [$e])->fetchAll();
 $fl = function (string $e) { $f = task_view(task_get($e), 'full')['flags']; sort($f); return $f; };
 $boss_n = fn(string $k) => (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind=? AND user_id=?", [$k, $boss['id']])->fetch()['c'];
