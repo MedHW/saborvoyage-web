@@ -73,3 +73,6 @@ html[data-th=light] .nav{--nav:#f4f5f7}
 .bk-big{background:var(--well);color:var(--on)}.bk-big b{color:var(--on)}.bk-big small,.bk-big span{color:var(--on2)!important}.bk-big::before{background:var(--inv)}
 /* cabecera de marca: el logo dorado va siempre sobre negro (legible a pleno sol) */
 .hd{background:#0c0c0d;color:#fff}.hd .dt{color:#ffffffd6}.hd .bell{background:#2a2a2d;color:#fff}.hd .bell.on{background:#fff;color:#0d0d0f}.hd .bell em{box-shadow:0 0 0 2px #0c0c0d}
+/* calendario: fuera el crema del componente; neutros fríos, mismos colores por tipo de reserva */
+.calw .svc,.calw.svc,#lay .svc{--s-ink:#0a0a0b;--s-mute:#3d3f45;--s-line:#cdd0d6;--s-line2:#e4e6ea;--s-bg:#fff;--s-paper:#eef0f3;--s-clay:#0a0a0b}
+.svc-c.now{background-color:#eef0f3}
