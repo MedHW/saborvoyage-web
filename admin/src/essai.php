@@ -33,7 +33,7 @@ function essai_access_api(array $in): array {
     if (isset($in['key'])) return ['ok' => essai_key_ok((string)$in['key'])];
     $ik = 'essai_ip:' . substr(sha1(client_ip()), 0, 12); $iv = explode('|', (string)(q('SELECT v FROM meta WHERE k=?', [$ik])->fetch()['v'] ?? '0|0')); $ic = (int)$iv[0]; $iw = (int)($iv[1] ?? 0);
     if ($iw < time() - 900) { $ic = 0; $iw = time(); }
-    if ($ic >= 6) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429);
+    if ($ic >= 20) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429);
     $iv2 = ($ic + 1) . '|' . $iw; if (q('SELECT 1 FROM meta WHERE k=?', [$ik])->fetch()) q('UPDATE meta SET v=? WHERE k=?', [$iv2, $ik]); else q('INSERT INTO meta (k,v) VALUES (?,?)', [$ik, $iv2]);
     $n = (int)(q('SELECT v FROM meta WHERE k=?', ['essai_pin_try'])->fetch()['v'] ?? 0); $w = (int)(q('SELECT v FROM meta WHERE k=?', ['essai_pin_win'])->fetch()['v'] ?? 0);
     if ($w < time() - 3600) { $n = 0; $w = time(); }
