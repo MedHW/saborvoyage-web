@@ -132,7 +132,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'car/add' && $method === 'POST') { [$okc, $ec] = veh_car_add($au, (string)($in['plate'] ?? ''), (string)($in['label'] ?? '')); $okc ? json_out(['ok' => true, 'cars' => veh_cars()]) : json_out(['error' => $ec], $ec === 'forbidden' ? 403 : 400); }
     if ($api === 'car/off' && $method === 'POST') { [$okc, $ec] = veh_car_off($au, (int)($in['id'] ?? 0)); $okc ? json_out(['ok' => true, 'cars' => veh_cars()]) : json_out(['error' => $ec], 403); }
-    if ($api === 'cars') { if (tc_role($au) !== 'boss' && !app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['cars' => veh_cars_view()]); }
+    if ($api === 'cars') { if (!tc_sees_money($au) && !app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['cars' => veh_cars_view()]); }
     if ($api === 'driver/fleet' && $method === 'POST') { [$okf, $ef] = veh_set_fleet($au, (int)($in['id'] ?? 0), !empty($in['on'])); $okf ? json_out(['ok' => true]) : json_out(['error' => $ef], $ef === 'forbidden' ? 403 : 404); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {

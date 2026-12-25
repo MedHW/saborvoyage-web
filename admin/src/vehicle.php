@@ -28,10 +28,12 @@ function app_is_fleet(?array $u): bool {
     return $r && (int)$r['fleet'] === 1;
 }
 
-/** Dirección (propietaria o con edición) nombra o quita al jefe de conductores. Solo sobre cuentas de chófer. */
+/** Solo dirección con edición (ni recepción ni coordinación) nombra jefe y gestiona la ficha de coches. */
+function veh_can_manage(array $u): bool { return app_can_add($u) && tc_sees_money($u); }
+/** Dirección nombra o quita al jefe de conductores. Solo sobre cuentas de chófer. */
 function veh_set_fleet(array $by, int $driverId, bool $on): array {
     veh_schema();
-    if (!app_can_add($by)) return [false, 'forbidden'];
+    if (!veh_can_manage($by)) return [false, 'forbidden'];
     $d = q("SELECT * FROM cal_users WHERE id=? AND role='driver' AND active=1", [$driverId])->fetch();
     if (!$d) return [false, 'notfound'];
     q('UPDATE cal_users SET fleet=? WHERE id=?', [$on ? 1 : 0, $d['id']]);
@@ -74,7 +76,7 @@ function veh_log(array $u, string $ev, string $phase, array $d): array {
 function veh_cars(): array { veh_schema(); return array_map(fn($c) => ['id' => (int)$c['id'], 'plate' => $c['plate'], 'label' => $c['label']], q('SELECT * FROM app_car WHERE active=1 ORDER BY plate')->fetchAll()); }
 function veh_car_add(array $by, string $plate, string $label): array {
     veh_schema();
-    if (!app_can_add($by)) return [false, 'forbidden'];
+    if (!veh_can_manage($by)) return [false, 'forbidden'];
     $plate = strtoupper(trim(preg_replace('/\s+/', ' ', $plate)));
     if (!preg_match('/^[A-Z0-9 |-]{3,20}$/', $plate)) return [false, 'plate'];
     if (q('SELECT 1 FROM app_car WHERE plate=?', [$plate])->fetch()) { q('UPDATE app_car SET active=1 WHERE plate=?', [$plate]); return [true, '']; }
@@ -82,7 +84,7 @@ function veh_car_add(array $by, string $plate, string $label): array {
     audit('car_add', ['id' => $by['id'], 'username' => 'cal:' . $by['username']], 'car', $plate, '');
     return [true, ''];
 }
-function veh_car_off(array $by, int $id): array { veh_schema(); if (!app_can_add($by)) return [false, 'forbidden']; q('UPDATE app_car SET active=0 WHERE id=?', [$id]); return [true, '']; }
+function veh_car_off(array $by, int $id): array { veh_schema(); if (!veh_can_manage($by)) return [false, 'forbidden']; q('UPDATE app_car SET active=0 WHERE id=?', [$id]); return [true, '']; }
 /** Último registro de ese coche (los kilómetros se comparan por coche, no por chófer). */
 function veh_last_car(int $carId): ?array { veh_schema(); return $carId > 0 ? (q('SELECT * FROM app_veh WHERE car_id=? ORDER BY id DESC LIMIT 1', [$carId])->fetch() ?: null) : null; }
 
