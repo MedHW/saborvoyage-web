@@ -89,7 +89,7 @@ ok($w === 403, 'PIN incorrecto → 403');
 essai_pin_set('7391'); $k0 = $ok1['key'];
 ok(essai_key_ok($k0) === false && essai_access_api(['pin' => '7391'])['ok'] === true, 'un propietario cambia el PIN: las claves antiguas dejan de valer');
 $short = false; try { essai_pin_set('12'); } catch (BookingError $e) { $short = true; } ok($short, 'el PIN exige 4 a 8 cifras');
-$lim = 0; for ($i = 0; $i < 9; $i++) { try { essai_access_api(['pin' => '0000']); } catch (BookingError $e) { $lim = $e->http; } }
+$lim = 0; for ($i = 0; $i < 24; $i++) { try { essai_access_api(['pin' => '0000']); } catch (BookingError $e) { $lim = $e->http; } }
 ok($lim === 429, 'intentos de PIN limitados (429)');
 /* --- cliente de la web SIN código, el mismo día (guion de la reunión): todo es ensayo y llega al calendario/app --- */
 $pl = fn($id) => essai_place($id, 'x');

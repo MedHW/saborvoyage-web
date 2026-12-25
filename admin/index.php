@@ -133,7 +133,7 @@ if ($path === '/api/essai/access' && in_array($method, ['POST', 'OPTIONS'], true
 }
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
-    if ($method === 'POST') rate_limit('bk', 12, 600);
+    if ($method === 'POST') rate_limit('bk', essai_env() ? 300 : 12, 600);
     try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
 }
 /* Metodos de pago disponibles (circulos de la web): solo los activados Y con proveedor listo */
