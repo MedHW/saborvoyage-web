@@ -224,5 +224,22 @@ ok(veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '../x'])[0] === false 
 ok(count(veh_history((int)$vz["id"])) >= 3 && veh_fleet_view($vz) === [] && veh_set_fleet($vz, (int)$vz['id'], true)[0] === false, 'vehículo: historial acumulado; sin jefe no hay vista de flota ni autonombramiento');
 ok(veh_set_fleet($boss, (int)$vz['id'], true)[0] === true && app_is_fleet(q('SELECT * FROM cal_users WHERE id=?', [$vz['id']])->fetch()) && !app_is_fleet($boss), 'jefe: lo nombra la dirección y solo un chófer puede serlo');
 veh_set_fleet($boss, (int)$vz['id'], false);
+/* ---------- Clave corta (menos de 10): solo puede pedir su clave nueva, en la app y en la web ---------- */
+$cu('corta', 'driver'); q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('1234')]);
+$w1 = new Nav; $r = $w1->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => '1234', 'keep' => true]);
+ok($r[0] === 200 && ($r[2]['weak'] ?? false) === true, 'clave corta: la app entra solo en modo cambio obligatorio');
+foreach (['day', 'sync', 'bank', 'fleet', 'range?from=' . $day . '&to=' . $day] as $ep) ok($w1->go("$C/app/api/$ep")[0] === 401, "clave corta: /app/api/$ep negado (401)");
+ok(str_contains($w1->go("$C/")[1], 'action="/login"') && !str_contains($w1->go("$C/")[1], 'Marca Dupont'), 'clave corta: el calendario web no se abre con ese aparato');
+$r = $w1->go("$C/app/api/pwnew", ['_json' => true]); $np = (string)($r[2]['pw'] ?? '');
+ok($r[0] === 200 && strlen($np) === 10, 'clave corta: pide su clave nueva de 10 caracteres');
+ok($w1->go("$C/app/api/day")[0] === 200 && $w1->go("$C/app/api/pwnew", ['_json' => true])[0] === 403, 'tras cambiarla: la app funciona y ya no puede pedir otra sin clave');
+$w2 = new Nav; ok($w2->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => '1234'])[0] === 401 && ($w2->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => $np])[2]['weak'] ?? false) === false, 'la clave corta ya no entra; la nueva sí, sin modo obligatorio');
+$w3 = new Nav; $w3->go("$C/app/api/pwnew", ['_json' => true]); ok($w3->go("$C/app/api/pwnew", ['_json' => true])[0] === 401, 'pwnew sin sesión: 401');
+q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('1234')]);
+$w4 = new Nav; $w4->go("$C/login", ['csrf' => $w4->csrf("$C/login"), 'username' => 'corta', 'password' => '1234']);
+$r = $w4->go("$C/"); ok(!str_contains($r[1], 'Marca Dupont') && $w4->go("$C/api/events?c=tr&from=$day&to=$day")[0] === 403, 'clave corta en la web: solo se puede cambiar la clave');
+$r = $w4->go("$C/password"); ok($r[0] === 200 && str_contains($r[1], 'minlength="10"'), 'clave corta en la web: /password pide 10 caracteres');
+$r = $w4->go("$C/password", ['csrf' => $w4->csrf("$C/password"), 'cur' => '1234', 'new' => 'corta2', 'rep' => 'corta2']); ok(!str_contains($r[1], 'class="ok"'), 'la web rechaza una clave nueva de menos de 10');
+q("DELETE FROM cal_users WHERE username='corta'");
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

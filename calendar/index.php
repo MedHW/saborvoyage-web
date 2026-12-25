@@ -43,7 +43,7 @@ function tc_t(string $k): string {
         'back' => ['fr' => 'Retour', 'en' => 'Back', 'es' => 'Volver', 'ar' => 'رجوع'],
         'ok' => ['fr' => 'Mot de passe changé.', 'en' => 'Password changed.', 'es' => 'Contraseña cambiada.', 'ar' => 'تم تغيير كلمة المرور.'],
         'bad' => ['fr' => 'Mot de passe actuel incorrect.', 'en' => 'Current password is incorrect.', 'es' => 'La contraseña actual es incorrecta.', 'ar' => 'كلمة المرور الحالية غير صحيحة.'],
-        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 4 caractères.', 'en' => 'The new password must have at least 4 characters.', 'es' => 'La nueva contraseña debe tener al menos 4 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 4 أحرف على الأقل.'],
+        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 10 caractères.', 'en' => 'The new password must have at least 10 characters.', 'es' => 'La nueva contraseña debe tener al menos 10 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 10 أحرف على الأقل.'],
         'diff' => ['fr' => 'Les deux mots de passe ne sont pas identiques.', 'en' => 'The two passwords do not match.', 'es' => 'Las dos contraseñas no coinciden.', 'ar' => 'كلمتا المرور غير متطابقتين.'],
         'same' => ['fr' => 'Choisissez un mot de passe différent de l\'actuel.', 'en' => 'Choose a password different from the current one.', 'es' => 'Elige una contraseña distinta de la actual.', 'ar' => 'اختر كلمة مرور مختلفة عن الحالية.'],
         'csrf' => ['fr' => 'Session expirée : réessayez.', 'en' => 'Session expired: try again.', 'es' => 'Sesión caducada: inténtalo de nuevo.', 'ar' => 'انتهت الجلسة: حاول مرة أخرى.'],
@@ -102,8 +102,17 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'login' && $method === 'POST') {
         [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), !empty($in['keep']));
-        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
-        $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
+        if ($au && empty($au['_weak'])) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto (no con una clave corta: antes, clave nueva)
+        $au ? json_out(['ok' => true] + (!empty($au['_weak']) ? ['weak' => true] : [])) : json_out(['error' => $err ?: 'auth'], 401);
+    }
+    if ($api === 'pwnew' && $method === 'POST') {   // única llamada permitida a un aparato con clave corta
+        $GLOBALS['app_weak_ok'] = true; $aw = app_me();
+        if (!$aw) json_out(['error' => 'auth'], 401);
+        [$npw, $perr] = app_pw_renew($aw);
+        if ($npw === null) json_out(['error' => $perr], $perr === 'forbidden' ? 403 : 409);
+        $fresh = q('SELECT * FROM cal_users WHERE id=?', [$aw['id']])->fetch();
+        session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$aw['id']; $_SESSION['tc_pv'] = pw_mark($fresh); $_SESSION['tc_seen'] = time();
+        json_out(['ok' => true, 'pw' => $npw]);
     }
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
@@ -283,9 +292,10 @@ if ($path === '/login' && $method === 'POST') {
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
+    $weak = mb_strlen((string)($_POST['password'] ?? '')) < PW_MIN; if ($weak) $_SESSION['tc_weak'] = 1; else unset($_SESSION['tc_weak']);   // clave corta: solo puede cambiarla
     ensure_app_schema(); app_logout();   // l'application restait ouverte au nom de la personne précédente sur un navigateur partagé
     $keep = !empty($_POST['keep']);
-    if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
+    if (!$weak && (app_role($u) !== null || $keep)) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }
@@ -297,6 +307,10 @@ if (!$u) {
     tc_login_page();
 }
 team_cookie();
+if (!empty($_SESSION['tc_weak']) && $path !== '/password') {   // clave de menos de 10 caracteres: nada más hasta cambiarla
+    if (str_starts_with($path, '/api/')) json_out(['error' => 'weak'], 403);
+    header('Location: /password', true, 302); exit;
+}
 if ($path === '/password') {
     $msg = ''; $okm = false;
     if (rcp_locked_cal($u)) { header('Location: /', true, 302); exit; }   // le mot de passe de la réception est géré par le propriétaire
@@ -310,18 +324,18 @@ if ($path === '/password') {
             $good = $row && $row['pass_hash'] !== '' && password_verify($cur, $row['pass_hash']);
             note_attempt($key, $good);
             if (!$good) $msg = tc_t('bad');
-            elseif (mb_strlen($new) < 4) $msg = tc_t('short');
+            elseif (mb_strlen($new) < PW_MIN) $msg = tc_t('short');
             elseif ($new !== $rep) $msg = tc_t('diff');
             elseif ($new === $cur) $msg = tc_t('same');
             else {
                 q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($new), $u['id']]);
-                $_SESSION['tc_pv'] = pw_mark(q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch()); ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
+                $_SESSION['tc_pv'] = pw_mark(q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch()); unset($_SESSION['tc_weak']); ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
                 audit('cal_user_mdp_self', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
                 session_regenerate_id(true); $okm = true; $msg = tc_t('ok');
             }
         }
     }
-    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="4"') . '></label>';
+    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="10"') . '></label>';
     tc_page(tc_t('title'), '<main class="lg"' . ($L === 'ar' ? ' dir="rtl"' : '') . '><form class="lg-c" method="post" action="/password"><h1>' . tc_t('title') . '</h1><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="l" value="' . $L . '">'
       . $f('cur', 'cur', 'current-password') . $f('new', 'new', 'new-password') . $f('rep', 'rep', 'new-password')
       . ($msg ? '<p class="' . ($okm ? 'ok' : 'er') . '">' . h($msg) . '</p>' : '') . '<button class="bt">' . tc_t('save') . '</button> <a href="/">' . tc_t('back') . '</a></form></main>');
