@@ -110,3 +110,9 @@ html[data-th=dark] #lay .svc-sh .svc-money .due dt,html[data-th=dark] #lay .svc-
 /* Sombre : --clay devient clair, le texte posé dessus doit suivre. */
 html .sl{color:var(--invt)}html .sl.end{color:#fff}
 .oh.now b{color:var(--invt)}
+
+/* Iconos con rótulo (Appeler · WhatsApp · Message): ancho por contenido, el icono nunca pisa el texto; el resto de acciones pasa a su propia fila */
+.ib.cap,.act .ib.cap,#lay .ib.cap{width:auto;height:48px;flex:1 1 auto;min-width:0;padding:0 12px;gap:8px;white-space:nowrap;overflow:hidden}
+.ib.cap .ico,#lay .ib.cap .ico{display:block;flex:none;width:19px;height:19px}
+.ib.cap span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.act>.bt{flex:1 1 100%}
