@@ -42,7 +42,9 @@ function pay_method_ready(string $m): bool {
     if ($g === 'none' || !isset(PAY_METHODS[$m])) return false;
     if ($m === 'card') return true;
     if ($g === 'sandbox') return $m !== 'paypal';       // simulacion para probar la lista; nunca mueve dinero
-    return $g === 'payzone' && in_array($m, ['gpay', 'apple'], true) && pay_method_code($m) !== '';
+    if ($g !== 'payzone') return false;
+    if ($m === 'apple') return true;   // Payzone ya muestra el boton de Apple Pay en su pagina (verificado): sin codigo, el cliente llega a esa misma pagina y lo toca alli; el codigo solo servira para abrirlo directo
+    return $m === 'gpay' && pay_method_code($m) !== '';
 }
 function pay_methods_on(): array {
     $on = []; try { $on = json_decode((string)nt_meta_get('pay_methods'), true) ?: []; } catch (Throwable $e) {}
@@ -250,7 +252,7 @@ function pay_methods_page(array $u): never {
         }
     }
     $on = pay_methods_on(); $gw = pay_cfg()['gateway'];
-    $why = ['gpay' => 'Payzone doit d\'abord l\'activer sur votre compte, puis il faut renseigner son code dans la configuration du serveur.', 'apple' => 'Payzone doit d\'abord l\'activer sur votre compte (et vérifier le domaine saborvoyage.com), puis il faut renseigner son code dans la configuration du serveur.', 'paypal' => 'Aucun prestataire n\'est branché derrière PayPal : Payzone ne le traite pas.'];
+    $why = ['gpay' => 'Payzone doit d\'abord l\'activer sur votre compte, puis il faut renseigner son code dans la configuration du serveur.', 'apple' => '', 'paypal' => 'Aucun prestataire n\'est branché derrière PayPal : Payzone ne le traite pas.'];
     $rows = '';
     foreach (PAY_METHODS as $k => $label) {
         $ready = pay_method_ready($k); $shown = $k === 'card' ? $gw !== 'none' : (!empty($on[$k]) && $ready);

@@ -356,7 +356,7 @@ add({
 "Paiement":["Payment","Pago"],
 "Combien payer maintenant":["How much to pay now","Cuánto pagar ahora"],
 "Tout payer maintenant":["Pay everything now","Pagar todo ahora"],
-"Moyen de paiement":["Payment method","Método de pago"],"Carte bancaire":["Bank card","Tarjeta bancaria"],"Visa, Mastercard, carte marocaine":["Visa, Mastercard, Moroccan card","Visa, Mastercard, tarjeta marroquí"],"Ce moyen de paiement n'est pas disponible. Choisissez la carte bancaire.":["This payment method is not available. Please choose bank card.","Este método de pago no está disponible. Elige tarjeta bancaria."],
+"Moyen de paiement":["Payment method","Método de pago"],"Carte bancaire ou Apple Pay":["Bank card or Apple Pay","Tarjeta bancaria o Apple Pay"],"Sur la page de paiement qui s'ouvre, touchez le bouton Apple Pay.":["On the payment page that opens, tap the Apple Pay button.","En la página de pago que se abre, toca el botón de Apple Pay."],"Carte bancaire":["Bank card","Tarjeta bancaria"],"Visa, Mastercard, carte marocaine":["Visa, Mastercard, Moroccan card","Visa, Mastercard, tarjeta marroquí"],"Ce moyen de paiement n'est pas disponible. Choisissez la carte bancaire.":["This payment method is not available. Please choose bank card.","Este método de pago no está disponible. Elige tarjeta bancaria."],
 "Acompte de 30 %":["30% deposit","Anticipo del 30 %"],
 "Page sécurisée Payzone":["Secure Payzone page","Página segura Payzone"],
 "vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site":["you enter your card on the Payzone payment page, not on our site","introduces tu tarjeta en la página de pago de Payzone, no en nuestra web"],
