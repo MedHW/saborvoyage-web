@@ -328,7 +328,8 @@ function tc_assign(array $u, string $ev, string $who): array {
     $who = trim(preg_replace('/\s+/u', ' ', strip_tags($who)));
     $who = mb_substr($who, 0, 60);
     $cur = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
-    if ($who !== '' && $who !== $cur && !in_array($who, tc_people(), true)) return [false, 'Choisissez un chauffeur de la liste.'];
+    $okp = tc_people(); if ($b['kind'] === 'acc') $okp = array_merge($okp, array_map(fn($r) => trim((string)$r['name']) !== '' ? trim((string)$r['name']) : (string)$r['username'], q("SELECT name,username FROM cal_users WHERE active=1 AND role='stays'")->fetchAll()));   // check-in / check-out : aussi le gestionnaire de logements
+    if ($who !== '' && $who !== $cur && !in_array($who, $okp, true)) return [false, 'Choisissez un chauffeur de la liste.'];
     if ($cur !== '' && $cur !== $who && function_exists('app_driver_user')) {   // le service n'est plus à lui : ses anciens avis (client, adresse) disparaissent
         try { ensure_app_schema(); if ($od = app_driver_user($cur)) q('DELETE FROM app_msg WHERE user_id=? AND ev=?', [$od['id'], $ev]); } catch (Throwable $e) {}
     }

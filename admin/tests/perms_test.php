@@ -103,6 +103,24 @@ foreach (['jefe' => 200, 'lector' => 200, 'recep' => 403, 'soloresa' => 403, 'na
 [, , $v1] = admin('jefe')->go("$A/calendriers/ver.json"); q('UPDATE bookings SET updated_at=? WHERE ref=?', [gmdate('Y-m-d H:i:s', time() + 5), $rT]); [, , $v2] = admin('jefe')->go("$A/calendriers/ver.json"); ok($v1['v'] !== $v2['v'], 'calendrier · la huella cambia cuando cambia una reserva');
 ok((new Nav)->go("$A/calendriers/ver.json")[0] !== 200, 'calendrier · huella sin sesión no');
 [$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
+/* atribuir chófer desde el calendario del admin: solo dirección, con csrf, el servidor valida la persona y avisa al chófer */
+$cdn = ['jefe' => admin('jefe'), 'gestor' => admin('gestor')]; $cdc = function (string $as) use ($cdn, $A): string { return preg_match('/"csrf":"([^"]+)"/', $cdn[$as]->go("$A/calendriers")[1] ?? '', $m) ? $m[1] : ''; };
+[, , $cj] = admin('jefe')->go("$A/calendriers/cal.json?from=$day&to=$day"); $tev = null; foreach ($cj['ev'] ?? [] as $e) { if (in_array($e['kc'], ['ville', 'depart', 'arrive'], true)) { $tev = $e; break; } }
+ok($tev !== null, 'asignar · hay un trayecto en el calendario');
+if ($tev) {
+    $asg = fn(string $as, array $b) => ($cdn[$as] ?? admin($as))->go("$A/calendriers/assign", ['_json' => true] + $b);
+    foreach (['lector', 'recep', 'soloresa', 'nada'] as $as) { [$c] = $asg($as, ['csrf' => 'x', 'ev' => $tev['id'], 'who' => 'Otro']); ok($c === 403 || $c === 302 || $c === 401, "asignar · $as denegado ($c)"); }
+    [$c] = (new Nav)->go("$A/calendriers/assign", ['_json' => true, 'csrf' => 'x', 'ev' => $tev['id'], 'who' => 'Otro']); ok($c !== 200, 'asignar · sin sesión no');
+    [$c] = $asg('jefe', ['csrf' => 'mal', 'ev' => $tev['id'], 'who' => 'Otro']); ok($c === 403, 'asignar · csrf falso rechazado');
+    $tk = $cdc('jefe'); ok($tk !== '', 'asignar · el panel trae su csrf');
+    [$c] = $asg('jefe', ['csrf' => $tk, 'ev' => 'basura', 'who' => 'Otro']); ok($c !== 200, 'asignar · ev inválido rechazado');
+    [$c] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => 'Inventado']); ok($c !== 200, 'asignar · persona fuera de la lista rechazada');
+    [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => 'Otro']); ok($c === 200 && ($r['ok'] ?? false) && ($r['who'] ?? '') === 'Otro', 'asignar · dirección asigna al chófer');
+    ok((q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === 'Otro', 'asignar · queda guardado en el servidor');
+    [, , $cj2] = admin('jefe')->go("$A/calendriers/cal.json?from=$day&to=$day"); $got = array_values(array_filter($cj2['ev'] ?? [], fn($e) => $e['id'] === $tev['id']))[0]['who'] ?? ''; ok($got === 'Otro', 'asignar · el calendario lo refleja');
+    [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => '']); ok($c === 200 && (q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === '', 'asignar · se puede retirar');
+    [$c] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer']); ok($c === 200, 'asignar · el gestor (dirección con edición) también puede');
+}
 [$c, , $js] = admin('jefe')->go("$A/calendriers/next.json?after=" . gmdate('Y-m-d', strtotime($day) - 86400 * 30)); ok($c === 200 && ($js['next'] ?? '') === $day, 'calendrier · la prochaine réservation se retrouve (' . ($js['next'] ?? '—') . ')');
 foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/next.json"); ok($c !== 200 && !str_contains($raw, '"next"'), "calendrier · $as sin next.json ($c)"); }
 [$c] = (new Nav)->go("$A/calendriers/next.json"); ok($c !== 200, 'calendrier · sin sesión no hay next.json');

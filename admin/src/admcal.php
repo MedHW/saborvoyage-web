@@ -6,6 +6,32 @@ declare(strict_types=1);
    Les liens iCal et la synchronisation ont déménagé dans /synchronisation (notify.php : calendars_page). */
 
 function admcal_money(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+/** Attribuer un chauffeur (ou, pour un check-in / check-out, un gestionnaire de logements) : direction seulement, même logique et mêmes avis que dans l'application. */
+function admcal_can_assign(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function admcal_assign_api(array $u): never {
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
+    if (!admcal_can_assign($u)) json_out(['error' => 'Votre rôle ne permet pas d\'attribuer.'], 403);
+    $ev = (string)($in['ev'] ?? ''); $who = (string)($in['who'] ?? '');
+    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) json_out(['error' => 'Événement inconnu.'], 400);
+    $b = booking_get($m[1]); if (!$b) json_out(['error' => 'Réservation introuvable.'], 404);
+    $d = json_decode((string)$b['details'], true) ?: [];
+    $day = str_ends_with($ev, '-back') ? (string)($d['rdate'] ?? $b['starts_on']) : (str_ends_with($ev, '-co') ? (string)$b['ends_on'] : (string)$b['starts_on']);
+    $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
+    $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
+    [$ok, $r] = tc_assign($as, $ev, $who);
+    if (!$ok) json_out(['error' => $r], 400);
+    if ($r !== $old) {   // avis au nouveau chauffeur, et à l'ancien s'il est retiré (comme dans l'application)
+        $sv = array_values(array_filter(app_services($day), fn($x) => $x['id'] === $ev)); $x = $sv[0] ?? null;
+        if ($x) {
+            if ($r !== '' && ($dr = app_driver_user($r))) app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($as));
+            if ($old !== '' && ($dr = app_driver_user($old))) app_notify((int)$dr['id'], 'unassign', app_t('unassign', app_lang_of($dr), app_summary($x)), '', $ev, 'uas:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($as));
+        }
+        if (function_exists('app_rev_bump')) app_rev_bump();
+    }
+    $col = $r !== '' ? (tc_colors([$r])[$r] ?? '') : '';
+    json_out(['ok' => true, 'who' => $r, 'whoc' => $col]);
+}
 function admcal_route(array $u, string $path): never {
     ensure_booking_schema(); ensure_tc_schema(); dgm_schema();
     if ($path === '/calendriers/cal.json') {
@@ -23,6 +49,7 @@ function admcal_route(array $u, string $path): never {
         $r = q("SELECT (SELECT COUNT(*) FROM bookings) b1, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b2, (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COALESCE(MAX(id),0) FROM mods) m1, (SELECT COUNT(*) FROM mods WHERE status='pending') m2, (SELECT COALESCE(MAX(id),0) FROM bk_log) l1")->fetch();
         json_out(['v' => substr(md5(json_encode(array_values($r ?: []))), 0, 12)]);
     }
+    if ($path === '/calendriers/assign') { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(['error' => 'méthode'], 405); admcal_assign_api($u); }
     if ($path === '/calendriers/next.json') {   // jour de la réservation payée la plus proche d'une date : un jour vide ne doit pas ressembler à une panne
         header('Cache-Control: no-store'); $a = is_string($_GET['after'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['after']) ? $_GET['after'] : today_ma();
         $w = "status='paid' AND (" . SV_SQL_REAL . " OR (is_test=1 AND details LIKE '%\"app_demo\":1%'))";
@@ -35,7 +62,8 @@ function admcal_route(array $u, string $path): never {
     $mgr = [];
     foreach (q("SELECT * FROM cal_users WHERE active=1 AND role IN ('stays','tours') ORDER BY name, username")->fetchAll() as $c)
         $mgr[] = ['name' => tc_label($c), 'role' => $c['role'], 'scope' => tc_scope($c)];
-    $boot = ['today' => today_ma(), 'lang' => 'fr', 'drivers' => $drivers, 'mgr' => $mgr, 'essai' => essai_env(),
+    $stays = array_map(fn($r) => trim((string)$r['name']) !== '' ? trim((string)$r['name']) : (string)$r['username'], q("SELECT name,username FROM cal_users WHERE active=1 AND role='stays' ORDER BY name, username")->fetchAll());
+    $boot = ['today' => today_ma(), 'lang' => 'fr', 'assign' => admcal_can_assign($u), 'csrf' => csrf(), 'stays' => $stays, 'drivers' => $drivers, 'mgr' => $mgr, 'essai' => essai_env(),
         'resa' => sup_allows($u, 'resa') && rcp_page($u, '/reservations'), 'mods' => function_exists('dgm_role_view') && dgm_role_view($u), 'sync' => sup_allows($u, 'calendriers')];
     $v = fn(string $f) => av($f);
     shell($u, 'cal', 'Calendrier',
