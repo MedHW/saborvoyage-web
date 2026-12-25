@@ -18,6 +18,9 @@ const TASK_CHECKS = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'l
 const TASK_EXP = ['fuel', 'parking', 'toll', 'wash', 'other'];
 const TASK_CUR = ['MAD', 'EUR', 'USD', 'GBP'];
 const TASK_FAR_M = 1500;        // fin déclarée à plus de 1,5 km de la destination : signalé à la direction, jamais bloquant
+const TASK_PAY = ['cash', 'card', 'online', 'unpaid', 'none'];   // espèces · terminal (carte) · déjà réglé en ligne · le client n'a pas payé · rien à encaisser (montant inconnu)
+/** Les applications installées avant ce contrôle envoient « send » sans champ « pay » : on les accepte (jamais de chauffeur bloqué) mais le dossier est signalé « paiement non déclaré ». À passer à false quand toutes les applications sont à jour. */
+const TASK_PAY_LEGACY_OK = true;
 const TASK_MAX_FILES = 60;      // par service
 const TASK_IMG_B64 = 8_000_000;
 
@@ -143,9 +146,39 @@ function task_flags(array $t, array $recs): array {
         if ($r['kind'] === 'exp' && !$r['file']) $f[] = 'noticket';
         if ($r['kind'] === 'docs') { $d = json_decode((string)$r['data'], true) ?: []; if (!empty($d['gap'])) $f[] = 'docs_gap'; if (!empty($d['legacy'])) $f[] = 'docs_legacy'; }
     }
+    $pr = array_values(array_filter($recs, fn($r) => $r['kind'] === 'pay'));
+    if (!$pr && $t['status'] !== 'run') $f[] = 'paymiss';
+    foreach ($pr as $r) { $d = json_decode((string)$r['data'], true) ?: []; if ($r['cat'] === 'unpaid') $f[] = 'unpaid'; elseif ($r['amount'] !== null && isset($d['due']) && (int)$r['amount'] < (int)$d['due']) $f[] = 'payshort'; }
     $ids = array_values(array_filter(array_map(fn($r) => (int)$r['file'], $recs)));
     if ($ids) { $in = implode(',', $ids); if (q("SELECT 1 FROM app_file a JOIN app_file b ON b.sha=a.sha AND b.id<>a.id WHERE a.id IN ($in) LIMIT 1")->fetch()) $f[] = 'dup'; }
     return array_values(array_unique($f));
+}
+/** Ce qui reste à encaisser sur place pour une réservation : lu SUR LE SERVEUR (réservation réelle + encaissements déjà déclarés dans l'application), jamais sur la parole du chauffeur.
+    known : montant connu (réservation du site ou saisie à la main avec un total) · full : tout est déjà payé en ligne · due : centimes restant à encaisser (0 si inconnu). */
+function task_pay_state(string $ref): array {
+    ensure_task_schema(); $o = ['known' => false, 'full' => false, 'due' => 0, 'cur' => 'MAD'];
+    if (!preg_match('/^SV-[A-Z0-9]{7}$/', $ref)) return $o;
+    $b = q('SELECT total_c, paid_c, currency, balance_paid_at FROM bookings WHERE ref=?', [$ref])->fetch();
+    if (!$b || (int)$b['total_c'] <= 0) return $o;
+    $cur = (string)($b['currency'] ?: 'MAD'); $online = !empty($b['balance_paid_at']) ? 0 : max(0, (int)$b['total_c'] - (int)$b['paid_c']);
+    $got = (int)(q("SELECT COALESCE(SUM(amount),0) s FROM app_rec WHERE kind='pay' AND cat IN ('cash','card') AND (ev=? OR ev LIKE ?)", [$ref, $ref . '-%'])->fetch()['s'] ?? 0);
+    return ['known' => true, 'full' => $online === 0, 'due' => max(0, $online - $got), 'cur' => $cur];
+}
+/** Dernier contrôle avant d'envoyer : valide le mode de paiement déclaré et retourne la ligne à écrire. Rien ne s'écrit ici. */
+function task_pay_check(string $ref, string $m, $amount, string $text): array {
+    if (!in_array($m, TASK_PAY, true)) throw new TaskError('pay');
+    $st = task_pay_state($ref); $cur = $st['cur']; $due = $st['due']; $settled = $st['known'] && $due === 0;
+    if ($m === 'online') {   // « déjà payé en ligne » ne se croit pas sur parole : la réservation doit être réglée
+        if (!$settled) throw new TaskError('pay_online', 409);
+        return ['cat' => $st['full'] ? 'online' : 'prior', 'amount' => null, 'cur' => $cur, 'body' => $text, 'data' => null, 'due' => 0, 'short' => false];
+    }
+    if ($m === 'none') { if ($st['known']) throw new TaskError('pay_none', 409); return ['cat' => 'none', 'amount' => null, 'cur' => $cur, 'body' => $text, 'data' => null, 'due' => 0, 'short' => false]; }
+    if ($settled) throw new TaskError('pay_paid', 409);   // plus rien à encaisser : seul « déjà réglé » est possible
+    if ($m === 'unpaid') { if ($text === '') throw new TaskError('pay_text'); return ['cat' => 'unpaid', 'amount' => null, 'cur' => $cur, 'body' => $text, 'data' => ['due' => $due], 'due' => $due, 'short' => true]; }
+    $a = task_amount($amount); if ($a === null && $st['known']) $a = $due;
+    if (!$a) throw new TaskError('pay_amount');
+    if ($st['known'] && $a > $due) throw new TaskError('pay_over');
+    return ['cat' => $m, 'amount' => $a, 'cur' => $cur, 'body' => $text, 'data' => $st['known'] ? ['due' => $due] : null, 'due' => $due, 'short' => $st['known'] && $a < $due];
 }
 /** Dossier d'un service pour une personne. $level décide de tout ce qui sort : rien d'autre ne filtre plus loin. */
 function task_view(array $t, string $level, int $uid = 0, bool $legacy = false): array {
@@ -173,7 +206,7 @@ function task_view(array $t, string $level, int $uid = 0, bool $legacy = false):
 function task_list(string $status, int $limit = 60): array {
     ensure_task_schema();
     $ord = $status === 'ok' ? 'ok_at DESC' : ($status === 'sent' ? 'sent_at' : 'started_at DESC');
-    return array_map(function ($t) { $v = task_view($t, 'full'); $s = ['exp' => 0, 'files' => 0, 'stars' => null]; foreach ($v['recs'] as $r) { if ($r['kind'] === 'exp') $s['exp'] += $r['amount']; if ($r['file']) $s['files']++; if ($r['kind'] === 'rate') $s['stars'] = $r['num']; } unset($v['recs']); return $v + ['sum' => $s]; },
+    return array_map(function ($t) { $v = task_view($t, 'full'); $s = ['exp' => 0, 'files' => 0, 'stars' => null, 'pay' => null, 'pay_c' => null]; foreach ($v['recs'] as $r) { if ($r['kind'] === 'exp') $s['exp'] += $r['amount']; if ($r['file']) $s['files']++; if ($r['kind'] === 'rate') $s['stars'] = $r['num']; if ($r['kind'] === 'pay') { $s['pay'] = $r['cat']; $s['pay_c'] = $r['amount']; } } unset($v['recs']); return $v + ['sum' => $s]; },
         q("SELECT * FROM app_task WHERE status=? ORDER BY $ord LIMIT " . $limit, [$status])->fetchAll());
 }
 function task_counts(): array { ensure_task_schema(); $o = ['sent' => 0, 'back' => 0, 'run' => 0, 'ok' => 0]; foreach (q('SELECT status, COUNT(*) c FROM app_task GROUP BY status')->fetchAll() as $r) $o[$r['status']] = (int)$r['c']; return $o; }
@@ -303,6 +336,14 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
                 $tip = task_amount($in['tip'] ?? ''); $cur = in_array($in['cur'] ?? 'MAD', TASK_CUR, true) ? (string)($in['cur'] ?? 'MAD') : 'MAD';
                 $st = (int)($in['stars'] ?? 0); if ($st < 0 || $st > 5) throw new TaskError('stars');
                 $txt = task_text($in['text'] ?? '');
+                if (!q("SELECT 1 FROM app_rec WHERE ev=? AND kind='pay'", [$ev])->fetch()) {   // dernier contrôle : le paiement. Un service renvoyé puis complété ne le redemande pas.
+                    if (isset($in['pay'])) {
+                        $ref = (string)(((json_decode((string)$t['snap'], true) ?: [])['ref'] ?? '') ?: substr($ev, 0, 10));
+                        $py = task_pay_check($ref, (string)$in['pay'], $in['pay_amount'] ?? '', task_text($in['pay_text'] ?? '', 300));
+                        task_rec($u, $ev, 'pay', $cid . ':p', ['cat' => $py['cat'], 'amount' => $py['amount'], 'cur' => $py['cur'], 'body' => $py['body'], 'data' => $py['data'], 'pos' => $pos]);
+                        if ($py['short']) $after[] = function () use ($u, $s, $ev, $py) { foreach (app_bosses() as $b) if (tc_sees_money($b)) app_notify((int)$b['id'], 'unpaid', app_t('unpaid', app_lang_of($b), tc_label($u)), app_summary($s) . ' · ' . ($py['cat'] === 'unpaid' ? 'non payé' : 'encaissement partiel'), $ev, 'unp:' . $ev . ':' . $b['id'], tc_label($u)); };
+                    } elseif (!TASK_PAY_LEGACY_OK) throw new TaskError('pay');
+                }
                 if ($tip) task_rec($u, $ev, 'tip', $cid . ':t', ['amount' => $tip, 'cur' => $cur]);
                 if ($st) task_rec($u, $ev, 'rate', $cid . ':r', ['num' => $st, 'body' => $txt]); elseif ($txt !== '') task_rec($u, $ev, 'comment', $cid . ':c', ['body' => $txt]);
                 task_rec($u, $ev, 'sent', $cid, ['pos' => $pos]);

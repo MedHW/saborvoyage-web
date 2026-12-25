@@ -31,6 +31,9 @@ const X = {
   back_t: ['À compléter', 'To complete', 'Por completar', 'يجب إكمال'], manifest: ['Manifeste', 'Manifest', 'Manifiesto', 'البيان'], odo: ['Compteur', 'Odometer', 'Kilometraje', 'العداد'], resend: ['Renvoyer à la direction', 'Send again', 'Volver a enviar', 'إعادة الإرسال'],
   q_wait: ['Sans réseau · %a en attente', 'No network · %a waiting', 'Sin red · %a en espera', 'بلا شبكة · %a في الانتظار'], q_send: ['Envoi…', 'Sending…', 'Enviando…', 'جارٍ الإرسال…'], q_quit: ['Des envois attendent le réseau. Touchez encore pour les perdre et sortir.', 'Items are waiting for network. Tap again to lose them and sign out.', 'Hay envíos esperando red. Toca otra vez para perderlos y salir.', 'هناك إرسالات بانتظار الشبكة. المس مجددًا للخروج وفقدانها.'],
   itin: ['Itinéraire', 'Directions', 'Itinerario', 'المسار'], call: ['Appeler', 'Call', 'Llamar', 'اتصال'], opens: ['À terminer', 'To finish', 'Por terminar', 'للإنهاء'],
+  pay_h_due: ['Reste à encaisser : %a', 'Left to collect: %a', 'Pendiente de cobrar: %a', 'المتبقي للتحصيل: %a'], pay_h_full: ['Tout est déjà payé en ligne.', 'Fully paid online.', 'Todo está pagado online.', 'كل شيء مدفوع عبر الإنترنت.'], pay_h_done: ['Tout est déjà réglé.', 'Everything is settled.', 'Todo está ya liquidado.', 'تمت تسوية كل شيء.'], pay_h_unk: ['Montant inconnu : indiquez ce que vous encaissez.', 'Amount unknown: enter what you collect.', 'Importe desconocido: indica lo que cobras.', 'المبلغ غير معروف: أدخل ما تحصّله.'],
+  pay_amt: ['Montant encaissé', 'Amount collected', 'Importe cobrado', 'المبلغ المحصّل'], pay_why: ['Pourquoi ? (obligatoire)', 'Why? (required)', '¿Por qué? (obligatorio)', 'لماذا؟ (إلزامي)'], pay_last: ['Dernière vérification', 'Last check', 'Última comprobación', 'التحقق الأخير'],
+  e_pay: ['Indiquez comment le client a payé.', 'Say how the client paid.', 'Indica cómo ha pagado el cliente.', 'حدد كيف دفع العميل.'], e_pay_online: ['Cette réservation n\'est pas entièrement payée en ligne.', 'This booking is not fully paid online.', 'Esta reserva no está pagada del todo online.', 'هذا الحجز غير مدفوع بالكامل عبر الإنترنت.'], e_pay_none: ['Un montant est dû : espèces, carte ou « n\'a pas payé ».', 'An amount is due: cash, card or "did not pay".', 'Hay un importe pendiente: efectivo, datáfono o «no ha pagado».', 'هناك مبلغ مستحق: نقدًا أو بطاقة أو «لم يدفع».'], e_pay_paid: ['Tout est déjà réglé : choisissez « Déjà payé ».', 'Everything is settled: choose "Already paid".', 'Todo está liquidado: elige «Ya pagado».', 'تمت التسوية: اختر «مدفوع».'], e_pay_text: ['Expliquez pourquoi le client n\'a pas payé.', 'Explain why the client did not pay.', 'Explica por qué no ha pagado.', 'اشرح لماذا لم يدفع.'], e_pay_amount: ['Indiquez le montant encaissé.', 'Enter the amount collected.', 'Indica el importe cobrado.', 'أدخل المبلغ المحصّل.'], e_pay_over: ['Le montant dépasse ce qui reste à payer.', 'The amount is more than what is left to pay.', 'El importe supera lo que falta por pagar.', 'المبلغ أكبر من المتبقي.'],
   e_img_none: ['Il manque la photo.', 'The photo is missing.', 'Falta la foto.', 'الصورة ناقصة.'], e_img_bad: ['Photo illisible. Reprenez-la.', 'Unreadable photo. Take it again.', 'Foto ilegible. Repítela.', 'صورة غير صالحة. أعدها.'], e_km: ['Écrivez les kilomètres.', 'Type the kilometres.', 'Escribe los kilómetros.', 'اكتب الكيلومترات.'], e_km_less: ['Moins que le compteur au départ. Vérifiez le chiffre.', 'Lower than at the start. Check the number.', 'Menos que al salir. Revisa el número.', 'أقل من عداد الانطلاق. تحقق من الرقم.'], e_checks: ['Répondez pour chaque point.', 'Answer every item.', 'Responde a cada punto.', 'أجب عن كل نقطة.'], e_car_note: ['Décrivez le problème.', 'Describe the problem.', 'Describe el problema.', 'صف المشكلة.'], e_car_pick: ['Choisissez la voiture.', 'Choose the car.', 'Elige el coche.', 'اختر السيارة.'], e_amount: ['Montant invalide.', 'Invalid amount.', 'Importe no válido.', 'مبلغ غير صالح.'], e_text: ['Écrivez un texte.', 'Write something.', 'Escribe un texto.', 'اكتب نصًا.'], e_notmine: ['Ce service n\'est plus à vous.', 'This service is no longer yours.', 'Este servicio ya no es tuyo.', 'هذه الخدمة لم تعد لك.'], e_locked: ['Service déjà envoyé.', 'Service already sent.', 'Servicio ya enviado.', 'الخدمة أُرسلت بالفعل.'], e_x: ['Refusé par le serveur. Reprenez cette étape.', 'Refused by the server. Redo this step.', 'Rechazado por el servidor. Repite esta etapa.', 'رفضه الخادم. أعد هذه المرحلة.']
 };
 const IC = { cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.8"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', doc: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>', odo: '<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/>', down: '<path d="m6 9 6 6 6-6"/>', chev: '<path d="m7 5 7 7-7 7M13 5l7 7-7 7"/>', star: '<path d="m12 2.500 2.900 6.200 6.800.8-5 4.600 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.600 6.800-.8z"/>', arr: '<path d="M5 12h14M13 6l6 6-6 6"/>', ok: '<path d="m4 12 5 5L20 6"/>', nav: '<path d="m3 11 18-8-8 18-2-8z"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>' };
@@ -154,6 +157,19 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     if (k === 'close') { const p = last('tip'); return p && p.amount ? SVTask.money(p.amount, p.cur, o.lang()) : ''; }
     return '';
   }
+
+  /* Dernier contrôle avant d'envoyer : comment le client a payé. Le serveur vérifie tout ; ici on ne propose que ce qui est possible. */
+  function payCard(s, f) {
+    const p = s && s.pay ? s.pay : null, known = !!(p && p.known), settled = known && p.due === 0, cu = p ? p.cur : 'MAD', m = f.pm;
+    const hint = !p ? '' : settled ? T(p.full ? 'pay_h_full' : 'pay_h_done') : known ? T('pay_h_due', SVTask.money(p.due, cu, o.lang())) : T('pay_h_unk');
+    const chip = (k, on) => `<button type="button" data-set="pm:${k}" aria-pressed="${m === k}" ${on === false ? 'disabled' : ''}>${esc(RT('pay_' + k))}</button>`;
+    if ((m === 'cash' || m === 'card') && f.pamt === undefined && known) f.pamt = String(p.due / 100).replace('.', ',');
+    return `<div class="tr-c tr-pay"><h2>${esc(RT('pay'))}<small>${esc(T('pay_last'))}</small></h2>${hint ? `<p class="tr-h">${esc(hint)}</p>` : ''}`
+      + `<div class="ch" role="radiogroup" aria-label="${esc(RT('pay'))}">${settled ? '' : chip('cash') + chip('card')}${chip('online', !p || settled)}${p && !known ? chip('none') : ''}</div>`
+      + (m === 'cash' || m === 'card' ? `<label class="kmf"><input inputmode="decimal" data-f="pamt" maxlength="9" placeholder="0" aria-label="${esc(T('pay_amt'))}" value="${esc(f.pamt || '')}"><b>${esc(cu)}</b></label>` : '')
+      + (settled ? '' : `<button type="button" class="tr-np" data-set="pm:unpaid" aria-pressed="${m === 'unpaid'}">${esc(RT('pay_unpaid'))}</button>`)
+      + (m === 'unpaid' ? `<input class="ln" maxlength="300" data-f="ptext" placeholder="${esc(T('pay_why'))}" value="${esc(f.ptext || '')}">` : '') + `</div>`;
+  }
   function body(v) {
     if (!t && !o.svc(ev) && !Q.some(q => q.ev === ev)) return [`<p class="tr-h">${esc(RT('loading'))}</p>`, ''];
     const s = o.svc(ev) || v.snap || {}, f = form(v.stage), st = v.stage, stay = v.kind === 'ci' || v.kind === 'co'; let h = '', foot = '';
@@ -192,7 +208,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     }
     if (st === 'close') {
       const cu = f.cur || 'MAD';
-      h += `<div class="tr-c"><h2>${esc(T('tip'))}<small>${esc(T('tip_n'))}</small></h2><div class="tp"><label class="kmf"><input inputmode="decimal" data-f="tip" maxlength="8" placeholder="0" aria-label="${esc(T('tip'))}" value="${esc(f.tip || '')}"><b data-cur>${cu}</b></label><div class="ch">${CUR.map(c => `<button type="button" data-set="cur:${c}" aria-pressed="${cu === c}">${c}</button>`).join('')}</div></div></div>`
+      h += payCard(s, f) + `<div class="tr-c"><h2>${esc(T('tip'))}<small>${esc(T('tip_n'))}</small></h2><div class="tp"><label class="kmf"><input inputmode="decimal" data-f="tip" maxlength="8" placeholder="0" aria-label="${esc(T('tip'))}" value="${esc(f.tip || '')}"><b data-cur>${cu}</b></label><div class="ch">${CUR.map(c => `<button type="button" data-set="cur:${c}" aria-pressed="${cu === c}">${c}</button>`).join('')}</div></div></div>`
         + `<div class="tr-c"><h2>${esc(T('rate'))}</h2><div class="stars" role="radiogroup" aria-label="${esc(T('rate'))}">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${+f.stars === n}" class="${n <= (f.stars || 0) ? 'on' : ''}" data-star="${n}" aria-label="${n} / 5">${I('star')}</button>`).join('')}</div><input class="ln" maxlength="600" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}"></div>`
         + tiles(v, [['exp', 'bill'], ['photo', 'cam'], ['note', 'note']]) + sent(v);
       foot = `<button type="button" class="bt big go" data-send>${esc(T('send'))}</button>`;
@@ -260,9 +276,15 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     delete F[ev + '|' + k]; sheet = null; await push({ photo: 'photo', manifest: 'manifest', odo: 'odo_end', note: 'comment', exp: 'expense' }[k], b);
   }
   async function sendAll() {
-    const v = view(), f = v.status === 'back' ? {} : form('close'); err = ''; const tip = String(f.tip || '').replace(/\s/g, '');
+    const v = view(), back = v.status === 'back', f = back ? {} : form('close'); err = ''; const tip = String(f.tip || '').replace(/\s/g, ''), pay = {};
     if (tip && !/^\d{1,7}([.,]\d{1,2})?$/.test(tip)) return fail('e_amount');
-    const g = await quick(); await push('send', { tip, cur: f.cur || 'MAD', stars: +f.stars || 0, text: (f.text || '').trim(), ...g }); delete F[ev + '|close'];
+    if (!back) {   // le paiement est la dernière vérification : sans lui, rien ne part
+      const m = f.pm, a = String(f.pamt || '').replace(/\s/g, ''); if (!m) return fail('e_pay');
+      if ((m === 'cash' || m === 'card') && a && !/^\d{1,7}([.,]\d{1,2})?$/.test(a)) return fail('e_amount');
+      if (m === 'unpaid' && !(f.ptext || '').trim()) return fail('e_pay_text');
+      pay.pay = m; if (m === 'cash' || m === 'card') pay.pay_amount = a; if (m === 'unpaid') pay.pay_text = (f.ptext || '').trim();
+    }
+    const g = await quick(); await push('send', { tip, cur: f.cur || 'MAD', stars: +f.stars || 0, text: (f.text || '').trim(), ...pay, ...g }); delete F[ev + '|close'];
   }
 
   /* ---------- Ouverture ---------- */
