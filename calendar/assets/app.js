@@ -823,7 +823,7 @@ async function boot() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');
-  try { await load(dd || undefined); } catch (e) {}
+  try { await load(dd || undefined); } catch (e) { console.error(e); }
   if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
   if (S.data.role === 'driver') { await trip.boot(); render(); }
   if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
