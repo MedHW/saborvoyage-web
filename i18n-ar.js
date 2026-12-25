@@ -4,8 +4,8 @@
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
 "Complet":"نفدت المقاعد",
-"Complet pour le moment. Écrivez-nous sur WhatsApp pour une autre date.":"اكتملت الحجوزات حاليا. راسلونا على واتساب لموعد آخر.",
-"Cette excursion est complète pour le moment. Écrivez-nous sur WhatsApp.":"هذه الرحلة مكتملة حاليا. راسلونا على واتساب.",
+"Temporairement complet. De nouvelles places arrivent bientôt.":"المقاعد مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
+"Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"هذه الرحلة مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"المسوا علامة لرؤية السكن والمسارات نحو المطار ووسط المدينة والمحطات.",
 "Carte des logements":"خريطة أماكن الإقامة",

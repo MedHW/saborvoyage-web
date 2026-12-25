@@ -4,8 +4,8 @@
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
 "Complet":["Sold out", "Agotado"],
-"Complet pour le moment. Écrivez-nous sur WhatsApp pour une autre date.":["Sold out for now. Message us on WhatsApp for another date.", "Agotado por ahora. Escríbanos por WhatsApp para otra fecha."],
-"Cette excursion est complète pour le moment. Écrivez-nous sur WhatsApp.":["This excursion is sold out for now. Message us on WhatsApp.", "Esta excursión está agotada por ahora. Escríbanos por WhatsApp."],
+"Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
+"Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":["Tap a marker to see the stay and the trips to the airport, the city centre and the stations.", "Toca un marcador para ver el alojamiento y los trayectos al aeropuerto, al centro y a las estaciones."],
 "Carte des logements":["Map of stays", "Mapa de alojamientos"],
