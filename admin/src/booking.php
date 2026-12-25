@@ -579,6 +579,7 @@ function acc_clash(string $acc, string $unit, string $a, string $b, string $exce
 /* ---------- Creacion ---------- */
 function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiBy: propietario que crea un ENSAYO desde /essais (sin anti-bots ni plazos; nunca desde la web pública)
     ensure_booking_schema();
+    if ($essaiBy === null && essai_env() && !essai_key_ok((string)($in['essai_key'] ?? ''))) throw new BookingError('Site de test : code d\'accès requis.', 403, ['code' => 'essai_key']);   // la web de pruebas solo reserva con el PIN del equipo
     $pc = pay_cfg(); if ($essaiBy !== null || essai_env()) essai_bypass(true);   // entorno de pruebas: sin plazos mínimos, para ensayar el mismo día
     if ($pc['gateway'] === 'none' && $essaiBy === null) throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
     $ip = client_ip();

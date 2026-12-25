@@ -15,6 +15,35 @@ const ESSAI_CODE = 'PRUEBAREALSIMO';
 const ESSAI_WEB_MAX = 300;     // réservations d'essai du site gardées au plus par 24 h
 const ESSAI_WEB_IP = 60;        // et par adresse IP et par heure
 
+/* ---------- Acceso a la WEB de pruebas (essai.*): PIN pedido una vez por móvil y comprobado en el servidor al reservar ----------
+   Solo protege la web pública de pruebas: no tiene nada que ver con las cuentas del admin ni de la app. El PIN se guarda como hash
+   (meta essai_pin); mientras un propietario no lo cambie en Essais vale el de arranque, también guardado solo como hash. */
+const ESSAI_PIN_SEED = '$2y$10$BvzisSOSnk2c9UpwpToXsu6u.VmXgV2PNQmh/kqbhQ5NqPeoYzmt.';
+function essai_pin_hash(): string { try { $v = q('SELECT v FROM meta WHERE k=?', ['essai_pin'])->fetch(); if ($v && $v['v'] !== '') return (string)$v['v']; } catch (Throwable $e) {} return ESSAI_PIN_SEED; }
+function essai_pin_token(): string { return hash_hmac('sha256', 'essai-access', (string)(cfg()['secret'] ?? '') . '|' . essai_pin_hash()); }
+function essai_key_ok(?string $k): bool { return essai_env() && is_string($k) && $k !== '' && hash_equals(essai_pin_token(), $k); }
+function essai_pin_set(string $pin): void {
+    if (!preg_match('/^\d{4,8}$/', $pin)) throw new BookingError('Le code d\'accès compte de 4 à 8 chiffres.');
+    $h = password_hash($pin, PASSWORD_BCRYPT);
+    if (q('SELECT 1 FROM meta WHERE k=?', ['essai_pin'])->fetch()) q('UPDATE meta SET v=? WHERE k=?', [$h, 'essai_pin']); else q('INSERT INTO meta (k,v) VALUES (?,?)', ['essai_pin', $h]);
+}
+/** POST /api/essai/access : {pin} → {ok,key} ; {key} → {ok} (comprobación). Intentos limitados por conexión y en total. */
+function essai_access_api(array $in): array {
+    if (!essai_env()) json_out(['error' => 'not found'], 404);
+    if (isset($in['key'])) return ['ok' => essai_key_ok((string)$in['key'])];
+    $ik = 'essai_ip:' . substr(sha1(client_ip()), 0, 12); $iv = explode('|', (string)(q('SELECT v FROM meta WHERE k=?', [$ik])->fetch()['v'] ?? '0|0')); $ic = (int)$iv[0]; $iw = (int)($iv[1] ?? 0);
+    if ($iw < time() - 900) { $ic = 0; $iw = time(); }
+    if ($ic >= 6) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429);
+    $iv2 = ($ic + 1) . '|' . $iw; if (q('SELECT 1 FROM meta WHERE k=?', [$ik])->fetch()) q('UPDATE meta SET v=? WHERE k=?', [$iv2, $ik]); else q('INSERT INTO meta (k,v) VALUES (?,?)', [$ik, $iv2]);
+    $n = (int)(q('SELECT v FROM meta WHERE k=?', ['essai_pin_try'])->fetch()['v'] ?? 0); $w = (int)(q('SELECT v FROM meta WHERE k=?', ['essai_pin_win'])->fetch()['v'] ?? 0);
+    if ($w < time() - 3600) { $n = 0; $w = time(); }
+    if ($n >= 60) throw new BookingError('Trop d\'essais. Réessayez plus tard.', 429);
+    foreach ([['essai_pin_try', (string)($n + 1)], ['essai_pin_win', (string)$w]] as [$k, $v]) { if (q('SELECT 1 FROM meta WHERE k=?', [$k])->fetch()) q('UPDATE meta SET v=? WHERE k=?', [$v, $k]); else q('INSERT INTO meta (k,v) VALUES (?,?)', [$k, $v]); }
+    $pin = preg_replace('/\D/', '', (string)($in['pin'] ?? ''));
+    if ($pin === '' || !password_verify($pin, essai_pin_hash())) throw new BookingError('Code incorrect.', 403);
+    return ['ok' => true, 'key' => essai_pin_token()];
+}
+
 /** Interruptor interno: mientras se crea un ensayo desde /essais no se aplican los plazos mínimos de reserva (para poder ensayar «dentro de 10 minutos»). Nunca lo activa la web pública. */
 function essai_bypass(?bool $set = null): bool { static $on = false; if ($set !== null) $on = $set; return $on; }
 function essai_is_code(string $c): bool { return $c === ESSAI_CODE; }
@@ -157,6 +186,8 @@ function essai_page(array $u): never {
                 $go(essai_purge((string)($_POST['ref'] ?? ''), $u) ? 'Essai supprimé.' : 'Essai introuvable.');
             } elseif ($do === 'purge_all') {
                 $go(essai_purge_all($u) . ' essai(s) supprimé(s).');
+            } elseif ($do === 'pin') {
+                try { essai_pin_set(preg_replace('/\D/', '', (string)($_POST['pin'] ?? ''))); $go('Code d\'accès du site de test modifié.'); } catch (BookingError $x) { $err = $x->getMessage(); }
             } elseif ($do === 'catalogue') {
                 try { $go('Catalogue réel copié : ' . essai_import_catalogue($u) . ' fiches (lecture seule, rien n\'est modifié sur le site réel).'); } catch (BookingError $e) { $err = $e->getMessage(); }
             } elseif ($do === 'create') {
@@ -204,6 +235,7 @@ function essai_page(array $u): never {
         . ($ok ? '<p class="rs-note ok" role="status">' . h($ok) . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
         . '<p class="hint">Entorno de pruebas: aquí el código <b>' . h(ESSAI_CODE) . '</b> funciona en la web de pruebas, sin pagos, correos ni Telegram reales.</p>'
         . '<form method="post" action="' . $self . '" class="sv-card" style="max-width:820px;margin:0 0 14px">' . $csrf . '<input type="hidden" name="do" value="catalogue"><p class="hint">Mêmes logements, excursions (complètes aujourd\'hui comprises), véhicules et prix que le site réel. Copie en lecture seule : ni clients ni réservations.</p><button class="sv-btn ghost">Charger le catalogue réel</button></form>'
+        . '<form method="post" action="' . $self . '" class="sv-card" style="max-width:820px;margin:0 0 14px">' . $csrf . '<input type="hidden" name="do" value="pin"><p class="hint">Code d\'accès à la <b>web</b> de test (essai.saborvoyage.com), demandé une fois par téléphone. Il ne concerne ni l\'administration ni l\'application.</p><input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="Nouveau code (4 à 8 chiffres)" autocomplete="off" style="max-width:260px"> <button class="sv-btn ghost">Changer le code</button></form>'
         . '<h2>Créer un essai</h2>' . $form
         . '<h2>Essais en cours</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul><form method="post" action="' . $self . '" onsubmit="return confirm(\'Supprimer tous les essais pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge_all"><button class="sv-btn ghost">Tout supprimer</button></form>' : '<p class="hint">Aucun essai.</p>')
         . '</div>';

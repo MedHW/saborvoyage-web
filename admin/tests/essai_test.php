@@ -25,7 +25,7 @@ db()->exec("DELETE FROM bookings WHERE ref LIKE 'SV-%'");
 $off = random_int(100, 3000); $day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * ($n + $off));
 $cat = doc_all(); $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0 && empty($e['soldout'])) { $exc = $e; break; }
 $acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
-$in = fn(array $x, string $promo = ESSAI_CODE) => $x + ['accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'promo' => $promo, 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
+$in = fn(array $x, string $promo = ESSAI_CODE) => $x + ['essai_key' => essai_pin_token(), 'accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'promo' => $promo, 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
 $mkExc = fn(int $n) => $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day($n), 'n' => 2, 'hotel' => 'Riad Test']);
 $webSoon = function () use ($in, $day) { $soon = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+10 minutes'); $msg = ''; try { booking_create(['kind' => 'transfer', 'from' => ['id' => 'rak', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6069, 'lng' => -8.0363], 'to' => ['id' => 'mk-jemaa', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6258, 'lng' => -7.9891], 'd' => $soon->format('Y-m-d'), 't' => $soon->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'] + $in([], '')); } catch (BookingError $e) { $msg = $e->getMessage(); } return $msg; };
 
@@ -76,6 +76,21 @@ ok($ba['status'] === 'paid' && (int)$ba['is_test'] === 1, 'alojamiento de ensayo
 ok(acc_clash((string)$acc['id'], (string)$unit['id'], $day(50), $day(53), '') === null, 'un alojamiento de ensayo no bloquea las fechas reales');
 $msg = $webSoon();
 ok($msg === '', 'en el entorno de pruebas la web tampoco aplica el plazo mínimo (ensayo del mismo día)');
+/* --- PIN de la web de pruebas --- */
+$noKey = $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day(40), 'n' => 2, 'hotel' => 'x']); unset($noKey['essai_key']);
+$c403 = 0; try { booking_create($noKey); } catch (BookingError $e) { $c403 = $e->http; }
+ok($c403 === 403, 'web de pruebas: sin PIN no se puede reservar (403)');
+$bad = ['essai_key' => 'zz'] + $noKey; $c2 = 0; try { booking_create($bad); } catch (BookingError $e) { $c2 = $e->http; }
+ok($c2 === 403, 'web de pruebas: una clave falsa tampoco');
+$ok1 = essai_access_api(['pin' => '4865']);
+ok(!empty($ok1['ok']) && $ok1['key'] === essai_pin_token() && essai_access_api(['key' => $ok1['key']])['ok'] === true && essai_access_api(['key' => 'x'])['ok'] === false, 'PIN de arranque correcto → clave válida; clave falsa → no');
+$w = 0; try { essai_access_api(['pin' => '1111']); } catch (BookingError $e) { $w = $e->http; }
+ok($w === 403, 'PIN incorrecto → 403');
+essai_pin_set('7391'); $k0 = $ok1['key'];
+ok(essai_key_ok($k0) === false && essai_access_api(['pin' => '7391'])['ok'] === true, 'un propietario cambia el PIN: las claves antiguas dejan de valer');
+$short = false; try { essai_pin_set('12'); } catch (BookingError $e) { $short = true; } ok($short, 'el PIN exige 4 a 8 cifras');
+$lim = 0; for ($i = 0; $i < 9; $i++) { try { essai_access_api(['pin' => '0000']); } catch (BookingError $e) { $lim = $e->http; } }
+ok($lim === 429, 'intentos de PIN limitados (429)');
 /* --- cliente de la web SIN código, el mismo día (guion de la reunión): todo es ensayo y llega al calendario/app --- */
 $pl = fn($id) => essai_place($id, 'x');
 $cities = array_values(array_filter(loc_base(), fn($l) => ($l['type'] ?? '') !== 'airport' && ($l['city'] ?? '') === 'Marrakech'));

@@ -126,6 +126,10 @@ function book_invoice_links(array $b): array {
 }
 function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage()] + $e->extra, $e->http); }
 
+if ($path === '/api/essai/access' && in_array($method, ['POST', 'OPTIONS'], true)) {
+    public_cors('POST, OPTIONS'); ensure_booking_schema();
+    try { header('Cache-Control: no-store'); json_out(essai_access_api(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
     if ($method === 'POST') rate_limit('bk', 12, 600);
