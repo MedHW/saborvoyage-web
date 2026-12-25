@@ -43,7 +43,27 @@ function totp_page(array $u, string $err = ''): never {
 /* Apparence de l'administration : menu latéral (chargé depuis assets/ui.css). */
 function ui_variant(): string { return 'a'; }
 function adm_js(): string { return '<script src="/assets/pwtoggle.js?v=' . av('pwtoggle.js') . '"></script><script src="/assets/adm-i18n.js?v=' . av('adm-i18n.js') . '"></script><script src="/assets/adm-dict.js?v=' . av('adm-dict.js') . '"></script>'; }
-function ui_css(): string { return '<style>@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui.css?v=' . av('ui.css') . '">'; }
+function ui_css(): string { return '<style>@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style><link rel="stylesheet" href="/assets/ui.css?v=' . av('ui.css') . '">' . (essai_env() ? essai_theme() : ''); }
+/** Admin de pruebas (admin-essai): mismo amarillo y misma banda que la app SV ESSAI (#F2B705, texto #1C1B18, «ESSAI · MODE TEST»), fondo apenas más cálido.
+ *  Solo se emite en el entorno de pruebas: el admin real no cambia en nada. */
+function essai_theme(): string {
+    return '<style id="essai-theme">'
+      . 'html body.ui{--paper:#F8F1D8;--surface:#FFFCEF;--line:#E2D8AE;--line2:#F0E7C6;padding-top:22px}'
+      . 'html body.ui::before{content:"ESSAI \00B7  MODE TEST";position:fixed;z-index:2147483000;left:0;right:0;top:0;height:22px;line-height:22px;text-align:center;font:700 12px/22px system-ui,sans-serif;letter-spacing:.14em;color:#1C1B18;background:#F2B705;pointer-events:none}'
+      . 'html .sv-top{background:#F2B705;color:#1C1B18}'
+      . 'html .sv-top .brand,html .sv-top .nv a,html .sv-top .nv a:hover,html .sv-top .nv a.on{color:#1C1B18}'
+      . 'html .sv-top .brand img{filter:brightness(0);opacity:1}'
+      . 'html .sv-top .nv a{color:#2B2410}html .sv-top .nv .gl{color:#5C4A00}html .sv-top .nv a.out{color:#3B2F08}'
+      . 'html .sv-top .nv a .ni{opacity:.8}html .sv-top .nv a.on .ni{opacity:1;color:#1C1B18}html .sv-top .nv a:hover{background:rgba(28,27,24,.08)}'
+      . 'html .ui-a .nv .g a.on,html .nv .g a.on{background:rgba(28,27,24,.14);border-left-color:#1C1B18;color:#1C1B18;font-weight:700}'
+      . 'html .ui-a .sv-top .brand{border-bottom-color:rgba(28,27,24,.22)}html .ui-a .nv .g a.out{border-top-color:rgba(28,27,24,.22)}'
+      . 'html .sv-top .nv-s input,html .nv-s input{background:rgba(255,255,255,.6) !important;border-color:rgba(28,27,24,.3) !important;color:#1C1B18 !important}html .nv-s input::placeholder{color:#5C4A00 !important}html .nv-s kbd{color:#5C4A00;border-color:rgba(28,27,24,.35)}'
+      . 'html .sv-top .nv-t{border-color:rgba(28,27,24,.45) !important;color:#1C1B18 !important}html .adm-lang{opacity:.8}html .adm-lang button{color:#3B2F08}html .adm-lang button[aria-pressed=true]{color:#1C1B18}'
+      . '@media(min-width:900px){html .ui-a .sv-top{top:22px}}'
+      . '@media(max-width:899px){html .sv-top{top:22px}html .nv{top:70px;background:#F2B705}html .nv .g a{border-bottom-color:rgba(28,27,24,.2)}'
+      . 'html .ui-a .tabbar{background:#F2B705;border-top-color:rgba(28,27,24,.3)}html .tabbar a,html .tabbar button{color:#3B2F08}html .tabbar a.on{color:#1C1B18}html .tabbar a.on::before{background:#1C1B18}}'
+      . '</style>';
+}
 function ui_body(string $extra = ''): string { return trim(($extra === '' ? 'sv-bare ' : '') . $extra . ' ui ui-' . ui_variant()); }
 /** Pastille du menu : réservations à regarder (paiement à vérifier ou solde à encaisser). */
 function nav_todo(): int {
@@ -70,7 +90,7 @@ function topbar(array $u, string $cur = ''): string {
         'users' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/>', 'tasks' => '<path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/>', 'suivi' => '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 14l2 2 4-4"/>',
         'tg' => '<path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/>', 'log' => '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
         'trajets' => '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/>', 'account' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.4c1.2-2 3.3-3.4 5.8-3.4s4.6 1.4 5.8 3.4"/>',
-        'out' => '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
+        'out' => '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>', 'essai' => '<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8"/>',
     ];
     $nsv = fn($k) => '<svg class="ni" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($ni[$k] ?? '') . '</svg>';
     $l = fn($href, $t, $k, $extra = '') => !sup_allows($u, sup_section_of($href)) || !rcp_page($u, $href) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $nsv($k) . '<span>' . $t . '</span>' . $extra . '</a>';
