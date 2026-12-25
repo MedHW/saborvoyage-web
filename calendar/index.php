@@ -60,7 +60,7 @@ function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/asse
 if ($path === '/cron/app') {
     if (!hash_equals(ical_token('cron-app'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
-    $r = app_tick(true); echo 'ok ' . json_encode($r) . "\n"; exit;
+    $r = app_tick(true); nt_meta_set('app_last', gmdate('Y-m-d H:i:s')); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
 if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
     ensure_app_schema(); $t = (string)($_GET['t'] ?? ''); $k = sso_key('sso:', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;

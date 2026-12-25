@@ -1,0 +1,133 @@
+/* Calendrier de l'administration : svcal.js (même fiche que l'application) + filtres service / personne / recherche + liste du jour.
+   Les droits ne sont PAS décidés ici : le serveur n'envoie que ce que ce compte a le droit de voir (admcal.php). */
+(function () {
+  'use strict';
+  var B = JSON.parse(document.getElementById('cdrd').textContent), root = document.getElementById('cdr-cal'), bar = document.getElementById('cdr-tools');
+  if (!window.SVCal || !root) return;
+  var L = (document.documentElement.lang || 'fr').slice(0, 2); if (['fr', 'en', 'es'].indexOf(L) < 0) L = 'fr';
+  var X = {
+    all: ['Tout', 'All', 'Todo'], tr: ['Transferts', 'Transfers', 'Transfers'], ac: ['Logements', 'Stays', 'Alojamientos'], ex: ['Excursions', 'Excursions', 'Excursiones'],
+    who: ['Toute l\'équipe', 'Whole team', 'Todo el equipo'], none: ['À attribuer', 'To assign', 'Por asignar'], dr: ['Chauffeurs', 'Drivers', 'Chóferes'], ms: ['Gestionnaires de logements', 'Stay managers', 'Gestores de alojamientos'], mt: ['Gestionnaires d\'excursions', 'Tour managers', 'Gestores de excursiones'],
+    q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Planning', 'Schedule', 'Plan'], list: ['Liste', 'List', 'Lista'],
+    byt: ['Par heure', 'By time', 'Por hora'], byp: ['Par personne', 'By person', 'Por persona'], on: ['Filtres actifs', 'Active filters', 'Filtros activos'], clear: ['Tout afficher', 'Show all', 'Mostrar todo'],
+    of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
+    load: ['Chargement…', 'Loading…', 'Cargando…'], none: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
+  };
+  var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
+  var GROUP = { tr: ['ville', 'depart', 'arrive', 'chauf'], ac: ['ci', 'co'], ex: ['exc'] };
+  var F = { g: 'all', p: '', q: '' }, mode = null, by = 'time', all = {}, cal, loadedDay = null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function person() { var p = F.p; if (p === '' || p === '@none') return null; var k = p.charAt(0), n = p.slice(1); if (k === 'd') return { t: 'd', n: n }; return B.mgr.filter(function (m) { return m.name === n; })[0] ? { t: 'm', n: n, m: B.mgr.filter(function (m) { return m.name === n; })[0] } : null; }
+  function pass(e) {
+    var k = e.kc || 'ville';
+    if (F.g !== 'all' && GROUP[F.g].indexOf(k) < 0) return false;
+    if (F.p === '@none') { if (e.who || k === 'ci' || k === 'co') return false; }
+    else if (F.p) {
+      var p = person(); if (!p) return true;
+      if (p.t === 'd') { if (e.who !== p.n) return false; }
+      else {
+        var dom = p.m.role === 'stays' ? ['ci', 'co'] : ['exc']; if (dom.indexOf(k) < 0) return false;
+        if (p.m.scope.indexOf('*') < 0 && p.m.scope.indexOf(String(e.item || '')) < 0) return false;
+      }
+    }
+    if (F.q) { var h = norm([e.client, e.ref, e.from, e.to, e.label, e.hotel, e.flight, e.phone, e.who].join(' ')); if (F.q.split(/\s+/).some(function (w) { return h.indexOf(w) < 0; })) return false; }
+    return true;
+  }
+  function active() { return F.g !== 'all' || F.p !== '' || F.q !== ''; }
+  function span() {
+    var d = cal ? cal.date : B.today, v = cal ? cal.view : 'day';
+    if (v === 'day') return [d, d];
+    var D = function (s) { return new Date(s + 'T12:00:00Z'); }, S = function (x) { return x.toISOString().slice(0, 10); };
+    if (v === 'week') { var m = D(d); m.setUTCDate(m.getUTCDate() - ((m.getUTCDay() + 6) % 7)); var z = new Date(m); z.setUTCDate(z.getUTCDate() + 6); return [S(m), S(z)]; }
+    return [d.slice(0, 8) + '01', S(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0, 12)))];
+  }
+  function inSpan() { var s = span(); return Object.keys(all).map(function (k) { return all[k]; }).filter(function (e) { return e.date >= s[0] && e.date <= s[1]; }); }
+
+  /* ---------- barre d'outils ---------- */
+  function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>'; }
+  function tools() {
+    var g = ['all', 'tr', 'ac', 'ex'].map(function (k) { return '<button type="button" role="tab" aria-selected="' + (F.g === k) + '" data-g="' + k + '">' + esc(T(k)) + '</button>'; }).join('');
+    var dr = B.drivers.map(function (d) { return opt('d' + d.name, d.name, F.p === 'd' + d.name); }).join(''), ms = B.mgr.filter(function (m) { return m.role === 'stays'; }), mt = B.mgr.filter(function (m) { return m.role === 'tours'; });
+    var ml = function (a) { return a.map(function (m) { return opt('m' + m.name, m.name, F.p === 'm' + m.name); }).join(''); };
+    var sel = '<select id="cdr-p" aria-label="' + esc(T('who2')) + '">' + opt('', T('who'), F.p === '') + opt('@none', T('none'), F.p === '@none')
+      + (dr ? '<optgroup label="' + esc(T('dr')) + '">' + dr + '</optgroup>' : '') + (ms.length ? '<optgroup label="' + esc(T('ms')) + '">' + ml(ms) + '</optgroup>' : '') + (mt.length ? '<optgroup label="' + esc(T('mt')) + '">' + ml(mt) + '</optgroup>' : '') + '</select>';
+    var h = '<div class="cdr-seg" role="tablist" aria-label="' + esc(T('svc')) + '">' + g + '</div>' + sel
+      + '<input type="search" id="cdr-q" placeholder="' + esc(T('q')) + '" aria-label="' + esc(T('q')) + '" value="' + esc(F.q) + '" autocomplete="off" enterkeyhint="search">';
+    if (bar._built !== h) { var q = document.getElementById('cdr-q'), had = q && document.activeElement === q; bar.innerHTML = h; bar._built = h; if (had) { var n = document.getElementById('cdr-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
+  }
+  function banner() {
+    var b = document.getElementById('cdr-on'); if (!b) { b = document.createElement('div'); b.id = 'cdr-on'; b.className = 'cdr-on'; b.setAttribute('role', 'status'); root.parentNode.insertBefore(b, root); }
+    var a = active(), all0 = inSpan(), n = all0.filter(pass).length;
+    root.parentNode.classList.toggle('is-filtered', a);
+    var bits = []; if (F.g !== 'all') bits.push(T(F.g)); if (F.p === '@none') bits.push(T('none')); else if (F.p) bits.push(F.p.slice(1)); if (F.q) bits.push('« ' + F.q + ' »');
+    var h = a ? '<span class="cdr-dot" aria-hidden="true"></span><b>' + esc(T('on')) + '</b><span class="cdr-bits">' + esc(bits.join(' · ')) + '</span><span class="cdr-n">' + n + ' ' + esc(T('of')) + ' ' + all0.length + '</span><button type="button" data-clear>' + esc(T('clear')) + '</button>' : '';
+    if (b._h !== h) { b.innerHTML = h; b._h = h; b.hidden = !a; }
+  }
+
+  /* ---------- liste du jour : lisible même avec 100 réservations ---------- */
+  var lb = document.createElement('div'), tb = document.createElement('div');
+  function dayList() { var d = cal ? cal.date : B.today; return inSpan().filter(function (e) { return e.date === d && pass(e); }).sort(function (a, b) { return (a.time || '99').localeCompare(b.time || '99') || String(a.id).localeCompare(String(b.id)); }); }
+  function auto() { var d = cal ? cal.date : B.today, n = inSpan().filter(function (e) { return e.date === d && pass(e); }).length; return n > 24 || root.clientWidth < 720 ? 'list' : 'plan'; }
+  function curMode() { return cal && cal.view === 'day' ? (mode || auto()) : 'plan'; }
+  function paintList() {
+    var on = cal && cal.view === 'day' && curMode() === 'list';
+    root.classList.toggle('cdr-listmode', on); lb.hidden = !on; tb.hidden = !(cal && cal.view === 'day');
+    if (!(cal && cal.view === 'day')) return;
+    var m = curMode(), t = '<div class="cdr-seg sm" role="tablist"><button type="button" role="tab" aria-selected="' + (m === 'plan') + '" data-m="plan">' + esc(T('plan')) + '</button><button type="button" role="tab" aria-selected="' + (m === 'list') + '" data-m="list">' + esc(T('list')) + '</button></div>'
+      + (m === 'list' ? '<div class="cdr-seg sm" role="tablist"><button type="button" role="tab" aria-selected="' + (by === 'time') + '" data-by="time">' + esc(T('byt')) + '</button><button type="button" role="tab" aria-selected="' + (by === 'who') + '" data-by="who">' + esc(T('byp')) + '</button></div>' : '')
+      + '<span class="cdr-cnt">' + dayList().length + ' ' + esc(dayList().length === 1 ? T('res1') : T('res')) + '</span>';
+    if (tb._h !== t) { tb.innerHTML = t; tb._h = t; }
+    if (!on) return;
+    var ev = dayList(), h = '';
+    if (loadedDay !== cal.date && !ev.length) h = '<p class="cdr-no">' + esc(T('load')) + '</p>';
+    else if (!ev.length) h = '<p class="cdr-no">' + esc(T('none')) + '</p>';
+    else {
+      var groups = [], idx = {}, key = function (e) { return by === 'who' ? (e.who || (e.kc === 'ci' || e.kc === 'co' ? '\u2063' : '')) : (e.time || '—').slice(0, 2); };
+      ev.forEach(function (e) { var k = key(e); if (!(k in idx)) { idx[k] = groups.length; groups.push({ k: k, a: [] }); } groups[idx[k]].a.push(e); });
+      if (by === 'who') groups.sort(function (a, b) { return (a.k === '' ? -1 : b.k === '' ? 1 : a.k === '\u2063' ? 1 : b.k === '\u2063' ? -1 : a.k.localeCompare(b.k)); });
+      groups.forEach(function (g) {
+        var ttl = by === 'who' ? (g.k === '' ? T('none') : g.k === '\u2063' ? T('ac') : g.k) : (g.k === '—' ? '—' : g.k + ':00');
+        h += '<section class="cdr-g"><h3>' + esc(ttl) + '<em>' + g.a.length + '</em></h3>' + g.a.map(function (e) { return SVCal.item(e, { lang: L }, cal.opened === e.id); }).join('') + '</section>';
+      });
+    }
+    if (lb._h !== h) { var top = lb.scrollTop; lb.innerHTML = h; lb._h = h; lb.scrollTop = top; }
+  }
+  function refresh() { tools(); banner(); paintList(); }
+
+  /* ---------- données ---------- */
+  function load(from, to) {
+    return fetch('/calendriers/cal.json?from=' + from + '&to=' + to, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
+      Object.keys(all).forEach(function (k) { if (all[k].date >= from && all[k].date <= to) delete all[k]; });
+      (j.ev || []).forEach(function (e) { all[e.id] = e; });
+      if (from === to) loadedDay = from; else if (cal && cal.view === 'day') loadedDay = cal.date;
+      setTimeout(refresh, 0); return j.ev || [];
+    });
+  }
+  function actions(e) {
+    var a = ''; if (B.resa) a += '<button type="button" class="sv-btn" data-act="open">' + esc(T('open')) + '</button>';
+    if (B.mods && e.mod && e.mod.st === 'wait') a += '<button type="button" class="sv-btn ghost" data-act="mod">' + esc(T('mod')) + '</button>'; return a;
+  }
+  cal = SVCal.mount(root, {
+    lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
+    actions: actions, onAction: function (n, e) { if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
+    onNav: function () { setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
+  });
+  lb.className = 'cdr-lb'; lb.hidden = true; root.appendChild(lb);
+  tb.className = 'cdr-lt'; tb.hidden = true; root.insertBefore(tb, root.querySelector('.svc-main'));
+  function apply() { cal.set({ filter: pass }); refresh(); }
+  bar.addEventListener('click', function (x) { var b = x.target.closest('[data-g]'); if (!b) return; F.g = b.dataset.g; apply(); });
+  bar.addEventListener('change', function (x) { if (x.target.id === 'cdr-p') { F.p = x.target.value; apply(); } });
+  var qt = 0; bar.addEventListener('input', function (x) { if (x.target.id !== 'cdr-q') return; clearTimeout(qt); var v = x.target.value; qt = setTimeout(function () { F.q = norm(v).trim(); apply(); }, 160); });
+  document.addEventListener('click', function (x) { if (x.target.closest('[data-clear]')) { F = { g: 'all', p: '', q: '' }; bar._built = null; apply(); } });
+  root.addEventListener('click', function (x) {
+    var mo = x.target.closest('.svc-e.more'); if (mo && cal.view === 'day') { mode = 'list'; paintList(); return; }
+    var m = x.target.closest('[data-m]'), by2 = x.target.closest('[data-by]'), it = x.target.closest('.cdr-lb [data-ev]');
+    if (m) { mode = m.dataset.m; paintList(); }
+    else if (by2) { by = by2.dataset.by; paintList(); }
+    else if (it) { cal.open(it.dataset.ev); setTimeout(paintList, 0); }
+  });
+  /* la vue Mois et Semaine rafraîchissent aussi le bandeau */
+  root.addEventListener('click', function () { setTimeout(refresh, 60); });
+  tools(); banner();
+})();

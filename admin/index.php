@@ -23,6 +23,7 @@ require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/dcr.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
+require_once __DIR__ . '/src/admcal.php';
 require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
@@ -249,6 +250,7 @@ if ($path === '/ical/sync') {
     if (!hash_equals(ical_token('cron'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     $done = ical_sync_due(max(60, (int)($_GET['age'] ?? 600)), 45);
+    nt_meta_set('ical_last', gmdate('Y-m-d H:i:s'));
     echo 'ok ' . count($done) . " calendrier(s) lu(s)\n"; exit;
 }
 /* Recordatorio de la vispera (cron de Hostinger, cada hora): /cron/rappels?t=<clave>[&dry=1][&force=1] */
@@ -543,7 +545,8 @@ if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_
 
 if ($path === '/bureaucratie' || str_starts_with($path, '/bureaucratie/')) { ensure_bureau_schema(); bureau_route($u, $path, $method); }
 
-if ($path === '/calendriers') calendars_page($u);
+if ($path === '/calendriers' || str_starts_with($path, '/calendriers/')) admcal_route($u, $path);
+if ($path === '/synchronisation') calendars_page($u);
 if ($path === '/telegram') telegram_page($u);
 if ($path === '/moyens-paiement') pay_methods_page($u);
 if ($path === '/trash') handle_trash($u, $method);
