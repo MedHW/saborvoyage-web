@@ -43,10 +43,19 @@ function booking_lang(array $in): string {
 function lang_prefix(string $lang): string { return in_array($lang, ['en', 'es', 'ar'], true) ? '/' . $lang : ''; }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
+/** Clé du calendrier de prix d'une attraction (doc `px`) : une clé par formule. Le préfixe « x- » la sépare des logements. */
+function exc_px_key(string $id, string $mode): string { return 'x-' . $id . ($mode === 'grp' ? '-g' : '') . '--u'; }
+/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier (attractions seulement).
+ *  Règle commune avec px.js : prix du jour > saison > prix par défaut. Sans date, c'est le prix par défaut. */
+function exc_day_base(array $x, string $mode, string $date = ''): float {
+    $def = (float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0));
+    if ($date === '' || ($x['t'] ?? 'exc') !== 'att' || $def <= 0) return $def;
+    try { return px_night(doc_get('px', exc_px_key((string)$x['id'], $mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? 'grp' : 'priv')), $def, $date); } catch (Throwable $e) { return $def; }
+}
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
-function exc_price(array $x, string $today, string $mode = ''): array {
-    $base = (int)round((float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0)) * 100);
+function exc_price(array $x, string $today, string $mode = '', string $date = ''): array {
+    $base = (int)round(exc_day_base($x, $mode, $date) * 100);
     $pr = $x['promo'] ?? [];
     $pct = 0;
     if (!empty($pr['on'])) {
@@ -508,7 +517,7 @@ function price_booking(array $in): array {
         $min = max(1, min($max, (int)($x['min'] ?? 1)));
         if ($n < $min) throw new BookingError('Cette sortie se réserve à partir de ' . $min . ' personnes.', 400, ['code' => 'min']);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
-        $e = exc_price($x, $today, $mode);
+        $e = exc_price($x, $today, $mode, $d);
         $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)];
         /* horaires proposés par la fiche (ex. montgolfière : lever du soleil / deux heures après) */
         if (!empty($x['slots']) && is_array($x['slots'])) {

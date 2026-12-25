@@ -131,14 +131,14 @@ function bank_task_field(array $task): string {
     bank_ensure();
     $ev = (string)($task['ev'] ?? ''); $info = bank_task_info($ev); if (!$info) return '';
     $cur = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$ev])->fetch(); $v = $cur ? (int)$cur['amount_c'] : bank_default_c($info['kc']);
-    return '<label class="bank-f">Gain du chauffeur (MAD)<input name="bank_amount" inputmode="decimal" value="' . ($v !== null ? h(rtrim(rtrim(number_format($v / 100, 2, '.', ''), '0'), '.')) : '') . '"' . ($v === null ? ' required placeholder="à fixer"' : '') . '></label>';
+    return '<label class="bank-f">Gain du chauffeur (MAD)<input name="bank_amount" inputmode="decimal" value="' . ($v !== null ? h(rtrim(rtrim(number_format($v / 100, 2, '.', ''), '0'), '.')) : '') . '"' . ($v === null ? ' required placeholder="à fixer"' : '') . '>' . ($v === null ? '<small>Montant variable : fixez-le pour ce service.</small>' : '') . '</label>';
 }
 /** Se llama antes de confirmar: devuelve un error o null. Guarda el importe fijado por el administrador. */
 function bank_task_value(string $ev, array $in, array $by): ?string {
     bank_ensure(); $info = bank_task_info($ev); if (!$info) return 'Service introuvable.';
     $raw = trim((string)($in['bank_amount'] ?? ''));
     $a = $raw === '' ? bank_default_c($info['kc']) : bank_amount_in($raw);
-    if ($a === null) return $raw === '' ? 'Indiquez ce que ce service rapporte au chauffeur.' : 'Montant invalide.';
+    if ($a === null) return $raw === '' ? 'bank_need' : 'bank_bad';
     q('DELETE FROM bank_vals WHERE ev=?', [$ev]);
     q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$ev, $a, (string)($by['username'] ?? ''), now_utc()]);
     return null;

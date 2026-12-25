@@ -79,7 +79,7 @@ function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return
 function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
 function total(){
   if(B.kind==='acc')return PX.stay(pxDoc(),B.unit.p,B.a,B.b).total;
-  if(B.kind==='exc')return eprice(B.item,B.mode).price*B.n;
+  if(B.kind==='exc')return eprice(B.item,B.mode,B.d).price*B.n;
   return null;
 }
 const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
@@ -98,7 +98,7 @@ function summary(){
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
   const dd0=PRM()?Promo.disc(t,B.kind,B.pay):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
-  const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
+  const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode,B.d).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
   return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
@@ -116,7 +116,7 @@ function render(){
       h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
       h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
-      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>'<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(eprice(it,m[0]).price)+'</em><small>'+m[3]+'</small></button>').join('')+'</div></div>';
+      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>'<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(eprice(it,m[0],B.d).price)+'</em><small>'+m[3]+'</small></button>').join('')+'</div></div>';
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
       if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
@@ -255,9 +255,20 @@ function allPhotos(r){return r.units.flatMap(u=>u.ph)}
 function findAcc(id){return SV.acc.find(r=>r.id===id)}
 /* Prix d'une excursion ou attraction : la promotion fixe (sans code) s'applique si elle est activée et dans sa période.
    Même règle que exc_price() côté serveur, qui est celle qui compte au paiement. */
-function eprice(x,m){
-  const g=+x.g||0,p=+x.p||0;
-  const base=m==='grp'&&g?g:m==='priv'?p:(g?Math.min(p,g):p),pr=x.promo||{},t=iso(new Date()),v=+pr.pct;
+/* Attractions : prix par défaut de la fiche, ou prix du jour / de la saison du calendrier (docs px « x-… », comme exc_day_base() côté serveur).
+   Avec une date : le prix de ce jour. Sans date : le plus bas des 12 prochains mois, c'est le « à partir de » des fiches. */
+function exBase(x,m,d){
+  const g=+x.g||0,p=+x.p||0,def=m==='grp'&&g?g:m==='priv'?p:(g?Math.min(p,g):p);
+  if(x.t!=='att'||!window.PX||!window.SV||!SV.px)return def;
+  const ks=m==='grp'&&g?['grp']:(m==='priv'||!g)?['priv']:['grp','priv'];
+  const night=(k,dd)=>{const b=k==='grp'?g:p,doc=SV.px['x-'+x.id+(k==='grp'?'-g':'')+'--u'];return doc?PX.night(doc,b,dd).p:b};
+  const one=dd=>Math.min(...ks.map(k=>night(k,dd)));
+  if(d)return one(d)||def;
+  let b=Infinity;for(let i=0;i<366;i++){const v=one(iso(addDays(today,i)));if(v>0&&v<b)b=v}
+  return isFinite(b)?b:def;
+}
+function eprice(x,m,d){
+  const base=exBase(x,m,d),pr=x.promo||{},t=iso(new Date()),v=+pr.pct;
   const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to);
   return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
 }
