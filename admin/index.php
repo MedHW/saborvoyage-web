@@ -27,6 +27,7 @@ require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/suivi.php';
+require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');

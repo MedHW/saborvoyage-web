@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'bank'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'bank'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -133,6 +133,16 @@ if (str_starts_with($path, '/app/api/')) {
         }
         json_out(bank_driver_payload($au));
     }
+    if ($api === 'crew') { if (!app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => veh_fleet_view($au), 'cars' => veh_cars_view(), 'now' => gmdate('c')]); }   // jefe de conductores: sin importes
+    if ($api === 'veh') {   // estado del vehículo: cada chófer (jefe incluido) declara y ve SOLO lo suyo; no se edita ni se borra
+        if (app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
+        if ($method === 'POST') { [$okv, $ev2] = veh_log($au, (string)($in['ev'] ?? ''), (string)($in['phase'] ?? 'check'), $in); $okv ? json_out(['ok' => true, 'warn' => $ev2]) : json_out(['error' => $ev2], $ev2 === 'forbidden' ? 403 : 400); }
+        json_out(['history' => veh_history((int)$au['id'], 20), 'checks' => VEH_CHECKS, 'cars' => veh_cars()]);
+    }
+    if ($api === 'car/add' && $method === 'POST') { [$okc, $ec] = veh_car_add($au, (string)($in['plate'] ?? ''), (string)($in['label'] ?? '')); $okc ? json_out(['ok' => true, 'cars' => veh_cars()]) : json_out(['error' => $ec], $ec === 'forbidden' ? 403 : 400); }
+    if ($api === 'car/off' && $method === 'POST') { [$okc, $ec] = veh_car_off($au, (int)($in['id'] ?? 0)); $okc ? json_out(['ok' => true, 'cars' => veh_cars()]) : json_out(['error' => $ec], 403); }
+    if ($api === 'cars') { if (tc_role($au) !== 'boss' && !app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['cars' => veh_cars_view()]); }
+    if ($api === 'driver/fleet' && $method === 'POST') { [$okf, $ef] = veh_set_fleet($au, (int)($in['id'] ?? 0), !empty($in['on'])); $okf ? json_out(['ok' => true]) : json_out(['error' => $ef], $ef === 'forbidden' ? 403 : 404); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');
