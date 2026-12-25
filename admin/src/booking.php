@@ -484,7 +484,7 @@ function price_booking(array $in): array {
         if (!$u || (float)($u['p'] ?? 0) <= 0) throw new BookingError('Appartement introuvable.', 404);
         $a = ok_date($in['a'] ?? ''); $b = ok_date($in['b'] ?? '');
         $n = nights_between($a, $b);
-        if ($a < $today) throw new BookingError('La date d\'arrivée est passée.');
+        if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         $arr = (string)($in['arr'] ?? '15:00'); if (!preg_match('/^(1[5-9]|2[0-3]):[0-5]\d$|^00:00$/', $arr)) $arr = '15:00';
@@ -579,7 +579,8 @@ function acc_clash(string $acc, string $unit, string $a, string $b, string $exce
 /* ---------- Creacion ---------- */
 function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiBy: propietario que crea un ENSAYO desde /essais (sin anti-bots ni plazos; nunca desde la web pública)
     ensure_booking_schema();
-    $pc = pay_cfg(); if ($essaiBy !== null) essai_bypass(true);
+    if ($essaiBy === null && essai_env() && !essai_key_ok((string)($in['essai_key'] ?? ''))) throw new BookingError('Site de test : code d\'accès requis.', 403, ['code' => 'essai_key']);   // la web de pruebas solo reserva con el PIN del equipo
+    $pc = pay_cfg(); if ($essaiBy !== null || essai_env()) essai_bypass(true);   // entorno de pruebas: sin plazos mínimos, para ensayar el mismo día
     if ($pc['gateway'] === 'none' && $essaiBy === null) throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
     $ip = client_ip();
     // anti-bots ligero: campo trampa que una persona no ve y tiempo minimo entre abrir el formulario y enviarlo
@@ -602,7 +603,8 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
     if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }
-    elseif ($pcode !== '' && essai_is_code($pcode)) { essai_gate(); $essai = true; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_web' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // código de ensayo: solo con el modo ensayo abierto por un propietario
+    /* entorno de pruebas: TODA reserva de la web es un ensayo, con o sin código */
+    elseif (essai_env() || ($pcode !== '' && essai_is_code($pcode))) { essai_gate(); $essai = true; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_web' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // código de ensayo: solo con el modo ensayo abierto por un propietario
     elseif ($pcode !== '') {
         // la même personne qui réessaie après un paiement abandonné ou refusé retrouve son code : on libère la retenue de ses essais encore en attente
         try { promo_ensure(); foreach (q("SELECT ref FROM bookings WHERE status='pending' AND promo_code=? AND LOWER(email)=?", [$pcode, mb_strtolower($mail)])->fetchAll() as $old) promo_release($old['ref']); } catch (Throwable $e) {}
