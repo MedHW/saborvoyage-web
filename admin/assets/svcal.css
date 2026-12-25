@@ -153,3 +153,10 @@
 .svc-vl{display:inline-block;text-decoration:none;font-size:10px;font-weight:700;line-height:14px;min-width:14px;padding:0 4px;border-radius:7px;text-align:center;color:var(--s-mute);background:#ffffff1f;margin-inline-start:3px}
 .svc-dots i.dim{background:none;border:1.5px dotted var(--k);opacity:.55}
 @media (prefers-reduced-motion:reduce){.svc-fxg{animation:none!important}}
+
+/* retouches */
+.svc .svc-fb button{display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:0 12px}
+.svc-vl{display:inline-flex;align-items:center;justify-content:center;height:14px;min-width:20px;line-height:1;padding:0 5px;font-size:10.5px;letter-spacing:.01em}
+.svc-dots i.dim{display:none}
+.svc[data-fx] .svc-main{padding-top:12px}.svc[data-fx] .svc-ag:first-child{padding-top:4px}
+.svc[data-fx] .svc-i.dim::before{background:#ffffff33}

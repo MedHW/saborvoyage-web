@@ -198,6 +198,14 @@
       put(fxo, '<span class="svc-fxg"><i></i><i></i><i></i></span>');
       fxo.style.top = main.offsetTop + 'px';
     }
+    /* au premier filtre posé, la vue glisse vers le premier service éclairé (doucement, sauf si « réduire les animations ») */
+    function reveal() {
+      if (S.view !== 'week' && S.view !== 'month') return;
+      var t = main.querySelector('.svc-ag .svc-i:not(.dim), .svc-e:not(.dim), .svc-m + .svc-ag .svc-i:not(.dim)'); if (!t) return;
+      var a = t.closest('.svc-ag') || t, y = a.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 4;
+      if (y < 8 || Math.abs(y - main.scrollTop) < 4) return;
+      if (main.scrollTo) main.scrollTo({ top: y, behavior: calm() ? 'auto' : 'smooth' }); else main.scrollTop = y;
+    }
     function paintLeg() {
       var c = {}, x = 0, s = span(); S.ev.forEach(function (e) { if (!pass(e) || e.date < s[0] || e.date > s[1]) return; c[kc(e)] = (c[kc(e)] || 0) + 1; if (e.ext) x++; });
       var ks = (o.kinds || ORDER).filter(function (k) { return ORDER.indexOf(k) >= 0; });
@@ -212,7 +220,7 @@
       for (d = 0; d < 7; d++) h += '<span>' + esc(fmt(add(s[0], d), o.lang, { weekday: w ? 'short' : 'narrow' })) + '</span>';
       h += '</div><div class="svc-mg">';
       for (d = s[0]; d <= s[1]; d = add(d, 1)) {
-        var ev = onDay(L, d).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); }), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3, hd = ev.filter(function (e) { return e.dim; }).length, vl = hd ? '<u class="svc-vl" title="' + esc(tr('fmask' + (hd === 1 ? 1 : 2), o.lang)) + '">' + hd + '</u>' : '';
+        var ev = onDay(L, d).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); }), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3, hd = ev.filter(function (e) { return e.dim; }).length, vl = hd ? '<u class="svc-vl" title="' + esc(tr('fmask' + (hd === 1 ? 1 : 2), o.lang)) + '">+' + hd + '</u>' : '';
         h += '<div class="svc-d' + (out ? ' out' : '') + (d === now ? ' now' : '') + (d === S.date ? ' sel' : '') + '" data-d="' + d + '"><button type="button" class="svc-dn" data-dn="' + d + '" aria-label="' + esc(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + ev.length) + '">' + pd(d).getUTCDate() + '</button>';
         if (w) { h += ev.slice(0, ev.length > max ? max - 1 : max).map(pill).join('') + (ev.length > max ? '<button type="button" class="svc-mo" data-dn="' + d + '">+ ' + (ev.length - max + 1) + ' ' + esc(T('more')) + '</button>' : '') + vl; }
         else h += '<span class="svc-dots">' + ev.slice(0, ev.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + (e.dim ? ' dim' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (ev.length > 4 ? '<u>+' + (ev.length - 3) + '</u>' : '') + vl + '</span>';
@@ -325,7 +333,7 @@
       if (a === 'x') { S.only = {}; paint(); } else if (a === 'p') step(-1); else if (a === 'n') step(1); else if (a === 'r') load(0);
       else if (a === 't') { var n = maNow().d; go(n, null, n > S.date ? 1 : n < S.date ? -1 : 0); }
       else if (b.dataset.view) { if (b.dataset.view !== S.view) go(S.date, b.dataset.view, 0); }
-      else if (b.dataset.k) { if (S.view === 'day') return; if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); }
+      else if (b.dataset.k) { if (S.view === 'day') return; var was = Object.keys(S.only).length; if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); if (!was && o.fx) reveal(); }
       else if (b.dataset.ev) { if (b.classList.contains('dim')) { S.only = {}; paint(); } else open(b.dataset.ev, b); }
       else if (b.dataset.dn && (wide() || S.view !== 'month')) go(b.dataset.dn, 'day', 0);
       else { var d = b.dataset.dn || b.dataset.d; if (d && !wide() && S.view === 'month') { if (d.slice(0, 7) !== S.date.slice(0, 7)) go(d, null, d > S.date ? 1 : -1); else if (d !== S.date) { S.date = d; paint(); if (o.onNav) o.onNav(d, S.view); var ag = main.querySelector('.svc-ag'); if (ag && ag.animate && !calm()) ag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); } } }
