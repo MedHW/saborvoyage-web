@@ -103,6 +103,8 @@
 .trip .tr-px{flex:1;display:grid;place-items:center;min-height:46px;font-weight:600;color:var(--ink2)}.tr-q{font-size:17px;margin:22px 0 8px}
 .trip .tr-b .ch{margin-top:10px}
 .trip .tr-b .tr-q{margin:30px 0 8px}
+.trip .tr-h+.ck3{margin-top:14px}
 /* paiement : dernière vérification avant l'envoi */
 .tr-pay .ch{margin-top:12px}.tr-pay .ch button{flex:1 1 calc(50% - 6px);padding:0 10px}.trip .tr-pay .ch button:disabled{opacity:.38}.tr-pay .kmf{margin-top:12px}.tr-pay .ln{margin-top:10px}
 .tr-np{margin-top:12px;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}.tr-np[aria-pressed=true]{color:#b3402a;text-decoration-thickness:2px}
+.tr-ti.t4 button{padding:0 2px}.tr-ti.t4 b{font-size:12.5px;white-space:nowrap}

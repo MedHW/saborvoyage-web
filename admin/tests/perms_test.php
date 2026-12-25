@@ -228,6 +228,7 @@ foreach (['mohamed' => ['tr', 'ex', 'ac'], 'recep' => ['tr', 'ex', 'ac'], 'coord
 /* ---------- 3b. Dossier d'un service : étapes du chauffeur, photos privées, validation ---------- */
 $im = imagecreatetruecolor(320, 240); imagefill($im, 0, 0, imagecolorallocate($im, 200, 180, 150)); imagestring($im, 5, 20, 100, 'MANIFESTE Dupont ' . mt_rand(), imagecolorallocate($im, 0, 0, 0)); ob_start(); imagejpeg($im, null, 80); $jpg = 'data:image/jpeg;base64,' . base64_encode(ob_get_clean());
 $rT3 = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rT3-out", 'Chofer', 'x', $now]);
+foreach (veh_cars() as $vc) veh_km_fix(['id' => null, 'username' => 'test'], $vc['id'], '45000', '');   /* les essais précédents ont laissé des kilométrages d'exemple */
 $ev = "$rT3-out"; $cn = 0; $do = function (Nav $b, string $act, array $x = [], ?string $e = null) use ($C, $ev, &$cn) { if ($act === 'odo_start' && !isset($x['car']) && function_exists('veh_cars') && ($vc = veh_cars())) $x['car'] = (int)$vc[0]['id'];   /* unión 188+190: con coches dados de alta, el contador se apunta a UN coche */ return $b->go("$C/app/api/task", ['_json' => true, 'ev' => $e ?? $ev, 'act' => $act, 'cid' => 'perms-test-' . ++$cn] + $x); };
 $dr = app('chofer'); $ot = app('otro');
 ok($do($ot, 'start')[0] === 403, 'dossier · un autre chauffeur ne commence pas le service');
@@ -280,6 +281,59 @@ ok($do($dr, 'photo', ['img' => $jpg])[0] === 200 && $do($dr, 'send')[0] === 200,
 [$c] = app('mohamed')->go("$C/app/api/task", ['_json' => true, 'ev' => $ev, 'act' => 'ok']); ok($c === 200 && q('SELECT status FROM app_task WHERE ev=?', [$ev])->fetch()['status'] === 'ok', "dossier · la direction valide ($c)");
 ok($j->go("$A/suivi/api", ['_json' => true, 'ev' => $ev, 'act' => 'back', 'text' => 'x', 'csrf' => $m[1] ?? ''])[0] === 409, 'dossier · validé : définitif');
 ok(app('chofer')->go("$C/app/api/start", ['_json' => true, 'ev' => "$rT-out"])[0] !== 200, 'ancien bouton « commencer » fermé aux chauffeurs');
+
+/* ---------- 3c. Kilométrage : jamais le chiffre attendu au chauffeur ---------- */
+$car = veh_cars()[0]['id']; veh_km_fix(['id' => null, 'username' => 'test'], $car, '54000', 'relevé');
+$rK = $mk('transfer', $P + ['km' => 20], 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rK-out", 'Otro', 'x', $now]); $ek = "$rK-out";
+q("UPDATE cal_users SET active=1 WHERE username='otro'"); $od = app('otro'); $k = fn(string $act, array $x = []) => $do($od, $act, $x, $ek);
+ok($k('start')[0] === 200 && $k('manifest', ['img' => $jpg])[0] === 200, 'km · service commencé');
+ok($k('odo_start', ['km' => '54100', 'img' => $jpg, 'car' => 0])[1] !== '' && str_contains($k('odo_start', ['km' => '54100', 'img' => $jpg, 'car' => 0])[1], 'car_pick'), 'km · la voiture est obligatoire');
+[$c, $t] = $k('odo_start', ['km' => '53990', 'img' => $jpg, 'car' => $car]); ok($c !== 200 && str_contains($t, 'km_low') && !str_contains($t, '54000') && !str_contains($t, '54 000'), 'km · en dessous du dernier relevé : refusé, sans le chiffre');
+[$c, $t] = $od->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'km' => 10, 'car_id' => $car, 'strict' => false]); ok($c === 400 && str_contains($t, 'km_low') && !str_contains($t, '54000'), 'km · saisie manuelle inférieure refusée aussi');
+[$c, $t] = $k('odo_start', ['km' => '540100', 'img' => $jpg, 'car' => $car]); ok($c !== 200 && str_contains($t, 'km_check') && !str_contains($t, '54000'), 'km · grand écart : à confirmer');
+[$c, $t] = $k('odo_start', ['km' => '54010', 'img' => $jpg, 'car' => $car]); ok($c === 200 && !str_contains($t, '54000') && !str_contains($t, 'km_no') && !str_contains($t, 'km_ask'), 'km · chiffre cohérent accepté, sans fuite');
+ok($k('car', ['checks' => array_fill_keys(VEH_CHECKS, 0)])[0] === 200 && $k('arrive')[0] === 200, 'km · en route puis arrivé');
+[$c, $t] = $k('odo_end', ['km' => '54015', 'img' => $jpg]); ok($c !== 200 && str_contains($t, 'km_short') && !str_contains($t, '54030'), 'km · moins que la distance du trajet : vérifier');
+ok($k('odo_end', ['km' => '54015', 'img' => $jpg])[0] === 200, 'km · le même chiffre renvoyé passe');
+ok(in_array('km_short', task_view(task_get($ek), 'full')['flags'], true) && !in_array('km_low', task_view(task_get($ek), 'full')['flags'], true), 'km · signalé à la direction');
+[, $t] = $od->go("$C/app/api/task?ev=$ek"); ok(!str_contains($t, '"short"') && !str_contains($t, 'flags') && !str_contains($t, '540100') && !str_contains($t, '53990'), 'km · le chauffeur ne reçoit ni signalement ni essais refusés');
+[, $t, $d] = $od->go("$C/app/api/veh"); ok(!array_filter($d['history'] ?? [], fn($r) => $r['km'] !== null), 'km · l\'historique du chauffeur ne contient aucun kilométrage');
+ok(veh_floor($car) === 54015, 'km · la voiture retient 54 015');
+veh_km_fix(['id' => null, 'username' => 'test'], $car, '999999', ''); veh_km_fix(['id' => null, 'username' => 'test'], $car, '54020', 'erreur');
+ok(veh_floor($car) === 54020 && (int)q('SELECT COUNT(*) c FROM app_veh WHERE car_id=? AND km=999999', [$car])->fetch()['c'] === 1, 'km · correction de la direction, l\'ancien chiffre reste');
+/* envoi arrivé après coup (sans réseau) : accepté et signalé */
+$rL = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rL-out", 'Otro', 'x', $now]); $ek = "$rL-out";
+$k = fn(string $act, array $x = []) => $do($od, $act, $x, $ek);
+$k('start'); $k('manifest', ['img' => $jpg]); ok($k('odo_start', ['km' => '100', 'img' => $jpg, 'car' => $car, 'ago' => 3600])[0] === 200 && in_array('km_low', task_view(task_get($ek), 'full')['flags'], true) && veh_floor($car) === 54020, 'km · hors réseau : accepté, signalé, sans abaisser le compteur');
+/* voiture : dernier état relevé, proposé à la confirmation ; le chef des chauffeurs est prévenu d'un nouveau problème */
+$car2 = veh_cars()[1]['id']; veh_km_fix(['id' => null, 'username' => 'test'], $car2, '60000', '');
+$chief = (int)q("SELECT id FROM cal_users WHERE username='lidercoch'")->fetch()['id']; $nm = fn() => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND dkey LIKE ?', [$chief, 'veh:%'])->fetch()['c']; $n0 = $nm();
+$bad = array_fill_keys(VEH_CHECKS, 0); $bad['brakes'] = 2;
+ok($od->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'car_id' => $car2, 'note' => 'Frein qui grince'] + $bad)[0] === 200 && $nm() === $n0 + 1, 'voiture · problème signalé au chef');
+$od->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'car_id' => $car2, 'note' => 'Frein qui grince'] + $bad); ok($nm() === $n0 + 1, 'voiture · même problème confirmé : pas de nouvelle alerte');
+ok((veh_state($car2)['checks']['brakes'] ?? 0) === 2, 'voiture · dernier état retenu');
+[, $t, $d] = $od->go("$C/app/api/veh"); $cz = array_column($d['cars'] ?? [], null, 'id'); ok(($cz[$car2]['state']['checks']['brakes'] ?? 0) === 2 && !str_contains($t, '60000'), 'voiture · le chauffeur reçoit l\'état, pas le compteur');
+[, , $d] = app('lidercoch')->go("$C/app/api/cars"); $cz = array_column($d['cars'] ?? [], null, 'id'); ok(($cz[$car2]['last']['brakes'] ?? 0) === 2 && ($cz[$car2]['last']['km'] ?? 0) === 60000, 'voiture · le chef voit état et kilométrage');
+$rM = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rM-out", 'Otro', 'x', $now]); $ek = "$rM-out";
+$k = fn(string $act, array $x = []) => $do($od, $act, $x, $ek);
+$k('start'); $k('manifest', ['img' => $jpg]); ok($k('odo_start', ['km' => '54150', 'img' => $jpg, 'car' => $car])[0] === 200, 'voiture · compteur pris sur la première');
+[$c, $t] = $k('car', ['checks' => $bad, 'text' => 'Frein', 'car' => $car2]); ok($c !== 200 && str_contains($t, 'km_low') && !str_contains($t, '60000'), 'voiture · changer de voiture recompare le compteur');
+veh_km_fix(['id' => null, 'username' => 'test'], $car2, '54000', '');
+ok($k('car', ['checks' => $bad, 'text' => 'Frein', 'car' => $car2])[0] === 200 && (int)task_get($ek)['car_id'] === $car2, 'voiture · corrigée à l\'étape voiture');
+
+/* pannes : une seule par point, réglée par le chef ou la direction seulement, jamais effacée */
+$od->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'car_id' => $car2, 'note' => 'Frein'] + $bad);
+ok(array_column(veh_faults($car2), 'item') === ['brakes'], 'panne · plusieurs déclarations, une seule panne ouverte');
+foreach (['otro' => false, 'recep' => false, 'coordi' => false, 'lidercoch' => true] as $w => $y) { $b = $w === 'otro' ? $od : app($w); [$c] = $b->go("$C/app/api/car/fix", ['_json' => true, 'id' => $car2, 'item' => 'brakes']); ok(($c === 200) === $y, "panne · $w régler → $c"); }
+ok(veh_faults($car2) === [] && veh_state($car2)['checks']['brakes'] === 0 && veh_fixed($car2)[0]['item'] === 'brakes' && (int)q('SELECT COUNT(*) c FROM app_veh WHERE car_id=? AND brakes=2', [$car2])->fetch()['c'] >= 3, 'panne · réglée : le point revient à bien, l\'historique reste');
+[$c] = app('mohamed')->go("$C/app/api/car/fix", ['_json' => true, 'id' => $car2, 'item' => 'brakes']); ok($c === 409, 'panne · déjà réglée');
+$od->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'car_id' => $car2, 'note' => 'Encore'] + $bad); ok(count(veh_faults($car2)) === 1, 'panne · un nouveau signalement la rouvre');
+foreach (['recep' => false, 'jefe' => true] as $as => $y) { $x = admin($as); $x->go("$A/vehicules", ['csrf' => $x->csrf("$A/vehicules"), 'do' => 'fix', 'id' => $car2, 'item' => 'brakes']); ok((veh_faults($car2) === []) === $y, "admin · régler · $as"); }
+
+/* la fiche : propriétaires seulement */
+foreach (['jefe' => true, 'recep' => false, 'lector' => false] as $as => $y) { [$c, $t] = admin($as)->go("$A/vehicules"); ok(($c === 200 && str_contains($t, 'Corriger le kilométrage') && str_contains($t, 'refusé')) === $y, "admin · fiche voiture · $as → $c"); }
+$j2 = admin('jefe'); $j2->go("$A/vehicules", ['csrf' => $j2->csrf("$A/vehicules"), 'do' => 'km', 'id' => $car, 'km' => '54 100', 'why' => 'x']); ok(veh_floor($car) === 54100, 'admin · correction enregistrée');
+$rx = admin('recep'); $rx->go("$A/vehicules", ['csrf' => 'x', 'do' => 'km', 'id' => $car, 'km' => '1']); ok(veh_floor($car) === 54100, 'admin · recepción no corrige');
 
 /* ---------- 4. Cruces ---------- */
 $n1 = web('mohamed'); app('chofer', $n1); [, , $d] = $n1->go("$C/app/api/day?d=$day"); ok(($d['role'] ?? '') === 'driver', 'navegador compartido: la app pasa a quien acaba de entrar');

@@ -18,6 +18,7 @@ function veh_schema(): void {
     $cols = implode(', ', array_map(fn($c) => "$c TINYINT NOT NULL DEFAULT 0", VEH_CHECKS));
     $p->exec("CREATE TABLE IF NOT EXISTS app_veh (id $ai, driver_id INT NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', phase VARCHAR(6) NOT NULL, km INT NULL, km_photo VARCHAR(20) NOT NULL DEFAULT '', $cols, note VARCHAR(300) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_car (id $ai, plate VARCHAR(20) NOT NULL UNIQUE, label VARCHAR(60) NOT NULL DEFAULT '', active TINYINT NOT NULL DEFAULT 1, created_at VARCHAR(19) NOT NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_car_fix (id $ai, car_id INT NOT NULL, item VARCHAR(8) NOT NULL, veh_id INT NOT NULL, by_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");   // averías resueltas (solo se añade)
     try { $p->query('SELECT emoji FROM app_car LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE app_car ADD COLUMN emoji VARCHAR(16) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT car_id FROM app_veh LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_veh ADD COLUMN car_id INT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT fleet FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN fleet TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
@@ -67,8 +68,10 @@ function veh_log(array $u, string $ev, string $phase, array $d): array {
     $car = (int)($d['car_id'] ?? 0);
     if ($car === 0) { $lm = veh_last((int)$u['id']); $car = $lm ? (int)$lm['car_id'] : 0; }   // sin elegir, el último coche que usó
     if ($car > 0 && !q('SELECT 1 FROM app_car WHERE id=? AND active=1', [$car])->fetch()) return [false, 'car'];
-    $last = $car > 0 ? veh_last_car($car) : veh_last((int)$u['id']);
-    $warn = $km !== null && $last && $last['km'] !== null && $km < (int)$last['km'] ? 'lower' : '';   // se registra igual, pero la dirección y el jefe lo ven marcado
+    $floor = $car > 0 ? veh_floor($car) : ((($last = veh_last((int)$u['id'])) && $last['km'] !== null) ? (int)$last['km'] : null);
+    $warn = $km !== null && $floor !== null && $km < $floor ? 'lower' : '';   // lo enviado desde un servicio se registra igual, marcado; la declaración manual ($d['strict']) se rechaza
+    if ($warn !== '' && $car > 0 && !empty($d['strict'])) return [false, 'km_low'];
+    if ($phase !== 'end') veh_alert_chief($u, $car, $vals, $note);   // antes de escribir: se compara con el estado anterior
     q('INSERT INTO app_veh (car_id,driver_id,ev,phase,km,km_photo,' . implode(',', VEH_CHECKS) . ',note,created_at) VALUES (?,?,?,?,?,?,' . implode(',', array_fill(0, count(VEH_CHECKS), '?')) . ',?,?)',
         array_merge([$car, $u['id'], $ev, $phase, $km, $photo], array_values($vals), [$note, gmdate('Y-m-d H:i:s')]));
     app_rev_bump();
@@ -121,6 +124,83 @@ function veh_car_off(array $by, int $id): array { return veh_can_manage($by) ? v
 /** Último registro de ese coche (los kilómetros se comparan por coche, no por chófer). */
 function veh_last_car(int $carId): ?array { veh_schema(); return $carId > 0 ? (q('SELECT * FROM app_veh WHERE car_id=? ORDER BY id DESC LIMIT 1', [$carId])->fetch() ?: null) : null; }
 
+/** Kilometraje por debajo del cual no tiene sentido: el mayor declarado desde la última corrección de dirección. NUNCA sale hacia un chófer. */
+function veh_floor(int $carId): ?int {
+    veh_schema();
+    if ($carId <= 0) return null;
+    $fix = q("SELECT id FROM app_veh WHERE car_id=? AND phase='fix' ORDER BY id DESC LIMIT 1", [$carId])->fetch();
+    $m = q('SELECT MAX(km) m FROM app_veh WHERE car_id=? AND id>=?', [$carId, (int)($fix['id'] ?? 0)])->fetch()['m'] ?? null;
+    return $m === null ? null : (int)$m;
+}
+/** Corrección de dirección: una línea nueva que fija el valor; las anteriores quedan. Sin control de rol: el admin solo para propietarios. */
+function veh_km_fix(array $by, int $carId, string $km, string $note): array {
+    veh_schema();
+    $km = preg_replace('/[\s.,\x{a0}\x{202f}]/u', '', $km);
+    if (!q('SELECT 1 FROM app_car WHERE id=? AND active=1', [$carId])->fetch()) return [false, 'car'];
+    if (!preg_match('/^\d{1,7}$/', (string)$km) || (int)$km > 3000000) return [false, 'km'];
+    $l = veh_last_car($carId); $vals = array_map(fn($c) => (int)($l[$c] ?? 0), VEH_CHECKS);   // el estado del coche no cambia
+    q('INSERT INTO app_veh (car_id,driver_id,ev,phase,km,km_photo,' . implode(',', VEH_CHECKS) . ',note,created_at) VALUES (?,?,?,?,?,?,' . implode(',', array_fill(0, count(VEH_CHECKS), '?')) . ',?,?)',
+        array_merge([$carId, 0, '', 'fix', (int)$km, ''], $vals, [trim(mb_substr(strip_tags($by['username'] . ($note !== '' ? ' · ' . $note : '')), 0, 300)), gmdate('Y-m-d H:i:s')]));
+    audit('car_km', $by, 'car', (string)$carId, $km);
+    app_rev_bump();
+    return [true, ''];
+}
+
+/** Averías abiertas de un coche: un punto marcado «problema» después de la última resolución. Varios avisos = una sola avería, la del primero. */
+function veh_faults(int $carId): array {
+    veh_schema(); $o = [];
+    foreach (VEH_CHECKS as $k) {
+        $fix = (int)(q('SELECT MAX(veh_id) m FROM app_car_fix WHERE car_id=? AND item=?', [$carId, $k])->fetch()['m'] ?? 0);
+        $r = q("SELECT v.*, u.name FROM app_veh v LEFT JOIN cal_users u ON u.id=v.driver_id WHERE v.car_id=? AND v.phase IN ('start','check') AND v.$k=2 AND v.id>? ORDER BY v.id LIMIT 1", [$carId, $fix])->fetch();
+        if (!$r) continue;
+        $photo = $r['ev'] !== '' && function_exists('ensure_task_schema') ? q("SELECT file FROM app_rec WHERE ev=? AND kind='car' AND file IS NOT NULL ORDER BY id DESC LIMIT 1", [$r['ev']])->fetch() : null;
+        $o[] = ['item' => $k, 'by' => (string)$r['name'], 'at' => (string)$r['created_at'], 'note' => (string)$r['note'], 'photo' => $photo ? (int)$photo['file'] : null];
+    }
+    return $o;
+}
+/** Dar por resuelta una avería. Sin control de rol: la app lo comprueba (jefe o dirección) y el admin solo para propietarios. */
+function veh_fault_fix(array $by, int $carId, string $item, string $name): array {
+    veh_schema();
+    if (!in_array($item, VEH_CHECKS, true) || !in_array($item, array_column(veh_faults($carId), 'item'), true)) return [false, 'none'];
+    $last = (int)q('SELECT MAX(id) m FROM app_veh WHERE car_id=?', [$carId])->fetch()['m'];
+    q('INSERT INTO app_car_fix (car_id,item,veh_id,by_name,created_at) VALUES (?,?,?,?,?)', [$carId, $item, $last, mb_substr($name, 0, 80), gmdate('Y-m-d H:i:s')]);
+    audit('car_fix', $by, 'car', (string)$carId, $item);
+    app_rev_bump();
+    return [true, ''];
+}
+function veh_fixed(int $carId, int $max = 3): array { veh_schema(); return array_map(fn($r) => ['item' => $r['item'], 'by' => $r['by_name'], 'at' => $r['created_at']], q('SELECT * FROM app_car_fix WHERE car_id=? ORDER BY id DESC LIMIT ' . max(1, $max), [$carId])->fetchAll()); }
+
+/** Último estado declarado de ese coche (sin kilometraje): el chófer lo ve relleno y lo confirma. La fila de llegada no cuenta, no revisa nada. */
+function veh_state(int $carId): ?array {
+    veh_schema();
+    $r = q("SELECT * FROM app_veh WHERE car_id=? AND phase IN ('start','check') ORDER BY id DESC LIMIT 1", [$carId])->fetch();
+    if (!$r) return null;
+    $c = []; foreach (VEH_CHECKS as $k) $c[$k] = (int)$r[$k];
+    $open = array_column(veh_faults($carId), null, 'item');   // lo abierto sigue en «problema»; lo resuelto después vuelve a bien
+    foreach (VEH_CHECKS as $k) {
+        if (isset($open[$k])) $c[$k] = 2;
+        elseif ($c[$k] === 2 && q('SELECT 1 FROM app_car_fix WHERE car_id=? AND item=? AND veh_id>=?', [$carId, $k, $r['id']])->fetch()) $c[$k] = 0;
+    }
+    $notes = implode(' · ', array_unique(array_filter(array_column($open, 'note'))));
+    return ['checks' => $c, 'note' => in_array(2, $c, true) ? ($notes !== '' ? $notes : (string)$r['note']) : '', 'at' => (string)$r['created_at']];
+}
+/** La fila con el último estado revisado (la de llegada no trae revisión). */
+function veh_with_state(array $row, int $carId): array {
+    if ($st = veh_state($carId)) { foreach ($st['checks'] as $k => $v) $row[$k] = $v; $row['note'] = $st['note']; }
+    return $row;
+}
+/** Un punto que pasa a «problema»: aviso al jefe de conductores, encargado de los coches. */
+function veh_alert_chief(array $u, int $car, array $vals, string $note): void {
+    if (!function_exists('app_notify') || $car <= 0) return;
+    $was = veh_state($car)['checks'] ?? [];
+    if (!array_filter(VEH_CHECKS, fn($k) => $vals[$k] === 2 && ($was[$k] ?? 0) !== 2)) return;
+    $plate = (string)(q('SELECT plate FROM app_car WHERE id=?', [$car])->fetch()['plate'] ?? '');
+    foreach (q("SELECT * FROM cal_users WHERE role='driver' AND fleet=1 AND active=1 AND id<>?", [$u['id']])->fetchAll() as $b) {
+        $l = app_lang_of($b);
+        app_notify((int)$b['id'], 'issue', app_t('issue', $l, APP_ISSUES['car'][$l]) . ' · ' . $plate, trim(tc_label($u) . ($note !== '' ? ' · ' . $note : '')), '', 'veh:' . $car . ':' . $b['id'] . ':' . bin2hex(random_bytes(3)), tc_label($u));
+    }
+}
+
 function veh_row(array $r): array {
     $o = ['car_id' => (int)($r['car_id'] ?? 0), 'id' => (int)$r['id'], 'ev' => $r['ev'], 'phase' => $r['phase'], 'km' => $r['km'] === null ? null : (int)$r['km'], 'photo' => $r['km_photo'], 'note' => $r['note'], 'at' => $r['created_at']];
     foreach (VEH_CHECKS as $c) $o[$c] = (int)$r[$c];
@@ -144,7 +224,7 @@ function veh_fleet_view(array $viewer): array {
         foreach ($svc as $s) if (($s['who'] ?? '') === $f['name'] && ($s['type'] ?? '') !== 'acc') $tasks[] = ['id' => $s['id'], 'time' => (string)$s['time'], 'type' => $s['type'], 'state' => $s['state'], 'from' => (string)($s['from'] ?? ''), 'to' => (string)($s['to'] ?? ''), 'label' => (string)($s['label'] ?? ''), 'client' => (string)($s['client'] ?? ''), 'pax' => (int)($s['pax'] ?? 0)];
         usort($tasks, fn($a, $b) => strcmp($a['time'], $b['time']));
         $l = veh_last((int)$f['id']);
-        $f['tasks'] = $tasks; $f['veh'] = $l ? veh_row($l) : null; $f['car'] = $l ? ($cars[(int)$l['car_id']] ?? null) : null; $f['me'] = (int)$f['id'] === (int)$viewer['id'];
+        $f['tasks'] = $tasks; $f['veh'] = $l ? veh_with_state(veh_row($l), (int)$l['car_id']) : null; $f['car'] = $l ? ($cars[(int)$l['car_id']] ?? null) : null; $f['me'] = (int)$f['id'] === (int)$viewer['id'];
         $out[] = $f;
     }
     return $out;
@@ -154,7 +234,8 @@ function veh_cars_view(): array {
     $o = [];
     foreach (veh_cars() as $c) {
         $l = veh_last_car($c['id']); $d = $l ? q('SELECT name FROM cal_users WHERE id=?', [$l['driver_id']])->fetch() : null;
-        $o[] = $c + ['last' => $l ? veh_row($l) : null, 'by' => $d ? (string)$d['name'] : ''];
+        $o[] = $c + ['last' => $l ? veh_with_state(['km' => veh_floor($c['id'])] + veh_row($l), $c['id']) : null, 'by' => $d ? (string)$d['name'] : '', 'faults' => veh_faults($c['id']), 'fixed' => veh_fixed($c['id'])];
     }
+    usort($o, fn($a, $b) => (count($b['faults']) <=> count($a['faults'])) ?: strcmp($a['plate'], $b['plate']));   // los coches con averías primero
     return $o;
 }
