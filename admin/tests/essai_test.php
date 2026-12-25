@@ -27,6 +27,7 @@ $cat = doc_all(); $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?
 $acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
 $in = fn(array $x, string $promo = ESSAI_CODE) => $x + ['accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'promo' => $promo, 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
 $mkExc = fn(int $n) => $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day($n), 'n' => 2, 'hotel' => 'Riad Test']);
+$webSoon = function () use ($in, $day) { $soon = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+10 minutes'); $msg = ''; try { booking_create(['kind' => 'transfer', 'from' => ['id' => 'rak', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6069, 'lng' => -8.0363], 'to' => ['id' => 'mk-jemaa', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6258, 'lng' => -7.9891], 'd' => $soon->format('Y-m-d'), 't' => $soon->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'] + $in([], '')); } catch (BookingError $e) { $msg = $e->getMessage(); } return $msg; };
 
 $h0 = $_SERVER['HTTP_HOST']; $hh = [];
 foreach (['essai.saborvoyage.com' => true, 'admin-essai.saborvoyage.com' => true, 'calendar-essai.saborvoyage.com' => true, 'saborvoyage.com' => false, 'admin.saborvoyage.com' => false, 'calendar.saborvoyage.com' => false, 'www.saborvoyage.com' => false, 'essai.evil.com.saborvoyage.com' => true, 'xessai.saborvoyage.com' => false] as $h => $want) { $_SERVER['HTTP_HOST'] = $h; $hh[] = essai_host() === $want; }
@@ -44,6 +45,7 @@ if (getenv('SV_ES_PROD')) {
     ok($thrown && (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $n0, 'sitio real: el código no crea ninguna reserva');
     $thr = false; try { essai_import_catalogue(['username' => 'x'], '{}'); } catch (BookingError $e) { $thr = true; }
     ok($thr, 'sitio real: la importación de catálogo está bloqueada');
+    ok($webSoon() !== '', 'sitio real: el plazo mínimo sigue vigente para la web pública');
     /* un servicio TEST en lo real nunca genera ganancias */
     $tref = 'SV-TREAL02'; $nw = now_utc();
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tref,'exc','paid','full','MAD',100,100,'MAD',100,'TEST x','a@b.co','+2126','fr','x','','x',gmdate('Y-m-d'),gmdate('Y-m-d'),'{}','sandbox','','1.1.1.1',$nw,$nw,100,1]);
@@ -72,8 +74,24 @@ ok((int)q("SELECT COUNT(*) c FROM bookings WHERE status='paid' AND " . SV_SQL_RE
 $a = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $day(50), 'b' => $day(53), 'arr' => '17:30'])); $ba = booking_get($a['ref']);
 ok($ba['status'] === 'paid' && (int)$ba['is_test'] === 1, 'alojamiento de ensayo creado');
 ok(acc_clash((string)$acc['id'], (string)$unit['id'], $day(50), $day(53), '') === null, 'un alojamiento de ensayo no bloquea las fechas reales');
+$msg = $webSoon();
+ok($msg === '', 'en el entorno de pruebas la web tampoco aplica el plazo mínimo (ensayo del mismo día)');
+/* --- cliente de la web SIN código, el mismo día (guion de la reunión): todo es ensayo y llega al calendario/app --- */
+$pl = fn($id) => essai_place($id, 'x');
+$cities = array_values(array_filter(loc_base(), fn($l) => ($l['type'] ?? '') !== 'airport' && ($l['city'] ?? '') === 'Marrakech'));
+$tn = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+15 minutes'); $tdy = $tn->format('Y-m-d');
+$w1 = booking_create($in(['kind' => 'transfer', 'from' => $pl($cities[0]['id']), 'to' => $pl($cities[1]['id']), 'd' => $tdy, 't' => $tn->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'], ''), null);
+$w2 = booking_create($in(['kind' => 'transfer', 'from' => $pl('rak'), 'to' => $pl($cities[0]['id']), 'd' => $tdy, 't' => $tn->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'], ''), null);
+$tm = gmdate('Y-m-d', time() + 86400); $yd = gmdate('Y-m-d', time() - 86400);
+$w3 = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $tdy, 'b' => $tm, 'arr' => '17:30'], ''), null);
+$w4 = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $yd, 'b' => $tdy, 'arr' => '17:30'], ''), null);
+$w5 = booking_create($in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $tdy, 'n' => 2, 'hotel' => 'Riad Test'], ''), null);
+foreach ([$w1, $w2, $w3, $w4, $w5] as $k => $w) { $bw = booking_get($w['ref']); $dw = json_decode((string)$bw['details'], true);
+    ok($bw['status'] === 'paid' && (int)$bw['is_test'] === 1 && !empty($dw['app_demo']) && str_starts_with((string)$bw['customer_name'], 'TEST'), 'cliente sin código #' . ($k + 1) . ': pagada de mentira, TEST y visible en la app'); }
+ok(count(array_filter(tc_events('tr', $tdy, $tdy), fn($e) => in_array($e['ref'], [$w1['ref'], $w2['ref']], true))) >= 2, 'los dos transfers del cliente salen en el calendario de trayectos');
+ok(count(array_filter(tc_events('ac', $tdy, $tdy), fn($e) => in_array($e['ref'], [$w3['ref'], $w4['ref']], true))) >= 2, 'check-in y check-out de hoy salen en el calendario de logements');
 /* tope por IP */
-$over = false; for ($i = 0; $i < 8; $i++) { try { booking_create($mkExc(31 + $i)); } catch (BookingError $e) { if ($e->http === 429) { $over = true; break; } } }
+$over = false; for ($i = 0; $i < 65; $i++) { try { booking_create($mkExc(31 + $i)); } catch (BookingError $e) { if ($e->http === 429) { $over = true; break; } } }
 ok($over, 'tope de ensayos por hora y por IP (429)');
 
 /* --- creación desde el admin (propietario) --- */
@@ -81,8 +99,6 @@ $boss = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'owner', 'level
 $soon = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+10 minutes');
 $rs = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $soon->format('Y-m-d'), 'time' => $soon->format('H:i'), 'pax' => 2, 'name' => 'Ahora'], $boss);
 ok($rs !== '' && (int)booking_get($rs)['is_test'] === 1, 'un ensayo se puede crear para dentro de 10 minutos (sin plazo mínimo)');
-$msg = ''; try { booking_create(['kind' => 'transfer', 'from' => ['id' => 'rak', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6069, 'lng' => -8.0363], 'to' => ['id' => 'mk-jemaa', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6258, 'lng' => -7.9891], 'd' => $soon->format('Y-m-d'), 't' => $soon->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'] + $in([], '')); } catch (BookingError $e) { $msg = $e->getMessage(); }
-ok($msg !== '', 'el plazo mínimo sigue vigente para la web pública');
 $ref = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day(20), 'time' => '14:00', 'pax' => 2, 'name' => 'Cliente', 'pay' => 'dep'], $boss); $t = booking_get($ref);
 ok((int)$t['is_test'] === 1 && str_starts_with((string)$t['customer_name'], 'TEST') && (int)$t['total_c'] > 0 && $t['status'] === 'paid', 'transfer de ensayo creado desde el admin con el precio real');
 ok((int)$t['paid_c'] > 0 && (int)$t['paid_c'] < (int)$t['total_c'], 'con acompte queda un resto a cobrar en destino, como una real');

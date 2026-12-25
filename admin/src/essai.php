@@ -12,8 +12,8 @@ declare(strict_types=1);
    ou marquée TEST à la main n'est jamais touchée (règle du 24-12 : on n'efface pas de réservations réelles). */
 
 const ESSAI_CODE = 'PRUEBAREALSIMO';
-const ESSAI_WEB_MAX = 30;      // réservations d'essai du site gardées au plus par 24 h
-const ESSAI_WEB_IP = 5;        // et par adresse IP et par heure
+const ESSAI_WEB_MAX = 300;     // réservations d'essai du site gardées au plus par 24 h
+const ESSAI_WEB_IP = 60;        // et par adresse IP et par heure
 
 /** Interruptor interno: mientras se crea un ensayo desde /essais no se aplican los plazos mínimos de reserva (para poder ensayar «dentro de 10 minutos»). Nunca lo activa la web pública. */
 function essai_bypass(?bool $set = null): bool { static $on = false; if ($set !== null) $on = $set; return $on; }
