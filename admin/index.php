@@ -20,6 +20,7 @@ require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
 require_once __DIR__ . '/src/ambassadors.php';
 require __DIR__ . '/src/clients.php';
+require __DIR__ . '/src/search.php';
 require __DIR__ . '/src/dcr.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
@@ -533,6 +534,7 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
 if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm_page($u, $path, $method);
 
 if ($path === '/clients') clients_page($u);
+if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);

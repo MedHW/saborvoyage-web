@@ -115,7 +115,7 @@ function topbar(array $u, string $cur = ''): string {
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'
       . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
       . '<nav id="nv" class="nv" aria-label="Navigation principale">'
-      . (sup_allows($u, 'resa') && $u['role'] !== 'reception' ? '<form class="nv-s" action="/reservations" role="search"><input type="search" name="q" placeholder="Réservation, client…" aria-label="Rechercher une réservation" autocomplete="off"><kbd>/</kbd></form>' : '')
+      . '<form class="nv-s" action="/recherche" role="search"><input type="search" name="q" placeholder="Rechercher…" aria-label="Rechercher dans l\'administration" autocomplete="off"><kbd>/</kbd></form>'
       . $nav
       . '</nav></header>'
       . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>'
