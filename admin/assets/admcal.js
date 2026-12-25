@@ -12,6 +12,8 @@
     byt: ['Par heure', 'By time', 'Por hora'], byp: ['Par personne', 'By person', 'Por persona'], on: ['Filtres actifs', 'Active filters', 'Filtros activos'], clear: ['Tout afficher', 'Show all', 'Mostrar todo'],
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
+    asg: ['Attribuer un chauffeur', 'Assign a driver', 'Asignar chófer'], chg: ['Changer de chauffeur', 'Change driver', 'Cambiar chófer'], asm: ['Attribuer un gestionnaire', 'Assign a manager', 'Asignar gestor'], chm: ['Changer de gestionnaire', 'Change manager', 'Cambiar gestor'],
+    pkd: ['Choisir un chauffeur', 'Choose a driver', 'Elegir chófer'], pkm: ['Choisir un gestionnaire ou un chauffeur', 'Choose a manager or a driver', 'Elegir gestor o chófer'], rm: ['Retirer l\'attribution', 'Remove assignment', 'Quitar asignación'], cur: ['Actuel', 'Current', 'Actual'], saved: ['Enregistré', 'Saved', 'Guardado'], bad: ['Impossible d\'enregistrer. Réessayez.', 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], sm: ['Gestionnaires', 'Managers', 'Gestores'], dr1: ['Chauffeurs', 'Drivers', 'Chóferes'],
     load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
@@ -53,7 +55,8 @@
     var ml = function (a) { return a.map(function (m) { return opt('m' + m.name, m.name, F.p === 'm' + m.name); }).join(''); };
     var sel = '<select id="cdr-p" aria-label="' + esc(T('who2')) + '">' + opt('', T('who'), F.p === '') + opt('@none', T('none'), F.p === '@none')
       + (dr ? '<optgroup label="' + esc(T('dr')) + '">' + dr + '</optgroup>' : '') + (ms.length ? '<optgroup label="' + esc(T('ms')) + '">' + ml(ms) + '</optgroup>' : '') + (mt.length ? '<optgroup label="' + esc(T('mt')) + '">' + ml(mt) + '</optgroup>' : '') + '</select>';
-    var h = '<div class="cdr-seg" role="tablist" aria-label="' + esc(T('svc')) + '">' + g + '</div>' + sel
+    var todo = inSpan().filter(function (e) { return !e.who && e.kc !== 'ci' && e.kc !== 'co'; }).length;
+    var h = '<div class="cdr-seg" role="tablist" aria-label="' + esc(T('svc')) + '">' + g + '</div>' + sel + (todo ? '<button type="button" class="cdr-todo' + (F.p === '@none' ? ' set' : '') + '" data-todo>' + esc(T('none')) + ' <b>' + todo + '</b></button>' : '')
       + '<input type="search" id="cdr-q" placeholder="' + esc(T('q')) + '" aria-label="' + esc(T('q')) + '" value="' + esc(F.q) + '" autocomplete="off" enterkeyhint="search">';
     if (bar._built !== h) { var q = document.getElementById('cdr-q'), had = q && document.activeElement === q; bar.innerHTML = h; bar._built = h; if (had) { var n = document.getElementById('cdr-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
   }
@@ -119,25 +122,46 @@
       loadedAny = true; nxKey = ''; setTimeout(refresh, 0); return j.ev || [];
     });
   }
+  function isStay(e) { return e.kc === 'ci' || e.kc === 'co'; }
   function actions(e) {
-    var a = ''; if (B.resa) a += '<button type="button" class="sv-btn" data-act="open">' + esc(T('open')) + '</button>';
+    var a = ''; if (B.assign) a += '<button type="button" class="sv-btn cdr-asg" data-act="assign">' + esc(T(isStay(e) ? (e.who ? 'chm' : 'asm') : (e.who ? 'chg' : 'asg'))) + '</button>'; if (B.resa) a += '<button type="button" class="sv-btn" data-act="open">' + esc(T('open')) + '</button>';
     if (B.mods && e.mod && e.mod.st === 'wait') a += '<button type="button" class="sv-btn ghost" data-act="mod">' + esc(T('mod')) + '</button>'; return a;
   }
   cal = SVCal.mount(root, {
     lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, filterVeils: true,
     onClearFilters: function () { F = { g: 'all', p: '', q: '' }; bar._built = null; setTimeout(function () { tools(); refresh(); }, 0); }, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
-    actions: actions, onAction: function (n, e) { if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
+    actions: actions, onAction: function (n, e) { if (n === 'assign') chooser(e); else if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
     onNav: function () { nxKey = ''; setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
   });
   lb.className = 'cdr-lb'; lb.hidden = true; root.appendChild(lb);
   tb.className = 'cdr-lt'; tb.hidden = true; root.insertBefore(tb, root.querySelector('.svc-main'));
   nx.className = 'cdr-nx'; nx.hidden = true; root.insertBefore(nx, tb);
+  /* ---------- attribuer : même serveur et mêmes avis que dans l'application ---------- */
+  var pk = B.assign ? SVCal.sheet(root, { lang: L, cls: 'up', top: true }) : null, pkEv = null;
+  function person(n, c, cur) { return '<button type="button" class="cdr-pk-i' + (cur ? ' cur' : '') + '" data-pick="' + esc(n) + '"><i class="svc-av" style="--w:' + esc(c || '#555') + '">' + esc(n.charAt(0).toUpperCase()) + '</i><span>' + esc(n) + '</span>' + (cur ? '<em>' + esc(T('cur')) + '</em>' : '') + '</button>'; }
+  function chooser(e) {
+    pkEv = e; var h = '<div class="cdr-pk"><h3>' + esc(T(isStay(e) ? 'pkm' : 'pkd')) + '</h3><p>' + esc((e.time ? e.time + ' · ' : '') + SVCal.title(e)) + '</p>';
+    if (isStay(e) && B.stays.length) h += '<h4>' + esc(T('sm')) + '</h4>' + B.stays.map(function (n) { return person(n, '#8A6A2F', e.who === n); }).join('') + '<h4>' + esc(T('dr1')) + '</h4>';
+    h += B.drivers.map(function (d) { return person(d.name, d.color, e.who === d.name); }).join('');
+    if (e.who) h += '<button type="button" class="cdr-pk-rm" data-pick="">' + esc(T('rm')) + '</button>';
+    h += '<p class="cdr-pk-m" role="status"></p></div>'; pk.show(h, T('pkd'));
+  }
+  function pick(who) {
+    var e = pkEv, m = pk.box.querySelector('.cdr-pk-m'); if (!e) return; pk.box.classList.add('busy');
+    fetch('/calendriers/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: B.csrf, ev: e.id, who: who }) })
+      .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
+      .then(function (z) {
+        pk.box.classList.remove('busy'); if (!z[0] || !z[1].ok) { if (m) m.textContent = (z[1] && z[1].error) || T('bad'); return; }
+        var cur = all[e.id]; if (cur) { cur.who = z[1].who; cur.whoc = z[1].whoc; } pk.hide(); pkEv = null; cal.repaint(true); refresh(); cal.refresh();
+      }).catch(function () { pk.box.classList.remove('busy'); if (m) m.textContent = T('bad'); });
+  }
   function apply() { cal.set({ filter: pass }); refresh(); }
-  bar.addEventListener('click', function (x) { var b = x.target.closest('[data-g]'); if (!b) return; F.g = b.dataset.g; apply(); });
+  bar.addEventListener('click', function (x) { var td = x.target.closest('[data-todo]'); if (td) { F.p = F.p === '@none' ? '' : '@none'; bar._built = null; apply(); return; } var b = x.target.closest('[data-g]'); if (!b) return; F.g = b.dataset.g; apply(); });
   bar.addEventListener('change', function (x) { if (x.target.id === 'cdr-p') { F.p = x.target.value; apply(); } });
   var qt = 0; bar.addEventListener('input', function (x) { if (x.target.id !== 'cdr-q') return; clearTimeout(qt); var v = x.target.value; qt = setTimeout(function () { F.q = norm(v).trim(); apply(); }, 160); });
     root.addEventListener('click', function (x) {
     var mo = x.target.closest('.svc-e.more'); if (mo && cal.view === 'day') { mode = 'list'; paintList(); return; }
+    var td = x.target.closest('[data-todo]'); if (td) { F.p = F.p === '@none' ? '' : '@none'; bar._built = null; apply(); return; }
     var gt = x.target.closest('[data-goto]'); if (gt) { nxKey = ''; cal.go(gt.dataset.goto, null, 0); return; }
     var m = x.target.closest('[data-m]'), by2 = x.target.closest('[data-by]'), it = x.target.closest('.cdr-lb [data-ev]');
     if (m) { mode = m.dataset.m; paintList(); }
@@ -145,7 +169,7 @@
     else if (it) { cal.open(it.dataset.ev); setTimeout(paintList, 0); }
   });
   /* la vue Mois et Semaine rafraîchissent aussi le bandeau */
-  root.addEventListener('click', function () { setTimeout(refresh, 60); });
+  root.addEventListener('click', function (x) { var p = x.target.closest('[data-pick]'); if (p && pk && pk.box.contains(p)) { pick(p.dataset.pick); return; } setTimeout(refresh, 60); });
   tools(); banner();
   /* Temps réel léger : toutes les 3 s une empreinte minuscule ; le calendrier ne se recharge que si quelque chose a changé. Onglet en arrière-plan : pause. */
   var ver = null, busy = false;
