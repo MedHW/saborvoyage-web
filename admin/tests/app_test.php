@@ -354,4 +354,19 @@ ok($all && $cals('ex') === array_values(array_intersect($all, ['ex'])) && $cals(
 ok(app_only_mine($boss, app_services($day)) == app_services($day), 'direccion: los recibe todos');
 ok(!array_filter(app_fleet(['cals' => 'ac'] + $cm), fn($x) => $x['svc'] !== null), 'mapa: sin trayectos para quien no tiene ese calendario');
 db()->exec("DELETE FROM cal_users WHERE username='cmoney'");
+/* --- clave de 10 caracteres: generada por nosotros; con una clave corta no se abre NADA --- */
+$g1 = pw_gen(); $g2 = pw_gen();
+ok(strlen($g1) === 10 && $g1 !== $g2 && !preg_match('/[0O1lI]/', $g1) && pw_strong($g1) === null, 'pw_gen: 10 caracteres sin signos ambiguos, distintas cada vez');
+ok(pw_strong('abc123') !== null && pw_strong('4040') !== null && pw_strong('abcdefghij') === null, 'pw_strong: minimo 10');
+unset($_COOKIE[APP_COOKIE]);
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES ('wk','Weak Driver','" . pw_hash('1234') . "','', 'view',0,'driver','','" . gmdate('Y-m-d H:i:s') . "')");
+$wid = (int)q("SELECT id FROM cal_users WHERE username='wk'")->fetch()['id'];
+[$wu, $we] = app_login('wk', '1234'); ok($wu === null && $we === 'weak' && app_device_count($wid) === 0, 'clave corta: no entra y no se crea ningun aparato (la direccion genera otra)');
+db()->exec("UPDATE cal_users SET pass_hash='" . pw_hash($g1) . "' WHERE id=$wid");
+[$nu, $ne] = app_login('wk', $g1); ok($nu && $ne === '' && app_device_count($wid) === 1, 'con una clave de 10 entra y queda un aparato');
+q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,1)', [$wid, hash('sha256', 'x'), gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s'), 'Mozilla Android']);
+$devs = app_devices($wid); ok(count($devs) === 2 && app_dev_label('Mozilla Android') === 'Android', 'se listan los aparatos conectados');
+$one = (int)$devs[0]['id']; ok(app_revoke_dev($wid, $one) && count(app_devices($wid)) === 1, 'cortar un aparato deja los otros');
+ok(!app_revoke_dev(999999, (int)app_devices($wid)[0]['id']), 'no se puede cortar el aparato de otra persona');
+db()->exec("DELETE FROM app_dev WHERE user_id=$wid"); db()->exec("DELETE FROM cal_users WHERE username='wk'"); unset($_COOKIE[APP_COOKIE]);
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);

@@ -154,9 +154,16 @@ function diff_summary(?array $old, ?array $new): string {
 function pw_hash(string $p): string {
     return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
 }
+const PW_MIN = 10;
 function pw_strong(string $p): ?string {
-    if (mb_strlen($p) < 4) return 'Le mot de passe doit contenir au moins 4 caractères.';
+    if (mb_strlen($p) < PW_MIN) return 'Le mot de passe doit contenir au moins ' . PW_MIN . ' caractères.';
     return null;
+}
+/** Clé d'accès générée par nous : 10 caractères au hasard, sans signes qui se confondent (0/O, 1/l/I). */
+function pw_gen(): string {
+    $a = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; $o = '';
+    for ($i = 0; $i < PW_MIN; $i++) $o .= $a[random_int(0, strlen($a) - 1)];
+    return $o;
 }
 function throttled(string $user): bool {
     $since = gmdate('Y-m-d H:i:s', time() - 300);   // ventana de 5 minutos

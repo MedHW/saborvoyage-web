@@ -202,6 +202,7 @@ function team_route(array $u, string $path, string $method): never {
                 if ($type === 'c' && $r['active']) app_revoke_all($id);
                 audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
             }
+            if ($type === 'c' && $do === 'dev_revoke1') { $okd = app_revoke_dev($id, (int)($_POST['dev'] ?? 0)); audit('app_appareil_deconnecte', $u, 'user', 'cal:' . $r['username'], '#' . (int)($_POST['dev'] ?? 0)); tm_back($path, $okd ? 'ok' : 'err', $okd ? 'Appareil déconnecté.' : 'Appareil introuvable.'); }
             if ($type === 'c' && $do === 'dev_revoke') { $n = app_revoke_all($id); audit('app_appareils_deconnectes', $u, 'user', 'cal:' . $r['username'], $n . ' appareil(s)'); tm_back($path, 'ok', 'Tous les appareils sont déconnectés (' . $n . ').'); }
             if ($do === 'setpw') {
                 $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
@@ -267,7 +268,7 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $form .= tm_field('Couleur dans le calendrier', tm_palette($color, $name), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
         $login = $type === 'c' && $r['pass_hash'] === '';
-        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="4" placeholder="4 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"><small class="hint">Clé de 10 caractères générée pour vous : notez-la et transmettez-la. Elle ne sera plus affichée. Actualisez la page pour une autre.</small></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
         $acts = '<div class="acts">';
         if ($type === 'a') {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
@@ -281,7 +282,9 @@ function team_route(array $u, string $path, string $method): never {
           . '<div class="sv-tm-i"><b>' . h($name) . '</b><span class="sv-tm-role">' . h(TM_NEW[$g] ?? $g) . '</span>' . tm_dots([h($r['username']), $r['active'] ? '' : 'Désactivé', $r['last_login'] ? 'dernière connexion ' . h($r['last_login']) . ' UTC' : 'jamais connecté'])
           . (!empty($r['photo']) ? '<form method="post" class="inl">' . tm_hidden('photo_del') . '<button class="sv-txt">Retirer la photo</button></form>' : '') . '</div></div>';
         $devs = $type === 'c' ? app_device_count($id) : 0;
-        $devBox = $devs ? '<form method="post" class="inl">' . tm_hidden('dev_revoke') . '<span class="hint">' . $devs . ' appareil(s) connecté(s) (« Rester connecté »). </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter tous les appareils de cette personne ?\')">Déconnecter tous les appareils</button></form>' : '';
+        $devList = '';
+        if ($type === 'c') foreach (app_devices($id) as $dv) $devList .= '<form method="post" class="inl" style="display:block;margin:4px 0">' . tm_hidden('dev_revoke1', ['dev' => (int)$dv['id']]) . '<span class="hint">' . h(app_dev_label((string)$dv['ua'])) . ' · connecté le ' . h(substr((string)$dv['created_at'], 0, 10)) . ' · vu ' . h(substr((string)$dv['seen_at'], 0, 16)) . ' UTC </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter cet appareil ?\')">Déconnecter</button></form>';
+        $devBox = $devList . ($devs ? '<form method="post" class="inl">' . tm_hidden('dev_revoke') . '<span class="hint">' . $devs . ' appareil(s) connecté(s) (« Rester connecté »). </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter tous les appareils de cette personne ?\')">Déconnecter tous les appareils</button></form></form>' : '');
         $tgBox = '';
         if ($type === 'c' && in_array($g, ['driver', 'boss'], true) && !$login && tgd_on()) {
             $lnk = tgd_link($r); $linked = trim((string)($r['tg_chat'] ?? '')) !== '';
@@ -355,7 +358,7 @@ function team_route(array $u, string $path, string $method): never {
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
            . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
-           . field('Mot de passe provisoire (4 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
+           . field('Clé d\'accès générée (10 caractères, à noter et transmettre : elle ne sera plus affichée)', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' ? '' : ' required'))
            . '<button class="sv-btn">Ajouter</button></form>';
         tm_page($u, h(TM_NEW[$g]), '<p class="hint">' . h(TM_GROUPS[$g][1]) . '</p>' . $f, '1');
     }

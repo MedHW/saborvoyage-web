@@ -258,6 +258,17 @@ ok(veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '../x'])[0] === false 
 ok(count(veh_history((int)$vz["id"])) >= 3 && veh_fleet_view($vz) === [] && veh_set_fleet($vz, (int)$vz['id'], true)[0] === false, 'vehículo: historial acumulado; sin jefe no hay vista de flota ni autonombramiento');
 ok(veh_set_fleet($boss, (int)$vz['id'], true)[0] === true && app_is_fleet(q('SELECT * FROM cal_users WHERE id=?', [$vz['id']])->fetch()) && !app_is_fleet($boss), 'jefe: lo nombra la dirección y solo un chófer puede serlo');
 veh_set_fleet($boss, (int)$vz['id'], false);
+/* ---------- Clave corta (menos de 10): no abre nada, ni en la app ni en la web ---------- */
+$cu('corta', 'driver'); q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('1234')]);
+$w1 = new Nav; $r = $w1->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => '1234', 'keep' => true]);
+ok($r[0] === 401 && ($r[2]['error'] ?? '') === 'weak', 'clave corta: la app no entra (weak)');
+foreach (['day', 'sync', 'bank', 'fleet'] as $ep) ok($w1->go("$C/app/api/$ep")[0] === 401, "clave corta: /app/api/$ep negado (401)");
+$w4 = new Nav; $r = $w4->go("$C/login", ['csrf' => $w4->csrf("$C/login"), 'username' => 'corta', 'password' => '1234']);
+ok(str_contains($r[1], 'trop courte') && $w4->go("$C/api/events?c=tr&from=$day&to=$day")[0] === 401, 'clave corta: la web tampoco abre sesión y avisa');
+q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('clave-larga-ok-1')]);
+$w5 = new Nav; $r = $w5->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => 'clave-larga-ok-1', 'keep' => true]); ok($r[0] === 200 && $w5->go("$C/app/api/day")[0] === 200, 'clave de 10 o más: entra');
+$r = $w5->go("$C/password", ['csrf' => $w5->csrf("$C/password"), 'cur' => 'clave-larga-ok-1', 'new' => 'corta2', 'rep' => 'corta2']); ok(!str_contains($r[1], 'class="ok"'), 'la web rechaza una clave nueva de menos de 10');
+q("DELETE FROM cal_users WHERE username='corta'");
 
 /* ---------- Campañas promo: papelera y borrado definitivo, solo dirección, comprobado en el servidor ---------- */
 q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,active,unlimited,partner,comm_bp,created_at) VALUES ('Camp Papelera',0,'pct',10,'transfer',1,1,'Zoe',1000,'2026-12-01')");
