@@ -117,3 +117,9 @@ html .sl{color:var(--invt)}html .sl.end{color:#fff}
 .ib.cap span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .act>.bt{flex:1 1 100%}
 @media(max-width:430px){.ib.cap,.act .ib.cap,#lay .ib.cap{padding:0 8px;gap:6px;font-size:13px}.act{gap:6px}}
+/* Sombre : le dossier d'un service ouvert en feuille (titre illisible sinon). Le déroulé du chauffeur, resté clair, ne change pas. */
+html[data-th=dark] .svc-sh .svt,html[data-th=dark] .svc-sh .svt-a{--i:#fff;--m:#ffffffb8;--l:#ffffff26;--l2:#ffffff14}
+html[data-th=dark] .svc-sh .svt-f,html[data-th=dark] .svc-sh .svt-a,html[data-th=dark] .svc-sh .svt-a input:not([type=hidden]),html[data-th=dark] .svc-sh .svt-a textarea{background:#2d2d31}
+html[data-th=dark] .svc-sh .svt-a .svt-b:not(.go):not(.red){background:#232326}
+html[data-th=dark] .svc-sh .svt-note{background:#3a2321}
+html[data-th=dark] .vone b{color:var(--on)}
