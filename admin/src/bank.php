@@ -111,6 +111,7 @@ function bank_pending_tasks(): array {
     try { foreach (q("SELECT ev FROM app_task WHERE status='ok' ORDER BY ok_at DESC LIMIT 200")->fetchAll() as $r) $evs[] = (string)$r['ev']; } catch (Throwable $e) {}
     foreach ($evs as $ev) if (!q('SELECT 1 FROM bank_lines WHERE ukey=?', ['task:' . $ev])->fetch()) $seen[$ev] = 1;
     foreach (q("SELECT s.ev FROM app_svc s WHERE s.state='done' AND NOT EXISTS (SELECT 1 FROM bank_lines l WHERE l.ukey=" . (is_mysql() ? "CONCAT('task:', s.ev)" : "('task:' || s.ev)") . ') ORDER BY s.ended_at DESC LIMIT 200')->fetchAll() as $r) {
+        try { $tk = q('SELECT status FROM app_task WHERE ev=?', [$r['ev']])->fetch(); if ($tk && $tk['status'] !== 'ok') continue; } catch (Throwable $e) {}   // dossier par étapes en cours de contrôle : il se valide là-bas, pas ici
         $seen[(string)$r['ev']] = 1;
     }
     foreach (array_keys($seen) as $ev) {
@@ -401,3 +402,6 @@ function bank_rates_page(array $u): never {
         . '<label>Remise du client avec le code d\'un chauffeur (%)<input name="amb_off" inputmode="numeric" value="' . (int)$c['amb_off'] . '"></label><button class="sv-btn">Enregistrer</button>')
       . '<h2 class="pr-h">Codes promo des chauffeurs</h2><ul class="amb-pl">' . $codes . '</ul></div>' . rs_js());
 }
+
+/** Nom attendu par task.php : crée les tables avant d'ouvrir sa transaction (MariaDB fermerait la transaction sur un CREATE TABLE). */
+function ensure_bank_schema(): void { bank_ensure(); }
