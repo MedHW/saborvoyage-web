@@ -188,7 +188,7 @@
     function paintFx() {
       vis(); /* met à jour les services voilés avant de compter */
       var on = S.view !== 'day' && Object.keys(S.only).length > 0, k = o.fx && on ? o.fx : '';
-      el.setAttribute('data-fx', k); el.setAttribute('data-dh', o.dh || ''); fb.hidden = !k;
+      if (k) el.setAttribute('data-fx', k); else el.removeAttribute('data-fx'); if (o.dh) el.setAttribute('data-dh', o.dh); else el.removeAttribute('data-dh'); fb.hidden = !k;
       if (!k) { fb.innerHTML = ''; fb._h = null; fxo._h = null; fxo.innerHTML = ''; return; }
       var sp = span(), t = 0, n = 0; S.ev.forEach(function (e) { if (!pass(e) || e.date < sp[0] || e.date > sp[1]) return; t++; if (!e.dim) n++; });
       var h = t - n, none = t > 0 && !n, l = o.lang, w = h === 1 ? 1 : 2;
@@ -202,7 +202,7 @@
     function reveal() {
       if (S.view !== 'week' && S.view !== 'month') return;
       var t = main.querySelector('.svc-ag .svc-i:not(.dim), .svc-e:not(.dim), .svc-m + .svc-ag .svc-i:not(.dim)'); if (!t) return;
-      var a = t.closest('.svc-ag') || t, y = a.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - 4;
+      var a = t.closest('.svc-ag') || t, y = a.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
       if (y < 8 || Math.abs(y - main.scrollTop) < 4) return;
       if (main.scrollTo) main.scrollTo({ top: y, behavior: calm() ? 'auto' : 'smooth' }); else main.scrollTop = y;
     }
