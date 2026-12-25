@@ -92,6 +92,25 @@ function bank_task_info(string $ev): ?array {
 function bank_driver_by_id(int $id): ?array { $u = q("SELECT * FROM cal_users WHERE id=? AND role='driver'", [$id])->fetch(); return $u ?: null; }
 function bank_drivers(): array { return q("SELECT * FROM cal_users WHERE role='driver' ORDER BY active DESC, name, username")->fetchAll(); }
 
+/* ---------- Gain prévu dès l'attribution du chauffeur (le même champ servira à la validation) ---------- */
+/** Gain prévu d'un service : celui fixé à l'attribution, sinon le gain fixe du trajet/de l'excursion, sinon la valeur du type de service ; null = à fixer à la validation. */
+function bank_plan_c(string $ev): ?int {
+    bank_ensure(); $info = bank_task_info($ev); if (!$info) return null;
+    $cur = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$ev])->fetch();
+    return $cur ? (int)$cur['amount_c'] : bank_default_c($info['kc'], null, $info);
+}
+/** Fixe (ou efface, avec '') le gain prévu à l'attribution. Seulement avant validation : un service déjà au registre ne bouge plus. Retourne un message d'erreur ou null. */
+function bank_plan_set(string $ev, string $raw, string $by): ?string {
+    bank_ensure(); if (!bank_task_info($ev)) return 'Service introuvable.';
+    $raw = trim($raw);
+    if (q('SELECT 1 FROM bank_lines WHERE ukey=?', ['task:' . $ev])->fetch()) return 'Ce service est déjà validé.';
+    if ($raw === '') { q('DELETE FROM bank_vals WHERE ev=?', [$ev]); return null; }
+    $a = bank_amount_in($raw); if ($a === null || $a < 0) return 'Montant invalide.';
+    q('DELETE FROM bank_vals WHERE ev=?', [$ev]);
+    q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$ev, $a, mb_substr($by, 0, 40), now_utc()]);
+    return null;
+}
+
 /* ---------- Écriture au registre (unique par clé : jamais deux fois la même chose) ---------- */
 function bank_post(int $driver, string $kind, string $ukey, string $ev, string $ref, string $label, string $day, int $amount, string $by): ?int {
     bank_ensure();

@@ -62,6 +62,14 @@ ok(bank_default_c('exc', null, bank_task_info($rX)) === 12000, 'la excursión ll
 ok(strpos(bank_task_field(['ev' => $rK . '-out']), 'value="50"') !== false, 'al validar, el campo sale relleno con el importe fijo');
 ok(bank_task_value($rV . '-out', [], ['username' => 'admin']) === 'bank_need', 'sin importe, el error es una clave traducible');
 
+/* --- importe fijado al asignar al chófer --- */
+$rN = $mk('transfer', 'Nadia', ['date' => $day, 'time' => '16:00', 'from' => $hot, 'to' => $far, 'trip' => 'one', 'passengers' => 2, 'km' => 240]);
+ok(bank_plan_c($rN . '-out') === null, 'trayecto variable: sin importe previo');
+ok(bank_plan_set($rN . '-out', '250', 'admin') === null && bank_plan_c($rN . '-out') === 25000, 'importe fijado al asignar (250 MAD)');
+ok(bank_plan_set($rN . '-out', 'abc', 'admin') !== null && bank_plan_c($rN . '-out') === 25000, 'importe inválido: rechazado y el anterior se conserva');
+ok(strpos(bank_task_field(['ev' => $rN . '-out']), 'value="250"') !== false, 'al validar, el campo sale relleno con el importe fijado al asignar');
+bank_plan_set($rN . '-out', '', 'admin'); ok(bank_plan_c($rN . '-out') === null, 'vaciar el importe lo devuelve a variable');
+
 /* --- enganche del otro hilo --- */
 ok(bank_task_value($rV . '-back', ['bank_amount' => 'x'], ['username' => 'admin']) !== null, 'importe inválido rechazado en la confirmación');
 bank_task_value($rA . '-back', ['bank_amount' => '75'], ['username' => 'admin']);

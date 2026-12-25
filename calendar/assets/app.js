@@ -86,6 +86,7 @@ const D = {
   f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
   f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
+  gain_l: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)', 'ربح السائق (درهم)'], gain_p: ['À fixer à la validation', 'Set at approval', 'Se fija al validar', 'يُحدَّد عند الموافقة'],
   choose: ['Choisir', 'Choose', 'Elegir', 'اختيار'],
   remove: ['Retirer le chauffeur', 'Remove driver', 'Quitar conductor', 'إزالة السائق'],
   off_l: ['Hors ligne', 'Offline', 'Sin conexión', 'غير متصل'],
@@ -603,7 +604,8 @@ function pickHtml() {
   const d = S.data, s = S.pickId && d && d.edit ? d.services.find(v => v.id === S.pickId) : null; if (!s) return '';
   const fl = {}; (S.fleet || []).forEach(x => { fl[x.id] = x; });
   const busy = n => d.services.filter(v => v.who === n && v.id !== s.id && v.type !== 'acc' && v.state !== 'done').map(v => v.time).filter(Boolean).slice(0, 4);
-  return `<h3 class="ph3">${esc(T('drv_l'))}</h3><p class="mt">${esc([s.time, SVCal.title(toEv(s, d))].filter(Boolean).join(' · '))}</p><div class="pos">` + d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, bs = busy(x.name);
+  const gn = d.review !== null && s.type !== 'acc' && s.gain !== undefined ? `<label class="gn">${esc(T('gain_l'))}<input id="gain" inputmode="decimal" value="${s.gain != null ? esc(String(s.gain / 100).replace('.', ',')) : ''}" placeholder="${esc(T('gain_p'))}"></label>` : '';
+  return `<h3 class="ph3">${esc(T('drv_l'))}</h3><p class="mt">${esc([s.time, SVCal.title(toEv(s, d))].filter(Boolean).join(' · '))}</p>${gn}<div class="pos">` + d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, bs = busy(x.name);
     return `<button class="po ${on ? 'on' : ''}" data-assign="${esc(s.id)}" data-who="${esc(x.name)}" aria-pressed="${on}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><small class="${f.live ? 'lv' : ''}">${esc([f.live ? T('f_live') : '', bs.join(', ')].filter(Boolean).join(' · ') || T('f_free'))}</small></span>${on ? I('check') : ''}</button>`; }).join('')
     + (d.drivers.length ? '' : `<p class="no">${esc(T('none'))}</p>`) + (s.who ? `<button class="po rm" data-assign="${esc(s.id)}" data-who="">${esc(T('remove'))}</button>` : '') + '</div>';
 }
@@ -899,7 +901,7 @@ root.addEventListener('click', async e => {
   else if (g('card') !== undefined) { await openCard(g('card'), S.day, b); }
   else if (b.classList.contains('svc-i')) { await openCard(g('ev'), S.day, b); }
   else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
-  else if (g('assign') !== undefined) { const s0 = S.data.services.find(v => v.id === g('assign')); S.pickId = null; pickS.hide(true); if (s0 && s0.who === g('who')) return; await act('assign', { ev: g('assign'), who: g('who') }); }
+  else if (g('assign') !== undefined) { const s0 = S.data.services.find(v => v.id === g('assign')), gi = document.getElementById('gain'), gv = gi ? gi.value : undefined; S.pickId = null; pickS.hide(true); if (s0 && s0.who === g('who') && (gv === undefined || gv === (s0.gain != null ? String(s0.gain / 100).replace('.', ',') : ''))) return; await act('assign', gv !== undefined && g('who') ? { ev: g('assign'), who: g('who'), gain: gv } : { ev: g('assign'), who: g('who') }); }
   else if (g('thread') !== undefined) { closeCard(); await openThread(+g('thread')); }
   else if (b.hasAttribute('data-cw')) { S.cw = +g('cw'); S.chat = []; render(); openChat(); }
   else if (b.hasAttribute('data-back') && S.data.role === 'driver') { S.cw = null; S.chat = []; render(); openChat(); }
