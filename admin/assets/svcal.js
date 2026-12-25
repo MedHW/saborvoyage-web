@@ -188,7 +188,7 @@
     function paintFx() {
       vis(); /* met à jour les services voilés avant de compter */
       var on = S.view !== 'day' && Object.keys(S.only).length > 0, k = o.fx && on ? o.fx : '';
-      el.setAttribute('data-fx', k); fb.hidden = !k; fxo.style.top = main.offsetTop + 'px';
+      el.setAttribute('data-fx', k); fb.hidden = !k;
       if (!k) { fb.innerHTML = ''; fb._h = null; fxo._h = null; fxo.innerHTML = ''; return; }
       var sp = span(), t = 0, n = 0; S.ev.forEach(function (e) { if (!pass(e) || e.date < sp[0] || e.date > sp[1]) return; t++; if (!e.dim) n++; });
       var h = t - n, none = t > 0 && !n, l = o.lang, w = h === 1 ? 1 : 2;
@@ -196,6 +196,7 @@
       fb.className = 'svc-fb' + (none ? ' zero' : '');
       put(fb, '<span class="svc-fbd"></span><b>' + esc(msg) + '</b><button type="button" data-svc="x">' + esc(T('all')) + '</button>');
       put(fxo, '<span class="svc-fxg"><i></i><i></i><i></i></span>');
+      fxo.style.top = main.offsetTop + 'px';
     }
     function paintLeg() {
       var c = {}, x = 0, s = span(); S.ev.forEach(function (e) { if (!pass(e) || e.date < s[0] || e.date > s[1]) return; c[kc(e)] = (c[kc(e)] || 0) + 1; if (e.ext) x++; });
@@ -211,11 +212,10 @@
       for (d = 0; d < 7; d++) h += '<span>' + esc(fmt(add(s[0], d), o.lang, { weekday: w ? 'short' : 'narrow' })) + '</span>';
       h += '</div><div class="svc-mg">';
       for (d = s[0]; d <= s[1]; d = add(d, 1)) {
-        var ev = onDay(L, d).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); }), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3, hd = ev.filter(function (e) { return e.dim; }).length;
+        var ev = onDay(L, d).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); }), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3, hd = ev.filter(function (e) { return e.dim; }).length, vl = hd ? '<u class="svc-vl" title="' + esc(tr('fmask' + (hd === 1 ? 1 : 2), o.lang)) + '">' + hd + '</u>' : '';
         h += '<div class="svc-d' + (out ? ' out' : '') + (d === now ? ' now' : '') + (d === S.date ? ' sel' : '') + '" data-d="' + d + '"><button type="button" class="svc-dn" data-dn="' + d + '" aria-label="' + esc(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + ev.length) + '">' + pd(d).getUTCDate() + '</button>';
-        if (w) { h += ev.slice(0, ev.length > max ? max - 1 : max).map(pill).join('') + (ev.length > max ? '<button type="button" class="svc-mo" data-dn="' + d + '">+ ' + (ev.length - max + 1) + ' ' + esc(T('more')) + '</button>' : ''); }
-        else h += '<span class="svc-dots">' + ev.slice(0, ev.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + (e.dim ? ' dim' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (ev.length > 4 ? '<u>+' + (ev.length - 3) + '</u>' : '') + '</span>';
-        if (hd) h += '<u class="svc-vl" title="' + esc(tr('fmask' + (hd === 1 ? 1 : 2), o.lang)) + '">+' + hd + '</u>';
+        if (w) { h += ev.slice(0, ev.length > max ? max - 1 : max).map(pill).join('') + (ev.length > max ? '<button type="button" class="svc-mo" data-dn="' + d + '">+ ' + (ev.length - max + 1) + ' ' + esc(T('more')) + '</button>' : '') + vl; }
+        else h += '<span class="svc-dots">' + ev.slice(0, ev.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + (e.dim ? ' dim' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (ev.length > 4 ? '<u>+' + (ev.length - 3) + '</u>' : '') + vl + '</span>';
         h += '</div>';
       }
       h += '</div></div>';
