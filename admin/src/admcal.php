@@ -18,6 +18,11 @@ function admcal_route(array $u, string $path): never {
         if (!sup_allows($u, 'resa')) foreach ($ev as &$e) unset($e['phone'], $e['note']);
         unset($e); json_out(['ev' => $ev]);
     }
+    if ($path === '/calendriers/ver.json') {   // empreinte de l'état (aucune donnée) : la page se recharge seule dès qu'une réservation, une attribution ou une modification change
+        header('Cache-Control: no-store');
+        $r = q("SELECT (SELECT COUNT(*) FROM bookings) b1, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b2, (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COALESCE(MAX(id),0) FROM mods) m1, (SELECT COUNT(*) FROM mods WHERE status='pending') m2, (SELECT COALESCE(MAX(id),0) FROM bk_log) l1")->fetch();
+        json_out(['v' => substr(md5(json_encode(array_values($r ?: []))), 0, 12)]);
+    }
     if ($path !== '/calendriers') { http_response_code(404); shell($u, 'cal', 'Introuvable', '<h1>Introuvable</h1>'); }
     $drivers = array_map(fn($d) => ['name' => $d['name'], 'color' => $d['color']], tc_drivers());
     $mgr = [];

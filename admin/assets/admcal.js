@@ -130,4 +130,13 @@
   /* la vue Mois et Semaine rafraîchissent aussi le bandeau */
   root.addEventListener('click', function () { setTimeout(refresh, 60); });
   tools(); banner();
+  /* Temps réel léger : toutes les 3 s une empreinte minuscule ; le calendrier ne se recharge que si quelque chose a changé. Onglet en arrière-plan : pause. */
+  var ver = null, busy = false;
+  function tick() {
+    if (document.hidden || busy) return; busy = true;
+    fetch('/calendriers/ver.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.v) { if (ver !== null && j.v !== ver) cal.refresh(); ver = j.v; }
+    }).catch(function () {}).then(function () { busy = false; });
+  }
+  setInterval(tick, 3000); document.addEventListener('visibilitychange', tick); tick();
 })();
