@@ -788,3 +788,14 @@ body.ui .cl-link input,body.ui code,body.ui textarea.mono{font-family:ui-monospa
 .sv-tm-g>header{min-height:0!important;height:auto!important}
 .sv-tm-g.empty{padding:8px 8px 8px 16px;margin-top:8px}.sv-tm-g.empty header p{display:none}.sv-tm-g.empty h2{font-size:15px}
 .sv-tm-c{min-height:76px}
+
+/* Équipe : fiche d'une personne */
+.sv-tm-sec{max-width:640px;border-radius:12px;padding:16px;margin:12px 0}
+.sv-tm-sec h2,.sv-tm-h2{margin:0 0 12px!important;line-height:1.3}
+.sv-tm-hd{gap:16px;margin:4px 0 8px}.sv-tm-hd .sv-tm-i b{display:none}.sv-tm-hd .sv-tm-i{gap:6px}
+.sv-tm-hd .sv-tm-av{--s:72px!important}
+.sv-tm-sec form.inl{display:flex!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0!important;padding:10px 0;border-top:1px solid var(--line2,#F0EBE0);font-size:13.5px}
+.sv-tm-sec form.inl .hint{margin:0;flex:1;min-width:0;line-height:1.4}
+.sv-tm-sec .sv-txt{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--bad,#A8332A);font-weight:600;font-size:13.5px;text-decoration:none;cursor:pointer}
+.sv-tm-sec .sv-txt:hover{border-color:var(--bad,#A8332A)}
+.sv-tm-f .sv-btn,.sv-tm-sec .sv-btn{border-radius:999px;min-height:48px}
