@@ -764,7 +764,7 @@ function layout() {
   locS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true });
   srS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true });
   revS = SVTask.review($('#lay'), { lang: () => LANG, lazy: true,
-    get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => Object.assign(r.task, { field: r.field })), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
+    get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => r.task), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
     onDone: (ev, a, m) => { toast(m); S.revs = null; load(); } });
 }
 function render(dir) {
