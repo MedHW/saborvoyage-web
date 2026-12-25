@@ -30,7 +30,7 @@ const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV
 
 /* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
 /* ok : position donnée par l'agence (lien Google Maps), donc exacte ; elle cède devant celle saisie dans l'admin */
-const FALL={majorelle:{lat:31.6371109,lng:-8.0028041,ok:true},coralia:{lat:31.581613,lng:-7.993174,ok:true},luxury:{lat:31.5959961,lng:-8.0078606,ok:true},villa:{lat:31.6768086,lng:-8.0540594,ok:true},dar:{lat:35.41376,lng:-5.06926},
+const FALL={majorelle:{lat:31.6371109,lng:-8.0028041,ok:true},coralia:{lat:31.581613,lng:-7.993174,ok:true},luxury:{lat:31.5959961,lng:-8.0078606,ok:true},villa:{lat:31.676872,lng:-8.052919,ok:true},dar:{lat:35.41376,lng:-5.06926},
   cycas:{lat:31.5546738,lng:-7.9784015,ok:true},'prestigia-luxury-golf-pool-view-residenc':{lat:31.5959961,lng:-8.0078606,ok:true},'palm-glof-villa-4ch-piscine-privee':'mk-ourika-rd'};
 function where(r){
   const g=r.geo;
