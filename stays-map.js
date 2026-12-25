@@ -319,6 +319,9 @@ function aim(dur){
   const L=S.items.filter(i=>i.city===S.city);let A=ax?L.filter(i=>i.in):L;
   if(ax){const near=A.filter(i=>R.hav([i.p.lng,i.p.lat],[HOME.lng,HOME.lat])<5.500);if(near.length)A=near}
   if(ax&&!A.length){fly(v,v.P(HOME.lat,HOME.lng),zoomOf(.2),dur,[0,0]);return}
+  /* écran étroit : le dessin ne peut pas reculer assez pour tout montrer ; on garde alors les plus proches du centre, le reste est signalé au bord */
+  if(ax){const far=i=>R.hav([i.p.lng,i.p.lat],[HOME.lng,HOME.lat]),zm=zoomOf(Math.max((S.sm.clientWidth||350)/AX.W,(S.sm.clientHeight||500)/AX.H)*.98);/* le recul permis une fois la carte posée (voir leash) */A=A.slice().sort((a,b)=>far(a)-far(b));
+    while(A.length>1){const P=A.map(i=>v.P(i.p.lat,i.p.lng)),c=v.map.cameraForBounds(P.reduce((b,p)=>b.extend(p),new v.gl.LngLatBounds(P[0],P[0])),{padding:pad()});if(!c||c.zoom>=zm)break;A.pop()}}
   fit(v,A.map(i=>v.P(i.p.lat,i.p.lng)),dur,ax?zoomOf(.3):13)}
 /* le dessin sert à Marrakech ; le plan au reste, et à ce qui sort du cadre */
 function wants(){
