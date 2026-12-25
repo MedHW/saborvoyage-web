@@ -62,11 +62,12 @@ function topbar(array $u, string $cur = ''): string {
         'clients' => '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.6a3.2 3.2 0 010 6.3M21 20c0-2.7-1.6-5-4-5.8"/>',
         'cal' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
         'panel' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/>', 'chauf' => '<path d="M5 16l1.5-5h11L19 16M3 16h18v3H3zM7 19v2M17 19v2M7.5 13.5h.01M16.5 13.5h.01"/>',
+        'gains' => '<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/>',
         'promos' => '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.4"/>', 'amb' => '<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/>',
         'stats' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', 'bureau' => '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>',
         'pm' => '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>', 'pend' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'trash' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
-        'users' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/>', 'tasks' => '<path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/>',
+        'users' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/>', 'tasks' => '<path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/>', 'suivi' => '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 14l2 2 4-4"/>',
         'tg' => '<path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/>', 'log' => '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
         'trajets' => '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/>', 'account' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.4c1.2-2 3.3-3.4 5.8-3.4s4.6 1.4 5.8 3.4"/>',
         'out' => '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
@@ -84,9 +85,9 @@ function topbar(array $u, string $cur = ''): string {
           . (function_exists('dgm_page') ? $l('/modifications', 'Modifications', 'dgm', function_exists('dgm_pending_count') && sup_allows($u, sup_section_of('/modifications')) && rcp_page($u, '/modifications') && ($dn = dgm_pending_count()) ? '<i class="nb" title="En attente">' . $dn . '</i>' : '') : '')
           . (function_exists('dcr_page') ? $l('/reservations-externes', 'Réservations externes', 'dcr') : '')
           . $l('/clients', 'Clients', 'clients') . $l('/calendriers', 'Calendriers', 'cal') . ($rcp ? $rk('/trajets', 'Trajets et alertes', 'trajets') : ''))
-      . $grp($rcp ? '' : 'Site et offre', $l('/contenu', $rcp ? 'Logements' : 'Contenu du site', 'panel') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb'))
+      . $grp($rcp ? '' : 'Site et offre', $l('/contenu', $rcp ? 'Logements' : 'Contenu du site', 'panel') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb') . $l('/gains', 'Gains des chauffeurs', 'gains'))
       . $grp('Gestion', $l('/stats', 'Statistiques', 'stats') . $l('/bureaucratie', 'Factures et bureaucratie', 'bureau') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/trash', 'Corbeille', 'trash'))
-      . $grp('Équipe', ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') : ($rcp ? $rk('/users', 'Chauffeurs', 'users') : '')) . $l('/taches', 'Tâches', 'tasks') . $l('/telegram', 'Avis Telegram', 'tg') . ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') : ''))
+      . $grp('Équipe', ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') : ($rcp ? $rk('/users', 'Chauffeurs', 'users') : '')) . (function_exists('suivi_route') ? $l('/suivi', 'Suivi des services', 'suivi', sup_allows($u, '#dir') && function_exists('task_counts') && ($sn = task_counts()['sent']) ? '<i class="nb" title="À valider">' . $sn . '</i>' : '') : ''). $l('/taches', 'Tâches', 'tasks') . $l('/telegram', 'Avis Telegram', 'tg') . ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') : ''))
       . '<div class="g">' . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">' . $nsv('out') . '<span>Se déconnecter</span></a><button type="button" class="sb-t">‹ Réduire le menu</button></div>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) || !rcp_page($u, $href) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'

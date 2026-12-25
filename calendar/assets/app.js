@@ -102,8 +102,26 @@ const D = {
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
   n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
   n_team: ['Chauffeurs', 'Drivers', 'Conductores', 'السائقون'],
+  n_bank: ['Gains', 'Earnings', 'Ganancias', 'الأرباح'],
   n_msg: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   n_acc: ['Compte', 'Account', 'Cuenta', 'الحساب'],
+  n_crew: ['Flotte', 'Fleet', 'Flota', 'الأسطول'], n_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'المركبة'],
+  cat_fleet: ['Chef des chauffeurs', 'Head of drivers', 'Jefe de conductores', 'رئيس السائقين'],
+  cd_fleet: ['Vos services, plus la position, les tâches et les véhicules des autres chauffeurs.', 'Your services, plus the position, tasks and vehicles of the other drivers.', 'Tus servicios, más la ubicación, tareas y vehículos de los demás conductores.', 'خدماتك، إضافة إلى موقع ومهام ومركبات بقية السائقين.'],
+  v_title: ['État du véhicule', 'Vehicle status', 'Estado del vehículo', 'حالة المركبة'],
+  v_km: ['Kilométrage', 'Mileage', 'Kilometraje', 'عداد الكيلومترات'], v_note: ['Remarque', 'Note', 'Observación', 'ملاحظة'], v_save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
+  v_saved: ['Enregistré. Rien ne peut être modifié ni supprimé.', 'Saved. Nothing can be edited or deleted.', 'Guardado. Nada se puede editar ni borrar.', 'تم الحفظ. لا يمكن التعديل أو الحذف.'],
+  v_lower: ['Kilométrage inférieur au précédent : signalé à la direction.', 'Mileage lower than the previous one: flagged.', 'Kilometraje inferior al anterior: queda señalado.', 'العداد أقل من السابق: تم التنبيه.'],
+  v_err: ['Vérifiez les champs.', 'Check the fields.', 'Revisa los campos.', 'تحقق من الحقول.'],
+  v_hist: ['Historique', 'History', 'Historial', 'السجل'],
+  v_oil: ['Huile', 'Oil', 'Aceite', 'الزيت'], v_battery: ['Batterie', 'Battery', 'Batería', 'البطارية'], v_brakes: ['Freins', 'Brakes', 'Frenos', 'الفرامل'], v_adblue: ['AdBlue', 'AdBlue', 'AdBlue', 'AdBlue'],
+  v_washer: ['Lave-glace', 'Washer fluid', 'Agua parabrisas', 'ماء المساحات'], v_tyres: ['Pneus', 'Tyres', 'Neumáticos', 'الإطارات'], v_lights: ['Feux', 'Lights', 'Luces', 'الأضواء'],
+  v_0: ['OK', 'OK', 'Bien', 'جيد'], v_1: ['À surveiller', 'Watch', 'Vigilar', 'للمراقبة'], v_2: ['Problème', 'Problem', 'Problema', 'مشكلة'],
+  v_car: ['Véhicule', 'Car', 'Coche', 'السيارة'], v_addcar: ['Ajouter un véhicule', 'Add a car', 'Añadir un coche', 'إضافة سيارة'], v_plate: ['Immatriculation', 'Plate', 'Matrícula', 'رقم اللوحة'], v_cars: ['Véhicules', 'Cars', 'Coches', 'السيارات'], v_nocar: ['Aucun véhicule enregistré.', 'No car registered.', 'Ningún coche registrado.', 'لا توجد سيارات.'],
+  v_check: ['Contrôle', 'Check', 'Revisión', 'فحص'], v_start: ['Départ', 'Start', 'Salida', 'انطلاق'], v_end: ['Arrivée', 'End', 'Llegada', 'وصول'],
+  v_none: ['Aucune déclaration.', 'No entries yet.', 'Sin registros.', 'لا توجد سجلات.'],
+  v_chief_on: ['Nommer chef des chauffeurs', 'Make head of drivers', 'Nombrar jefe de conductores', 'تعيين رئيسًا للسائقين'], v_chief_off: ['Retirer le rôle de chef', 'Remove head role', 'Quitar el rol de jefe', 'إزالة دور الرئيس'],
+  c_tasks: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'], c_nothing: ['Rien de prévu.', 'Nothing planned.', 'Nada previsto.', 'لا شيء مخطط.'], c_nokm: ['Pas de relevé', 'No reading', 'Sin lectura', 'لا قراءة'],
   go_pickup: ['Itinéraire · départ', 'Directions · pickup', 'Ruta · recogida', 'المسار · الانطلاق'],
   go_dest: ['Itinéraire · destination', 'Directions · destination', 'Ruta · destino', 'المسار · الوجهة'],
   start_s: ['Commencer', 'Start', 'Comenzar', 'ابدأ'],
@@ -198,6 +216,7 @@ const D = {
   offline_l: ['Connexion impossible. Vérifiez le réseau.', 'No connection. Check the network.', 'Sin conexión. Revisa la red.', 'تعذر الاتصال. تحقق من الشبكة.'],
   details: ['Voir la fiche', 'Open the card', 'Ver la ficha', 'عرض البطاقة'],
   loading: ['Chargement…', 'Loading…', 'Cargando…', 'جارٍ التحميل…'],
+  tk_rev: ['Services à valider', 'Services to approve', 'Servicios por validar', 'خدمات للموافقة'], tk_open: ['Dossier du service', 'Service record', 'Expediente del servicio', 'ملف الخدمة'],
   p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
   f_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'السيارة'], f_seats: ['Sièges enfant', 'Child seats', 'Sillas infantiles', 'مقاعد أطفال'], f_hotel: ['Prise en charge', 'Pick-up', 'Recogida', 'نقطة الانطلاق'], f_slot: ['Horaire', 'Time slot', 'Horario', 'الموعد'], f_sign: ['Pancarte', 'Name sign', 'Cartel', 'لافتة'], f_nights: ['%d nuit(s)', '%d night(s)', '%d noche(s)', '%d ليلة'], f_ref: ['Réf.', 'Ref.', 'Ref.', 'المرجع'],
 };
@@ -207,13 +226,25 @@ const T = (k, a) => { const r = (D[k] || [k])[LANGS.indexOf(LANG)] || (D[k] || [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const root = $('#root');
-const fresh = () => ({ iss: {}, ik: {}, dr: {}, data: null, day: null, sig: '', f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, chat: [], contacts: [], cw: null, threads: [], th: null, fleet: [], card: null, pickId: null, nf: null, nk: 'note', add: false, addv: null, err: '', map: false, showDone: false, fin: null, ver: null, chatId: null, pend: false, offline: false, focus: null });
+const fresh = () => ({ iss: {}, ik: {}, dr: {}, data: null, day: null, sig: '', f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, chat: [], contacts: [], cw: null, threads: [], th: null, fleet: [], card: null, pickId: null, nf: null, nk: 'note', add: false, addv: null, err: '', map: false, showDone: false, ver: null, chatId: null, pend: false, offline: false, focus: null });
 const S = Object.assign(fresh(), { geo: undefined, push: 'default', installEv: null });
-S.focus = new URLSearchParams(location.search).get('ev');
+S.focus = new URLSearchParams(location.search).get('ev'); S.trip = new URLSearchParams(location.search).get('trip');
+
+/* Chauffeur : le service étape par étape (app-trip.js). Direction : le dossier à valider (svtask.js). */
+const trip = SVTrip({ api: (p, b) => api(p, b, true), lang: () => LANG, uid: () => S.data ? S.data.me.id : 0, svc: ev => (S.data && S.data.services.find(s => s.id === ev)) || null, geo: async () => lastPos || geoOnce(), toast: m => toast(m), maps: s => mapsUrl({ ...s, state: 'doing' }), changed: local => { if (!S.data) return; if (local) render(); else load(undefined, true); } });
+let revS = null;
+const tsk = s => S.data && S.data.role === 'driver' ? trip.stageOf(s) : s.task || null;
+/* l'état affiché suit le dossier : un service envoyé est terminé pour le chauffeur, même hors ligne */
+const stOf = s => { const t = tsk(s); return !t ? s.state : t.status === 'sent' || t.status === 'ok' ? 'done' : 'doing'; };
 
 /* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
-function wipeCache() { Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+function wipeCache() { pics.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); pics.clear(); Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); if (revS) revS.close(); trip.wipe(); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 let cal = null, cardS = null, pickS = null;
+/* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
+const pics = new Map();
+const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
+const picFill = n => { (n.querySelectorAll ? n.querySelectorAll('img[data-fid]:not([src])') : []).forEach(i => picUrl(+i.dataset.fid).then(u => { if (u) i.src = u; })); };
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('img[data-fid]:not([src])')) picFill(n.parentNode); else picFill(n); } }))).observe(document.body, { childList: true, subtree: true });
 const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
 /* Sans réseau : un envoi qui porte un `cid` est gardé dans l'appareil (app-outbox.js) et part dès que le réseau revient. La réponse est alors { queued: true }. */
 let flushing = false;
@@ -223,13 +254,14 @@ async function flushOutbox() {
   try { const n = await SVOutbox.flush(me.id, async it => (await rawApi(it.path, it.body)).status); if (n) load(); } catch (e) {}
   flushing = false;
 }
-async function api(path, body) {
+/* own : l'appelant tient déjà sa propre file hors réseau (le service par étapes, app-trip.js) ; l'envoi n'est alors pas gardé une seconde fois ici. */
+async function api(path, body, own) {
   let r;
   try { r = await rawApi(path, body); }
-  catch (e) { const me = S.data && S.data.me; if (body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
+  catch (e) { const me = S.data && S.data.me; if (!own && body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
   if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; throw e; }
+  if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; e.http = r.status; throw e; }
   return j;
 }
 let toastT = 0;
@@ -280,10 +312,10 @@ async function load(day, quiet) {
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
     if (e.message === 'auth' || e.msg) return;   // une réponse du serveur n'est jamais remplacée par la copie locale
-    const c = day && localStorage.getItem('sv_day_' + day);
-    if (c) { S.data = JSON.parse(c); S.offline = true; } else return;
+    const c = localStorage.getItem('sv_day_' + (day || new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })));   // réouverture sans réseau : le jour même
+    if (c) { S.data = JSON.parse(c); S.offline = true; S.day = S.data.day; } else return;
   }
-  const dir = S.dir || 0; S.dir = 0; render(dir); trackSync(); aux();
+  const dir = S.dir || 0; S.dir = 0; render(dir); trackSync(); aux(); if (S.data.role === 'driver') trip.refresh();
 }
 async function loadMsgs() { try { S.msgs = (await api('inbox')).msgs; } catch (e) {} }
 async function act(path, body, ok) {
@@ -404,7 +436,7 @@ const IC = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   nav: '<path d="m3 11 18-8-8 18-2-8z"/>', warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/>', msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
-  play: '<path d="M7 4v16l13-8z"/>', check: '<path d="m4 12 5 5L20 6"/>', chev: '<path d="m9 6 6 6-6 6"/>', send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5a3.2 3.2 0 0 1 0 6M18 14.8c1.8.6 3 2.4 3 5.2"/>',
+  wallet: '<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/>', play: '<path d="M7 4v16l13-8z"/>', check: '<path d="m4 12 5 5L20 6"/>', chev: '<path d="m9 6 6 6-6 6"/>', send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5a3.2 3.2 0 0 1 0 6M18 14.8c1.8.6 3 2.4 3 5.2"/>',
   plane: '<path d="M10.5 13.5 3 11l1-2 8 .5 4-5 2 .5-2 5.5 5 2-.5 2-6-.5-3 4.5-2-.5z"/>', car: '<path d="M5 16V11l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3"/>', compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>', pin: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>'
 };
 const WA = 'M16.04 3C9.4 3 4 8.4 4 15.03c0 2.12.55 4.19 1.6 6.01L4 28l7.1-1.86a12 12 0 0 0 4.94 1.06C22.68 27.2 28 21.8 28 15.17 28 8.4 22.68 3 16.04 3zm0 21.9a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-4.21 1.1 1.12-4.1-.24-.38a9.8 9.8 0 0 1-1.5-5.2c0-5.4 4.4-9.8 9.83-9.8 5.4 0 9.8 4.4 9.8 9.8s-4.4 9.8-9.8 9.8zm5.4-7.35c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.48-.5-.67-.5h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.47 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.48.7.3 1.26.48 1.7.62.72.23 1.37.2 1.88.12.57-.08 1.75-.72 2-1.4.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35z';
@@ -440,7 +472,7 @@ function cardHtml() {
   const s = d.day === c.day ? d.services.find(v => v.id === c.id) : null, e = s ? toEv(s, d) : c.ev; if (!e) return '';
   let a = '';
   if (s && d.role === 'admin') a = adminActions(s, d) + (d.edit ? noteForm(s) : '');
-  else if (s && d.role === 'driver') a = (d.day === d.today ? primaryBtn(s) : '') + driverActions(s);
+  else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
   else if (!s && d.role !== 'viewer') a = `<p class="mt">${esc(T('loading'))}</p>`;
   return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
 }
@@ -448,7 +480,7 @@ async function openCard(id, day, from, ev) {
   S.card = { id, day, ev: ev || null }; S.nf = null; const h = cardHtml(); if (!h) { S.card = null; return; }
   cardS.show(h, '', from); if (S.data.day !== day) await load(day);
 }
-function closeCard() { S.card = null; S.nf = null; S.fin = null; if (cal) cal.close(); if (cardS && cardS.on) cardS.hide(true); }
+function closeCard() { S.card = null; S.nf = null; if (cal) cal.close(); if (cardS && cardS.on) cardS.hide(true); }
 function mini(s, admin, d) {
   const px = s.pax ? `<span>${I('users')} ${s.pax}</span>` : '', fl = s.flight ? `<span>${I('plane')} ${esc(s.flight)}</span>` : '';
   const who = admin && s.who ? `<span style="color:${esc(d.colors[s.who] || '#555')}"><i class="dot" style="background:${esc(d.colors[s.who] || '#555')}"></i>${esc(s.who)}</span>` : '';
@@ -488,10 +520,11 @@ function driverActions(s, hero) {
   }
   return h + '</div>' + issueForm(s);
 }
-function primaryBtn(s) {
-  if (s.state === 'todo' && s.type !== 'acc') return `<button class="bt big go" data-start="${esc(s.id)}">${I('play')} ${esc(T('start_s'))} · ${esc(s.time || '')}</button>`;
-  if (s.state === 'doing') return S.fin === s.id ? `<button class="bt big ok" data-finish="${esc(s.id)}">${I('check')} ${esc(T('finish_ok'))}</button>` : `<button class="bt big fin" data-fin1="${esc(s.id)}">${I('check')} ${esc(T('finish_s'))} · ${esc(s.time || '')}</button>`;
-  return '';
+/* Commencer se glisse ; ensuite un seul bouton ramène à l'étape en cours. */
+function primaryBtn(s, d) {
+  const t = tsk(s), go = (k, cls) => `<button class="bt big ${cls}" data-trip="${esc(s.id)}">${esc(k)} · ${esc(s.time || '')}</button>`;
+  if (!t) return d.day === d.today && s.state !== 'done' ? trip.slider(s.id, trip.T('slide_go')) : '';
+  return t.status === 'back' ? go(trip.T('back_t'), 'ok') : t.status === 'run' ? go(trip.T('resume'), 'go') : `<button class="bt ghost full" data-trip="${esc(s.id)}">${esc(T('tk_open'))}</button>`;
 }
 function heroCard(s, label, d) {
   return `<section class="hero st-${stClass(s)} ${s.ext ? 'ext' : ''}" style="--k:${esc(kcol(s))}"><div class="hl"><span>${esc(label)}${s.late ? ' · ' + esc(T('late')) : ''}</span>${kBadge(s)}</div>
@@ -511,22 +544,21 @@ function geoStrip() {
 }
 function driverDay(d) {
   const all = d.services.slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-  const svc = all.filter(s => s.type !== 'acc'), doing = svc.filter(s => s.state === 'doing'), todo = svc.filter(s => s.state === 'todo'), done = svc.filter(s => s.state === 'done');
-  const acc = all.filter(s => s.type === 'acc');
+  const doing = all.filter(s => stOf(s) === 'doing'), todo = all.filter(s => stOf(s) === 'todo'), done = all.filter(s => stOf(s) === 'done');
   let h = noticeStrip(), prim = null;
-  const exact = d.day === d.today;
+  const open = (d.open || []).filter(t => !d.services.some(s => s.id === t.ev));
+  if (open.length) h += `<div class="sec">${esc(trip.T('opens'))}</div><div class="opn">${open.map(t => SVTask.item(t, LANG)).join('')}</div>`;
   if (doing.length === 1) { prim = doing[0]; h += heroCard(prim, T('doing'), d); }
   else if (doing.length > 1) {
     prim = doing[0];
-    h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${esc(T('swipe'))}</span></div><div class="car">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)"><button class="cdl" data-card="${esc(s.id)}"><span class="tm3">${esc(s.time)}</span>${kBadge(s)}<span class="rt">${routeTxt(s)}</span></button>${mini(s, false, d)}${driverActions(s)}<button class="bt fin full" data-fin1="${esc(s.id)}">${I('check')} ${esc(S.fin === s.id ? T('finish_ok') : T('finish_s'))}</button></div>`).join('')}</div>`;
+    h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${esc(T('swipe'))}</span></div><div class="car">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)"><button class="cdl" data-card="${esc(s.id)}"><span class="tm3">${esc(s.time)}</span>${kBadge(s)}<span class="rt">${routeTxt(s)}</span></button>${mini(s, false, d)}${driverActions(s)}${primaryBtn(s, d)}</div>`).join('')}</div>`;
   } else if (todo.length) { prim = todo[0]; h += heroCard(prim, T('next_s'), d); }
   h += geoStrip();
   const rest = todo.filter(s => s !== prim);
   if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d);
-  if (acc.length) h += `<div class="sec">${esc(T('acc'))}</div>` + groupRows(acc, d);
   if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += groupRows(done, d); }
-  if (!svc.length && !acc.length) h += `<p class="no">${esc(T('none'))}</p>`;
-  S.pin = exact && prim && doing.length <= 1 ? primaryBtn(prim) : '';
+  if (!all.length) h += `<p class="no">${esc(T('none'))}</p>`;
+  S.pin = prim && doing.length <= 1 ? primaryBtn(prim, d) : '';
   return h;
 }
 /* ---- Gestionnaires et coordination en lecture : leurs services du jour, sans acciones ---- */
@@ -556,8 +588,9 @@ function pickHtml() {
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
   let h = '';
-  if (s.type !== 'acc' && s.state !== 'done' && d.edit) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
+  if (s.state !== 'done' && d.edit && (!s.task || s.task.status === 'run')) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
+  if (s.task && d.review !== null) h += `<button class="bt s ghost full" data-rev="${esc(s.id)}">${esc(T('tk_open'))} · ${esc(SVTask.T(s.task.status, LANG))}</button>`;
   h += '<div class="act">';
   if (drvo && drvo.phone) h += capLink('phone', T('call_s'), T('call_drv'), 'tel:' + tel(drvo.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + drvo.name, 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
   if (drvo) h += `<button class="ib cap" data-thread="${drvo.id}">${I('msg')}<span>${esc(T('msg'))}</span></button>`;
@@ -571,7 +604,7 @@ function adminDay(d) {
   const cnt = { all: svc.length, todo: svc.filter(s => s.state === 'todo').length, doing: svc.filter(s => s.state === 'doing').length, done: svc.filter(s => s.state === 'done').length };
   const tile = (k, cls) => `<button class="tile ${cls} ${S.f.st === k ? 'on' : ''}" data-st="${k}"><b>${cnt[k]}</b><span>${esc(T(k === 'all' ? 'total' : k))}</span></button>`;
   let h = `<div class="tiles">${tile('all', '')}${tile('todo', 't')}${tile('doing', 'd')}${tile('done', 'f')}</div>`;
-  const nal = d.services.filter(s => s.late || s.nodrv).length;
+  const nal = d.services.filter(s => s.late || s.nodrv).length + (d.review || 0);
   if (nal) h += `<button class="alert" data-tab="alerts">${I('warn')}<span>${nal} · ${esc(T('alerts'))}</span>${I('chev')}</button>`;
   h += filterBar(d);
   const list = all.filter(s => S.f.st === 'all' || (s.type !== 'acc' && s.state === S.f.st));
@@ -585,7 +618,8 @@ function adminDay(d) {
 function alertsTab(d) {
   const a = d.services.filter(s => s.late || s.nodrv).sort((x, y) => (x.time || '').localeCompare(y.time || ''));
   let h = `<h2 class="h">${esc(T('alerts'))}</h2>`;
-  if (!a.length) return h + `<p class="no">${esc(T('all_ok'))}</p>`;
+  if (d.review) h += `<div class="sec">${esc(T('tk_rev'))} · ${d.review}</div><div class="opn">${(S.revs || []).map(t => SVTask.item(t, LANG)).join('') || `<p class="no">${esc(T('loading'))}</p>`}</div>`;
+  if (!a.length) return d.review ? h : h + `<p class="no">${esc(T('all_ok'))}</p>`;
   a.forEach(s => { h += `<div class="card al"><div class="svc lst">${lineCard(s, d)}</div>${adminActions(s, d)}</div>`; });
   return h;
 }
@@ -616,21 +650,49 @@ function teamTab(d) {
   if (S.map && !S.th) return fleetView();
   if (S.th) {
     S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
-    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
+    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>${d.vman ? `<button class="bt s" data-vfleet="${x.id}" data-on="${x.chief ? 0 : 1}">${esc(T(x.chief ? 'v_chief_off' : 'v_chief_on'))}</button>` : ''}` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.add ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  if (d.vman) { if (S.carsAt === undefined) { S.carsAt = 1; api('cars').then(r => { S.dcars = r.cars; render(); }).catch(() => {}); } h += `<form class="card addf" data-carf novalidate><div class="ty">${esc(T('v_cars'))}</div>${(S.dcars || []).map(c => `<div class="fls">${esc(c.plate + (c.label ? ' · ' + c.label : ''))}${c.last && c.last.km !== null ? ' · ' + esc(c.last.km) + ' km' : ''}</div>`).join('') || `<p class="no">${esc(T('v_nocar'))}</p>`}<label>${esc(T('v_plate'))}<input data-cf="plate" maxlength="20" autocapitalize="characters" autocomplete="off"></label><label>${esc(T('v_note'))}<input data-cf="label" maxlength="60" autocomplete="off"></label><button type="button" class="bt s" data-caradd>${esc(T('v_addcar'))}</button></form>`; }
   const lv = (S.fleet || []).filter(x => x.live);
   h += `<button class="card fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
   const th = S.threads || [];
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   return h;
 }
+/* ---- Véhicule (chaque chauffeur : le sien) et Flotte (chef des chauffeurs : lecture seule, sans montants) ---- */
+const VCH = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'];
+const vSel = (k, v) => `<label class="vsel"><span>${esc(T('v_' + k))}</span><select data-vf="${k}">${[0, 1, 2].map(n => `<option value="${n}" ${+v === n ? 'selected' : ''}>${esc(T('v_' + n))}</option>`).join('')}</select></label>`;
+const vBad = r => VCH.filter(k => +r[k] > 0).map(k => `${T('v_' + k)}: ${T('v_' + r[k])}`).join(' · ');
+function vehTab(d) {
+  if (S.veh === undefined) { S.veh = null; api('veh').then(r => { S.veh = r.history; S.cars = r.cars || []; render(); }).catch(() => { S.veh = []; }); }
+  S.vf = S.vf || { phase: 'check', km: '', note: '' };
+  const f = S.vf; if (!f.car_id && (S.cars || []).length) f.car_id = S.cars[0].id;
+  let h = `<h2 class="h">${esc(T('v_title'))}</h2><form class="card addf" data-vform novalidate>${(S.cars || []).length ? `<label class="vsel"><span>${esc(T('v_car'))}</span><select data-vf="car_id">${(S.cars || []).map(c => `<option value="${c.id}" ${+f.car_id === c.id ? 'selected' : ''}>${esc(c.plate + (c.label ? ' · ' + c.label : ''))}</option>`).join('')}</select></label>` : ''}<label>${esc(T('v_km'))}<input data-vf="km" inputmode="numeric" pattern="[0-9]*" maxlength="7" value="${esc(f.km)}"></label>` + VCH.map(k => vSel(k, f[k] || 0)).join('') + `<label>${esc(T('v_note'))}<input data-vf="note" maxlength="300" value="${esc(f.note)}"></label><button type="button" class="bt big go" data-vsave>${esc(T('v_save'))}</button>${S.vmsg ? `<p class="fn">${esc(S.vmsg)}</p>` : ''}</form>`;
+  h += `<div class="sec">${esc(T('v_hist'))}</div>`;
+  const hist = S.veh || [];
+  h += hist.length ? hist.map(r => `<div class="card"><div class="ty">${esc(T('v_' + r.phase))} · ${esc(fmtAt(r.at))}${r.km !== null ? ` · <b>${esc(r.km)} km</b>` : ''}</div>${vBad(r) ? `<div class="mt">${esc(vBad(r))}</div>` : ''}${r.note ? `<div class="mt">${esc(r.note)}</div>` : ''}</div>`).join('') : `<p class="no">${esc(T('v_none'))}</p>`;
+  return h;
+}
+const fmtAt = a => { const t = new Date(String(a).replace(' ', 'T') + 'Z'); return isNaN(t) ? '' : t.toLocaleString(LANG, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+function crewTab(d) {
+  if (!S.crewAt || Date.now() - S.crewAt > 6000) { S.crewAt = Date.now(); api('crew').then(r => { const a = JSON.stringify([S.crew, S.crewCars]), b = JSON.stringify([r.drivers, r.cars]); S.crew = r.drivers; S.crewCars = r.cars || []; if (a !== b && S.tab === 'crew') render(); }).catch(() => {}); }
+  const C = S.crew; if (!C) return `<h2 class="h">${esc(T('n_crew'))}</h2>`;
+  const cv = (S.crewCars || []).map(c => `<div class="card"><div class="ty">${esc(c.plate)}${c.label ? ' · ' + esc(c.label) : ''}</div>${c.last ? `<div class="fls">${c.last.km !== null ? '<b>' + esc(c.last.km) + ' km</b> · ' : ''}${esc(fmtAt(c.last.at))}${c.by ? ' · ' + esc(c.by) : ''}${vBad(c.last) ? ' · ⚠ ' + esc(vBad(c.last)) : ''}</div>` : `<div class="fls">${esc(T('c_nokm'))}</div>`}</div>`).join('');
+  return `<h2 class="h">${esc(T('n_crew'))}</h2>` + (cv ? `<div class="sec">${esc(T('v_cars'))}</div>${cv}<div class="sec">${esc(T('n_team'))}</div>` : '') + C.map(x => {
+    const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
+    const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
+    const tk = x.tasks.length ? x.tasks.map(t => `<div class="fls">${t.state === 'doing' ? '▶' : t.state === 'done' ? '✓' : '○'} ${esc([t.time, t.from ? t.from + ' → ' + t.to : t.label, t.client, t.pax ? t.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</div>`).join('') : `<div class="fls">${esc(T('c_nothing'))}</div>`;
+    const v = x.veh ? `<div class="fls">${x.veh.km !== null ? '<b>' + esc(x.veh.km) + ' km</b> · ' : ''}${esc(fmtAt(x.veh.at))}${vBad(x.veh) ? ' · ⚠ ' + esc(vBad(x.veh)) : ''}</div>` : `<div class="fls">${esc(T('c_nokm'))}</div>`;
+    return `<div class="card"><div class="flr"><span class="av" style="background:${esc(x.color)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b> ${st}</span>${gm}${x.phone && !x.me ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) : ''}</div>${tk}${v}</div>`;
+  }).join('');
+}
 /* ---- Compte ---- */
 function accTab(d) {
   const drv = d.role === 'driver';
   const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('cat_' + d.cat))}</div></span></div></div>`;
-  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', msg: 'n_msg', acc: 'n_acc' };
+  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', bank: 'n_bank', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
   const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><span>${esc(T('cd_' + d.cat))}</span><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${role}${prof}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
@@ -656,10 +718,13 @@ const admOrigin = u => { try { return new URL(u).origin; } catch (e) { return '*
 const SHELL = '<header class="hd"></header><div class="dbar" hidden></div><main class="body" id="mainb"></main><div class="calw" hidden><div class="calf"></div><div id="calx"></div></div><div class="pin" hidden></div><nav class="nav"></nav><div id="lay" class="svc"></div>';
 function layout() {
   if ($('#lay')) return;
-  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy();
+  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy(); if (revS) revS.destroy();
   root.innerHTML = SHELL; root._h = null; S.shown = null;
-  cardS = SVCal.sheet($('#lay'), { lang: LANG, onClose: () => { S.card = null; S.nf = null; S.fin = null; if (cal) cal.close(); } });
+  cardS = SVCal.sheet($('#lay'), { lang: LANG, onClose: () => { S.card = null; S.nf = null; if (cal) cal.close(); } });
   pickS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true, onClose: () => { S.pickId = null; } });
+  revS = SVTask.review($('#lay'), { lang: () => LANG, lazy: true,
+    get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => Object.assign(r.task, { field: r.field })), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
+    onDone: (ev, a, m) => { toast(m); S.revs = null; load(); } });
 }
 function render(dir) {
   const d = S.data; if (!d) return; setDir();
@@ -667,9 +732,9 @@ function render(dir) {
   layout();
   const admin = d.role === 'admin', ro = d.role === 'viewer', all = d.tabs || ['day', 'cal', 'acc'];
   if (!all.includes(S.tab)) S.tab = 'day';
-  const tabs = all.filter(k => k !== 'alerts'), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', msg: 'mail', acc: 'user' };
+  const tabs = all.filter(k => k !== 'alerts'), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'gear' };
   const fleetOn = S.tab === 'team' && S.map && !S.th; if (!fleetOn && (S.mapOn || fleetMap)) stopFleet();
-  const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length : 0;
+  const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length + (d.review || 0) : 0;
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
   S.pin = '';
   let main = '';
@@ -678,7 +743,7 @@ function render(dir) {
   else if (S.tab !== 'cal') {
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
-    main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
+    main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'crew' ? crewTab(d) : S.tab === 'veh' ? vehTab(d) : S.tab === 'msg' ? msgTab(d) : S.tab === 'bank' ? bankTab() : accTab(d);
     if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   }
   const isCal = S.tab === 'cal', mb = $('#mainb'), cw = $('.calw'), pin = $('.pin'), bar = $('.dbar'), isToday = d.day === d.today;
@@ -696,7 +761,8 @@ function render(dir) {
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
   if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
   if (fleetOn) initFleet();
-  if (S.focus) { const f = S.focus; S.focus = null; history.replaceState(null, '', '/app'); if (d.services.some(s => s.id === f)) openCard(f, d.day); }
+  if (S.trip) { const f = S.trip; S.trip = null; if (d.role === 'driver') trip.open(f); else history.replaceState(null, '', '/app'); }
+  if (S.focus) { const f = S.focus, s = d.services.find(v => v.id === f); S.focus = null; if (!trip.on) history.replaceState(null, '', '/app'); if (d.role === 'driver' && (!s || tsk(s))) trip.open(f); else if (s) openCard(f, d.day); else if (d.review !== null && d.role === 'admin') revS.open(f); }
   if (cardS.on) { const h = cardHtml(); if (h) cardS.set(h, true); else closeCard(); }
   if (S.pickId) { const h = pickHtml(); if (!h) pickS.hide(); else if (pickS.on) pickS.set(h, true); else pickS.show(h, T('drv_l')); } else if (pickS.on) pickS.hide(true);
 }
@@ -704,8 +770,10 @@ async function aux() {
   const d = S.data; if (!d) return;
   if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (S.geo === 'prompt') askGeo(); } }
   else if (S.tab === 'team') loadThreads();
+  if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }
   render();
 }
+function bankTab() { SVBank.setup({ lang: LANG, esc, rerender: () => { if (S.tab === 'bank') render(); } }); return SVBank.html(); }
 async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
 const nearBottom = () => { const mb = $('#mainb'); return !mb || mb.scrollHeight - mb.scrollTop - mb.clientHeight < 120; };
 async function openThread(id, quiet, soft) {
@@ -726,19 +794,28 @@ async function openChat(soft) {
 }
 
 /* ---------- Événements ---------- */
+trip.bindSlide(root);
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-finish],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
-  if (g('start') !== undefined) { const pos = await geoOnce(); await act('start', Object.assign({ ev: g('start') }, pos || {})); }
-  else if (g('fin1') !== undefined) { S.fin = g('fin1'); render(); clearTimeout(S.finT); S.finT = setTimeout(() => { S.fin = null; render(); }, 5000); }
-  else if (g('finish') !== undefined) { if (!b.dataset.force && S.fin !== g('finish')) return; S.fin = null; const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
+  if (g('trip') !== undefined) { closeCard(); trip.open(g('trip')); }
+  else if (g('task') !== undefined) { if (S.data.role === 'driver') trip.open(g('task')); else revS.open(g('task'), b); }
+  else if (g('rev') !== undefined) revS.open(g('rev'), b);
+  else if (g('finish') !== undefined) { const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'), to = n === 0 ? S.data.today : addDays(S.want || S.day, n); S.dir = n || (to > S.day ? 1 : -1); S.want = to; await load(to); if (S.want === to) S.want = null; }
-  else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
+  else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); if (S.tab === 'bank') SVBank.load(); }
+  else if (b.hasAttribute('data-vsave')) {
+    const f = S.vf || {}; S.vmsg = '';
+    try { const r = await api('veh', Object.assign({ phase: 'check' }, f)); S.vmsg = T(r.warn ? 'v_lower' : 'v_saved'); S.vf = null; S.veh = undefined; } catch (x) { S.vmsg = T('v_err'); }
+    render();
+  }
+  else if (b.hasAttribute('data-caradd')) { const f = S.cf || {}; try { await api('car/add', { plate: f.plate || '', label: f.label || '' }); S.cf = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }
+  else if (b.hasAttribute('data-vfleet')) { try { await api('driver/fleet', { id: +g('vfleet'), on: g('on') === '1' }); await load(S.day); } catch (x) { toast(T('v_err')); } }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); wipeCache(); renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
@@ -778,10 +855,11 @@ async function sendChat(text) {
 }
 root.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.vf !== undefined) { S.vf = S.vf || {}; S.vf[t.dataset.vf] = t.value; return; }
   if (t.dataset.time !== undefined) { const v = t.value; t.blur(); await act('time', { ev: t.dataset.time, time: v }); }
   else if (t.dataset.f !== undefined) { S.f[t.dataset.f] = t.value; S.calDirty = true; t.blur(); render(); }
 });
-root.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.dr; if (k) S.dr[k] = e.target.value; });
+root.addEventListener('input', e => { const cf = e.target.dataset && e.target.dataset.cf; if (cf) { S.cf = S.cf || {}; S.cf[cf] = e.target.value; return; } const vf = e.target.dataset && e.target.dataset.vf; if (vf) { S.vf = S.vf || {}; S.vf[vf] = e.target.value; return; } const k = e.target.dataset && e.target.dataset.dr; if (k) S.dr[k] = e.target.value; });
 root.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   if (f.hasAttribute('data-nf')) { const ev = f.dataset.nf, t = f.t.value.trim(); if (!t) return; try { await api('note', { ev, d: S.day, field: S.nk || 'note', text: t }); S.nf = null; delete S.dr['n' + ev]; f.t.blur(); toast(T('lg_ok')); await load(undefined, true); if (cal) cal.refresh(); } catch (x) { toast(x.msg || T('err')); } return; }
@@ -808,7 +886,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 const typing = () => !!document.querySelector('input:focus,select:focus,textarea:focus');
 async function refreshNow() {
   if (cal) cal.refresh();
-  if (S.tab === 'msg') { await load(undefined, true); await openChat(1); } else if (S.tab === 'team' && S.th) { await load(undefined, true); await openThread(S.th.id, true, 1); } else await load(undefined, true);
+  if (S.tab === 'bank') { await load(undefined, true); SVBank.load(); } else if (S.tab === 'msg') { await load(undefined, true); await openChat(1); } else if (S.tab === 'team' && S.th) { await load(undefined, true); await openThread(S.th.id, true, 1); } else await load(undefined, true);
 }
 let syncBusy = false, lastFull = 0;
 async function syncTick() {
@@ -839,9 +917,11 @@ async function boot() {
   if (!window.SV_BASE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');
-  try { await load(dd || undefined); } catch (e) {}
+  try { await load(dd || undefined); } catch (e) { console.error(e); }
   if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
+  if (S.data.role === 'driver') { await trip.boot(); render(); }
   if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
 }
+window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')?.value) boot(); });
 boot();
 })();

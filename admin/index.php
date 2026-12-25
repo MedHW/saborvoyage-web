@@ -26,11 +26,14 @@ require __DIR__ . '/src/notify.php';
 require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
+require __DIR__ . '/src/suivi.php';
+require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
 register_shutdown_function('rcp_rename_khadija');   // crea «admin2» (Mohamed) una sola vez
 require __DIR__ . '/src/tgdrv.php';
+require __DIR__ . '/src/bank.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
 
@@ -524,8 +527,11 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 
 if ($path === '/clients') clients_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
+
+if ($path === '/gains' || str_starts_with($path, '/gains/')) { ensure_booking_schema(); bank_route($u, $path, $method); }
 
 if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_schema(); promo_route($u, $path, $method); }
 
