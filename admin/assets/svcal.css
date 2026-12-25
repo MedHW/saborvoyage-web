@@ -123,35 +123,38 @@
 /* Jour : la légende informe seulement ; le filtre n'agit qu'en Semaine et Mois */
 .svc .svc-leg.info button{cursor:default;pointer-events:none}
 
-/* filtre de couleur actif : la surface entière change de matière (option fx de SVCal.mount : a, b ou c) */
+/* filtre de couleur actif : les services écartés restent en place, voilés ; ce qui manque se voit (option fx : a, b ou c) */
 .svc-fx{position:absolute;inset:0;pointer-events:none}
-.svc-fxg{position:absolute;inset:0;overflow:hidden;border-radius:14px;animation:svc-in .6s ease both}
-.svc-fxg i{position:absolute;display:block;pointer-events:none}
+.svc-fxg{position:absolute;inset:0;overflow:hidden;border-radius:14px;animation:svc-in .5s ease both}
+.svc-fxg i{position:absolute;display:block}
 @keyframes svc-in{from{opacity:0}}
 .svc[data-fx] .svc-main{z-index:1;background:none}
-.svc .svc-fxb{pointer-events:auto;position:absolute;z-index:4;inset-inline-end:10px;bottom:12px;display:flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 12px;border-radius:15px;font-size:12px;font-weight:600;color:var(--s-ink);background:#fffefbd9;box-shadow:0 0 0 1px #1c1b1822,0 3px 10px #1c1b1822}
-.svc .svc-fxb svg{width:13px;height:13px;stroke-width:2.2}
-/* A · Aurore : un dégradé de sable et d'argile qui coule lentement derrière les réservations */
-.svc[data-fx=a] .svc-fxg{background:#EFE8DA}
-.svc[data-fx=a] .svc-fxg i{width:130%;height:70%;border-radius:50%;will-change:transform}
-.svc[data-fx=a] .svc-fxg i:nth-child(1){left:-30%;top:-18%;background:radial-gradient(closest-side,#E6B994 0,#e6b99400 100%);opacity:.55;animation:svc-f1 19s ease-in-out infinite alternate}
-.svc[data-fx=a] .svc-fxg i:nth-child(2){right:-40%;top:30%;background:radial-gradient(closest-side,#D3CDBE 0,#d3cdbe00 100%);opacity:.9;animation:svc-f2 23s ease-in-out infinite alternate}
-.svc[data-fx=a] .svc-fxg i:nth-child(3){left:-10%;bottom:-30%;background:radial-gradient(closest-side,#F3D9A4 0,#f3d9a400 100%);opacity:.7;animation:svc-f3 27s ease-in-out infinite alternate}
-@keyframes svc-f1{to{transform:translate3d(40%,28%,0) scale(1.12)}}
-@keyframes svc-f2{to{transform:translate3d(-45%,-22%,0) scale(.92)}}
-@keyframes svc-f3{to{transform:translate3d(35%,-30%,0) scale(1.08)}}
-/* B · Verre dépoli : surface de pierre sombre, grain fin, filet de lumière, cartes en relief */
-.svc[data-fx=b] .svc-fxg{background:linear-gradient(180deg,#DDD6C8,#CFC8B8);box-shadow:inset 0 1px 0 #ffffffb8,inset 0 0 36px #1c1b1829}
-.svc[data-fx=b] .svc-fxg i:nth-child(1){inset:0;opacity:.35;mix-blend-mode:multiply;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.svc[data-fx=b] .svc-fxg i:nth-child(2){left:-20%;top:-25%;width:140%;height:60%;background:radial-gradient(closest-side,#ffffff8c,#ffffff00);animation:svc-f1 26s ease-in-out infinite alternate;will-change:transform}
-.svc[data-fx=b] .svc-i,.svc[data-fx=b] .svc-e{box-shadow:0 1px 1px #1c1b1822,0 8px 18px -8px #1c1b1855}
-.svc[data-fx=b] .svc-i{background:#fffefbf2}
-/* C · Reflet : satin avec reflet ; une bande de lumière balaie la surface, puis une longue pause */
-.svc[data-fx=c] .svc-fxg{background:linear-gradient(180deg,#F4EFE4 0,#ECE5D6 60%,#E3DBCA 100%)}
-.svc[data-fx=c] .svc-fxg i:nth-child(1){top:-10%;bottom:-10%;left:-60%;width:55%;background:linear-gradient(100deg,#fff0 0,#ffffffb3 50%,#fff0 100%);transform:skewX(-14deg) translate3d(0,0,0);animation:svc-sw 9s cubic-bezier(.45,.05,.3,1) infinite;will-change:transform}
-.svc[data-fx=c] .svc-fxg i:nth-child(2){inset:auto 0 0 0;height:34%;background:linear-gradient(0deg,#a8512d1f,#a8512d00);transform:scaleY(1)}
-.svc[data-fx=c] .svc-fxg i:nth-child(3){inset:0;box-shadow:inset 0 0 0 1px #ffffffcc,inset 0 0 0 2px #a8512d33;border-radius:14px}
-@keyframes svc-sw{0%{transform:skewX(-14deg) translate3d(0,0,0)}55%,100%{transform:skewX(-14deg) translate3d(380%,0,0)}}
-[dir=rtl].svc[data-fx=c] .svc-fxg i:nth-child(1){left:auto;right:-60%;animation-name:svc-swr}
-@keyframes svc-swr{0%{transform:skewX(14deg) translate3d(0,0,0)}55%,100%{transform:skewX(14deg) translate3d(-380%,0,0)}}
-@media (prefers-reduced-motion:reduce){.svc-fxg,.svc-fxg i{animation:none!important}.svc[data-fx=c] .svc-fxg i:nth-child(1){display:none}}
+.svc-fb{flex:none;display:flex;align-items:center;gap:9px;min-height:34px;padding:0 4px 8px;font-size:13px;color:var(--s-mute)}
+.svc-fb[hidden]{display:none}.svc-fb b{font-weight:600;color:var(--s-ink);flex:1 1 auto;min-width:0}
+.svc-fbd{width:8px;height:8px;border-radius:50%;background:var(--s-clay);flex:none}
+.svc .svc-fb button{flex:none;height:28px;padding:0 12px;border-radius:14px;border:1px solid var(--s-ink);font-size:12.5px;font-weight:600;color:var(--s-ink)}
+.svc-fb.zero{background:var(--s-clay);color:#fff;border-radius:10px;padding:0 8px 0 12px;margin-bottom:8px;min-height:38px}.svc-fb.zero b{color:#fff}.svc-fb.zero .svc-fbd{background:#fff}.svc .svc-fb.zero button{border-color:#fff;color:#fff}
+.svc-vl{position:absolute;inset-block-start:4px;inset-inline-end:5px;text-decoration:none;font-size:10.5px;font-weight:700;color:var(--s-mute);background:#ffffffb0;border-radius:8px;padding:0 5px;line-height:15px;filter:blur(.4px)}
+.svc-dots i.dim{background:none;border:1.5px dotted var(--k);opacity:.6}
+/* services voilés */
+.svc .dim{cursor:pointer;pointer-events:auto}
+/* A · Cristal : une vitre dépolie sur ce qui est écarté, le reste reste net et en relief */
+.svc[data-fx=a] .svc-fxg{background:linear-gradient(180deg,#E3DDCF,#D5CEBE);box-shadow:inset 0 1px 0 #ffffffb8,inset 0 0 30px #1c1b1824}
+.svc[data-fx=a] .svc-fxg i:nth-child(1){inset:0;opacity:.3;mix-blend-mode:multiply;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .22 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.svc[data-fx=a] .svc-i:not(.dim),.svc[data-fx=a] .svc-e:not(.dim),.svc[data-fx=a] .svc-p:not(.dim){box-shadow:0 1px 1px #1c1b1822,0 10px 20px -8px #1c1b1866;transform:translateY(-1px)}
+.svc[data-fx=a] .svc-i.dim,.svc[data-fx=a] .svc-e.dim,.svc[data-fx=a] .svc-p.dim{filter:blur(3.2px) saturate(.35);opacity:.5;background:#ffffff66;box-shadow:none}
+/* B · Projecteur : le calendrier s'éteint, seul ce qui correspond reste éclairé */
+.svc[data-fx=b] .svc-fxg{background:radial-gradient(120% 70% at 50% 0,#4A453B,#26231E 70%)}
+.svc[data-fx=b] .svc-main{--s-ink:#F0EADC;--s-mute:#B5AE9E;--s-line:#44403A;--s-line2:#38352F}
+.svc[data-fx=b] .svc-i:not(.dim),.svc[data-fx=b] .svc-e:not(.dim),.svc[data-fx=b] .svc-p:not(.dim){--s-ink:#1C1B18;--s-mute:#6F6A5E;color:#1C1B18;background:#FFFEFB;box-shadow:0 0 0 1.5px #F2C230,0 0 22px #f2c23055}
+.svc[data-fx=b] .svc-i.dim,.svc[data-fx=b] .svc-e.dim,.svc[data-fx=b] .svc-p.dim{opacity:.22;filter:grayscale(1) brightness(.8);background:#ffffff14;box-shadow:none}
+/* C · Volets : les services écartés deviennent des aplats rayés, sans texte */
+.svc[data-fx=c] .svc-fxg{background:#F1ECE0;box-shadow:inset 0 0 0 1.5px #a8512d44}
+.svc[data-fx=c] .svc-i.dim,.svc[data-fx=c] .svc-e.dim,.svc[data-fx=c] .svc-p.dim{color:transparent;background:repeating-linear-gradient(135deg,#E3DBCA 0 6px,#EEE8DA 6px 12px);box-shadow:none;border-color:#d8d0bf}
+.svc[data-fx=c] .dim *{color:transparent!important;background:none!important;box-shadow:none!important}
+.svc[data-fx=c] .svc-i:not(.dim),.svc[data-fx=c] .svc-e:not(.dim),.svc[data-fx=c] .svc-p:not(.dim){box-shadow:0 2px 10px -3px #a8512d66}
+@media (prefers-reduced-motion:reduce){.svc-fxg{animation:none!important}}
+.svc-d{position:relative}
+.svc[data-fx=b] .svc-main,.svc[data-fx=b] .svc-ag h3{color:#F0EADC}.svc[data-fx=b] .svc-no{color:#B5AE9E}
+.svc[data-fx=b] .svc-i.dim,.svc[data-fx=b] .svc-e.dim,.svc[data-fx=b] .svc-p.dim{filter:grayscale(1) brightness(.8) blur(1.6px)}
+.svc[data-fx=c] .dim svg,.svc[data-fx=c] .dim u,.svc[data-fx=c] .dim span,.svc[data-fx=c] .dim i{opacity:0}

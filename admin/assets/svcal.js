@@ -14,7 +14,9 @@
     ville: ['En ville', 'City', 'Ciudad', 'داخل المدينة'], depart: ['Départ', 'Departure', 'Salida', 'مغادرة'], arrive: ['Arrivée', 'Arrival', 'Llegada', 'وصول'],
     chauf: ['Chauffeur privé', 'Private driver', 'Chófer privado', 'سائق خاص'], exc: ['Excursion', 'Excursion', 'Excursión', 'رحلة'], ci: ['Check-in', 'Check-in', 'Check-in', 'تسجيل الدخول'], co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل الخروج'],
     ext: ['Externe', 'External', 'Externa', 'خارجي'], extb: ['Réservation externe, saisie par l\'équipe', 'External booking, entered by the team', 'Reserva externa, introducida por el equipo', 'حجز خارجي أدخله الفريق'],
-    month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'], today: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'],
+    month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'],
+    fcount: ['%n sur %t · %h %s', '%n of %t · %h %s', '%n de %t · %h %s', '%n من %t · %h %s'], fmask1: ['masquée', 'hidden', 'oculta', 'مخفية'], fmask2: ['masquées', 'hidden', 'ocultas', 'مخفية'],
+    fzero: ['Aucun de ce type · %h masquées', 'None of this type · %h hidden', 'Ninguno de este tipo · %h ocultas', 'لا شيء من هذا النوع · %h مخفية'], fnone: ['Filtre actif · rien sur cette période', 'Filter on · nothing in this period', 'Filtro activo · nada en este periodo', 'فلتر نشط · لا شيء في هذه الفترة'], today: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'],
     prev: ['Précédent', 'Previous', 'Anterior', 'السابق'], next: ['Suivant', 'Next', 'Siguiente', 'التالي'], close: ['Fermer', 'Close', 'Cerrar', 'إغلاق'],
     none: ['Rien ce jour', 'Nothing this day', 'Nada este día', 'لا شيء في هذا اليوم'], nonew: ['Rien cette semaine', 'Nothing this week', 'Nada esta semana', 'لا شيء هذا الأسبوع'], notime: ['Sans heure', 'No time', 'Sin hora', 'بدون وقت'], more: ['autres', 'more', 'más', 'أخرى'],
     err: ['Calendrier indisponible. Vérifiez la connexion.', 'Calendar unavailable. Check the connection.', 'Calendario no disponible. Revisa la conexión.', 'التقويم غير متاح. تحقق من الاتصال.'], retry: ['Réessayer', 'Try again', 'Reintentar', 'إعادة المحاولة'],
@@ -71,7 +73,7 @@
     return h + (a ? '<footer class="svc-acts">' + a + '</footer>' : '') + '</article>';
   }
 
-  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : ''); }
+  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
   /* Ligne de liste : heure, type, trajet, client ; à droite le chauffeur, ou un avis (o.chip) */
   function listItem(e, o, sel) {
     var l = o.lang || 'fr', k = kc(e), people = { en: 'people', ar: 'أشخاص' }[l] || 'pers.', chip = o.chip ? o.chip(e) : '';
@@ -142,8 +144,8 @@
     if (o.views.indexOf(S.view) < 0) S.view = o.views[0];
     var T = function (k) { return tr(k, o.lang); };
     el.classList.add('svc'); el.setAttribute('dir', o.lang === 'ar' ? 'rtl' : 'ltr');
-    el.innerHTML = '<div class="svc-bar"></div><div class="svc-leg"></div><div class="svc-fx" aria-hidden="false"></div><div class="svc-main" tabindex="-1"></div>';
-    var $ = function (s) { return el.querySelector(s); }, bar = $('.svc-bar'), leg = $('.svc-leg'), main = $('.svc-main'), fxo = $('.svc-fx');
+    el.innerHTML = '<div class="svc-bar"></div><div class="svc-leg"></div><div class="svc-fb" hidden></div><div class="svc-fx" aria-hidden="true"></div><div class="svc-main" tabindex="-1"></div>';
+    var $ = function (s) { return el.querySelector(s); }, bar = $('.svc-bar'), leg = $('.svc-leg'), main = $('.svc-main'), fxo = $('.svc-fx'), fb = $('.svc-fb');
     var sh = o.onSelect ? null : sheet(el, { lang: o.lang, onClose: function () { S.open = null; mark(); if (o.onClose) o.onClose(); } });
     var wide = function () { return el.clientWidth >= 720; };
 
@@ -156,8 +158,9 @@
     function put(node, html) { if (node._h !== html) { node.innerHTML = html; node._h = html; return true; } return false; }
     function pass(e) { return !o.filter || o.filter(e); }
     function vis() {
-      var f = S.view === 'day' ? {} : S.only, on = Object.keys(f).filter(function (k) { return k !== 'ext'; });
-      return S.ev.filter(function (e) { return pass(e) && (!on.length || f[kc(e)]) && (!f.ext || e.ext); });
+      var f = S.view === 'day' ? {} : S.only, on = Object.keys(f).filter(function (k) { return k !== 'ext'; }), veil = !!o.fx && Object.keys(f).length > 0;
+      /* avec un fond de filtre (o.fx) les services écartés restent à leur place, voilés : on voit ce qui manque */
+      return S.ev.filter(function (e) { var ok = (!on.length || f[kc(e)]) && (!f.ext || e.ext); e.dim = veil && pass(e) && !ok; return pass(e) && (ok || veil); });
     }
     /* une demande de changement en attente apparaît aussi à la date demandée */
     function onDay(list, d) {
@@ -183,9 +186,16 @@
     }
     /* un filtre de couleur est actif (semaine et mois seulement) : toute la surface du calendrier change de matière */
     function paintFx() {
+      vis(); /* met à jour les services voilés avant de compter */
       var on = S.view !== 'day' && Object.keys(S.only).length > 0, k = o.fx && on ? o.fx : '';
-      el.setAttribute('data-fx', k); fxo.style.top = main.offsetTop + 'px';
-      put(fxo, k ? '<span class="svc-fxg"><i></i><i></i><i></i></span><button type="button" class="svc-fxb" data-svc="x">' + esc(T('all')) + '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>' : '');
+      el.setAttribute('data-fx', k); fb.hidden = !k; fxo.style.top = main.offsetTop + 'px';
+      if (!k) { fb.innerHTML = ''; fb._h = null; fxo._h = null; fxo.innerHTML = ''; return; }
+      var sp = span(), t = 0, n = 0; S.ev.forEach(function (e) { if (!pass(e) || e.date < sp[0] || e.date > sp[1]) return; t++; if (!e.dim) n++; });
+      var h = t - n, none = t > 0 && !n, l = o.lang, w = h === 1 ? 1 : 2;
+      var msg = !t ? tr('fnone', l) : none ? tr('fzero', l).replace('%h', h) : tr('fcount', l).replace('%n', n).replace('%t', t).replace('%h', h).replace('%s', tr('fmask' + w, l));
+      fb.className = 'svc-fb' + (none ? ' zero' : '');
+      put(fb, '<span class="svc-fbd"></span><b>' + esc(msg) + '</b><button type="button" data-svc="x">' + esc(T('all')) + '</button>');
+      put(fxo, '<span class="svc-fxg"><i></i><i></i><i></i></span>');
     }
     function paintLeg() {
       var c = {}, x = 0, s = span(); S.ev.forEach(function (e) { if (!pass(e) || e.date < s[0] || e.date > s[1]) return; c[kc(e)] = (c[kc(e)] || 0) + 1; if (e.ext) x++; });
@@ -201,10 +211,11 @@
       for (d = 0; d < 7; d++) h += '<span>' + esc(fmt(add(s[0], d), o.lang, { weekday: w ? 'short' : 'narrow' })) + '</span>';
       h += '</div><div class="svc-mg">';
       for (d = s[0]; d <= s[1]; d = add(d, 1)) {
-        var ev = onDay(L, d), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3;
+        var ev = onDay(L, d).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); }), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3, hd = ev.filter(function (e) { return e.dim; }).length;
         h += '<div class="svc-d' + (out ? ' out' : '') + (d === now ? ' now' : '') + (d === S.date ? ' sel' : '') + '" data-d="' + d + '"><button type="button" class="svc-dn" data-dn="' + d + '" aria-label="' + esc(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + ev.length) + '">' + pd(d).getUTCDate() + '</button>';
         if (w) { h += ev.slice(0, ev.length > max ? max - 1 : max).map(pill).join('') + (ev.length > max ? '<button type="button" class="svc-mo" data-dn="' + d + '">+ ' + (ev.length - max + 1) + ' ' + esc(T('more')) + '</button>' : ''); }
-        else h += '<span class="svc-dots">' + ev.slice(0, ev.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (ev.length > 4 ? '<u>+' + (ev.length - 3) + '</u>' : '') + '</span>';
+        else h += '<span class="svc-dots">' + ev.slice(0, ev.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + (e.dim ? ' dim' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (ev.length > 4 ? '<u>+' + (ev.length - 3) + '</u>' : '') + '</span>';
+        if (hd) h += '<u class="svc-vl" title="' + esc(tr('fmask' + (hd === 1 ? 1 : 2), o.lang)) + '">+' + hd + '</u>';
         h += '</div>';
       }
       h += '</div></div>';
@@ -315,7 +326,7 @@
       else if (a === 't') { var n = maNow().d; go(n, null, n > S.date ? 1 : n < S.date ? -1 : 0); }
       else if (b.dataset.view) { if (b.dataset.view !== S.view) go(S.date, b.dataset.view, 0); }
       else if (b.dataset.k) { if (S.view === 'day') return; if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); }
-      else if (b.dataset.ev) open(b.dataset.ev, b);
+      else if (b.dataset.ev) { if (b.classList.contains('dim')) { S.only = {}; paint(); } else open(b.dataset.ev, b); }
       else if (b.dataset.dn && (wide() || S.view !== 'month')) go(b.dataset.dn, 'day', 0);
       else { var d = b.dataset.dn || b.dataset.d; if (d && !wide() && S.view === 'month') { if (d.slice(0, 7) !== S.date.slice(0, 7)) go(d, null, d > S.date ? 1 : -1); else if (d !== S.date) { S.date = d; paint(); if (o.onNav) o.onNav(d, S.view); var ag = main.querySelector('.svc-ag'); if (ag && ag.animate && !calm()) ag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); } } }
     }
