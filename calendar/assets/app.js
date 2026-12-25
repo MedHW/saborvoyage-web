@@ -136,6 +136,11 @@ const D = {
   swipe: ['Glissez ›', 'Swipe ›', 'Desliza ›', 'اسحب ›'],
   geo_ask: ['Activer la position', 'Turn on location', 'Activar ubicación', 'تفعيل الموقع'],
   geo_why: ['Pour que la direction sache que vous êtes sur place.', 'So management knows you are at the pickup.', 'Para que dirección sepa que estás en el punto de recogida.', 'ليعرف المكتب أنك في مكان الاستلام.'],
+  loc_t: ['Partage de votre position', 'Sharing your location', 'Compartir tu ubicación', 'مشاركة موقعك'],
+  loc_d: ['SV Équipe transmet votre position à la direction, à la réception et au chef des chauffeurs tant que l’application est ouverte et, pendant un service en cours ou prévu dans les 90 minutes, même écran éteint.', 'SV Équipe sends your location to management, reception and the head driver while the app is open and, during a service in progress or due within 90 minutes, even with the screen off.', 'SV Équipe envía tu ubicación a dirección, recepción y al jefe de conductores mientras la app está abierta y, durante un servicio en curso o previsto en 90 minutos, también con la pantalla apagada.', 'يرسل SV Équipe موقعك إلى الإدارة والاستقبال ورئيس السائقين ما دام التطبيق مفتوحًا، وأثناء خدمة جارية أو خلال 90 دقيقة حتى والشاشة مطفأة.'],
+  loc_yes: ['J’accepte', 'I agree', 'Acepto', 'أوافق'],
+  loc_no: ['Plus tard', 'Not now', 'Más tarde', 'لاحقًا'],
+  loc_bg: ['Votre position est partagée application ouverte, et écran éteint pendant un service.', 'Your location is shared while the app is open, and with the screen off during a service.', 'Tu ubicación se comparte con la app abierta, y con la pantalla apagada durante un servicio.', 'يُشارَك موقعك والتطبيق مفتوح، وكذلك والشاشة مطفأة أثناء الخدمة.'],
   geo_blocked: ['Position bloquée : autorisez-la dans les réglages du téléphone.', 'Location blocked: allow it in phone settings.', 'Ubicación bloqueada: permítela en los ajustes.', 'الموقع محظور: اسمح به من الإعدادات.'],
   geo_on: ['Position activée', 'Location on', 'Ubicación activada', 'الموقع مفعّل'],
   at_pickup: ['Sur place', 'On site', 'En el lugar', 'في المكان'],
@@ -245,8 +250,8 @@ const tsk = s => S.data && S.data.role === 'driver' ? trip.stageOf(s) : s.task |
 const stOf = s => { const t = tsk(s); return !t ? s.state : t.status === 'sent' || t.status === 'ok' ? 'done' : 'doing'; };
 
 /* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
-function wipeCache() { pics.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); pics.clear(); Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); if (revS) revS.close(); trip.wipe(); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
-let cal = null, cardS = null, pickS = null;
+function wipeCache() { pics.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); pics.clear(); Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); if (revS) revS.close(); if (locS) locS.hide(true); trip.wipe(); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+let cal = null, cardS = null, pickS = null, locS = null;
 /* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
 const pics = new Map();
 const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
@@ -332,12 +337,16 @@ async function act(path, body, ok) {
 
 /* ---------- Position : seulement application ouverte ---------- */
 let watchId = null, lastPos = null, pingTimer = null;
-const geoOnce = () => new Promise(res => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }); });
+/* Application native : rien ne demande la position avant l'accord donné dans l'application. */
+const locKey = () => 'sv_loc_ok:' + (S.data ? S.data.me.id : 0);
+const locOk = () => !window.SV_NATIVE || localStorage.getItem(locKey()) === '1';
+function locAsk() { if (locS && !locS.on) locS.show(`<div class="locd"><p>${esc(T('loc_d'))}</p><button class="bt go" data-locyes>${esc(T('loc_yes'))}</button><button class="bt ghost" data-locno>${esc(T('loc_no'))}</button></div>`, T('loc_t')); }
+const geoOnce = () => new Promise(res => { if (!locOk() || !navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }); });
 async function geoState() {
   try { if (navigator.permissions) { const r = await navigator.permissions.query({ name: 'geolocation' }); S.geo = r.state; r.onchange = () => { S.geo = r.state; if (S.data) render(); }; return; } } catch (e) {}
   S.geo = S.geo || 'prompt';
 }
-async function askGeo() { const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
+async function askGeo() { if (!locOk()) return locAsk(); const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
 /* Application native : pendant un service (en cours ou imminent), la position continue d'arriver écran éteint,
    avec un avis permanent d'Android. Elle s'arrête dès qu'il n'y a plus de service. */
@@ -363,7 +372,7 @@ async function geoTick() {
   for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
 }
 function trackSync() {
-  const d = S.data; if (!d || d.role !== 'driver') return;
+  const d = S.data; if (!d || d.role !== 'driver' || !locOk()) return;
   bgSync(d.day === d.today && d.services.some(pingable));
   const need = S.geo === 'granted' || (d.day === d.today && d.services.some(pingable));
   if (need && watchId === null && navigator.geolocation) {
@@ -545,7 +554,7 @@ function noticeStrip() {
   return `<div class="notes">${n.map(m => `<div class="nc" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}>${I('bell')}<span><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span></div>`).join('')}<button class="lk" data-readall>${esc(T('mark_read'))}</button></div>`;
 }
 function geoStrip() {
-  if (S.geo === 'granted') return '';
+  if (S.geo === 'granted' && locOk()) return '';
   if (S.geo === 'denied') return `<p class="bn off">${esc(T('geo_blocked'))}</p>`;
   return `<div class="bn"><div><b>${esc(T('geo_ask'))}</b><small>${esc(T('geo_why'))}</small></div><button class="bt s go" data-geo>${I('pin')}</button></div>`;
 }
@@ -719,7 +728,7 @@ function accTab(d) {
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
     ${drv ? `<div><span>${esc(T('th_'))}<div class="mt">${esc(T('th_n'))}</div></span><span class="lgs">${['light', 'dark', 'auto'].map(k => `<button data-th="${k}" aria-pressed="${k === TH.get()}" class="${k === TH.get() ? 'on' : ''}">${esc(T('th_' + k))}</button>`).join('')}</span></div>` : ''}
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
-    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
+    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' && locOk() ? T(window.SV_NATIVE ? 'loc_bg' : 'loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
     <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
     <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
 }
@@ -740,10 +749,11 @@ const admOrigin = u => { try { return new URL(u).origin; } catch (e) { return '*
 const SHELL = '<header class="hd"></header><div class="dbar" hidden></div><main class="body" id="mainb"></main><div class="calw" hidden><div class="calf"></div><div id="calx"></div></div><div class="pin" hidden></div><nav class="nav"></nav><div id="lay" class="svc"></div>';
 function layout() {
   if ($('#lay')) return;
-  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy(); if (revS) revS.destroy();
+  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy(); if (locS) locS.destroy(); if (revS) revS.destroy();
   root.innerHTML = SHELL; root._h = null; S.shown = null;
   cardS = SVCal.sheet($('#lay'), { lang: LANG, onClose: () => { S.card = null; S.nf = null; if (cal) cal.close(); } });
   pickS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true, onClose: () => { S.pickId = null; } });
+  locS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true });
   revS = SVTask.review($('#lay'), { lang: () => LANG, lazy: true,
     get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => Object.assign(r.task, { field: r.field })), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
     onDone: (ev, a, m) => { toast(m); S.revs = null; load(); } });
@@ -790,7 +800,7 @@ function render(dir) {
 }
 async function aux() {
   const d = S.data; if (!d) return;
-  if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (S.geo === 'prompt') askGeo(); } }
+  if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (!locOk()) locAsk(); else if (S.geo === 'prompt') askGeo(); else trackSync(); } }
   else if (S.tab === 'team') loadThreads();
   if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }
   render();
@@ -818,7 +828,7 @@ async function openChat(soft) {
 /* ---------- Événements ---------- */
 trip.bindSlide(root);
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen]');
+  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -865,6 +875,8 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
   else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }
   else if (b.hasAttribute('data-geo')) { await askGeo(); }
+  else if (b.hasAttribute('data-locyes')) { localStorage.setItem(locKey(), '1'); locS.hide(true); await askGeo(); }
+  else if (b.hasAttribute('data-locno')) { locS.hide(true); }
   else if (b.hasAttribute('data-readall')) { (S.msgs || []).forEach(m => m.read = true); render(); api('read', {}).catch(() => {}); }
   else if (b.hasAttribute('data-done')) { S.showDone = !S.showDone; render(); }
   else if (g('qr') !== undefined) { await sendChat(g('qr')); }
