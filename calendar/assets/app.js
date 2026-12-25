@@ -574,7 +574,7 @@ function driverDay(d) {
   if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d);
   if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += groupRows(done, d); }
   if (!all.length) h += `<p class="no">${esc(T('none'))}</p>`;
-  S.pin = prim && doing.length <= 1 ? primaryBtn(prim, d) : '';
+  S.pin = prim && doing.length <= 1 ? (btn => btn ? `<div class="pk" style="--k:${esc(kcol(prim))}">${btn}</div>` : '')(primaryBtn(prim, d)) : '';
   return h;
 }
 /* ---- Gestionnaires et coordination en lecture : leurs services du jour, sans acciones ---- */
@@ -726,7 +726,7 @@ function accTab(d) {
   const vehRow = (d.tabs || []).includes('veh') ? `<div class="set"><div class="clk" data-tab="veh">${I('car')}<span class="gr"><b>${esc(T('v_title'))}</b><div class="mt">${esc(T('v_sub'))}</div></span>${I('chev')}</div></div>` : '';
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${vehRow}${prof}${role}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
-    ${drv ? `<div><span>${esc(T('th_'))}<div class="mt">${esc(T('th_n'))}</div></span><span class="lgs">${['light', 'dark', 'auto'].map(k => `<button data-th="${k}" aria-pressed="${k === TH.get()}" class="${k === TH.get() ? 'on' : ''}">${esc(T('th_' + k))}</button>`).join('')}</span></div>` : ''}
+    ${`<div><span>${esc(T('th_'))}<div class="mt">${esc(T('th_n'))}</div></span><span class="lgs">${['light', 'dark', 'auto'].map(k => `<button data-th="${k}" aria-pressed="${k === TH.get()}" class="${k === TH.get() ? 'on' : ''}">${esc(T('th_' + k))}</button>`).join('')}</span></div>`}
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' && locOk() ? T(window.SV_NATIVE ? 'loc_bg' : 'loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
     <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>

@@ -150,13 +150,13 @@ if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)
 }
 /* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
 if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
-    public_cors('POST, OPTIONS'); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
+    public_cors('POST, OPTIONS'); if ($method === 'POST') rate_limit('dgmfind', 20, 600); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
     $in = book_json_in();
     $r = dgm_find(strtoupper(trim((string)($in['ref'] ?? ''))), (string)($in['name'] ?? ''), (string)($in['email'] ?? ''), (string)($in['l'] ?? 'fr'));
     json_out($r, (int)($r['http'] ?? 200));
 }
 if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
-    public_cors('GET, POST, OPTIONS'); ensure_booking_schema(); header('Cache-Control: no-store');
+    public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'dgmpost' : 'dgm', $method === 'POST' ? 30 : 120, 600); ensure_booking_schema(); header('Cache-Control: no-store');
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
     $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
