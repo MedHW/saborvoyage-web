@@ -1,0 +1,26 @@
+{
+  "name": "sabor-voyage-equipe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android nativa del equipo de Sabor Voyage (chóferes, dirección, recepción).",
+  "scripts": {
+    "www": "node build-www.js",
+    "sync": "node build-www.js && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/geolocation": "^9.0.0",
+    "@capacitor/camera": "^9.0.0",
+    "@capacitor/preferences": "^9.0.0",
+    "@capacitor/browser": "^9.0.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor-community/background-geolocation": "^2.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

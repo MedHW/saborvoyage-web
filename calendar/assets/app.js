@@ -67,6 +67,10 @@ const D = {
   e_noaccess: ['Ce compte n\'a pas accès à l\'application.', 'This account has no access to the app.', 'Esta cuenta no tiene acceso a la app.', 'هذا الحساب لا يملك صلاحية استخدام التطبيق.'],
   err: ['Erreur : réessayez.', 'Error: try again.', 'Error: inténtalo de nuevo.', 'خطأ: حاول مجددًا.'],
   bad: ['Identifiant ou mot de passe incorrect.', 'Wrong username or password.', 'Usuario o contraseña incorrectos.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
+  adm_open: ['Ouvrir l\'administration', 'Open administration', 'Abrir la administración', 'فتح الإدارة'],
+  adm_hint: ['Elle s\'ouvre à part, avec sa propre connexion.', 'It opens separately, with its own sign-in.', 'Se abre aparte, con su propio acceso.', 'تُفتح على حدة، بتسجيل دخول خاص بها.'],
+  bg_t: ['Service en cours', 'Service in progress', 'Servicio en curso', 'خدمة جارية'],
+  bg_m: ['Votre position est partagée avec la direction.', 'Your location is shared with management.', 'Tu ubicación se comparte con la dirección.', 'يُشارَك موقعك مع الإدارة.'],
   unsupported: ['Ce navigateur ne gère pas les notifications. Utilisez Chrome.', 'This browser does not support notifications. Use Chrome.', 'Este navegador no admite notificaciones. Usa Chrome.', 'هذا المتصفح لا يدعم الإشعارات. استخدم Chrome.'],
   next: ['Prochain service', 'Next service', 'Próximo servicio', 'الخدمة التالية'],
   alerts: ['À traiter', 'Needs attention', 'Requiere atención', 'يتطلب انتباهًا'],
@@ -241,8 +245,19 @@ const pics = new Map();
 const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
 const picFill = n => { (n.querySelectorAll ? n.querySelectorAll('img[data-fid]:not([src])') : []).forEach(i => picUrl(+i.dataset.fid).then(u => { if (u) i.src = u; })); };
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('img[data-fid]:not([src])')) picFill(n.parentNode); else picFill(n); } }))).observe(document.body, { childList: true, subtree: true });
+const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+/* Sans réseau : un envoi qui porte un `cid` est gardé dans l'appareil (app-outbox.js) et part dès que le réseau revient. La réponse est alors { queued: true }. */
+let flushing = false;
+async function flushOutbox() {
+  const me = S.data && S.data.me; if (!window.SVOutbox || !me || flushing || S.offline) return;
+  flushing = true;
+  try { const n = await SVOutbox.flush(me.id, async it => (await rawApi(it.path, it.body)).status); if (n) load(); } catch (e) {}
+  flushing = false;
+}
 async function api(path, body) {
-  const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+  let r;
+  try { r = await rawApi(path, body); }
+  catch (e) { const me = S.data && S.data.me; if (body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
   if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; e.http = r.status; throw e; }
@@ -266,7 +281,7 @@ const tel = p => String(p || '').replace(/[^\d+]/g, '');
 const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 
 /* ---------- Connexion ---------- */
-const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const standalone = () => !!window.SV_NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function renderLogin(err, user) {
   setDir();
   root.innerHTML = `<main class="login"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
@@ -316,22 +331,42 @@ async function geoState() {
 }
 async function askGeo() { const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
+/* Application native : pendant un service (en cours ou imminent), la position continue d'arriver écran éteint,
+   avec un avis permanent d'Android. Elle s'arrête dès qu'il n'y a plus de service. */
+const BG = () => (window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) || null;
+let bgId = null, bgLast = 0;
+async function bgSync(on) {
+  const P = BG(); if (!P) return;
+  if (on && bgId === null) {
+    bgId = '';
+    try {
+      bgId = await P.addWatcher({ backgroundTitle: T('bg_t'), backgroundMessage: T('bg_m'), requestPermissions: true, stale: false, distanceFilter: 20 }, (loc, err) => {
+        if (err || !loc) return;
+        lastPos = { lat: loc.latitude, lng: loc.longitude, acc: Math.round(loc.accuracy || 0) };
+        if (Date.now() - bgLast > 25000) { bgLast = Date.now(); geoTick(); }
+      }) || null;
+    } catch (e) { bgId = null; }
+  }
+  if (!on && bgId) { const id = bgId; bgId = null; try { await P.removeWatcher({ id }); } catch (e) {} }
+}
+async function geoTick() {
+  sendLoc();   // la direction voit la position tant que l'application est ouverte (ou, en natif, pendant un service)
+  const cur = (S.data?.day === S.data?.today ? S.data?.services || [] : []).filter(pingable); if (!cur.length || !lastPos) return;
+  for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
+}
 function trackSync() {
   const d = S.data; if (!d || d.role !== 'driver') return;
+  bgSync(d.day === d.today && d.services.some(pingable));
   const need = S.geo === 'granted' || (d.day === d.today && d.services.some(pingable));
   if (need && watchId === null && navigator.geolocation) {
     let first = true;
     watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }; if (first) { first = false; sendLoc(); } }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
-    pingTimer = setInterval(async () => {
-      sendLoc();   // la direction voit la position tant que l'application est ouverte
-      const cur = (S.data?.day === S.data?.today ? S.data?.services || [] : []).filter(pingable); if (!cur.length || !lastPos) return;
-      for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
-    }, 30000);
+    pingTimer = setInterval(() => { if (!bgId) geoTick(); }, 30000);
   }
   if (!need && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; clearInterval(pingTimer); }
 }
-function stopGeo() { if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; lastPos = null; clearInterval(pingTimer); }
-async function sendLoc() { if (document.hidden || !lastPos) return; try { await api('loc', { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc || 0 }); } catch (e) {} }
+function stopGeo() { bgSync(false); if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; lastPos = null; clearInterval(pingTimer); }
+async function sendLoc() { if ((document.hidden && !bgId) || !lastPos) return; try { await api('loc', { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc || 0 }); } catch (e) {} }
 
 /* ---------- Carte en direct (direction) ---------- */
 let fleetMap = null, fleetTimer = null, fleetMk = {}, fleetFit = false;
@@ -702,7 +737,8 @@ function render(dir) {
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
   S.pin = '';
   let main = '';
-  if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  if (S.tab === 'adm' && window.SV_NATIVE) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
+  else if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
   else if (S.tab !== 'cal') {
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
@@ -780,6 +816,7 @@ root.addEventListener('click', async e => {
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
+  else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }
@@ -875,7 +912,8 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.
 })();
 async function boot() {
   setDir();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  window.addEventListener('online', flushOutbox); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); }); setInterval(flushOutbox, 30000);
+  if (!window.SV_BASE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');
   try { await load(dd || undefined); } catch (e) {}
