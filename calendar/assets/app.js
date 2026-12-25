@@ -119,6 +119,8 @@ const D = {
   v_oil: ['Huile', 'Oil', 'Aceite', 'الزيت'], v_battery: ['Batterie', 'Battery', 'Batería', 'البطارية'], v_brakes: ['Freins', 'Brakes', 'Frenos', 'الفرامل'], v_adblue: ['AdBlue', 'AdBlue', 'AdBlue', 'AdBlue'],
   v_washer: ['Lave-glace', 'Washer fluid', 'Agua parabrisas', 'ماء المساحات'], v_tyres: ['Pneus', 'Tyres', 'Neumáticos', 'الإطارات'], v_lights: ['Feux', 'Lights', 'Luces', 'الأضواء'],
   v_0: ['OK', 'OK', 'Bien', 'جيد'], v_1: ['À surveiller', 'Watch', 'Vigilar', 'للمراقبة'], v_2: ['Problème', 'Problem', 'Problema', 'مشكلة'],
+  v_name: ['Nom du véhicule', 'Car name', 'Nombre del coche', 'اسم السيارة'],
+  v_emo: ['Mascotte de la voiture', 'Car mascot', 'Muñequito del coche', 'تميمة السيارة'],
   v_car: ['Véhicule', 'Car', 'Coche', 'السيارة'], v_addcar: ['Ajouter un véhicule', 'Add a car', 'Añadir un coche', 'إضافة سيارة'], v_plate: ['Immatriculation', 'Plate', 'Matrícula', 'رقم اللوحة'], v_cars: ['Véhicules', 'Cars', 'Coches', 'السيارات'], v_nocar: ['Aucun véhicule enregistré.', 'No car registered.', 'Ningún coche registrado.', 'لا توجد سيارات.'],
   v_check: ['Contrôle', 'Check', 'Revisión', 'فحص'], v_start: ['Départ', 'Start', 'Salida', 'انطلاق'], v_end: ['Arrivée', 'End', 'Llegada', 'وصول'],
   v_sub: ['Kilométrage et contrôle hors service', 'Mileage and a check outside a service', 'Kilometraje y revisión fuera de un servicio', 'العداد والفحص خارج الخدمة'],
@@ -672,10 +674,11 @@ function teamTab(d) {
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
   let gh = '';
   if (d.vman) {
-    if (S.carsAt === undefined) { S.carsAt = 1; api('cars').then(r => { S.dcars = r.cars; render(); }).catch(() => {}); }
+    if (S.carsAt === undefined) { S.carsAt = 1; api('cars').then(r => { S.dcars = r.cars; S.emojis = r.emojis || []; render(); }).catch(() => {}); }
     const cs = S.dcars || [];
-    gh += `<button class="fleetbtn" data-carsopen aria-expanded="${!!S.carsOpen}">${I('car')}<span><b>${esc(T('v_cars'))}</b><small>${cs.length ? esc(cs.map(c => c.plate).slice(0, 3).join(' · ')) + (cs.length > 3 ? ' +' + (cs.length - 3) : '') : esc(T('v_nocar'))}</small></span><i>${S.carsOpen ? '⌄' : '›'}</i></button>`;
-    if (S.carsOpen) gh += `<div class="carsb">${cs.length ? `<ul class="vh">${cs.map(c => `<li><span><b>${esc(c.plate)}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${c.last && c.last.km !== null ? esc(Number(c.last.km).toLocaleString('fr-FR')) + ' km' : ''}</small></span></li>`).join('')}</ul>` : ''}<form class="addf" data-carf novalidate><div class="row2"><input data-cf="plate" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="${esc(T('v_plate'))}" aria-label="${esc(T('v_plate'))}" value="${esc((S.cf || {}).plate || '')}"><input data-cf="label" maxlength="60" autocomplete="off" placeholder="${esc(T('v_note'))}" aria-label="${esc(T('v_note'))}" value="${esc((S.cf || {}).label || '')}"></div><button type="button" class="bt s ghost full" data-caradd>${esc(T('v_addcar'))}</button></form></div>`;
+    gh += `<button class="fleetbtn" data-carsopen aria-expanded="${!!S.carsOpen}">${I('car')}<span><b>${esc(T('v_cars'))}</b><small>${cs.length ? esc(cs.map(cn).slice(0, 3).join(' · ')) + (cs.length > 3 ? ' +' + (cs.length - 3) : '') : esc(T('v_nocar'))}</small></span><i>${S.carsOpen ? '⌄' : '›'}</i></button>`;
+    const emo = (cur, id) => `<div class="emo" role="group" aria-label="${esc(T('v_emo'))}">${(S.emojis || []).map(e => `<button type="button" data-emo="${e}" data-car="${id}" aria-pressed="${cur === e}">${e}</button>`).join('')}</div>`;
+    if (S.carsOpen) gh += `<div class="carsb">${cs.length ? `<ul class="vh">${cs.map(c => `<li class="carli"><button type="button" class="emob" data-emofor="${c.id}" aria-expanded="${S.emoFor === c.id}" aria-label="${esc(T('v_emo') + ' · ' + c.plate)}">${c.emoji || '＋'}</button><span><b>${esc(c.plate)}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${c.last && c.last.km !== null ? esc(Number(c.last.km).toLocaleString('fr-FR')) + ' km' : ''}</small></span>${S.emoFor === c.id ? emo(c.emoji, c.id) : ''}</li>`).join('')}</ul>` : ''}<form class="addf" data-carf novalidate><div class="row2"><input data-cf="plate" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="${esc(T('v_plate'))}" aria-label="${esc(T('v_plate'))}" value="${esc((S.cf || {}).plate || '')}"><input data-cf="label" maxlength="60" autocomplete="off" placeholder="${esc(T('v_name'))}" aria-label="${esc(T('v_name'))}" value="${esc((S.cf || {}).label || '')}"></div><p class="mt">${esc(T('v_emo'))}</p>${emo((S.cf || {}).emoji, 0)}<button type="button" class="bt s ghost full" data-caradd>${esc(T('v_addcar'))}</button></form></div>`;
   }
   const lv = (S.fleet || []).filter(x => x.live);
   gh += `<button class="fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
@@ -687,6 +690,7 @@ function teamTab(d) {
   return h;
 }
 /* ---- Véhicule (chaque chauffeur : le sien) et Flotte (chef des chauffeurs : lecture seule, sans montants) ---- */
+const cn = c => (c.emoji ? c.emoji + ' ' : '') + c.plate;
 const VCH = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'];
 const vBad = r => VCH.filter(k => +r[k] > 0).map(k => `${T('v_' + k)}: ${T('v_' + r[k])}`).join(' · ');
 function vehTab(d) {
@@ -694,7 +698,7 @@ function vehTab(d) {
   S.vf = S.vf || { phase: 'check', km: '', note: '' };
   const f = S.vf, cars = S.cars || []; if (!f.car_id && cars.length) f.car_id = cars[0].id;
   let h = `<button class="lk back" data-tab="acc">‹ ${esc(T('n_acc'))}</button><h2 class="h">${esc(T('v_title'))}</h2><form class="vcard" data-vform novalidate>`
-    + (cars.length > 1 ? `<div class="ch car">${cars.map(c => `<button type="button" data-vcar="${c.id}" aria-pressed="${+f.car_id === c.id}"><b>${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : cars.length ? `<p class="vone"><b>${esc(cars[0].plate)}</b>${cars[0].label ? ' · ' + esc(cars[0].label) : ''}</p>` : '')
+    + (cars.length > 1 ? `<div class="ch car">${cars.map(c => `<button type="button" data-vcar="${c.id}" aria-pressed="${+f.car_id === c.id}"><b>${esc(cn(c))}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : cars.length ? `<p class="vone"><b>${esc(cn(cars[0]))}</b>${cars[0].label ? ' · ' + esc(cars[0].label) : ''}</p>` : '')
     + `<label class="kmf"><span>${esc(T('v_km'))}</span><input data-vf="km" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="000 000" value="${esc(f.km)}"></label>`
     + `<ul class="ck3">${VCH.map(k => `<li><span>${esc(T('v_' + k))}</span><div role="radiogroup" aria-label="${esc(T('v_' + k))}">${[0, 1, 2].map(n => `<button type="button" role="radio" class="c${n}" data-vchk="${k}:${n}" aria-checked="${(+f[k] || 0) === n}">${esc(T('v_' + n))}</button>`).join('')}</div></li>`).join('')}</ul>`
     + `<textarea rows="2" data-vf="note" maxlength="300" placeholder="${esc(T('v_note'))}">${esc(f.note)}</textarea>${S.vmsg ? `<p class="vmsg" role="status">${esc(S.vmsg)}</p>` : ''}<button type="button" class="bt big go" data-vsave>${esc(T('v_save'))}</button></form>`;
@@ -708,12 +712,12 @@ function crewTab(d) {
   const C = S.crew; if (!C) return `<h2 class="h">${esc(T('n_crew'))}</h2>`;
   const lvl = r => r && VCH.some(k => +r[k] === 2) ? 'b2' : r && VCH.some(k => +r[k] === 1) ? 'b1' : '';
   const km = r => r && r.km !== null ? Number(r.km).toLocaleString('fr-FR') + ' km' : '';
-  const cv = (S.crewCars || []).map(c => `<li class="${lvl(c.last)}"><span><b>${esc(c.plate)}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${esc(c.last ? [km(c.last), c.by, vBad(c.last)].filter(Boolean).join(' · ') : T('c_nokm'))}</small></span>${c.last ? `<time>${esc(fmtAt(c.last.at))}</time>` : ''}</li>`).join('');
+  const cv = (S.crewCars || []).map(c => `<li class="${lvl(c.last)}"><span><b>${esc(cn(c))}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${esc(c.last ? [km(c.last), c.by, vBad(c.last)].filter(Boolean).join(' · ') : T('c_nokm'))}</small></span>${c.last ? `<time>${esc(fmtAt(c.last.at))}</time>` : ''}</li>`).join('');
   return `<h2 class="h">${esc(T('n_crew'))}</h2>` + (cv ? `<div class="sec">${esc(T('v_cars'))}</div><ul class="vh">${cv}</ul><div class="sec">${esc(T('n_team'))}</div>` : '') + C.map(x => {
     const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
     const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
     const tk = x.tasks.length ? `<ul class="cw">${x.tasks.map(t => `<li class="${esc(t.state)}"><time>${esc(t.time || '')}</time><span><b>${esc(t.from ? t.from + ' → ' + t.to : t.label || '')}</b><small>${esc([t.client, t.pax ? t.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span></li>`).join('')}</ul>` : `<p class="cw0">${esc(T('c_nothing'))}</p>`;
-    const v = x.veh ? `<p class="cwv ${lvl(x.veh)}">${esc([km(x.veh), fmtAt(x.veh.at), vBad(x.veh)].filter(Boolean).join(' · '))}</p>` : '';
+    const v = x.veh ? `<p class="cwv ${lvl(x.veh)}">${esc([x.car ? cn(x.car) : '', km(x.veh), fmtAt(x.veh.at), vBad(x.veh)].filter(Boolean).join(' · '))}</p>` : '';
     return `<section class="crw"><div class="crh"><span class="av" style="background:${esc(x.color)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b> ${st}</span>${gm}${x.phone && !x.me ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) : ''}</div>${tk}${v}</section>`;
   }).join('');
 }
@@ -828,7 +832,7 @@ async function openChat(soft) {
 /* ---------- Événements ---------- */
 trip.bindSlide(root);
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
+  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -840,13 +844,19 @@ root.addEventListener('click', async e => {
   else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); if (S.tab === 'bank') SVBank.load(); }
   else if (g('vchk') !== undefined) { const [k, n] = g('vchk').split(':'); S.vf = S.vf || {}; S.vf[k] = +n; S.vmsg = ''; render(); }
   else if (g('vcar') !== undefined) { S.vf = S.vf || {}; S.vf.car_id = +g('vcar'); render(); }
+  else if (g('emofor') !== undefined) { S.emoFor = S.emoFor === +g('emofor') ? null : +g('emofor'); render(); }
+  else if (g('emo') !== undefined) {
+    const id = +g('car');
+    if (!id) { S.cf = S.cf || {}; S.cf.emoji = S.cf.emoji === g('emo') ? '' : g('emo'); render(); }
+    else { try { await api('car/emoji', { id, emoji: g('emo') }); S.emoFor = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }
+  }
   else if (b.hasAttribute('data-carsopen')) { S.carsOpen = !S.carsOpen; render(); }
   else if (b.hasAttribute('data-vsave')) {
     const f = S.vf || {}; S.vmsg = '';
     try { const r = await api('veh', Object.assign({ phase: 'check' }, f)); S.vmsg = T(r.warn ? 'v_lower' : 'v_saved'); S.vf = null; S.veh = undefined; } catch (x) { S.vmsg = T('v_err'); }
     render();
   }
-  else if (b.hasAttribute('data-caradd')) { const f = S.cf || {}; try { await api('car/add', { plate: f.plate || '', label: f.label || '' }); S.cf = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }
+  else if (b.hasAttribute('data-caradd')) { const f = S.cf || {}; try { await api('car/add', { plate: f.plate || '', label: f.label || '', emoji: f.emoji || '' }); S.cf = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }
   else if (b.hasAttribute('data-vfleet')) { try { await api('driver/fleet', { id: +g('vfleet'), on: g('on') === '1' }); await load(S.day); } catch (x) { toast(T('v_err')); } }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('th')) { localStorage.setItem('sv_th', g('th')); TH.put(); render(); }
