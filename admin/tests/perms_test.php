@@ -22,6 +22,7 @@ create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure()
 $seed = json_decode(file_get_contents("$root/src/seed.json"), true);
 foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? [] as $i => $d) { $id = $d['id']; unset($d['id']); $d['o'] = $i; doc_put($k, $id, $d, 'install'); }
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM users'); db()->exec('DELETE FROM cal_users');
+doc_put('exc', 'att-px', ['n' => 'Attraction PX', 'p' => 321, 't' => 'att', 'o' => 99], 'install'); doc_put('px', 'x-att-px--u', ['days' => ['2099-01-01' => 77777], 'seasons' => []], 'install');   // calendrier de prix d'une attraction
 
 /* ---------- Personas ---------- */
 const PW = 'clave-de-prueba-1'; $now = gmdate('Y-m-d H:i:s');
@@ -146,6 +147,10 @@ $jb->go("$A/essais", ['do' => 'purge', 'ref' => $er['ref'], 'csrf' => $tk]); ok(
 $csrf = admin('lector'); [$c, $t] = $csrf->go("$A/reservations-externes", ['do' => 'create', 'kind' => 'transfer', 'csrf' => 'x']); ok($c === 403, 'lectura no crea reservas externas');
 foreach (['jefe' => true, 'recep' => true, 'lector' => false, 'soloresa' => false, 'nada' => false] as $as => $y) ok((admin($as)->go("$A/api/lieux?q=x")[0] !== 403) === $y, "búsqueda de lugares · $as");
 $b = admin('recep'); [, $t] = $b->go("$A/reservations-externes"); ok(leaks($t) === '', 'recepción: reservas externas sin importes');
+/* calendrier de prix des attractions : réception ni ne le voit (page et API) ni ne le modifie ; le propriétaire oui */
+$b = admin('recep'); [$c, $t] = $b->go("$A/contenu"); ok(!str_contains($t, 'x-att-px') && !str_contains($t, '77777') && !str_contains($t, 'Attraction PX'), 'recepción: la página Contenu no trae precios de atracciones');
+[$c] = $b->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "recepción: no lee el calendario de precios de una atracción ($c)");
+
 
 /* ---------- 2. App: cada uno solo lo suyo ---------- */
 $want = ['mohamed' => ['admin', true, true, true], 'recep' => ['admin', true, false, true], 'coordi' => ['admin', false, false, false], 'chofer' => ['driver', false, false, false]];

@@ -72,7 +72,7 @@ function rcp_page(array $u, string $path): bool {
     return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets', '/reservations-externes', '/recherche'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
 }
 function rcp_api_ok(string $path, string $method): bool {
-    if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
+    if (preg_match('#^/api/doc/(acc|cal|px)/(?!x-)[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
     if ($path === '/api/lieux') return $method === 'GET';
     return (bool)preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete|geo/resolve)$#', $path);
 }

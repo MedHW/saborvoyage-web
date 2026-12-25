@@ -219,6 +219,8 @@ addAr({
 "Écrire à Sabor Voyage":"راسل Sabor Voyage",
 "Appartements et villas":"شقق وفيلات",
 "dès":"ابتداءً من",
+"à partir de":"ابتداءً من",
+"À partir de · par personne":"ابتداءً من · للشخص الواحد",
 "/ nuit":"/ ليلة",
 "/ personne":"/ شخص",
 "Excursions au Maroc":"رحلات في المغرب",
