@@ -28,8 +28,6 @@
 /* repères : prix dans une pastille, tige, point au sol. Seules la pastille et la base captent le doigt */
 .sm-pin{display:block;border:0;background:none;padding:0;margin:0;font:inherit;pointer-events:none;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:0}
 .sm-in{display:flex;flex-direction:column;align-items:center;transform-origin:50% 100%}
-.sm-pin .sm-in{animation:smp .55s var(--sme) backwards;animation-delay:calc(.18s + var(--i,0)*70ms)}
-@keyframes smp{from{opacity:0;transform:translateY(-14px)}}
 .sm-chip{pointer-events:auto;display:block;white-space:nowrap;background:#fff;color:var(--ink);border-radius:6px;padding:9px 12px;font-weight:700;font-size:14px;line-height:1;letter-spacing:-.01em;translate:var(--dx,0) 0;box-shadow:0 0 0 1px rgba(26,21,18,.12),0 10px 20px -10px rgba(26,21,18,.6);transition:background .25s,color .25s,box-shadow .25s,transform .25s var(--sme),translate .3s var(--sme)}
 .sm-chip small,.sm-edge small{font-weight:600;font-size:11px;color:var(--mut);transition:color .25s}
 .sm-stem{display:block;width:2px;height:var(--h,14px);background:var(--ink);opacity:.8;transition:height .4s var(--sme),background .25s}
@@ -57,10 +55,6 @@
 .sm-edge small{color:rgba(255,255,255,.72)}
 .sm-edge:hover{background:var(--acc)}
 
-/* la vie dans les rues : au-dessus du dessin, sous les repères */
-.sm-life{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .8s}
-.sm-life.ok{opacity:1}.sm.sm-trip .sm-life.ok{opacity:.4}
-
 /* noms de lieux sur le dessin */
 .sm-mark{pointer-events:none}
 .sm-mark span{display:block;font-size:12.5px;font-weight:700;letter-spacing:.01em;color:#4A2A1B;white-space:nowrap;opacity:0;transition:opacity .4s;text-shadow:0 0 3px #F8F0E0,0 0 3px #F8F0E0,0 0 6px #F8F0E0,0 0 10px #F8F0E0}
@@ -68,8 +62,6 @@
 
 /* arrivée du trajet */
 .sm-poi{pointer-events:none}
-.sm-poi .sm-in{opacity:0;transform:translateY(8px) scale(.96);transition:opacity .22s,transform .45s var(--sme)}
-.sm-poi.ok .sm-in{opacity:1;transform:none}
 .sm-pc{translate:var(--dx,0) 0;display:flex;gap:8px;align-items:baseline;background:var(--earth);color:#fff;border-radius:6px;padding:9px 12px;font-size:14px;line-height:1;white-space:nowrap;box-shadow:0 10px 20px -10px rgba(26,21,18,.7)}
 .sm-pc em{font-style:normal;color:#F3CF8C;font-weight:700}
 .sm-poi i{width:14px;height:14px;margin-top:7px;border-radius:50%;background:#fff;border:4px solid var(--earth)}

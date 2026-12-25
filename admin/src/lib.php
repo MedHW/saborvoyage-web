@@ -497,6 +497,30 @@ function exc_kikmin_migrate(): void {
     } catch (Throwable $e) { error_log('exc_kikmin_migrate: ' . $e->getMessage()); }
 }
 
+/* Positions des résidences données par l'agence (liens Google Maps, 25-12-2026). Chacune n'est posée qu'une fois (marqueur « geo_seed_<id> »)
+   et seulement si la fiche n'a pas encore de position : ce qui est saisi dans l'admin n'est jamais écrasé. */
+const GEO_SEED = ['majorelle' => [31.6371109, -8.0028041], 'villa' => [31.6768086, -8.0540594], 'cycas' => [31.5546738, -7.9784015],
+    'coralia' => [31.581613, -7.993174], 'prestigia-luxury-golf-pool-view-residenc' => [31.5959961, -8.0078606]];
+function geo_seed_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!function_exists('geo_clean') || !q("SELECT 1 FROM docs WHERE kind='acc' LIMIT 1")->fetch()) return;
+        foreach (GEO_SEED as $id => [$lat, $lng]) {
+            if (q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_' . $id])->fetch()) continue;
+            $d = doc_get('acc', $id);
+            if ($d === null) continue; // fiche absente : on réessaiera
+            $n = 0;
+            if (geo_clean($d['geo'] ?? null) === null) {
+                $d['geo'] = geo_clean(['lat' => $lat, 'lng' => $lng, 'url' => 'https://www.google.com/maps/search/?api=1&query=' . $lat . ',' . $lng]);
+                doc_put('acc', $id, $d, 'migration'); $n = 1;
+            }
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['geo_seed_' . $id, gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+        }
+    } catch (Throwable $e) { error_log('geo_seed_migrate: ' . $e->getMessage()); }
+}
+
 /* Agafay au coucher du soleil : même principe que ci-dessus, une seule fois (marqueur « exc_sunset »). */
 function exc_sunset_migrate(): void {
     static $done = false;
@@ -572,6 +596,7 @@ function doc_all(): array {
     exc_ballon_migrate();
     desc_migrate();
     exc_short_migrate();
+    geo_seed_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
