@@ -82,8 +82,11 @@ function create_booking_schema(): void {
 }
 /** Reserva de PRUEBA: pasarela simulada (sandbox) o marcada como test (claves de test de Payzone, o a mano desde el admin). No cuenta en contabilidad ni estadisticas. */
 function b_test(array $b): bool { return ($b['gateway'] ?? '') === 'sandbox' || !empty($b['is_test']); }
-const SV_SQL_REAL = "gateway<>'sandbox' AND is_test=0";   // condicion SQL: reservas REALES (en una consulta con alias: usar sql_real('b'))
-function sql_real(string $a = ''): string { $p = $a === '' ? '' : $a . '.'; return "{$p}gateway<>'sandbox' AND {$p}is_test=0"; }
+/* Condicion SQL: reservas REALES (en una consulta con alias: usar sql_real('b')).
+   En el ENTORNO DE PRUEBAS toda la base es de ensayo: ahi no se oculta nada, para que el equipo vea sus simulacros en Accueil, Réservations,
+   Clients, calendarios, estadísticas y ganancias igual que vería lo real. En el sitio real la condicion no cambia. */
+define('SV_SQL_REAL', essai_env() ? '1=1' : "gateway<>'sandbox' AND is_test=0");
+function sql_real(string $a = ''): string { if (essai_env()) return '1=1'; $p = $a === '' ? '' : $a . '.'; return "{$p}gateway<>'sandbox' AND {$p}is_test=0"; }
 function ensure_test_column(): void {
     static $ok = false; if ($ok) return; $ok = true;
     try { db()->query('SELECT is_test FROM bookings LIMIT 1'); } catch (Throwable $e) {

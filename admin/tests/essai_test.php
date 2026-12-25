@@ -51,6 +51,7 @@ if (getenv('SV_ES_PROD')) {
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tref,'exc','paid','full','MAD',100,100,'MAD',100,'TEST x','a@b.co','+2126','fr','x','','x',gmdate('Y-m-d'),gmdate('Y-m-d'),'{}','sandbox','','1.1.1.1',$nw,$nw,100,1]);
     bank_ensure(); $l0 = (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'];
     ok(bank_post(1, 'task', 'task:x', $tref . '-x', $tref, 'x', gmdate('Y-m-d'), 5000, 'm') === null && (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'] === $l0, 'sitio real: un servicio TEST no genera ganancias');
+    ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND ' . SV_SQL_REAL, [$tref])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM bookings b WHERE b.ref=? AND ' . sql_real('b'), [$tref])->fetch()['c'] === 0, 'sitio real: una reserva TEST sigue fuera de contabilidad, stats y clientes');
     echo $fail ? "$fail fallos\n" : "OK\n"; exit($fail ? 1 : 0);
 }
 ok(essai_env() && cfg()['payments']['gateway'] === 'sandbox' && !empty(cfg()['mail_off']) && !empty(cfg()['telegram_off']), 'entorno de pruebas: pasarela simulada, sin correos ni Telegram');
@@ -64,12 +65,12 @@ $res = booking_create($mkExc(30)); $b = booking_get($res['ref']); $d = json_deco
 ok($b['status'] === 'paid' && (int)$b['is_test'] === 1 && b_test($b), 'reserva del código: pagada y marcada TEST');
 ok(!empty($d['test_demo']) && !empty($d['app_demo']) && !empty($d['test_web']), 'lleva los marcadores de ensayo');
 ok(str_starts_with((string)$b['customer_name'], 'TEST'), 'el nombre empieza por TEST');
-ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND ' . SV_SQL_REAL, [$b['ref']])->fetch()['c'] === 0, 'no cuenta como reserva real (contabilidad, stats, clientes)');
+ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND ' . SV_SQL_REAL, [$b['ref']])->fetch()['c'] === 1 && (int)q('SELECT COUNT(*) c FROM bookings b WHERE b.ref=? AND ' . sql_real('b'), [$b['ref']])->fetch()['c'] === 1, 'en el entorno de pruebas el ensayo SÍ se ve en Accueil, Réservations, Clients y estadísticas (base aparte)');
 ok($res['pay_url'] === 'https://saborvoyage.test/paiement/' . $b['ref'] . '/' . book_k($b['ref']), 'la web vuelve a la página de confirmación, sin pasar por Payzone');
 ok((int)q("SELECT COUNT(*) c FROM promo_codes WHERE code=?", [ESSAI_CODE])->fetch()['c'] === 0, 'no existe como código promo real (nada que canjear ni exportar)');
 $ev = array_filter(tc_events('ex', $b['starts_on'], $b['starts_on']), fn($e) => $e['ref'] === $b['ref']);
 ok(count($ev) === 1, 'sale en el calendario y en la app como una reserva normal');
-ok((int)q("SELECT COUNT(*) c FROM bookings WHERE status='paid' AND " . SV_SQL_REAL . ' AND ref=?', [$b['ref']])->fetch()['c'] === 0, 'no entra en los recordatorios ni en los avisos reales');
+ok((int)q("SELECT COUNT(*) c FROM bookings WHERE status='paid' AND is_test=0 AND gateway<>'sandbox' AND ref=?", [$b['ref']])->fetch()['c'] === 0, 'no entra en los recordatorios del día anterior (y correo y Telegram están apagados)');
 /* alojamiento de ensayo: no bloquea fechas reales */
 $a = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $day(50), 'b' => $day(53), 'arr' => '17:30'])); $ba = booking_get($a['ref']);
 ok($ba['status'] === 'paid' && (int)$ba['is_test'] === 1, 'alojamiento de ensayo creado');
