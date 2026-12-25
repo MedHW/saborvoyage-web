@@ -201,7 +201,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
     /* --- dossier d'un service : étapes, photos, validation (toutes les règles sont dans task.php) --- */
-    if ($api === 'file' && $method === 'GET') { $f = app_file_get((int)($_GET['id'] ?? 0)); if ($f && !app_file_can($au, $f)) json_out(['error' => 'forbidden'], 403); app_file_send($f); }
+    if ($api === 'file' && $method === 'GET') { $f = app_file_get((int)($_GET['id'] ?? 0)); if ($f && !app_file_can($au, $f)) json_out(['error' => 'forbidden'], 403); app_file_audit($au, $f); app_file_send($f); }
     if ($api === 'task') {
         $ev = (string)($method === 'POST' ? ($in['ev'] ?? '') : ($_GET['ev'] ?? ''));
         try {
@@ -216,7 +216,7 @@ if (str_starts_with($path, '/app/api/')) {
                 $t = task_get($ev); if (!$t) json_out(['error' => 'none'], 404);
             }
             $lv = task_level($au, $t); if ($lv === '') json_out(['error' => 'forbidden'], 403);
-            json_out(['task' => task_view($t, $lv, (int)$au['id']) + ($lv === 'full' && $t['status'] === 'sent' && function_exists('bank_task_field') ? ['field' => bank_task_field($t)] : [])]);
+            json_out(['task' => task_view($t, $lv, (int)$au['id'], (int)($method === 'POST' ? ($in['dv'] ?? 0) : ($_GET['dv'] ?? 0)) < 2) + ($lv === 'full' && $t['status'] === 'sent' && function_exists('bank_task_field') ? ['field' => bank_task_field($t)] : [])]);
         } catch (TaskError $e) { json_out(['error' => $e->getMessage()], $e->http); }
     }
     if ($api === 'reviews' && $method === 'GET') { if (!tc_sees_money($au)) json_out(['error' => 'forbidden'], 403); json_out(['tasks' => task_list('sent')]); }

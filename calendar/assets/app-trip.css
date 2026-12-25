@@ -100,3 +100,5 @@
 
 /* mascotte de la voiture : à voir sur la photo du compteur */
 .mascot{display:flex;align-items:center;gap:14px;margin:0 0 12px;padding:10px 14px;border-radius:18px;background:var(--soft);color:var(--ink)}.mascot b{font-size:52px;line-height:1.1;font-weight:400}.mascot span{display:grid;gap:2px;font-weight:600;font-size:14px}.mascot small{color:var(--ink2);font-weight:500;unicode-bidi:isolate}
+.trip .tr-px{flex:1;display:grid;place-items:center;min-height:46px;font-weight:600;color:var(--ink2)}.tr-q{font-size:17px;margin:22px 0 8px}
+.trip .tr-b .ch{margin-top:10px}

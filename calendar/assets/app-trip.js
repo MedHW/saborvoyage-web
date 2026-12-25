@@ -4,11 +4,13 @@
    Sans réseau, le chauffeur continue : chaque envoi attend dans une file (IndexedDB) et part seul, dans l'ordre, dès le retour du réseau. */
 (() => {
 'use strict';
-const L4 = ['fr', 'en', 'es', 'ar'], CAR = ['manifest', 'odo_start', 'car', 'road', 'odo_end', 'close'], FLOW = { ci: ['manifest', 'road', 'close'], co: ['road', 'close'] };
+const L4 = ['fr', 'en', 'es', 'ar'], CAR = ['manifest', 'odo_start', 'car', 'road', 'odo_end', 'close'], FLOW = { ci: ['manifest', 'docs', 'road', 'close'], co: ['road', 'close'] };
 const CHECKS = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], EXP = ['fuel', 'parking', 'toll', 'wash', 'other'], CUR = ['MAD', 'EUR', 'USD', 'GBP'];
 const X = {
   slide_go: ['Glissez pour commencer', 'Slide to start', 'Desliza para comenzar', 'اسحب للبدء'], slide_end: ['Glissez pour terminer', 'Slide to finish', 'Desliza para finalizar', 'اسحب للإنهاء'], resume: ['Continuer', 'Continue', 'Continuar', 'متابعة'],
   step: ['Étape %a sur %b', 'Step %a of %b', 'Etapa %a de %b', 'المرحلة %a من %b'], next: ['Continuer', 'Continue', 'Continuar', 'متابعة'], min: ['Réduire', 'Minimise', 'Minimizar', 'تصغير'],
+  t_docs: ['Documents des clients', 'Guest documents', 'Documentos de los clientes', 'مستندات العملاء'], h_docs: ['Une photo de la pièce d\'identité de chaque personne.', 'A photo of every guest\'s ID.', 'Una foto del documento de identidad de cada persona.', 'صورة هوية كل شخص.'], guest: ['Personne %a', 'Guest %a', 'Persona %a', 'الشخص %a'], wed: ['Acte de mariage', 'Marriage certificate', 'Acta de matrimonio', 'عقد الزواج'], couple_q: ['Sont-ils en couple ?', 'Are they a couple?', '¿Son pareja?', 'هل هما زوجان؟'], yes: ['Oui', 'Yes', 'Sí', 'نعم'], no: ['Non', 'No', 'No', 'لا'], pax_n: ['Personnes', 'Guests', 'Personas', 'الأشخاص'], docs_why: ['Pourquoi manque-t-il un document ? (obligatoire)', 'Why is a document missing? (required)', '¿Por qué falta un documento? (obligatorio)', 'لماذا ينقص مستند؟ (إلزامي)'], docs_n: ['%a personnes', '%a guests', '%a personas', '%a أشخاص'], h_doc: ['La pièce entière, bien lisible.', 'The whole document, clearly readable.', 'El documento entero, bien legible.', 'الوثيقة كاملة وبوضوح.'], docs_priv: ['Photos réservées à la direction ; supprimées de ce téléphone après l\'envoi.', 'Photos are for management only and are removed from this phone once sent.', 'Fotos solo para dirección; se borran de este móvil al enviarse.', 'الصور للإدارة فقط وتُحذف من هذا الهاتف بعد الإرسال.'],
+  e_docs_couple: ['Dites s\'ils sont en couple.', 'Say whether they are a couple.', 'Indica si son pareja.', 'حدد إن كانا زوجين.'], e_docs_miss: ['Il manque une pièce d\'identité : dites pourquoi.', 'An ID is missing: say why.', 'Falta un documento: explica por qué.', 'هوية ناقصة: اذكر السبب.'], e_docs_wed: ['Il manque l\'acte de mariage : dites pourquoi.', 'The marriage certificate is missing: say why.', 'Falta el acta de matrimonio: explica por qué.', 'عقد الزواج ناقص: اذكر السبب.'], e_doc_bad: ['Étape refusée. Reprenez les photos.', 'Step refused. Retake the photos.', 'Etapa rechazada. Repite las fotos.', 'رُفضت المرحلة. أعد التقاط الصور.'],
   t_manifest: ['Manifeste', 'Manifest', 'Manifiesto', 'بيان الركاب'], h_manifest: ['Date, heure et nombre de personnes bien lisibles.', 'Date, time and number of people clearly readable.', 'Fecha, hora y número de personas bien legibles.', 'التاريخ والساعة وعدد الأشخاص بشكل واضح.'],
   t_odo_start: ['Compteur', 'Odometer', 'Kilómetros', 'عداد الكيلومترات'], h_odo_start: ['Une photo, puis le chiffre écrit.', 'One photo, then type the number.', 'Una foto y después el número escrito.', 'صورة ثم اكتب الرقم.'],
   t_car: ['Voiture', 'Car', 'Coche', 'السيارة'], h_car: ['Un coup d\'œil avant de partir.', 'A quick look before you leave.', 'Un vistazo antes de salir.', 'نظرة سريعة قبل الانطلاق.'],
@@ -63,9 +65,9 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     const v = base ? { ...base, recs: [...(base.recs || [])] } : { ev, kind: s ? s.kc : 'ville', stage: k0 ? k0.stage : 'start', status: k0 ? k0.status : 'run', flow: flow(s && s.kc), recs: [], snap: s || {}, km_start: null, km_end: null };
     for (const q of Q) {
       if (q.ev !== ev) continue; const b = q.body, fl = v.flow, adv = k => { if (v.stage === k) v.stage = fl[fl.indexOf(k) + 1]; }, now = new Date(q.at).toISOString().slice(0, 19).replace('T', ' ');
-      const kind = { expense: 'exp', send: 'sent' }[q.act] || q.act;
-      v.recs.push({ id: 0, kind, at: now, wait: true, body: b.text || '', num: b.km ? +String(b.km).replace(/\D/g, '') : null, amount: b.amount ? Math.round(parseFloat(String(b.amount).replace(/\s/g, '').replace(',', '.')) * 100) : null, cur: 'MAD', cat: b.cat || '', data: b.checks || null, img: b.img || '' });
-      if (q.act === 'start') { v.stage = fl[0]; v.started_at = now; } else if (q.act === 'manifest' || q.act === 'odo_start' || q.act === 'car' || q.act === 'odo_end') adv(q.act); else if (q.act === 'arrive') adv('road');
+      const kind = { expense: 'exp', send: 'sent', docs_done: 'docs' }[q.act] || q.act;
+      v.recs.push({ id: 0, kind, at: now, wait: true, body: b.text || '', num: b.km ? +String(b.km).replace(/\D/g, '') : b.pax ? +b.pax : null, amount: b.amount ? Math.round(parseFloat(String(b.amount).replace(/\s/g, '').replace(',', '.')) * 100) : null, cur: 'MAD', cat: b.cat || '', data: b.checks || null, img: b.img || '' });
+      if (q.act === 'start') { v.stage = fl[0]; v.started_at = now; } else if (q.act === 'docs_done') adv('docs'); else if (q.act === 'manifest' || q.act === 'odo_start' || q.act === 'car' || q.act === 'odo_end') adv(q.act); else if (q.act === 'arrive') adv('road');
       if (q.act === 'odo_start') v.km_start = +String(b.km).replace(/\D/g, ''); if (q.act === 'odo_end') v.km_end = +String(b.km).replace(/\D/g, '');
       if (q.act === 'send') { v.status = 'sent'; v.sent_at = now; if (b.stars) v.recs.push({ kind: 'rate', num: b.stars, at: now }); if (b.tip) v.recs.push({ kind: 'tip', amount: Math.round(parseFloat(String(b.tip).replace(/\s/g, '').replace(',', '.')) * 100), cur: b.cur, at: now }); }
     }
@@ -79,7 +81,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     while (Q.length && me === gen) {
       const q = Q[0];
       try {
-        const r = await o.api('task', { ev: q.ev, act: q.act, cid: q.cid, ago: Math.round((Date.now() - q.at) / 1000), ...q.body });
+        const r = await o.api('task', { ev: q.ev, act: q.act, cid: q.cid, ago: Math.round((Date.now() - q.at) / 1000), dv: 2, ...q.body });
         if (me !== gen) return; net = true; Q.shift(); await save(); if (q.ev === ev) t = r.task; if (!Q.length) o.changed();
       } catch (e) {
         if (me !== gen) return; if (e.message === 'auth') { busy = false; return; }
@@ -91,7 +93,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
   addEventListener('online', () => { net = true; flush(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
-  async function pull() { try { const me = gen, r = await o.api('task?ev=' + encodeURIComponent(ev)); if (me !== gen) return; if (r.task.ev === ev) t = r.task; net = true; } catch (e) { if (e.http === 404 || e.http === 403) t = null; else if (!e.http && e.message !== 'auth') net = false; } }
+  async function pull() { try { const me = gen, r = await o.api('task?dv=2&ev=' + encodeURIComponent(ev)); if (me !== gen) return; if (r.task.ev === ev) t = r.task; net = true; } catch (e) { if (e.http === 404 || e.http === 403) t = null; else if (!e.http && e.message !== 'auth') net = false; } }
 
   /* ---------- Curseur « glissez pour… » ---------- */
   const slider = (id, label, cls) => `<div class="sl ${cls || ''}" data-sl="${id}"><span class="sl-f"></span><span class="sl-l">${esc(label)}</span><button type="button" class="sl-k" aria-label="${esc(label)}">${I('chev')}</button></div>`;
@@ -119,7 +121,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
 
   /* ---------- Écrans ---------- */
   const mascot = c => c && c.emoji ? `<p class="mascot"><b aria-hidden="true">${esc(c.emoji)}</b><span>${esc(T('mascot'))}<small dir="ltr">${esc(c.plate)}</small></span></p>` : '';
-  const cam = (k, label, small) => { const f = form(sheet || undefined), odo = k === 'odo'; if (odo) k = ''; const img = f[k || 'img'], hint = odo ? T('frame') : sheet === 'photo' ? T('shoot') : T('h_manifest'); return `<label class="cam ${img ? 'has' : ''} ${small ? 'sm' : ''}">${img ? `<img src="${img}" alt=""><span class="rt">${esc(T('again'))}</span>` : small ? `${I('cam')}<b>${esc(label || T('shoot'))}</b>` : `<i></i><i></i><i></i><i></i><p>${esc(hint)}</p>`}<input type="file" accept="image/*" capture="environment" data-cam="${k || 'img'}" aria-label="${esc(label || T('shoot'))}"></label>`; };
+  const cam = (k, label, small) => { const f = form(sheet || undefined), odo = k === 'odo'; if (odo) k = ''; const img = f[k || 'img'], hint = odo ? T('frame') : sheet === 'photo' ? T('shoot') : sheet === 'doc' ? T('h_doc') : T('h_manifest'); return `<label class="cam ${img ? 'has' : ''} ${small ? 'sm' : ''}">${img ? `<img src="${img}" alt=""><span class="rt">${esc(T('again'))}</span>` : small ? `${I('cam')}<b>${esc(label || T('shoot'))}</b>` : `<i></i><i></i><i></i><i></i><p>${esc(hint)}</p>`}<input type="file" accept="image/*" capture="environment" data-cam="${k || 'img'}" aria-label="${esc(label || T('shoot'))}"></label>`; };
   const kmIn = (v, end) => { const f = form(sheet || undefined), n = +String(f.km || '').replace(/\D/g, ''); return `<label class="kmf"><input inputmode="numeric" data-f="km" autocomplete="off" maxlength="9" placeholder="0" aria-label="${esc(T('km'))}" value="${esc(f.km || '')}"><b>km</b></label>${end && v.km_start != null ? `<p class="tr-h" data-kmt>${esc(n > v.km_start ? T('km_trip', N(n - v.km_start)) : T('km_was', N(v.km_start)))}</p>` : ''}`; };
   function recRow(r) {
     const l = o.lang();
@@ -129,7 +131,8 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   const tiles = (v, l) => `<div class="tr-ti">${l.map(([k, i]) => `<button type="button" data-sheet="${k}">${I(i)}<b>${esc(T(k))}</b></button>`).join('')}</div>`;
   const sent = v => { const r = v.recs.filter(x => /^(photo|comment|exp|manifest|odo_start|odo_end)$/.test(x.kind)); return r.length ? `<ol class="tr-l">${r.slice().reverse().map(recRow).join('')}</ol><p class="tr-k">${esc(T('kept'))}</p>` : ''; };
   function sheetHtml(v) {
-    const f = form(sheet); let b = '', title = T(sheet);
+    const f = form(sheet); let b = '', title = sheet === 'doc' ? (f.n === 'wed' ? T('wed') : T('guest', f.n)) : T(sheet);
+    if (sheet === 'doc') b = cam('img') + `<p class="tr-h">${esc(T('docs_priv'))}</p>`;
     if (sheet === 'photo') b = cam('img') + `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('say'))}">${esc(f.text || '')}</textarea>`;
     if (sheet === 'manifest') b = cam('img');
     if (sheet === 'odo') b = mascot(v.car) + cam('odo') + kmIn(v, true);
@@ -144,6 +147,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     const last = x => v.recs.filter(r => r.kind === x).pop(), s = last('start');
     if (k === 'start') return s || v.started_at ? SVTask.hm(s ? s.done || s.at : v.started_at, o.lang()) : '';
     if (k === 'manifest') return T('got');
+    if (k === 'docs') { const d = last('docs'); return d && d.num ? T('docs_n', d.num) : T('got'); }
     if (k === 'odo_start' || k === 'odo_end') { const n = k === 'odo_start' ? v.km_start : v.km_end; return n != null ? N(n) + ' km' : ''; }
     if (k === 'car') { const c = last('car'), w = c && c.data ? Math.max(0, ...Object.values(c.data)) : -1; return w < 0 ? '' : w ? RT('c' + w) : T('good'); }
     if (k === 'road') { const n = v.recs.filter(r => /^(photo|comment|exp)$/.test(r.kind)).length; return n ? (n > 1 ? T('added', n) : T('added', n).replace(/s$/, '')) : ''; }
@@ -170,6 +174,15 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     }
     h = head(v, T('t_' + st)); foot = `<button type="button" class="bt big go" ${/^(manifest|odo_)/.test(st) && !f.img ? `data-shoot>${esc(T('shoot'))}` : `data-next>${esc(T('next'))}`}</button>`;
     if (st === 'manifest') h += cam();
+    if (st === 'docs') {
+      const D = docState(v), pax = Math.min(TOPAX, Math.max(1, +f.pax || D.pax)), ids = Array.from({ length: pax }, (_, i) => i + 1), miss = ids.filter(n => !D.ids.has(n)), noWed = f.couple === '1' && !D.wed;
+      h += `<p class="tr-h">${esc(T('h_docs'))}</p><div class="ch" role="group" aria-label="${esc(T('pax_n'))}"><button type="button" data-pax="-1" aria-label="−">−</button><span class="tr-px">${N(pax)} · ${esc(T('pax_n'))}</span><button type="button" data-pax="1" aria-label="+">+</button></div>`
+        + `<div class="ch">${ids.map(n => `<button type="button" data-doc="${n}" aria-pressed="${D.ids.has(n)}">${D.ids.has(n) ? '✓ ' : ''}${esc(T('guest', N(n)))}</button>`).join('')}</div>`
+        + `<h2 class="tr-q">${esc(T('couple_q'))}</h2><div class="ch" role="radiogroup"><button type="button" data-set="couple:1" aria-pressed="${f.couple === '1'}">${esc(T('yes'))}</button><button type="button" data-set="couple:0" aria-pressed="${f.couple === '0'}">${esc(T('no'))}</button></div>`
+        + (f.couple === '1' ? `<div class="ch"><button type="button" data-doc="wed" aria-pressed="${D.wed}">${D.wed ? '✓ ' : ''}${esc(T('wed'))}</button></div>` : '')
+        + (miss.length || noWed ? `<textarea rows="2" maxlength="300" data-f="text" placeholder="${esc(T('docs_why'))}">${esc(f.text || '')}</textarea>` : '') + `<p class="tr-h">${esc(T('docs_priv'))}</p>`;
+      foot = `<button type="button" class="bt big go" data-next>${esc(T('next'))}</button>`;
+    }
     if (st === 'odo_start') { const cs = v.cars || []; if (cs.length && !f.car && cs.length === 1) f.car = cs[0].id; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b dir="ltr">${c.emoji ? esc(c.emoji) + ' ' : ''}${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : '') + mascot(cs.find(c => c.id === +f.car)) + cam('odo') + kmIn(v); }
     if (st === 'odo_end') h += mascot(v.car) + cam('odo') + kmIn(v, true);
     if (st === 'car') {
@@ -211,11 +224,18 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
   const again = () => { shown = shown ? shown + '~' : ''; draw(); };   // même étape, contenu modifié : pas d'animation
   const fail = m => { err = T(m); const p = el.querySelector(sheet ? '.tr-z .tr-e' : '.tr-b .tr-e'); if (p) p.textContent = err; else again(); const q = el.querySelector(sheet ? '.tr-z .tr-e' : '.tr-b .tr-e'); if (q) q.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); if (navigator.vibrate) try { navigator.vibrate([30, 40, 30]); } catch (x) {} };
+  const TOPAX = 20;
+  /* Ce qui est déjà envoyé (le serveur) ou attend dans la file ; jamais une image */
+  const docState = v => { const b = v.docs || { ids: [], wed: false }, ids = new Set(b.ids || []); let wed = !!b.wed; for (const q of Q) if (q.ev === ev && q.act === 'doc') { if (q.body.ty === 'wed') wed = true; else ids.add(+q.body.n); } return { ids, wed, pax: +((o.svc(ev) || v.snap || {}).pax) || 2 }; };
   const kmN = f => +String(f.km || '').replace(/\D/g, '');
   async function next() {
     const v = view(), st = v.stage, f = form(st); err = '';
     if (st === 'manifest') { if (!f.img) return fail('e_img_none'); await push('manifest', { img: f.img }); }
-    else if (st === 'odo_start' || st === 'odo_end') {
+    else if (st === 'docs') {
+      const D = docState(v), pax = Math.min(TOPAX, Math.max(1, +f.pax || D.pax)), miss = Array.from({ length: pax }, (_, i) => i + 1).filter(n => !D.ids.has(n)), short = miss.length || (f.couple === '1' && !D.wed);
+      if (f.couple === undefined) return fail('e_docs_couple'); if (short && (f.text || '').trim().length < 3) return fail(miss.length ? 'e_docs_miss' : 'e_docs_wed');
+      await push('docs_done', { pax: String(pax), couple: f.couple === '1', text: short ? f.text.trim() : '' });
+    } else if (st === 'odo_start' || st === 'odo_end') {
       if (st === 'odo_start' && (v.cars || []).length && !f.car) return fail('e_car_pick'); if (!f.img) return fail('e_img_none'); if (!kmN(f)) return fail('e_km'); if (st === 'odo_end' && v.km_start != null && kmN(f) < v.km_start) return fail('e_km_less');
       await push(st, { km: String(kmN(f)), img: f.img, ...(f.car ? { car: +f.car } : {}) });
     } else if (st === 'car') {
@@ -231,6 +251,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
   async function add() {
     const v = view(), f = form(sheet), k = sheet; err = '';
+    if (k === 'doc') { if (!f.img) return fail('e_img_none'); const n = f.n, img = f.img; delete F[ev + '|doc']; sheet = null; return push('doc', n === 'wed' ? { n: 1, ty: 'wed', img } : { n: +n, ty: 'id', img }); }   // la photo part dans la file et nulle part ailleurs
     if (k === 'photo' || k === 'manifest') { if (!f.img) return fail('e_img_none'); }
     if (k === 'note' && !(f.text || '').trim()) return fail('e_text');
     if (k === 'odo') { if (!f.img) return fail('e_img_none'); if (!kmN(f)) return fail('e_km'); if (v.km_start != null && kmN(f) < v.km_start) return fail('e_km_less'); }
@@ -260,6 +281,8 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     el.addEventListener('click', e => {
       const b = e.target.closest('button,[data-shut]'); if (!b) return; const d = b.dataset;
       if (d.min !== undefined) shut(); else if (d.next !== undefined) next(); else if (d.shoot !== undefined) { const q = el.querySelector('.tr-b [data-cam]'); if (q) q.click(); } else if (d.add !== undefined) add(); else if (d.send !== undefined) { b.disabled = true; sendAll().finally(() => { b.disabled = false; }); }
+      else if (d.doc) { sheet = 'doc'; const g = form('doc'); g.n = d.doc; delete g.img; err = ''; draw(); }
+      else if (d.pax) { const g = form(), D = docState(view()); g.pax = Math.min(TOPAX, Math.max(1, (+g.pax || D.pax) + +d.pax)); err = ''; again(); }
       else if (d.shut !== undefined) { sheet = null; err = ''; draw(); } else if (d.sheet) { sheet = d.sheet; err = ''; draw(); }
       else if (d.farno !== undefined) { far = null; draw(); } else if (d.fargo !== undefined) finish(true);
       else if (d.allgood !== undefined) { const f = form(), c = f.checks || (f.checks = {}); CHECKS.forEach(k => { if (c[k] === undefined) c[k] = 0; }); delete f.at; err = ''; again(); }

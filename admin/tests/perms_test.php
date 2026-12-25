@@ -244,6 +244,13 @@ foreach ($see as $w => [$c1, $lv, $c2, $c3]) { $b = app($w);
     if ($w !== 'chofer') ok(in_array($do($b, 'comment', ['text' => 'intrus'])[0], [403, 409], true), "dossier · $w n'écrit pas dans le dossier");
 }
 ok(q("SELECT status FROM app_task WHERE ev=?", [$ev])->fetch()['status'] === 'sent' && !q("SELECT 1 FROM app_rec WHERE ev=? AND body='intrus'", [$ev])->fetch(), 'dossier · intact après les tentatives');
+/* pièces d'identité : jamais pour le chauffeur (même les siennes), recepción, coordinación ni un autre chauffeur ; la direction, avec trace */
+$cd = q("SELECT * FROM cal_users WHERE username='chofer'")->fetch(); $idf = app_file_put($cd, 'idc', $ev, $jpg); $wdf = app_file_put($cd, 'wed', $ev, $jpg);
+foreach (['mohamed' => 200, 'recep' => 403, 'coordi' => 403, 'chofer' => 403, 'otro' => 403] as $w => $c2) foreach ([$idf, $wdf] as $f) { [$c, , ] = app($w)->go("$C/app/api/file?id=$f"); ok($c === $c2, "documents clients · $w → $c2"); }
+ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='doc_ouvert'")->fetch()['c'] >= 2, 'documents clients · chaque ouverture laisse une trace');
+$b = app('mohamed'); $b->go("$C/app/api/file?id=$idf"); ok(q("SELECT COUNT(*) c FROM audit WHERE action='doc_ouvert' AND username LIKE '%mohamed%'")->fetch()['c'] >= 1, 'documents clients · la trace nomme la personne');
+foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { [$c, $t] = admin($as)->go("$A/suivi/photo?id=$idf"); ok($c !== 200 && !str_contains($t, 'JFIF'), "documents clients · suivi · $as → $c"); }
+ok(admin('jefe')->go("$A/suivi/photo?id=$idf")[0] === 200, 'documents clients · suivi · la direction les ouvre');
 $b = new Nav; ok($b->go("$C/app/api/task?ev=$ev")[0] === 401 && $b->go("$C/app/api/file?id=$fid")[0] === 401 && $b->go("$C/app/api/reviews")[0] === 401, 'dossier · sans session');
 [, $t, $d] = app('chofer')->go("$C/app/api/task?ev=$ev"); ok(!str_contains($t, '"lat":3') && !isset($d['task']['flags']), 'dossier · le chauffeur ne reçoit ni positions ni signalements');
 foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { $b = admin($as);

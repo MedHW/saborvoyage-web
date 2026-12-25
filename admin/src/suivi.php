@@ -7,7 +7,7 @@ function suivi_ok(array $u): bool { return in_array($u['role'] ?? '', ['owner', 
 function suivi_route(array $u, string $path, string $method): never {
     if (!suivi_ok($u)) { http_response_code(403); page('Accès refusé', '<main class="pn"><p>Cette page est réservée à la direction.</p></main>'); }
     ensure_task_schema();
-    if ($path === '/suivi/photo') { header('Referrer-Policy: no-referrer'); app_file_send(app_file_get((int)($_GET['id'] ?? 0))); }
+    if ($path === '/suivi/photo') { header('Referrer-Policy: no-referrer'); $f = app_file_get((int)($_GET['id'] ?? 0)); app_file_audit($u, $f); app_file_send($f); }
     if ($path === '/suivi/api') {
         try {
             if ($method === 'GET') {
