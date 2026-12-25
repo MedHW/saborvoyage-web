@@ -354,35 +354,19 @@ ok($all && $cals('ex') === array_values(array_intersect($all, ['ex'])) && $cals(
 ok(app_only_mine($boss, app_services($day)) == app_services($day), 'direccion: los recibe todos');
 ok(!array_filter(app_fleet(['cals' => 'ac'] + $cm), fn($x) => $x['svc'] !== null), 'mapa: sin trayectos para quien no tiene ese calendario');
 db()->exec("DELETE FROM cal_users WHERE username='cmoney'");
-/* --- clave de 10 caracteres: generada por nosotros; una clave corta solo permite pedir la nueva --- */
+/* --- clave de 10 caracteres: generada por nosotros; con una clave corta no se abre NADA --- */
 $g1 = pw_gen(); $g2 = pw_gen();
 ok(strlen($g1) === 10 && $g1 !== $g2 && !preg_match('/[0O1lI]/', $g1) && pw_strong($g1) === null, 'pw_gen: 10 caracteres sin signos ambiguos, distintas cada vez');
 ok(pw_strong('abc123') !== null && pw_strong('4040') !== null && pw_strong('abcdefghij') === null, 'pw_strong: minimo 10');
-unset($_COOKIE[APP_COOKIE]); $GLOBALS['app_weak_ok'] = false;
+unset($_COOKIE[APP_COOKIE]);
 db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES ('wk','Weak Driver','" . pw_hash('1234') . "','', 'view',0,'driver','','" . gmdate('Y-m-d H:i:s') . "')");
-[$wu, $we] = app_login('wk', '1234'); ok($wu && !empty($wu['_weak']), 'login con clave corta: entra pero marcado como cambio obligatorio');
-$tokW = null; foreach (q('SELECT tok FROM app_dev WHERE user_id=?', [$wu['id']])->fetchAll() as $_) $tokW = 1;
-$_COOKIE[APP_COOKIE] = ''; // el token en claro solo existe en la cookie : lo capturamos de app_issue vía setcookie no es posible en CLI, se prueba con una sesion creada a mano
-$tw = bin2hex(random_bytes(32)); q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep,weak) VALUES (?,?,?,?,?,?,1)', [$wu['id'], hash('sha256', $tw), gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s'), 'ua', 1]);
-$_COOKIE[APP_COOKIE] = $tw;
-ok(app_me() === null && app_me(true) === null, 'aparato con clave corta: app_me niega TODO (dia, calendario web, mapa...)');
-$GLOBALS['app_weak_ok'] = true; $wm = app_me(); $GLOBALS['app_weak_ok'] = false;
-ok($wm && !empty($wm['_weak']), 'solo con el permiso explicito de pwnew se reconoce el aparato');
-[$npw, $nerr] = app_pw_renew($wm);
-ok($npw !== null && pw_strong($npw) === null && $nerr === '', 'clave nueva generada de 10 caracteres');
-ok(tc_login('wk', '1234')[0] === null && tc_login('wk', $npw)[0] !== null, 'la clave corta ya no entra; la nueva si');
-ok((int)q('SELECT COUNT(*) c FROM app_dev WHERE user_id=? AND weak=1', [$wu['id']])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM app_dev WHERE user_id=?', [$wu['id']])->fetch()['c'] === 1, 'se cierran los demas aparatos y queda uno normal');
-[$nu] = app_login('wk', $npw); ok($nu && empty($nu['_weak']), 'login con clave de 10: sin cambio obligatorio');
-$okMe = q('SELECT tok FROM app_dev WHERE user_id=? AND weak=0 ORDER BY id DESC LIMIT 1', [$wu['id']])->fetch();
-[$none, $ferr] = app_pw_renew($nu); ok($none === null && $ferr === 'forbidden', 'quien ya tiene clave larga no puede pedir otra sin permiso (forbidden)');
-/* un aparato concreto se corta solo, sin tocar los demás */
-$devs = app_devices((int)$wu['id']); ok(count($devs) >= 2, 'se listan los aparatos conectados');
-$one = (int)$devs[0]['id']; ok(app_revoke_dev((int)$wu['id'], $one) && count(app_devices((int)$wu['id'])) === count($devs) - 1, 'cortar un aparato deja los otros');
-ok(!app_revoke_dev(999999, (int)$devs[1]['id']), 'no se puede cortar el aparato de otra persona');
-/* recepcion: la clave la fija un propietario, no se genera sola */
-db()->exec("DELETE FROM users WHERE username='rcpw'"); db()->exec("DELETE FROM cal_users WHERE username='rcpw.app'");
-db()->exec("INSERT INTO users (username,name,role,pass_hash,created_at) VALUES ('rcpw','Rcp','reception','" . pw_hash('abc') . "','" . gmdate('Y-m-d H:i:s') . "')");
-db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES ('rcpw.app','Rcp','" . pw_hash('abc') . "','tr,ex,ac','edit',0,'boss','','" . gmdate('Y-m-d H:i:s') . "')");
-[$ru] = app_login('rcpw', 'abc'); $ru['_weak'] = true; [$rp, $re] = app_pw_renew($ru); ok($rp === null && $re === 'owner' && tc_login('rcpw.app', 'abc')[0] !== null, 'recepcion con clave corta: no se auto-renueva (owner) y su clave no cambia');
-db()->exec("DELETE FROM users WHERE username='rcpw'"); db()->exec("DELETE FROM cal_users WHERE username IN ('rcpw.app','wk')"); unset($_COOKIE[APP_COOKIE]);
+$wid = (int)q("SELECT id FROM cal_users WHERE username='wk'")->fetch()['id'];
+[$wu, $we] = app_login('wk', '1234'); ok($wu === null && $we === 'weak' && app_device_count($wid) === 0, 'clave corta: no entra y no se crea ningun aparato (la direccion genera otra)');
+db()->exec("UPDATE cal_users SET pass_hash='" . pw_hash($g1) . "' WHERE id=$wid");
+[$nu, $ne] = app_login('wk', $g1); ok($nu && $ne === '' && app_device_count($wid) === 1, 'con una clave de 10 entra y queda un aparato');
+q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,1)', [$wid, hash('sha256', 'x'), gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s'), 'Mozilla Android']);
+$devs = app_devices($wid); ok(count($devs) === 2 && app_dev_label('Mozilla Android') === 'Android', 'se listan los aparatos conectados');
+$one = (int)$devs[0]['id']; ok(app_revoke_dev($wid, $one) && count(app_devices($wid)) === 1, 'cortar un aparato deja los otros');
+ok(!app_revoke_dev(999999, (int)app_devices($wid)[0]['id']), 'no se puede cortar el aparato de otra persona');
+db()->exec("DELETE FROM app_dev WHERE user_id=$wid"); db()->exec("DELETE FROM cal_users WHERE username='wk'"); unset($_COOKIE[APP_COOKIE]);
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);

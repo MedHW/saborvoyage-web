@@ -65,13 +65,7 @@ const D = {
   confirm_finish: ['Terminer ce service ?', 'Finish this service?', '¿Terminar este servicio?', 'إنهاء هذه الخدمة؟'],
   e_wait: ['Trop d\'essais. Patientez un quart d\'heure.', 'Too many attempts. Wait fifteen minutes.', 'Demasiados intentos. Espera un cuarto de hora.', 'محاولات كثيرة. انتظر ربع ساعة.'],
   e_noaccess: ['Ce compte n\'a pas accès à l\'application.', 'This account has no access to the app.', 'Esta cuenta no tiene acceso a la app.', 'هذا الحساب لا يملك صلاحية استخدام التطبيق.'],
-  nk_t: ['Nouvelle clé d\'accès', 'New access key', 'Nueva clave de acceso', 'مفتاح دخول جديد'],
-  nk_p: ['Votre clé actuelle est trop courte. Nous en créons une nouvelle, de 10 caractères, pour ce téléphone.', 'Your current key is too short. We create a new one, 10 characters long, for this phone.', 'Tu clave actual es demasiado corta. Creamos una nueva, de 10 caracteres, para este teléfono.', 'مفتاحك الحالي قصير جدًا. سننشئ مفتاحًا جديدًا من 10 أحرف لهذا الهاتف.'],
-  nk_go: ['Créer ma nouvelle clé', 'Create my new key', 'Crear mi nueva clave', 'إنشاء مفتاحي الجديد'],
-  nk_show: ['Notez-la maintenant : elle ne sera plus affichée. Les autres téléphones devront se reconnecter avec elle.', 'Write it down now: it will not be shown again. Other phones will have to sign in with it.', 'Anótala ahora: no se volverá a mostrar. Los demás teléfonos tendrán que entrar con ella.', 'دوّنه الآن: لن يظهر مرة أخرى. ستحتاج الهواتف الأخرى إلى الدخول به.'],
-  nk_copy: ['Copier', 'Copy', 'Copiar', 'نسخ'],
-  nk_done: ['Je l\'ai notée, continuer', 'I have noted it, continue', 'La he anotado, continuar', 'دوّنته، متابعة'],
-  e_owner: ['Cette clé doit être changée par le propriétaire : demandez-lui-en une nouvelle.', 'The owner must change this key: ask them for a new one.', 'El propietario debe cambiar esta clave: pídele una nueva.', 'يجب أن يغيّر المالك هذا المفتاح: اطلب منه مفتاحًا جديدًا.'],
+  e_weak: ['Clé trop courte : demandez-en une nouvelle à la direction.', 'Key too short: ask management for a new one.', 'Clave demasiado corta: pide una nueva a la dirección.', 'المفتاح قصير جدًا: اطلب مفتاحًا جديدًا من الإدارة.'],
   err: ['Erreur : réessayez.', 'Error: try again.', 'Error: inténtalo de nuevo.', 'خطأ: حاول مجددًا.'],
   bad: ['Identifiant ou mot de passe incorrect.', 'Wrong username or password.', 'Usuario o contraseña incorrectos.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
   adm_open: ['Ouvrir l\'administration', 'Open administration', 'Abrir la administración', 'فتح الإدارة'],
@@ -302,25 +296,8 @@ function renderLogin(err, user) {
     ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form></main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
-    try { const j = await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); wipeCache(); if (j.weak) renderNewKey(); else boot(); }
+    try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); wipeCache(); boot(); }
     catch (x) { renderLogin(x.msg ? (D['e_' + x.msg] ? T('e_' + x.msg) : T('bad')) : T('offline_l'), f.u.value); }
-  });
-}
-
-/* Clé de moins de 10 caractères : le serveur ne laisse que cet écran, et en génère une nouvelle (affichée une seule fois). */
-function renderNewKey(err) {
-  setDir();
-  root.innerHTML = `<main class="login"><form id="nk"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('nk_t'))}</h1><p>${esc(T('nk_p'))}</p>
-    ${err ? `<p class="er">${esc(err)}</p>` : ''}<button class="bt">${esc(T('nk_go'))}</button></form></main>`;
-  $('#nk').addEventListener('submit', async e => {
-    e.preventDefault(); e.target.querySelector('button').disabled = true;
-    try {
-      const j = await api('pwnew', {});
-      root.innerHTML = `<main class="login"><form id="nk2" onsubmit="return false"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('nk_t'))}</h1>
-        <output class="nkey" dir="ltr">${esc(j.pw)}</output><p>${esc(T('nk_show'))}</p><button type="button" class="bt ghost" id="nkc">${esc(T('nk_copy'))}</button><button type="button" class="bt" id="nkd">${esc(T('nk_done'))}</button></form></main>`;
-      $('#nkc').addEventListener('click', () => { try { navigator.clipboard.writeText(j.pw); toast('✓'); } catch (x) {} });
-      $('#nkd').addEventListener('click', () => { wipeCache(); boot(); });
-    } catch (x) { renderNewKey(x.msg && D['e_' + x.msg] ? T('e_' + x.msg) : T('err')); }
   });
 }
 

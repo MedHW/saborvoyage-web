@@ -102,17 +102,8 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'login' && $method === 'POST') {
         [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), !empty($in['keep']));
-        if ($au && empty($au['_weak'])) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto (no con una clave corta: antes, clave nueva)
-        $au ? json_out(['ok' => true] + (!empty($au['_weak']) ? ['weak' => true] : [])) : json_out(['error' => $err ?: 'auth'], 401);
-    }
-    if ($api === 'pwnew' && $method === 'POST') {   // única llamada permitida a un aparato con clave corta
-        $GLOBALS['app_weak_ok'] = true; $aw = app_me();
-        if (!$aw) json_out(['error' => 'auth'], 401);
-        [$npw, $perr] = app_pw_renew($aw);
-        if ($npw === null) json_out(['error' => $perr], $perr === 'forbidden' ? 403 : 409);
-        $fresh = q('SELECT * FROM cal_users WHERE id=?', [$aw['id']])->fetch();
-        session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$aw['id']; $_SESSION['tc_pv'] = pw_mark($fresh); $_SESSION['tc_seen'] = time();
-        json_out(['ok' => true, 'pw' => $npw]);
+        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
+        $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
     }
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
@@ -289,13 +280,13 @@ if (str_starts_with($path, '/app/api/')) {
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
     [$u, $err] = tc_login(app_login_name((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? '')), (string)($_POST['password'] ?? ''));
+    if ($u && mb_strlen((string)($_POST['password'] ?? '')) < PW_MIN) { $u = null; $err = 'Clé trop courte : demandez-en une nouvelle à la direction.'; }
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
-    $weak = mb_strlen((string)($_POST['password'] ?? '')) < PW_MIN; if ($weak) $_SESSION['tc_weak'] = 1; else unset($_SESSION['tc_weak']);   // clave corta: solo puede cambiarla
     ensure_app_schema(); app_logout();   // l'application restait ouverte au nom de la personne précédente sur un navigateur partagé
     $keep = !empty($_POST['keep']);
-    if (!$weak && (app_role($u) !== null || $keep)) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
+    if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }
@@ -307,10 +298,6 @@ if (!$u) {
     tc_login_page();
 }
 team_cookie();
-if (!empty($_SESSION['tc_weak']) && $path !== '/password') {   // clave de menos de 10 caracteres: nada más hasta cambiarla
-    if (str_starts_with($path, '/api/')) json_out(['error' => 'weak'], 403);
-    header('Location: /password', true, 302); exit;
-}
 if ($path === '/password') {
     $msg = ''; $okm = false;
     if (rcp_locked_cal($u)) { header('Location: /', true, 302); exit; }   // le mot de passe de la réception est géré par le propriétaire
@@ -329,7 +316,7 @@ if ($path === '/password') {
             elseif ($new === $cur) $msg = tc_t('same');
             else {
                 q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($new), $u['id']]);
-                $_SESSION['tc_pv'] = pw_mark(q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch()); unset($_SESSION['tc_weak']); ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
+                $_SESSION['tc_pv'] = pw_mark(q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch()); ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
                 audit('cal_user_mdp_self', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
                 session_regenerate_id(true); $okm = true; $msg = tc_t('ok');
             }

@@ -26,7 +26,6 @@ function ensure_app_schema(): void {
     $p = db();
     $p->exec("CREATE TABLE IF NOT EXISTS app_svc (ev VARCHAR(64) NOT NULL PRIMARY KEY, state VARCHAR(8) NOT NULL DEFAULT 'todo', t_set VARCHAR(5) NOT NULL DEFAULT '', started_at VARCHAR(19) NULL, ended_at VARCHAR(19) NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', end_how VARCHAR(8) NOT NULL DEFAULT '', lat DOUBLE NULL, lng DOUBLE NULL, pos_at VARCHAR(19) NULL, near INT NOT NULL DEFAULT 0)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_dev (id $ai, user_id INT NOT NULL, tok VARCHAR(64) NOT NULL UNIQUE, created_at VARCHAR(19) NOT NULL, seen_at VARCHAR(19) NOT NULL, ua VARCHAR(120) NOT NULL DEFAULT '', keep TINYINT NOT NULL DEFAULT 1)$eng");
-    try { $p->query('SELECT weak FROM app_dev LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_dev ADD COLUMN weak TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT keep FROM app_dev LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE app_dev ADD COLUMN keep TINYINT NOT NULL DEFAULT 1'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS app_push (id $ai, user_id INT NOT NULL, eh VARCHAR(40) NOT NULL UNIQUE, endpoint $txt NOT NULL, created_at VARCHAR(19) NOT NULL, last_ok VARCHAR(19) NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_msg (id $ai, user_id INT NOT NULL, dkey VARCHAR(100) NOT NULL UNIQUE, kind VARCHAR(10) NOT NULL, title VARCHAR(140) NOT NULL, body VARCHAR(500) NOT NULL DEFAULT '', ev VARCHAR(64) NOT NULL DEFAULT '', from_name VARCHAR(80) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, shown_at VARCHAR(19) NULL, read_at VARCHAR(19) NULL)$eng");
@@ -127,9 +126,9 @@ function app_scope_names(array $u): array {
     return $o;
 }
 /** Jeton de dispositivo. «Rester connecté» = 90 días de inactividad (se renueva al usarse; revocable en Équipe). Sin marcar = cookie de sesión y 12 h. */
-function app_issue(array $u, bool $keep = true, bool $weak = false): void {
+function app_issue(array $u, bool $keep = true): void {
     $tok = bin2hex(random_bytes(32)); $now = gmdate('Y-m-d H:i:s');
-    q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep,weak) VALUES (?,?,?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120), $keep ? 1 : 0, $weak ? 1 : 0]);
+    q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120), $keep ? 1 : 0]);
     setcookie(APP_COOKIE, $tok, ['expires' => $keep ? time() + 90 * 86400 : 0, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
 /** $any = true: sirve también a las cuentas que solo usan el calendario (gestores de alojamientos o de excursiones). */
@@ -143,8 +142,6 @@ function app_me(bool $any = false): ?array {
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
     if (!$u || $u['pass_hash'] === '' || rcp_pair_off($u) || (!$any && app_role($u) === null)) return null;
     if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
-    /* clave de menos de 10 caracteres: el aparato queda en «cambio obligatorio» y solo puede pedir su clave nueva (app_pw_renew) */
-    if ((int)($d['weak'] ?? 0) === 1) { if (empty($GLOBALS['app_weak_ok'])) return null; $u['_weak'] = true; }
     $u['_dev'] = (int)$d['id'];
     return $u;
 }
@@ -155,16 +152,6 @@ function app_revoke_dev(int $uid, int $devId): bool { ensure_app_schema(); retur
 function app_dev_label(string $ua): string {
     foreach (['iPhone' => 'iPhone', 'iPad' => 'iPad', 'Android' => 'Android', 'Windows' => 'Windows', 'Macintosh' => 'Mac', 'Linux' => 'Linux'] as $k => $v) if (stripos($ua, $k) !== false) return $v . (stripos($ua, 'wv)') !== false || stripos($ua, 'okhttp') !== false ? ' (app)' : '');
     return $ua !== '' ? 'Appareil' : 'Appareil inconnu';
-}
-/** Clave nueva generada por nosotros para un aparato en «cambio obligatorio». [clave|null, código]. Corta todos los demás aparatos. */
-function app_pw_renew(array $u): array {
-    if (empty($u['_weak'])) return [null, 'forbidden'];
-    if (rcp_locked_cal($u)) return [null, 'owner'];   // recepción: la clave la fija un propietario (es la misma que en el admin)
-    $pw = pw_gen();
-    q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $u['id']]);
-    app_revoke_all((int)$u['id']); app_issue($u, true, false);
-    audit('app_cle_renouvelee', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
-    return [$pw, ''];
 }
 /** Cierra la sesión de todos los dispositivos de una persona (cambio de clave, teléfono perdido). */
 function app_revoke_all(int $uid): int { ensure_app_schema(); return q('DELETE FROM app_dev WHERE user_id=?', [$uid])->rowCount(); }
@@ -192,10 +179,10 @@ function app_login(string $un, string $pw, bool $keep = true): array {
     ensure_app_schema();
     $un = app_login_name($un, $pw);
     [$u, $err] = tc_login($un, $pw);
-    if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
+    if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];
+    if (mb_strlen($pw) < PW_MIN) return [null, 'weak'];   // clave corta: no se abre nada; la dirección genera una nueva en Équipe   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
-    $weak = mb_strlen($pw) < PW_MIN;
-    app_issue($u, $keep, $weak); if ($weak) $u['_weak'] = true;
+    app_issue($u, $keep);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
     return [$u, ''];
 }
