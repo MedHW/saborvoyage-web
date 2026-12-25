@@ -40,5 +40,4 @@ def essai_res(folder, name, color):
     head = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
     open(os.path.join(out, 'values/ic_launcher_background.xml'), 'w').write(head + '    <color name="ic_launcher_background">%s</color>\n</resources>\n' % color)
     open(os.path.join(out, 'values/strings.xml'), 'w').write(head + '    <string name="app_name">%s</string>\n    <string name="title_activity_main">%s</string>\n</resources>\n' % (name, name))
-essai_res('essai', 'DRIVER TEST', '#F2B705')
-essai_res('essaiadmin', 'ADMIN TEST', '#FF6A00')
+essai_res('essai', 'SV TEST', '#F2B705')
