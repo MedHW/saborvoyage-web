@@ -24,7 +24,7 @@ function ensure_task_schema(): void {
     $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
     $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''; $p = db();
     $p->exec("CREATE TABLE IF NOT EXISTS app_task (ev VARCHAR(64) NOT NULL PRIMARY KEY, kind VARCHAR(8) NOT NULL, uid INT NOT NULL, who VARCHAR(80) NOT NULL DEFAULT '', day VARCHAR(10) NOT NULL, stage VARCHAR(12) NOT NULL, status VARCHAR(8) NOT NULL DEFAULT 'run', km_start INT NULL, km_end INT NULL, car_id INT NULL, snap TEXT NOT NULL, note VARCHAR(500) NOT NULL DEFAULT '', started_at VARCHAR(19) NOT NULL, sent_at VARCHAR(19) NULL, ok_at VARCHAR(19) NULL, ok_by VARCHAR(80) NOT NULL DEFAULT '')$eng");
-    $p->exec("CREATE TABLE IF NOT EXISTS app_rec (id $ai, ev VARCHAR(64) NOT NULL, uid INT NOT NULL, by_name VARCHAR(80) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL, num INT NULL, amount INT NULL, cur VARCHAR(3) NOT NULL DEFAULT '', cat VARCHAR(12) NOT NULL DEFAULT '', body VARCHAR(1000) NOT NULL DEFAULT '', data TEXT NULL, file INT NULL, lat DOUBLE NULL, lng DOUBLE NULL, cid VARCHAR(48) NOT NULL UNIQUE, created_at VARCHAR(19) NOT NULL)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS app_rec (id $ai, ev VARCHAR(64) NOT NULL, uid INT NOT NULL, by_name VARCHAR(80) NOT NULL DEFAULT '', kind VARCHAR(12) NOT NULL, num INT NULL, amount INT NULL, cur VARCHAR(3) NOT NULL DEFAULT '', cat VARCHAR(12) NOT NULL DEFAULT '', body VARCHAR(1000) NOT NULL DEFAULT '', data TEXT NULL, file INT NULL, lat DOUBLE NULL, lng DOUBLE NULL, cid VARCHAR(48) NOT NULL UNIQUE, done_at VARCHAR(19) NULL, created_at VARCHAR(19) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS app_file (id $ai, ev VARCHAR(64) NOT NULL DEFAULT '', uid INT NOT NULL, kind VARCHAR(12) NOT NULL, name VARCHAR(60) NOT NULL UNIQUE, sha VARCHAR(64) NOT NULL, w INT NOT NULL, h INT NOT NULL, bytes INT NOT NULL, created_at VARCHAR(19) NOT NULL)$eng");
     foreach (['app_rec' => 'ev', 'app_file' => 'sha', 'app_task' => 'status'] as $t => $c) try { $p->exec("CREATE INDEX ix_{$t}_$c ON $t ($c)"); } catch (Throwable $e) {}   // déjà là
 }
@@ -151,7 +151,7 @@ function task_view(array $t, string $level, int $uid = 0): array {
     if ($t['car_id'] && ($c = array_column($cars, null, 'id')[(int)$t['car_id']] ?? null)) $o['car'] = $c;
     if ($level === 'own' && $cars) $o['cars'] = $cars;
     $o['recs'] = array_values(array_map(fn($r) => ['id' => (int)$r['id'], 'kind' => $r['kind'], 'by' => $r['by_name'], 'num' => $r['num'] === null ? null : (int)$r['num'], 'amount' => $r['amount'] === null ? null : (int)$r['amount'], 'cur' => $r['cur'], 'cat' => $r['cat'], 'body' => $r['body'],
-        'data' => $r['data'] ? json_decode((string)$r['data'], true) : null, 'file' => $r['file'] ? (int)$r['file'] : null, 'lat' => $level === 'own' || $r['lat'] === null ? null : (float)$r['lat'], 'lng' => $level === 'own' || $r['lng'] === null ? null : (float)$r['lng'], 'at' => $r['created_at']], $recs));
+        'data' => $r['data'] ? json_decode((string)$r['data'], true) : null, 'file' => $r['file'] ? (int)$r['file'] : null, 'lat' => $level === 'own' || $r['lat'] === null ? null : (float)$r['lat'], 'lng' => $level === 'own' || $r['lng'] === null ? null : (float)$r['lng'], 'at' => $r['created_at'], 'done' => $r['done_at']], $recs));
     if ($level === 'full') $o['flags'] = task_flags($t, $all);
     return $o;
 }
@@ -173,8 +173,8 @@ function task_open_for(array $u, string $day): array {
 /* ---------- Écriture ---------- */
 function task_rec(array $u, string $ev, string $kind, string $cid, array $x = []): int {
     $pos = $x['pos'] ?? null;
-    q('INSERT INTO app_rec (ev,uid,by_name,kind,num,amount,cur,cat,body,data,file,lat,lng,cid,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$ev, (int)$u['id'], mb_substr((string)($x['by'] ?? tc_label($u)), 0, 80), $kind, $x['num'] ?? null, $x['amount'] ?? null, $x['cur'] ?? '', $x['cat'] ?? '', mb_substr((string)($x['body'] ?? ''), 0, 1000),
-        isset($x['data']) ? json_encode($x['data'], JSON_UNESCAPED_UNICODE) : null, $x['file'] ?? null, $pos['lat'] ?? null, $pos['lng'] ?? null, $cid, gmdate('Y-m-d H:i:s')]);
+    q('INSERT INTO app_rec (ev,uid,by_name,kind,num,amount,cur,cat,body,data,file,lat,lng,cid,done_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$ev, (int)$u['id'], mb_substr((string)($x['by'] ?? tc_label($u)), 0, 80), $kind, $x['num'] ?? null, $x['amount'] ?? null, $x['cur'] ?? '', $x['cat'] ?? '', mb_substr((string)($x['body'] ?? ''), 0, 1000),
+        isset($x['data']) ? json_encode($x['data'], JSON_UNESCAPED_UNICODE) : null, $x['file'] ?? null, $pos['lat'] ?? null, $pos['lng'] ?? null, $cid, $u['_done_at'] ?? null, gmdate('Y-m-d H:i:s')]);
     return (int)db()->lastInsertId();
 }
 function task_text($v, int $max = 600): string { return trim(mb_substr(strip_tags(is_scalar($v) ? (string)$v : ''), 0, $max)); }
@@ -197,6 +197,7 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
     if (!preg_match('/^SV-[A-Z0-9]{7}(-out|-back|-co)?$/', $ev)) throw new TaskError('notfound', 404);
     $cid = (string)($in['cid'] ?? ''); if (!preg_match('/^[A-Za-z0-9-]{8,36}$/', $cid)) throw new TaskError('cid');
     $cid = (int)$u['id'] . ':' . $cid;
+    $ago = (int)($in['ago'] ?? 0); $u['_done_at'] = $ago > 90 && $ago < 7 * 86400 ? gmdate('Y-m-d H:i:s', time() - $ago) : null;   // fait sans réseau, reçu plus tard : les deux heures restent (durée écoulée, donc indépendante de l'horloge du téléphone)
     $t = task_get($ev); $s = task_service($ev, $t);
     if (!$s) throw new TaskError('notfound', 404);
     if (($s['who'] ?? '') === '' || $s['who'] !== tc_label($u)) throw new TaskError('notmine', 403);

@@ -1,13 +1,15 @@
 /* Sabor Voyage Équipe : service worker. Reçoit les push (sans contenu), va lire la boîte de réception du serveur et affiche les avis. */
-const SHELL = 'sv-shell-1';
+const SHELL = 'sv-shell-2';
 self.addEventListener('install', e => { self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(Promise.all([self.clients.claim(), caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL).map(k => caches.delete(k))))])); });
+/* Dès la première ouverture, la page et ses fichiers sont gardés : un chauffeur sans réseau peut rouvrir l'application. */
+const warm = async () => { try { const r = await fetch('/app', { cache: 'no-store' }); if (!r.ok) return; const h = await r.clone().text(), ch = await caches.open(SHELL); await ch.put('/app', r); await Promise.all([...h.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m => ch.add(m[1]).catch(() => {}))); } catch (e) {} };
+self.addEventListener('activate', e => { e.waitUntil(Promise.all([self.clients.claim(), caches.keys().then(ks => Promise.all(ks.filter(k => k !== SHELL).map(k => caches.delete(k)))).then(warm)])); });
 /* Hors ligne : la page et ses fichiers se rouvrent depuis le cache ; l'API n'est jamais mise en cache. */
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
   if (!(u.pathname === '/app' || u.pathname.startsWith('/assets/app') || u.pathname.startsWith('/assets/svcal') || u.pathname.startsWith('/assets/svtask') || u.pathname === '/assets/logo-v2.png' || u.pathname === '/app/manifest.webmanifest')) return;
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(SHELL).then(ch => ch.put(r, c)); } return res; }).catch(() => caches.match(r, { ignoreSearch: u.pathname.startsWith('/assets/') })));
+  e.respondWith(fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(SHELL).then(async ch => { await ch.delete(r, { ignoreSearch: true }); await ch.put(u.pathname === '/app' ? '/app' : r, c); }); } return res; }).catch(() => caches.match(r, { ignoreSearch: true })));   // une seule version par fichier
 });
 self.addEventListener('push', e => {
   e.waitUntil((async () => {

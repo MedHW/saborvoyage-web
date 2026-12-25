@@ -194,6 +194,7 @@ const D = {
   offline_l: ['Connexion impossible. Vérifiez le réseau.', 'No connection. Check the network.', 'Sin conexión. Revisa la red.', 'تعذر الاتصال. تحقق من الشبكة.'],
   details: ['Voir la fiche', 'Open the card', 'Ver la ficha', 'عرض البطاقة'],
   loading: ['Chargement…', 'Loading…', 'Cargando…', 'جارٍ التحميل…'],
+  tk_rev: ['Services à valider', 'Services to approve', 'Servicios por validar', 'خدمات للموافقة'], tk_open: ['Dossier du service', 'Service record', 'Expediente del servicio', 'ملف الخدمة'],
   p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
   f_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'السيارة'], f_seats: ['Sièges enfant', 'Child seats', 'Sillas infantiles', 'مقاعد أطفال'], f_hotel: ['Prise en charge', 'Pick-up', 'Recogida', 'نقطة الانطلاق'], f_slot: ['Horaire', 'Time slot', 'Horario', 'الموعد'], f_sign: ['Pancarte', 'Name sign', 'Cartel', 'لافتة'], f_nights: ['%d nuit(s)', '%d night(s)', '%d noche(s)', '%d ليلة'], f_ref: ['Réf.', 'Ref.', 'Ref.', 'المرجع'],
 };
@@ -203,18 +204,30 @@ const T = (k, a) => { const r = (D[k] || [k])[LANGS.indexOf(LANG)] || (D[k] || [
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, r = document) => r.querySelector(s);
 const root = $('#root');
-const fresh = () => ({ iss: {}, ik: {}, dr: {}, data: null, day: null, sig: '', f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, chat: [], contacts: [], cw: null, threads: [], th: null, fleet: [], card: null, pickId: null, nf: null, nk: 'note', add: false, addv: null, err: '', map: false, showDone: false, fin: null, ver: null, chatId: null, pend: false, offline: false, focus: null });
+const fresh = () => ({ iss: {}, ik: {}, dr: {}, data: null, day: null, sig: '', f: { city: 'all', drv: 'all', type: 'all', st: 'all' }, tab: 'day', msgs: [], ob: { same: true }, chat: [], contacts: [], cw: null, threads: [], th: null, fleet: [], card: null, pickId: null, nf: null, nk: 'note', add: false, addv: null, err: '', map: false, showDone: false, ver: null, chatId: null, pend: false, offline: false, focus: null });
 const S = Object.assign(fresh(), { geo: undefined, push: 'default', installEv: null });
-S.focus = new URLSearchParams(location.search).get('ev');
+S.focus = new URLSearchParams(location.search).get('ev'); S.trip = new URLSearchParams(location.search).get('trip');
+
+/* Chauffeur : le service étape par étape (app-trip.js). Direction : le dossier à valider (svtask.js). */
+const trip = SVTrip({ api, lang: () => LANG, uid: () => S.data ? S.data.me.id : 0, svc: ev => (S.data && S.data.services.find(s => s.id === ev)) || null, geo: async () => lastPos || geoOnce(), toast: m => toast(m), maps: s => mapsUrl({ ...s, state: 'doing' }), changed: local => { if (!S.data) return; if (local) render(); else load(undefined, true); } });
+let revS = null;
+const tsk = s => S.data && S.data.role === 'driver' ? trip.stageOf(s) : s.task || null;
+/* l'état affiché suit le dossier : un service envoyé est terminé pour le chauffeur, même hors ligne */
+const stOf = s => { const t = tsk(s); return !t ? s.state : t.status === 'sent' || t.status === 'ok' ? 'done' : 'doing'; };
 
 /* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
-function wipeCache() { Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+function wipeCache() { pics.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); pics.clear(); Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); if (revS) revS.close(); trip.wipe(); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 let cal = null, cardS = null, pickS = null;
+/* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
+const pics = new Map();
+const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
+const picFill = n => { (n.querySelectorAll ? n.querySelectorAll('img[data-fid]:not([src])') : []).forEach(i => picUrl(+i.dataset.fid).then(u => { if (u) i.src = u; })); };
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('img[data-fid]:not([src])')) picFill(n.parentNode); else picFill(n); } }))).observe(document.body, { childList: true, subtree: true });
 async function api(path, body) {
   const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
   if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; throw e; }
+  if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; e.http = r.status; throw e; }
   return j;
 }
 let toastT = 0;
@@ -265,10 +278,10 @@ async function load(day, quiet) {
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
     if (e.message === 'auth' || e.msg) return;   // une réponse du serveur n'est jamais remplacée par la copie locale
-    const c = day && localStorage.getItem('sv_day_' + day);
-    if (c) { S.data = JSON.parse(c); S.offline = true; } else return;
+    const c = localStorage.getItem('sv_day_' + (day || new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })));   // réouverture sans réseau : le jour même
+    if (c) { S.data = JSON.parse(c); S.offline = true; S.day = S.data.day; } else return;
   }
-  const dir = S.dir || 0; S.dir = 0; render(dir); trackSync(); aux();
+  const dir = S.dir || 0; S.dir = 0; render(dir); trackSync(); aux(); if (S.data.role === 'driver') trip.refresh();
 }
 async function loadMsgs() { try { S.msgs = (await api('inbox')).msgs; } catch (e) {} }
 async function act(path, body, ok) {
@@ -405,7 +418,7 @@ function cardHtml() {
   const s = d.day === c.day ? d.services.find(v => v.id === c.id) : null, e = s ? toEv(s, d) : c.ev; if (!e) return '';
   let a = '';
   if (s && d.role === 'admin') a = adminActions(s, d) + (d.edit ? noteForm(s) : '');
-  else if (s && d.role === 'driver') a = (d.day === d.today ? primaryBtn(s) : '') + driverActions(s);
+  else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
   else if (!s && d.role !== 'viewer') a = `<p class="mt">${esc(T('loading'))}</p>`;
   return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
 }
@@ -413,7 +426,7 @@ async function openCard(id, day, from, ev) {
   S.card = { id, day, ev: ev || null }; S.nf = null; const h = cardHtml(); if (!h) { S.card = null; return; }
   cardS.show(h, '', from); if (S.data.day !== day) await load(day);
 }
-function closeCard() { S.card = null; S.nf = null; S.fin = null; if (cal) cal.close(); if (cardS && cardS.on) cardS.hide(true); }
+function closeCard() { S.card = null; S.nf = null; if (cal) cal.close(); if (cardS && cardS.on) cardS.hide(true); }
 function mini(s, admin, d) {
   const px = s.pax ? `<span>${I('users')} ${s.pax}</span>` : '', fl = s.flight ? `<span>${I('plane')} ${esc(s.flight)}</span>` : '';
   const who = admin && s.who ? `<span style="color:${esc(d.colors[s.who] || '#555')}"><i class="dot" style="background:${esc(d.colors[s.who] || '#555')}"></i>${esc(s.who)}</span>` : '';
@@ -453,10 +466,11 @@ function driverActions(s, hero) {
   }
   return h + '</div>' + issueForm(s);
 }
-function primaryBtn(s) {
-  if (s.state === 'todo' && s.type !== 'acc') return `<button class="bt big go" data-start="${esc(s.id)}">${I('play')} ${esc(T('start_s'))} · ${esc(s.time || '')}</button>`;
-  if (s.state === 'doing') return S.fin === s.id ? `<button class="bt big ok" data-finish="${esc(s.id)}">${I('check')} ${esc(T('finish_ok'))}</button>` : `<button class="bt big fin" data-fin1="${esc(s.id)}">${I('check')} ${esc(T('finish_s'))} · ${esc(s.time || '')}</button>`;
-  return '';
+/* Commencer se glisse ; ensuite un seul bouton ramène à l'étape en cours. */
+function primaryBtn(s, d) {
+  const t = tsk(s), go = (k, cls) => `<button class="bt big ${cls}" data-trip="${esc(s.id)}">${esc(k)} · ${esc(s.time || '')}</button>`;
+  if (!t) return d.day === d.today && s.state !== 'done' ? trip.slider(s.id, trip.T('slide_go')) : '';
+  return t.status === 'back' ? go(trip.T('back_t'), 'ok') : t.status === 'run' ? go(trip.T('resume'), 'go') : `<button class="bt ghost full" data-trip="${esc(s.id)}">${esc(T('tk_open'))}</button>`;
 }
 function heroCard(s, label, d) {
   return `<section class="hero st-${stClass(s)} ${s.ext ? 'ext' : ''}" style="--k:${esc(kcol(s))}"><div class="hl"><span>${esc(label)}${s.late ? ' · ' + esc(T('late')) : ''}</span>${kBadge(s)}</div>
@@ -476,22 +490,21 @@ function geoStrip() {
 }
 function driverDay(d) {
   const all = d.services.slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-  const svc = all.filter(s => s.type !== 'acc'), doing = svc.filter(s => s.state === 'doing'), todo = svc.filter(s => s.state === 'todo'), done = svc.filter(s => s.state === 'done');
-  const acc = all.filter(s => s.type === 'acc');
+  const doing = all.filter(s => stOf(s) === 'doing'), todo = all.filter(s => stOf(s) === 'todo'), done = all.filter(s => stOf(s) === 'done');
   let h = noticeStrip(), prim = null;
-  const exact = d.day === d.today;
+  const open = (d.open || []).filter(t => !d.services.some(s => s.id === t.ev));
+  if (open.length) h += `<div class="sec">${esc(trip.T('opens'))}</div><div class="opn">${open.map(t => SVTask.item(t, LANG)).join('')}</div>`;
   if (doing.length === 1) { prim = doing[0]; h += heroCard(prim, T('doing'), d); }
   else if (doing.length > 1) {
     prim = doing[0];
-    h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${esc(T('swipe'))}</span></div><div class="car">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)"><button class="cdl" data-card="${esc(s.id)}"><span class="tm3">${esc(s.time)}</span>${kBadge(s)}<span class="rt">${routeTxt(s)}</span></button>${mini(s, false, d)}${driverActions(s)}<button class="bt fin full" data-fin1="${esc(s.id)}">${I('check')} ${esc(S.fin === s.id ? T('finish_ok') : T('finish_s'))}</button></div>`).join('')}</div>`;
+    h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${esc(T('swipe'))}</span></div><div class="car">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)"><button class="cdl" data-card="${esc(s.id)}"><span class="tm3">${esc(s.time)}</span>${kBadge(s)}<span class="rt">${routeTxt(s)}</span></button>${mini(s, false, d)}${driverActions(s)}${primaryBtn(s, d)}</div>`).join('')}</div>`;
   } else if (todo.length) { prim = todo[0]; h += heroCard(prim, T('next_s'), d); }
   h += geoStrip();
   const rest = todo.filter(s => s !== prim);
   if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d);
-  if (acc.length) h += `<div class="sec">${esc(T('acc'))}</div>` + groupRows(acc, d);
   if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += groupRows(done, d); }
-  if (!svc.length && !acc.length) h += `<p class="no">${esc(T('none'))}</p>`;
-  S.pin = exact && prim && doing.length <= 1 ? primaryBtn(prim) : '';
+  if (!all.length) h += `<p class="no">${esc(T('none'))}</p>`;
+  S.pin = prim && doing.length <= 1 ? primaryBtn(prim, d) : '';
   return h;
 }
 /* ---- Gestionnaires et coordination en lecture : leurs services du jour, sans acciones ---- */
@@ -521,8 +534,9 @@ function pickHtml() {
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
   let h = '';
-  if (s.type !== 'acc' && s.state !== 'done' && d.edit) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
+  if (s.state !== 'done' && d.edit && (!s.task || s.task.status === 'run')) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
+  if (s.task && d.review !== null) h += `<button class="bt s ghost full" data-rev="${esc(s.id)}">${esc(T('tk_open'))} · ${esc(SVTask.T(s.task.status, LANG))}</button>`;
   h += '<div class="act">';
   if (drvo && drvo.phone) h += capLink('phone', T('call_s'), T('call_drv'), 'tel:' + tel(drvo.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + drvo.name, 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
   if (drvo) h += `<button class="ib cap" data-thread="${drvo.id}">${I('msg')}<span>${esc(T('msg'))}</span></button>`;
@@ -536,7 +550,7 @@ function adminDay(d) {
   const cnt = { all: svc.length, todo: svc.filter(s => s.state === 'todo').length, doing: svc.filter(s => s.state === 'doing').length, done: svc.filter(s => s.state === 'done').length };
   const tile = (k, cls) => `<button class="tile ${cls} ${S.f.st === k ? 'on' : ''}" data-st="${k}"><b>${cnt[k]}</b><span>${esc(T(k === 'all' ? 'total' : k))}</span></button>`;
   let h = `<div class="tiles">${tile('all', '')}${tile('todo', 't')}${tile('doing', 'd')}${tile('done', 'f')}</div>`;
-  const nal = d.services.filter(s => s.late || s.nodrv).length;
+  const nal = d.services.filter(s => s.late || s.nodrv).length + (d.review || 0);
   if (nal) h += `<button class="alert" data-tab="alerts">${I('warn')}<span>${nal} · ${esc(T('alerts'))}</span>${I('chev')}</button>`;
   h += filterBar(d);
   const list = all.filter(s => S.f.st === 'all' || (s.type !== 'acc' && s.state === S.f.st));
@@ -550,7 +564,8 @@ function adminDay(d) {
 function alertsTab(d) {
   const a = d.services.filter(s => s.late || s.nodrv).sort((x, y) => (x.time || '').localeCompare(y.time || ''));
   let h = `<h2 class="h">${esc(T('alerts'))}</h2>`;
-  if (!a.length) return h + `<p class="no">${esc(T('all_ok'))}</p>`;
+  if (d.review) h += `<div class="sec">${esc(T('tk_rev'))} · ${d.review}</div><div class="opn">${(S.revs || []).map(t => SVTask.item(t, LANG)).join('') || `<p class="no">${esc(T('loading'))}</p>`}</div>`;
+  if (!a.length) return d.review ? h : h + `<p class="no">${esc(T('all_ok'))}</p>`;
   a.forEach(s => { h += `<div class="card al"><div class="svc lst">${lineCard(s, d)}</div>${adminActions(s, d)}</div>`; });
   return h;
 }
@@ -621,10 +636,13 @@ const admOrigin = u => { try { return new URL(u).origin; } catch (e) { return '*
 const SHELL = '<header class="hd"></header><div class="dbar" hidden></div><main class="body" id="mainb"></main><div class="calw" hidden><div class="calf"></div><div id="calx"></div></div><div class="pin" hidden></div><nav class="nav"></nav><div id="lay" class="svc"></div>';
 function layout() {
   if ($('#lay')) return;
-  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy();
+  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy(); if (revS) revS.destroy();
   root.innerHTML = SHELL; root._h = null; S.shown = null;
-  cardS = SVCal.sheet($('#lay'), { lang: LANG, onClose: () => { S.card = null; S.nf = null; S.fin = null; if (cal) cal.close(); } });
+  cardS = SVCal.sheet($('#lay'), { lang: LANG, onClose: () => { S.card = null; S.nf = null; if (cal) cal.close(); } });
   pickS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true, onClose: () => { S.pickId = null; } });
+  revS = SVTask.review($('#lay'), { lang: () => LANG, lazy: true,
+    get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => Object.assign(r.task, { field: r.field })), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
+    onDone: (ev, a, m) => { toast(m); S.revs = null; load(); } });
 }
 function render(dir) {
   const d = S.data; if (!d) return; setDir();
@@ -634,7 +652,7 @@ function render(dir) {
   if (!all.includes(S.tab)) S.tab = 'day';
   const tabs = all.filter(k => k !== 'alerts'), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', msg: 'mail', acc: 'user' };
   const fleetOn = S.tab === 'team' && S.map && !S.th; if (!fleetOn && (S.mapOn || fleetMap)) stopFleet();
-  const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length : 0;
+  const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length + (d.review || 0) : 0;
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
   S.pin = '';
   let main = '';
@@ -660,7 +678,8 @@ function render(dir) {
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
   if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
   if (fleetOn) initFleet();
-  if (S.focus) { const f = S.focus; S.focus = null; history.replaceState(null, '', '/app'); if (d.services.some(s => s.id === f)) openCard(f, d.day); }
+  if (S.trip) { const f = S.trip; S.trip = null; if (d.role === 'driver') trip.open(f); else history.replaceState(null, '', '/app'); }
+  if (S.focus) { const f = S.focus, s = d.services.find(v => v.id === f); S.focus = null; if (!trip.on) history.replaceState(null, '', '/app'); if (d.role === 'driver' && (!s || tsk(s))) trip.open(f); else if (s) openCard(f, d.day); else if (d.review !== null && d.role === 'admin') revS.open(f); }
   if (cardS.on) { const h = cardHtml(); if (h) cardS.set(h, true); else closeCard(); }
   if (S.pickId) { const h = pickHtml(); if (!h) pickS.hide(); else if (pickS.on) pickS.set(h, true); else pickS.show(h, T('drv_l')); } else if (pickS.on) pickS.hide(true);
 }
@@ -668,6 +687,7 @@ async function aux() {
   const d = S.data; if (!d) return;
   if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (S.geo === 'prompt') askGeo(); } }
   else if (S.tab === 'team') loadThreads();
+  if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }
   render();
 }
 async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
@@ -690,19 +710,21 @@ async function openChat(soft) {
 }
 
 /* ---------- Événements ---------- */
+trip.bindSlide(root);
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-finish],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
-  if (g('start') !== undefined) { const pos = await geoOnce(); await act('start', Object.assign({ ev: g('start') }, pos || {})); }
-  else if (g('fin1') !== undefined) { S.fin = g('fin1'); render(); clearTimeout(S.finT); S.finT = setTimeout(() => { S.fin = null; render(); }, 5000); }
-  else if (g('finish') !== undefined) { if (!b.dataset.force && S.fin !== g('finish')) return; S.fin = null; const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
+  if (g('trip') !== undefined) { closeCard(); trip.open(g('trip')); }
+  else if (g('task') !== undefined) { if (S.data.role === 'driver') trip.open(g('task')); else revS.open(g('task'), b); }
+  else if (g('rev') !== undefined) revS.open(g('rev'), b);
+  else if (g('finish') !== undefined) { const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'), to = n === 0 ? S.data.today : addDays(S.want || S.day, n); S.dir = n || (to > S.day ? 1 : -1); S.want = to; await load(to); if (S.want === to) S.want = null; }
   else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); wipeCache(); renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
@@ -803,7 +825,9 @@ async function boot() {
   const dd = new URLSearchParams(location.search).get('d');
   try { await load(dd || undefined); } catch (e) {}
   if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
-  if (Notification.permission === 'granted') subscribePush(false);
+  if (S.data.role === 'driver') { await trip.boot(); render(); }
+  if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
 }
+window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')?.value) boot(); });
 boot();
 })();
