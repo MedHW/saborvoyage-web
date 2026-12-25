@@ -150,6 +150,14 @@ $b = admin('recep'); [, $t] = $b->go("$A/reservations-externes"); ok(leaks($t) =
 /* calendrier de prix des attractions : réception ni ne le voit (page et API) ni ne le modifie ; le propriétaire oui */
 $b = admin('recep'); [$c, $t] = $b->go("$A/contenu"); ok(!str_contains($t, 'x-att-px') && !str_contains($t, '77777') && !str_contains($t, 'Attraction PX'), 'recepción: la página Contenu no trae precios de atracciones');
 [$c] = $b->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "recepción: no lee el calendario de precios de una atracción ($c)");
+foreach (['jefe', 'gestor'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(str_contains($t, 'x-att-px--u') && str_contains($t, '77777'), "calendrier des attractions · $as lo recibe en Contenu"); }
+foreach (['lector', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/api/doc/px/x-att-px--u"); ok(!str_contains($raw, '77777'), "calendrier des attractions · $as sin precios ($c)"); }
+/* pestaña Admin de la app: el enlace de la recepción abre la administración limitada, y ahí tampoco ve ni toca los precios */
+$ap = app('recep'); [, , $lk] = $ap->go("$C/app/api/admin/link", ['_json' => true]); $sso = new Nav;
+$tok = preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] : ''; $sso->go("$A/sso?t=$tok");
+[$c, $t] = $sso->go("$A/contenu"); ok($c === 200 && !str_contains($t, '77777') && !str_contains($t, 'x-att-px'), 'app · pestaña Admin de recepción: Contenu sin precios de atracciones');
+[$c] = $sso->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "app · pestaña Admin de recepción: API de precios de atracciones denegada ($c)");
+foreach (['chofer', 'coordi', 'mohamed'] as $w) { $x = app($w); [$c] = $x->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "app · $w no obtiene enlace a la administración ($c)"); }
 
 
 /* ---------- 2. App: cada uno solo lo suyo ---------- */
