@@ -51,6 +51,25 @@ $pl2 = bank_driver_payload($d2);
 ok($pl2['due_c'] === 0 && !array_filter($pl2['periods'], fn($p) => $p['lines']), 'otro chófer no ve nada de los importes de Hamza');
 ok(bank_confirm_task($rA . '-out', 'admin', null, $d2) !== null && bank_driver_payload($d2)['due_c'] === 0, 'el mismo servicio no se paga dos veces a otro chófer');
 
+/* --- importe fijo por trayecto concreto y por excursión --- */
+$rK = $mk('transfer', 'Karim', ['date' => $day, 'time' => '09:00', 'from' => $apt, 'to' => ['name' => 'Gueliz', 'lat' => 31.64, 'lng' => -8.01], 'trip' => 'one', 'passengers' => 2, 'km' => 7]);
+$rX = $mk('exc', 'Xavi', ['date' => $day], 'exc-demo');
+ok(bank_default_c('ville', null, bank_task_info($rK . '-out')) === null, 'sin ruta fijada, un trayecto ciudad sigue variable');
+nt_meta_set('bank_conf', json_encode(['routes' => [['from' => ['t' => 'city', 'v' => 'Marrakech'], 'to' => ['t' => 'place', 'v' => 'rak'], 'amount_c' => 5000, 'both' => true]], 'exc' => ['exc-demo' => 12000]]));
+ok(bank_default_c('arrive', null, bank_task_info($rK . '-out')) === 5000 || bank_fixed_c(bank_task_info($rK . '-out'), bank_conf()) === 5000, 'Marrakech ↔ aeropuerto: 50 MAD fijos para ese trayecto');
+ok(bank_fixed_c(bank_task_info($rV . '-out'), bank_conf()) === null, 'Marrakech → Casablanca no tiene importe fijo: lo pone la dirección');
+ok(bank_default_c('exc', null, bank_task_info($rX)) === 12000, 'la excursión lleva su importe');
+ok(strpos(bank_task_field(['ev' => $rK . '-out']), 'value="50"') !== false, 'al validar, el campo sale relleno con el importe fijo');
+ok(bank_task_value($rV . '-out', [], ['username' => 'admin']) === 'bank_need', 'sin importe, el error es una clave traducible');
+
+/* --- importe fijado al asignar al chófer --- */
+$rN = $mk('transfer', 'Nadia', ['date' => $day, 'time' => '16:00', 'from' => $hot, 'to' => $far, 'trip' => 'one', 'passengers' => 2, 'km' => 240]);
+ok(bank_plan_c($rN . '-out') === null, 'trayecto variable: sin importe previo');
+ok(bank_plan_set($rN . '-out', '250', 'admin') === null && bank_plan_c($rN . '-out') === 25000, 'importe fijado al asignar (250 MAD)');
+ok(bank_plan_set($rN . '-out', 'abc', 'admin') !== null && bank_plan_c($rN . '-out') === 25000, 'importe inválido: rechazado y el anterior se conserva');
+ok(strpos(bank_task_field(['ev' => $rN . '-out']), 'value="250"') !== false, 'al validar, el campo sale relleno con el importe fijado al asignar');
+bank_plan_set($rN . '-out', '', 'admin'); ok(bank_plan_c($rN . '-out') === null, 'vaciar el importe lo devuelve a variable');
+
 /* --- enganche del otro hilo --- */
 ok(bank_task_value($rV . '-back', ['bank_amount' => 'x'], ['username' => 'admin']) !== null, 'importe inválido rechazado en la confirmación');
 bank_task_value($rA . '-back', ['bank_amount' => '75'], ['username' => 'admin']);

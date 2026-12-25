@@ -19,6 +19,7 @@ function admcal_assign_api(array $u): never {
     $day = str_ends_with($ev, '-back') ? (string)($d['rdate'] ?? $b['starts_on']) : (str_ends_with($ev, '-co') ? (string)$b['ends_on'] : (string)$b['starts_on']);
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
+    if (array_key_exists('gain', $in) && function_exists('bank_plan_set') && function_exists('bank_allowed') && bank_allowed($u) && $who !== '' && ($ge = bank_plan_set($ev, (string)$in['gain'], (string)$u['username']))) json_out(['error' => $ge], 400);   // el importe lo fija solo quien ve los gains (owner)
     [$ok, $r] = tc_assign($as, $ev, $who);
     if (!$ok) json_out(['error' => $r], 400);
     if ($r !== $old) {   // avis au nouveau chauffeur, et à l'ancien s'il est retiré (comme dans l'application)
@@ -42,7 +43,9 @@ function admcal_route(array $u, string $path): never {
         unset($e);
         /* compte de soutien limité à cette section, sans « Réservations et clients » : le planning, mais ni téléphone ni note interne */
         if (!sup_allows($u, 'resa')) foreach ($ev as &$e) unset($e['phone'], $e['note']);
-        unset($e); json_out(['ev' => $ev]);
+        unset($e);
+        if (function_exists('bank_allowed') && bank_allowed($u)) { foreach ($ev as &$e) if (!in_array($e['kc'] ?? '', ['ci', 'co'], true) && !empty($e['id'])) $e['gain'] = bank_plan_c((string)$e['id']); unset($e); }   // solo el propietario ve los importes
+        json_out(['ev' => $ev]);
     }
     if ($path === '/calendriers/ver.json') {   // empreinte de l'état (aucune donnée) : la page se recharge seule dès qu'une réservation, une attribution ou une modification change
         header('Cache-Control: no-store');
@@ -63,7 +66,7 @@ function admcal_route(array $u, string $path): never {
     foreach (q("SELECT * FROM cal_users WHERE active=1 AND role IN ('stays','tours') ORDER BY name, username")->fetchAll() as $c)
         $mgr[] = ['name' => tc_label($c), 'role' => $c['role'], 'scope' => tc_scope($c)];
     $stays = array_map(fn($r) => trim((string)$r['name']) !== '' ? trim((string)$r['name']) : (string)$r['username'], q("SELECT name,username FROM cal_users WHERE active=1 AND role='stays' ORDER BY name, username")->fetchAll());
-    $boot = ['today' => today_ma(), 'lang' => 'fr', 'assign' => admcal_can_assign($u), 'csrf' => csrf(), 'stays' => $stays, 'drivers' => $drivers, 'mgr' => $mgr, 'essai' => essai_env(),
+    $boot = ['today' => today_ma(), 'lang' => 'fr', 'assign' => admcal_can_assign($u), 'gain' => function_exists('bank_allowed') && bank_allowed($u), 'csrf' => csrf(), 'stays' => $stays, 'drivers' => $drivers, 'mgr' => $mgr, 'essai' => essai_env(),
         'resa' => sup_allows($u, 'resa') && rcp_page($u, '/reservations'), 'mods' => function_exists('dgm_role_view') && dgm_role_view($u), 'sync' => sup_allows($u, 'calendriers')];
     $v = fn(string $f) => av($f);
     shell($u, 'cal', 'Calendrier',
