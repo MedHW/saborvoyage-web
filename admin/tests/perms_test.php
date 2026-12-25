@@ -151,6 +151,7 @@ ok($do($ot, 'start')[0] === 403, 'dossier · un autre chauffeur ne commence pas 
 ok($do($dr, 'manifest', ['img' => $jpg])[0] === 409, 'dossier · rien avant de commencer');
 ok($do($dr, 'start')[0] === 200, 'dossier · le chauffeur commence');
 ok($do($dr, 'odo_start', ['km' => '45000', 'img' => $jpg])[0] === 409, 'dossier · pas de compteur avant le manifeste');
+ok($do($dr, 'odo_start')[0] === 409 && $do($dr, 'odo_end', ['km' => 'x'])[0] === 409, 'dossier · hors de son tour : « order », même s\'il manque des champs');
 ok($do($dr, 'manifest')[0] === 400, 'dossier · pas de manifeste sans photo');
 ok($do($dr, 'manifest', ['img' => $jpg])[0] === 200, 'dossier · manifeste');
 ok($do($dr, 'car', ['checks' => array_fill_keys(['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], 0)])[0] === 409, 'dossier · pas de voiture avant le compteur');

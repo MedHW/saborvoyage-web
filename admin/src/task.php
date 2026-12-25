@@ -215,6 +215,7 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
     $need = function (string $st) use ($stage, $back, $flow) { if (!in_array($st, $flow, true)) throw new TaskError('order', 409); if ($stage !== $st && !$back) throw new TaskError('order', 409); };
     $next = fn(string $st) => $flow[array_search($st, $flow, true) + 1];
     $img = (string)($in['img'] ?? ''); $photo = function (string $k, bool $must = true) use ($u, $ev, $img) { if ($img === '') { if ($must) throw new TaskError('img_none'); return null; } return app_file_put($u, $k, $ev, $img); };
+    if (in_array($act, ['manifest', 'odo_start', 'car', 'odo_end'], true)) $need($act);   // l'ordre d'abord : une étape hors de son tour répond « order », quel que soit ce qui manque
     $car = null;
     if ($act === 'odo_start' && ($cars = task_cars())) { $car = (int)($in['car'] ?? 0); if (!in_array($car, array_column($cars, 'id'), true)) throw new TaskError('car_pick'); }   // fiche des voitures : le compteur appartient à UNE voiture
     /* contrôles des champs avant d'écrire quoi que ce soit */
