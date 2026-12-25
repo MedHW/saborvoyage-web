@@ -251,6 +251,9 @@ ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='doc_ouvert'")->fetch()['c'
 $b = app('mohamed'); $b->go("$C/app/api/file?id=$idf"); ok(q("SELECT COUNT(*) c FROM audit WHERE action='doc_ouvert' AND username LIKE '%mohamed%'")->fetch()['c'] >= 1, 'documents clients · la trace nomme la personne');
 foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { [$c, $t] = admin($as)->go("$A/suivi/photo?id=$idf"); ok($c !== 200 && !str_contains($t, 'JFIF'), "documents clients · suivi · $as → $c"); }
 ok(admin('jefe')->go("$A/suivi/photo?id=$idf")[0] === 200, 'documents clients · suivi · la direction les ouvre');
+foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) ok(admin($as)->go("$A/suivi", ['docs_couple' => '1', 'csrf' => 'x'])[0] !== 302 && nt_meta_get('docs_couple') !== '1', "documents clients · interrupteur couple · $as ne peut pas l'allumer");
+$jj = admin('jefe'); $tk = $jj->csrf("$A/suivi"); ok($jj->go("$A/suivi", ['docs_couple' => '1', 'csrf' => 'mauvais'])[0] === 403 && nt_meta_get('docs_couple') !== '1', 'documents clients · interrupteur couple · sans jeton, non');
+ok($jj->go("$A/suivi", ['docs_couple' => '1', 'csrf' => $tk])[0] === 302 && nt_meta_get('docs_couple') === '1', 'documents clients · interrupteur couple · la direction l\'allume'); nt_meta_set('docs_couple', '0');
 $b = new Nav; ok($b->go("$C/app/api/task?ev=$ev")[0] === 401 && $b->go("$C/app/api/file?id=$fid")[0] === 401 && $b->go("$C/app/api/reviews")[0] === 401, 'dossier · sans session');
 [, $t, $d] = app('chofer')->go("$C/app/api/task?ev=$ev"); ok(!str_contains($t, '"lat":3') && !isset($d['task']['flags']), 'dossier · le chauffeur ne reçoit ni positions ni signalements');
 foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { $b = admin($as);

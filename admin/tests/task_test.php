@@ -97,7 +97,7 @@ $do($A, 'manifest', ['img' => $img(17)]); ok(task_get($A)['stage'] === 'docs', '
 $vl = task_view(task_get($A), 'own', (int)$ali['id'], true); ok($vl['stage'] === 'docs' ? false : ($vl['stage'] === 'road' && !in_array('docs', $vl['flow'], true)), 'una app antigua no ve la etapa de documentos: sigue como si fuera «en el lugar»');
 $do($A, 'arrive'); ok(task_get($A)['stage'] === 'close' && in_array('docs_legacy', task_flags(task_get($A), task_recs($A)), true), 'app antigua: el check-in pasa y queda señalado a dirección'); ok($do($A, 'send')['status'] === 'sent', 'check-in completo');
 /* ---------- Documentos de los clientes (check-in) ---------- */
-$B = $mk('acc', ['guests' => 2, 'arr' => '16:00'], $day); $as($B, 'Ali T'); $dv = ['dv' => 2];
+$B = $mk('acc', ['guests' => 2, 'arr' => '16:00'], $day); $as($B, 'Ali T'); $dv = ['dv' => 2]; nt_meta_set('docs_couple', '1');
 $do($B, 'start'); $do($B, 'manifest', ['img' => $img(30)]);
 ok(err(fn() => $do($B, 'arrive', $dv)) === 'order' && err(fn() => $do($B, 'send', $dv)) === 'order', 'con la app nueva, los documentos no se saltan');
 ok(err(fn() => $do($B, 'doc', ['n' => 0, 'ty' => 'id', 'img' => $img(31)])) === 'doc_bad' && err(fn() => $do($B, 'doc', ['n' => 1, 'ty' => 'x', 'img' => $img(31)])) === 'doc_bad' && err(fn() => $do($B, 'doc', ['n' => 1, 'ty' => 'id'])) === 'img_none', 'documento: persona y tipo válidos, y con foto');
@@ -115,10 +115,13 @@ ok(task_view(task_get($B), 'stage', 0) + ['recs' => null] === task_view(task_get
 $do($B, 'arrive', $dv); $do($B, 'send', $dv); $B2 = $mk('acc', ['guests' => 1, 'arr' => '17:00'], $day); $as($B2, 'Ali T'); $do($B2, 'start'); $do($B2, 'manifest', ['img' => $img(34)]);
 $do($B2, 'doc', ['n' => 1, 'ty' => 'id', 'img' => $img(35)]); $do($B2, 'doc', ['n' => 1, 'ty' => 'wed', 'img' => $img(36)]); $t = $do($B2, 'docs_done', ['pax' => 1, 'couple' => true] + $dv);
 ok($t['stage'] === 'road' && !array_intersect(['docs_gap', 'docs_legacy'], task_flags($t, task_recs($B2))), 'documentos completos: sin aviso');
+nt_meta_set('docs_couple', '0'); $B3 = $mk('acc', ['guests' => 1, 'arr' => '18:00'], $day); $as($B3, 'Ali T'); $do($B3, 'start'); $do($B3, 'manifest', ['img' => $img(37)]); $do($B3, 'doc', ['n' => 1, 'ty' => 'id', 'img' => $img(38)]);
+$t = $do($B3, 'docs_done', ['pax' => 1, 'couple' => true] + $dv); ok($t['stage'] === 'road' && !in_array('docs_gap', task_flags($t, task_recs($B3)), true) && task_view($t, 'own', (int)$ali['id'])['docs']['couple_q'] === false, 'interruptor apagado (de serie): sin pregunta de pareja ni acta; la identidad sigue siendo obligatoria');
+ok(err(fn() => $do($B3, 'docs_done', ['pax' => 1] + $dv)) !== '' , 'ya enviado: no se repite');
 /* plazo de borrado: preparado, apagado */
 ok(task_docs_purge() === 0 && task_docs_purge(null, false) === 0, 'borrado de identidades apagado de serie');
 q("UPDATE app_file SET created_at='2020-01-01 00:00:00' WHERE kind IN ('idc','wed')"); $pf = app_file_path($fo[0]['name']);
-ok(task_docs_purge(30, true) === 4 && is_file($pf) && task_docs_purge(30, false) === 4 && !is_file($pf) && app_file_get((int)$fo[0]['id']), 'el plazo (30 d) cuenta en seco y, si se activa, borra el fichero y conserva la fila');
+ok(task_docs_purge(30, true) === 5 && is_file($pf) && task_docs_purge(30, false) === 5 && !is_file($pf) && app_file_get((int)$fo[0]['id']), 'el plazo (30 d) cuenta en seco y, si se activa, borra el fichero y conserva la fila');
 ok($do("$A-co", 'start', [], $omar)['stage'] === 'road' && err(fn() => $do("$A-co", 'manifest', ['img' => $img(18)], $omar)) === 'order', 'check-out: sin manifiesto');
 ok($do($X, 'start')['stage'] === 'manifest' && task_flow('exc') === TASK_CAR, 'excursión: recorrido completo');
 /* ---------- Nada se borra ---------- */

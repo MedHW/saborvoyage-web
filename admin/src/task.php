@@ -11,6 +11,8 @@ const TASK_CAR = ['manifest', 'odo_start', 'car', 'road', 'odo_end', 'close'];
 const TASK_FLOW = ['ci' => ['manifest', 'docs', 'road', 'close'], 'co' => ['road', 'close']];
 const TASK_DOC_MAX = 20;           // personnes par réservation
 const TASK_DOCS_LEGACY_OK = true;  // applications d'avant l'étape « documents » : leur check-in passe, signalé à la direction. false quand toutes seront à jour
+/** Question « couple » et acte de mariage : éteintes de série (avis juridique en attente) ; la direction les allume dans Suivi. Les photos d'identité, elles, sont toujours demandées. */
+function task_docs_couple(): bool { return function_exists('nt_meta_get') && nt_meta_get('docs_couple') === '1'; }
 const TASK_DOC_KINDS = ['idc', 'wed'];   // pièces d'identité et acte de mariage : jamais visibles par le chauffeur, même les siennes
 const TASK_CHECKS = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'];   // 0 bon · 1 à surveiller · 2 problème
 const TASK_EXP = ['fuel', 'parking', 'toll', 'wash', 'other'];
@@ -158,7 +160,7 @@ function task_view(array $t, string $level, int $uid = 0, bool $legacy = false):
     if ($level !== 'full') $recs = array_filter($recs, fn($r) => $r['kind'] !== 'doc');   // les photos de pièces d'identité ne sortent que vers la direction : le chauffeur voit seulement « fait »
     $o += ['km_start' => $t['km_start'] === null ? null : (int)$t['km_start'], 'km_end' => $t['km_end'] === null ? null : (int)$t['km_end'], 'ok_by' => $t['ok_by']];
     if ($level !== 'car') $o['note'] = $t['note'];
-    if ($level === 'full' || $level === 'own') { $ids = []; $wed = false; foreach ($all as $r) if ($r['kind'] === 'doc') { if ($r['cat'] === 'wed') $wed = true; else $ids[(int)$r['num']] = 1; } $o['docs'] = ['ids' => array_keys($ids), 'wed' => $wed]; }   // « fait » seulement : jamais l'image, jamais pour le chauffeur
+    if ($level === 'full' || $level === 'own') { $ids = []; $wed = false; foreach ($all as $r) if ($r['kind'] === 'doc') { if ($r['cat'] === 'wed') $wed = true; else $ids[(int)$r['num']] = 1; } $o['docs'] = ['ids' => array_keys($ids), 'wed' => $wed, 'couple_q' => task_docs_couple()]; }   // « fait » seulement : jamais l'image, jamais pour le chauffeur
     $cars = $t['car_id'] || ($level === 'own' && ($t['stage'] === 'odo_start' || $t['status'] === 'back')) ? task_cars() : [];
     if ($t['car_id'] && ($c = array_column($cars, null, 'id')[(int)$t['car_id']] ?? null)) $o['car'] = $c;
     if ($level === 'own' && $cars) $o['cars'] = $cars;
@@ -266,7 +268,7 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
                 $have = []; $wed = false;
                 foreach (q("SELECT num,cat FROM app_rec WHERE ev=? AND kind='doc'", [$ev])->fetchAll() as $r) { if ($r['cat'] === 'wed') $wed = true; else $have[(int)$r['num']] = 1; }
                 $miss = []; for ($i = 1; $i <= $pax; $i++) if (!isset($have[$i])) $miss[] = $i;
-                $couple = !empty($in['couple']) && $in['couple'] !== 'false'; $gap = task_text($in['text'] ?? '', 300); $short = $miss || ($couple && !$wed);
+                $couple = task_docs_couple() && !empty($in['couple']) && $in['couple'] !== 'false'; $gap = task_text($in['text'] ?? '', 300); $short = $miss || ($couple && !$wed);
                 if ($short && mb_strlen($gap) < 3) throw new TaskError($miss ? 'docs_miss' : 'docs_wed');   // obligatoire : on ne passe qu'en disant pourquoi, et la direction le sait
                 task_rec($u, $ev, 'docs', $cid, ['num' => $pax, 'body' => $short ? $gap : '', 'data' => ['couple' => $couple, 'wed' => $wed, 'miss' => $miss, 'gap' => $short]]); $move('docs');
                 if ($short) $after[] = fn() => app_report($u, $s, 'docs', '');   // pas le motif ni de nom dans l'avis : la direction le lit dans le dossier
