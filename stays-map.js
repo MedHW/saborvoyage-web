@@ -19,16 +19,18 @@ const lang=()=>document.documentElement.lang||'fr';
 const AR=()=>lang()==='ar';
 const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 const ms=d=>still()?0:d;
-const mobile=()=>matchMedia('(max-width:720px)').matches;
+const phone=()=>matchMedia('(max-width:720px)').matches;
+/* carte étroite (téléphone, ou demi-largeur à côté de la liste des logements) : la fiche monte du bas au lieu de s'ouvrir sur le côté */
+const mobile=()=>S.root&&S.root.clientWidth?S.root.clientWidth<=720:phone();
 const okp=p=>p&&p.lat!=null&&p.lng!=null&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180;
 const soft=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const HOME={lat:31.629,lng:-7.99};/* Marrakech */
 
-const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'4',lv:[8,9]}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien ; lv : niveau de tuiles le plus fin du dessin entier, puis du centre (0 : aucun) */;
+const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'5',lv:[8,9]}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien ; lv : niveau de tuiles le plus fin du dessin entier, puis du centre (0 : aucun) */;
 
 /* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
 /* ok : position donnée par l'agence (lien Google Maps), donc exacte ; elle cède devant celle saisie dans l'admin */
-const FALL={majorelle:{lat:31.6371109,lng:-8.0028041,ok:true},coralia:{lat:31.581613,lng:-7.993174,ok:true},luxury:'sv-luxury',villa:{lat:31.6768086,lng:-8.0540594,ok:true},dar:{lat:35.41376,lng:-5.06926},
+const FALL={majorelle:{lat:31.6371109,lng:-8.0028041,ok:true},coralia:{lat:31.581613,lng:-7.993174,ok:true},luxury:{lat:31.5959961,lng:-8.0078606,ok:true},villa:{lat:31.6768086,lng:-8.0540594,ok:true},dar:{lat:35.41376,lng:-5.06926},
   cycas:{lat:31.5546738,lng:-7.9784015,ok:true},'prestigia-luxury-golf-pool-view-residenc':{lat:31.5959961,lng:-8.0078606,ok:true},'palm-glof-villa-4ch-piscine-privee':'mk-ourika-rd'};
 function where(r){
   const g=r.geo;
@@ -383,7 +385,7 @@ function pick(id,kb){
   const fill=()=>{panel(it);S.sm.classList.add('open');S.panel.setAttribute('aria-hidden','false');if(kb)S.panel.querySelector('.sm-x').focus({preventScroll:true})};
   fill();S.panel.classList.toggle('sm-swap',!!was);
   /* mobile : la carte entière doit tenir au-dessus de la barre du bas, sinon la fiche passe dessous */
-  if(mobile()){const r=S.sm.getBoundingClientRect(),low=innerHeight-88;if(r.bottom>low||r.top<64)scrollBy({top:Math.min(r.bottom-low,r.top-64),behavior:still()?'auto':'smooth'})}
+  if(phone()){const r=S.sm.getBoundingClientRect(),low=innerHeight-88;if(r.bottom>low||r.top<64)scrollBy({top:Math.min(r.bottom-low,r.top-64),behavior:still()?'auto':'smooth'})}
   show(1000);times()}
 function times(){const id=S.sel,it=item();
   S.sp.forEach((s,i)=>drive(it.p,s.to).then(v=>{if(S.sel!==id)return;const el=S.panel.querySelector('[data-spot="'+i+'"] .sm-t');if(el)el.innerHTML='<b translate="no">'+fmtT(v.min)+'</b><span translate="no">'+(v.est?'≈ ':'')+fmtK(v.km)+'</span>'}))}
@@ -402,11 +404,20 @@ function panel(it){
 /* mobile : la feuille se referme en la glissant vers le bas */
 function swipe(){
   let y0=null,dy=0;const P=S.panel;
-  P.addEventListener('touchstart',e=>{y0=mobile()&&e.touches.length===1&&P.scrollTop<=0?e.touches[0].clientY:null;dy=0},{passive:true});
+  P.addEventListener('touchstart',e=>{y0=phone()&&e.touches.length===1&&P.scrollTop<=0?e.touches[0].clientY:null;dy=0},{passive:true});
   P.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){if(P.style.transform)P.style.transform='';return}
     if(e.cancelable)e.preventDefault();P.classList.add('sm-drag');P.style.transform='translateY('+dy+'px)'},{passive:false});
   const up=()=>{if(y0==null)return;y0=null;P.classList.remove('sm-drag');P.style.transform='';if(dy>80)close();dy=0};
   P.addEventListener('touchend',up);P.addEventListener('touchcancel',up)}
+
+/* la liste à côté de la carte : survoler un logement désigne son repère (ou sa pastille au bord) */
+let hot='';
+function point(id){
+  if(id===hot)return;hot=id;
+  Object.values(V).forEach(v=>{Object.entries(v.pins).forEach(([k,p])=>p.el.classList.toggle('hot',k===id));(v.edge||[]).forEach(e=>e.el.classList.toggle('hot',e.id===id))})}
+const idOf=e=>{const a=e.target.closest&&e.target.closest('.stay2 a.card[href]'),m=a&&a.getAttribute('href').match(/logement\/([^/?#]+)/);return m?decodeURIComponent(m[1]):''};
+document.addEventListener('mouseover',e=>point(idOf(e)));
+document.addEventListener('focusin',e=>point(idOf(e)));
 
 /* ---------- API ---------- */
 function mount(slot){

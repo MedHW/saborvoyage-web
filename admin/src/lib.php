@@ -500,7 +500,8 @@ function exc_kikmin_migrate(): void {
 /* Positions des résidences données par l'agence (liens Google Maps, 25-12-2026). Chacune n'est posée qu'une fois (marqueur « geo_seed_<id> »)
    et seulement si la fiche n'a pas encore de position : ce qui est saisi dans l'admin n'est jamais écrasé. */
 const GEO_SEED = ['majorelle' => [31.6371109, -8.0028041], 'villa' => [31.6768086, -8.0540594], 'cycas' => [31.5546738, -7.9784015],
-    'coralia' => [31.581613, -7.993174], 'prestigia-luxury-golf-pool-view-residenc' => [31.5959961, -8.0078606]];
+    'coralia' => [31.581613, -7.993174], 'prestigia-luxury-golf-pool-view-residenc' => [31.5959961, -8.0078606],
+    'luxury' => [31.5959961, -8.0078606]]; // Luxury Golf est dans la résidence Prestigia
 function geo_seed_migrate(): void {
     static $done = false;
     if ($done) return;
