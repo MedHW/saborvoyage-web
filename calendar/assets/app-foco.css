@@ -107,3 +107,6 @@ html[data-th=dark] #lay .svc-sh .pick,html[data-th=dark] #lay .svc-sh .ib{backgr
 html[data-th=dark] #lay .svc-sh .svc-money .due dt,html[data-th=dark] #lay .svc-sh .svc-money .due dd{color:#ff8a80}
 #lay .svc-sh .svc-card{color:var(--s-ink)}
 #lay .svc-sh .svc-when span,#lay .svc-sh .svc-sub{color:var(--s-mute)}
+/* Sombre : --clay devient clair, le texte posé dessus doit suivre. */
+html .sl{color:var(--invt)}html .sl.end{color:#fff}
+.oh.now b{color:var(--invt)}
