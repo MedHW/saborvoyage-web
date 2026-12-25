@@ -135,19 +135,26 @@
 .svc-fxg i{display:none}
 @keyframes svc-in{from{opacity:0}}
 .svc[data-fx] .svc-main{z-index:1;background:none;padding:4px 8px 8px;border-radius:20px}
-.svc[data-fx]:not([data-dh=b]):not([data-dh=c]) .svc-main,.svc[data-fx][data-dh=b] .svc-m,.svc[data-fx][data-dh=c] .svc-m,.svc[data-fx][data-dh=b] .svc-ag,.svc[data-fx][data-dh=c] .svc-ag{--s-ink:#F0EADC;--s-mute:#B9B2A2;--s-line:#47433B;--s-line2:#3A3731;--td:#EE9A70;color:#F0EADC}
+.svc[data-fxs] .svc-main,.svc[data-fx]:not([data-fxs]) .svc-m,.svc[data-fx]:not([data-fxs]) .svc-ag{--s-ink:#F0EADC;--s-mute:#B9B2A2;--s-line:#47433B;--s-line2:#3A3731;--s-bg:#2B2823;--s-paper:#322E27;--td:#EE9A70;color:#F0EADC}
 /* titres des jours : sans cadre, alignés sur le bord des cartes */
 .svc[data-fx] .svc-ag{padding:16px 0 0}.svc[data-fx] .svc-ag:first-child{padding-top:8px}
 .svc[data-fx] .svc-ag h3{padding:0 0 8px!important;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:#CFC8B8;text-transform:none}
 .svc[data-fx] .svc-ag h3 em{font-size:11px;padding:2px 8px;border-radius:10px}
 .svc[data-fx] .svc-no{color:var(--s-mute);padding:0 0 8px}
 /* cartes éclairées (un foyer : lumière du haut, ombre portée vers le bas) */
-.svc[data-fx] .svc-i:not(.dim),.svc[data-fx] .svc-e:not(.dim),.svc[data-fx] .svc-p:not(.dim){--s-ink:#1C1B18;--s-mute:#6F6A5E;--s-line:#E6E0D3;color:#1C1B18;background:#FFFEFB;border-color:#F2C230;box-shadow:inset 0 1px 0 #fff,0 1px 2px #0006,0 8px 16px -8px #000a,0 0 20px -6px #f2c23066}
+.svc[data-fx] .svc-i:not(.dim),.svc[data-fx] .svc-e:not(.dim),.svc[data-fx] .svc-p:not(.dim){--s-ink:#1C1B18;--s-mute:#6F6A5E;--s-line:#E6E0D3;--s-bg:#FFFEFB;--s-paper:#F7F3EB;color:#1C1B18}
+.svc[data-fx] .svc-i:not(.dim){background:#FFFEFB;border-color:#FFFEFB;box-shadow:0 1px 2px #0006,0 8px 16px -8px #000a}
+.svc[data-fx] .svc-e:not(.dim),.svc[data-fx] .svc-p:not(.dim){box-shadow:0 1px 2px #0006,0 6px 12px -6px #000a}
+/* le cadre jaune reste réservé aux réservations externes */
+.svc[data-fx] .svc-i.ext:not(.dim){border-color:var(--s-yel);box-shadow:inset 0 0 0 1px var(--s-yel),0 1px 2px #0006,0 8px 16px -8px #000a}
+.svc[data-fx] .svc-e.ext:not(.dim),.svc[data-fx] .svc-p.ext:not(.dim){box-shadow:0 0 0 2px var(--s-yel),0 6px 12px -6px #000a}
 .svc[data-fx] .svc-i{margin-bottom:8px}
 /* cartes voilées : même cadre, même place, sans relief ni lisibilité */
-.svc[data-fx] .svc-i.dim,.svc[data-fx] .svc-e.dim,.svc[data-fx] .svc-p.dim{background:#ffffff0d;border:1px solid #ffffff14;box-shadow:none;filter:grayscale(1) blur(1.6px);opacity:.5;cursor:pointer;pointer-events:auto}
+.svc[data-fx] .svc-i.dim,.svc[data-fx] .svc-e.dim,.svc[data-fx] .svc-p.dim{background:#ffffff0d;box-shadow:none;filter:grayscale(1) blur(1.6px);opacity:.5;cursor:pointer;pointer-events:auto}
+.svc[data-fx] .svc-i.dim{border:1px solid #ffffff14}
+.svc[data-fx] .svc-e.dim,.svc[data-fx] .svc-p.dim{border-inline-start-color:#ffffff40}
 .svc[data-fx] .svc-i.dim::before{opacity:.5}
-.svc[data-fx] .svc-i.dim *,.svc[data-fx] .svc-e.dim *{color:#F0EADC}
+.svc[data-fx] .svc-i.dim *,.svc[data-fx] .svc-e.dim *,.svc[data-fx] .svc-p.dim *{color:#F0EADC}
 /* mois : décompte du voilé sur la ligne des points */
 .svc-d{position:relative}
 .svc-dots{min-height:14px}
@@ -162,39 +169,31 @@
 .svc[data-fx] .svc-main{padding-top:12px}.svc[data-fx] .svc-ag:first-child{padding-top:4px}
 .svc[data-fx] .svc-i.dim::before{background:#ffffff33}
 
-/* présentation du jour (option dh) : a feuille de calendrier, b en-tête avec surface propre, c bloc unique ; titre et services forment une seule pièce */
+/* présentation du jour (option dh, « b » par défaut) : chaque jour est un bloc, avec un en-tête à surface propre soudé à ses cartes */
 .svc{--td:#A8512D}
-.svc .dh header{color:var(--s-ink)}.svc .dh header u{text-decoration:none}.svc .dh header i{font-style:normal}
-.svc[data-dh] .svc-ag.dh{padding:12px 0 0}.svc[data-dh] .svc-ag.dh:first-child{padding-top:0}
-.svc[data-dh] .svc-ag.dh .svc-i:last-child{margin-bottom:0}
-.svc[data-dh] .svc-ag.dh .svc-no{padding:4px 0 8px;font-size:14px}
-/* a · la date est une pièce solide, comme une feuille de calendrier */
-.svc[data-dh=a] .svc-ag.dh{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:start}
-.svc[data-dh=a] .dh header{position:sticky;top:0;display:flex;flex-direction:column;align-items:center;width:44px;border-radius:10px;overflow:hidden;background:#F4EFE3;border:1px solid #D9D2C2;color:#1C1B18}
-.svc[data-dh=a] .dh header small{order:-1;align-self:stretch;text-align:center;font-size:10px;font-weight:700;letter-spacing:.09em;line-height:15px;color:#fff;background:#6B655A}
-.svc[data-dh=a] .dh header b{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.02em;padding:2px 0 4px}
-.svc[data-dh=a] .dh header i{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6F6A5E;line-height:12px;padding-bottom:4px;margin-top:-3px}
-.svc[data-dh=a] .dh header span,.svc[data-dh=a] .dh header u{display:none}
-.svc[data-dh=a] .dh.now header small{background:var(--s-clay)}
-.svc[data-dh=a] .svc-i{padding-inline:10px;gap:10px;min-height:64px}.svc[data-dh=a] .svc-i time{width:46px;font-size:17px}
-/* b et c : chaque jour est un bloc (clair ; sombre avec un filtre), le titre en fait partie */
-.svc[data-dh=b] .svc-ag.dh,.svc[data-dh=c] .svc-ag.dh{--pn:#EEE8DB;--hd:#E3DBCA;margin-top:12px;padding:0;border-radius:20px;background:var(--pn);box-shadow:inset 0 0 0 1px #1c1b180f}
-.svc[data-dh=b] .svc-ag.dh:first-child,.svc[data-dh=c] .svc-ag.dh:first-child{margin-top:0}
-.svc[data-fx][data-dh=b] .svc-ag.dh,.svc[data-fx][data-dh=c] .svc-ag.dh{--pn:#2B2823;--hd:#3A362E;background:var(--pn);box-shadow:inset 0 0 0 1px #ffffff0f}
-.svc[data-dh=b] .dl,.svc[data-dh=c] .dl{padding:0 8px 8px}
-.svc[data-dh=b] .dh header,.svc[data-dh=c] .dh header{display:flex;align-items:baseline;gap:8px}
-.svc[data-dh=b] .dh header small,.svc[data-dh=c] .dh header small,.svc[data-dh=b] .dh header i,.svc[data-dh=c] .dh header i{display:none}
-.svc[data-dh=b] .dh header b,.svc[data-dh=c] .dh header b{font-size:24px;line-height:1;font-weight:650;letter-spacing:-.02em;color:var(--c,inherit)}
-.svc[data-dh=b] .dh header span,.svc[data-dh=c] .dh header span{font-size:14px;font-weight:600;color:var(--c,var(--s-mute))}
-.svc[data-dh=b] .dh header u,.svc[data-dh=c] .dh header u{margin-inline-start:auto;font-size:12px;font-weight:500;color:var(--s-mute);white-space:nowrap}
+.svc .dh header{color:var(--s-ink)}.svc .dh header u{text-decoration:none}
+.svc[data-dh=b] .svc-ag.dh{--pn:#EEE8DB;--hd:#E3DBCA;margin-top:12px;padding:0;border-radius:20px;background:var(--pn);box-shadow:inset 0 0 0 1px #1c1b180f}
+.svc[data-dh=b] .svc-ag.dh:first-child{margin-top:0}
+.svc[data-fx]:not([data-fxs]) .svc-ag.dh{--pn:#2B2823;--hd:#3A362E;background:var(--pn);box-shadow:inset 0 0 0 1px #ffffff0f}
+.svc[data-dh=b] .dl{padding:0 8px 8px}
+.svc[data-dh=b] .svc-ag.dh .svc-i:last-child{margin-bottom:0}
+.svc[data-dh=b] .svc-ag.dh .svc-no{padding:4px 8px 8px;font-size:14px}
+.svc[data-dh=b] .dh header{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;padding:12px 16px 10px;background:var(--hd);border-radius:20px 20px 0 0;border-bottom:1px solid #1c1b1814}
+.svc[data-fx] .dh header{border-bottom-color:#ffffff12}
+.svc[data-dh=b] .dh header small,.svc[data-dh=b] .dh header i{display:none}
+.svc[data-dh=b] .dh header b{font-size:24px;line-height:1;font-weight:650;letter-spacing:-.02em;color:var(--c,inherit)}
+.svc[data-dh=b] .dh header span{font-size:14px;font-weight:600;color:var(--c,var(--s-mute))}
+.svc[data-dh=b] .dh header u{margin-inline-start:auto;font-size:12px;font-weight:500;color:var(--s-mute);white-space:nowrap}
 .svc .dh.now header{--c:var(--td)}
-/* b · en-tête avec sa propre surface, soudée au groupe de cartes */
-.svc[data-dh=b] .dh header{margin-bottom:8px;padding:12px 16px 10px;background:var(--hd);border-radius:20px 20px 0 0;border-bottom:1px solid #1c1b1814}
-.svc[data-fx][data-dh=b] .dh header{border-bottom-color:#ffffff12}
-/* c · titre et services dans le même bloc, sans surface de plus */
-.svc[data-dh=c] .dh header{padding:14px 16px 10px}
-.svc[data-fx][data-dh=b] .svc-fxg,.svc[data-fx][data-dh=c] .svc-fxg{display:none}
-.svc[data-fx][data-dh=b] .svc-main,.svc[data-fx][data-dh=c] .svc-main{padding:0 0 8px}
-.svc[data-fx][data-dh=b] .svc-m,.svc[data-fx][data-dh=c] .svc-m{padding:8px;border-radius:20px;background:linear-gradient(180deg,#322E27,#25221D);margin-bottom:12px}
-.svc[data-fx][data-dh=b] .svc-m+.svc-ag,.svc[data-fx][data-dh=c] .svc-m+.svc-ag{border-top:0;margin-top:0}
-.svc[data-dh=b] .svc-m+.svc-ag.dh,.svc[data-dh=c] .svc-m+.svc-ag.dh{margin-top:12px}
+.svc[data-fx]:not([data-fxs]) .svc-fxg{display:none}
+.svc[data-fx]:not([data-fxs]) .svc-main{padding:0 0 8px}
+.svc[data-fx]:not([data-fxs]) .svc-m{padding:8px;border-radius:20px;background:linear-gradient(180deg,#322E27,#25221D);margin-bottom:12px}
+.svc[data-fx]:not([data-fxs]) .svc-m+.svc-ag{border-top:0}
+.svc[data-dh=b] .svc-m+.svc-ag.dh{margin-top:12px}
+/* grille horaire : 00:00 visible en tête */
+.svc-hr span.z{transform:translateY(2px)}
+/* grand écran avec filtre : la colonne et la case d'aujourd'hui suivent la surface sombre */
+.svc[data-fxs] .svc-c.now{background-color:#3A342B}
+.svc[data-fxs] .svc-d.out{background:none}.svc[data-fxs] .svc-d.out .svc-dn{color:#7C766A}
+.svc[data-fxs] .svc-mo,.svc[data-fxs] .svc-e.more{color:var(--s-mute)}
+.svc-vl{align-self:center}

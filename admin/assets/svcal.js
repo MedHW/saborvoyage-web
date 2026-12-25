@@ -3,6 +3,9 @@
      const cal = SVCal.mount(el, { lang, date, view, load(from, to) -> Promise<[réservations]>, actions(ev) -> html, onAction(nom, ev, bouton), ... });
      cal.refresh()  recharge ; cal.repaint()  redessine la fiche ouverte ; cal.go(date, vue) ; cal.open(id) ; cal.close()
      SVCal.card(ev, { lang, actions })  la fiche seule, en HTML.
+   Filtre actif (semaine et mois) : les services écartés restent à leur place, voilés, avec le décompte « 2 sur 14 · 12 masquées » et « Tout afficher ».
+     filter(e)  filtre propre à la page ; filterVeils: true  le voile et le compte aussi (sinon ce qu'il écarte disparaît) ; onClearFilters()  appelé par « Tout afficher ».
+     fx: null  revient au filtre qui masque ; dh: null  revient au titre de jour simple.
    Une réservation : { id, ref, kc, ext, date, time, min, client, phone, email, pax, from, to, label, hotel, slot, vehicle, flight, seats, sign, nights, note, lang, who, whoc, state, log:[{f,old,new,by,at}], total, paid, rest, mod:{ st:'wait'|'done'|'no', label, ask:{date,time} } }
    Les montants ne s'affichent que si le serveur les a envoyés : les droits se décident là-bas, jamais ici. */
 (function () {
@@ -129,6 +132,8 @@
     var out = [], grp = [], end = -1;
     function flush() {
       if (!grp.length) return; var ends = [];
+      /* avec un filtre, les services éclairés prennent les premières colonnes : ils ne finissent jamais dans le « +N » avant les voilés */
+      if (grp.some(function (x) { return x.e.dim; })) grp.sort(function (x, y) { return (x.e.dim ? 1 : 0) - (y.e.dim ? 1 : 0) || x.a - y.a; });
       grp.forEach(function (x) { var i = 0; while (ends[i] !== undefined && ends[i] > x.a) i++; ends[i] = x.b; x.l = i; });
       var n = ends.length;
       if (n > cap) { var hid = grp.filter(function (x) { return x.l >= cap - 1; }); grp = grp.filter(function (x) { return x.l < cap - 1; }); grp.push({ more: hid.length, a: Math.min.apply(null, hid.map(function (x) { return x.a; })), b: Math.max.apply(null, hid.map(function (x) { return x.b; })), l: cap - 1 }); n = cap; }
@@ -139,7 +144,7 @@
   }
 
   function mount(el, opt) {
-    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'], fx: null, dh: null }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
+    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'], fx: 'p', dh: 'b' }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
     var S = { date: o.date || maNow().d, view: o.view || 'day', ev: [], cache: {}, only: {}, open: null, sig: '', err: false, seq: 0, dead: false };
     if (o.views.indexOf(S.view) < 0) S.view = o.views[0];
     var T = function (k) { return tr(k, o.lang); };
@@ -157,10 +162,18 @@
     }
     function put(node, html) { if (node._h !== html) { node.innerHTML = html; node._h = html; return true; } return false; }
     function pass(e) { return !o.filter || o.filter(e); }
+    /* un filtre est-il posé ? couleurs de la légende (jamais en vue Jour) et, avec o.filterVeils, le filtre propre de la page (o.filter) */
+    function active() { return S.view !== 'day' && (Object.keys(S.only).length > 0 || (!!o.filterVeils && S.ev.some(function (e) { return !pass(e); }))); }
+    function clearAll() { S.only = {}; if (o.onClearFilters) o.onClearFilters(); paint(); }
     function vis() {
-      var f = S.view === 'day' ? {} : S.only, on = Object.keys(f).filter(function (k) { return k !== 'ext'; }), veil = !!o.fx && Object.keys(f).length > 0;
-      /* avec un fond de filtre (o.fx) les services écartés restent à leur place, voilés : on voit ce qui manque */
-      return S.ev.filter(function (e) { var ok = (!on.length || f[kc(e)]) && (!f.ext || e.ext); e.dim = veil && pass(e) && !ok; return pass(e) && (ok || veil); });
+      var f = S.view === 'day' ? {} : S.only, on = Object.keys(f).filter(function (k) { return k !== 'ext'; }), veil = !!o.fx && active();
+      /* avec un filtre, les services écartés restent à leur place, voilés : on voit ce qui manque. Ce que o.filter écarte disparaît, sauf si la page demande de le voiler aussi (o.filterVeils) */
+      return S.ev.filter(function (e) {
+        var okc = (!on.length || f[kc(e)]) && (!f.ext || e.ext), okp = pass(e);
+        if (!veil) { e.dim = false; return okp && okc; }
+        if (!okp && !o.filterVeils) { e.dim = false; return false; }
+        e.dim = !(okc && okp); return true;
+      });
     }
     /* une demande de changement en attente apparaît aussi à la date demandée */
     function onDay(list, d) {
@@ -187,10 +200,10 @@
     /* un filtre de couleur est actif (semaine et mois seulement) : toute la surface du calendrier change de matière */
     function paintFx() {
       vis(); /* met à jour les services voilés avant de compter */
-      var on = S.view !== 'day' && Object.keys(S.only).length > 0, k = o.fx && on ? o.fx : '';
-      if (k) el.setAttribute('data-fx', k); else el.removeAttribute('data-fx'); if (o.dh) el.setAttribute('data-dh', o.dh); else el.removeAttribute('data-dh'); fb.hidden = !k;
+      var on = active(), k = o.fx && on ? o.fx : '';
+      if (k) el.setAttribute('data-fx', k); else el.removeAttribute('data-fx'); if (k && (wide() || !o.dh)) el.setAttribute('data-fxs', '1'); else el.removeAttribute('data-fxs'); if (o.dh) el.setAttribute('data-dh', o.dh); else el.removeAttribute('data-dh'); fb.hidden = !k;
       if (!k) { fb.innerHTML = ''; fb._h = null; fxo._h = null; fxo.innerHTML = ''; return; }
-      var sp = span(), t = 0, n = 0; S.ev.forEach(function (e) { if (!pass(e) || e.date < sp[0] || e.date > sp[1]) return; t++; if (!e.dim) n++; });
+      var sp = span(), t = 0, n = 0; S.ev.forEach(function (e) { if ((!o.filterVeils && !pass(e)) || e.date < sp[0] || e.date > sp[1]) return; t++; if (!e.dim) n++; });
       var h = t - n, none = t > 0 && !n, l = o.lang, w = h === 1 ? 1 : 2;
       var msg = !t ? tr('fnone', l) : none ? tr('fzero', l).replace('%h', h) : tr('fcount', l).replace('%n', n).replace('%t', t).replace('%h', h).replace('%s', tr('fmask' + w, l));
       fb.className = 'svc-fb' + (none ? ' zero' : '');
@@ -218,7 +231,7 @@
     /* un jour de la liste : sans o.dh, le titre classique ; avec o.dh (a, b, c) une présentation éditoriale du jour */
     function dayAg(d, ev, now, cross, plain) {
       if (!o.dh) return '<section class="svc-ag' + (d === now ? ' now' : '') + '"><h3>' + esc(cap(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }))) + (d === now ? '<em>' + esc(T('today')) + '</em>' : '') + '</h3>' + (ev.length ? ev.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</section>';
-      var t = ev.length, n = ev.filter(function (e) { return !e.dim; }).length, filt = !!o.fx && S.view !== 'day' && Object.keys(S.only).length > 0;
+      var t = ev.length, n = ev.filter(function (e) { return !e.dim; }).length, filt = !!o.fx && active();
       var wd = fmt(d, o.lang, { weekday: 'long' }), sh = fmt(d, o.lang, { weekday: 'short' }).replace(/\./g, '').toUpperCase().slice(0, o.lang === 'ar' ? 9 : 3), mo = cross || plain === 'm' ? fmt(d, o.lang, { month: 'short' }).replace(/\./g, '') : '';
       var cnt = !t ? '' : filt ? tr('fcount', o.lang).replace('%n', n).replace('%t', t).replace(' · %h %s', '') : t + ' ' + tr(t === 1 ? 'sv1' : 'sv2', o.lang);
       return '<section class="svc-ag dh' + (d === now ? ' now' : '') + '"><header' + (d === now ? ' aria-current="date"' : '') + '><small>' + esc(sh) + '</small><b>' + pd(d).getUTCDate() + '</b>' + (mo ? '<i>' + esc(mo) + '</i>' : '') + '<span>' + esc(cap(wd)) + (mo ? ' · ' + esc(mo) : '') + '</span><u>' + esc(cnt) + '</u></header><div class="dl">' + (ev.length ? ev.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</div></section>';
@@ -231,7 +244,7 @@
         var ev = onDay(L, d).sort(function (a, b) { return (a.dim ? 1 : 0) - (b.dim ? 1 : 0); }), out = d.slice(0, 7) !== S.date.slice(0, 7), max = 3, hd = ev.filter(function (e) { return e.dim; }).length, vl = hd ? '<u class="svc-vl" title="' + esc(tr('fmask' + (hd === 1 ? 1 : 2), o.lang)) + '">+' + hd + '</u>' : '';
         h += '<div class="svc-d' + (out ? ' out' : '') + (d === now ? ' now' : '') + (d === S.date ? ' sel' : '') + '" data-d="' + d + '"><button type="button" class="svc-dn" data-dn="' + d + '" aria-label="' + esc(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + ev.length) + '">' + pd(d).getUTCDate() + '</button>';
         if (w) { h += ev.slice(0, ev.length > max ? max - 1 : max).map(pill).join('') + (ev.length > max ? '<button type="button" class="svc-mo" data-dn="' + d + '">+ ' + (ev.length - max + 1) + ' ' + esc(T('more')) + '</button>' : '') + vl; }
-        else h += '<span class="svc-dots">' + ev.slice(0, ev.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + (e.dim ? ' dim' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (ev.length > 4 ? '<u>+' + (ev.length - 3) + '</u>' : '') + vl + '</span>';
+        else { var lit = ev.filter(function (e) { return !e.dim; }); h += '<span class="svc-dots">' + lit.slice(0, lit.length > 4 ? 3 : 4).map(function (e) { return '<i class="' + (e.ext ? 'ext' : '') + '" style="--k:' + KINDS[kc(e)] + '"></i>'; }).join('') + (lit.length > 4 ? '<u>+' + (lit.length - 3) + '</u>' : '') + vl + '</span>'; }
         h += '</div>';
       }
       h += '</div></div>';
@@ -256,7 +269,7 @@
           if (un.length) cols.unshift({ d: S.date, ev: un, h: '<div class="svc-ch p un"><i class="svc-av un">?</i><span>' + esc(T('nowho')) + '</span></div>' });
         } else cols.push({ d: S.date, ev: ev, h: null });
       }
-      var lo = 7 * 60, hi = 22 * 60, any = false;
+      var lo = 0, hi = 1440, any = false; /* la journée entière, de 00:00 à 23:00 */
       cols.forEach(function (c) { c.t = c.ev.filter(function (e) { return mins(e.time) !== null; }); c.u = c.ev.filter(function (e) { return mins(e.time) === null; }); if (c.u.length) any = true; c.t.forEach(function (e) { var a = mins(e.time); lo = Math.min(lo, Math.floor(a / 60) * 60); hi = Math.max(hi, Math.min(1440, Math.ceil((a + (+e.min || 45)) / 60) * 60)); }); });
       if (cols.some(function (c) { return c.d === now.d; })) { lo = Math.min(lo, Math.floor(now.m / 60) * 60); hi = Math.max(hi, Math.min(1440, Math.floor(now.m / 60) * 60 + 60)); }
       var H = (hi - lo) / 60 * PX, y = function (m) { return (m - lo) / 60 * PX; }, multi = cols.length > 1;
@@ -265,7 +278,7 @@
       if (cols[0].h !== null) h += '<div class="svc-gh"><div class="svc-g0"></div>' + cols.map(function (c) { return c.h; }).join('') + '</div>';
       if (any) h += '<div class="svc-gu"><div class="svc-g0">' + esc(T('notime')) + '</div>' + cols.map(function (c) { return '<div>' + c.u.map(pill).join('') + '</div>'; }).join('') + '</div>';
       h += '<div class="svc-gb" style="height:' + H + 'px;--px:' + PX + 'px"><div class="svc-hr">';
-      for (var m = lo; m < hi; m += 60) h += '<span style="top:' + y(m) + 'px">' + (m === lo ? '' : hm(m)) + '</span>';
+      for (var m = lo; m < hi; m += 60) h += '<span' + (m === lo ? ' class="z"' : '') + ' style="top:' + y(m) + 'px">' + hm(m) + '</span>';
       h += '</div>';
       cols.forEach(function (c) {
         h += '<div class="svc-c' + (c.d === now.d ? ' now' : '') + '">';
@@ -281,6 +294,13 @@
       return h + '</div></div>';
     }
     function scroller() { return main.scrollHeight > main.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(main).overflowY) ? main : null; }
+    /* la grille s'ouvre à la hauteur du premier service ; sans service, à l'heure qu'il est (aujourd'hui) ou à 8 h */
+    function anchor() {
+      var g = main.querySelector('.svc-g'); if (!g) return;
+      var s = span(), ev = vis().filter(function (e) { return e.date >= s[0] && e.date <= s[1] && mins(e.time) !== null; }), n = maNow();
+      var m = ev.length ? Math.min.apply(null, ev.map(function (e) { return mins(e.time); })) - 30 : n.d >= s[0] && n.d <= s[1] ? n.m - 60 : 8 * 60;
+      main.scrollTop = Math.max(0, (m - +g.dataset.lo) / 60 * 52);
+    }
     function paint(dir) {
       if (S.dead) return;
       paintBar(); paintLeg(); paintFx();
@@ -291,7 +311,7 @@
       main.className = 'svc-main v-' + (grid ? 'grid' : S.view);
       if (dir !== undefined) {
         main.scrollLeft = 0; main.scrollTop = 0;
-        if (grid) { var g = main.querySelector('.svc-g'), ev = vis().filter(function (e) { var s = span(); return e.date >= s[0] && e.date <= s[1] && mins(e.time) !== null; }), n = maNow(), s = span(); var m = n.d >= s[0] && n.d <= s[1] ? n.m - 60 : ev.length ? Math.min.apply(null, ev.map(function (e) { return mins(e.time); })) - 30 : 8 * 60; if (g) main.scrollTop = Math.max(0, (m - +g.dataset.lo) / 60 * 52); }
+        if (grid) anchor();
         else if (S.view === 'week') { var t = main.querySelector('.svc-ag.now'); if (t && t.offsetTop > 40) main.scrollTop = t.offsetTop - main.offsetTop; }
         move(dir);
       }
@@ -307,12 +327,12 @@
     function load(dir) {
       var s = span(), key = s.join(), n = ++S.seq, had = S.cache[key];
       if (had) S.ev = had; else if (dir !== undefined) S.ev = S.ev.filter(function (e) { return e.date >= s[0] && e.date <= s[1]; });
-      if (dir !== undefined) paint(dir);
+      S.pend = dir !== undefined && !had; if (dir !== undefined) paint(dir);
       el.classList.toggle('busy', !had);
       return Promise.resolve(o.load(s[0], s[1])).then(function (ev) {
         ev = ev || []; S.cache[key] = ev; var ks = Object.keys(S.cache); if (ks.length > 12) delete S.cache[ks[0]];
         if (S.dead || n !== S.seq) return;
-        el.classList.remove('busy'); S.err = false; S.ev = ev; paint(); repaint();
+        el.classList.remove('busy'); S.err = false; S.ev = ev; paint(); if (S.pend) { S.pend = false; anchor(); } repaint();
       }, function () { if (S.dead || n !== S.seq) return; el.classList.remove('busy'); S.err = true; paint(); });
     }
 
@@ -339,11 +359,11 @@
       var b = x.target.closest('button,[data-d]'); if (!b || !el.contains(b)) return;
       if (sh && sh.box.contains(b)) { var e = find(S.open); if (b.dataset.act && e && o.onAction) o.onAction(b.dataset.act, e, b); return; }
       var a = b.dataset.svc;
-      if (a === 'x') { S.only = {}; paint(); } else if (a === 'p') step(-1); else if (a === 'n') step(1); else if (a === 'r') load(0);
+      if (a === 'x') clearAll(); else if (a === 'p') step(-1); else if (a === 'n') step(1); else if (a === 'r') load(0);
       else if (a === 't') { var n = maNow().d; go(n, null, n > S.date ? 1 : n < S.date ? -1 : 0); }
       else if (b.dataset.view) { if (b.dataset.view !== S.view) go(S.date, b.dataset.view, 0); }
       else if (b.dataset.k) { if (S.view === 'day') return; var was = Object.keys(S.only).length; if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); if (!was && o.fx) reveal(); }
-      else if (b.dataset.ev) { if (b.classList.contains('dim')) { S.only = {}; paint(); } else open(b.dataset.ev, b); }
+      else if (b.dataset.ev) { if (b.classList.contains('dim')) clearAll(); else open(b.dataset.ev, b); }
       else if (b.dataset.dn && (wide() || S.view !== 'month')) go(b.dataset.dn, 'day', 0);
       else { var d = b.dataset.dn || b.dataset.d; if (d && !wide() && S.view === 'month') { if (d.slice(0, 7) !== S.date.slice(0, 7)) go(d, null, d > S.date ? 1 : -1); else if (d !== S.date) { S.date = d; paint(); if (o.onNav) o.onNav(d, S.view); var ag = main.querySelector('.svc-ag'); if (ag && ag.animate && !calm()) ag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); } } }
     }
