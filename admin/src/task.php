@@ -8,7 +8,12 @@ declare(strict_types=1);
 
 const TASK_CAR = ['manifest', 'odo_start', 'car', 'road', 'odo_end', 'close'];
 /** Étapes par type de service. Check-in : pas de voiture, manifeste obligatoire. Check-out : sans manifeste (décision de Mohamed). */
-const TASK_FLOW = ['ci' => ['manifest', 'road', 'close'], 'co' => ['road', 'close']];
+const TASK_FLOW = ['ci' => ['manifest', 'docs', 'road', 'close'], 'co' => ['road', 'close']];
+const TASK_DOC_MAX = 20;           // personnes par réservation
+const TASK_DOCS_LEGACY_OK = true;  // applications d'avant l'étape « documents » : leur check-in passe, signalé à la direction. false quand toutes seront à jour
+/** Question « couple » et acte de mariage : éteintes de série (avis juridique en attente) ; la direction les allume dans Suivi. Les photos d'identité, elles, sont toujours demandées. */
+function task_docs_couple(): bool { return function_exists('nt_meta_get') && nt_meta_get('docs_couple') === '1'; }
+const TASK_DOC_KINDS = ['idc', 'wed'];   // pièces d'identité et acte de mariage : jamais visibles par le chauffeur, même les siennes
 const TASK_CHECKS = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'];   // 0 bon · 1 à surveiller · 2 problème
 const TASK_EXP = ['fuel', 'parking', 'toll', 'wash', 'other'];
 const TASK_CUR = ['MAD', 'EUR', 'USD', 'GBP'];
@@ -76,14 +81,19 @@ function app_file_put(array $u, string $kind, string $ev, string $b64): int {
 function app_file_get(int $id): ?array { ensure_task_schema(); return q('SELECT * FROM app_file WHERE id=?', [$id])->fetch() ?: null; }
 /** Compte de l'application ou du calendrier : la direction voit tout, le chauffeur ses propres photos, le responsable des conducteurs seulement compteur et voiture. */
 function app_file_can(array $u, array $f): bool {
+    if (in_array($f['kind'], TASK_DOC_KINDS, true)) return tc_sees_money($u);   // pièces d'identité : la direction seulement, une fois envoyées
     if (tc_sees_money($u) || (int)$f['uid'] === (int)$u['id']) return true;
     return in_array($f['kind'], ['odo', 'veh'], true) && task_is_fleet($u);
+}
+/** Chaque ouverture d'une pièce d'identité ou d'un acte laisse une trace : qui, quand, quel service. */
+function app_file_audit(array $u, ?array $f): void {
+    if ($f && in_array($f['kind'], TASK_DOC_KINDS, true)) audit('doc_ouvert', ['id' => $u['id'] ?? null, 'username' => isset($u['username']) ? (string)$u['username'] : ''], 'booking', substr((string)$f['ev'], 0, 10), (string)$f['ev'] . ' · fichier ' . (int)$f['id']);
 }
 function app_file_send(?array $f): never {
     $p = $f ? app_file_path((string)$f['name']) : null;
     if (!$p) { http_response_code(404); header('Cache-Control: no-store'); exit('Not found'); }
     header('Content-Type: image/jpeg'); header('Content-Length: ' . filesize($p)); header('X-Content-Type-Options: nosniff'); header('Content-Disposition: inline; filename="photo-' . (int)$f['id'] . '.jpg"');
-    header('Cache-Control: private, no-store');   // jamais gardée dans un navigateur partagé
+    header('Cache-Control: private, no-store, max-age=0'); header('Pragma: no-cache'); header('X-Robots-Tag: noindex, noarchive'); if (in_array($f['kind'], TASK_DOC_KINDS, true)) header('Content-Disposition: inline; filename="doc.jpg"');   // jamais gardée dans un navigateur partagé
     readfile($p); exit;
 }
 
@@ -162,6 +172,7 @@ function task_flags(array $t, array $recs): array {
         if ($r['kind'] === 'arrive' && $r['lat'] === null) $f[] = 'nopos';
         if ($r['kind'] === 'car' && in_array(2, (json_decode((string)$r['data'], true) ?: []), true)) $f[] = 'car';
         if ($r['kind'] === 'exp' && !$r['file']) $f[] = 'noticket';
+        if ($r['kind'] === 'docs') { $d = json_decode((string)$r['data'], true) ?: []; if (!empty($d['gap'])) $f[] = 'docs_gap'; if (!empty($d['legacy'])) $f[] = 'docs_legacy'; }
     }
     $pr = array_values(array_filter($recs, fn($r) => $r['kind'] === 'pay'));
     if (!$pr && $t['status'] !== 'run') $f[] = 'paymiss';
@@ -198,16 +209,19 @@ function task_pay_check(string $ref, string $m, $amount, string $text): array {
     return ['cat' => $m, 'amount' => $a, 'cur' => $cur, 'body' => $text, 'data' => $st['known'] ? ['due' => $due] : null, 'due' => $due, 'short' => $st['known'] && $a < $due];
 }
 /** Dossier d'un service pour une personne. $level décide de tout ce qui sort : rien d'autre ne filtre plus loin. */
-function task_view(array $t, string $level, int $uid = 0): array {
+function task_view(array $t, string $level, int $uid = 0, bool $legacy = false): array {
     $sn = json_decode((string)$t['snap'], true) ?: [];
-    $o = ['ev' => $t['ev'], 'kind' => $t['kind'], 'who' => $t['who'], 'day' => $t['day'], 'stage' => $t['stage'], 'status' => $t['status'], 'flow' => task_flow((string)$t['kind']), 'started_at' => $t['started_at'], 'sent_at' => $t['sent_at'], 'ok_at' => $t['ok_at'], 'level' => $level];
+    $o = ['ev' => $t['ev'], 'kind' => $t['kind'], 'who' => $t['who'], 'day' => $t['day'], 'stage' => $t['stage'], 'status' => $t['status'], 'flow' => $legacy ? array_values(array_diff(task_flow((string)$t['kind']), ['docs'])) : task_flow((string)$t['kind']), 'started_at' => $t['started_at'], 'sent_at' => $t['sent_at'], 'ok_at' => $t['ok_at'], 'level' => $level];
+    if ($legacy && $o['stage'] === 'docs') $o['stage'] = 'road';   // application d'avant l'étape « documents » : elle ne la connaît pas, elle continue
     $o['snap'] = array_intersect_key($sn, array_flip(['time', 'client', 'pax', 'from', 'to', 'label', 'hotel', 'ref', 'km', 'vehicle']));
     if ($level === 'stage') return $o;
     $all = task_recs((string)$t['ev']); $recs = array_filter($all, fn($r) => !in_array($r['kind'], ['km_no', 'km_ask', 'km_mark'], true));   // essais refusés : fiche de la voiture, côté direction
     if ($level === 'car') $recs = array_filter($recs, fn($r) => in_array($r['kind'], ['start', 'odo_start', 'odo_end', 'car', 'arrive', 'sent'], true));
     if ($level === 'own') $recs = array_filter($recs, fn($r) => (int)$r['uid'] === $uid || in_array($r['kind'], ['ok', 'back'], true));
+    if ($level !== 'full') $recs = array_filter($recs, fn($r) => $r['kind'] !== 'doc');   // les photos de pièces d'identité ne sortent que vers la direction : le chauffeur voit seulement « fait »
     $o += ['km_start' => $t['km_start'] === null ? null : (int)$t['km_start'], 'km_end' => $t['km_end'] === null ? null : (int)$t['km_end'], 'ok_by' => $t['ok_by']];
     if ($level !== 'car') $o['note'] = $t['note'];
+    if ($level === 'full' || $level === 'own') { $ids = []; $wed = false; foreach ($all as $r) if ($r['kind'] === 'doc') { if ($r['cat'] === 'wed') $wed = true; else $ids[(int)$r['num']] = 1; } $o['docs'] = ['ids' => array_keys($ids), 'wed' => $wed, 'couple_q' => task_docs_couple()]; }   // « fait » seulement : jamais l'image, jamais pour le chauffeur
     $cars = $t['car_id'] || ($level === 'own' && in_array($t['status'], ['run', 'back'], true)) ? task_cars() : [];
     if ($t['car_id'] && ($c = array_column($cars, null, 'id')[(int)$t['car_id']] ?? null)) $o['car'] = $c;
     if ($level === 'own' && $cars) $o['cars'] = array_map(fn($c) => $c + ['state' => function_exists('veh_state') ? veh_state($c['id']) : null], $cars);
@@ -273,6 +287,9 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
         if (!in_array($t['status'], ['run', 'back'], true)) throw new TaskError('locked', 409);
     }
     $back = $t && $t['status'] === 'back'; $stage = (string)($t['stage'] ?? '');
+    $dv = (int)($in['dv'] ?? 0) >= 2;   // l'application connaît l'étape « documents »
+    $lskip = !$dv && TASK_DOCS_LEGACY_OK && $act === 'arrive' && $stage === 'docs' && !$back;   // vieille application : elle ne peut pas la faire ; passe, signalé
+    if ($lskip) $stage = 'road';
     $need = function (string $st) use ($stage, $back, $flow) { if (!in_array($st, $flow, true)) throw new TaskError('order', 409); if ($stage !== $st && !$back) throw new TaskError('order', 409); };
     $next = fn(string $st) => $flow[array_search($st, $flow, true) + 1];
     $img = (string)($in['img'] ?? ''); $photo = function (string $k, bool $must = true) use ($u, $ev, $img) { if ($img === '') { if ($must) throw new TaskError('img_none'); return null; } return app_file_put($u, $k, $ev, $img); };
@@ -308,6 +325,21 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
                 q('INSERT INTO app_task (ev,kind,uid,who,day,stage,status,snap,started_at) VALUES (?,?,?,?,?,?,?,?,?)', [$ev, $kind, (int)$u['id'], tc_label($u), $s['day'], $flow[0], 'run', json_encode($snap, JSON_UNESCAPED_UNICODE), gmdate('Y-m-d H:i:s')]);
                 if ($s['state'] === 'todo') $after[] = fn() => app_set_state($s, 'doing', $u['username'], $pos);
                 break;
+            case 'doc':
+                $need('docs'); $n = (int)($in['n'] ?? 0); $ty = (string)($in['ty'] ?? 'id');
+                if ($n < 1 || $n > TASK_DOC_MAX || !in_array($ty, ['id', 'wed'], true)) throw new TaskError('doc_bad');
+                $f = $photo($ty === 'wed' ? 'wed' : 'idc');   // une photo reprise s'ajoute : la plus récente compte, rien ne s'efface
+                task_rec($u, $ev, 'doc', $cid, ['num' => $n, 'cat' => $ty, 'file' => $f]); break;
+            case 'docs_done':
+                $need('docs'); $pax = (int)($in['pax'] ?? 0); if ($pax < 1 || $pax > TASK_DOC_MAX) throw new TaskError('doc_bad');
+                $have = []; $wed = false;
+                foreach (q("SELECT num,cat FROM app_rec WHERE ev=? AND kind='doc'", [$ev])->fetchAll() as $r) { if ($r['cat'] === 'wed') $wed = true; else $have[(int)$r['num']] = 1; }
+                $miss = []; for ($i = 1; $i <= $pax; $i++) if (!isset($have[$i])) $miss[] = $i;
+                $couple = task_docs_couple() && !empty($in['couple']) && $in['couple'] !== 'false'; $gap = task_text($in['text'] ?? '', 300); $short = $miss || ($couple && !$wed);
+                if ($short && mb_strlen($gap) < 3) throw new TaskError($miss ? 'docs_miss' : 'docs_wed');   // obligatoire : on ne passe qu'en disant pourquoi, et la direction le sait
+                task_rec($u, $ev, 'docs', $cid, ['num' => $pax, 'body' => $short ? $gap : '', 'data' => ['couple' => $couple, 'wed' => $wed, 'miss' => $miss, 'gap' => $short]]); $move('docs');
+                if ($short) $after[] = fn() => app_report($u, $s, 'docs', '');   // pas le motif ni de nom dans l'avis : la direction le lit dans le dossier
+                break;
             case 'manifest':
                 $need('manifest'); task_rec($u, $ev, 'manifest', $cid, ['file' => $photo('manifest'), 'pos' => $pos]); $move('manifest'); break;
             case 'odo_start': case 'odo_end':
@@ -340,6 +372,7 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
                 $a = task_amount($in['amount'] ?? ''); if (!$a) throw new TaskError('amount');
                 task_rec($u, $ev, 'exp', $cid, ['amount' => $a, 'cur' => 'MAD', 'cat' => $cat, 'body' => task_text($in['text'] ?? ''), 'file' => $photo('receipt', $cat !== 'parking'), 'pos' => $pos]); break;   // un gardien de parking ne donne pas toujours de ticket : accepté, mais signalé
             case 'arrive':
+                if ($lskip && q("UPDATE app_task SET stage='road' WHERE ev=? AND stage='docs'", [$ev])->rowCount() === 1) { task_rec($u, $ev, 'docs', $cid . ':d', ['num' => 0, 'data' => ['legacy' => true, 'gap' => true]]); $after[] = fn() => app_report($u, $s, 'docs', ''); }
                 $need('road'); $d = null;
                 if ($pos && isset($s['tlat'], $s['tlng'])) $d = (int)round(app_dist_m($pos['lat'], $pos['lng'], (float)$s['tlat'], (float)$s['tlng']));
                 task_rec($u, $ev, 'arrive', $cid, ['num' => $d, 'pos' => $pos]); $move('road'); break;
@@ -395,4 +428,16 @@ function task_review(array $by, string $ev, string $do, string $note, array $in 
     if ($d) app_notify((int)$d['id'], $do === 'ok' ? 'approved' : 'returned', app_t($do === 'ok' ? 'approved' : 'returned', app_lang_of($d), trim(($s['time'] ?? '') . ' ' . ($s['from'] ?? $s['label'] ?? ''))), $note, $ev, 'rvd:' . $ev . ':' . bin2hex(random_bytes(3)), $by['name']);
     app_rev_bump();
     return task_get($ev);
+}
+
+/** Plan de suppression des pièces d'identité (NON activé : la règle de Mohamed est que rien ne s'efface).
+    Active seulement si cfg()['docs_keep_days'] est un nombre > 0 ; ne supprime que le fichier sur disque, la ligne reste (trace). $dry : compte sans rien effacer. Aucun appel automatique pour l'instant. */
+function task_docs_purge(?int $days = null, bool $dry = true): int {
+    ensure_task_schema(); $days ??= (int)(cfg()['docs_keep_days'] ?? 0); if ($days < 1) return 0;
+    $cut = gmdate('Y-m-d H:i:s', time() - $days * 86400); $n = 0;
+    foreach (q("SELECT * FROM app_file WHERE kind IN ('idc','wed') AND created_at<?", [$cut])->fetchAll() as $f) {
+        $p = app_file_path((string)$f['name']); if (!$p) continue; $n++;
+        if (!$dry) { @unlink($p); audit('doc_purge', null, 'booking', substr((string)$f['ev'], 0, 10), (string)$f['ev'] . ' · fichier ' . (int)$f['id']); }
+    }
+    return $n;
 }

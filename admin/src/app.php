@@ -284,7 +284,7 @@ function app_action(string $act, array $u, array $s, ?array $pos): ?string {
     if ($s['state'] !== 'doing') return $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.';
     app_set_state($s, 'done', $u['username'], $pos, 'manual'); return null;
 }
-const APP_ISSUES = ['noshow' => ['fr' => 'client absent', 'en' => 'client not there', 'es' => 'cliente ausente', 'ar' => 'العميل غائب'], 'clientlate' => ['fr' => 'client en retard', 'en' => 'client late', 'es' => 'cliente con retraso', 'ar' => 'العميل متأخر'],
+const APP_ISSUES = ['docs' => ['fr' => 'documents du check-in incomplets', 'en' => 'check-in documents incomplete', 'es' => 'documentos del check-in incompletos', 'ar' => 'مستندات تسجيل الوصول ناقصة'], 'noshow' => ['fr' => 'client absent', 'en' => 'client not there', 'es' => 'cliente ausente', 'ar' => 'العميل غائب'], 'clientlate' => ['fr' => 'client en retard', 'en' => 'client late', 'es' => 'cliente con retraso', 'ar' => 'العميل متأخر'],
     'breakdown' => ['fr' => 'panne / accident', 'en' => 'breakdown / accident', 'es' => 'avería / accidente', 'ar' => 'عطل / حادث'], 'car' => ['fr' => 'voiture à vérifier', 'en' => 'car needs checking', 'es' => 'coche por revisar', 'ar' => 'السيارة تحتاج فحصًا'], 'other' => ['fr' => 'autre', 'en' => 'other', 'es' => 'otro', 'ar' => 'أخرى']];
 /** Un chauffeur signale un problème sur un service : alerte à la direction (application + Telegram privé) et au tema du groupe. */
 function app_report(array $u, array $s, string $kind, string $text): void {
