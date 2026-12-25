@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_app_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'team_views', 'dcr'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'dcr'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }

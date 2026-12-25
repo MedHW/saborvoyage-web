@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -124,6 +124,13 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
     if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet($au), 'now' => gmdate('c')]); }
+    if ($api === 'crew') { if (!app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => veh_fleet_view($au), 'now' => gmdate('c')]); }   // jefe de conductores: sin importes
+    if ($api === 'veh') {   // estado del vehículo: cada chófer (jefe incluido) declara y ve SOLO lo suyo; no se edita ni se borra
+        if (app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
+        if ($method === 'POST') { [$okv, $ev2] = veh_log($au, (string)($in['ev'] ?? ''), (string)($in['phase'] ?? 'check'), $in); $okv ? json_out(['ok' => true, 'warn' => $ev2]) : json_out(['error' => $ev2], $ev2 === 'forbidden' ? 403 : 400); }
+        json_out(['history' => veh_history((int)$au['id'], 20), 'checks' => VEH_CHECKS]);
+    }
+    if ($api === 'driver/fleet' && $method === 'POST') { [$okf, $ef] = veh_set_fleet($au, (int)($in['id'] ?? 0), !empty($in['on'])); $okf ? json_out(['ok' => true]) : json_out(['error' => $ef], $ef === 'forbidden' ? 403 : 404); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');

@@ -12,7 +12,7 @@ file_put_contents($conf, '<?php return ' . var_export(['dsn' => getenv('SV_DSN')
 $srv = [];
 register_shutdown_function(function () use ($conf, &$srv, $tmp) { @unlink($conf); foreach ($srv as $s) proc_terminate($s); array_map('unlink', glob("$tmp/*")); @rmdir($tmp); });
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis'] as $f) require_once "$root/src/$f.php";
-foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'tgdrv'] as $f) require_once "$root/src/$f.php";
+foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'vehicle', 'tgdrv'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $fail = 0; $n = 0;
 function ok(bool $c, string $w): void { global $fail, $n; $n++; if (!$c) { $fail++; echo " FAIL $w\n"; } elseif (getenv('SV_V')) echo "  ok  $w\n"; }
 
@@ -29,7 +29,7 @@ $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q(
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
 $adm('jefe', 'owner'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
-$cu('chofer', 'driver'); $cu('otro', 'driver');
+$cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Reservas con marcas fáciles de buscar ---------- */
 $day = app_now()->format('Y-m-d');
 $mk = function (string $kind, array $d, string $item) use ($day, $now) {
@@ -103,6 +103,21 @@ foreach ($want as $w => [$role, $all, $money, $link]) {
     ok(($b->go("$C/app/api/driver/create", ['_json' => true, 'name' => "Nuevo $w"])[0] !== 403) === $link, "app · $w crear chófer");
     foreach (['tr' => "$rT2-out", 'ex' => $rE] as $k => $ev) if (!$all && ($w !== 'coordi' || $k !== 'tr')) ok(in_array($b->go("$C/app/api/assign", ['_json' => true, 'ev' => $ev, 'd' => $day, 'who' => 'Chofer'])[0], [403, 404], true), "app · $w no asigna $k");
 }
+/* jefe de conductores y estado del vehículo: cada rol, en servidor */
+foreach (['mohamed' => [false, false], 'recep' => [false, false], 'coordi' => [false, false], 'chofer' => [false, true], 'lidercoch' => [true, true]] as $w => [$crew, $veh]) {
+    $b = app($w); ok($code === 200, "app · $w entra (flota)");
+    [$c1, $t1] = $b->go("$C/app/api/crew"); ok(($c1 === 200) === $crew, "app · $w flota (jefe) → $c1");
+    if ($crew) { ok(leaks($t1) === '' && !str_contains($t1, 'total') && !str_contains($t1, 'paid') && !str_contains($t1, 'email'), 'app · jefe: la vista de flota sin importes ni correos'); }
+    ok(($b->go("$C/app/api/veh")[0] === 200) === $veh, "app · $w lee su vehículo");
+    ok(($b->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'km' => 1000])[0] === 200) === $veh, "app · $w declara vehículo");
+    ok(($b->go("$C/app/api/fleet")[0] === 200) === in_array($w, ['mohamed', 'recep', 'coordi'], true), "app · $w mapa de dirección (el jefe NO)");
+    $cf = $b->go("$C/app/api/driver/fleet", ['_json' => true, 'id' => $uid('cal_users', 'chofer'), 'on' => true])[0]; db()->exec("UPDATE cal_users SET fleet=0 WHERE username='chofer'");
+    ok(($cf !== 403) === in_array($w, ['mohamed', 'recep'], true), "app · $w nombrar jefe → $cf");
+    [, , $dd] = $b->go("$C/app/api/day?d=$day"); ok(in_array('crew', $dd['tabs'] ?? [], true) === $crew, "app · $w pestaña Flota solo el jefe");
+    ok(!in_array('adm', $dd['tabs'] ?? [], true) || in_array($w, ['mohamed', 'recep'], true), "app · $w sin pestaña Admin");
+}
+db()->exec("UPDATE cal_users SET fleet=0 WHERE username='chofer'");
+foreach (['crew', 'veh'] as $p) ok((new Nav)->go("$C/app/api/$p")[0] === 401, "app · sin sesión · $p");
 $b = new Nav; foreach (["day?d=$day", 'fleet', 'chat', 'inbox', 'sync'] as $p) ok($b->go("$C/app/api/$p")[0] === 401, "app · sin sesión · $p");
 
 /* ---------- 3. Calendario web ---------- */
@@ -138,4 +153,14 @@ app('recep', null, 'otra-clave-22'); ok($code === 200, 'clave nueva válida en l
 $b = app('chofer'); $jefe->go("$A/users/c/$ch", ['do' => 'toggle', 'csrf' => $jefe->csrf("$A/users/c/$ch")]); ok($b->go("$C/app/api/day?d=$day")[0] === 401, 'chófer desactivado: fuera al instante');
 
 $wipe();   // la base se comparte con las demás pruebas
+$cu('vehdrv', 'driver'); $vz = q("SELECT * FROM cal_users WHERE username='vehdrv'")->fetch();
+/* --- vehículo: solo añadir, solo el chófer sobre sí mismo --- */
+ok(veh_log($vz, '', 'check', ['km' => 1000, 'oil' => 0])[0] === true && veh_log($boss, '', 'check', ['km' => 1])[0] === false, 'vehículo: solo un chófer declara');
+ok(veh_log($vz, '', 'start', [])[0] === false && veh_log($vz, '', 'end', ['km' => -3])[0] === false && veh_log($vz, '', 'check', ['oil' => 5])[0] === false && veh_log($vz, '', 'check', ['km' => 'abc'])[0] === false, 'vehículo: km obligatorio al empezar/acabar y valores válidos');
+ok(veh_log($vz, 'zzz-no', 'check', ['km' => 5])[0] === false, 'vehículo: no sobre un servicio ajeno o inexistente');
+ok(veh_log($vz, '', 'check', ['km' => 900]) === [true, 'lower'], 'vehículo: km menor se registra y queda señalado');
+ok(veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '../x'])[0] === false && veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '42'])[0] === true, 'vehículo: foto solo por id numérico');
+ok(count(veh_history((int)$vz["id"])) >= 3 && veh_fleet_view($vz) === [] && veh_set_fleet($vz, (int)$vz['id'], true)[0] === false, 'vehículo: historial acumulado; sin jefe no hay vista de flota ni autonombramiento');
+ok(veh_set_fleet($boss, (int)$vz['id'], true)[0] === true && app_is_fleet(q('SELECT * FROM cal_users WHERE id=?', [$vz['id']])->fetch()) && !app_is_fleet($boss), 'jefe: lo nombra la dirección y solo un chófer puede serlo');
+veh_set_fleet($boss, (int)$vz['id'], false);
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

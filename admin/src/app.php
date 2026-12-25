@@ -40,6 +40,7 @@ function ensure_app_schema(): void {
     nt_meta_table();
     app_seed_bosses();
     app_chat_migrate();
+    if (function_exists('veh_schema')) veh_schema();
 }
 
 /** Una sola vez (meta app_seed2): Mohamed y Badr pidieron expresamente estas dos cuentas. Si el usuario ya existía en el calendario (otra clave, otro rol) se pone al día
@@ -99,12 +100,13 @@ function app_cat(array $u): string {
     if (rcp_locked_cal($u)) return 'reception';
     $r = tc_role($u);
     if ($r === 'boss') return app_admin_tab($u) ? 'owner' : 'boss';
+    if ($r === 'driver' && app_is_fleet($u)) return 'fleet';
     return $r === 'coord' ? (tc_can_edit($u) ? 'coord' : 'coordv') : $r;
 }
 /** Pestañas de la app por rol (única fuente: el cliente las dibuja tal cual, el servidor decide). */
 function app_tabs(array $u): array {
     switch (app_role($u)) {
-        case 'driver': return ['day', 'cal', 'msg', 'acc'];
+        case 'driver': return app_is_fleet($u) ? ['day', 'crew', 'veh', 'msg', 'acc'] : ['day', 'cal', 'veh', 'msg', 'acc'];
         case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
@@ -461,7 +463,7 @@ function app_sync_ver(array $u): string {
     ensure_app_schema(); $uid = (int)$u['id'];
     $r = q("SELECT (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COUNT(*) FROM app_svc) s1, (SELECT COALESCE(MAX(started_at),'') FROM app_svc) s2, (SELECT COALESCE(MAX(ended_at),'') FROM app_svc) s3, (SELECT COALESCE(MAX(pos_at),'') FROM app_svc) s4,
         (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b1, (SELECT COUNT(*) FROM bookings) b2, (SELECT COALESCE(MAX(id),0) FROM app_msg WHERE user_id=?) m1, (SELECT COUNT(*) FROM app_msg WHERE user_id=? AND read_at IS NULL) m2,
-        (SELECT COALESCE(MAX(id),0) FROM app_chat WHERE staff_id=? OR driver_id=?) c1, (SELECT COALESCE(SUM(last_id),0) FROM app_chat_read WHERE user_id=?) c2, (SELECT COUNT(*) FROM cal_users WHERE active=1) u1", [$uid, $uid, $uid, $uid, $uid])->fetch();
+        (SELECT COALESCE(MAX(id),0) FROM app_chat WHERE staff_id=? OR driver_id=?) c1, (SELECT COALESCE(SUM(last_id),0) FROM app_chat_read WHERE user_id=?) c2, (SELECT COUNT(*) FROM cal_users WHERE active=1) u1, (SELECT COALESCE(MAX(id),0) FROM app_veh) v1", [$uid, $uid, $uid, $uid, $uid])->fetch();
     return substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev') . '|' . app_role($u)), 0, 12);
 }
 function app_rev_bump(): void { try { nt_meta_set('app_rev', (string)microtime(true)); } catch (Throwable $e) {} }
@@ -483,10 +485,10 @@ function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
     $sv = app_only_mine($u, app_services($day, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
     $drivers = [];
-    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
+    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
     return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
-        'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver'), $sv), 'drivers' => $drivers, 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
+        'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver'), $sv), 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];

@@ -100,6 +100,22 @@ const D = {
   n_team: ['Chauffeurs', 'Drivers', 'Conductores', 'السائقون'],
   n_msg: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   n_acc: ['Compte', 'Account', 'Cuenta', 'الحساب'],
+  n_crew: ['Flotte', 'Fleet', 'Flota', 'الأسطول'], n_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'المركبة'],
+  cat_fleet: ['Chef des chauffeurs', 'Head of drivers', 'Jefe de conductores', 'رئيس السائقين'],
+  cd_fleet: ['Vos services, plus la position, les tâches et les véhicules des autres chauffeurs.', 'Your services, plus the position, tasks and vehicles of the other drivers.', 'Tus servicios, más la ubicación, tareas y vehículos de los demás conductores.', 'خدماتك، إضافة إلى موقع ومهام ومركبات بقية السائقين.'],
+  v_title: ['État du véhicule', 'Vehicle status', 'Estado del vehículo', 'حالة المركبة'],
+  v_km: ['Kilométrage', 'Mileage', 'Kilometraje', 'عداد الكيلومترات'], v_note: ['Remarque', 'Note', 'Observación', 'ملاحظة'], v_save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
+  v_saved: ['Enregistré. Rien ne peut être modifié ni supprimé.', 'Saved. Nothing can be edited or deleted.', 'Guardado. Nada se puede editar ni borrar.', 'تم الحفظ. لا يمكن التعديل أو الحذف.'],
+  v_lower: ['Kilométrage inférieur au précédent : signalé à la direction.', 'Mileage lower than the previous one: flagged.', 'Kilometraje inferior al anterior: queda señalado.', 'العداد أقل من السابق: تم التنبيه.'],
+  v_err: ['Vérifiez les champs.', 'Check the fields.', 'Revisa los campos.', 'تحقق من الحقول.'],
+  v_hist: ['Historique', 'History', 'Historial', 'السجل'],
+  v_oil: ['Huile', 'Oil', 'Aceite', 'الزيت'], v_battery: ['Batterie', 'Battery', 'Batería', 'البطارية'], v_brakes: ['Freins', 'Brakes', 'Frenos', 'الفرامل'], v_adblue: ['AdBlue', 'AdBlue', 'AdBlue', 'AdBlue'],
+  v_washer: ['Lave-glace', 'Washer fluid', 'Agua parabrisas', 'ماء المساحات'], v_tyres: ['Pneus', 'Tyres', 'Neumáticos', 'الإطارات'], v_lights: ['Feux', 'Lights', 'Luces', 'الأضواء'],
+  v_0: ['OK', 'OK', 'Bien', 'جيد'], v_1: ['À surveiller', 'Watch', 'Vigilar', 'للمراقبة'], v_2: ['Problème', 'Problem', 'Problema', 'مشكلة'],
+  v_check: ['Contrôle', 'Check', 'Revisión', 'فحص'], v_start: ['Départ', 'Start', 'Salida', 'انطلاق'], v_end: ['Arrivée', 'End', 'Llegada', 'وصول'],
+  v_none: ['Aucune déclaration.', 'No entries yet.', 'Sin registros.', 'لا توجد سجلات.'],
+  v_chief_on: ['Nommer chef des chauffeurs', 'Make head of drivers', 'Nombrar jefe de conductores', 'تعيين رئيسًا للسائقين'], v_chief_off: ['Retirer le rôle de chef', 'Remove head role', 'Quitar el rol de jefe', 'إزالة دور الرئيس'],
+  c_tasks: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'], c_nothing: ['Rien de prévu.', 'Nothing planned.', 'Nada previsto.', 'لا شيء مخطط.'], c_nokm: ['Pas de relevé', 'No reading', 'Sin lectura', 'لا قراءة'],
   go_pickup: ['Itinéraire · départ', 'Directions · pickup', 'Ruta · recogida', 'المسار · الانطلاق'],
   go_dest: ['Itinéraire · destination', 'Directions · destination', 'Ruta · destino', 'المسار · الوجهة'],
   start_s: ['Commencer', 'Start', 'Comenzar', 'ابدأ'],
@@ -581,7 +597,7 @@ function teamTab(d) {
   if (S.map && !S.th) return fleetView();
   if (S.th) {
     S.pin = chatBar(true); const x = d.drivers.find(v => v.id === S.th.id) || {};
-    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>` + bubbles(S.th.msgs || [], 'boss');
+    return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>${d.add ? `<button class="bt s" data-vfleet="${x.id}" data-on="${x.chief ? 0 : 1}">${esc(T(x.chief ? 'v_chief_off' : 'v_chief_on'))}</button>` : ''}` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.add ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
@@ -591,11 +607,37 @@ function teamTab(d) {
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   return h;
 }
+/* ---- Véhicule (chaque chauffeur : le sien) et Flotte (chef des chauffeurs : lecture seule, sans montants) ---- */
+const VCH = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'];
+const vSel = (k, v) => `<label class="vsel"><span>${esc(T('v_' + k))}</span><select data-vf="${k}">${[0, 1, 2].map(n => `<option value="${n}" ${+v === n ? 'selected' : ''}>${esc(T('v_' + n))}</option>`).join('')}</select></label>`;
+const vBad = r => VCH.filter(k => +r[k] > 0).map(k => `${T('v_' + k)}: ${T('v_' + r[k])}`).join(' · ');
+function vehTab(d) {
+  if (S.veh === undefined) { S.veh = null; api('veh').then(r => { S.veh = r.history; render(); }).catch(() => { S.veh = []; }); }
+  S.vf = S.vf || { phase: 'check', km: '', note: '' };
+  const f = S.vf;
+  let h = `<h2 class="h">${esc(T('v_title'))}</h2><form class="card addf" data-vform novalidate><label>${esc(T('v_km'))}<input data-vf="km" inputmode="numeric" pattern="[0-9]*" maxlength="7" value="${esc(f.km)}"></label>` + VCH.map(k => vSel(k, f[k] || 0)).join('') + `<label>${esc(T('v_note'))}<input data-vf="note" maxlength="300" value="${esc(f.note)}"></label><button type="button" class="bt big go" data-vsave>${esc(T('v_save'))}</button>${S.vmsg ? `<p class="fn">${esc(S.vmsg)}</p>` : ''}</form>`;
+  h += `<div class="sec">${esc(T('v_hist'))}</div>`;
+  const hist = S.veh || [];
+  h += hist.length ? hist.map(r => `<div class="card"><div class="ty">${esc(T('v_' + r.phase))} · ${esc(fmtAt(r.at))}${r.km !== null ? ` · <b>${esc(r.km)} km</b>` : ''}</div>${vBad(r) ? `<div class="mt">${esc(vBad(r))}</div>` : ''}${r.note ? `<div class="mt">${esc(r.note)}</div>` : ''}</div>`).join('') : `<p class="no">${esc(T('v_none'))}</p>`;
+  return h;
+}
+const fmtAt = a => { const t = new Date(String(a).replace(' ', 'T') + 'Z'); return isNaN(t) ? '' : t.toLocaleString(LANG, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+function crewTab(d) {
+  if (!S.crewAt || Date.now() - S.crewAt > 6000) { S.crewAt = Date.now(); api('crew').then(r => { const a = JSON.stringify(S.crew), b = JSON.stringify(r.drivers); S.crew = r.drivers; if (a !== b && S.tab === 'crew') render(); }).catch(() => {}); }
+  const C = S.crew; if (!C) return `<h2 class="h">${esc(T('n_crew'))}</h2>`;
+  return `<h2 class="h">${esc(T('n_crew'))}</h2>` + C.map(x => {
+    const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
+    const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
+    const tk = x.tasks.length ? x.tasks.map(t => `<div class="fls">${t.state === 'doing' ? '▶' : t.state === 'done' ? '✓' : '○'} ${esc([t.time, t.from ? t.from + ' → ' + t.to : t.label, t.client, t.pax ? t.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</div>`).join('') : `<div class="fls">${esc(T('c_nothing'))}</div>`;
+    const v = x.veh ? `<div class="fls">${x.veh.km !== null ? '<b>' + esc(x.veh.km) + ' km</b> · ' : ''}${esc(fmtAt(x.veh.at))}${vBad(x.veh) ? ' · ⚠ ' + esc(vBad(x.veh)) : ''}</div>` : `<div class="fls">${esc(T('c_nokm'))}</div>`;
+    return `<div class="card"><div class="flr"><span class="av" style="background:${esc(x.color)}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b> ${st}</span>${gm}${x.phone && !x.me ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) : ''}</div>${tk}${v}</div>`;
+  }).join('');
+}
 /* ---- Compte ---- */
 function accTab(d) {
   const drv = d.role === 'driver';
   const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('cat_' + d.cat))}</div></span></div></div>`;
-  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', msg: 'n_msg', acc: 'n_acc' };
+  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
   const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><span>${esc(T('cd_' + d.cat))}</span><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${role}${prof}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
@@ -632,7 +674,7 @@ function render(dir) {
   layout();
   const admin = d.role === 'admin', ro = d.role === 'viewer', all = d.tabs || ['day', 'cal', 'acc'];
   if (!all.includes(S.tab)) S.tab = 'day';
-  const tabs = all.filter(k => k !== 'alerts'), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', msg: 'mail', acc: 'user' };
+  const tabs = all.filter(k => k !== 'alerts'), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', msg: 'mail', acc: 'user', crew: 'team', veh: 'gear' };
   const fleetOn = S.tab === 'team' && S.map && !S.th; if (!fleetOn && (S.mapOn || fleetMap)) stopFleet();
   const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length : 0;
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
@@ -642,7 +684,7 @@ function render(dir) {
   else if (S.tab !== 'cal') {
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
-    main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
+    main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'crew' ? crewTab(d) : S.tab === 'veh' ? vehTab(d) : S.tab === 'msg' ? msgTab(d) : accTab(d);
     if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   }
   const isCal = S.tab === 'cal', mb = $('#mainb'), cw = $('.calw'), pin = $('.pin'), bar = $('.dbar'), isToday = d.day === d.today;
@@ -691,7 +733,7 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same]');
+  const b = e.target.closest('[data-start],[data-finish],[data-fin1],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -700,6 +742,12 @@ root.addEventListener('click', async e => {
   else if (g('finish') !== undefined) { if (!b.dataset.force && S.fin !== g('finish')) return; S.fin = null; const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'), to = n === 0 ? S.data.today : addDays(S.want || S.day, n); S.dir = n || (to > S.day ? 1 : -1); S.want = to; await load(to); if (S.want === to) S.want = null; }
   else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); }
+  else if (b.hasAttribute('data-vsave')) {
+    const f = S.vf || {}; S.vmsg = '';
+    try { const r = await api('veh', Object.assign({ phase: 'check' }, f)); S.vmsg = T(r.warn ? 'v_lower' : 'v_saved'); S.vf = null; S.veh = undefined; } catch (x) { S.vmsg = T('v_err'); }
+    render();
+  }
+  else if (b.hasAttribute('data-vfleet')) { try { await api('driver/fleet', { id: +g('vfleet'), on: g('on') === '1' }); await load(S.day); } catch (x) { toast(T('v_err')); } }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { await api('logout', {}).catch(() => {}); wipeCache(); renderLogin(); }
@@ -741,10 +789,11 @@ async function sendChat(text) {
 }
 root.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.vf !== undefined) { S.vf = S.vf || {}; S.vf[t.dataset.vf] = t.value; return; }
   if (t.dataset.time !== undefined) { const v = t.value; t.blur(); await act('time', { ev: t.dataset.time, time: v }); }
   else if (t.dataset.f !== undefined) { S.f[t.dataset.f] = t.value; S.calDirty = true; t.blur(); render(); }
 });
-root.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.dr; if (k) S.dr[k] = e.target.value; });
+root.addEventListener('input', e => { const vf = e.target.dataset && e.target.dataset.vf; if (vf) { S.vf = S.vf || {}; S.vf[vf] = e.target.value; return; } const k = e.target.dataset && e.target.dataset.dr; if (k) S.dr[k] = e.target.value; });
 root.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   if (f.hasAttribute('data-nf')) { const ev = f.dataset.nf, t = f.t.value.trim(); if (!t) return; try { await api('note', { ev, d: S.day, field: S.nk || 'note', text: t }); S.nf = null; delete S.dr['n' + ev]; f.t.blur(); toast(T('lg_ok')); await load(undefined, true); if (cal) cal.refresh(); } catch (x) { toast(x.msg || T('err')); } return; }
