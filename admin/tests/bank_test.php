@@ -96,6 +96,14 @@ foreach (['owner' => true, 'manager' => false, 'reception' => false, 'viewer' =>
 ok(app_tabs($d1) === ['day', 'cal', 'veh', 'bank', 'msg', 'acc'], 'el chófer tiene la pestaña Gains');   /* unión 188+189: Véhicule y Gains juntos */
 foreach (['boss', 'coord', 'stays', 'tours'] as $r) { $u = ['role' => $r, 'level' => 'edit', 'cals' => 'tr,ex,ac', 'username' => 'x']; ok(!in_array('bank', app_tabs($u), true), "$r no tiene pestaña Gains"); }
 
+/* Code du chauffeur mis à la corbeille puis supprimé : il ne compte plus comme « code actif » (on peut lui en créer un autre), ses commissions restent */
+$cid = (int)q("SELECT id FROM promo_campaigns WHERE partner='Hamza'")->fetch()['id'];
+ok(count(bank_amb_live($d1)) === 1 && count(bank_amb_campaigns($d1)) === 1, 'code vivant : actif et compté');
+q('UPDATE promo_campaigns SET trashed_at=? WHERE id=?', [$t0, $cid]);
+ok(bank_amb_live($d1) === [] && count(bank_amb_campaigns($d1)) === 1, 'code à la corbeille : plus actif, commissions conservées');
+promo_purge($cid, 'x');
+ok(bank_amb_live($d1) === [] && count(bank_amb_campaigns($d1)) === 1, 'code supprimé pour toujours : plus actif, commissions conservées (archive)');
+
 foreach (['bookings', 'cal_assign', 'app_svc', 'bank_lines', 'bank_collab', 'bank_payouts', 'bank_vals', 'promo_codes', 'promo_campaigns'] as $t) db()->exec("DELETE FROM $t");
 db()->exec("DELETE FROM cal_users WHERE username IN ('bk1','bk2')");
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);

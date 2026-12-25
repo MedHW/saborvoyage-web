@@ -127,7 +127,7 @@ function tm_role_fields(string $g, ?array $r): string {
 
 /* ===== Qui voit quoi : la grille se calcule avec les barrières réelles (sup_allows, rcp_page, app_tabs, tc_user_cals), elle ne peut donc pas mentir ===== */
 const TM_AREAS = ['resa' => ['Réservations et clients', '/reservations'], 'resx' => ['Réservations externes', '/reservations-externes'], 'stats' => ['Statistiques', '/stats'], 'contenu' => ['Contenu du site', '/contenu'], 'promos' => ['Codes promo et ambassadeurs', '/promos'], 'factures' => ['Factures', '/bureaucratie'],
-    'calendriers' => ['Calendriers iCal', '/calendriers'], 'telegram' => ['Avis Telegram', '/telegram'], 'paiement' => ['Moyens de paiement', '/moyens-paiement'], 'trash' => ['Corbeille', '/trash'], 'equipe' => ['Équipe', '/users'], 'journal' => ['Journal d\'activité', '/log']];
+    'calendriers' => ['Calendrier des réservations et synchronisation', '/calendriers'], 'telegram' => ['Avis Telegram', '/telegram'], 'paiement' => ['Moyens de paiement', '/moyens-paiement'], 'trash' => ['Corbeille', '/trash'], 'equipe' => ['Équipe', '/users'], 'journal' => ['Journal d\'activité', '/log']];
 function tm_probe_admin(array $u): array {
     $o = [];
     foreach (TM_AREAS as $k => [$label, $path]) {
@@ -202,6 +202,7 @@ function team_route(array $u, string $path, string $method): never {
                 if ($type === 'c' && $r['active']) app_revoke_all($id);
                 audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
             }
+            if ($type === 'c' && $do === 'dev_revoke1') { $okd = app_revoke_dev($id, (int)($_POST['dev'] ?? 0)); audit('app_appareil_deconnecte', $u, 'user', 'cal:' . $r['username'], '#' . (int)($_POST['dev'] ?? 0)); tm_back($path, $okd ? 'ok' : 'err', $okd ? 'Appareil déconnecté.' : 'Appareil introuvable.'); }
             if ($type === 'c' && $do === 'dev_revoke') { $n = app_revoke_all($id); audit('app_appareils_deconnectes', $u, 'user', 'cal:' . $r['username'], $n . ' appareil(s)'); tm_back($path, 'ok', 'Tous les appareils sont déconnectés (' . $n . ').'); }
             if ($do === 'setpw') {
                 $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
@@ -267,7 +268,7 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $form .= tm_field('Couleur dans le calendrier', tm_palette($color, $name), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
         $login = $type === 'c' && $r['pass_hash'] === '';
-        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="password" autocomplete="new-password" required minlength="4" placeholder="4 caractères minimum"></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"><small class="hint">Clé de 10 caractères générée pour vous : notez-la et transmettez-la. Elle ne sera plus affichée. Actualisez la page pour une autre.</small></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
         $acts = '<div class="acts">';
         if ($type === 'a') {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
@@ -281,7 +282,9 @@ function team_route(array $u, string $path, string $method): never {
           . '<div class="sv-tm-i"><b>' . h($name) . '</b><span class="sv-tm-role">' . h(TM_NEW[$g] ?? $g) . '</span>' . tm_dots([h($r['username']), $r['active'] ? '' : 'Désactivé', $r['last_login'] ? 'dernière connexion ' . h($r['last_login']) . ' UTC' : 'jamais connecté'])
           . (!empty($r['photo']) ? '<form method="post" class="inl">' . tm_hidden('photo_del') . '<button class="sv-txt">Retirer la photo</button></form>' : '') . '</div></div>';
         $devs = $type === 'c' ? app_device_count($id) : 0;
-        $devBox = $devs ? '<form method="post" class="inl">' . tm_hidden('dev_revoke') . '<span class="hint">' . $devs . ' appareil(s) connecté(s) (« Rester connecté »). </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter tous les appareils de cette personne ?\')">Déconnecter tous les appareils</button></form>' : '';
+        $devList = '';
+        if ($type === 'c') foreach (app_devices($id) as $dv) $devList .= '<form method="post" class="inl" style="display:block;margin:4px 0">' . tm_hidden('dev_revoke1', ['dev' => (int)$dv['id']]) . '<span class="hint">' . h(app_dev_label((string)$dv['ua'])) . ' · connecté le ' . h(substr((string)$dv['created_at'], 0, 10)) . ' · vu ' . h(substr((string)$dv['seen_at'], 0, 16)) . ' UTC </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter cet appareil ?\')">Déconnecter</button></form>';
+        $devBox = $devList . ($devs ? '<form method="post" class="inl">' . tm_hidden('dev_revoke') . '<span class="hint">' . $devs . ' appareil(s) connecté(s) (« Rester connecté »). </span><button class="sv-txt x" onclick="return confirm(\'Déconnecter tous les appareils de cette personne ?\')">Déconnecter tous les appareils</button></form>' : '');
         $tgBox = '';
         if ($type === 'c' && in_array($g, ['driver', 'boss'], true) && !$login && tgd_on()) {
             $lnk = tgd_link($r); $linked = trim((string)($r['tg_chat'] ?? '')) !== '';
@@ -355,7 +358,7 @@ function team_route(array $u, string $path, string $method): never {
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
            . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
-           . field('Mot de passe provisoire (4 caractères minimum)', 'password', 'password', 'autocomplete="new-password"' . ($g === 'driver' ? '' : ' required'))
+           . field('Clé d\'accès générée (10 caractères, à noter et transmettre : elle ne sera plus affichée)', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' ? '' : ' required'))
            . '<button class="sv-btn">Ajouter</button></form>';
         tm_page($u, h(TM_NEW[$g]), '<p class="hint">' . h(TM_GROUPS[$g][1]) . '</p>' . $f, '1');
     }
@@ -383,18 +386,17 @@ function team_route(array $u, string $path, string $method): never {
             elseif ($g === 'boss') $chips = '<span class="sv-tm-b on">Alertes</span>' . (!empty($r['phone']) ? '<span class="sv-tm-b">' . h($r['phone']) . '</span>' : '') . ($push[(int)$r['id']] ?? 0 ? '<span class="sv-tm-b on">Notifications actives</span>' : '<span class="sv-tm-b">Notifications : à activer</span>');
             elseif ($g === 'driver') $chips = ($r['pass_hash'] === '' ? '<span class="sv-tm-b">Sans connexion</span>' : '<span class="sv-tm-b on">Accès application</span>' . ($push[(int)$r['id']] ?? 0 ? '<span class="sv-tm-b on">Notifications actives</span>' : '<span class="sv-tm-b">Notifications : à activer</span>')) . (empty($r['phone']) ? '<span class="sv-tm-b">Sans téléphone</span>' : '');
             $col = $g === 'driver' ? ($dcol[$name] ?? '') : '';
-            $cards .= '<a class="sv-tm-c' . ($r['active'] ? '' : ' off') . '" href="/users/' . $t . '/' . (int)$r['id'] . '">' . tm_avatar((string)$r['photo'], $name, 52, $col)
-              . '<span class="sv-tm-ci"><b>' . h($name) . '</b>' . ($r['active'] ? '' : '<em>Désactivé</em>') . '<span class="sv-tm-bs">' . $chips . '</span></span></a>';
+            $cards .= '<a class="sv-tm-c' . ($r['active'] ? '' : ' off') . '" href="/users/' . $t . '/' . (int)$r['id'] . '">' . tm_avatar((string)$r['photo'], $name, 44, $col)
+              . '<span class="sv-tm-ci"><b>' . h($name) . '</b>' . ($r['active'] ? '' : '<em>Désactivé</em>') . '<span class="sv-tm-bs">' . $chips . '</span></span><span class="sv-tm-go" aria-hidden="true"></span></a>';
         }
-        if ($g === 'driver') foreach ($legacy as $d) $cards .= '<a class="sv-tm-c legacy" href="/users/new?role=driver&amp;name=' . h(rawurlencode($d['name'])) . '"><span class="sv-tm-av sv-dot" style="--s:52px;--c:' . h($d['color']) . '"><i>' . tm_initial($d['name']) . '</i></span><span class="sv-tm-ci"><b>' . h($d['name']) . '</b><span class="sv-tm-bs"><span class="sv-tm-b">Ancien nom, sans fiche</span></span></span></a>';
+        if ($g === 'driver') foreach ($legacy as $d) $cards .= '<a class="sv-tm-c legacy" href="/users/new?role=driver&amp;name=' . h(rawurlencode($d['name'])) . '"><span class="sv-tm-av sv-dot" style="--s:44px;--c:' . h($d['color']) . '"><i>' . tm_initial($d['name']) . '</i></span><span class="sv-tm-ci"><b>' . h($d['name']) . '</b><span class="sv-tm-bs"><span class="sv-tm-b">Ancien nom, sans fiche</span></span></span><span class="sv-tm-go" aria-hidden="true"></span></a>';
         $n = count($buckets[$g]) + ($g === 'driver' ? count($legacy) : 0);
-        $out .= '<section class="sv-tm-g"><header><div><h2>' . h($title) . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
-              . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '<p class="sv-tm-none">Personne pour le moment.</p>') . '</section>';
+        $out .= '<section class="sv-tm-g' . ($cards === '' ? ' empty' : '') . '"><header><div><h2>' . h($title) . ($n ? ' <span class="sv-tm-n">' . $n . '</span>' : '') . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
+              . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '') . '</section>';
     }
     if ($rcp) tm_page($u, 'Chauffeurs', '<p class="hint">Créez, modifiez ou retirez les chauffeurs. Leur position en direct se voit dans l\'application (onglet Chauffeurs).</p>' . $out);
     $tick = (int)(nt_meta_get('app_tick') ?? 0);
-    $appBox = '<section class="sv-tm-g"><header><div><h2>Application Android</h2><p>Les chauffeurs et la direction l\'installent depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez ce lien (ou scannez le code) AVANT de vous connecter : l\'écran de connexion propose le bouton « Installer l\'application ».</p></div></header>'
-      . '<div class="sv-tm-qr" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:8px 0">' . qr_svg(tc_base() . '/app', 180) . '<div><p class="hint"><b>Envoyer aux chauffeurs</b> : WhatsApp avec le lien <a href="' . h(tc_base()) . '/app">' . h(tc_base()) . '/app</a>, ou montrez ce code à l\'écran.</p></div></div>'
-      . '<p class="hint">Pour les avis 1 h avant et les alertes de retard même application fermée, créez UNE fois ce Cron dans Hostinger (hPanel > Avancé > Tâches Cron), toutes les 5 minutes : <code>wget -q -O /dev/null "' . h(app_cron_url()) . '"</code><br>Dernier passage : <b>' . ($tick ? h(gmdate('Y-m-d H:i', $tick)) . ' UTC' : 'jamais') . '</b></p></section>';
-    tm_page($u, 'Équipe', '<p class="hint">Chaque personne a un rôle. Le rôle décide ce qu\'elle voit, et le serveur le fait respecter. <a href="/users/roles">Qui voit quoi, par catégorie</a></p>' . $out . $appBox . '<p class="sv-tm-foot"><a class="sv-btn" href="/users/new">Ajouter une personne</a></p>');
+    $appBox = '<section class="sv-tm-app"><div class="sv-tm-qr">' . qr_svg(tc_base() . '/app', 132) . '<div><h2>Application Android</h2><p>Installez-la depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez le lien (ou scannez le code) avant de vous connecter, puis « Installer l\'application ».</p><p><a class="sv-tm-pill" href="' . h(tc_base()) . '/app">Ouvrir le lien</a></p></div></div>'
+      . '<details class="sv-tm-cron"><summary>Alertes même application fermée</summary><p>Pour les avis 1 h avant et les alertes de retard, créez UNE fois ce Cron dans Hostinger (hPanel > Avancé > Tâches Cron), toutes les 5 minutes : <code>wget -q -O /dev/null "' . h(app_cron_url()) . '"</code></p><p>Dernier passage : <b>' . ($tick ? h(gmdate('Y-m-d H:i', $tick)) . ' UTC' : 'jamais') . '</b></p></details></section>';
+    tm_page($u, 'Équipe', '<div class="sv-tm-top"><p>Chaque personne a un rôle ; le serveur fait respecter ce qu\'elle voit.</p><span><a class="sv-tm-pill" href="/users/roles">Qui voit quoi</a><a class="sv-tm-pill pri" href="/users/new">+ Ajouter une personne</a></span></div>' . $out . $appBox);
 }

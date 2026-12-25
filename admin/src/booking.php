@@ -82,8 +82,11 @@ function create_booking_schema(): void {
 }
 /** Reserva de PRUEBA: pasarela simulada (sandbox) o marcada como test (claves de test de Payzone, o a mano desde el admin). No cuenta en contabilidad ni estadisticas. */
 function b_test(array $b): bool { return ($b['gateway'] ?? '') === 'sandbox' || !empty($b['is_test']); }
-const SV_SQL_REAL = "gateway<>'sandbox' AND is_test=0";   // condicion SQL: reservas REALES (en una consulta con alias: usar sql_real('b'))
-function sql_real(string $a = ''): string { $p = $a === '' ? '' : $a . '.'; return "{$p}gateway<>'sandbox' AND {$p}is_test=0"; }
+/* Condicion SQL: reservas REALES (en una consulta con alias: usar sql_real('b')).
+   En el ENTORNO DE PRUEBAS toda la base es de ensayo: ahi no se oculta nada, para que el equipo vea sus simulacros en Accueil, Réservations,
+   Clients, calendarios, estadísticas y ganancias igual que vería lo real. En el sitio real la condicion no cambia. */
+define('SV_SQL_REAL', essai_env() ? '1=1' : "gateway<>'sandbox' AND is_test=0");
+function sql_real(string $a = ''): string { if (essai_env()) return '1=1'; $p = $a === '' ? '' : $a . '.'; return "{$p}gateway<>'sandbox' AND {$p}is_test=0"; }
 function ensure_test_column(): void {
     static $ok = false; if ($ok) return; $ok = true;
     try { db()->query('SELECT is_test FROM bookings LIMIT 1'); } catch (Throwable $e) {
@@ -484,7 +487,7 @@ function price_booking(array $in): array {
         if (!$u || (float)($u['p'] ?? 0) <= 0) throw new BookingError('Appartement introuvable.', 404);
         $a = ok_date($in['a'] ?? ''); $b = ok_date($in['b'] ?? '');
         $n = nights_between($a, $b);
-        if ($a < $today) throw new BookingError('La date d\'arrivée est passée.');
+        if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         $arr = (string)($in['arr'] ?? '15:00'); if (!preg_match('/^(1[5-9]|2[0-3]):[0-5]\d$|^00:00$/', $arr)) $arr = '15:00';
@@ -579,12 +582,13 @@ function acc_clash(string $acc, string $unit, string $a, string $b, string $exce
 /* ---------- Creacion ---------- */
 function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiBy: propietario que crea un ENSAYO desde /essais (sin anti-bots ni plazos; nunca desde la web pública)
     ensure_booking_schema();
-    $pc = pay_cfg(); if ($essaiBy !== null) essai_bypass(true);
+    if ($essaiBy === null && essai_env() && !essai_key_ok((string)($in['essai_key'] ?? ''))) throw new BookingError('Site de test : code d\'accès requis.', 403, ['code' => 'essai_key']);   // la web de pruebas solo reserva con el PIN del equipo
+    $pc = pay_cfg(); if ($essaiBy !== null || essai_env()) essai_bypass(true);   // entorno de pruebas: sin plazos mínimos, para ensayar el mismo día
     if ($pc['gateway'] === 'none' && $essaiBy === null) throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
     $ip = client_ip();
     // anti-bots ligero: campo trampa que una persona no ve y tiempo minimo entre abrir el formulario y enviarlo
-    if ($essaiBy === null && (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms'])) throw new BookingError('Réessayez dans un instant.', 429);
-    if ($essaiBy === null && (int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
+    if ($essaiBy === null && !essai_env() && (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms'])) throw new BookingError('Réessayez dans un instant.', 429);
+    if ($essaiBy === null && !essai_env() && (int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
         throw new BookingError('Trop de demandes, réessayez plus tard.', 429);
     $c = is_array($in['customer'] ?? null) ? $in['customer'] : [];
     $name = s_clean($c['name'] ?? '', 120); $mail = s_clean($c['email'] ?? '', 160); $tel = s_clean($c['phone'] ?? '', 40);
@@ -602,7 +606,8 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
     if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }
-    elseif ($pcode !== '' && essai_is_code($pcode)) { essai_gate(); $essai = true; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_web' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // código de ensayo: solo con el modo ensayo abierto por un propietario
+    /* entorno de pruebas: TODA reserva de la web es un ensayo, con o sin código */
+    elseif (essai_env() || ($pcode !== '' && essai_is_code($pcode))) { essai_gate(); $essai = true; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_web' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // código de ensayo: solo con el modo ensayo abierto por un propietario
     elseif ($pcode !== '') {
         // la même personne qui réessaie après un paiement abandonné ou refusé retrouve son code : on libère la retenue de ses essais encore en attente
         try { promo_ensure(); foreach (q("SELECT ref FROM bookings WHERE status='pending' AND promo_code=? AND LOWER(email)=?", [$pcode, mb_strtolower($mail)])->fetchAll() as $old) promo_release($old['ref']); } catch (Throwable $e) {}

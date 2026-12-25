@@ -27,10 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               // Paiements : 'none' (fermé) | 'sandbox' (simulé, pour tester) | 'payzone'. Voir LISEZMOI.md
               'payments' => ['gateway' => 'none', 'currency' => 'MAD']];
         if (!empty($v['public_url'])) $c['public_url'] = rtrim($v['public_url'], '/') . '/';
+        if (essai_host() && (stripos($v['name'], 'essai') === false || stripos($v['dbuser'], 'essai') === false)) throw new Exception('Entorno de pruebas : la base y el usuario deben llevar « essai » en el nombre (protege la base real).');
         // prueba de conexion antes de escribir nada
         $pdo = new PDO($dsn, $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo = null;
-        if (essai_host() && (stripos($v['name'], 'essai') === false || stripos($v['dbuser'], 'essai') === false)) throw new Exception('Entorno de pruebas : la base y el usuario deben llevar « essai » en el nombre (protege la base real).');
         $f = conf_file();
         $php = "<?php\nreturn " . var_export($c, true) . ";\n";
         if (file_put_contents($f, $php, LOCK_EX) === false) throw new Exception("Impossible d'écrire config.local.php (droits du dossier).");

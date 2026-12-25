@@ -65,7 +65,9 @@ const D = {
   confirm_finish: ['Terminer ce service ?', 'Finish this service?', '¿Terminar este servicio?', 'إنهاء هذه الخدمة؟'],
   e_wait: ['Trop d\'essais. Patientez un quart d\'heure.', 'Too many attempts. Wait fifteen minutes.', 'Demasiados intentos. Espera un cuarto de hora.', 'محاولات كثيرة. انتظر ربع ساعة.'],
   e_noaccess: ['Ce compte n\'a pas accès à l\'application.', 'This account has no access to the app.', 'Esta cuenta no tiene acceso a la app.', 'هذا الحساب لا يملك صلاحية استخدام التطبيق.'],
+  e_weak: ['Clé trop courte : demandez-en une nouvelle à la direction.', 'Key too short: ask management for a new one.', 'Clave demasiado corta: pide una nueva a la dirección.', 'المفتاح قصير جدًا: اطلب مفتاحًا جديدًا من الإدارة.'],
   err: ['Erreur : réessayez.', 'Error: try again.', 'Error: inténtalo de nuevo.', 'خطأ: حاول مجددًا.'],
+  chat_off: ['Pas de réseau : message non envoyé. Il reste dans la case.', 'No network: message not sent. It stays in the box.', 'Sin red: mensaje no enviado. Sigue en la casilla.', 'لا توجد شبكة: لم تُرسل الرسالة. ما زالت في الخانة.'],
   bad: ['Identifiant ou mot de passe incorrect.', 'Wrong username or password.', 'Usuario o contraseña incorrectos.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
   adm_open: ['Ouvrir l\'administration', 'Open administration', 'Abrir la administración', 'فتح الإدارة'],
   adm_hint: ['Elle s\'ouvre à part, avec sa propre connexion.', 'It opens separately, with its own sign-in.', 'Se abre aparte, con su propio acceso.', 'تُفتح على حدة، بتسجيل دخول خاص بها.'],
@@ -643,7 +645,7 @@ function chatBar(admin) {
   return `<div class="chatp">${q.length ? `<div class="qs">${q.map(k => `<button data-qr="${esc(T(k))}">${esc(T(k))}</button>`).join('')}</div>` : ''}<form data-chat><input name="t" maxlength="500" placeholder="${esc(T('chat_ph'))}" autocomplete="off"><button class="bt">${I('send')}</button></form></div>`;
 }
 function msgTab(d) {
-  if (!S.cw) { S.pin = ''; return `<h2 class="h">${esc(T('dir'))}</h2>` + ((S.contacts || []).length ? S.contacts.map(c => `<button class="drv btn" data-cw="${c.id}"><span class="av" style="background:#555">${esc((c.name || '?')[0])}</span><span class="m"><b>${esc(c.name)}</b><div class="mt ${c.unread ? 'strong' : ''}">${esc(c.last || '')}</div></span>${c.unread ? `<span class="chip" style="--c:var(--late)">${c.unread}</span>` : I('chev')}</button>`).join('') : `<p class="no">${esc(T('no_chat'))}</p>`); }
+  if (!S.cw) { S.pin = ''; return `<h2 class="h">${esc(T('dir'))}</h2>` + ((S.contacts || []).length ? '<div class="grp">' + S.contacts.map(c => `<button class="drv btn" data-cw="${c.id}"><span class="av" style="background:#555">${esc((c.name || '?')[0])}</span><span class="m"><b>${esc(c.name)}</b><div class="mt ${c.unread ? 'strong' : ''}">${esc(c.last || '')}</div></span>${c.unread ? `<span class="chip" style="--c:var(--late)">${c.unread}</span>` : I('chev')}</button>`).join('') + '</div>' : `<p class="no">${esc(T('no_chat'))}</p>`); }
   S.pin = chatBar(false); const c = (S.contacts || []).find(v => v.id === S.cw) || {};
   return `<button class="lk back" data-back>‹ ${esc(T('dir'))}</button><div class="drv"><span class="av" style="background:#555">${esc((c.name || '?')[0])}</span><span class="m"><b>${esc(c.name || '')}</b></span></div>` + bubbles(S.chat || [], 'driver');
 }
@@ -655,16 +657,20 @@ function teamTab(d) {
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.add ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
   if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  let gh = '';
   if (d.vman) {
     if (S.carsAt === undefined) { S.carsAt = 1; api('cars').then(r => { S.dcars = r.cars; render(); }).catch(() => {}); }
     const cs = S.dcars || [];
-    h += `<button class="card fleetbtn" data-carsopen aria-expanded="${!!S.carsOpen}">${I('car')}<span><b>${esc(T('v_cars'))}</b><small>${cs.length ? esc(cs.map(c => c.plate).slice(0, 3).join(' · ')) + (cs.length > 3 ? ' +' + (cs.length - 3) : '') : esc(T('v_nocar'))}</small></span><i>${S.carsOpen ? '⌄' : '›'}</i></button>`;
-    if (S.carsOpen) h += `<div class="carsb">${cs.length ? `<ul class="vh">${cs.map(c => `<li><span><b>${esc(c.plate)}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${c.last && c.last.km !== null ? esc(Number(c.last.km).toLocaleString('fr-FR')) + ' km' : ''}</small></span></li>`).join('')}</ul>` : ''}<form class="addf" data-carf novalidate><div class="row2"><input data-cf="plate" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="${esc(T('v_plate'))}" aria-label="${esc(T('v_plate'))}" value="${esc((S.cf || {}).plate || '')}"><input data-cf="label" maxlength="60" autocomplete="off" placeholder="${esc(T('v_note'))}" aria-label="${esc(T('v_note'))}" value="${esc((S.cf || {}).label || '')}"></div><button type="button" class="bt s ghost full" data-caradd>${esc(T('v_addcar'))}</button></form></div>`;
+    gh += `<button class="fleetbtn" data-carsopen aria-expanded="${!!S.carsOpen}">${I('car')}<span><b>${esc(T('v_cars'))}</b><small>${cs.length ? esc(cs.map(c => c.plate).slice(0, 3).join(' · ')) + (cs.length > 3 ? ' +' + (cs.length - 3) : '') : esc(T('v_nocar'))}</small></span><i>${S.carsOpen ? '⌄' : '›'}</i></button>`;
+    if (S.carsOpen) gh += `<div class="carsb">${cs.length ? `<ul class="vh">${cs.map(c => `<li><span><b>${esc(c.plate)}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${c.last && c.last.km !== null ? esc(Number(c.last.km).toLocaleString('fr-FR')) + ' km' : ''}</small></span></li>`).join('')}</ul>` : ''}<form class="addf" data-carf novalidate><div class="row2"><input data-cf="plate" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="${esc(T('v_plate'))}" aria-label="${esc(T('v_plate'))}" value="${esc((S.cf || {}).plate || '')}"><input data-cf="label" maxlength="60" autocomplete="off" placeholder="${esc(T('v_note'))}" aria-label="${esc(T('v_note'))}" value="${esc((S.cf || {}).label || '')}"></div><button type="button" class="bt s ghost full" data-caradd>${esc(T('v_addcar'))}</button></form></div>`;
   }
   const lv = (S.fleet || []).filter(x => x.live);
-  h += `<button class="card fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
+  gh += `<button class="fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
+  if (gh) h += `<div class="grp">${gh}</div>`;
   const th = S.threads || [];
+  if (d.drivers.length) h += '<div class="grp">';
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
+  if (d.drivers.length) h += '</div>';
   return h;
 }
 /* ---- Véhicule (chaque chauffeur : le sien) et Flotte (chef des chauffeurs : lecture seule, sans montants) ---- */
@@ -785,7 +791,7 @@ async function aux() {
   render();
 }
 function bankTab() { SVBank.setup({ lang: LANG, esc, api, rerender: () => { if (S.tab === 'bank') render(); } }); return SVBank.html(); }
-async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
+async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); const was = JSON.stringify(S.threads || []); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); else if (S.tab === 'team' && !S.map && !S.add && !typing() && was !== JSON.stringify(S.threads)) render(); /* sin esto la lista no enseñaba el último mensaje ni los «sin leer» hasta el siguiente cambio */ } catch (e) {} }
 const nearBottom = () => { const mb = $('#mainb'); return !mb || mb.scrollHeight - mb.scrollTop - mb.clientHeight < 120; };
 async function openThread(id, quiet, soft) {
   const d = S.data, x = d.drivers.find(v => v.id === id); if (!x) return;
@@ -864,8 +870,9 @@ async function sendChat(text) {
   try {
     if (S.data.role === 'driver') { S.chat = (await api('chat', { with: S.cw, text })).thread; }
     else { S.th.msgs = (await api('chat', { with: S.th.id, text })).thread; }
-  } catch (x) { toast(x.msg || T('err')); return; }
+  } catch (x) { toast(x.msg || T(navigator.onLine === false || !x.http ? 'chat_off' : 'err')); return false; }
   render(); const mb = $('#mainb'); if (mb) mb.scrollTop = mb.scrollHeight;
+  return true;
 }
 root.addEventListener('change', async e => {
   const t = e.target;
@@ -878,7 +885,7 @@ root.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target;
   if (f.hasAttribute('data-nf')) { const ev = f.dataset.nf, t = f.t.value.trim(); if (!t) return; try { await api('note', { ev, d: S.day, field: S.nk || 'note', text: t }); S.nf = null; delete S.dr['n' + ev]; f.t.blur(); toast(T('lg_ok')); await load(undefined, true); if (cal) cal.refresh(); } catch (x) { toast(x.msg || T('err')); } return; }
   if (f.hasAttribute('data-if')) { const ev = f.dataset.if; if (!S.ik[ev]) return toast(T('pick_kind')); try { await api('issue', { ev, d: S.day, kind: S.ik[ev], text: f.t.value }); S.iss[ev] = false; S.ik[ev] = null; delete S.dr['i' + ev]; f.t.blur(); toast(T('issue_sent')); render(); } catch (x) { toast(x.msg || T('err')); } return; }
-  if (f.hasAttribute('data-chat')) { const t = f.t.value; f.t.value = ''; await sendChat(t); return; }
+  if (f.hasAttribute('data-chat')) { const t = f.t.value; f.t.value = ''; if ((await sendChat(t)) === false) { const i = document.querySelector('form[data-chat] [name=t]'); if (i && !i.value) i.value = t; } return; }   /* sin red o con error, el texto vuelve a la caja: un mensaje no se pierde */
   if (f.hasAttribute('data-prof')) {
     try { await api('profile', { phone: f.phone.value, same: f.same.checked, wa: f.wa ? f.wa.value : '', email: f.email.value }); S.err = ''; S.editProf = false; S.ob = { same: true }; await load(); }
     catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); S.ob = { same: f.same.checked, phone: f.phone.value, wa: f.wa ? f.wa.value : '', email: f.email.value }; render(); }

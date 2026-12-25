@@ -69,7 +69,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
+$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/users', '/reservations-externes'],
@@ -82,6 +82,30 @@ $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200
 $b = admin('recep'); [, $t] = $b->go("$A/users"); ok(!str_contains($t, 'Jefe') && str_contains($t, 'Chofer'), 'recepción solo ve a los chóferes en Équipe');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
 ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'coordi'))[0] === 403, 'recepción no abre la ficha de dirección ni de coordinación');
+/* Calendrier de l'administration : TOUTES les réservations, mais montants et correos solo para quien toca (decidido en el servidor) */
+foreach (['jefe' => [true, true], 'gestor' => [true, false], 'lector' => [false, false]] as $as => [$money, $mail]) {
+    $cb = admin($as); [$c, $raw, $js] = $cb->go("$A/calendriers/cal.json?from=$day&to=" . gmdate('Y-m-d', strtotime($day) + 86400));
+    ok($c === 200 && count($js['ev'] ?? []) >= 5, "calendrier · $as ve todas las reservas (" . count($js['ev'] ?? []) . ')');
+    $kinds = array_unique(array_column($js['ev'] ?? [], 'kc')); ok(in_array('exc', $kinds, true) && in_array('ci', $kinds, true) && in_array('co', $kinds, true) && count(array_intersect(['ville', 'depart', 'arrive'], $kinds)) > 0, "calendrier · $as · trayectos, excursión, check-in y check-out");
+    ok(str_contains($raw, 'Marca Dupont'), "calendrier · $as ve el cliente");
+    ok(str_contains($raw, 'secreto@leakmail.test') === $mail, "calendrier · $as · correo del cliente " . ($mail ? 'sí' : 'NO'));
+    ok((bool)array_filter($js['ev'] ?? [], fn($e) => isset($e['total']) || isset($e['rest'])) === $money, "calendrier · $as · importes " . ($money ? 'sí' : 'NO'));
+    ok(in_array('Chofer', array_column($js['ev'] ?? [], 'who'), true), "calendrier · $as · trae el chófer asignado");
+}
+foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont') && !str_contains($raw, 'leakmail'), "calendrier · $as no obtiene datos ($c)"); }
+/* soutien limité à « Calendrier et synchronisation », sans « Réservations et clients » : le planning, sans téléphone, note, e-mail ni montant */
+$adm('solocal', 'viewer', 'calendriers'); q("UPDATE bookings SET note='NOTA-INTERNA' WHERE ref=?", [$rT]);
+[$c, $raw, $js] = admin('solocal')->go("$A/calendriers/cal.json?from=$day&to=$day");
+ok($c === 200 && str_contains($raw, 'Marca Dupont') && !str_contains($raw, '698765432') && !str_contains($raw, 'NOTA-INTERNA') && leaks($raw) === '', 'calendrier · soutien sin «Réservations» ve el plan, sin teléfono, nota, correo ni importe');
+[, $raw] = admin('lector')->go("$A/calendriers/cal.json?from=$day&to=$day"); ok(str_contains($raw, '698765432') && str_contains($raw, 'NOTA-INTERNA'), 'calendrier · lectura completa conserva teléfono y nota');
+q("UPDATE bookings SET note='' WHERE ref=?", [$rT]);
+foreach (['jefe' => 200, 'lector' => 200, 'recep' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) { [$c, $raw, $js] = admin($as)->go("$A/calendriers/ver.json"); ok($c === $want && ($want !== 200 || (array_keys($js) === ['v'] && strlen($js['v']) === 12)), "calendrier · huella de cambios · $as ($c)"); }
+[, , $v1] = admin('jefe')->go("$A/calendriers/ver.json"); q('UPDATE bookings SET updated_at=? WHERE ref=?', [gmdate('Y-m-d H:i:s', time() + 5), $rT]); [, , $v2] = admin('jefe')->go("$A/calendriers/ver.json"); ok($v1['v'] !== $v2['v'], 'calendrier · la huella cambia cuando cambia una reserva');
+ok((new Nav)->go("$A/calendriers/ver.json")[0] !== 200, 'calendrier · huella sin sesión no');
+[$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
+[, $t] = admin('lector')->go("$A/synchronisation"); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t) && !str_contains($t, 'wget'), 'sincronización · lectura sin enlaces ni comandos secretos');
+[, $t] = admin('gestor')->go("$A/synchronisation"); ok(!str_contains($t, 'wget') && str_contains($t, '.ics?t='), 'sincronización · el gestor ve los enlaces pero no los comandos Cron');
+[, $t] = admin('jefe')->go("$A/synchronisation"); ok(str_contains($t, '/ical/sync?t=') && str_contains($t, '/cron/rappels?t=') && str_contains($t, '/cron/app?t='), 'sincronización · el propietario ve los tres Cron');
 $b = admin('lector'); foreach (['/calendriers', '/telegram', '/promos', '/users'] as $p) { [, $t] = $b->go($A . $p); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t), "lectura · $p sin enlaces secretos"); }
 $sc = $uid('users', 'nada'); [$c] = $b->go("$A/users/a/$sc", ['do' => 'role', 'role' => 'owner', 'csrf' => 'x']); ok(q('SELECT role FROM users WHERE id=?', [$sc])->fetch()['role'] === 'viewer', 'lectura no cambia roles');
 
@@ -237,5 +261,46 @@ ok(veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '../x'])[0] === false 
 ok(count(veh_history((int)$vz["id"])) >= 3 && veh_fleet_view($vz) === [] && veh_set_fleet($vz, (int)$vz['id'], true)[0] === false, 'vehículo: historial acumulado; sin jefe no hay vista de flota ni autonombramiento');
 ok(veh_set_fleet($boss, (int)$vz['id'], true)[0] === true && app_is_fleet(q('SELECT * FROM cal_users WHERE id=?', [$vz['id']])->fetch()) && !app_is_fleet($boss), 'jefe: lo nombra la dirección y solo un chófer puede serlo');
 veh_set_fleet($boss, (int)$vz['id'], false);
+/* ---------- Clave corta (menos de 10): no abre nada, ni en la app ni en la web ---------- */
+$cu('corta', 'driver'); q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('1234')]);
+$w1 = new Nav; $r = $w1->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => '1234', 'keep' => true]);
+ok($r[0] === 401 && ($r[2]['error'] ?? '') === 'weak', 'clave corta: la app no entra (weak)');
+foreach (['day', 'sync', 'bank', 'fleet'] as $ep) ok($w1->go("$C/app/api/$ep")[0] === 401, "clave corta: /app/api/$ep negado (401)");
+$w4 = new Nav; $r = $w4->go("$C/login", ['csrf' => $w4->csrf("$C/login"), 'username' => 'corta', 'password' => '1234']);
+ok(str_contains($r[1], 'trop courte') && $w4->go("$C/api/events?c=tr&from=$day&to=$day")[0] === 401, 'clave corta: la web tampoco abre sesión y avisa');
+q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('clave-larga-ok-1')]);
+$w5 = new Nav; $r = $w5->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => 'clave-larga-ok-1', 'keep' => true]); ok($r[0] === 200 && $w5->go("$C/app/api/day")[0] === 200, 'clave de 10 o más: entra');
+$r = $w5->go("$C/password", ['csrf' => $w5->csrf("$C/password"), 'cur' => 'clave-larga-ok-1', 'new' => 'corta2', 'rep' => 'corta2']); ok(!str_contains($r[1], 'class="ok"'), 'la web rechaza una clave nueva de menos de 10');
+q("DELETE FROM cal_users WHERE username='corta'");
+
+/* ---------- Campañas promo: papelera y borrado definitivo, solo dirección, comprobado en el servidor ---------- */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,active,unlimited,partner,comm_bp,created_at) VALUES ('Camp Papelera',0,'pct',10,'transfer',1,1,'Zoe',1000,'2026-12-01')");
+$cid = (int)q("SELECT id FROM promo_campaigns WHERE name='Camp Papelera'")->fetch()['id'];
+q("INSERT INTO promo_codes (campaign_id,code,created_at) VALUES (?,?,?)", [$cid, 'PAPELERA2345', '2026-12-01']);
+q("UPDATE bookings SET promo_code='PAPELERA2345', promo_c=1000 WHERE ref=?", [$rT2]);
+$tr = fn() => q('SELECT trashed_at FROM promo_campaigns WHERE id=?', [$cid])->fetch()['trashed_at'];
+[$rep0] = amb_report(); $zoe0 = array_values(array_filter($rep0, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
+foreach (['recep', 'lector', 'soloresa', 'nada'] as $as) {
+    $nv = admin($as); $tok = $nv->csrf("$A/promos/c/$cid");
+    foreach (['trash', 'purge', 'restore'] as $do) $nv->go("$A/promos/c/$cid", ['do' => $do, 'confirm' => 'SUPPRIMER', 'csrf' => $tok]);
+    ok($tr() === null && (int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, "campaña · $as no puede borrar (servidor)");
+    [, $pg] = $nv->go("$A/promos/c/$cid"); ok(!str_contains($pg, 'value="trash"'), "campaña · $as no ve el botón");
+}
+$jb = admin('gestor'); $tok = $jb->csrf("$A/promos/c/$cid");
+$jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
+ok($tr() !== null, 'campaña · gestor la manda a la papelera');
+ok(promo_find('PAPELERA2345') === null, 'papelera: el código deja de valer');
+[, $pg] = $jb->go("$A/promos/corbeille"); ok(str_contains($pg, 'Camp Papelera'), 'la papelera la lista');
+[, $pg] = $jb->go("$A/promos"); ok(!str_contains($pg, 'Camp Papelera'), 'ya no sale entre las campañas');
+$jb->go("$A/promos/c/$cid", ['do' => 'restore', 'csrf' => $tok]); ok($tr() === null && promo_find('PAPELERA2345') !== null, 'restaurar: el código vuelve a valer');
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'SUPPRIMER', 'csrf' => $tok]); ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, 'no se borra del todo sin pasar por la papelera');
+$jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'x', 'csrf' => $tok]); ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, 'sin escribir SUPPRIMER no se borra');
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'SUPPRIMER', 'csrf' => $tok]);
+ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM promo_codes WHERE campaign_id=?', [$cid])->fetch()['c'] === 0, 'borrado definitivo: campaña y códigos fuera');
+ok(promo_find('PAPELERA2345') === null && promo_custom_error('PAPELERA2345') !== '', 'el código no vale ni se puede reutilizar');
+[$rep1] = amb_report(); $zoe1 = array_values(array_filter($rep1, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
+ok($zoe0 !== null && $zoe1 !== null && $zoe0['n'] === $zoe1['n'] && $zoe0['comm_c'] === $zoe1['comm_c'] && $zoe0['saved_c'] === $zoe1['saved_c'], 'ambassadeurs: importes y comisión idénticos tras borrar');
+ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND promo_c=1000', [$rT2])->fetch()['c'] === 1, 'la reserva conserva su descuento');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
