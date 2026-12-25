@@ -35,7 +35,7 @@ function dcr_assign(string $ref, string $who, array $u): bool {
 }
 
 /** Crée une réservation externe. Lève BookingError si une donnée est invalide. Retourne la référence. */
-function dcr_create(array $in, array $u, bool $test = false): string {
+function dcr_create(array $in, array $u): string {
     ensure_booking_schema();
     $k = (string)($in['kind'] ?? ''); if (!isset(DCR_KINDS[$k])) throw new BookingError('Type de réservation inconnu.');
     $name = dcr_clean((string)($in['name'] ?? ''), 80); if ($name === '') throw new BookingError('Indiquez le nom du client.');
@@ -45,7 +45,6 @@ function dcr_create(array $in, array $u, bool $test = false): string {
     $note = dcr_clean((string)($in['note'] ?? ''), 400); $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
     if (ok_date($in['date'] ?? '') < today_ma()) throw new BookingError('Cette date est déjà passée.');
     $d = ['ext' => 1, 'ext_by' => (string)($u['username'] ?? ''), 'ext_src' => dcr_clean((string)($in['src'] ?? ''), 40)];
-    if ($test) { unset($d['ext']); $d += ['test_demo' => 1, 'app_demo' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // prueba de equipo: se ve y se trata como una reserva normal (no «externa»), pero fuera de toda contabilidad
     $item = ''; $unit = ''; $label = '';
     if ($k === 'transfer') {
         $date = ok_date($in['date'] ?? ''); $time = ok_time($in['time'] ?? ''); $ends = $date;
@@ -83,9 +82,9 @@ function dcr_create(array $in, array $u, bool $test = false): string {
     }
     $ref = new_ref($k); $now = now_utc();
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [$ref, $k, 'paid', 'full', 'MAD', $total, 0, 'MAD', 0, $name, $email, $phone, $lang, $item, $unit, $label, $date, $ends, json_encode($d, JSON_UNESCAPED_UNICODE), 'manual', $note, client_ip(), $now, $now, 0, $test ? 1 : 0]);
-    if ($k === 'acc' && !$test) { try { block_calendar(booking_get($ref)); } catch (Throwable $e) {} }
-    audit($test ? 'essai_cree' : 'reservation_externe', $u, 'booking', $ref, DCR_KINDS[$k] . ($test ? ' de TEST créée pour un essai d\'équipe (hors comptabilité) · ' : ' créée à la main (hors site) pour ') . $name . '.');
+      [$ref, $k, 'paid', 'full', 'MAD', $total, 0, 'MAD', 0, $name, $email, $phone, $lang, $item, $unit, $label, $date, $ends, json_encode($d, JSON_UNESCAPED_UNICODE), 'manual', $note, client_ip(), $now, $now, 0, 0]);
+    if ($k === 'acc') { try { block_calendar(booking_get($ref)); } catch (Throwable $e) {} }
+    audit('reservation_externe', $u, 'booking', $ref, DCR_KINDS[$k] . ' créée à la main (hors site) pour ' . $name . '.');
     if (function_exists('app_rev_bump')) app_rev_bump();
     return $ref;
 }

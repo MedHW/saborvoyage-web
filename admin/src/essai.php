@@ -15,6 +15,8 @@ const ESSAI_MAX_MIN = 480;     // durée maximale d'un mode essai ouvert
 const ESSAI_WEB_MAX = 30;      // réservations d'essai du site gardées au plus par 24 h
 const ESSAI_WEB_IP = 5;        // et par adresse IP et par heure
 
+/** Interruptor interno: mientras se crea un ensayo desde /essais no se aplican los plazos mínimos de reserva (para poder ensayar «dentro de 10 minutos»). Nunca lo activa la web pública. */
+function essai_bypass(?bool $set = null): bool { static $on = false; if ($set !== null) $on = $set; return $on; }
 function essai_is_code(string $c): bool { return $c === ESSAI_CODE; }
 function essai_meta_get(string $k): string { try { $r = q('SELECT v FROM meta WHERE k=?', [$k])->fetch(); return $r ? (string)$r['v'] : ''; } catch (Throwable $e) { return ''; } }
 function essai_meta_set(string $k, string $v): void {
@@ -39,9 +41,9 @@ function essai_web_finish(array $p, string $mode, int $due, string $name, string
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,promo_code,is_test)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [$ref, $p['kind'], 'pending', $mode, 'MAD', $p['total_c'], $due, 'MAD', $due, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
-       json_encode($p['details'], JSON_UNESCAPED_UNICODE), 'essai', 'Essai depuis le site (code ' . ESSAI_CODE . ')', $ip, $now, $now, ESSAI_CODE, 1]);
+       json_encode($p['details'], JSON_UNESCAPED_UNICODE), 'essai', !empty($p['details']['test_web']) ? 'Essai depuis le site (code ' . ESSAI_CODE . ')' : 'Essai créé depuis l\'administration', $ip, $now, $now, !empty($p['details']['test_web']) ? ESSAI_CODE : '', 1]);
     $b = booking_get($ref);
-    audit('essai_cree', null, 'booking', $ref, B_KIND[$p['kind']] . ' d\'essai prise depuis le site · ' . $name);
+    audit('essai_cree', null, 'booking', $ref, B_KIND[$p['kind']] . ' d\'essai ' . (!empty($p['details']['test_web']) ? 'prise depuis le site' : 'créée depuis l\'administration') . ' · ' . $name);
     booking_apply_result($b, ['final' => true, 'ok' => true, 'amount_c' => $due, 'currency' => 'MAD', 'tx' => 'ESSAI-' . $ref, 'raw' => ['essai' => 1]]);
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ref' => $ref, 'k' => book_k($ref), 'pay_url' => public_base() . lang_prefix($lang) . '/paiement/' . $ref . '/' . book_k($ref), 'test' => true];
@@ -79,19 +81,49 @@ function essai_rows(): array {
 function essai_purge_all(?array $u): int { $n = 0; foreach (essai_rows() as $b) if (essai_purge((string)$b['ref'], $u)) $n++; if ($n && function_exists('app_rev_bump')) app_rev_bump(); return $n; }
 
 /* ---------- Création depuis l'admin / l'application ---------- */
+/** Véhicule demandé, ou le premier de la flotte qui convient au nombre de personnes. */
+function essai_vehicle(string $id, int $pax): string {
+    $fl = doc_all()['fleet'];
+    foreach ($fl as $v) if ($id !== '' && $v['id'] === $id) return $id;
+    foreach ($fl as $v) if ((int)($v['seats'] ?? 0) >= $pax && (int)($v['min'] ?? 1) <= $pax) return (string)$v['id'];
+    return (string)($fl[0]['id'] ?? '');
+}
 function essai_place(string $id, string $what): array {
     $b = loc_base()[$id] ?? null; if (!$b) throw new BookingError($what . ' : choisissez un lieu de la liste.');
     return ['id' => $b['id'], 'name' => $b['name'], 'city' => $b['city'], 'type' => $b['type'], 'lat' => $b['lat'], 'lng' => $b['lng']];
 }
+/** Crée un essai en suivant EXACTEMENT le chemin de la réservation du site (prix, contrôles, paiement simulé, factures TEST, suites), sans anti-bots ni délais minimum. */
 function essai_create(array $in, array $u): string {
+    ensure_booking_schema();
     $k = (string)($in['kind'] ?? 'transfer'); if (!isset(DCR_KINDS[$k])) throw new BookingError('Type inconnu.');
-    $o = ['kind' => $k, 'name' => (string)($in['name'] ?? '') !== '' ? $in['name'] : 'Client', 'phone' => (string)($in['phone'] ?? '') !== '' ? $in['phone'] : '+212600000000', 'email' => '',
-          'price' => (string)($in['price'] ?? '0'), 'lang' => (string)($in['lang'] ?? 'fr'), 'date' => $in['date'] ?? '', 'time' => $in['time'] ?? '', 'pax' => $in['pax'] ?? 2, 'note' => 'ESSAI · ' . dcr_clean((string)($in['note'] ?? ''), 300), 'src' => 'Essai'];
-    if ($k === 'transfer') { $o['from'] = json_encode(essai_place((string)($in['from'] ?? ''), 'Départ')); $o['to'] = json_encode(essai_place((string)($in['to'] ?? ''), 'Arrivée')); $o['flight'] = dcr_clean((string)($in['flight'] ?? ''), 20); if (!empty($in['rdate'])) { $o['rdate'] = $in['rdate']; $o['rtime'] = $in['rtime'] ?? ''; } }
-    elseif ($k === 'chauf') { $o['from'] = json_encode(essai_place((string)($in['from'] ?? ''), 'Prise en charge')); $o['hours'] = $in['hours'] ?? 4; }
-    elseif ($k === 'exc') { $o['item'] = (string)($in['item'] ?? ''); if (!empty($in['hotel'])) $o['hotel'] = json_encode(essai_place((string)$in['hotel'], 'Prise en charge')); }
-    else { [$o['item'], $o['unit']] = array_pad(explode('|', (string)($in['acc'] ?? ''), 2), 2, ''); $o['end'] = $in['end'] ?? ''; }
-    return dcr_create($o, $u, true);
+    $mail = trim((string)($in['email'] ?? '')); if ($mail === '') $mail = manager_mail(); if ($mail === '') $mail = 'saborvoyage@gmail.com';
+    $w = ['kind' => $k, 'accepted' => true, 'method' => 'card', 'pay' => ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full', 'lang' => in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr',
+          'customer' => ['name' => dcr_clean((string)($in['name'] ?? ''), 60) ?: 'Client', 'email' => $mail, 'phone' => (string)($in['phone'] ?? '') !== '' ? (string)$in['phone'] : '+212600000000']];
+    $date = (string)($in['date'] ?? ''); $time = (string)($in['time'] ?? ''); $pax = (int)($in['pax'] ?? 2);
+    if ($k === 'transfer') {
+        $f = essai_place((string)($in['from'] ?? ''), 'Départ'); $t = essai_place((string)($in['to'] ?? ''), 'Arrivée');
+        if ($f['id'] === $t['id']) throw new BookingError('Le départ et l\'arrivée sont identiques.');
+        $w += ['tkind' => ($f['type'] === 'air' || $t['type'] === 'air') ? 'air' : 'city', 'from' => $f, 'to' => $t, 'd' => $date, 't' => $time, 'n' => $pax, 'vehicle' => essai_vehicle((string)($in['vehicle'] ?? ''), $pax), 'flight' => (string)($in['flight'] ?? ''), 'trip' => 'one'];
+        if (!empty($in['rdate'])) $w += ['trip' => 'ret', 'rd' => $in['rdate'], 'rt' => (string)($in['rtime'] ?? '')];
+    } elseif ($k === 'chauf') {
+        $p = essai_place((string)($in['from2'] ?? $in['from'] ?? ''), 'Prise en charge');
+        $w += ['city' => $p['city'], 'dur' => (string)($in['dur'] ?? 'd5'), 'pick' => $p, 'd' => $date, 't' => $time, 'pax' => $pax, 'sign' => dcr_clean((string)($in['name'] ?? ''), 60)];
+    } elseif ($k === 'exc') {
+        $x = null; foreach (doc_all()['exc'] as $e) if (($e['id'] ?? '') === ($in['item'] ?? '')) $x = $e;
+        if (!$x) throw new BookingError('Choisissez une excursion.');
+        $slot = (string)($in['slot'] ?? ''); if ($slot === '' && !empty($x['slots'][0][0])) $slot = (string)$x['slots'][0][0];   // horaire par défaut de la fiche
+        $w += ['item' => (string)$x['id'], 'd' => $date, 'n' => $pax, 'mode' => (string)($in['mode'] ?? ''), 'slot' => $slot];
+        $hid = (string)($in['hotel'] ?? ''); if ($hid === '' && ($x['pick'] ?? '') === 'geo') $hid = isset(loc_base()['mk-jemaa']) ? 'mk-jemaa' : '';
+        if ($hid !== '') { $h = essai_place($hid, 'Prise en charge'); $w += ['pickup' => $h, 'hotel' => $h['name']]; }
+    } else {
+        [$item, $unit] = array_pad(explode('|', (string)($in['acc'] ?? ''), 2), 2, '');
+        $w += ['item' => $item, 'unit' => $unit, 'a' => $date, 'b' => (string)($in['end'] ?? ''), 'arr' => $time !== '' ? $time : '15:00'];
+    }
+    if ($k !== 'acc') { /* idioma, fecha pasada, etc.: los valida price_booking como en la web */ }
+    $r = booking_create($w, $u);
+    $b = booking_get($r['ref']);
+    if ((string)($in['note'] ?? '') !== '') q('UPDATE bookings SET note=? WHERE id=?', ['ESSAI · ' . dcr_clean((string)$in['note'], 300), $b['id']]);
+    return (string)$r['ref'];
 }
 
 /* ---------- Page (propriétaires seulement : le contrôle est ici, côté serveur) ---------- */
@@ -132,19 +164,27 @@ function essai_page(array $u): never {
     $until = essai_until(); $loc = $until !== '' ? (new DateTime($until . ' UTC'))->setTimezone($tz)->format('H:i') : '';
     $sel = fn(string $l, string $n, string $o) => '<label class="sv-f"><span>' . $l . '</span><select name="' . $n . '">' . $o . '</select></label>';
     $fld = fn(string $l, string $n, string $type = 'text', string $x = '', string $v = '') => field($l, $n, $type, $x, $v);
-    $form = '<form method="post" action="' . $self . '" class="sv-card g2" style="max-width:820px">' . $csrf . '<input type="hidden" name="do" value="create">'
+    $fleet = ''; foreach (doc_all()['fleet'] as $v) $fleet .= '<option value="' . h((string)$v['id']) . '">' . h((string)($v['n'] ?? $v['id'])) . '</option>';
+    $durs = ''; foreach (CHAUF_LABEL as $c => $l) $durs .= '<option value="' . h($c) . '"' . ($c === 'd5' ? ' selected' : '') . '>' . h($l) . '</option>';
+    $g = fn(string $kinds, string $html) => '<div class="full es-g" data-k="' . $kinds . '" style="display:contents">' . $html . '</div>';
+    $form = '<form method="post" action="' . $self . '" class="sv-card g2" style="max-width:820px" id="es-f">' . $csrf . '<input type="hidden" name="do" value="create">'
         . $sel('Service', 'kind', '<option value="transfer">Transfert</option><option value="chauf">Chauffeur privé</option><option value="exc">Excursion</option><option value="acc">Logement</option>')
-        . $sel('Départ (transfert) · prise en charge (chauffeur)', 'from', $opt('rak')) . $sel('Arrivée (transfert)', 'to', $opt(isset($cat['mk-jemaa']) ? 'mk-jemaa' : ''))
-        . $sel('Excursion', 'item', '<option value="">—</option>' . $exc) . $sel('Logement', 'acc', '<option value="">—</option>' . $acc)
-        . $fld('Date (arrivée du logement)', 'date', 'date', 'required', $d0->format('Y-m-d')) . $fld('Heure', 'time', 'time', 'required', $d0->format('H:i'))
-        . $fld('Départ du logement', 'end', 'date', '', (clone $d0)->modify('+2 days')->format('Y-m-d')) . $fld('Durée du chauffeur (h)', 'hours', 'number', 'min="1" max="14"', '4')
-        . $fld('Personnes', 'pax', 'number', 'min="1" max="30" required', '2') . $fld('Nom du client', 'name', 'text', 'maxlength="60"', 'Client') . $fld('Prix total en MAD, à régler sur place', 'price', 'text', 'inputmode="decimal"', '300')
-        . $sel('Chauffeur', 'who', $dopt) . '<button class="sv-btn">Créer l\'essai</button></form>';
+        . $g('transfer', $sel('Départ', 'from', $opt('rak')) . $sel('Arrivée', 'to', $opt(isset($cat['mk-jemaa']) ? 'mk-jemaa' : '')) . $sel('Véhicule', 'vehicle', $fleet) . $fld('Numéro de vol (facultatif)', 'flight', 'text', 'maxlength="20"')
+            . $fld('Retour : date (facultatif)', 'rdate', 'date', '') . $fld('Retour : heure', 'rtime', 'time', ''))
+        . $g('chauf', $sel('Prise en charge', 'from2', $opt('mk-jemaa')) . $sel('Durée', 'dur', $durs))
+        . $g('exc', $sel('Excursion', 'item', '<option value="">—</option>' . $exc) . $sel('Formule', 'mode', '<option value="grp">En groupe</option><option value="priv">Privée</option>'))
+        . $g('acc', $sel('Logement', 'acc', '<option value="">—</option>' . $acc) . $fld('Départ du logement', 'end', 'date', '', (clone $d0)->modify('+2 days')->format('Y-m-d')))
+        . $fld('Date (arrivée pour un logement)', 'date', 'date', 'required', $d0->format('Y-m-d')) . $fld('Heure', 'time', 'time', 'required', $d0->format('H:i'))
+        . $fld('Personnes', 'pax', 'number', 'min="1" max="30" required', '2') . $sel('Paiement du client', 'pay', '<option value="full">Tout payé en ligne</option><option value="dep">Acompte 30 % (reste à régler sur place)</option>')
+        . $fld('Nom du client', 'name', 'text', 'maxlength="60"', 'Client') . $fld('Téléphone', 'phone', 'tel', 'maxlength="30"', '+212600000000')
+        . $fld('E-mail du client (les messages de l\'essai partent ici)', 'email', 'email', 'autocomplete="off"', manager_mail()) . $sel('Langue du client', 'lang', '<option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="ar">العربية</option>')
+        . $sel('Chauffeur', 'who', $dopt) . '<button class="sv-btn">Créer l\'essai</button></form>'
+        . '<script>(function(){var f=document.getElementById("es-f");if(!f)return;var k=f.elements.kind;function up(){f.querySelectorAll(".es-g").forEach(function(g){var on=g.dataset.k===k.value;g.style.display=on?"contents":"none";g.querySelectorAll("select,input").forEach(function(e){e.disabled=!on})});var fr=f.elements.from2;if(fr)fr.disabled=k.value!=="chauf"}k.addEventListener("change",up);up()})()</script>';
     $rows = '';
     foreach (essai_rows() as $b) {
         $d = json_decode((string)$b['details'], true) ?: [];
         $rows .= '<li class="dc-r"><div class="dc-w"><b>' . h(date('d/m', strtotime((string)$b['starts_on']))) . '</b><span>' . h((string)($d['time'] ?? $d['slot_label'] ?? $d['arr'] ?? '')) . '</span></div><div class="dc-m"><b>' . h((string)$b['item_label']) . '</b><span>' . h($b['ref'] . ' · ' . $b['customer_name'] . (!empty($d['test_web']) ? ' · site' : '')) . '</span></div>'
-            . '<form method="post" action="' . $self . '" class="dc-x" onsubmit="return confirm(\'Supprimer cet essai pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge"><input type="hidden" name="ref" value="' . h($b['ref']) . '"><button class="sv-btn ghost">Supprimer</button></form></li>';
+            . '<a class="sv-btn ghost" href="' . h(dgm_manage_url($b)) . '" target="_blank" rel="noopener">Lien client</a><form method="post" action="' . $self . '" class="dc-x" onsubmit="return confirm(\'Supprimer cet essai pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge"><input type="hidden" name="ref" value="' . h($b['ref']) . '"><button class="sv-btn ghost">Supprimer</button></form></li>';
     }
     $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><div class="dc"><h1>Réservations d\'essai</h1>'
         . '<p class="dc-ban">Pour répéter avec l\'équipe. Elles fonctionnent comme les vraies (attribution, service par étapes, avis) mais ne comptent nulle part : ni comptabilité, ni statistiques, ni gains, ni commissions, ni message à un client réel.</p>'

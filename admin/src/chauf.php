@@ -96,7 +96,7 @@ function chauf_price_booking(array $in): array {
     if ($cz === '' || norm_txt($cz) !== norm_txt($row['city'])) throw new BookingError('Le point de prise en charge doit se trouver à ' . $row['city'] . '. Choisissez-le de nouveau dans la liste.', 400, ['code' => 'place']);
     $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
     $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+' . $conf['lead'] . ' minutes')->format('Y-m-d H:i');
-    if ($d . ' ' . $t < $limit) throw new BookingError('Le chauffeur se réserve au moins ' . $conf['lead_h'] . ' h à l\'avance. Le plus tôt possible : ' . substr($limit, 8, 2) . '/' . substr($limit, 5, 2) . ' à ' . substr($limit, 11, 5) . '.', 400, ['code' => 'lead', 'lead' => $conf['lead'], 'earliest' => $limit]);
+    if (!essai_bypass() && $d . ' ' . $t < $limit) throw new BookingError('Le chauffeur se réserve au moins ' . $conf['lead_h'] . ' h à l\'avance. Le plus tôt possible : ' . substr($limit, 8, 2) . '/' . substr($limit, 5, 2) . ' à ' . substr($limit, 11, 5) . '.', 400, ['code' => 'lead', 'lead' => $conf['lead'], 'earliest' => $limit]);
     $sign = s_clean($in['sign'] ?? '', 60);
     return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $price * 100,
         'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'km_extra' => $conf['km_extra'], 'cancel_days' => $conf['cancel_days'], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],

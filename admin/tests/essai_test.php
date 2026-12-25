@@ -63,8 +63,23 @@ ok(!essai_active(), 'al caducar el modo ensayo se cierra solo');
 
 /* --- creación desde el admin (propietario) --- */
 $boss = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'owner', 'level' => 'edit'];
-$ref = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day(20), 'time' => '14:00', 'pax' => 2, 'name' => 'Cliente', 'price' => '300'], $boss); $t = booking_get($ref);
-ok((int)$t['is_test'] === 1 && str_starts_with((string)$t['customer_name'], 'TEST') && (int)$t['total_c'] === 30000, 'transfer de ensayo creado desde el admin');
+$soon = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+10 minutes');
+$rs = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $soon->format('Y-m-d'), 'time' => $soon->format('H:i'), 'pax' => 2, 'name' => 'Ahora'], $boss);
+ok($rs !== '' && (int)booking_get($rs)['is_test'] === 1, 'un ensayo se puede crear para dentro de 10 minutos (sin plazo mínimo)');
+$msg = ''; try { booking_create(['kind' => 'transfer', 'from' => ['id' => 'rak', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6069, 'lng' => -8.0363], 'to' => ['id' => 'mk-jemaa', 'name' => 'x', 'city' => 'Marrakech', 'lat' => 31.6258, 'lng' => -7.9891], 'd' => $soon->format('Y-m-d'), 't' => $soon->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'] + $in([], '')); } catch (BookingError $e) { $msg = $e->getMessage(); }
+ok($msg !== '', 'el plazo mínimo sigue vigente para la web pública');
+$ref = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day(20), 'time' => '14:00', 'pax' => 2, 'name' => 'Cliente', 'pay' => 'dep'], $boss); $t = booking_get($ref);
+ok((int)$t['is_test'] === 1 && str_starts_with((string)$t['customer_name'], 'TEST') && (int)$t['total_c'] > 0 && $t['status'] === 'paid', 'transfer de ensayo creado desde el admin con el precio real');
+ok((int)$t['paid_c'] > 0 && (int)$t['paid_c'] < (int)$t['total_c'], 'con acompte queda un resto a cobrar en destino, como una real');
+$rc = essai_create(['kind' => 'chauf', 'from2' => 'mk-jemaa', 'dur' => 'd5', 'date' => $day(21), 'time' => '10:00', 'pax' => 2, 'name' => 'Chof'], $boss); ok((int)booking_get($rc)['is_test'] === 1 && booking_get($rc)['kind'] === 'chauf', 'chófer privado de ensayo');
+$re = essai_create(['kind' => 'exc', 'item' => $exc['id'], 'date' => $day(22), 'pax' => 2, 'name' => 'Exc'], $boss); ok((int)booking_get($re)['is_test'] === 1 && booking_get($re)['kind'] === 'exc', 'excursión de ensayo');
+$ra = essai_create(['kind' => 'acc', 'acc' => $acc['id'] . '|' . $unit['id'], 'date' => $day(60), 'end' => $day(63), 'time' => '17:00', 'pax' => 2, 'name' => 'Acc'], $boss); ok((int)booking_get($ra)['is_test'] === 1 && booking_get($ra)['kind'] === 'acc', 'logement de ensayo');
+$ev = array_filter(tc_events('ac', $day(60), $day(63)), fn($e) => $e['ref'] === $ra); ok(count($ev) >= 1, 'el logement de ensayo sale en el calendario (check-in / check-out)');
+/* modificaciones y cancelaciones: mismos caminos que una reserva real */
+dgm_schema(); $rr = dgm_cancel(booking_get($rc)); ok(booking_get($rc)['status'] === 'cancelled' && !empty($rr['mod']), 'cancelación del cliente sobre un ensayo');
+$r2 = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day(25), 'time' => '14:00', 'pax' => 2, 'name' => 'Mod'], $boss);
+$rm = dgm_change(booking_get($r2), ['date' => $day(23), 'time' => '15:30']); ok(!empty($rm['tier']) && in_array($rm['tier'], ['auto', 'request'], true), 'modificación del cliente sobre un ensayo (' . ($rm['tier'] ?? '?') . ')');
+ok(dgm_manage_url(booking_get($ref)) !== '', 'el enlace del cliente para gestionar el ensayo existe');
 $evs = array_filter(tc_events('tr', $day(20), $day(20)), fn($e) => $e['ref'] === $ref); ok(count($evs) === 1, 'sale en el calendario de trayectos');
 db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('abdel','Abdelghani','x','','view','" . gmdate('Y-m-d H:i:s') . "','driver')");
 $bossC = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
