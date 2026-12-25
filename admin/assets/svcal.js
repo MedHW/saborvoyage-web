@@ -14,7 +14,7 @@
     ville: ['En ville', 'City', 'Ciudad', 'داخل المدينة'], depart: ['Départ', 'Departure', 'Salida', 'مغادرة'], arrive: ['Arrivée', 'Arrival', 'Llegada', 'وصول'],
     chauf: ['Chauffeur privé', 'Private driver', 'Chófer privado', 'سائق خاص'], exc: ['Excursion', 'Excursion', 'Excursión', 'رحلة'], ci: ['Check-in', 'Check-in', 'Check-in', 'تسجيل الدخول'], co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل الخروج'],
     ext: ['Externe', 'External', 'Externa', 'خارجي'], extb: ['Réservation externe, saisie par l\'équipe', 'External booking, entered by the team', 'Reserva externa, introducida por el equipo', 'حجز خارجي أدخله الفريق'],
-    month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], today: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'],
+    month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'], today: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'],
     prev: ['Précédent', 'Previous', 'Anterior', 'السابق'], next: ['Suivant', 'Next', 'Siguiente', 'التالي'], close: ['Fermer', 'Close', 'Cerrar', 'إغلاق'],
     none: ['Rien ce jour', 'Nothing this day', 'Nada este día', 'لا شيء في هذا اليوم'], nonew: ['Rien cette semaine', 'Nothing this week', 'Nada esta semana', 'لا شيء هذا الأسبوع'], notime: ['Sans heure', 'No time', 'Sin hora', 'بدون وقت'], more: ['autres', 'more', 'más', 'أخرى'],
     err: ['Calendrier indisponible. Vérifiez la connexion.', 'Calendar unavailable. Check the connection.', 'Calendario no disponible. Revisa la conexión.', 'التقويم غير متاح. تحقق من الاتصال.'], retry: ['Réessayer', 'Try again', 'Reintentar', 'إعادة المحاولة'],
@@ -137,13 +137,13 @@
   }
 
   function mount(el, opt) {
-    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'] }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
+    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'], fx: null }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
     var S = { date: o.date || maNow().d, view: o.view || 'day', ev: [], cache: {}, only: {}, open: null, sig: '', err: false, seq: 0, dead: false };
     if (o.views.indexOf(S.view) < 0) S.view = o.views[0];
     var T = function (k) { return tr(k, o.lang); };
     el.classList.add('svc'); el.setAttribute('dir', o.lang === 'ar' ? 'rtl' : 'ltr');
-    el.innerHTML = '<div class="svc-bar"></div><div class="svc-leg"></div><div class="svc-main" tabindex="-1"></div>';
-    var $ = function (s) { return el.querySelector(s); }, bar = $('.svc-bar'), leg = $('.svc-leg'), main = $('.svc-main');
+    el.innerHTML = '<div class="svc-bar"></div><div class="svc-leg"></div><div class="svc-fx" aria-hidden="false"></div><div class="svc-main" tabindex="-1"></div>';
+    var $ = function (s) { return el.querySelector(s); }, bar = $('.svc-bar'), leg = $('.svc-leg'), main = $('.svc-main'), fxo = $('.svc-fx');
     var sh = o.onSelect ? null : sheet(el, { lang: o.lang, onClose: function () { S.open = null; mark(); if (o.onClose) o.onClose(); } });
     var wide = function () { return el.clientWidth >= 720; };
 
@@ -180,6 +180,12 @@
       var arrow = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (d < 0 ? 'm15 5-7 7 7 7' : 'm9 5 7 7-7 7') + '"/></svg>'; };
       put(bar, '<h2 aria-live="polite">' + esc(ttl) + '</h2><div class="svc-nav"><button type="button" data-svc="p" aria-label="' + esc(T('prev')) + '">' + arrow(-1) + '</button><button type="button" class="svc-now' + (isNow ? ' on' : '') + '" data-svc="t">' + esc(T('today')) + '</button><button type="button" data-svc="n" aria-label="' + esc(T('next')) + '">' + arrow(1) + '</button></div>'
         + (o.views.length > 1 ? '<div class="svc-seg" role="tablist">' + o.views.map(function (v) { return '<button type="button" role="tab" aria-selected="' + (v === S.view) + '" data-view="' + v + '">' + esc(T(v)) + '</button>'; }).join('') + '</div>' : ''));
+    }
+    /* un filtre de couleur est actif (semaine et mois seulement) : toute la surface du calendrier change de matière */
+    function paintFx() {
+      var on = S.view !== 'day' && Object.keys(S.only).length > 0, k = o.fx && on ? o.fx : '';
+      el.setAttribute('data-fx', k); fxo.style.top = main.offsetTop + 'px';
+      put(fxo, k ? '<span class="svc-fxg"><i></i><i></i><i></i></span><button type="button" class="svc-fxb" data-svc="x">' + esc(T('all')) + '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button>' : '');
     }
     function paintLeg() {
       var c = {}, x = 0, s = span(); S.ev.forEach(function (e) { if (!pass(e) || e.date < s[0] || e.date > s[1]) return; c[kc(e)] = (c[kc(e)] || 0) + 1; if (e.ext) x++; });
@@ -249,7 +255,7 @@
     function scroller() { return main.scrollHeight > main.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(main).overflowY) ? main : null; }
     function paint(dir) {
       if (S.dead) return;
-      paintBar(); paintLeg();
+      paintBar(); paintLeg(); paintFx();
       var grid = S.view === 'day' || (S.view === 'week' && wide());
       var body = S.err && !S.ev.length ? '<div class="svc-no big">' + esc(T('err')) + '<button type="button" data-svc="r">' + esc(T('retry')) + '</button></div>' : S.view === 'month' ? vMonth() : grid ? vGrid() : vAgenda();
       var top = main.scrollTop, left = main.scrollLeft;
@@ -305,7 +311,7 @@
       var b = x.target.closest('button,[data-d]'); if (!b || !el.contains(b)) return;
       if (sh && sh.box.contains(b)) { var e = find(S.open); if (b.dataset.act && e && o.onAction) o.onAction(b.dataset.act, e, b); return; }
       var a = b.dataset.svc;
-      if (a === 'p') step(-1); else if (a === 'n') step(1); else if (a === 'r') load(0);
+      if (a === 'x') { S.only = {}; paint(); } else if (a === 'p') step(-1); else if (a === 'n') step(1); else if (a === 'r') load(0);
       else if (a === 't') { var n = maNow().d; go(n, null, n > S.date ? 1 : n < S.date ? -1 : 0); }
       else if (b.dataset.view) { if (b.dataset.view !== S.view) go(S.date, b.dataset.view, 0); }
       else if (b.dataset.k) { if (S.view === 'day') return; if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); }
