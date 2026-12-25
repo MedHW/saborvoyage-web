@@ -143,6 +143,17 @@ foreach ($want as $w => [$role, $all, $money, $link]) {
     ok(($b->go("$C/app/api/driver/create", ['_json' => true, 'name' => "Nuevo $w"])[0] !== 403) === $link, "app · $w crear chófer");
     foreach (['tr' => "$rT2-out", 'ex' => $rE] as $k => $ev) if (!$all && ($w !== 'coordi' || $k !== 'tr')) ok(in_array($b->go("$C/app/api/assign", ['_json' => true, 'ev' => $ev, 'd' => $day, 'who' => 'Chofer'])[0], [403, 404], true), "app · $w no asigna $k");
 }
+/* recherche dans l'app : exactement le périmètre du calendrier de chaque rôle */
+foreach ($want as $w => [$role, $all, $money, $link]) {
+    $b = app($w); [$c, $t, $d] = $b->go("$C/app/api/search?q=Dupont"); $ev = $d['events'] ?? []; $ids = implode(' ', array_column($ev, 'id'));
+    ok($c === 200, "app · recherche $w ($c)");
+    if ($all) ok(str_contains($ids, $rT) && str_contains($ids, $rE), "app · recherche $w trouve les trois calendriers");
+    if ($w === 'coordi') ok(count($ev) >= 1 && !array_filter($ev, fn($x) => $x['cal'] !== 'tr'), 'app · recherche coordination : trajets seulement');
+    if ($w === 'chofer') ok(count($ev) === 1 && str_contains($ids, $rT) && !str_contains($t, $rT2) && !str_contains($t, 'leakmail') && !str_contains($t, '"total"'), 'app · recherche chauffeur : seulement son service, sans e-mail ni montant');
+    elseif (!$money) ok(leaks($t) === '', "app · recherche $w sans importes ni correos: " . leaks($t));
+    ok(str_contains(json_encode($b->go("$C/app/api/search?q=zzzintrouvable")[2]), '"events":[]'), "app · recherche $w : rien d'inventé");
+}
+ok((new Nav)->go("$C/app/api/search?q=Dupont")[0] === 401, 'app · recherche sans session refusée');
 /* jefe de conductores y estado del vehículo: cada rol, en servidor */
 foreach (['mohamed' => [false, false], 'recep' => [false, false], 'coordi' => [false, false], 'chofer' => [false, true], 'lidercoch' => [true, true]] as $w => [$crew, $veh]) {
     $b = app($w); ok($code === 200, "app · $w entra (flota)");
@@ -305,5 +316,21 @@ ok(promo_find('PAPELERA2345') === null && promo_custom_error('PAPELERA2345') !==
 [$rep1] = amb_report(); $zoe1 = array_values(array_filter($rep1, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
 ok($zoe0 !== null && $zoe1 !== null && $zoe0['n'] === $zoe1['n'] && $zoe0['comm_c'] === $zoe1['comm_c'] && $zoe0['saved_c'] === $zoe1['saved_c'], 'ambassadeurs: importes y comisión idénticos tras borrar');
 ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND promo_c=1000', [$rT2])->fetch()['c'] === 1, 'la reserva conserva su descuento');
+/* ---------- Recherche de l'administration ---------- */
+$ref = $rT;
+$res = ['jefe' => true, 'gestor' => true, 'lector' => true, 'soloresa' => true, 'nada' => false, 'recep' => false];
+foreach ($res as $u => $canResa) {
+    $nv = admin($u);
+    [$c, $b] = $nv->go("$A/recherche?q=Dupont");
+    $sees = str_contains($b, '/reservations/' . $ref);
+    ok($c === 200 && $sees === $canResa, "recherche $u : réservations " . ($canResa ? 'visibles' : 'invisibles') . " (code $c)");
+    [$c, $b] = $nv->go("$A/recherche?q=$ref");
+    ok($canResa ? $c === 303 : !str_contains($b, '/reservations/' . $ref) && $c !== 303, "recherche $u : référence exacte " . ($canResa ? 'ouvre' : 'ne fuit pas'));
+    ok(leaks($b) === '' || $canResa, "recherche $u : aucune fuite montant/mail");
+}
+foreach ([['recep', 'statist', '/stats'], ['recep', 'factures', '/bureaucratie'], ['nada', 'villa', '/contenu'], ['gestor', 'utilisateurs', '/users'], ['lector', 'logs', '/log'], ['jefe', 'statist', '/stats']] as [$u, $w, $h]) {
+    [$c, $b] = admin($u)->go("$A/recherche?q=" . rawurlencode($w)); $row = str_contains($b, 'class="rs-row" href="' . $h . '"');
+    ok($row === ($u === 'jefe'), "recherche $u « $w » : page $h " . ($u === 'jefe' ? 'proposée' : 'absente'));
+}
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

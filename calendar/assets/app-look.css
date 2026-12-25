@@ -73,3 +73,6 @@ input,textarea,select{border-radius:var(--r)}
 .opn .svt-i{align-items:flex-start;border-radius:0}
 .opn{border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
 #lay .locd{display:grid;gap:10px;padding:2px 0 12px}#lay .locd h2{margin:0 40px 0 0;font-size:20px;line-height:1.25}#lay .locd p{margin:0 0 8px;line-height:1.55}#lay .locd .bt{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:1px solid transparent;border-radius:999px;font:inherit;font-weight:600;background:var(--clay);color:#fff}#lay .locd .bt.ghost{background:var(--card);color:var(--ink);border-color:var(--line)}
+
+.srq{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1px solid #0002;border-radius:10px;background:transparent;color:inherit;margin:4px 0 10px}
+.srr{display:grid;gap:6px}.srx{display:grid;gap:2px;text-align:start;width:100%;font:inherit;color:inherit;background:#00000008;border:0;border-radius:10px;padding:10px 12px}.srx b{font-weight:600}.srx span{font-size:13px;opacity:.7}
