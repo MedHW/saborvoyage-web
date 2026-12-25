@@ -69,7 +69,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
+$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/users', '/reservations-externes'],
@@ -82,6 +82,27 @@ $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200
 $b = admin('recep'); [, $t] = $b->go("$A/users"); ok(!str_contains($t, 'Jefe') && str_contains($t, 'Chofer'), 'recepción solo ve a los chóferes en Équipe');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
 ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'coordi'))[0] === 403, 'recepción no abre la ficha de dirección ni de coordinación');
+/* Calendrier de l'administration : TOUTES les réservations, mais montants et correos solo para quien toca (decidido en el servidor) */
+foreach (['jefe' => [true, true], 'gestor' => [true, false], 'lector' => [false, false]] as $as => [$money, $mail]) {
+    $cb = admin($as); [$c, $raw, $js] = $cb->go("$A/calendriers/cal.json?from=$day&to=" . gmdate('Y-m-d', strtotime($day) + 86400));
+    ok($c === 200 && count($js['ev'] ?? []) >= 5, "calendrier · $as ve todas las reservas (" . count($js['ev'] ?? []) . ')');
+    $kinds = array_unique(array_column($js['ev'] ?? [], 'kc')); ok(in_array('exc', $kinds, true) && in_array('ci', $kinds, true) && in_array('co', $kinds, true) && count(array_intersect(['ville', 'depart', 'arrive'], $kinds)) > 0, "calendrier · $as · trayectos, excursión, check-in y check-out");
+    ok(str_contains($raw, 'Marca Dupont'), "calendrier · $as ve el cliente");
+    ok(str_contains($raw, 'secreto@leakmail.test') === $mail, "calendrier · $as · correo del cliente " . ($mail ? 'sí' : 'NO'));
+    ok((bool)array_filter($js['ev'] ?? [], fn($e) => isset($e['total']) || isset($e['rest'])) === $money, "calendrier · $as · importes " . ($money ? 'sí' : 'NO'));
+    ok(in_array('Chofer', array_column($js['ev'] ?? [], 'who'), true), "calendrier · $as · trae el chófer asignado");
+}
+foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont') && !str_contains($raw, 'leakmail'), "calendrier · $as no obtiene datos ($c)"); }
+/* soutien limité à « Calendrier et synchronisation », sans « Réservations et clients » : le planning, sans téléphone, note, e-mail ni montant */
+$adm('solocal', 'viewer', 'calendriers'); q("UPDATE bookings SET note='NOTA-INTERNA' WHERE ref=?", [$rT]);
+[$c, $raw, $js] = admin('solocal')->go("$A/calendriers/cal.json?from=$day&to=$day");
+ok($c === 200 && str_contains($raw, 'Marca Dupont') && !str_contains($raw, '698765432') && !str_contains($raw, 'NOTA-INTERNA') && leaks($raw) === '', 'calendrier · soutien sin «Réservations» ve el plan, sin teléfono, nota, correo ni importe');
+[, $raw] = admin('lector')->go("$A/calendriers/cal.json?from=$day&to=$day"); ok(str_contains($raw, '698765432') && str_contains($raw, 'NOTA-INTERNA'), 'calendrier · lectura completa conserva teléfono y nota');
+q("UPDATE bookings SET note='' WHERE ref=?", [$rT]);
+[$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
+[, $t] = admin('lector')->go("$A/synchronisation"); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t) && !str_contains($t, 'wget'), 'sincronización · lectura sin enlaces ni comandos secretos');
+[, $t] = admin('gestor')->go("$A/synchronisation"); ok(!str_contains($t, 'wget') && str_contains($t, '.ics?t='), 'sincronización · el gestor ve los enlaces pero no los comandos Cron');
+[, $t] = admin('jefe')->go("$A/synchronisation"); ok(str_contains($t, '/ical/sync?t=') && str_contains($t, '/cron/rappels?t=') && str_contains($t, '/cron/app?t='), 'sincronización · el propietario ve los tres Cron');
 $b = admin('lector'); foreach (['/calendriers', '/telegram', '/promos', '/users'] as $p) { [, $t] = $b->go($A . $p); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t), "lectura · $p sin enlaces secretos"); }
 $sc = $uid('users', 'nada'); [$c] = $b->go("$A/users/a/$sc", ['do' => 'role', 'role' => 'owner', 'csrf' => 'x']); ok(q('SELECT role FROM users WHERE id=?', [$sc])->fetch()['role'] === 'viewer', 'lectura no cambia roles');
 

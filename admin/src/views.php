@@ -90,6 +90,7 @@ function topbar(array $u, string $cur = ''): string {
         'users' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/>', 'tasks' => '<path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M12 20h8"/>', 'suivi' => '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 14l2 2 4-4"/>',
         'tg' => '<path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/><path d="M9 13l12-9"/>', 'log' => '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
         'trajets' => '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/>', 'account' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.4c1.2-2 3.3-3.4 5.8-3.4s4.6 1.4 5.8 3.4"/>',
+        'sync' => '<path d="M20 7H8a4 4 0 00-4 4M20 7l-3-3M20 7l-3 3M4 17h12a4 4 0 004-4M4 17l3 3M4 17l3-3"/>',
         'out' => '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>', 'essai' => '<path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8"/>',
     ];
     $nsv = fn($k) => '<svg class="ni" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($ni[$k] ?? '') . '</svg>';
@@ -101,13 +102,13 @@ function topbar(array $u, string $cur = ''): string {
     $grp = fn(string $label, string $items) => $items === '' ? '' : '<div class="g">' . ($label !== '' ? '<span class="gl">' . $label . '</span>' : '') . $items . '</div>';
     $rk = fn($href, $t, $k) => '<a href="' . $href . '"' . ($cur === $k ? ' class="on" aria-current="page"' : '') . '>' . $nsv($k) . '<span>' . $t . '</span></a>';
     $nav = $grp('', $l('/', 'Accueil', 'home'))
-      . $grp('Réservations', $l('/reservations', 'Réservations', 'resa', $badge)
+      . $grp('Réservations', $l('/calendriers', 'Calendrier', 'cal') . $l('/reservations', 'Réservations', 'resa', $badge)
           . (function_exists('dgm_page') ? $l('/modifications', 'Modifications', 'dgm', function_exists('dgm_pending_count') && sup_allows($u, sup_section_of('/modifications')) && rcp_page($u, '/modifications') && ($dn = dgm_pending_count()) ? '<i class="nb" title="En attente">' . $dn . '</i>' : '') : '')
           . (function_exists('dcr_page') ? $l('/reservations-externes', 'Réservations externes', 'dcr') : '')
           . (($u['role'] ?? '') === 'owner' && essai_env() ? $l('/essais', 'Réservations d\'essai', 'essai') : '')
-          . $l('/clients', 'Clients', 'clients') . $l('/calendriers', 'Calendriers', 'cal') . ($rcp ? $rk('/trajets', 'Trajets et alertes', 'trajets') : ''))
+          . $l('/clients', 'Clients', 'clients') . ($rcp ? $rk('/trajets', 'Trajets et alertes', 'trajets') : ''))
       . $grp($rcp ? '' : 'Site et offre', $l('/contenu', $rcp ? 'Logements' : 'Contenu du site', 'panel') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb') . $l('/gains', 'Gains des chauffeurs', 'gains'))
-      . $grp('Gestion', $l('/stats', 'Statistiques', 'stats') . $l('/bureaucratie', 'Factures et bureaucratie', 'bureau') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/trash', 'Corbeille', 'trash'))
+      . $grp('Gestion', $l('/stats', 'Statistiques', 'stats') . $l('/bureaucratie', 'Factures et bureaucratie', 'bureau') . $l('/synchronisation', 'Synchronisation', 'sync') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/trash', 'Corbeille', 'trash'))
       . $grp('Équipe', ($u['role'] === 'owner' ? $l('/users', 'Équipe', 'users') : ($rcp ? $rk('/users', 'Chauffeurs', 'users') : '')) . (function_exists('suivi_route') ? $l('/suivi', 'Suivi des services', 'suivi', sup_allows($u, '#dir') && function_exists('task_counts') && ($sn = task_counts()['sent']) ? '<i class="nb" title="À valider">' . $sn . '</i>' : '') : ''). $l('/taches', 'Tâches', 'tasks') . $l('/telegram', 'Avis Telegram', 'tg') . ($u['role'] === 'owner' ? $l('/log', 'Activité', 'log') : ''))
       . '<div class="g">' . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">' . $nsv('out') . '<span>Se déconnecter</span></a><button type="button" class="sb-t">‹ Réduire le menu</button></div>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) || !rcp_page($u, $href) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';

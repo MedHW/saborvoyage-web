@@ -127,7 +127,7 @@ function tm_role_fields(string $g, ?array $r): string {
 
 /* ===== Qui voit quoi : la grille se calcule avec les barrières réelles (sup_allows, rcp_page, app_tabs, tc_user_cals), elle ne peut donc pas mentir ===== */
 const TM_AREAS = ['resa' => ['Réservations et clients', '/reservations'], 'resx' => ['Réservations externes', '/reservations-externes'], 'stats' => ['Statistiques', '/stats'], 'contenu' => ['Contenu du site', '/contenu'], 'promos' => ['Codes promo et ambassadeurs', '/promos'], 'factures' => ['Factures', '/bureaucratie'],
-    'calendriers' => ['Calendriers iCal', '/calendriers'], 'telegram' => ['Avis Telegram', '/telegram'], 'paiement' => ['Moyens de paiement', '/moyens-paiement'], 'trash' => ['Corbeille', '/trash'], 'equipe' => ['Équipe', '/users'], 'journal' => ['Journal d\'activité', '/log']];
+    'calendriers' => ['Calendrier des réservations et synchronisation', '/calendriers'], 'telegram' => ['Avis Telegram', '/telegram'], 'paiement' => ['Moyens de paiement', '/moyens-paiement'], 'trash' => ['Corbeille', '/trash'], 'equipe' => ['Équipe', '/users'], 'journal' => ['Journal d\'activité', '/log']];
 function tm_probe_admin(array $u): array {
     $o = [];
     foreach (TM_AREAS as $k => [$label, $path]) {

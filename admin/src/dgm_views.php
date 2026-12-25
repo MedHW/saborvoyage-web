@@ -168,7 +168,7 @@ function dgm_detail(array $u, string $ref, string $method): never {
 /* ---------- Calendrier (composant commun de l'équipe : assets/svcal.js, tc_events, tc_kind_code) ---------- */
 function dgm_cal_ready(): bool { return is_file(dirname(__DIR__) . '/assets/svcal.js') && function_exists('tc_events') && function_exists('tc_kind_code'); }
 /** Réservations payées entre deux dates, avec l'état de leur dernière modification et, si une demande attend, la date demandée. */
-function dgm_cal_events(string $from, string $to): array {
+function dgm_cal_events(string $from, string $to, bool $money = false): array {
     $re = '/^\d{4}-\d{2}-\d{2}$/'; if (!preg_match($re, $from) || !preg_match($re, $to) || $from > $to || nights_between($from, $to) > 100) return [];
     if (!function_exists('tc_events')) return [];
     $mods = []; foreach (q("SELECT * FROM mods WHERE status='pending' OR created_at>=? ORDER BY id", [gmdate('Y-m-d H:i:s', time() - 120 * 86400)])->fetchAll() as $m) { $m['ch'] = json_decode((string)$m['changes'], true) ?: []; $mods[$m['ref']] = $m; }
@@ -178,12 +178,13 @@ function dgm_cal_events(string $from, string $to): array {
         $cal = ['transfer' => 'tr', 'chauf' => 'tr', 'exc' => 'ex', 'acc' => 'ac'][$b['kind']] ?? '';
         if ($in && $cal !== '') foreach (tc_events($cal, (string)$b['starts_on'], (string)$b['ends_on']) as $e) if ($e['ref'] === $ref) $raw[$cal . '|' . $e['id']] = [$cal, $e];
     }
-    $col = tc_colors(array_values(array_unique(array_filter(array_map(fn($x) => (string)($x[1]['who'] ?? ''), $raw))))); $out = [];
+    $col = tc_colors(array_values(array_unique(array_filter(array_merge(array_map(fn($x) => (string)($x[1]['who'] ?? ''), $raw), array_map(fn($x) => (string)($x[1]['who_co'] ?? ''), $raw)))))); $out = [];
     foreach ($raw as [$cal, $e]) {
         $m = $mods[$e['ref']] ?? null; $ch = $m ? array_column($m['ch'], 'new', 'f') : [];
-        $v = array_intersect_key($e, array_flip(['id', 'ref', 'kc', 'ext', 'date', 'min', 'client', 'phone', 'email', 'pax', 'from', 'to', 'label', 'vehicle', 'flight', 'note', 'who', 'lang', 'hotel', 'nights', 'sign'])) + ['ext' => false, 'time' => (string)($e['time'] ?? ''), 'kc' => 'exc'];
+        $v = array_intersect_key($e, array_flip(array_merge(['id', 'ref', 'kc', 'ext', 'date', 'min', 'client', 'phone', 'email', 'pax', 'from', 'to', 'label', 'vehicle', 'flight', 'note', 'who', 'lang', 'hotel', 'nights', 'sign', 'item', 'slot', 'seats'], $money ? ['total', 'paid', 'rest'] : []))) + ['ext' => false, 'time' => (string)($e['time'] ?? ''), 'kc' => 'exc'];
         $v['whoc'] = $col[$e['who'] ?? ''] ?? ''; $v['log'] = array_map(fn($l) => ['f' => $l['f'], 'old' => $l['old'], 'new' => $l['new'], 'by' => $l['by'], 'at' => $l['at']], $e['log'] ?? []);
-        $put = function (array $v, string $fd, string $ft) use ($m, $ch, &$out): void {
+        $put = function (array $v, string $fd, string $ft) use ($m, $ch, &$out, $col): void {
+            $v['whoc'] = $col[$v['who'] ?? ''] ?? '';
             if ($m) {
                 $st = ['pending' => 'wait', 'applied' => 'done', 'rejected' => 'no'][$m['status']];
                 $v['mod'] = ['st' => $st, 'label' => ['wait' => 'Modification à traiter', 'done' => 'Modifiée', 'no' => 'Modification refusée'][$st]];
@@ -193,7 +194,7 @@ function dgm_cal_events(string $from, string $to): array {
         };
         if ($cal === 'ac') {   // un séjour = deux cartes : arrivée et départ
             $put(['kc' => 'ci', 'time' => (string)($e['arr'] ?: '15:00')] + $v, 'a', 'arr');
-            $put(['id' => $e['id'] . '-co', 'kc' => 'co', 'date' => (string)$e['end'], 'time' => (string)($e['out'] ?? '11:00')] + $v, 'b', '');
+            $put(['id' => $e['id'] . '-co', 'kc' => 'co', 'date' => (string)$e['end'], 'time' => (string)($e['out'] ?? '11:00'), 'who' => (string)($e['who_co'] ?? $e['who'] ?? '')] + $v, 'b', '');
         } elseif (!empty($e['back'])) $put($v, 'rdate', 'rtime');
         else $put($v, 'date', $cal === 'tr' ? 'time' : '');
     }
