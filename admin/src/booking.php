@@ -584,8 +584,8 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     if ($pc['gateway'] === 'none' && $essaiBy === null) throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
     $ip = client_ip();
     // anti-bots ligero: campo trampa que una persona no ve y tiempo minimo entre abrir el formulario y enviarlo
-    if ($essaiBy === null && (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms'])) throw new BookingError('Réessayez dans un instant.', 429);
-    if ($essaiBy === null && (int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
+    if ($essaiBy === null && !essai_env() && (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms'])) throw new BookingError('Réessayez dans un instant.', 429);
+    if ($essaiBy === null && !essai_env() && (int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
         throw new BookingError('Trop de demandes, réessayez plus tard.', 429);
     $c = is_array($in['customer'] ?? null) ? $in['customer'] : [];
     $name = s_clean($c['name'] ?? '', 120); $mail = s_clean($c['email'] ?? '', 160); $tel = s_clean($c['phone'] ?? '', 40);

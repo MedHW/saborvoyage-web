@@ -227,7 +227,7 @@ body.addEventListener('click',e=>{
     const P={kind:B.kind,pay:B.pay,expect:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).net,expect_due:split(total(),window.Promo?Promo.disc(total(),B.kind,B.pay):0,B.pay).due,promo:window.Promo?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
     if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00'});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||'',...(B.item.slots?{slot:B.slot||''}:{}),...(B.item.pick==='geo'&&B.pk?{pickup:B.pk}:{}),mode:B.mode||''});
     if(S)Stats.pay(P);
-    Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render()}});
+    Pay.start(P).then(r=>{if(!r.ok){B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render();const er=body.querySelector('.k-err');if(er){er.scrollIntoView({block:'center'});er.setAttribute('tabindex','-1');er.focus({preventScroll:true})}}});
     return}
   if(to===2){B.t0=Date.now();window.Stats&&(Stats.step('contact'),Stats.stay(B))}
   B.step=to;render();bk.querySelector('.k-bk-sheet').scrollTop=0;
@@ -240,8 +240,8 @@ body.addEventListener('change',e=>{
   if(id==='k-ar'){B.arr=e.target.value;return}
   if(id==='k-d')B.d=e.target.value;
   if(e.target.name==='kslot'){B.slot=e.target.value;body.querySelectorAll('.k-slots .k-opt').forEach(l=>l.classList.toggle('on',l.contains(e.target)));const se=body.querySelector('#k-se');if(se)se.hidden=true;return}
-  if(id==='k-h'){if(B.item.pick==='geo')return;B.h=e.target.value}
-  if(id==='k-fr')B.from=e.target.value;if(id==='k-to')B.to=e.target.value;
+  if(id==='k-h'){if(B.item.pick!=='geo')B.h=e.target.value;return}   /* un texto no redibuja: si no, el primer toque en «Continuer» solo cierra el teclado y se pierde */
+  if(id==='k-fr'||id==='k-to'){if(id==='k-fr')B.from=e.target.value;else B.to=e.target.value;return}
   if(e.target.name==='kpay')B.pay=e.target.value;
   if(id==='k-ok'){B.ok=e.target.checked;return}
   if(B.step!==1)return;
