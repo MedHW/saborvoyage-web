@@ -27,6 +27,7 @@ function nt_release(string $k): void { try { q('DELETE FROM meta WHERE k=?', [$k
 function tg_cfg(): array {
     static $c = null; if ($c !== null && !defined('SV_TG_NOCACHE')) return $c;
     $a = cfg()['telegram'] ?? []; $a = is_array($a) ? $a : [];
+    if (!empty(cfg()['telegram_off'])) return $c = [];   // entorno de pruebas: nunca el bot ni el grupo reales
     $p = [];
     foreach (private_dirs() as $d) if (is_file($d . '/config.php')) { $x = @include $d . '/config.php'; if (is_array($x)) { $p = $x; break; } }
     $pa = is_array($p['telegram'] ?? null) ? $p['telegram'] : [];

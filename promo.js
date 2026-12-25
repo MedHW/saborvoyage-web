@@ -36,7 +36,7 @@ function html(kind,pay){
   return '<div class="k-promo" data-promo><label class="k-pl" for="k-promo-in">Code promo <small>(facultatif)</small></label>'+
    '<div class="k-pr"><input id="k-promo-in" data-promo-in maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="" value="'+esc(on?show(S.code):S.typed)+'"'+(on?' readonly':'')+'>'+
    (on?'<button type="button" class="k-pb ghost" data-promo-off>Retirer</button>':'<button type="button" class="k-pb" data-promo-go'+(S.busy?' disabled':'')+'>Appliquer</button>')+'</div>'+
-   '<p class="k-pm'+(bl?' bad':on?' ok':S.msg?' bad':'')+'" role="status">'+(bl?'Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».':on?'Code appliqué : −'+esc(offer())+' <small>(conservé jusqu\'au paiement)</small>'+(S.full?'<small>Valable avec le paiement total.</small>':''):esc(S.msg))+'</p></div>';
+   '<p class="k-pm'+(bl?' bad':on?' ok':S.msg?' bad':'')+'" role="status">'+(bl?'Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».':on&&S.type==='test'?'Mode essai : réservation de test, sans paiement.':on?'Code appliqué : −'+esc(offer())+' <small>(conservé jusqu\'au paiement)</small>'+(S.full?'<small>Valable avec le paiement total.</small>':''):esc(S.msg))+'</p></div>';
 }
 /* Appelé par la page qui affiche le bloc : où lire l'e-mail, quel type de réservation, comment redessiner */
 function attach(o){
