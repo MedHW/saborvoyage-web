@@ -43,7 +43,7 @@ function tc_t(string $k): string {
         'back' => ['fr' => 'Retour', 'en' => 'Back', 'es' => 'Volver', 'ar' => 'رجوع'],
         'ok' => ['fr' => 'Mot de passe changé.', 'en' => 'Password changed.', 'es' => 'Contraseña cambiada.', 'ar' => 'تم تغيير كلمة المرور.'],
         'bad' => ['fr' => 'Mot de passe actuel incorrect.', 'en' => 'Current password is incorrect.', 'es' => 'La contraseña actual es incorrecta.', 'ar' => 'كلمة المرور الحالية غير صحيحة.'],
-        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 4 caractères.', 'en' => 'The new password must have at least 4 characters.', 'es' => 'La nueva contraseña debe tener al menos 4 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 4 أحرف على الأقل.'],
+        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 10 caractères.', 'en' => 'The new password must have at least 10 characters.', 'es' => 'La nueva contraseña debe tener al menos 10 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 10 أحرف على الأقل.'],
         'diff' => ['fr' => 'Les deux mots de passe ne sont pas identiques.', 'en' => 'The two passwords do not match.', 'es' => 'Las dos contraseñas no coinciden.', 'ar' => 'كلمتا المرور غير متطابقتين.'],
         'same' => ['fr' => 'Choisissez un mot de passe différent de l\'actuel.', 'en' => 'Choose a password different from the current one.', 'es' => 'Elige una contraseña distinta de la actual.', 'ar' => 'اختر كلمة مرور مختلفة عن الحالية.'],
         'csrf' => ['fr' => 'Session expirée : réessayez.', 'en' => 'Session expired: try again.', 'es' => 'Sesión caducada: inténtalo de nuevo.', 'ar' => 'انتهت الجلسة: حاول مرة أخرى.'],
@@ -60,7 +60,7 @@ function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/asse
 if ($path === '/cron/app') {
     if (!hash_equals(ical_token('cron-app'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
-    $r = app_tick(true); echo 'ok ' . json_encode($r) . "\n"; exit;
+    $r = app_tick(true); nt_meta_set('app_last', gmdate('Y-m-d H:i:s')); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
 if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
     ensure_app_schema(); $t = (string)($_GET['t'] ?? ''); $k = sso_key('sso:', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
@@ -280,6 +280,7 @@ if (str_starts_with($path, '/app/api/')) {
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
     [$u, $err] = tc_login(app_login_name((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? '')), (string)($_POST['password'] ?? ''));
+    if ($u && mb_strlen((string)($_POST['password'] ?? '')) < PW_MIN) { $u = null; $err = 'Clé trop courte : demandez-en une nouvelle à la direction.'; }
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
@@ -310,7 +311,7 @@ if ($path === '/password') {
             $good = $row && $row['pass_hash'] !== '' && password_verify($cur, $row['pass_hash']);
             note_attempt($key, $good);
             if (!$good) $msg = tc_t('bad');
-            elseif (mb_strlen($new) < 4) $msg = tc_t('short');
+            elseif (mb_strlen($new) < PW_MIN) $msg = tc_t('short');
             elseif ($new !== $rep) $msg = tc_t('diff');
             elseif ($new === $cur) $msg = tc_t('same');
             else {
@@ -321,7 +322,7 @@ if ($path === '/password') {
             }
         }
     }
-    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="4"') . '></label>';
+    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="10"') . '></label>';
     tc_page(tc_t('title'), '<main class="lg"' . ($L === 'ar' ? ' dir="rtl"' : '') . '><form class="lg-c" method="post" action="/password"><h1>' . tc_t('title') . '</h1><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="l" value="' . $L . '">'
       . $f('cur', 'cur', 'current-password') . $f('new', 'new', 'new-password') . $f('rep', 'rep', 'new-password')
       . ($msg ? '<p class="' . ($okm ? 'ok' : 'er') . '">' . h($msg) . '</p>' : '') . '<button class="bt">' . tc_t('save') . '</button> <a href="/">' . tc_t('back') . '</a></form></main>');
