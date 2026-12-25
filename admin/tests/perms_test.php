@@ -112,18 +112,19 @@ foreach (['mohamed' => [false, false], 'recep' => [false, false], 'coordi' => [f
     ok(($b->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'km' => 1000])[0] === 200) === $veh, "app · $w declara vehículo");
     ok(($b->go("$C/app/api/fleet")[0] === 200) === in_array($w, ['mohamed', 'recep', 'coordi'], true), "app · $w mapa de dirección (el jefe NO)");
     $cf = $b->go("$C/app/api/driver/fleet", ['_json' => true, 'id' => $uid('cal_users', 'chofer'), 'on' => true])[0]; db()->exec("UPDATE cal_users SET fleet=0 WHERE username='chofer'");
-    ok(($cf !== 403) === in_array($w, ['mohamed', 'recep'], true), "app · $w nombrar jefe → $cf");
+    ok(($cf !== 403) === ($w === 'mohamed'), "app · $w nombrar jefe → $cf");
     [, , $dd] = $b->go("$C/app/api/day?d=$day"); ok(in_array('crew', $dd['tabs'] ?? [], true) === $crew, "app · $w pestaña Flota solo el jefe");
     ok(!in_array('adm', $dd['tabs'] ?? [], true) || in_array($w, ['mohamed', 'recep'], true), "app · $w sin pestaña Admin");
 }
 db()->exec("UPDATE cal_users SET fleet=0 WHERE username='chofer'");
-/* ficha de coches: solo dirección y recepción dan de alta; solo dirección y el jefe los leen */
-foreach (['mohamed' => [true, true], 'recep' => [true, true], 'coordi' => [false, false], 'chofer' => [false, false], 'lidercoch' => [false, true]] as $w => [$add, $list]) {
+/* ficha de coches: solo dirección da de alta; solo dirección y el jefe los leen */
+foreach (['mohamed' => [true, true], 'recep' => [false, false], 'coordi' => [false, false], 'chofer' => [false, false], 'lidercoch' => [false, true]] as $w => [$add, $list]) {
     $b = app($w);
     ok(($b->go("$C/app/api/car/add", ['_json' => true, 'plate' => 'A-1234-' . strlen($w), 'label' => 'Test'])[0] === 200) === $add, "app · $w alta de coche");
     ok(($b->go("$C/app/api/cars")[0] === 200) === $list, "app · $w lista de coches");
     ok(($b->go("$C/app/api/car/off", ['_json' => true, 'id' => 999])[0] === 200) === $add, "app · $w baja de coche");
 }
+$mo = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch(); $rc = q("SELECT * FROM cal_users WHERE username='recep.app'")->fetch(); ok(veh_car_add($mo, 'B-777-26', 'Dos')[0] === true && veh_car_add($rc, 'C-1-1', '')[0] === false && veh_set_fleet($rc, (int)$mo['id'], true)[0] === false, 'coches y jefe: recepción no, dirección sí');
 $cars = veh_cars(); ok(count($cars) >= 2, 'coches dados de alta'); $c1 = $cars[0]['id']; $c2 = $cars[1]['id'];
 $vz2 = q("SELECT * FROM cal_users WHERE username='vehdrv'")->fetch();
 ok(veh_log($vz2, '', 'check', ['km' => 5000, 'car_id' => $c1])[0] === true && veh_log($vz2, '', 'check', ['km' => 100, 'car_id' => $c2]) === [true, ''], 'km se compara por coche, no por chófer');
