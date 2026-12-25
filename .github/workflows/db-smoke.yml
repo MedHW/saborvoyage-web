@@ -145,6 +145,8 @@ jobs:
         run: php admin/tests/chauf_prices_test.php
       - name: Excursions (minimum de personnes, prix par personne)
         run: php admin/tests/exc_min_test.php
+      - name: Promo (aucun code sur les attractions)
+        run: php admin/tests/promo_att_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest
