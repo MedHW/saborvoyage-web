@@ -598,6 +598,24 @@ function exc_ballon_migrate(): void {
     } catch (Throwable $e) { error_log('exc_ballon_migrate: ' . $e->getMessage()); }
 }
 
+/* 25-12-2026 : « Désert d'Agafay » (9 h) et la montgolfière passent en Complet, une seule fois (marqueur « exc_soldout_1225 »).
+   Ensuite la direction règle « Disponibilité » dans l'admin. */
+function exc_soldout_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_soldout_1225'])->fetch()) return;
+        $n = 0;
+        foreach (['agafay', 'montgolfiere-agafay'] as $id) {
+            $d = doc_get('exc', $id);
+            if (!$d || !empty($d['soldout'])) continue;
+            $d['soldout'] = true; doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_soldout_1225', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_soldout_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -609,6 +627,7 @@ function doc_all(): array {
     exc_kikmin_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
+    exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
     geo_seed_migrate();
