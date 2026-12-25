@@ -502,6 +502,8 @@ function exc_kikmin_migrate(): void {
 const GEO_SEED = ['majorelle' => [31.6371109, -8.0028041], 'villa' => [31.676872, -8.052919], 'cycas' => [31.5546738, -7.9784015],
     'coralia' => [31.581613, -7.993174], 'prestigia-luxury-golf-pool-view-residenc' => [31.5959961, -8.0078606],
     'luxury' => [31.5959961, -8.0078606]]; // Luxury Golf est dans la résidence Prestigia
+/* meta.k tient 40 caractères (MariaDB refuse au-delà) : un identifiant long est remplacé par son empreinte */
+function geo_seed_key(string $id): string { $k = 'geo_seed_' . $id; return strlen($k) <= 40 ? $k : 'geo_seed_' . substr(md5($id), 0, 16); }
 function geo_seed_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -512,7 +514,7 @@ function geo_seed_again(): void {
     try {
         if (!function_exists('geo_clean') || !q("SELECT 1 FROM docs WHERE kind='acc' LIMIT 1")->fetch()) return;
         foreach (GEO_SEED as $id => [$lat, $lng]) {
-            if (q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_' . $id])->fetch()) continue;
+            if (q('SELECT 1 FROM meta WHERE k=?', [geo_seed_key($id)])->fetch()) continue;
             $d = doc_get('acc', $id);
             if ($d === null) continue; // fiche absente : on réessaiera
             $n = 0;
@@ -520,7 +522,7 @@ function geo_seed_again(): void {
                 $d['geo'] = geo_clean(['lat' => $lat, 'lng' => $lng, 'url' => 'https://www.google.com/maps/search/?api=1&query=' . $lat . ',' . $lng]);
                 doc_put('acc', $id, $d, 'migration'); $n = 1;
             }
-            q('INSERT INTO meta (k,v) VALUES (?,?)', ['geo_seed_' . $id, gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+            q('INSERT INTO meta (k,v) VALUES (?,?)', [geo_seed_key($id), gmdate('Y-m-d H:i:s') . ' · ' . $n]);
         }
         /* Cycas Villa Targa : l'agence a précisé le point (une centaine de mètres). On ne corrige que la position posée par la première passe, jamais une position saisie depuis. */
         if (!q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_villa_2'])->fetch() && q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_villa'])->fetch()) {
