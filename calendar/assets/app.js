@@ -231,7 +231,7 @@ const S = Object.assign(fresh(), { geo: undefined, push: 'default', installEv: n
 S.focus = new URLSearchParams(location.search).get('ev'); S.trip = new URLSearchParams(location.search).get('trip');
 
 /* Chauffeur : le service étape par étape (app-trip.js). Direction : le dossier à valider (svtask.js). */
-const trip = SVTrip({ api, lang: () => LANG, uid: () => S.data ? S.data.me.id : 0, svc: ev => (S.data && S.data.services.find(s => s.id === ev)) || null, geo: async () => lastPos || geoOnce(), toast: m => toast(m), maps: s => mapsUrl({ ...s, state: 'doing' }), changed: local => { if (!S.data) return; if (local) render(); else load(undefined, true); } });
+const trip = SVTrip({ api: (p, b) => api(p, b, true), lang: () => LANG, uid: () => S.data ? S.data.me.id : 0, svc: ev => (S.data && S.data.services.find(s => s.id === ev)) || null, geo: async () => lastPos || geoOnce(), toast: m => toast(m), maps: s => mapsUrl({ ...s, state: 'doing' }), changed: local => { if (!S.data) return; if (local) render(); else load(undefined, true); } });
 let revS = null;
 const tsk = s => S.data && S.data.role === 'driver' ? trip.stageOf(s) : s.task || null;
 /* l'état affiché suit le dossier : un service envoyé est terminé pour le chauffeur, même hors ligne */
@@ -254,10 +254,11 @@ async function flushOutbox() {
   try { const n = await SVOutbox.flush(me.id, async it => (await rawApi(it.path, it.body)).status); if (n) load(); } catch (e) {}
   flushing = false;
 }
-async function api(path, body) {
+/* own : l'appelant tient déjà sa propre file hors réseau (le service par étapes, app-trip.js) ; l'envoi n'est alors pas gardé une seconde fois ici. */
+async function api(path, body, own) {
   let r;
   try { r = await rawApi(path, body); }
-  catch (e) { const me = S.data && S.data.me; if (body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
+  catch (e) { const me = S.data && S.data.me; if (!own && body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
   if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; e.http = r.status; throw e; }
