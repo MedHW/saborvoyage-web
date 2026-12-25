@@ -31,6 +31,7 @@ require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
 register_shutdown_function('rcp_rename_khadija');   // crea «admin2» (Mohamed) una sola vez
 require __DIR__ . '/src/tgdrv.php';
+require __DIR__ . '/src/bank.php';
 require __DIR__ . '/src/team_views.php';
 require_once __DIR__ . '/src/chauf.php';
 
@@ -526,6 +527,8 @@ if ($path === '/clients') clients_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
+
+if ($path === '/gains' || str_starts_with($path, '/gains/')) { ensure_booking_schema(); bank_route($u, $path, $method); }
 
 if ($path === '/promos' || str_starts_with($path, '/promos/')) { ensure_booking_schema(); promo_route($u, $path, $method); }
 

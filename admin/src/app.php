@@ -104,7 +104,7 @@ function app_cat(array $u): string {
 /** Pestañas de la app por rol (única fuente: el cliente las dibuja tal cual, el servidor decide). */
 function app_tabs(array $u): array {
     switch (app_role($u)) {
-        case 'driver': return ['day', 'cal', 'msg', 'acc'];
+        case 'driver': return ['day', 'cal', 'bank', 'msg', 'acc'];
         case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
