@@ -11,7 +11,7 @@ usleep(400000);
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_tgd_' . getmypid() . '.db';
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone'],
     'telegram' => ['bot_token' => '123:abc', 'chat_id' => '-1001', 'lang' => 'en', 'api_base' => "http://127.0.0.1:$port"]], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
@@ -46,7 +46,7 @@ ok(q('SELECT tg_chat FROM cal_users WHERE id=?', [$hz['id']])->fetch()['tg_chat'
 
 /* --- avisos privados + tema --- */
 $t = app_tick(true);
-ok(has('sendMessage', 'st:' . $r1 . '-out', 555), 'aviso 1 h: mensaje privado con botón Commencer');
+ok(has('sendMessage', '/app?ev=' . $r1 . '-out', 555), 'aviso 1 h: mensaje privado con botón que abre el servicio en la app');
 /* el programa del día solo sale a partir de las 07 h de Marruecos (app_tick) : antes de esa hora no debe salir, y esta prueba fallaba de madrugada */
 $am = (int)app_now()->format('G') >= 7;
 ok((has('sendMessage', 'Today', -1001) || has('sendMessage', '📅', -1001)) === $am, 'programa del día en el grupo ' . ($am ? 'a partir de las 07 h' : 'todavía no (antes de las 07 h)'));
@@ -57,10 +57,11 @@ foreach (calls('sendMessage') as $c) if (($c['b']['chat_id'] ?? '') === '-1001')
 tgd_handle(['callback_query' => ['id' => 'c1', 'from' => ['id' => 999], 'data' => 'st:' . $r1 . '-out', 'message' => ['chat' => ['id' => 999], 'message_id' => 3]]]);
 ok(app_find($r1 . '-out')['state'] === 'todo', 'un usuario sin vincular no puede pulsar');
 tgd_handle(['callback_query' => ['id' => 'c2', 'from' => ['id' => 555], 'data' => 'st:' . $r1 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 3]]]);
-ok(app_find($r1 . '-out')['state'] === 'doing', 'Commencer desde Telegram → En curso');
-ok(has('sendMessage', 'Started', -1001) && has('editMessageReplyMarkup', 'fi:' . $r1 . '-out'), 'el tema anuncia «Started» y el botón pasa a Terminer');
+ok(app_find($r1 . '-out')['state'] === 'todo' && has('answerCallbackQuery', 'application'), 'un botón antiguo «Commencer» ya no se salta las etapas: remite a la app');
+app_set_state(app_find($r1 . '-out'), 'doing', 'hamza'); ok(has('sendMessage', 'Started', -1001), 'el tema anuncia «Started»');
 tgd_handle(['callback_query' => ['id' => 'c3', 'from' => ['id' => 555], 'data' => 'fi:' . $r1 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 3]]]);
-ok(app_find($r1 . '-out')['state'] === 'done' && has('sendMessage', 'Finished', -1001), 'Terminer desde Telegram → Terminado y anuncio');
+ok(app_find($r1 . '-out')['state'] === 'doing', 'tampoco se termina desde Telegram sin cuentakilómetros');
+app_set_state(app_find($r1 . '-out'), 'done', 'hamza'); ok(has('sendMessage', 'Finished', -1001), 'el tema anuncia «Finished»');
 tgd_handle(['callback_query' => ['id' => 'c4', 'from' => ['id' => 555], 'data' => 'st:' . $r2 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 4]]]);
 q('UPDATE cal_assign SET who=? WHERE ev=?', ['Otro', $r2 . '-out']);
 tgd_handle(['callback_query' => ['id' => 'c5', 'from' => ['id' => 555], 'data' => 'fi:' . $r2 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 5]]]);

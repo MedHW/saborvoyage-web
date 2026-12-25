@@ -1,0 +1,101 @@
+<?php
+declare(strict_types=1);
+/* Gains des chauffeurs : valeur par tâche, validation, semaines du lundi, commission 50/50, code promo, paiement, y compris l'étanchéité entre chauffeurs.
+   Uso: php admin/tests/bank_test.php (SQLite temporal) o SV_DSN=... SV_USER=... SV_PASS=... */
+$root = dirname(__DIR__);
+$conf = $root . '/config.local.php';
+if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
+$dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_bank_' . getmypid() . '.db';
+register_shutdown_function(function () use ($conf) { @unlink($conf); });
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'dcr', 'bank'] as $f) require_once "$root/src/$f.php";
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
+$fail = 0;
+function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
+
+create_schema(); ensure_booking_schema(); ensure_tc_schema(); ensure_app_schema(); promo_ensure(); amb_ensure(); bank_ensure();
+foreach (['bookings', 'cal_assign', 'app_svc', 'bank_lines', 'bank_collab', 'bank_payouts', 'bank_vals', 'promo_codes', 'promo_campaigns', 'amb_payouts'] as $t) db()->exec("DELETE FROM $t");
+db()->exec("DELETE FROM meta WHERE k='bank_conf'"); db()->exec("DELETE FROM cal_users WHERE username IN ('bk1','bk2')");
+
+/* --- monday / pay day --- */
+ok(bank_monday('2026-12-24') === '2026-12-21' && bank_monday('2026-12-21') === '2026-12-21' && bank_monday('2026-12-27') === '2026-12-21', 'la semaine va du lundi au dimanche');
+ok(bank_pay_on('2026-12-21') === '2026-12-28' && bank_pay_on('2026-12-27') === '2026-12-28' && bank_pay_on('2026-12-28') === '2027-01-04', 'se paie le lundi suivant');
+ok(bank_amount_in('50') === 5000 && bank_amount_in('12,5') === 1250 && bank_amount_in('abc') === null && bank_amount_in('999999') === null, 'importes: coma, rechazo de texto y de lo absurdo');
+
+$day = today_ma();
+$mk = function (string $kind, string $name, array $d, string $item = 'x', int $total = 48000) use ($day) {
+    $ref = new_ref($kind);
+    q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [$ref, $kind, 'paid', 'full', 'MAD', $total, $total, 'MAD', $total, $name, 'c@example.com', '+212600000001', 'fr', $item, 'u1', 'Servicio', $day, $day, json_encode($d), 'payzone', '', '127.0.0.1', now_utc(), now_utc(), $total]);
+    return $ref;
+};
+$apt = ['name' => 'Aéroport Marrakech-Ménara (RAK)', 'type' => 'air', 'lat' => 31.6, 'lng' => -8.03]; $hot = ['name' => 'Hôtel', 'lat' => 31.63, 'lng' => -8.0]; $far = ['name' => 'Casablanca', 'lat' => 33.57, 'lng' => -7.59];
+$rA = $mk('transfer', 'Alice', ['date' => $day, 'time' => '10:00', 'from' => $apt, 'to' => $hot, 'trip' => 'one', 'passengers' => 2, 'km' => 8]);
+$rV = $mk('transfer', 'Víctor', ['date' => $day, 'time' => '12:00', 'from' => $hot, 'to' => $far, 'trip' => 'one', 'passengers' => 2, 'km' => 240]);
+$rC = $mk('acc', 'Carla', ['arr' => '15:00']);
+$pw = pw_hash('motdepasse123'); $t0 = now_utc();
+foreach (['bk1' => 'Hamza', 'bk2' => 'Said'] as $un => $nm) db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('$un','$nm','$pw','tr','view','$t0','driver')");
+$d1 = q("SELECT * FROM cal_users WHERE username='bk1'")->fetch(); $d2 = q("SELECT * FROM cal_users WHERE username='bk2'")->fetch();
+foreach ([$rA . '-out', $rV . '-out'] as $ev) q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, 'Hamza', 'x', $t0]);
+
+/* --- valor por tarea: fijo (aeropuerto) o variable (la dirección lo pone) --- */
+ok(bank_default_c('arrive') === 5000 && bank_default_c('ci') === 5000 && bank_default_c('co') === 5000 && bank_default_c('ville') === null, 'valores por defecto: aeropuerto, check-in, check-out fijos; ciudad variable');
+$i = bank_task_info($rA . '-out'); ok($i && $i['kc'] === 'arrive', 'la llegada al aeropuerto se reconoce');
+ok(bank_confirm_task($rV . '-out', 'admin', null) !== null, 'una tarea variable sin importe no se puede validar');
+ok(bank_confirm_task($rV . '-out', 'admin', 20000) === null, 'tarea variable validada con 200 MAD');
+ok(bank_confirm_task($rV . '-out', 'admin', 20000) !== null, 'validar dos veces no duplica');
+ok(bank_confirm_task($rA . '-out', 'admin') === null, 'tarea fija validada con su valor (50 MAD)');
+$pl = bank_driver_payload($d1);
+ok($pl['due_c'] === 25000, 'el chófer ve 250 MAD a cobrar el lunes (' . $pl['due_c'] . ')');
+$pl2 = bank_driver_payload($d2);
+ok($pl2['due_c'] === 0 && !array_filter($pl2['periods'], fn($p) => $p['lines']), 'otro chófer no ve nada de los importes de Hamza');
+ok(bank_confirm_task($rA . '-out', 'admin', null, $d2) !== null && bank_driver_payload($d2)['due_c'] === 0, 'el mismo servicio no se paga dos veces a otro chófer');
+
+/* --- enganche del otro hilo --- */
+ok(bank_task_value($rV . '-back', ['bank_amount' => 'x'], ['username' => 'admin']) !== null, 'importe inválido rechazado en la confirmación');
+bank_task_value($rA . '-back', ['bank_amount' => '75'], ['username' => 'admin']);
+ok((int)q('SELECT amount_c FROM bank_vals WHERE ev=?', [$rA . '-back'])->fetch()['amount_c'] === 7500, 'importe fijado en la pantalla de confirmación');
+bank_task_approved(['ev' => $rC, 'uid' => $d1['id']], ['username' => 'admin']); bank_task_approved(['ev' => $rC, 'uid' => $d1['id']], ['username' => 'admin']);
+ok((int)q("SELECT COUNT(*) c FROM bank_lines WHERE ev=?", [$rC])->fetch()['c'] === 1 && q("SELECT kind FROM bank_lines WHERE ev=?", [$rC])->fetch()['kind'] === 'ci', 'check-in confirmado: una sola línea de tipo check-in (50 MAD)');
+
+/* --- comisión colaboración 50/50 --- */
+[$okc] = bank_collab_declare($d1, $rA . '-out', 'Alfombra', 500000); ok($okc, 'el chófer declara una comisión de bazar');
+[$okx] = bank_collab_declare($d2, $rA . '-out', 'Trampa', 500000); ok(!$okx, 'no puede declararla sobre un servicio de otro');
+ok(bank_driver_payload($d1)['due_c'] === 25000 + 5000, 'declarada pero sin validar: no suma (' . bank_driver_payload($d1)['due_c'] . ')');
+$cid = (int)q('SELECT id FROM bank_collab')->fetch()['id'];
+ok(bank_collab_decide($cid, true, 'admin') === null, 'la dirección valida');
+ok(bank_collab_decide($cid, true, 'admin') !== null, 'validar dos veces no duplica');
+ok(bank_driver_payload($d1)['due_c'] === 25000 + 5000 + 250000, '5000 MAD del bazar: 2500 para el chófer');
+ok(!array_filter(bank_driver_payload($d2)['collab']), 'otro chófer no ve esa declaración');
+
+/* --- código promo del chófer (embajador) --- */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,partner_email,comm_bp,created_at,created_by) VALUES ('Chauffeur · Hamza',0,'pct',20,'transfer',  '',1,0,1,0,'Hamza','',1000,?,?)", [$t0, 'x']);
+$camp = (int)db()->lastInsertId(); promo_issue($camp, '', '', 'fr', 'HAMZA20');
+$rP = $mk('transfer', 'Pablo', ['date' => $day, 'time' => '09:00', 'from' => $apt, 'to' => $hot, 'trip' => 'one', 'passengers' => 2, 'km' => 8], 'x', 40000);
+q("UPDATE bookings SET promo_code='HAMZA20' WHERE ref=?", [$rP]);
+$pa = bank_pending_amb(); ok(count($pa) === 1 && $pa[0]['comm_c'] === 4000, '10 % de lo que pagó el cliente (40 MAD sobre 400)');
+ok(bank_confirm_amb($rP, (int)$d2['id'], 'admin') !== null, 'no se puede validar a otro chófer');
+ok(bank_confirm_amb($rP, (int)$d1['id'], 'admin') === null && bank_confirm_amb($rP, (int)$d1['id'], 'admin') !== null && !bank_pending_amb(), 'comisión validada una sola vez');
+
+/* --- corrección sin borrar --- */
+$lid = (int)q("SELECT id FROM bank_lines WHERE kind='amb'")->fetch()['id'];
+ok(bank_reverse($lid, 'admin', 'prueba') === null && bank_reverse($lid, 'admin', 'prueba') !== null, 'se corrige con una línea de anulación, una sola vez');
+ok((int)q('SELECT COUNT(*) c FROM bank_lines WHERE id=?', [$lid])->fetch()['c'] === 1, 'la línea original sigue ahí: nada se borra');
+
+/* --- pago del lunes --- */
+$next = bank_pay_on(today_ma()); $due = bank_driver_payload($d1)['due_c'];
+ok($due === 25000 + 5000 + 250000, 'total a pagar de la semana');
+ok(bank_pay((int)$d2['id'], $next, 'admin') === 'Rien à verser.', 'nada que pagar a quien no tiene nada');
+ok(bank_pay((int)$d1['id'], $next, 'admin') === null, 'pago registrado');
+ok(bank_pay((int)$d1['id'], $next, 'admin') === 'Rien à verser.', 'no se paga dos veces');
+ok((int)q('SELECT amount_c FROM bank_payouts')->fetch()['amount_c'] === $due && bank_driver_payload($d1)['due_c'] === 0 && bank_driver_payload($d1)['periods'][0]['paid'] === true, 'el chófer ve la semana como pagada');
+ok((int)q('SELECT COALESCE(SUM(amount_c),0) s FROM amb_payouts')->fetch()['s'] === 0, 'con la anulación del código, nada se paga como embajador');
+
+/* --- permisos de las pantallas de dirección --- */
+foreach (['owner' => true, 'manager' => false, 'reception' => false, 'viewer' => false] as $role => $exp) ok(bank_allowed(['role' => $role]) === $exp, "página /gains: $role " . ($exp ? 'sí' : 'NO'));
+ok(app_tabs($d1) === ['day', 'cal', 'veh', 'bank', 'msg', 'acc'], 'el chófer tiene la pestaña Gains');   /* unión 188+189: Véhicule y Gains juntos */
+foreach (['boss', 'coord', 'stays', 'tours'] as $r) { $u = ['role' => $r, 'level' => 'edit', 'cals' => 'tr,ex,ac', 'username' => 'x']; ok(!in_array('bank', app_tabs($u), true), "$r no tiene pestaña Gains"); }
+
+foreach (['bookings', 'cal_assign', 'app_svc', 'bank_lines', 'bank_collab', 'bank_payouts', 'bank_vals', 'promo_codes', 'promo_campaigns'] as $t) db()->exec("DELETE FROM $t");
+db()->exec("DELETE FROM cal_users WHERE username IN ('bk1','bk2')");
+echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);

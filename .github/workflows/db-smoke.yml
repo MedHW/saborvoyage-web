@@ -75,6 +75,13 @@ jobs:
         run: php admin/tests/lang_test.php
       - name: Détection des paiements de test
         run: php admin/tests/testmark_test.php
+      - name: Gains des chauffeurs (MariaDB)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: '1'
+        run: php admin/tests/bank_test.php
       - name: Ambassadeurs
         run: php admin/tests/ambassadors_test.php
       - name: Modifications et annulations (DGM)
@@ -99,6 +106,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/app_test.php
+      - name: Servicio por etapas del chófer (orden, fotos, visto bueno, permisos)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/task_test.php
       - name: Huella / Face ID, dispositivo de confianza y cuentas admin
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
