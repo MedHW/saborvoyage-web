@@ -36,6 +36,12 @@ android {
             }
         }
     }
+    // -Pessai : application d'essai installable à côté de la vraie (autre identifiant, nom et icône).
+    if (project.hasProperty('essai')) {
+        defaultConfig.applicationIdSuffix '.essai'
+        defaultConfig.versionNameSuffix '-essai'
+        sourceSets.release.res.srcDirs += 'src/essai/res'
+    }
     buildTypes {
         release {
             if (ksFile.exists()) { signingConfig signingConfigs.release }

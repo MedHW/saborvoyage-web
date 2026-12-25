@@ -20,6 +20,15 @@ Hace falta el SDK de Android (plataforma 37) y Java 21. Para firmar la publicaci
 (fuera de Git) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Antes de cada subida a Play hay que
 aumentar `versionCode` en `android/app/build.gradle`.
 
+## App de pruebas (SV ESSAI)
+
+Se instala al lado de la real (identificador `com.saborvoyage.equipe.essai`, icono y banda amarillos) y solo habla con
+el entorno de pruebas; el script se niega a apuntar a producción.
+
+    SV_ESSAI=1 SV_BASE=https://<entorno-de-pruebas> node build-www.js && npx cap copy android
+    cd android && ./gradlew assembleRelease -Pessai
+    cd .. && node build-www.js && npx cap copy android     # dejar de nuevo la app real
+
 ## Qué hace de nativo
 
 - **Ubicación en segundo plano**: solo mientras el chófer tiene un servicio en curso o inminente, con el aviso

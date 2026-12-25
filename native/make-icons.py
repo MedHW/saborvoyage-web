@@ -19,3 +19,23 @@ for f in glob.glob(os.path.join(res, 'drawable*/splash.png')):
     im.paste(m, ((w - s) // 2, (h - s) // 2), m); im.save(f)
 open(os.path.join(res, 'values/ic_launcher_background.xml'), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#%02X%02X%02X</color>\n</resources>\n' % BG[:3])
 print('fondo', BG)
+
+# Icône et nom de l'application d'essai : fond jaune, pour ne jamais la confondre avec la vraie.
+out = os.path.join(here, 'android/app/src/essai/res'); Y = (242, 183, 5, 255)
+def essai(s):
+    im = Image.new('RGBA', (s, s), Y); m = mask.resize((s, s), Image.LANCZOS)
+    px = m.load()
+    for y in range(s):
+        for x in range(s):
+            r, g, b, a = px[x, y]
+            d = min(1.0, (abs(r - BG[0]) + abs(g - BG[1]) + abs(b - BG[2])) / 200)  # 0 = fond, 1 = dessin
+            px[x, y] = tuple(int(Y[i] + (BG[i] - Y[i]) * d) for i in range(3)) + (a,)
+    return m
+for d, s in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}.items():
+    p = os.path.join(out, 'mipmap-' + d); os.makedirs(p, exist_ok=True)
+    e = essai(s); e.save(os.path.join(p, 'ic_launcher.png')); e.save(os.path.join(p, 'ic_launcher_round.png'))
+    f = s * 108 // 48; fg = Image.new('RGBA', (f, f), (0, 0, 0, 0)); m = essai(f * 72 // 108)
+    fg.paste(m, ((f - m.width) // 2, (f - m.height) // 2)); fg.save(os.path.join(p, 'ic_launcher_foreground.png'))
+os.makedirs(os.path.join(out, 'values'), exist_ok=True)
+open(os.path.join(out, 'values/ic_launcher_background.xml'), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#F2B705</color>\n</resources>\n')
+open(os.path.join(out, 'values/strings.xml'), 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">SV ESSAI</string>\n    <string name="title_activity_main">SV ESSAI</string>\n</resources>\n')

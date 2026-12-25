@@ -3,7 +3,12 @@
    a la app web entra solo en la nativa. Solo cambia la base de la API: window.SV_BASE. */
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = path.join(__dirname, 'www');
-const BASE = process.env.SV_BASE || 'https://calendar.saborvoyage.com';
+/* SV_ESSAI=1 : paquet d'essai, relié au seul environnement de test (SV_BASE obligatoire), avec un bandeau qui le distingue. */
+const ESSAI = process.env.SV_ESSAI === '1';
+const PROD = 'https://calendar.saborvoyage.com';
+const BASE = process.env.SV_BASE || (ESSAI ? '' : PROD);
+if (ESSAI && (!/^https:\/\//.test(BASE) || new URL(BASE).host === new URL(PROD).host)) throw new Error('Essai : donnez SV_BASE=https://… d\'un environnement de test, jamais la production');
+const badge = ESSAI ? `<style>body::before{content:"ESSAI · MODE TEST";position:fixed;z-index:2147483647;left:0;right:0;top:0;padding:env(safe-area-inset-top) 0 0;height:22px;line-height:22px;text-align:center;font:700 12px/22px system-ui,sans-serif;letter-spacing:.14em;color:#1C1B18;background:#F2B705;pointer-events:none}#root{top:calc(env(safe-area-inset-top) + 22px);height:calc(var(--appH,100dvh) - 22px - env(safe-area-inset-top))}</style>` : '';
 const php = fs.readFileSync(path.join(root, 'calendar/index.php'), 'utf8');
 const i = php.indexOf("if ($path === '/app' || $path === '/app/')"); if (i < 0) throw new Error('No encuentro la página /app en calendar/index.php');
 const page = php.slice(i, php.indexOf('exit;', i));
@@ -16,7 +21,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
 for (const f of [...css, ...js, 'logo-v2.png', 'app-192.png', 'app-512.png', 'maplibre']) fs.cpSync(src(f), path.join(out, 'assets', f), { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1C1B18"><title>Sabor Voyage · Équipe</title>
-${css.map(f => `<link rel="stylesheet" href="assets/${f}">`).join('')}</head><body><div id="root"></div>
+${css.map(f => `<link rel="stylesheet" href="assets/${f}">`).join('')}${badge}</head><body><div id="root"></div>
 <script>window.SV_BASE=${JSON.stringify(BASE)};window.SV_NATIVE=true;</script>
 ${js.map(f => `<script src="assets/${f}"></script>`).join('')}</body></html>`);
 console.log('www listo →', BASE, '\n css:', css.join(' '), '\n js:', js.join(' '));
