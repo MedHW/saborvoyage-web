@@ -561,7 +561,7 @@ function driverDay(d) {
   if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d);
   if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += groupRows(done, d); }
   if (!all.length) h += `<p class="no">${esc(T('none'))}</p>`;
-  S.pin = prim && doing.length <= 1 ? primaryBtn(prim, d) : '';
+  S.pin = prim && doing.length <= 1 ? (btn => btn ? `<div class="pk" style="--k:${esc(kcol(prim))}">${btn}</div>` : '')(primaryBtn(prim, d)) : '';
   return h;
 }
 /* ---- Gestionnaires et coordination en lecture : leurs services du jour, sans acciones ---- */

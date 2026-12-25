@@ -1,0 +1,70 @@
+/* Sabor Voyage Équipe · estilo «foco» aplicado al shell y a Jour. Una luz por pantalla (hoja blanca con el tipo de reserva),
+   lo demás queda detrás en hojas oscuras. Color = tipo de reserva. Sin crema, sin terracota. Presentación solo. */
+:root{--room:#0c0c0d;--slab:#2a2a2d;--well:#1a1a1c;--lit:#fff;--ink:#0d0d0f;--ink2:#5a5a60;--soft:#ececef;--rule:#e2e2e6;
+ --on:#fff;--on2:#ffffffc4;--on3:#ffffff94;--card:#1a1a1c;--paper:#0c0c0d;--line:#ffffff1a;--line2:#ffffff12;--mute:#ffffff94;--clay:#fff;
+ --e:cubic-bezier(.2,.85,.2,1);--font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
+html,body,#root{background:var(--room);color:var(--on)}
+body{font-family:var(--font);color-scheme:dark}
+button,input,select,textarea{font-family:inherit}
+/* cabecera: sin barra, solo marca y nombre */
+.hd{background:var(--room);padding-bottom:4px}.hd .dt{color:var(--on3);font-size:15px;font-weight:550}
+.bell{background:var(--well);color:#fff}.bell.on{background:#fff;color:var(--ink)}.bell em{box-shadow:0 0 0 2px var(--room)}
+/* barra del día */
+.dbar{background:var(--room);padding:8px 16px 4px;gap:8px}
+.dpr{background:var(--well);border:0;color:#fff}.dpr:active{background:var(--slab)}
+.dcur b{color:#fff;font-size:20px;font-weight:700;letter-spacing:-.025em}
+.tdy{background:var(--slab);color:#fff;border:0;font-weight:600}.tdy.on{background:none;color:var(--on3);border:0}
+.body{padding:12px 16px 24px}
+.h{font-size:33px;font-weight:700;letter-spacing:-.032em;line-height:1.05;color:#fff;margin:8px 2px 20px}
+.sec{color:var(--on3);font-size:13.5px;letter-spacing:.06em}
+.sec2{color:var(--on2)}.sec2 span:last-child{color:var(--on3)}
+.no,.fn,.mt{color:var(--on3)}.mt.strong{color:#fff}
+.er{color:#ff8a80}
+/* la luz: servicio en curso o siguiente */
+.hero{background:var(--lit);color:var(--ink);border:0;border-radius:30px;padding:22px 20px 12px;margin-bottom:12px;
+ box-shadow:inset 0 1px #fff,0 40px 70px -20px #000,0 0 90px -10px color-mix(in srgb,var(--k) 55%,#0000)}
+[dir=rtl] .hero{padding:22px 20px 12px}.hero::before{display:none}
+.hero.ext{box-shadow:inset 0 0 0 3px #F2C230,0 40px 70px -20px #000}
+.hl{color:var(--ink2);font-size:15px;font-weight:600}.hero.st-late .hl{color:#b3261e}.hero.st-doing .hl{color:#1c5fa8}
+.kb{border-radius:14px;padding:5px 12px;font-size:13.5px;font-weight:650}
+.hero .big{font-size:84px;font-weight:700;letter-spacing:-.06em;line-height:.9;margin:18px 0 14px}
+.hero .rt{font-size:23px;font-weight:650;letter-spacing:-.025em;line-height:1.2}.rt i{color:var(--ink2)}.hero .rt small{color:var(--ink2);font-size:15px}
+.mn{color:var(--ink2);font-size:15px;font-weight:550}.mn .ico{color:var(--ink2)}.cl{color:var(--ink);font-size:17px;font-weight:600}.wn{color:#1c5fa8}.wn.neg{color:#b3261e}
+.nt{background:var(--soft);color:var(--ink);border-radius:14px}.cash{background:var(--soft);border-radius:14px;color:var(--ink)}.cash b{color:#b3261e}
+.lk{color:var(--on2);font-weight:600}.hero .lk{color:var(--ink2)}
+.hero .bt.gm{background:var(--soft);color:var(--ink);border:0;border-radius:19px}
+/* botón principal fijo abajo: color del tipo, sin marco */
+.pin{background:var(--room);border-top:0;padding:8px 16px 12px;box-shadow:0 -18px 24px -12px var(--room)}
+.pin .sl{border-radius:19px;background:var(--k,#fff);color:var(--kt,#fff);height:68px;box-shadow:inset 0 1px #ffffff40,0 12px 20px -12px var(--k,#000)}
+.pin .bt.big{border-radius:19px;min-height:64px;background:var(--k,#fff);color:#fff}
+.bt{border-radius:19px;background:#fff;color:var(--ink);font-weight:650;letter-spacing:-.01em}
+.bt.ghost{background:var(--well);color:#fff;border:0}.bt.go{background:#fff;color:var(--ink)}.bt.fin{background:var(--ok,#1c7c48);color:#fff}.bt.ok{background:#b3261e;color:#fff}
+.hrow .bt.s{background:var(--slab);color:#fff;border:0}
+/* detrás: hojas oscuras */
+.svc .svc-i,.svc.lst .svc-i{background:var(--slab);border:0;border-radius:22px;color:var(--on2);box-shadow:inset 0 1px #ffffff26;min-height:72px;margin-bottom:8px}
+.svc .svc-i time{color:#fff;font-size:22px;font-weight:700;letter-spacing:-.03em}
+.svc .svc-im b{color:#fff;font-weight:600}.svc .svc-im>span,.svc .svc-im small{color:var(--on3)}
+.svc .svc-i::before{border-radius:3px}
+.card,.crw,.set,.rolec,.vcard,.vh,.flr,.notes,.bn,.drv{background:var(--well);border:0;border-radius:22px;color:var(--on);box-shadow:none}
+.bn.off{background:var(--well);color:var(--on2)}
+.nc b{color:#fff}.nc small,.bn small,.set small,.rolec small{color:var(--on3)}.nc .ico{color:#fff}
+.alert{background:#3a1a17;border:0;color:#ffb4ab;border-radius:22px}
+.tiles{background:var(--well);border:0;border-radius:22px}.tile{border-color:var(--line)}.tile.on{background:var(--slab)}.tile::after{background:#fff}.tile b{color:#fff}.tile span{color:var(--on3)}.tile.d b{color:#7db4ff}.tile.f b{color:#6fd49b}
+.fs{background-color:var(--well);color:#fff;border:0;border-radius:18px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%23ffffff94' stroke-width='1.6'/%3E%3C/svg%3E")}
+.fs.on{background-color:#fff;color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%230d0d0f' stroke-width='1.6'/%3E%3C/svg%3E")}
+.drv .m b,.fleetbtn b,.set b{color:#fff}
+.chip,.cp{border-radius:10px}
+/* barra inferior: la pestaña activa es la única encendida */
+.nav{background:var(--room);border-top:0;box-shadow:inset 0 1px #ffffff1f;padding:4px 8px calc(6px + env(safe-area-inset-bottom))}
+.nav button{color:var(--on3);font-size:12.5px;font-weight:550;min-height:58px}.nav .on{color:#fff}.nav button::before{display:none}
+.nav em{box-shadow:0 0 0 2px var(--room)}
+.svc .svc-i time{font-size:20px;min-width:54px}.svc .svc-i{gap:14px;padding-inline:16px}
+/* calendario: una sola hoja iluminada (el componente conserva su aspecto interno) */
+.calw{background:var(--lit);color:var(--ink);border-radius:30px;margin:4px 12px 8px;padding:16px 12px 0;box-shadow:inset 0 1px #fff,0 40px 70px -20px #000;overflow:hidden}
+.calw .fs{background-color:var(--soft);color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%235a5a60' stroke-width='1.6'/%3E%3C/svg%3E")}
+.calw .fs.on{background-color:var(--ink);color:#fff}
+.calw .bn.off{background:var(--soft);color:var(--ink)}
+/* selector de idioma y cifras de Gains legibles sobre fondo oscuro */
+.lgs{background:var(--slab)}.lgs button{color:var(--on2)}.lgs .on{background:#fff;color:var(--ink)}
+.bk-big{background:var(--well);color:#fff}.bk-big b{color:#fff}.bk-big small,.bk-big span{color:var(--on3)!important}.bk-big::before{background:#fff}
+.rsee i{background:var(--slab);color:var(--on2)}
