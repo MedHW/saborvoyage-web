@@ -139,3 +139,5 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .body>.fn{text-align:start}
 .bn.off{background:var(--line2);border:0;color:var(--mute);font-size:13.5px;padding:9px 13px;border-radius:10px}
 .bk-f label{min-width:0}.bk-f input,.bk-f select{width:100%;min-width:0}.cw li>span{min-width:0}.crw{overflow:hidden}
+.vcard .ch.car{flex-wrap:wrap;min-width:0}.vcard .ch.car button{min-width:0;flex:1 1 44%}.vcard .ch.car b,.vone b,.vh b,.carsb b,.fleetbtn small{direction:ltr;unicode-bidi:isolate}[data-bk-open]{margin-top:12px}
+.vcard .ch.car{margin-inline:0;padding-inline:0}
