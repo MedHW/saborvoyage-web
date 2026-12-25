@@ -108,10 +108,12 @@ function app_cat(array $u): string {
     if ($r === 'driver' && app_is_fleet($u)) return 'fleet';
     return $r === 'coord' ? (tc_can_edit($u) ? 'coord' : 'coordv') : $r;
 }
+/** Pestañas del chófer y del jefe de conductores: única lista, la usan la app y la matriz «Qui voit quoi». */
+function app_driver_tabs(bool $fleet): array { return $fleet ? ['day', 'crew', 'veh', 'bank', 'msg', 'acc'] : ['day', 'cal', 'veh', 'bank', 'msg', 'acc']; }
 /** Pestañas de la app por rol (única fuente: el cliente las dibuja tal cual, el servidor decide). */
 function app_tabs(array $u): array {
     switch (app_role($u)) {
-        case 'driver': return app_is_fleet($u) ? ['day', 'crew', 'veh', 'bank', 'msg', 'acc'] : ['day', 'cal', 'veh', 'bank', 'msg', 'acc'];
+        case 'driver': return app_driver_tabs(app_is_fleet($u));
         case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
