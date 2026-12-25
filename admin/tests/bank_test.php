@@ -135,6 +135,23 @@ ok(bank_amb_live($d1) === [] && count(bank_amb_campaigns($d1)) === 1, 'code à l
 promo_purge($cid, 'x');
 ok(bank_amb_live($d1) === [] && count(bank_amb_campaigns($d1)) === 1, 'code supprimé pour toujours : plus actif, commissions conservées (archive)');
 
+/* --- comisión desde la tarea (solo excursiones y atracciones) --- */
+db()->exec("DELETE FROM bank_collab"); db()->exec("DELETE FROM app_rec"); db()->exec("DELETE FROM app_task");
+$rE = $mk('exc', 'Elena', ['people' => 2], 'exc1'); $rT = $mk('transfer', 'Tomás', ['date' => $day, 'time' => '09:00', 'from' => $apt, 'to' => $hot, 'trip' => 'one', 'passengers' => 2, 'km' => 8]);
+foreach ([$rE, $rT . '-out'] as $ev) q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, 'Hamza', 'x', $t0]);
+$cn = 0; $dt = function (string $ev, string $act, array $in = [], ?array $u = null) use (&$cn, $d1) { try { task_do($u ?? $d1, $ev, $act, $in + ['cid' => 'cc-' . str_pad((string)++$cn, 8, '0', STR_PAD_LEFT)], null); return ''; } catch (TaskError $e) { return $e->getMessage(); } };
+$dt($rE, 'start'); $dt($rT . '-out', 'start');
+ok($dt($rT . '-out', 'collab', ['text' => 'Alfombra', 'amount' => '500']) === 'collab_kind', 'en un transfer no se puede declarar comisión');
+ok($dt($rE, 'collab', ['text' => 'A', 'amount' => '500']) === 'collab_concept' && $dt($rE, 'collab', ['text' => 'Alfombra', 'amount' => '0,5']) === 'collab_amount' && $dt($rE, 'collab', ['text' => 'Alfombra']) === 'collab_amount', 'concepto e importe obligatorios');
+ok($dt($rE, 'collab', ['text' => 'Alfombra', 'amount' => '500'], $d2) === 'notmine', 'otro chófer no declara sobre mi excursión');
+ok($dt($rE, 'collab', ['text' => 'Alfombra', 'amount' => '500']) === '', 'en una excursión se declara desde la tarea');
+$cl = q('SELECT * FROM bank_collab')->fetchAll(); ok(count($cl) === 1 && $cl[0]['ev'] === $rE && (int)$cl[0]['received_c'] === 50000 && $cl[0]['status'] === 'pending', 'queda ligada al servicio, pendiente de la dirección');
+ok($dt($rE, 'collab', ['text' => ' alfombra ', 'amount' => '500']) === 'collab_dup' && (int)q('SELECT COUNT(*) c FROM bank_collab')->fetch()['c'] === 1, 'la misma comisión no se declara dos veces sin querer');
+$dt($rE, 'collab', ['text' => 'Alfombra', 'amount' => '500', 'cid' => 'cc-reenvio1']); $dt($rE, 'collab', ['text' => 'Cerámica', 'amount' => '120', 'cid' => 'cc-reenvio2']); $dt($rE, 'collab', ['text' => 'Cerámica', 'amount' => '120', 'cid' => 'cc-reenvio2']);
+ok((int)q('SELECT COUNT(*) c FROM bank_collab')->fetch()['c'] === 2, 'otra comisión distinta sí; un reenvío tras un corte no duplica');
+ok(bank_collab_decide((int)$cl[0]['id'], true, 'admin') === null && (int)q("SELECT amount_c FROM bank_lines WHERE kind='collab' AND ev='$rE'")->fetch()['amount_c'] === 25000, 'misma validación y 50/50 que en Gains');
+ok(in_array('collab', array_column(task_view(task_get($rE), 'own', (int)$d1['id'])['recs'], 'kind'), true) && !in_array('collab', array_column(task_view(task_get($rE), 'car')['recs'], 'kind'), true), 'el chófer ve la suya; el jefe de conductores no');
+
 foreach (['bookings', 'cal_assign', 'app_svc', 'bank_lines', 'bank_collab', 'bank_payouts', 'bank_vals', 'promo_codes', 'promo_campaigns'] as $t) db()->exec("DELETE FROM $t");
 db()->exec("DELETE FROM cal_users WHERE username IN ('bk1','bk2')");
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo correcto.\n"; exit($fail ? 1 : 0);

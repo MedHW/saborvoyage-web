@@ -73,6 +73,7 @@ const APP_TX = [
     'issue'  => ['fr' => 'Problème : %s', 'en' => 'Problem: %s', 'es' => 'Problema: %s', 'ar' => 'مشكلة: %s'],
     'cancel' => ['fr' => 'Service ANNULÉ : %s', 'en' => 'Service CANCELLED: %s', 'es' => 'Servicio ANULADO: %s', 'ar' => 'أُلغيت الخدمة: %s'],
     'review' => ['fr' => 'Service à valider : %s', 'en' => 'Service to approve: %s', 'es' => 'Servicio por validar: %s', 'ar' => 'خدمة للموافقة: %s'],
+    'unpaid' => ['fr' => 'Paiement à vérifier : %s', 'en' => 'Payment to check: %s', 'es' => 'Pago por revisar: %s', 'ar' => 'دفعة للتحقق: %s'],
     'approved' => ['fr' => 'Service validé : %s', 'en' => 'Service approved: %s', 'es' => 'Servicio validado: %s', 'ar' => 'تمت الموافقة على الخدمة: %s'],
     'returned' => ['fr' => 'À compléter : %s', 'en' => 'To complete: %s', 'es' => 'Por completar: %s', 'ar' => 'يجب إكمال: %s'],
     'end' => ['fr' => 'Arrivé ? Terminez le service : %s', 'en' => 'Arrived? Finish the service: %s', 'es' => '¿Has llegado? Termina el servicio: %s', 'ar' => 'وصلت؟ أنهِ الخدمة: %s'],
@@ -440,7 +441,7 @@ function app_public(array $s, bool $admin, bool $money = true, bool $cash = fals
     $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
-    if ($cash && ($s['who'] ?? '') !== '') $o['rest'] = $s['rest'] ?? '';   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
+    if ($cash && ($s['who'] ?? '') !== '') { $o['rest'] = $s['rest'] ?? ''; if (!empty($s['ref'])) { $o['pay'] = task_pay_state((string)$s['ref']); if ($o['pay']['known'] && $o['pay']['due'] === 0) $o['rest'] = ''; } }   // ce qu'il reste à encaisser et si tout est déjà payé en ligne, jamais le total ni le payé   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
     if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
     return $o;
 }

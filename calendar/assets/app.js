@@ -111,13 +111,15 @@ const D = {
   n_bank: ['Gains', 'Earnings', 'Ganancias', 'الأرباح'],
   n_msg: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   n_acc: ['Compte', 'Account', 'Cuenta', 'الحساب'],
-  n_crew: ['Flotte', 'Fleet', 'Flota', 'الأسطول'], n_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'المركبة'],
+  n_crew: ['Flotte', 'Fleet', 'Flota', 'الأسطول'], n_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'المركبة'], n_vehs: ['Véhicules', 'Vehicles', 'Vehículos', 'السيارات'],
+  c_fixed: ['Réglée', 'Fixed', 'Resuelta', 'تم الإصلاح'], c_sure: ['Confirmer ?', 'Confirm?', '¿Confirmar?', 'تأكيد؟'], c_fixby: ['réglée par', 'fixed by', 'resuelta por', 'أصلحها'], c_fine: ['Rien à signaler', 'Nothing to report', 'Sin avisos', 'لا ملاحظات'], v_mine: ['Déclarer l\'état', 'Report a condition', 'Declarar estado', 'تصريح بالحالة'],
   cat_fleet: ['Chef des chauffeurs', 'Head of drivers', 'Jefe de conductores', 'رئيس السائقين'],
   cd_fleet: ['Vos services, plus la position, les tâches et les véhicules des autres chauffeurs.', 'Your services, plus the position, tasks and vehicles of the other drivers.', 'Tus servicios, más la ubicación, tareas y vehículos de los demás conductores.', 'خدماتك، إضافة إلى موقع ومهام ومركبات بقية السائقين.'],
   v_title: ['État du véhicule', 'Vehicle status', 'Estado del vehículo', 'حالة المركبة'],
   v_km: ['Kilométrage', 'Mileage', 'Kilometraje', 'عداد الكيلومترات'], v_note: ['Remarque', 'Note', 'Observación', 'ملاحظة'], v_save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
   v_saved: ['Enregistré. Rien ne peut être modifié ni supprimé.', 'Saved. Nothing can be edited or deleted.', 'Guardado. Nada se puede editar ni borrar.', 'تم الحفظ. لا يمكن التعديل أو الحذف.'],
   v_lower: ['Kilométrage inférieur au précédent : signalé à la direction.', 'Mileage lower than the previous one: flagged.', 'Kilometraje inferior al anterior: queda señalado.', 'العداد أقل من السابق: تم التنبيه.'],
+  v_km_low: ['Vérifiez le kilométrage, ou que la voiture choisie est la bonne.', 'Check the mileage, or that you picked the right car.', 'Verifica el kilometraje, o que el coche elegido es el correcto.', 'تحقق من العداد أو من اختيار السيارة الصحيحة.'],
   v_err: ['Vérifiez les champs.', 'Check the fields.', 'Revisa los campos.', 'تحقق من الحقول.'],
   v_hist: ['Historique', 'History', 'Historial', 'السجل'],
   v_oil: ['Huile', 'Oil', 'Aceite', 'الزيت'], v_battery: ['Batterie', 'Battery', 'Batería', 'البطارية'], v_brakes: ['Freins', 'Brakes', 'Frenos', 'الفرامل'], v_adblue: ['AdBlue', 'AdBlue', 'AdBlue', 'AdBlue'],
@@ -699,11 +701,22 @@ function teamTab(d) {
 const cn = c => (c.emoji ? c.emoji + ' ' : '') + c.plate;
 const VCH = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'];
 const vBad = r => VCH.filter(k => +r[k] > 0).map(k => `${T('v_' + k)}: ${T('v_' + r[k])}`).join(' · ');
+/** Jefe de conductores: cada coche con su estado y lo que falla; los que tienen averías, primero. */
+function fleetCars() {
+  if (!S.carsAt2 || Date.now() - S.carsAt2 > 8000) { S.carsAt2 = Date.now(); api('cars').then(r => { const a = JSON.stringify(S.fc); S.fc = r.cars || []; if (a !== JSON.stringify(S.fc) && S.tab === 'veh') render(); }).catch(() => {}); }
+  return (S.fc || []).map(c => {
+    const km = c.last && c.last.km !== null ? Number(c.last.km).toLocaleString('fr-FR') + ' km' : T('c_nokm'), watch = c.last ? VCH.filter(k => +c.last[k] === 1).map(k => T('v_' + k) + ' : ' + T('v_1')).join(' · ') : '';
+    const bad = c.faults.map(f => { const key = c.id + ':' + f.item; return `<li><span><b>${esc(T('v_' + f.item))}</b><small>${esc([f.by, fmtAt(f.at), f.note].filter(Boolean).join(' · '))}</small></span>${f.photo ? `<button type="button" class="tr-th" data-zoom><img data-fid="${f.photo}" alt=""></button>` : ''}<button type="button" class="bt s" data-fix="${key}">${esc(T(S.fix === key ? 'c_sure' : 'c_fixed'))}</button></li>`; }).join('');
+    return `<section class="crw fc${c.faults.length ? ' bad' : ''}"><div class="crh"><span class="fc-e" aria-hidden="true">${esc(c.emoji || '·')}</span><span class="m"><b dir="ltr">${esc(c.plate)}</b><small>${esc([c.label, km].filter(Boolean).join(' · '))}</small></span></div>${bad ? `<ul class="fc-l">${bad}</ul>` : `<p class="cw0">${esc(T('c_fine'))}</p>`}${watch ? `<p class="cwv b1">${esc(watch)}</p>` : ''}${c.fixed.map(x => `<p class="fc-ok">${esc(T('v_' + x.item) + ' · ' + T('c_fixby') + ' ' + x.by + ' · ' + fmtAt(x.at))}</p>`).join('')}</section>`;
+  }).join('');
+}
 function vehTab(d) {
   if (S.veh === undefined) { S.veh = null; api('veh').then(r => { S.veh = r.history; S.cars = r.cars || []; render(); }).catch(() => { S.veh = []; }); }
   S.vf = S.vf || { phase: 'check', km: '', note: '' };
   const f = S.vf, cars = S.cars || []; if (!f.car_id && cars.length) f.car_id = cars[0].id;
-  let h = `<button class="lk back" data-tab="acc">‹ ${esc(T('n_acc'))}</button><h2 class="h">${esc(T('v_title'))}</h2><form class="vcard" data-vform novalidate>`
+  const st = (cars.find(c => c.id === +f.car_id) || {}).state; if (st && !f.touched) VCH.forEach(k => { f[k] = st.checks[k]; });   // le dernier état de la voiture, à confirmer ou corriger
+  const chief = (d.tabs || []).includes('crew');
+  let h = (chief ? `<h2 class="h">${esc(T('n_vehs'))}</h2>${fleetCars()}<div class="sec">${esc(T('v_mine'))}</div>` : `<button class="lk back" data-tab="acc">‹ ${esc(T('n_acc'))}</button><h2 class="h">${esc(T('v_title'))}</h2>`) + `<form class="vcard" data-vform novalidate>`
     + (cars.length > 1 ? `<div class="ch car">${cars.map(c => `<button type="button" data-vcar="${c.id}" aria-pressed="${+f.car_id === c.id}"><b>${esc(cn(c))}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : cars.length ? `<p class="vone"><b>${esc(cn(cars[0]))}</b>${cars[0].label ? ' · ' + esc(cars[0].label) : ''}</p>` : '')
     + `<label class="kmf"><span>${esc(T('v_km'))}</span><input data-vf="km" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="000 000" value="${esc(f.km)}"></label>`
     + `<ul class="ck3">${VCH.map(k => `<li><span>${esc(T('v_' + k))}</span><div role="radiogroup" aria-label="${esc(T('v_' + k))}">${[0, 1, 2].map(n => `<button type="button" role="radio" class="c${n}" data-vchk="${k}:${n}" aria-checked="${(+f[k] || 0) === n}">${esc(T('v_' + n))}</button>`).join('')}</div></li>`).join('')}</ul>`
@@ -718,8 +731,7 @@ function crewTab(d) {
   const C = S.crew; if (!C) return `<h2 class="h">${esc(T('n_crew'))}</h2>`;
   const lvl = r => r && VCH.some(k => +r[k] === 2) ? 'b2' : r && VCH.some(k => +r[k] === 1) ? 'b1' : '';
   const km = r => r && r.km !== null ? Number(r.km).toLocaleString('fr-FR') + ' km' : '';
-  const cv = (S.crewCars || []).map(c => `<li class="${lvl(c.last)}"><span><b>${esc(cn(c))}${c.label ? ' · ' + esc(c.label) : ''}</b><small>${esc(c.last ? [km(c.last), c.by, vBad(c.last)].filter(Boolean).join(' · ') : T('c_nokm'))}</small></span>${c.last ? `<time>${esc(fmtAt(c.last.at))}</time>` : ''}</li>`).join('');
-  return `<h2 class="h">${esc(T('n_crew'))}</h2>` + (cv ? `<div class="sec">${esc(T('v_cars'))}</div><ul class="vh">${cv}</ul><div class="sec">${esc(T('n_team'))}</div>` : '') + C.map(x => {
+  return `<h2 class="h">${esc(T('n_crew'))}</h2>` + C.map(x => {
     const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
     const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
     const tk = x.tasks.length ? `<ul class="cw">${x.tasks.map(t => `<li class="${esc(t.state)}"><time>${esc(t.time || '')}</time><span><b>${esc(t.from ? t.from + ' → ' + t.to : t.label || '')}</b><small>${esc([t.client, t.pax ? t.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span></li>`).join('')}</ul>` : `<p class="cw0">${esc(T('c_nothing'))}</p>`;
@@ -775,7 +787,7 @@ function render(dir) {
   layout();
   const admin = d.role === 'admin', ro = d.role === 'viewer', all = d.tabs || ['day', 'cal', 'acc'];
   if (!all.includes(S.tab)) S.tab = 'day';
-  const tabs = all.filter(k => k !== 'alerts' && k !== 'veh'), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'car' };
+  const chief = all.includes('crew'), tabs = all.filter(k => k !== 'alerts' && (k !== 'veh' || chief)), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'car' };
   const fleetOn = S.tab === 'team' && S.map && !S.th; if (!fleetOn && (S.mapOn || fleetMap)) stopFleet();
   const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length + (d.review || 0) : 0;
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
@@ -799,7 +811,7 @@ function render(dir) {
     if (!cal) mountCal(); else if (S.calDirty) cal.set({}); S.calDirty = false;
   } else { if (cal) { cal.destroy(); cal = null; } put(mb, main); }
   pin.hidden = !S.pin; put(pin, S.pin);
-  put($('.nav'), tabs.map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh') ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T('n_' + k))}${badge(k)}</button>`).join(''));
+  put($('.nav'), tabs.map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh' && !chief) ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T(k === 'veh' && chief ? 'n_vehs' : 'n_' + k))}${badge(k)}</button>`).join(''));
   const shown = [S.tab, S.tab === 'day' ? d.day : '', S.th ? S.th.id : '', S.cw || '', S.map ? 1 : ''].join('|');
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
   if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
@@ -856,7 +868,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -868,8 +880,12 @@ root.addEventListener('click', async e => {
   else if (g('finish') !== undefined) { const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'), to = n === 0 ? S.data.today : addDays(S.want || S.day, n); S.dir = n || (to > S.day ? 1 : -1); S.want = to; await load(to); if (S.want === to) S.want = null; }
   else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); if (S.tab === 'bank') SVBank.load(); }
-  else if (g('vchk') !== undefined) { const [k, n] = g('vchk').split(':'); S.vf = S.vf || {}; S.vf[k] = +n; S.vmsg = ''; render(); }
-  else if (g('vcar') !== undefined) { S.vf = S.vf || {}; S.vf.car_id = +g('vcar'); render(); }
+  else if (g('vchk') !== undefined) { const [k, n] = g('vchk').split(':'); S.vf = S.vf || {}; S.vf[k] = +n; S.vf.touched = true; S.vmsg = ''; render(); }
+  else if (g('fix') !== undefined) {
+    if (S.fix !== g('fix')) { S.fix = g('fix'); render(); }
+    else { const [id, item] = g('fix').split(':'); S.fix = null; try { const r = await api('car/fix', { id: +id, item }); S.fc = r.cars; S.veh = undefined; } catch (x) { toast(T('v_err')); S.carsAt2 = 0; } render(); }
+  }
+  else if (g('vcar') !== undefined) { S.vf = S.vf || {}; S.vf.car_id = +g('vcar'); S.vf.touched = false; render(); }
   else if (g('emofor') !== undefined) { S.emoFor = S.emoFor === +g('emofor') ? null : +g('emofor'); render(); }
   else if (g('emo') !== undefined) {
     const id = +g('car');
@@ -879,7 +895,7 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-carsopen')) { S.carsOpen = !S.carsOpen; render(); }
   else if (b.hasAttribute('data-vsave')) {
     const f = S.vf || {}; S.vmsg = '';
-    try { const r = await api('veh', Object.assign({ phase: 'check' }, f)); S.vmsg = T(r.warn ? 'v_lower' : 'v_saved'); S.vf = null; S.veh = undefined; } catch (x) { S.vmsg = T('v_err'); }
+    try { const r = await api('veh', Object.assign({ phase: 'check' }, f)); S.vmsg = T(r.warn ? 'v_lower' : 'v_saved'); S.vf = null; S.veh = undefined; } catch (x) { S.vmsg = T(x.message === 'km_low' ? 'v_km_low' : 'v_err'); }
     render();
   }
   else if (b.hasAttribute('data-caradd')) { const f = S.cf || {}; try { await api('car/add', { plate: f.plate || '', label: f.label || '', emoji: f.emoji || '' }); S.cf = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }

@@ -29,7 +29,12 @@ const X = {
   back_t: ['À compléter', 'To complete', 'Por completar', 'يجب إكمال'], manifest: ['Manifeste', 'Manifest', 'Manifiesto', 'البيان'], odo: ['Compteur', 'Odometer', 'Kilometraje', 'العداد'], resend: ['Renvoyer à la direction', 'Send again', 'Volver a enviar', 'إعادة الإرسال'],
   q_wait: ['Sans réseau · %a en attente', 'No network · %a waiting', 'Sin red · %a en espera', 'بلا شبكة · %a في الانتظار'], q_send: ['Envoi…', 'Sending…', 'Enviando…', 'جارٍ الإرسال…'], q_quit: ['Des envois attendent le réseau. Touchez encore pour les perdre et sortir.', 'Items are waiting for network. Tap again to lose them and sign out.', 'Hay envíos esperando red. Toca otra vez para perderlos y salir.', 'هناك إرسالات بانتظار الشبكة. المس مجددًا للخروج وفقدانها.'],
   itin: ['Itinéraire', 'Directions', 'Itinerario', 'المسار'], call: ['Appeler', 'Call', 'Llamar', 'اتصال'], opens: ['À terminer', 'To finish', 'Por terminar', 'للإنهاء'],
-  e_img_none: ['Il manque la photo.', 'The photo is missing.', 'Falta la foto.', 'الصورة ناقصة.'], e_img_bad: ['Photo illisible. Reprenez-la.', 'Unreadable photo. Take it again.', 'Foto ilegible. Repítela.', 'صورة غير صالحة. أعدها.'], e_km: ['Écrivez les kilomètres.', 'Type the kilometres.', 'Escribe los kilómetros.', 'اكتب الكيلومترات.'], e_km_less: ['Moins que le compteur au départ. Vérifiez le chiffre.', 'Lower than at the start. Check the number.', 'Menos que al salir. Revisa el número.', 'أقل من عداد الانطلاق. تحقق من الرقم.'], e_checks: ['Répondez pour chaque point.', 'Answer every item.', 'Responde a cada punto.', 'أجب عن كل نقطة.'], e_car_note: ['Décrivez le problème.', 'Describe the problem.', 'Describe el problema.', 'صف المشكلة.'], e_car_pick: ['Choisissez la voiture.', 'Choose the car.', 'Elige el coche.', 'اختر السيارة.'], e_amount: ['Montant invalide.', 'Invalid amount.', 'Importe no válido.', 'مبلغ غير صالح.'], e_text: ['Écrivez un texte.', 'Write something.', 'Escribe un texto.', 'اكتب نصًا.'], e_notmine: ['Ce service n\'est plus à vous.', 'This service is no longer yours.', 'Este servicio ya no es tuyo.', 'هذه الخدمة لم تعد لك.'], e_locked: ['Service déjà envoyé.', 'Service already sent.', 'Servicio ya enviado.', 'الخدمة أُرسلت بالفعل.'], e_x: ['Refusé par le serveur. Reprenez cette étape.', 'Refused by the server. Redo this step.', 'Rechazado por el servidor. Repite esta etapa.', 'رفضه الخادم. أعد هذه المرحلة.']
+  pay_h_due: ['Reste à encaisser : %a', 'Left to collect: %a', 'Pendiente de cobrar: %a', 'المتبقي للتحصيل: %a'], pay_h_full: ['Tout est déjà payé en ligne.', 'Fully paid online.', 'Todo está pagado online.', 'كل شيء مدفوع عبر الإنترنت.'], pay_h_done: ['Tout est déjà réglé.', 'Everything is settled.', 'Todo está ya liquidado.', 'تمت تسوية كل شيء.'], pay_h_unk: ['Montant inconnu : indiquez ce que vous encaissez.', 'Amount unknown: enter what you collect.', 'Importe desconocido: indica lo que cobras.', 'المبلغ غير معروف: أدخل ما تحصّله.'],
+  pay_amt: ['Montant encaissé', 'Amount collected', 'Importe cobrado', 'المبلغ المحصّل'], pay_why: ['Pourquoi ? (obligatoire)', 'Why? (required)', '¿Por qué? (obligatorio)', 'لماذا؟ (إلزامي)'], pay_last: ['Dernière vérification', 'Last check', 'Última comprobación', 'التحقق الأخير'],
+  e_pay: ['Indiquez comment le client a payé.', 'Say how the client paid.', 'Indica cómo ha pagado el cliente.', 'حدد كيف دفع العميل.'], e_pay_online: ['Cette réservation n\'est pas entièrement payée en ligne.', 'This booking is not fully paid online.', 'Esta reserva no está pagada del todo online.', 'هذا الحجز غير مدفوع بالكامل عبر الإنترنت.'], e_pay_none: ['Un montant est dû : espèces, carte ou « n\'a pas payé ».', 'An amount is due: cash, card or "did not pay".', 'Hay un importe pendiente: efectivo, datáfono o «no ha pagado».', 'هناك مبلغ مستحق: نقدًا أو بطاقة أو «لم يدفع».'], e_pay_paid: ['Tout est déjà réglé : choisissez « Déjà payé ».', 'Everything is settled: choose "Already paid".', 'Todo está liquidado: elige «Ya pagado».', 'تمت التسوية: اختر «مدفوع».'], e_pay_text: ['Expliquez pourquoi le client n\'a pas payé.', 'Explain why the client did not pay.', 'Explica por qué no ha pagado.', 'اشرح لماذا لم يدفع.'], e_pay_amount: ['Indiquez le montant encaissé.', 'Enter the amount collected.', 'Indica el importe cobrado.', 'أدخل المبلغ المحصّل.'], e_pay_over: ['Le montant dépasse ce qui reste à payer.', 'The amount is more than what is left to pay.', 'El importe supera lo que falta por pagar.', 'المبلغ أكبر من المتبقي.'],
+  collab: ['Commission', 'Commission', 'Comisión', 'عمولة'], collab_h: ['Une boutique vous a remis de l\'argent ? Décrivez-le : la direction valide, le partage est 50/50.', 'A shop gave you money? Describe it: management approves, split 50/50.', '¿Un comercio te ha dado dinero? Descríbelo: dirección valida, se reparte 50/50.', 'أعطاك متجر مالًا؟ صفه: تؤكد الإدارة، والتقسيم 50/50.'], collab_c: ['Qu\'avez-vous vendu ?', 'What was sold?', '¿Qué se ha vendido?', 'ماذا بيع؟'], collab_a: ['Montant reçu du commerçant', 'Amount received from the shop', 'Importe recibido del comercio', 'المبلغ المستلم من المتجر'],
+  e_collab_concept: ['Décrivez en quelques mots ce qui a été vendu.', 'Say in a few words what was sold.', 'Describe en pocas palabras qué se ha vendido.', 'صف باختصار ما بيع.'], e_collab_amount: ['Indiquez le montant reçu (1 MAD minimum).', 'Enter the amount received (1 MAD minimum).', 'Indica el importe recibido (mínimo 1 MAD).', 'أدخل المبلغ المستلم (1 درهم على الأقل).'], e_collab_dup: ['Cette commission est déjà déclarée.', 'This commission is already declared.', 'Esta comisión ya está declarada.', 'تم التصريح بهذه العمولة.'], e_collab_kind: ['Pas de commission sur ce service.', 'No commission on this service.', 'Este servicio no admite comisión.', 'لا عمولة على هذه الخدمة.'], e_collab: ['Déclaration impossible. Réessayez.', 'Could not declare it. Try again.', 'No se ha podido declarar. Inténtalo de nuevo.', 'تعذر التصريح. حاول مجددًا.'],
+  e_img_none: ['Il manque la photo.', 'The photo is missing.', 'Falta la foto.', 'الصورة ناقصة.'], e_img_bad: ['Photo illisible. Reprenez-la.', 'Unreadable photo. Take it again.', 'Foto ilegible. Repítela.', 'صورة غير صالحة. أعدها.'], e_km: ['Écrivez les kilomètres.', 'Type the kilometres.', 'Escribe los kilómetros.', 'اكتب الكيلومترات.'], e_km_less: ['Moins que le compteur au départ. Vérifiez le chiffre.', 'Lower than at the start. Check the number.', 'Menos que al salir. Revisa el número.', 'أقل من عداد الانطلاق. تحقق من الرقم.'], e_km_low: ['Vérifiez le kilométrage, ou que la voiture choisie est la bonne.', 'Check the mileage, or that you picked the right car.', 'Verifica el kilometraje, o que el coche elegido es el correcto.', 'تحقق من العداد أو من اختيار السيارة الصحيحة.'], e_km_check: ['Vérifiez le kilométrage. S\'il est juste, renvoyez-le.', 'Check the mileage. If it is right, send it again.', 'Verifica el kilometraje. Si es correcto, envíalo de nuevo.', 'تحقق من العداد. إن كان صحيحًا، أرسله من جديد.'], e_km_short: ['Vérifiez le chiffre. S\'il est juste, renvoyez-le.', 'Check the number. If it is right, send it again.', 'Verifica el número. Si es correcto, envíalo de nuevo.', 'تحقق من الرقم. إن كان صحيحًا، أرسله من جديد.'], from_state: ['État relevé le %a. Vérifiez, puis confirmez.', 'Condition noted on %a. Check, then confirm.', 'Estado anotado el %a. Revísalo y confirma.', 'الحالة المسجلة يوم %a. تحقق ثم أكد.'], confirm_state: ['Je confirme l\'état', 'I confirm the condition', 'Confirmo el estado', 'أؤكد الحالة'], nocar: ['Aucune voiture enregistrée pour le moment.', 'No car registered yet.', 'Todavía no hay coches dados de alta.', 'لا توجد سيارة مسجلة بعد.'], e_checks: ['Répondez pour chaque point.', 'Answer every item.', 'Responde a cada punto.', 'أجب عن كل نقطة.'], e_car_note: ['Décrivez le problème.', 'Describe the problem.', 'Describe el problema.', 'صف المشكلة.'], e_car_pick: ['Choisissez la voiture.', 'Choose the car.', 'Elige el coche.', 'اختر السيارة.'], e_amount: ['Montant invalide.', 'Invalid amount.', 'Importe no válido.', 'مبلغ غير صالح.'], e_text: ['Écrivez un texte.', 'Write something.', 'Escribe un texto.', 'اكتب نصًا.'], e_notmine: ['Ce service n\'est plus à vous.', 'This service is no longer yours.', 'Este servicio ya no es tuyo.', 'هذه الخدمة لم تعد لك.'], e_locked: ['Service déjà envoyé.', 'Service already sent.', 'Servicio ya enviado.', 'الخدمة أُرسلت بالفعل.'], e_x: ['Refusé par le serveur. Reprenez cette étape.', 'Refused by the server. Redo this step.', 'Rechazado por el servidor. Repite esta etapa.', 'رفضه الخادم. أعد هذه المرحلة.']
 };
 const IC = { cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.8"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', doc: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>', odo: '<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/>', down: '<path d="m6 9 6 6 6-6"/>', chev: '<path d="m7 5 7 7-7 7M13 5l7 7-7 7"/>', star: '<path d="m12 2.500 2.900 6.200 6.800.8-5 4.600 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.600 6.800-.8z"/>', arr: '<path d="M5 12h14M13 6l6 6-6 6"/>', ok: '<path d="m4 12 5 5L20 6"/>', nav: '<path d="m3 11 18-8-8 18-2-8z"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>' };
 const I = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
@@ -61,11 +66,13 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     const s = o.svc(ev), base = t && t.ev === ev ? t : null;
     const k0 = s && s.task ? s.task : null;   // sans réseau, l'étape connue vient de la liste du jour
     const v = base ? { ...base, recs: [...(base.recs || [])] } : { ev, kind: s ? s.kc : 'ville', stage: k0 ? k0.stage : 'start', status: k0 ? k0.status : 'run', flow: flow(s && s.kc), recs: [], snap: s || {}, km_start: null, km_end: null };
+    try { if (base && base.cars) localStorage.setItem('sv_cars', JSON.stringify(base.cars)); else if (!base) v.cars = JSON.parse(localStorage.getItem('sv_cars') || '[]'); } catch (e) {}
     for (const q of Q) {
       if (q.ev !== ev) continue; const b = q.body, fl = v.flow, adv = k => { if (v.stage === k) v.stage = fl[fl.indexOf(k) + 1]; }, now = new Date(q.at).toISOString().slice(0, 19).replace('T', ' ');
       const kind = { expense: 'exp', send: 'sent' }[q.act] || q.act;
       v.recs.push({ id: 0, kind, at: now, wait: true, body: b.text || '', num: b.km ? +String(b.km).replace(/\D/g, '') : null, amount: b.amount ? Math.round(parseFloat(String(b.amount).replace(/\s/g, '').replace(',', '.')) * 100) : null, cur: 'MAD', cat: b.cat || '', data: b.checks || null, img: b.img || '' });
       if (q.act === 'start') { v.stage = fl[0]; v.started_at = now; } else if (q.act === 'manifest' || q.act === 'odo_start' || q.act === 'car' || q.act === 'odo_end') adv(q.act); else if (q.act === 'arrive') adv('road');
+      if ((q.act === 'odo_start' || q.act === 'car') && b.car) v.car = (v.cars || []).find(c => c.id === +b.car) || v.car;
       if (q.act === 'odo_start') v.km_start = +String(b.km).replace(/\D/g, ''); if (q.act === 'odo_end') v.km_end = +String(b.km).replace(/\D/g, '');
       if (q.act === 'send') { v.status = 'sent'; v.sent_at = now; if (b.stars) v.recs.push({ kind: 'rate', num: b.stars, at: now }); if (b.tip) v.recs.push({ kind: 'tip', amount: Math.round(parseFloat(String(b.tip).replace(/\s/g, '').replace(',', '.')) * 100), cur: b.cur, at: now }); }
     }
@@ -84,7 +91,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
       } catch (e) {
         if (me !== gen) return; if (e.message === 'auth') { busy = false; return; }
         if (!e.http || e.http >= 500 || e.http === 429) { net = false; timer = setTimeout(flush, 5000); break; }
-        Q = Q.filter(x => x.ev !== q.ev); await save(); err = X['e_' + e.msg] ? T('e_' + e.msg) : T('e_x'); if (q.ev === ev) { await pull(); if (el) shown = ''; } else o.toast(err); o.changed();
+        Q = Q.filter(x => x.ev !== q.ev); await save(); if (q.act === 'odo_start' || q.act === 'odo_end') F[q.ev + '|' + q.act] = { img: q.body.img, km: q.body.km, car: q.body.car }; else if (q.act === 'car') F[q.ev + '|car'] = { checks: q.body.checks, text: q.body.text, img: q.body.img, car: q.body.car }; err = X['e_' + e.msg] ? T('e_' + e.msg) : T('e_x'); if (q.ev === ev) { await pull(); if (el) shown = ''; } else o.toast(err); o.changed();
       }
     }
     busy = false; chip(); if (el) draw();
@@ -123,17 +130,19 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   const kmIn = (v, end) => { const f = form(sheet || undefined), n = +String(f.km || '').replace(/\D/g, ''); return `<label class="kmf"><input inputmode="numeric" data-f="km" autocomplete="off" maxlength="9" placeholder="0" aria-label="${esc(T('km'))}" value="${esc(f.km || '')}"><b>km</b></label>${end && v.km_start != null ? `<p class="tr-h" data-kmt>${esc(n > v.km_start ? T('km_trip', N(n - v.km_start)) : T('km_was', N(v.km_start)))}</p>` : ''}`; };
   function recRow(r) {
     const l = o.lang();
-    const tx = r.kind === 'exp' ? RT(r.cat) + ' · ' + SVTask.money(r.amount, 'MAD', l) : r.kind === 'photo' ? T('photo') : r.kind === 'comment' ? r.body : r.kind === 'manifest' ? T('manifest') : RT(r.kind) + (r.num ? ' · ' + N(r.num) + ' km' : '');
+    const tx = r.kind === 'collab' ? T('collab') + ' · ' + SVTask.money(r.amount, 'MAD', l) : r.kind === 'exp' ? RT(r.cat) + ' · ' + SVTask.money(r.amount, 'MAD', l) : r.kind === 'photo' ? T('photo') : r.kind === 'comment' ? r.body : r.kind === 'manifest' ? T('manifest') : RT(r.kind) + (r.num ? ' · ' + N(r.num) + ' km' : '');
     return `<li><time>${esc(SVTask.hm(r.done || r.at, l))}</time><span><b>${esc(tx)}</b>${r.body && r.kind !== 'comment' ? `<small>${esc(r.body)}</small>` : ''}</span>${r.img ? `<button type="button" class="tr-th" data-zoom="${esc(r.img)}"><img src="${esc(r.img)}" alt=""></button>` : r.file ? `<button type="button" class="tr-th" data-zoom=""><img data-fid="${r.file}" alt=""></button>` : ''}</li>`;
   }
-  const tiles = (v, l) => `<div class="tr-ti">${l.map(([k, i]) => `<button type="button" data-sheet="${k}">${I(i)}<b>${esc(T(k))}</b></button>`).join('')}</div>`;
-  const sent = v => { const r = v.recs.filter(x => /^(photo|comment|exp|manifest|odo_start|odo_end)$/.test(x.kind)); return r.length ? `<ol class="tr-l">${r.slice().reverse().map(recRow).join('')}</ol><p class="tr-k">${esc(T('kept'))}</p>` : ''; };
+  const tiles = (v, l) => `<div class="tr-ti${l.length > 3 ? ' t4' : ''}">${l.map(([k, i]) => `<button type="button" data-sheet="${k}">${I(i)}<b>${esc(T(k))}</b></button>`).join('')}</div>`;
+  const cm = v => v.kind === 'exc' ? [['collab', 'bill']] : [];   // la commission de collaboration : excursions et attractions seulement, jamais les trajets
+  const sent = v => { const r = v.recs.filter(x => /^(photo|comment|exp|collab|manifest|odo_start|odo_end)$/.test(x.kind)); return r.length ? `<ol class="tr-l">${r.slice().reverse().map(recRow).join('')}</ol><p class="tr-k">${esc(T('kept'))}</p>` : ''; };
   function sheetHtml(v) {
     const f = form(sheet); let b = '', title = T(sheet);
     if (sheet === 'photo') b = cam('img') + `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('say'))}">${esc(f.text || '')}</textarea>`;
     if (sheet === 'manifest') b = cam('img');
     if (sheet === 'odo') b = mascot(v.car) + cam('odo') + kmIn(v, true);
     if (sheet === 'note') b = `<textarea rows="4" maxlength="600" data-f="text" placeholder="${esc(T('write'))}">${esc(f.text || '')}</textarea>`;
+    if (sheet === 'collab') b = `<p class="tr-h">${esc(T('collab_h'))}</p><input class="ln" maxlength="80" data-f="text" placeholder="${esc(T('collab_c'))}" value="${esc(f.text || '')}"><label class="kmf"><input inputmode="decimal" data-f="amount" autocomplete="off" maxlength="10" placeholder="0" aria-label="${esc(T('collab_a'))}" value="${esc(f.amount || '')}"><b>MAD</b></label>`;
     if (sheet === 'exp') b = `<div class="ch">${EXP.map(k => `<button type="button" data-set="cat:${k}" aria-pressed="${f.cat === k}">${esc(RT(k))}</button>`).join('')}</div><label class="kmf"><input inputmode="decimal" data-f="amount" autocomplete="off" maxlength="10" placeholder="0" aria-label="${esc(T('amount'))}" value="${esc(f.amount || '')}"><b>MAD</b></label>${cam('img', T('ticket'), 1)}<input class="ln" maxlength="300" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}">`;
     return `<div class="tr-sb" data-shut></div><section class="tr-s" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${b}<p class="tr-e" role="alert">${esc(err)}</p><div class="tr-2"><button type="button" class="bt ghost" data-shut>${esc(T('cancel'))}</button><button type="button" class="bt go" data-add>${esc(T('add'))}</button></div></section>`;
   }
@@ -150,6 +159,19 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     if (k === 'close') { const p = last('tip'); return p && p.amount ? SVTask.money(p.amount, p.cur, o.lang()) : ''; }
     return '';
   }
+
+  /* Dernier contrôle avant d'envoyer : comment le client a payé. Le serveur vérifie tout ; ici on ne propose que ce qui est possible. */
+  function payCard(s, f) {
+    const p = s && s.pay ? s.pay : null, known = !!(p && p.known), settled = known && p.due === 0, cu = p ? p.cur : 'MAD', m = f.pm;
+    const hint = !p ? '' : settled ? T(p.full ? 'pay_h_full' : 'pay_h_done') : known ? T('pay_h_due', SVTask.money(p.due, cu, o.lang())) : T('pay_h_unk');
+    const chip = (k, on) => `<button type="button" data-set="pm:${k}" aria-pressed="${m === k}" ${on === false ? 'disabled' : ''}>${esc(RT('pay_' + k))}</button>`;
+    if ((m === 'cash' || m === 'card') && f.pamt === undefined && known) f.pamt = String(p.due / 100).replace('.', ',');
+    return `<div class="tr-c tr-pay"><h2>${esc(RT('pay'))}<small>${esc(T('pay_last'))}</small></h2>${hint ? `<p class="tr-h">${esc(hint)}</p>` : ''}`
+      + `<div class="ch" role="radiogroup" aria-label="${esc(RT('pay'))}">${settled ? '' : chip('cash') + chip('card')}${chip('online', !p || settled)}${p && !known ? chip('none') : ''}</div>`
+      + (m === 'cash' || m === 'card' ? `<label class="kmf"><input inputmode="decimal" data-f="pamt" maxlength="9" placeholder="0" aria-label="${esc(T('pay_amt'))}" value="${esc(f.pamt || '')}"><b>${esc(cu)}</b></label>` : '')
+      + (settled ? '' : `<button type="button" class="tr-np" data-set="pm:unpaid" aria-pressed="${m === 'unpaid'}">${esc(RT('pay_unpaid'))}</button>`)
+      + (m === 'unpaid' ? `<input class="ln" maxlength="300" data-f="ptext" placeholder="${esc(T('pay_why'))}" value="${esc(f.ptext || '')}">` : '') + `</div>`;
+  }
   function body(v) {
     if (!t && !o.svc(ev) && !Q.some(q => q.ev === ev)) return [`<p class="tr-h">${esc(RT('loading'))}</p>`, ''];
     const s = o.svc(ev) || v.snap || {}, f = form(v.stage), st = v.stage, stay = v.kind === 'ci' || v.kind === 'co'; let h = '', foot = '';
@@ -165,23 +187,27 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     if (st === 'road') {
       const u = o.svc(ev) && !stay ? o.maps(o.svc(ev)) : '', ph = s.phone ? String(s.phone).replace(/[^\d+]/g, '') : '';
       h = head(v, T(stay ? 't_stay' : 't_road')) + `<p class="tr-r">${esc(stay ? SVTask.title({ kind: v.kind, snap: s }) : (v.kind === 'exc' ? s.label : s.to) || '')}</p><p class="tr-h">${esc([s.client, s.pax ? s.pax + ' ' + RT('pax') : ''].filter(Boolean).join(' · '))}</p>`
-        + `<div class="tr-go">${u ? `<a class="bt gm" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(T('itin'))}</a>` : ''}${ph ? `<a class="bt ghost" href="tel:${esc(ph)}">${I('phone')}<span>${esc(T('call'))}</span></a>` : ''}</div>` + tiles(v, [['photo', 'cam'], ['exp', 'bill'], ['note', 'note']]) + sent(v);
+        + `<div class="tr-go">${u ? `<a class="bt gm" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(T('itin'))}</a>` : ''}${ph ? `<a class="bt ghost" href="tel:${esc(ph)}">${I('phone')}<span>${esc(T('call'))}</span></a>` : ''}</div>` + tiles(v, [['photo', 'cam'], ['exp', 'bill'], ['note', 'note'], ...cm(v)]) + sent(v);
       return [h, far ? `<div class="tr-far"><b>${esc(T('far_t', far.m < 10000 ? N(Math.round(far.m / 100) / 10) + ' km' : N(Math.round(far.m / 1000)) + ' km'))}</b><div class="tr-2"><button type="button" class="bt ghost" data-farno>${esc(T('far_no'))}</button><button type="button" class="bt fin" data-fargo>${esc(T('far_go'))}</button></div></div>` : slider('end', T('slide_end'), 'end')];
     }
     h = head(v, T('t_' + st)); foot = `<button type="button" class="bt big go" ${/^(manifest|odo_)/.test(st) && !f.img ? `data-shoot>${esc(T('shoot'))}` : `data-next>${esc(T('next'))}`}</button>`;
     if (st === 'manifest') h += cam();
-    if (st === 'odo_start') { const cs = v.cars || []; if (cs.length && !f.car && cs.length === 1) f.car = cs[0].id; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b dir="ltr">${c.emoji ? esc(c.emoji) + ' ' : ''}${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : '') + mascot(cs.find(c => c.id === +f.car)) + cam('odo') + kmIn(v); }
+    if (st === 'odo_start') { const cs = v.cars || []; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b dir="ltr">${c.emoji ? esc(c.emoji) + ' ' : ''}${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : t ? `<p class="tr-h">${esc(T('nocar'))}</p>` : '') + mascot(cs.find(c => c.id === +f.car)) + cam('odo') + kmIn(v); }
     if (st === 'odo_end') h += mascot(v.car) + cam('odo') + kmIn(v, true);
     if (st === 'car') {
+      const cs = v.cars || [], sel = +f.car || (v.car && v.car.id) || 0, s1 = (cs.find(c => c.id === sel) || {}).state;
+      if (s1 && !Object.keys(f.checks || {}).length) { f.checks = { ...s1.checks }; f.text = s1.note || ''; f.from = s1.at; }   // le dernier état de la voiture, à confirmer
+      if (cs.length > 1) h += `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${sel === c.id}"><b dir="ltr">${c.emoji ? esc(c.emoji) + ' ' : ''}${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>`; else if (v.car) h += `<p class="vone"><b dir="ltr">${v.car.emoji ? esc(v.car.emoji) + ' ' : ''}${esc(v.car.plate)}</b>${v.car.label ? ' · ' + esc(v.car.label) : ''}</p>`;
+      if (f.from) h += `<p class="tr-h">${esc(T('from_state', new Date(f.from.replace(' ', 'T') + 'Z').toLocaleDateString(o.lang(), { day: 'numeric', month: 'long' })))}</p>`;
       const c = f.checks || (f.checks = {}), bad = CHECKS.some(k => c[k] === 2), rest = CHECKS.find(k => c[k] === undefined), at = f.at !== undefined ? f.at : rest || '';   // la lumière est sur un seul point ; les autres attendent
       h += `<ul class="ck3">${CHECKS.map(k => `<li class="${k === at ? 'f' : c[k] !== undefined ? 'd' : ''}"><button type="button" class="ck-n" data-at="${k}" ${k === at ? 'aria-current="true"' : ''}><span>${esc(RT(k))}</span>${k !== at && c[k] !== undefined ? `<em class="c${c[k]}">${esc(RT('c' + c[k]))}</em>` : ''}</button>${k === at ? `<div role="radiogroup" aria-label="${esc(RT(k))}">${[0, 1, 2].map(n => `<button type="button" role="radio" class="c${n}" data-chk="${k}:${n}" aria-checked="${c[k] === n}">${esc(RT('c' + n))}</button>`).join('')}</div>` : ''}</li>`).join('')}</ul>${bad || f.text ? `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('prob'))}">${esc(f.text || '')}</textarea>${cam('img', T('shoot_o'), 1)}` : ''}`;
-      if (rest) foot = `<button type="button" class="bt big go" data-allgood>${esc(T('good'))}</button>`;
+      if (rest) foot = `<button type="button" class="bt big go" data-allgood>${esc(T('good'))}</button>`; else if (f.from) foot = `<button type="button" class="bt big go" data-next>${esc(T('confirm_state'))}</button>`;
     }
     if (st === 'close') {
       const cu = f.cur || 'MAD';
-      h += `<div class="tr-c"><h2>${esc(T('tip'))}<small>${esc(T('tip_n'))}</small></h2><div class="tp"><label class="kmf"><input inputmode="decimal" data-f="tip" maxlength="8" placeholder="0" aria-label="${esc(T('tip'))}" value="${esc(f.tip || '')}"><b data-cur>${cu}</b></label><div class="ch">${CUR.map(c => `<button type="button" data-set="cur:${c}" aria-pressed="${cu === c}">${c}</button>`).join('')}</div></div></div>`
+      h += payCard(s, f) + `<div class="tr-c"><h2>${esc(T('tip'))}<small>${esc(T('tip_n'))}</small></h2><div class="tp"><label class="kmf"><input inputmode="decimal" data-f="tip" maxlength="8" placeholder="0" aria-label="${esc(T('tip'))}" value="${esc(f.tip || '')}"><b data-cur>${cu}</b></label><div class="ch">${CUR.map(c => `<button type="button" data-set="cur:${c}" aria-pressed="${cu === c}">${c}</button>`).join('')}</div></div></div>`
         + `<div class="tr-c"><h2>${esc(T('rate'))}</h2><div class="stars" role="radiogroup" aria-label="${esc(T('rate'))}">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${+f.stars === n}" class="${n <= (f.stars || 0) ? 'on' : ''}" data-star="${n}" aria-label="${n} / 5">${I('star')}</button>`).join('')}</div><input class="ln" maxlength="600" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}"></div>`
-        + tiles(v, [['exp', 'bill'], ['photo', 'cam'], ['note', 'note']]) + sent(v);
+        + tiles(v, [['exp', 'bill'], ['photo', 'cam'], ['note', 'note'], ...cm(v)]) + sent(v);
       foot = `<button type="button" class="bt big go" data-send>${esc(T('send'))}</button>`;
     }
     return [h, foot];
@@ -220,7 +246,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
       await push(st, { km: String(kmN(f)), img: f.img, ...(f.car ? { car: +f.car } : {}) });
     } else if (st === 'car') {
       if (!CHECKS.every(k => [0, 1, 2].includes((f.checks || {})[k]))) return fail('e_checks'); if (CHECKS.some(k => f.checks[k] === 2) && !(f.text || '').trim()) return fail('e_car_note');
-      goodbye(); await push('car', { checks: f.checks, text: f.text || '', ...(f.img ? { img: f.img } : {}) });
+      goodbye(); await push('car', { checks: f.checks, text: f.text || '', ...(f.img ? { img: f.img } : {}), ...(f.car ? { car: +f.car } : {}) });
     }
     delete F[ev + '|' + st];
   }
@@ -235,13 +261,20 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     if (k === 'note' && !(f.text || '').trim()) return fail('e_text');
     if (k === 'odo') { if (!f.img) return fail('e_img_none'); if (!kmN(f)) return fail('e_km'); if (v.km_start != null && kmN(f) < v.km_start) return fail('e_km_less'); }
     if (k === 'exp') { if (!f.cat) f.cat = 'other'; if (!/^\d{1,7}([.,]\d{1,2})?$/.test(String(f.amount || '').replace(/\s/g, '')) || !parseFloat(String(f.amount).replace(',', '.'))) return fail('e_amount'); if (!f.img && f.cat !== 'parking') return fail('e_img_none'); }
-    const b = { img: f.img, text: (f.text || '').trim() }; if (!b.img) delete b.img; if (k === 'exp') { b.cat = f.cat; b.amount = String(f.amount).replace(/\s/g, ''); } if (k === 'odo') b.km = String(kmN(f));
-    delete F[ev + '|' + k]; sheet = null; await push({ photo: 'photo', manifest: 'manifest', odo: 'odo_end', note: 'comment', exp: 'expense' }[k], b);
+    if (k === 'collab') { if ((f.text || '').trim().length < 2) return fail('e_collab_concept'); const a = parseFloat(String(f.amount || '').replace(/\s/g, '').replace(',', '.')); if (!/^\d{1,7}([.,]\d{1,2})?$/.test(String(f.amount || '').replace(/\s/g, '')) || !(a >= 1)) return fail('e_collab_amount'); }
+    const b = { img: f.img, text: (f.text || '').trim() }; if (!b.img) delete b.img; if (k === 'collab') b.amount = String(f.amount).replace(/\s/g, ''); if (k === 'exp') { b.cat = f.cat; b.amount = String(f.amount).replace(/\s/g, ''); } if (k === 'odo') b.km = String(kmN(f));
+    delete F[ev + '|' + k]; sheet = null; await push({ photo: 'photo', manifest: 'manifest', odo: 'odo_end', note: 'comment', exp: 'expense', collab: 'collab' }[k], b);
   }
   async function sendAll() {
-    const v = view(), f = v.status === 'back' ? {} : form('close'); err = ''; const tip = String(f.tip || '').replace(/\s/g, '');
+    const v = view(), back = v.status === 'back', f = back ? {} : form('close'); err = ''; const tip = String(f.tip || '').replace(/\s/g, ''), pay = {};
     if (tip && !/^\d{1,7}([.,]\d{1,2})?$/.test(tip)) return fail('e_amount');
-    const g = await quick(); await push('send', { tip, cur: f.cur || 'MAD', stars: +f.stars || 0, text: (f.text || '').trim(), ...g }); delete F[ev + '|close'];
+    if (!back) {   // le paiement est la dernière vérification : sans lui, rien ne part
+      const m = f.pm, a = String(f.pamt || '').replace(/\s/g, ''); if (!m) return fail('e_pay');
+      if ((m === 'cash' || m === 'card') && a && !/^\d{1,7}([.,]\d{1,2})?$/.test(a)) return fail('e_amount');
+      if (m === 'unpaid' && !(f.ptext || '').trim()) return fail('e_pay_text');
+      pay.pay = m; if (m === 'cash' || m === 'card') pay.pay_amount = a; if (m === 'unpaid') pay.pay_text = (f.ptext || '').trim();
+    }
+    const g = await quick(); await push('send', { tip, cur: f.cur || 'MAD', stars: +f.stars || 0, text: (f.text || '').trim(), ...pay, ...g }); delete F[ev + '|close'];
   }
 
   /* ---------- Ouverture ---------- */
@@ -266,7 +299,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
       else if (d.at) { form().at = d.at; again(); }
       else if (d.chk) { const [k, n] = d.chk.split(':'); const f = form(); (f.checks = f.checks || {})[k] = +n; delete f.at; err = ''; again(); el.classList.add('hop'); setTimeout(() => el && el.classList.remove('hop'), 420); }
       else if (d.star) { const f = form(); f.stars = +f.stars === +d.star ? 0 : +d.star; again(); }
-      else if (d.set) { const [k, x] = d.set.split(':'); form(sheet || undefined)[k] = x; err = ''; again(); }
+      else if (d.set) { const [k, x] = d.set.split(':'); const f = form(sheet || undefined); f[k] = x; if (k === 'car' && view().stage === 'car') { delete f.checks; delete f.text; delete f.from; delete f.at; } err = ''; again(); }
     });
     el.addEventListener('input', e => { const k = e.target.dataset.f; if (!k) return; form(sheet || undefined)[k] = e.target.value; if (err) { err = ''; el.querySelectorAll('.tr-e').forEach(x => { x.textContent = ''; }); } if (k === 'km') { const v = view(), p = el.querySelector('[data-kmt]'), n = kmN({ km: e.target.value }); if (p && v.km_start != null) p.textContent = n > v.km_start ? T('km_trip', N(n - v.km_start)) : T('km_was', N(v.km_start)); } });
     el.addEventListener('change', async e => { const k = e.target.dataset.cam; if (!k || !e.target.files[0]) return; const f = form(sheet || undefined); try { f[k] = await shrink(e.target.files[0]); err = ''; again(); } catch (x) { fail('e_img_bad'); } });
@@ -276,7 +309,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     open, shut, slider, bindSlide, T, get on() { return !!el; }, get pending() { return Q.length; }, stageOf: s => { const q = Q.filter(x => x.ev === s.id); if (!q.length) return s.task || null; const e0 = ev, t0 = t; ev = s.id; t = s.task ? { ev: s.id, kind: s.kc, flow: flow(s.kc), stage: s.task.stage, status: s.task.status, recs: [], snap: s } : null; const v = view(); ev = e0; t = t0; return { stage: v.stage, status: v.status }; },
     async boot() { try { const d = await idb('readonly', s => s.get('q')); if (d && d.uid === o.uid()) { Q = d.items || []; flush(); } else if (d) await idb('readwrite', s => s.delete('q')); } catch (e) {} },   // la file d'une autre personne est effacée, jamais envoyée ni montrée
     refresh() { if (el && !Q.length && !busy && ev) { const a = document.activeElement; if (a && el.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return; pull().then(draw); } },
-    wipe() { gen++; busy = false; Q = []; F = {}; t = null; ev = null; clearTimeout(timer); if (el) { el.remove(); el = null; history.replaceState(null, '', '/app'); } idb('readwrite', s => s.delete('q')).catch(() => {}); }
+    wipe() { gen++; busy = false; Q = []; F = {}; t = null; ev = null; clearTimeout(timer); if (el) { el.remove(); el = null; history.replaceState(null, '', '/app'); } idb('readwrite', s => s.delete('q')).catch(() => {}); try { localStorage.removeItem('sv_cars'); } catch (e) {} }
   };
 };
 })();

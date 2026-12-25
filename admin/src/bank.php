@@ -425,7 +425,7 @@ function bank_todo_page(array $u): never {
     }
     $c = ''; foreach (q("SELECT * FROM bank_collab WHERE status='pending' ORDER BY id")->fetchAll() as $r) {
         $n++; $drv = q('SELECT * FROM cal_users WHERE id=?', [$r['driver_id']])->fetch() ?: ['name' => '?', 'username' => '?'];
-        $c .= '<li class="amb-p"><div><b>' . h(tc_label($drv)) . '</b><small>' . h($r['concept']) . ' · reçu du commerçant ' . h(money((int)$r['received_c'])) . ($r['ev'] !== '' ? ' · ' . h($r['ev']) : '') . ' · part du chauffeur ' . (int)$r['pct'] . ' %</small></div>'
+        $c .= '<li class="amb-p"><div><b>' . h(tc_label($drv)) . '</b><small>' . h($r['concept']) . ' · reçu du commerçant ' . h(money((int)$r['received_c'])) . ($r['ev'] !== '' ? ' · ' . h(($ti = bank_task_info((string)$r['ev'])) ? ($ti['label'] . ' (' . $ti['ref'] . ')') : $r['ev']) : '') . ' · part du chauffeur ' . (int)$r['pct'] . ' %</small></div>'
           . pr_form('/gains', '<input type="hidden" name="do" value="collab"><input type="hidden" name="id" value="' . (int)$r['id'] . '"><label>Montant reçu (MAD)<input name="amount" inputmode="decimal" value="' . h(rtrim(rtrim(number_format($r['received_c'] / 100, 2, '.', ''), '0'), '.')) . '"></label><button class="sv-btn" name="ok" value="1">Valider</button> <button class="sv-btn ghost danger-o" name="ok" value="0">Refuser</button>', '') . '</li>';
     }
     $a = ''; foreach (bank_pending_amb() as $p) {

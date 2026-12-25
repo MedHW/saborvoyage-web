@@ -137,12 +137,18 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'crew') { if (!app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => veh_fleet_view($au), 'cars' => veh_cars_view(), 'now' => gmdate('c')]); }   // jefe de conductores: sin importes
     if ($api === 'veh') {   // estado del vehículo: cada chófer (jefe incluido) declara y ve SOLO lo suyo; no se edita ni se borra
         if (app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
-        if ($method === 'POST') { [$okv, $ev2] = veh_log($au, (string)($in['ev'] ?? ''), (string)($in['phase'] ?? 'check'), $in); $okv ? json_out(['ok' => true, 'warn' => $ev2]) : json_out(['error' => $ev2], $ev2 === 'forbidden' ? 403 : 400); }
-        json_out(['history' => veh_history((int)$au['id'], 20), 'checks' => VEH_CHECKS, 'cars' => veh_cars()]);
+        if ($method === 'POST') { [$okv, $ev2] = veh_log($au, (string)($in['ev'] ?? ''), (string)($in['phase'] ?? 'check'), ['strict' => true] + $in); $okv ? json_out(['ok' => true, 'warn' => $ev2]) : json_out(['error' => $ev2], $ev2 === 'forbidden' ? 403 : 400); }
+        $hv = veh_history((int)$au['id'], 20); if (!app_is_fleet($au)) $hv = array_map(fn($r) => ['km' => null] + $r, $hv);   // un chauffeur ne reçoit jamais le compteur d'une voiture
+        json_out(['history' => $hv, 'checks' => VEH_CHECKS, 'cars' => array_map(fn($c) => $c + ['state' => veh_state($c['id'])], veh_cars())]);
     }
     if ($api === 'car/add' && $method === 'POST') { [$okc, $ec] = veh_car_add($au, (string)($in['plate'] ?? ''), (string)($in['label'] ?? ''), (string)($in['emoji'] ?? '')); $okc ? json_out(['ok' => true, 'cars' => veh_cars()]) : json_out(['error' => $ec], $ec === 'forbidden' ? 403 : 400); }
     if ($api === 'car/emoji' && $method === 'POST') { [$okc, $ec] = veh_car_emoji($au, (int)($in['id'] ?? 0), (string)($in['emoji'] ?? '')); $okc ? json_out(['ok' => true]) : json_out(['error' => $ec], $ec === 'forbidden' ? 403 : 400); }
     if ($api === 'car/off' && $method === 'POST') { [$okc, $ec] = veh_car_off($au, (int)($in['id'] ?? 0)); $okc ? json_out(['ok' => true, 'cars' => veh_cars()]) : json_out(['error' => $ec], 403); }
+    if ($api === 'car/fix' && $method === 'POST') {   // avería resuelta: solo el jefe de conductores y la dirección
+        if (!app_is_fleet($au) && !veh_can_manage($au)) json_out(['error' => 'forbidden'], 403);
+        [$okc, $ec] = veh_fault_fix(veh_app_who($au), (int)($in['id'] ?? 0), (string)($in['item'] ?? ''), tc_label($au));
+        $okc ? json_out(['ok' => true, 'cars' => veh_cars_view()]) : json_out(['error' => $ec], 409);
+    }
     if ($api === 'cars') { if (!tc_sees_money($au) && !app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['cars' => veh_cars_view(), 'emojis' => VEH_EMOJIS]); }
     if ($api === 'driver/fleet' && $method === 'POST') { [$okf, $ef] = veh_set_fleet($au, (int)($in['id'] ?? 0), !empty($in['on'])); $okf ? json_out(['ok' => true]) : json_out(['error' => $ef], $ef === 'forbidden' ? 403 : 404); }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
