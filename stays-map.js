@@ -4,7 +4,7 @@
    par les vraies rues (stays-ways.js) ; faute de tracé réel, on ne dessine rien plutôt qu'une ligne inventée.
    Deux vues, une seule visible à la fois, avec un fondu entre les deux :
    - « axo »  : Marrakech, carte axonométrique dessinée (img/axo). Elle s'affiche dans MapLibre avec un repère fictif : axo(lat,lng) donne le
-     pixel de l'image 20480×9216, ll(x,y) le place dans le monde MapLibre (le carré de la pyramide occupe un seizième du monde).
+     pixel de l'image 22016×9216, ll(x,y) le place dans le monde MapLibre (le carré de la pyramide occupe un seizième du monde).
    - « plan » : fond OpenFreeMap aux couleurs du site, pour les autres villes et pour ce qui sort du cadre du dessin.
    Une résidence de Marrakech hors du cadre est signalée au bord de la carte, dans sa direction ; la toucher ouvre le plan.
    Position : doc `acc` → geo:{lat,lng,url} (Admin > Logements). Sans position exacte, repère approximatif, et la fiche le dit.
@@ -26,7 +26,7 @@ const okp=p=>p&&p.lat!=null&&p.lng!=null&&isFinite(p.lat)&&isFinite(p.lng)&&Math
 const soft=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const HOME={lat:31.629,lng:-7.99};/* Marrakech */
 
-const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'5',lv:[8,9]}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien ; lv : niveau de tuiles le plus fin du dessin entier, puis du centre (0 : aucun) */;
+const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'6',lv:[8,9]}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien ; lv : niveau de tuiles le plus fin du dessin entier, puis du centre (0 : aucun) */;
 
 /* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
 /* ok : position donnée par l'agence (lien Google Maps), donc exacte ; elle cède devant celle saisie dans l'admin */
@@ -73,7 +73,7 @@ const fmtK=k=>num(k<10?Math.round(k*10)/10:Math.round(k),1)+(AR()?' كم':' km')
 
 /* ---------- projection de la carte dessinée ---------- */
 /* W,H : cadre du dessin ; X,Y : décalage du cadre par rapport au dessin d'origine 8192×4608 ; SQ : côté du carré (512×2^n) de la pyramide de tuiles */
-const AX={W:20480,H:9216,X:3072,Y:2048,SQ:32768,lat0:31.629,lon0:-8,S:.9752380952380952,OFF:350,R:6378137};
+const AX={W:22016,H:9216,X:4608,Y:2048,SQ:32768,lat0:31.629,lon0:-8,S:.9752380952380952,OFF:350,R:6378137};
 function axo(lat,lng){
   const q=Math.PI/180,my=l=>AX.R*Math.log(Math.tan(Math.PI/4+l*q/2)),k=Math.cos(AX.lat0*q);
   const E=AX.R*(lng-AX.lon0)*q*k,N=(my(lat)-my(AX.lat0))*k;
@@ -82,8 +82,9 @@ const ll=(x,y)=>[(.25+x/AX.SQ*.25)*360-180,Math.atan(Math.sinh(Math.PI*(1-2*(.25
 const zoomOf=k=>2+Math.log2(k*AX.SQ/512);/* k : pixels d'écran par pixel d'image */
 /* netteté. Le niveau 8 a un pixel par pixel du cadre, le 9 deux ; le 9 n'existe que du centre à l'aéroport.
    On ne laisse jamais agrandir une tuile de plus d'un quart ; un écran dense demande un niveau de plus pour la même vue. */
-const MED=[12*256,8*256,44*256,26*256],DENSE=(window.devicePixelRatio||1)>1.4;
-const deep=(x,y)=>base.lv[1]&&x>MED[0]+400&&x<MED[2]-400&&y>MED[1]+300&&y<MED[3]-300?base.lv[1]:base.lv[0];
+/* zones au niveau le plus fin (en tuiles de ce niveau, 256 px du cadre chacune) : du centre à l'aéroport, Cycas Villa, Cycas Apartment */
+const FINE9=[[18,8,50,26],[0,13,11,20],[54,22,67,29]].map(b=>b.map(n=>n*256)),DENSE=(window.devicePixelRatio||1)>1.4;
+const deep=(x,y)=>base.lv[1]&&FINE9.some(b=>x>b[0]+300&&x<b[2]-300&&y>b[1]+250&&y<b[3]-250)?base.lv[1]:base.lv[0];
 const sharp=(x,y)=>1.25*2**(deep(x,y)-8)/(DENSE?2:1);
 /* vue d'un logement : à cette échelle une tuile tombe pile sur les pixels de l'écran */
 const NEAR=.5;
@@ -152,11 +153,11 @@ function axoStyle(size){
   const src=(o,z0,z1)=>({type:'raster',tiles:[u],tileSize:size,minzoom:z0,maxzoom:z1,bounds:o});
   const [la,lm]=base.lv;
   /* « low » : toute la ville en quelques tuiles légères, affichées tout de suite ; le détail vient se poser dessus */
-  return {version:8,sources:{low:src(box(0,0,AX.W,AX.H),3,4),all:src(box(0,0,AX.W,AX.H),3,la),...(lm?{med:src(box(...MED),lm,lm)}:{})},/* le niveau 9, très détaillé, n'existe que du centre à l'aéroport */
+  return {version:8,sources:{low:src(box(0,0,AX.W,AX.H),3,4),all:src(box(0,0,AX.W,AX.H),3,la),...(lm?Object.fromEntries(FINE9.map((b,i)=>['med'+i,src(box(...b),lm,lm)])):{})},/* le niveau 9, très détaillé, n'existe que du centre à l'aéroport */
     layers:[{id:'bg',type:'background',paint:{'background-color':PAPER}},
       {id:'low',type:'raster',source:'low',paint:{'raster-fade-duration':0}},
       {id:'all',type:'raster',source:'all',paint:{'raster-fade-duration':140}},
-      ...(lm?[{id:'med',type:'raster',source:'med',minzoom:lm-Math.log2(512/size)-.01,paint:{'raster-fade-duration':140}}]:[])]}}
+      ...(lm?FINE9.map((b,i)=>({id:'med'+i,type:'raster',source:'med'+i,minzoom:lm-Math.log2(512/size)-.01,paint:{'raster-fade-duration':140}})):[])]}}
 function view(n){
   if(V[n])return V[n].ready;
   const v=V[n]={n,map:null,gl:null,pins:{},marks:[],sig:'',P:n==='axo'?(lat,lng)=>ll(...axo(lat,lng)):(lat,lng)=>[lng,lat]};
@@ -194,7 +195,7 @@ async function build(v){
         v.marks.push({rank:k[0],el:el.firstChild,mk:new v.gl.Marker({element:el,anchor:'center',offset:[0,-8]}).setLngLat(v.P(k[1],k[2])).addTo(m)})});
       let last=0;
       m.on('move',()=>{if(S.v!==v)return;edges();const n=performance.now();if(n-last>90){last=n;tidy()}});
-      m.on('moveend',()=>{if(S.v===v){edges();tidy();crisp(v)}});
+      m.on('moveend',()=>{if(S.v===v){edges();tidy();crisp(v);if(!v.map.isMoving())leash(v)}});
       m.on('movestart',e=>{if(e.originalEvent)S.moved=true});
       m.on('resize',()=>{if(S.v!==v)return;leash(v);if(!S.moved||S.sel)aim(0);edges();tidy()});
       fin(true)}catch(e){fin(false)}});
@@ -225,8 +226,11 @@ function leash(v,free){
   if(v.n!=='axo'){v.map.setMaxBounds([[-17.5,20.5],[0,36.6]]);return}/* plan : on reste au Maroc */
   /* jamais de vide autour du dessin ; fiche ouverte, on laisse seulement de quoi amener un repère du bord dans la partie libre, le vide reste alors sous la fiche */
   const W=S.sm.clientWidth||350,H=S.sm.clientHeight||500,k=Math.max(W/AX.W,H/AX.H),open=free||S.sel,side=!mobile();
-  const ex=open&&side?(S.panel.offsetWidth||336)/NEAR+60:0,ey=open&&!side?(S.panel.offsetHeight||300)/NEAR+60:0;
-  const a=ll(-ex,AX.H+ey),b=ll(AX.W+ex,0);
+  /* la place prise par la fiche, en pixels du dessin, dépend du zoom : avant un déplacement (free) on compte large, à l'arrivée on resserre */
+  const kc=free?k:Math.max(k,2**(v.map.getZoom()-2)*512/AX.SQ);
+  const ex=open&&side?(S.panel.offsetWidth||336)/kc+60:0,ey=open&&!side?(S.panel.offsetHeight||300)/kc+60:0;
+  const a=ll(-ex,AX.H+ey),b=ll(AX.W+ex,0),key=[k,ex,ey].map(n=>n.toFixed(1)).join();
+  if(v.lk===key)return;v.lk=key;
   v.map.setMaxBounds(null);v.map.setMinZoom(zoomOf(k));v.map.setMaxBounds([a,b])}
 
 /* ---------- repères ---------- */

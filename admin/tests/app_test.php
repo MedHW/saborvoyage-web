@@ -82,7 +82,9 @@ $t = app_tick(true);
 ok($t['pre'] === 1, 'aviso 1 h antes solo al conductor del servicio próximo');
 ok($t['late'] === 1 && $t['nodrv'] >= 1, 'alerta de retraso y de sin-conductor');
 $hzMsgs = q('SELECT kind FROM app_msg WHERE user_id=?', [$hz['id']])->fetchAll(PDO::FETCH_COLUMN);
-ok(in_array('pre', $hzMsgs, true) && in_array('late', $hzMsgs, true) && in_array('day', $hzMsgs, true), 'el conductor recibe pre, late y resumen del día');
+/* el resumen del día solo sale a partir de las 07 h de Marruecos (app_tick) : antes de esa hora no debe llegar, y esta prueba fallaba de madrugada */
+$am = (int)$now->format('G') >= 7;
+ok(in_array('pre', $hzMsgs, true) && in_array('late', $hzMsgs, true) && in_array('day', $hzMsgs, true) === $am, 'el conductor recibe pre y late, y el resumen del día ' . ($am ? 'a partir de las 07 h' : 'todavía no (antes de las 07 h)'));
 $mo = $bs[0]; $boMsgs = q('SELECT kind FROM app_msg WHERE user_id=?', [$mo['id']])->fetchAll(PDO::FETCH_COLUMN);
 ok(in_array('late', $boMsgs, true) && in_array('nodrv', $boMsgs, true) && !in_array('pre', $boMsgs, true), 'la dirección recibe late y nodrv (no el aviso previo)');
 $t2 = app_tick(true); ok($t2['pre'] === 0 && $t2['late'] === 0 && $t2['nodrv'] === 0, 'segundo paso: ningún aviso duplicado');
