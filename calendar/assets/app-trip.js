@@ -9,15 +9,16 @@ const CHECKS = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights
 const X = {
   slide_go: ['Glissez pour commencer', 'Slide to start', 'Desliza para comenzar', 'اسحب للبدء'], slide_end: ['Glissez pour terminer', 'Slide to finish', 'Desliza para finalizar', 'اسحب للإنهاء'], resume: ['Continuer', 'Continue', 'Continuar', 'متابعة'],
   step: ['Étape %a sur %b', 'Step %a of %b', 'Etapa %a de %b', 'المرحلة %a من %b'], next: ['Continuer', 'Continue', 'Continuar', 'متابعة'], min: ['Réduire', 'Minimise', 'Minimizar', 'تصغير'],
-  t_manifest: ['Le manifeste', 'The manifest', 'El manifiesto', 'بيان الركاب'], h_manifest: ['Date, heure et nombre de personnes bien lisibles.', 'Date, time and number of people clearly readable.', 'Fecha, hora y número de personas bien legibles.', 'التاريخ والساعة وعدد الأشخاص بشكل واضح.'],
-  t_odo_start: ['Le compteur', 'The odometer', 'El cuentakilómetros', 'عداد الكيلومترات'], h_odo_start: ['Une photo, puis le chiffre écrit.', 'One photo, then type the number.', 'Una foto y después el número escrito.', 'صورة ثم اكتب الرقم.'],
-  t_car: ['La voiture', 'The car', 'El coche', 'السيارة'], h_car: ['Un coup d\'œil avant de partir.', 'A quick look before you leave.', 'Un vistazo antes de salir.', 'نظرة سريعة قبل الانطلاق.'],
+  t_manifest: ['Manifeste', 'Manifest', 'Manifiesto', 'بيان الركاب'], h_manifest: ['Date, heure et nombre de personnes bien lisibles.', 'Date, time and number of people clearly readable.', 'Fecha, hora y número de personas bien legibles.', 'التاريخ والساعة وعدد الأشخاص بشكل واضح.'],
+  t_odo_start: ['Compteur', 'Odometer', 'Kilómetros', 'عداد الكيلومترات'], h_odo_start: ['Une photo, puis le chiffre écrit.', 'One photo, then type the number.', 'Una foto y después el número escrito.', 'صورة ثم اكتب الرقم.'],
+  t_car: ['Voiture', 'Car', 'Coche', 'السيارة'], h_car: ['Un coup d\'œil avant de partir.', 'A quick look before you leave.', 'Un vistazo antes de salir.', 'نظرة سريعة قبل الانطلاق.'],
   t_road: ['En route', 'On the way', 'En ruta', 'في الطريق'], t_stay: ['Sur place', 'On site', 'En el lugar', 'في المكان'],
-  t_odo_end: ['Le compteur, à l\'arrivée', 'The odometer, on arrival', 'El cuentakilómetros, al llegar', 'العداد عند الوصول'], h_odo_end: ['Une photo, puis le chiffre écrit.', 'One photo, then type the number.', 'Una foto y después el número escrito.', 'صورة ثم اكتب الرقم.'],
+  t_odo_end: ['Arrivée', 'Arrival', 'Llegada', 'الوصول'], h_odo_end: ['Une photo, puis le chiffre écrit.', 'One photo, then type the number.', 'Una foto y después el número escrito.', 'صورة ثم اكتب الرقم.'],
   t_close: ['Pour finir', 'To finish', 'Para terminar', 'للختام'], h_close: ['Facultatif, puis envoyez.', 'Optional, then send.', 'Opcional, y envía.', 'اختياري، ثم أرسل.'],
   shoot: ['Prendre la photo', 'Take the photo', 'Hacer la foto', 'التقط الصورة'], again: ['Reprendre', 'Retake', 'Repetir', 'إعادة'], shoot_o: ['Photo (facultatif)', 'Photo (optional)', 'Foto (opcional)', 'صورة (اختياري)'], ticket: ['Photo de la facture', 'Photo of the receipt', 'Foto de la factura', 'صورة الفاتورة'],
   km: ['Kilomètres', 'Kilometres', 'Kilómetros', 'الكيلومترات'], km_was: ['Au départ : %a km', 'At start: %a km', 'Al salir: %a km', 'عند الانطلاق: %a كم'], km_trip: ['%a km parcourus', '%a km driven', '%a km recorridos', 'قُطعت %a كم'], which: ['Voiture', 'Car', 'Coche', 'السيارة'],
   good: ['Tout est bon', 'All good', 'Todo bien', 'كل شيء جيد'], prob: ['Décrivez le problème', 'Describe the problem', 'Describe el problema', 'صف المشكلة'],
+  s_start: ['Départ', 'Start', 'Salida', 'الانطلاق'], s_sent: ['Envoi', 'Sending', 'Envío', 'الإرسال'], got: ['Reçu', 'Received', 'Recibido', 'وصل'], added: ['%a ajouts', '%a added', '%a añadidos', '%a إضافات'], of: ['%a sur %b', '%a of %b', '%a de %b', '%a من %b'], frame: ['Le compteur, bien net', 'The odometer, in focus', 'El cuentakilómetros, nítido', 'العداد بوضوح'],
   bye: ['Bon voyage', 'Have a good trip', 'Buen viaje', 'رحلة سعيدة'],
   photo: ['Photo', 'Photo', 'Foto', 'صورة'], note: ['Note', 'Note', 'Nota', 'ملاحظة'], exp: ['Dépense', 'Expense', 'Gasto', 'مصروف'], amount: ['Montant (MAD)', 'Amount (MAD)', 'Importe (MAD)', 'المبلغ (درهم)'], say: ['Commentaire (facultatif)', 'Comment (optional)', 'Comentario (opcional)', 'تعليق (اختياري)'], write: ['Écrivez ici', 'Write here', 'Escribe aquí', 'اكتب هنا'], add: ['Ajouter', 'Add', 'Añadir', 'إضافة'], cancel: ['Annuler', 'Cancel', 'Cancelar', 'إلغاء'],
   kept: ['Tout ce que vous envoyez est conservé.', 'Everything you send is kept.', 'Todo lo que envías queda registrado.', 'كل ما ترسله يُحفظ.'],
@@ -29,7 +30,7 @@ const X = {
   itin: ['Itinéraire', 'Directions', 'Itinerario', 'المسار'], call: ['Appeler', 'Call', 'Llamar', 'اتصال'], opens: ['À terminer', 'To finish', 'Por terminar', 'للإنهاء'],
   e_img_none: ['Il manque la photo.', 'The photo is missing.', 'Falta la foto.', 'الصورة ناقصة.'], e_img_bad: ['Photo illisible. Reprenez-la.', 'Unreadable photo. Take it again.', 'Foto ilegible. Repítela.', 'صورة غير صالحة. أعدها.'], e_km: ['Écrivez les kilomètres.', 'Type the kilometres.', 'Escribe los kilómetros.', 'اكتب الكيلومترات.'], e_km_less: ['Moins que le compteur au départ. Vérifiez le chiffre.', 'Lower than at the start. Check the number.', 'Menos que al salir. Revisa el número.', 'أقل من عداد الانطلاق. تحقق من الرقم.'], e_checks: ['Répondez pour chaque point.', 'Answer every item.', 'Responde a cada punto.', 'أجب عن كل نقطة.'], e_car_note: ['Décrivez le problème.', 'Describe the problem.', 'Describe el problema.', 'صف المشكلة.'], e_car_pick: ['Choisissez la voiture.', 'Choose the car.', 'Elige el coche.', 'اختر السيارة.'], e_amount: ['Montant invalide.', 'Invalid amount.', 'Importe no válido.', 'مبلغ غير صالح.'], e_text: ['Écrivez un texte.', 'Write something.', 'Escribe un texto.', 'اكتب نصًا.'], e_notmine: ['Ce service n\'est plus à vous.', 'This service is no longer yours.', 'Este servicio ya no es tuyo.', 'هذه الخدمة لم تعد لك.'], e_locked: ['Service déjà envoyé.', 'Service already sent.', 'Servicio ya enviado.', 'الخدمة أُرسلت بالفعل.'], e_x: ['Refusé par le serveur. Reprenez cette étape.', 'Refused by the server. Redo this step.', 'Rechazado por el servidor. Repite esta etapa.', 'رفضه الخادم. أعد هذه المرحلة.']
 };
-const IC = { cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.8"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', doc: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>', odo: '<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/>', down: '<path d="m6 9 6 6 6-6"/>', chev: '<path d="m7 5 7 7-7 7M13 5l7 7-7 7"/>', ok: '<path d="m4 12 5 5L20 6"/>', nav: '<path d="m3 11 18-8-8 18-2-8z"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>' };
+const IC = { cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.8"/>', note: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>', doc: '<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>', odo: '<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/>', down: '<path d="m6 9 6 6 6-6"/>', chev: '<path d="m7 5 7 7-7 7M13 5l7 7-7 7"/>', star: '<path d="m12 2.500 2.900 6.200 6.800.8-5 4.600 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.600 6.800-.8z"/>', arr: '<path d="M5 12h14M13 6l6 6-6 6"/>', ok: '<path d="m4 12 5 5L20 6"/>', nav: '<path d="m3 11 18-8-8 18-2-8z"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>' };
 const I = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -116,8 +117,8 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
 
   /* ---------- Écrans ---------- */
-  const cam = (k, label, small) => { const f = form(sheet || undefined), img = f[k || 'img']; return `<label class="cam ${img ? 'has' : ''} ${small ? 'sm' : ''}">${img ? `<img src="${img}" alt=""><span class="rt">${esc(T('again'))}</span>` : `${I('cam')}<b>${esc(label || T('shoot'))}</b>`}<input type="file" accept="image/*" capture="environment" data-cam="${k || 'img'}" aria-label="${esc(label || T('shoot'))}"></label>`; };
-  const kmIn = (v, end) => { const f = form(sheet || undefined), n = +String(f.km || '').replace(/\D/g, ''); return `<label class="kmf"><span>${esc(T('km'))}</span><input inputmode="numeric" data-f="km" autocomplete="off" maxlength="9" placeholder="000 000" value="${esc(f.km || '')}"></label>${end && v.km_start != null ? `<p class="tr-h" data-kmt>${esc(n > v.km_start ? T('km_trip', N(n - v.km_start)) : T('km_was', N(v.km_start)))}</p>` : ''}`; };
+  const cam = (k, label, small) => { const f = form(sheet || undefined), odo = k === 'odo'; if (odo) k = ''; const img = f[k || 'img'], hint = odo ? T('frame') : sheet === 'photo' ? T('shoot') : T('h_manifest'); return `<label class="cam ${img ? 'has' : ''} ${small ? 'sm' : ''}">${img ? `<img src="${img}" alt=""><span class="rt">${esc(T('again'))}</span>` : small ? `${I('cam')}<b>${esc(label || T('shoot'))}</b>` : `<i></i><i></i><i></i><i></i><p>${esc(hint)}</p>`}<input type="file" accept="image/*" capture="environment" data-cam="${k || 'img'}" aria-label="${esc(label || T('shoot'))}"></label>`; };
+  const kmIn = (v, end) => { const f = form(sheet || undefined), n = +String(f.km || '').replace(/\D/g, ''); return `<label class="kmf"><input inputmode="numeric" data-f="km" autocomplete="off" maxlength="9" placeholder="0" aria-label="${esc(T('km'))}" value="${esc(f.km || '')}"><b>km</b></label>${end && v.km_start != null ? `<p class="tr-h" data-kmt>${esc(n > v.km_start ? T('km_trip', N(n - v.km_start)) : T('km_was', N(v.km_start)))}</p>` : ''}`; };
   function recRow(r) {
     const l = o.lang();
     const tx = r.kind === 'exp' ? RT(r.cat) + ' · ' + SVTask.money(r.amount, 'MAD', l) : r.kind === 'photo' ? T('photo') : r.kind === 'comment' ? r.body : r.kind === 'manifest' ? T('manifest') : RT(r.kind) + (r.num ? ' · ' + N(r.num) + ' km' : '');
@@ -129,10 +130,23 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     const f = form(sheet); let b = '', title = T(sheet);
     if (sheet === 'photo') b = cam('img') + `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('say'))}">${esc(f.text || '')}</textarea>`;
     if (sheet === 'manifest') b = cam('img');
-    if (sheet === 'odo') b = cam('img') + kmIn(v, true);
+    if (sheet === 'odo') b = cam('odo') + kmIn(v, true);
     if (sheet === 'note') b = `<textarea rows="4" maxlength="600" data-f="text" placeholder="${esc(T('write'))}">${esc(f.text || '')}</textarea>`;
-    if (sheet === 'exp') b = `<div class="ch">${EXP.map(k => `<button type="button" data-set="cat:${k}" aria-pressed="${f.cat === k}">${esc(RT(k))}</button>`).join('')}</div><label class="kmf"><span>${esc(T('amount'))}</span><input inputmode="decimal" data-f="amount" autocomplete="off" maxlength="10" placeholder="0" value="${esc(f.amount || '')}"></label>${cam('img', T('ticket'), 1)}<input class="ln" maxlength="300" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}">`;
+    if (sheet === 'exp') b = `<div class="ch">${EXP.map(k => `<button type="button" data-set="cat:${k}" aria-pressed="${f.cat === k}">${esc(RT(k))}</button>`).join('')}</div><label class="kmf"><input inputmode="decimal" data-f="amount" autocomplete="off" maxlength="10" placeholder="0" aria-label="${esc(T('amount'))}" value="${esc(f.amount || '')}"><b>MAD</b></label>${cam('img', T('ticket'), 1)}<input class="ln" maxlength="300" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}">`;
     return `<div class="tr-sb" data-shut></div><section class="tr-s" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${b}<p class="tr-e" role="alert">${esc(err)}</p><div class="tr-2"><button type="button" class="bt ghost" data-shut>${esc(T('cancel'))}</button><button type="button" class="bt go" data-add>${esc(T('add'))}</button></div></section>`;
+  }
+  const head = (v, title) => `<div class="tr-hd"><h1>${esc(title)}</h1><span>${esc(T('of', v.flow.indexOf(v.stage) + 1, v.flow.length))}</span></div>`;
+  /* ce que chaque étape faite a laissé, lu sur la feuille rangée derrière */
+  const name = (v, k) => k === 'start' ? T('s_start') : k === 'sent' ? T('s_sent') : T(k === 'road' && (v.kind === 'ci' || v.kind === 'co') ? 't_stay' : 't_' + k);
+  function left(v, k) {
+    const last = x => v.recs.filter(r => r.kind === x).pop(), s = last('start');
+    if (k === 'start') return s || v.started_at ? SVTask.hm(s ? s.done || s.at : v.started_at, o.lang()) : '';
+    if (k === 'manifest') return T('got');
+    if (k === 'odo_start' || k === 'odo_end') { const n = k === 'odo_start' ? v.km_start : v.km_end; return n != null ? N(n) + ' km' : ''; }
+    if (k === 'car') { const c = last('car'), w = c && c.data ? Math.max(0, ...Object.values(c.data)) : -1; return w < 0 ? '' : w ? RT('c' + w) : T('good'); }
+    if (k === 'road') { const n = v.recs.filter(r => /^(photo|comment|exp)$/.test(r.kind)).length; return n ? (n > 1 ? T('added', n) : T('added', n).replace(/s$/, '')) : ''; }
+    if (k === 'close') { const p = last('tip'); return p && p.amount ? SVTask.money(p.amount, p.cur, o.lang()) : ''; }
+    return '';
   }
   function body(v) {
     if (!t && !o.svc(ev) && !Q.some(q => q.ev === ev)) return [`<p class="tr-h">${esc(RT('loading'))}</p>`, ''];
@@ -145,25 +159,26 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
       h = `<h1>${esc(T('back_t'))}</h1><p class="tr-nb">${esc(v.note || '')}</p>` + tiles(v, [...(v.flow.includes('manifest') ? [['manifest', 'doc']] : []), ...(v.flow.includes('odo_end') ? [['odo', 'odo']] : []), ['photo', 'cam'], ['exp', 'bill'], ['note', 'note']]) + sent(v);
       return [h, `<button type="button" class="bt big go" data-send>${esc(T('resend'))}</button>`];
     }
-    if (st === 'start') return [`<h1>${esc(s.time || '')}</h1><p class="tr-r">${esc(SVTask.title({ kind: v.kind, snap: s }))}</p><p class="tr-h">${esc([s.client, s.pax ? s.pax + ' ' + RT('pax') : ''].filter(Boolean).join(' · '))}</p>`, slider(ev, T('slide_go'))];
+    if (st === 'start') return [`<h1 class="${s.time ? '' : 'wd'}">${esc(s.time || SVTask.klab(v.kind, o.lang()))}</h1><p class="tr-r">${esc(SVTask.title({ kind: v.kind, snap: s }))}</p><p class="tr-h">${esc([s.client, s.pax ? s.pax + ' ' + RT('pax') : ''].filter(Boolean).join(' · '))}</p>`, slider(ev, T('slide_go'))];
     if (st === 'road') {
       const u = o.svc(ev) && !stay ? o.maps(o.svc(ev)) : '', ph = s.phone ? String(s.phone).replace(/[^\d+]/g, '') : '';
-      h = `<h1>${esc(T(stay ? 't_stay' : 't_road'))}</h1><p class="tr-r">${esc(stay ? SVTask.title({ kind: v.kind, snap: s }) : (v.kind === 'exc' ? s.label : s.to) || '')}</p>`
-        + `<div class="tr-go">${u ? `<a class="bt gm" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(T('itin'))}</a>` : ''}${ph ? `<a class="bt ghost" href="tel:${esc(ph)}">${I('phone')} ${esc(T('call'))}</a>` : ''}</div>` + tiles(v, [['photo', 'cam'], ['exp', 'bill'], ['note', 'note']]) + sent(v);
+      h = head(v, T(stay ? 't_stay' : 't_road')) + `<p class="tr-r">${esc(stay ? SVTask.title({ kind: v.kind, snap: s }) : (v.kind === 'exc' ? s.label : s.to) || '')}</p><p class="tr-h">${esc([s.client, s.pax ? s.pax + ' ' + RT('pax') : ''].filter(Boolean).join(' · '))}</p>`
+        + `<div class="tr-go">${u ? `<a class="bt gm" href="${esc(u)}" target="_blank" rel="noopener">${I('nav')} ${esc(T('itin'))}</a>` : ''}${ph ? `<a class="bt ghost" href="tel:${esc(ph)}">${I('phone')}<span>${esc(T('call'))}</span></a>` : ''}</div>` + tiles(v, [['photo', 'cam'], ['exp', 'bill'], ['note', 'note']]) + sent(v);
       return [h, far ? `<div class="tr-far"><b>${esc(T('far_t', far.m < 10000 ? N(Math.round(far.m / 100) / 10) + ' km' : N(Math.round(far.m / 1000)) + ' km'))}</b><div class="tr-2"><button type="button" class="bt ghost" data-farno>${esc(T('far_no'))}</button><button type="button" class="bt fin" data-fargo>${esc(T('far_go'))}</button></div></div>` : slider('end', T('slide_end'), 'end')];
     }
-    h = `<h1>${esc(T('t_' + st))}</h1><p class="tr-h">${esc(T('h_' + st))}</p>`; foot = `<button type="button" class="bt big go" data-next>${esc(T('next'))}</button>`;
+    h = head(v, T('t_' + st)); foot = `<button type="button" class="bt big go" ${/^(manifest|odo_)/.test(st) && !f.img ? `data-shoot>${esc(T('shoot'))}` : `data-next>${esc(T('next'))}`}</button>`;
     if (st === 'manifest') h += cam();
-    if (st === 'odo_start') { const cs = v.cars || []; if (cs.length && !f.car && cs.length === 1) f.car = cs[0].id; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b>${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : '') + cam() + kmIn(v); }
-    if (st === 'odo_end') h += cam() + kmIn(v, true);
+    if (st === 'odo_start') { const cs = v.cars || []; if (cs.length && !f.car && cs.length === 1) f.car = cs[0].id; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b dir="ltr">${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : '') + cam('odo') + kmIn(v); }
+    if (st === 'odo_end') h += cam('odo') + kmIn(v, true);
     if (st === 'car') {
-      const c = f.checks || (f.checks = {}); const bad = CHECKS.some(k => c[k] === 2), all = CHECKS.every(k => c[k] === 0);
-      h += `<button type="button" class="tr-all ${all ? 'on' : ''}" data-allgood aria-pressed="${all}">${I('ok')} ${esc(T('good'))}</button><ul class="ck3">${CHECKS.map(k => `<li><span>${esc(RT(k))}</span><div role="radiogroup" aria-label="${esc(RT(k))}">${[0, 1, 2].map(n => `<button type="button" role="radio" class="c${n}" data-chk="${k}:${n}" aria-checked="${c[k] === n}">${esc(RT('c' + n))}</button>`).join('')}</div></li>`).join('')}</ul>${bad || f.text ? `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('prob'))}">${esc(f.text || '')}</textarea>${cam('img', T('shoot_o'), 1)}` : ''}`;
+      const c = f.checks || (f.checks = {}), bad = CHECKS.some(k => c[k] === 2), rest = CHECKS.find(k => c[k] === undefined), at = f.at !== undefined ? f.at : rest || '';   // la lumière est sur un seul point ; les autres attendent
+      h += `<ul class="ck3">${CHECKS.map(k => `<li class="${k === at ? 'f' : c[k] !== undefined ? 'd' : ''}"><button type="button" class="ck-n" data-at="${k}" ${k === at ? 'aria-current="true"' : ''}><span>${esc(RT(k))}</span>${k !== at && c[k] !== undefined ? `<em class="c${c[k]}">${esc(RT('c' + c[k]))}</em>` : ''}</button>${k === at ? `<div role="radiogroup" aria-label="${esc(RT(k))}">${[0, 1, 2].map(n => `<button type="button" role="radio" class="c${n}" data-chk="${k}:${n}" aria-checked="${c[k] === n}">${esc(RT('c' + n))}</button>`).join('')}</div>` : ''}</li>`).join('')}</ul>${bad || f.text ? `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('prob'))}">${esc(f.text || '')}</textarea>${cam('img', T('shoot_o'), 1)}` : ''}`;
+      if (rest) foot = `<button type="button" class="bt big go" data-allgood>${esc(T('good'))}</button>`;
     }
     if (st === 'close') {
       const cu = f.cur || 'MAD';
-      h += `<div class="tr-c"><h2>${esc(T('tip'))}</h2><p>${esc(T('tip_n'))}</p><div class="tp"><input inputmode="decimal" data-f="tip" maxlength="8" placeholder="0" aria-label="${esc(T('tip'))}" value="${esc(f.tip || '')}"><div class="ch">${CUR.map(c => `<button type="button" data-set="cur:${c}" aria-pressed="${cu === c}">${c}</button>`).join('')}</div></div></div>`
-        + `<div class="tr-c"><h2>${esc(T('rate'))}</h2><div class="stars" role="radiogroup" aria-label="${esc(T('rate'))}">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${+f.stars === n}" class="${n <= (f.stars || 0) ? 'on' : ''}" data-star="${n}" aria-label="${n} / 5">★</button>`).join('')}</div><input class="ln" maxlength="600" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}"></div>`
+      h += `<div class="tr-c"><h2>${esc(T('tip'))}<small>${esc(T('tip_n'))}</small></h2><div class="tp"><label class="kmf"><input inputmode="decimal" data-f="tip" maxlength="8" placeholder="0" aria-label="${esc(T('tip'))}" value="${esc(f.tip || '')}"><b data-cur>${cu}</b></label><div class="ch">${CUR.map(c => `<button type="button" data-set="cur:${c}" aria-pressed="${cu === c}">${c}</button>`).join('')}</div></div></div>`
+        + `<div class="tr-c"><h2>${esc(T('rate'))}</h2><div class="stars" role="radiogroup" aria-label="${esc(T('rate'))}">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${+f.stars === n}" class="${n <= (f.stars || 0) ? 'on' : ''}" data-star="${n}" aria-label="${n} / 5">${I('star')}</button>`).join('')}</div><input class="ln" maxlength="600" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}"></div>`
         + tiles(v, [['exp', 'bill'], ['photo', 'cam'], ['note', 'note']]) + sent(v);
       foot = `<button type="button" class="bt big go" data-send>${esc(T('send'))}</button>`;
     }
@@ -176,13 +191,20 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   function draw() {
     if (!el) return; const v = view(), key = [v.stage, v.status, v.recs.length, sheet, !!far, bye, o.lang(), v.cars ? v.cars.length : 0, t ? 1 : 0, Q.length ? 1 : 0].join('|'), step = v.stage + v.status, i = v.flow.indexOf(v.stage);
     const fresh = shown !== key; chip(); if (!fresh) return; const moved = !shown || shown.split('|').slice(0, 2).join('') !== step; shown = key;
-    el.style.setProperty('--k', SVTask.kcol(v.kind));
+    el.style.setProperty('--k', SVTask.kcol(v.kind)); el.classList.toggle('kl', v.kind === 'ci'); el.style.setProperty('--kt', v.kind === 'ci' ? '#1a1208' : '#fff');
     const live = v.status === 'run' && i >= 0;
-    el.querySelector('.tr-p').innerHTML = live ? v.flow.map((k, n) => `<i class="${n < i ? 'ok' : n === i ? 'on' : ''}"></i>`).join('') : ''; el.querySelector('.tr-p').setAttribute('aria-label', live ? T('step', i + 1, v.flow.length) : '');
-    el.querySelector('.tr-x span').textContent = live ? T('step', i + 1, v.flow.length) : '';
+    const all = ['start', ...v.flow], at = live ? i + 1 : v.status === 'sent' || v.status === 'ok' ? all.length : 0, s0 = o.svc(ev) || v.snap || {}, w = el.querySelector('.tr-w');
+    el.querySelector('.tr-x span').textContent = [s0.time, SVTask.title({ kind: v.kind, snap: s0 }).split(' → ').pop()].filter(Boolean).join('  ');
+    const ghost = moved && at > 0 && !calm() && w.animate && w.querySelector('.tr-b').firstChild ? w.cloneNode(true) : null;
+    el.querySelector('.tr-bk').innerHTML = all.slice(Math.max(0, at - 2), at).map((k, n, l) => `<div class="s${l.length - n}"><span>${I('ok')}${esc(name(v, k))}</span><b>${esc(left(v, k))}</b></div>`).join(''); el.dataset.bk = Math.min(2, at);
+    const nx = live ? all[at + 1] || 'sent' : ''; el.querySelector('.tr-nx').textContent = nx ? name(v, nx) : ''; el.classList.toggle('dk', v.stage === 'start' && v.status === 'run'); el.classList.toggle('end', !nx);
     const [b, f] = body(v), m = el.querySelector('.tr-b'), top = m.scrollTop;
     m.innerHTML = b + (err && !sheet ? `<p class="tr-e" role="alert">${esc(err)}</p>` : ''); el.querySelector('.tr-f').innerHTML = f;
-    if (moved) { m.scrollTop = 0; if (!calm() && m.animate) m.animate([{ opacity: 0, transform: `translateX(${document.documentElement.dir === 'rtl' ? -28 : 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22,.8,.24,1)' }); const h1 = m.querySelector('h1'); if (h1 && !sheet) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } } else m.scrollTop = top;
+    if (moved) { m.scrollTop = 0; if (ghost) {   // la feuille faite recule dans l'ombre, la suivante monte dans la lumière
+      const ez = 'cubic-bezier(.2,.85,.2,1)', deck = w.parentNode; ghost.className = 'tr-w tr-gh'; ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true; deck.appendChild(ghost);   // après la vraie feuille : elle seule répond aux sélecteurs
+      ghost.animate([{ transform: 'none', opacity: 1, filter: 'brightness(1)' }, { transform: 'translateY(-38px) scale(.945)', opacity: 0, filter: 'brightness(.2)' }], { duration: 420, easing: ez, fill: 'forwards' }).onfinish = () => ghost.remove();
+      w.animate([{ transform: `translateY(${Math.max(0, w.offsetHeight - 20)}px)` }, { transform: 'none' }], { duration: 560, easing: ez });
+    } const h1 = m.querySelector('h1'); if (h1 && !sheet) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } } else m.scrollTop = top;
     const z = el.querySelector('.tr-z'), was = z.firstChild; if (sheet) { z.innerHTML = sheetHtml(v); z.classList.add('on'); if (!was && !calm()) { const q = z.querySelector('.tr-s'); q.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22,.8,.24,1)' }); } } else { z.classList.remove('on'); z.innerHTML = ''; }
   }
   const again = () => { shown = shown ? shown + '~' : ''; draw(); };   // même étape, contenu modifié : pas d'animation
@@ -202,7 +224,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
   function goodbye() {
     const d = document.createElement('div'); d.className = 'tr-bye'; d.setAttribute('role', 'status');
-    d.innerHTML = `<svg viewBox="0 0 320 120" aria-hidden="true"><path d="M-10 96C60 96 70 40 130 40s60 44 110 44 50-40 100-40"/></svg><b>${esc(T('bye'))}</b>`; el.appendChild(d);
+    d.innerHTML = `<b>${esc(T('bye'))}</b>`; el.appendChild(d);
     setTimeout(() => { d.classList.add('off'); setTimeout(() => d.remove(), 450); }, calm() ? 900 : 1900);
   }
   async function add() {
@@ -225,8 +247,8 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     if (el && ev === id) return; if (ev !== id) t = null; ev = id; far = null; sheet = null; err = ''; shown = '';
     if (!el) {
       el = document.createElement('div'); el.className = 'trip'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-      el.innerHTML = `<header><button type="button" class="tr-x" data-min aria-label="${esc(T('min'))}">${I('down')}<span></span></button><div class="tr-n" role="status"></div></header><div class="tr-p" role="img"></div><main class="tr-b"></main><footer class="tr-f"></footer><div class="tr-z"></div>`;
-      document.body.appendChild(el); bindSlide(el); wire(); if (!calm()) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.22,.8,.24,1)' });
+      el.innerHTML = `<header><button type="button" class="tr-x" data-min aria-label="${esc(T('min'))}">${I('down')}<span></span></button><div class="tr-n" role="status"></div></header><div class="tr-d"><div class="tr-bk"></div><div class="tr-w"><main class="tr-b"></main><footer class="tr-f"></footer></div><div class="tr-nx" aria-hidden="true"></div></div><div class="tr-z"></div>`;
+      document.body.appendChild(el); bindSlide(el); wire(); if (window.ResizeObserver) new ResizeObserver(x => { if (el) el.classList.toggle('low', x[0].contentRect.height < 700); }).observe(el); if (!calm()) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.22,.8,.24,1)' });
     }
     history.replaceState(null, '', '/app?trip=' + encodeURIComponent(id));   // si Android ferme l'app pendant la photo, elle rouvre ici
     draw(); if (!quiet) { await pull(); if (el && ev === id) { if (!t && !o.svc(id) && net) return shut(); again(); } }
@@ -235,11 +257,12 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   function wire() {
     el.addEventListener('click', e => {
       const b = e.target.closest('button,[data-shut]'); if (!b) return; const d = b.dataset;
-      if (d.min !== undefined) shut(); else if (d.next !== undefined) next(); else if (d.add !== undefined) add(); else if (d.send !== undefined) { b.disabled = true; sendAll().finally(() => { b.disabled = false; }); }
+      if (d.min !== undefined) shut(); else if (d.next !== undefined) next(); else if (d.shoot !== undefined) { const q = el.querySelector('.tr-b [data-cam]'); if (q) q.click(); } else if (d.add !== undefined) add(); else if (d.send !== undefined) { b.disabled = true; sendAll().finally(() => { b.disabled = false; }); }
       else if (d.shut !== undefined) { sheet = null; err = ''; draw(); } else if (d.sheet) { sheet = d.sheet; err = ''; draw(); }
       else if (d.farno !== undefined) { far = null; draw(); } else if (d.fargo !== undefined) finish(true);
-      else if (d.allgood !== undefined) { form().checks = Object.fromEntries(CHECKS.map(k => [k, 0])); err = ''; again(); }
-      else if (d.chk) { const [k, n] = d.chk.split(':'); const f = form(); (f.checks = f.checks || {})[k] = +n; err = ''; again(); }
+      else if (d.allgood !== undefined) { const f = form(), c = f.checks || (f.checks = {}); CHECKS.forEach(k => { if (c[k] === undefined) c[k] = 0; }); delete f.at; err = ''; again(); }
+      else if (d.at) { form().at = d.at; again(); }
+      else if (d.chk) { const [k, n] = d.chk.split(':'); const f = form(); (f.checks = f.checks || {})[k] = +n; delete f.at; err = ''; again(); el.classList.add('hop'); setTimeout(() => el && el.classList.remove('hop'), 420); }
       else if (d.star) { const f = form(); f.stars = +f.stars === +d.star ? 0 : +d.star; again(); }
       else if (d.set) { const [k, x] = d.set.split(':'); form(sheet || undefined)[k] = x; err = ''; again(); }
     });
