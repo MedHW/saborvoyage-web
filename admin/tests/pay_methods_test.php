@@ -17,7 +17,7 @@ create_schema(); ensure_booking_schema();
 
 ok(pay_methods_available() === ['card'], 'por defecto solo tarjeta');
 nt_meta_set('pay_methods', json_encode(['card' => true, 'gpay' => true, 'apple' => true, 'paypal' => true]));
-ok(pay_methods_available() === ['card', 'gpay'], 'activados todos: salen tarjeta y Google Pay (Apple sin codigo, PayPal sin proveedor)');
+ok(pay_methods_available() === ['card', 'gpay', 'apple'], 'activados todos: salen tarjeta, Google Pay (con codigo) y Apple Pay (lleva a la pagina de Payzone); PayPal sin proveedor');
 nt_meta_set('pay_methods', json_encode(['card' => false, 'gpay' => false]));
 ok(pay_methods_available() === ['card'], 'la tarjeta no se puede apagar; Google Pay oculto');
 nt_meta_set('pay_methods', '{rota');

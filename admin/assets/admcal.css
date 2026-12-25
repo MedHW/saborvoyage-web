@@ -1,0 +1,50 @@
+/* Calendrier de l'administration (filtres et liste du jour). Le calendrier lui-même : svcal.css. */
+.cdr{max-width:1280px}
+.cdr-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px}.cdr-top h1{margin:0}
+.cdr-sync{color:var(--mute,#6F6A5E)!important;text-decoration:none;font-size:14px;white-space:nowrap}.cdr-sync:hover{color:var(--ink,#1C1B18)!important}
+.cdr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.cdr-seg{display:flex;background:#F0EBE0;border-radius:10px;padding:3px;max-width:100%;overflow-x:auto;scrollbar-width:none}.cdr-seg::-webkit-scrollbar{display:none}
+.cdr-seg button,.cdr-on button{font:inherit;cursor:pointer;border:0;background:none;color:#6F6A5E;font-weight:600;font-size:14px;height:34px;padding:0 14px;border-radius:8px;white-space:nowrap;min-height:0;box-shadow:none;letter-spacing:0;text-transform:none}
+.cdr-seg [aria-selected=true]{background:#FFFEFB;color:#1C1B18;box-shadow:0 1px 2px #1c1b1826}
+.cdr-seg.sm button{height:30px;font-size:13px;padding:0 12px}
+.cdr-tools select,.cdr-tools input{font:inherit;font-size:14px;height:40px;border:1px solid #E6E0D3;border-radius:10px;background:#FFFEFB;color:#1C1B18;padding:0 12px;min-width:0;box-shadow:none}
+.cdr-tools select{max-width:230px}.cdr-tools input{flex:1 1 200px;max-width:340px}
+@media(max-width:720px){.cdr-tools{display:grid;grid-template-columns:1fr 1fr}.cdr-seg{grid-column:1/-1}.cdr-tools input{grid-column:1/-1;max-width:none}.cdr-tools select{max-width:none}}
+/* filtre actif : impossible à rater (le calendrier peut sembler vide) */
+.cdr-on{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;border:1.5px dashed #A8512D;border-radius:10px;background:#FBF1EA;color:#6B2E14;font-size:14px}
+.cdr-on[hidden]{display:none}.cdr-dot{width:9px;height:9px;border-radius:50%;background:#A8512D;animation:cdr-p 1.4s ease-in-out infinite alternate}@keyframes cdr-p{from{opacity:.3}to{opacity:1}}
+.cdr-bits{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cdr-n{font-weight:700;font-variant-numeric:tabular-nums}
+.cdr-on button{background:#A8512D;color:#fff;height:32px;padding:0 14px}
+@media(prefers-reduced-motion:reduce){.cdr-dot{animation:none}}
+#cdr-cal{height:calc(100vh - 215px);min-height:520px}
+
+#cdr-cal .svc-acts{display:flex;gap:8px;flex-wrap:wrap}
+#cdr-cal .svc-acts .sv-btn{min-height:46px;padding:0 18px;border:1px solid var(--ink,#1C1B18);border-radius:var(--r,3px);background:var(--ink,#1C1B18);color:#fff;font-weight:600}
+#cdr-cal .svc-acts .sv-btn.ghost{background:#fff;color:var(--ink,#1C1B18)}
+/* liste du jour */
+.cdr-lt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 0 10px;flex:none}.cdr-cnt{margin-inline-start:auto;font-weight:600;color:#6F6A5E;font-size:14px}
+.cdr-lt[hidden],.cdr-lb[hidden]{display:none}
+.cdr-lb{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding-inline:1px}
+.cdr-listmode .svc-main{display:none}
+.cdr-g h3{position:sticky;top:0;z-index:2;background:#F5F2EB;margin:0;padding:8px 2px!important;font-size:14px;font-weight:700;display:flex;gap:8px;align-items:center}.cdr-g h3 em{font-style:normal;font-size:12px;color:#6F6A5E;font-weight:600}
+.cdr-no{padding:56px 12px;text-align:center;color:#6F6A5E}
+.cdr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:0 10px;align-content:start}.cdr-g h3{grid-column:1/-1}
+.cdr-g .svc-i{min-height:0;padding-block:8px;margin-bottom:6px}
+.cdr-g .svc-im b{white-space:normal}.cdr-g .svc-im b u{display:inline}.cdr-g .svc-im b u.to::before{content:" → "}.cdr-g .svc-i time{font-size:16px;width:46px}
+/* téléphone : un seul bloc compact avant la liste */
+@media(max-width:720px){
+  #cdr-cal{height:auto;min-height:0}.cdr-lb{max-height:none;overflow:visible}.cdr-listmode .svc-main{display:none}
+  .cdr-top{margin:0 0 8px}.cdr-top h1{font-size:24px}
+  .cdr-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cdr-seg{grid-column:1/-1}.cdr-tools select{max-width:none;width:100%;height:42px}.cdr-tools input{grid-column:auto;max-width:none;width:100%;height:42px}
+  .cdr-seg button{padding:0 12px;flex:1}
+  .cdr-on{padding:7px 10px;gap:6px 8px}.cdr-on button{height:30px;margin-inline-start:auto}.cdr-bits{flex-basis:100%;order:3;white-space:normal}
+  
+  #cdr-cal .svc-seg button{padding:0 10px;font-size:13px}#cdr-cal .svc-now{padding:0 9px!important}#cdr-cal .svc-nav button{min-width:36px}
+  #cdr-cal .svc-bar{gap:6px 8px}#cdr-cal .svc-bar h2{font-size:19px;flex-basis:100%}
+}
+
+/* réglage actif dans la barre d'outils */
+.cdr-tools select.set,.cdr-tools input.set{border-color:#A8512D;box-shadow:0 0 0 1px #A8512D}.cdr-seg button.set{background:#FBF1EA;color:#6B2E14}
+
+.cdr-nx{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border:1px solid #E6E0D3;border-radius:10px;background:#FFFEFB;color:#6F6A5E;font-size:14px}.cdr-nx[hidden]{display:none}.cdr-nx b{color:#1C1B18}
+.cdr-nx button{font:inherit;font-weight:600;font-size:14px;height:34px;padding:0 14px;border:1px solid #1C1B18;border-radius:8px;background:#1C1B18;color:#fff;cursor:pointer;min-height:0;box-shadow:none}

@@ -125,7 +125,7 @@ function amb_key(array $camp): string { return $camp['partner'] !== '' ? (string
 /** Tableau des ambassadeurs : [lignes, totaux]. Chaque ligne : montants en centimes. */
 function amb_report(): array {
     amb_ensure();
-    $camps = q('SELECT id, name, partner, partner_email, comm_bp FROM promo_campaigns WHERE unlimited=1 OR partner<>\'\' OR comm_bp>0 ORDER BY id')->fetchAll();
+    $camps = promo_comm_camps('unlimited=1 OR partner<>\'\' OR comm_bp>0');
     $exc = []; foreach (doc_all()['exc'] ?? [] as $x) $exc[$x['id']] = ($x['t'] ?? 'exc') === 'att' ? 'att' : 'exc';
     $rows = [];
     foreach ($camps as $c) {
@@ -133,9 +133,9 @@ function amb_report(): array {
         $r = &$rows[$k];
         $r ??= ['name' => $k, 'codes' => [], 'bps' => [], 'clients' => [], 'n' => 0, 'by' => array_fill_keys(array_keys(AMB_KINDS), 0), 'paid_c' => 0, 'rest_c' => 0, 'saved_c' => 0, 'comm_c' => 0, 'last' => ''];
         $r['bps'][(int)$c['comm_bp']] = 1; $r['camp'] = (int)$c['id']; if ((string)$c['partner_email'] !== '') $r['mail'] = (string)$c['partner_email'];
-        foreach (q('SELECT code FROM promo_codes WHERE campaign_id=? ORDER BY id', [$c['id']])->fetchAll() as $cd) $r['codes'][] = promo_show((string)$cd['code']);
+        foreach (promo_codes_of((int)$c['id']) as $cd) $r['codes'][] = promo_show((string)$cd);
         foreach (q("SELECT b.kind, b.item_id, b.email, b.total_c, b.paid_c, b.refunded_c, b.promo_c, b.balance_paid_at, b.paid_at FROM bookings b
-                    WHERE b.status='paid' AND " . sql_real('b') . " AND b.promo_code IN (SELECT code FROM promo_codes WHERE campaign_id=?)", [$c['id']])->fetchAll() as $b) {
+                    WHERE b.status='paid' AND " . sql_real('b') . " AND b.promo_code IN (" . PROMO_CODES_OF_SQL . ")", [$c['id'], $c['id']])->fetchAll() as $b) {
             $base = max(0, (int)$b['total_c'] - (int)$b['refunded_c']);
             $got = amb_got($b);
             $kind = $b['kind'] === 'exc' ? ($exc[$b['item_id']] ?? 'exc') : (string)$b['kind'];

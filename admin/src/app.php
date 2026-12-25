@@ -147,6 +147,14 @@ function app_me(bool $any = false): ?array {
     $u['_dev'] = (int)$d['id'];
     return $u;
 }
+/** Aparatos conectados de una persona (para cortar uno solo: móvil perdido). */
+function app_devices(int $uid): array { ensure_app_schema(); return q('SELECT id, created_at, seen_at, ua, keep FROM app_dev WHERE user_id=? ORDER BY seen_at DESC', [$uid])->fetchAll(); }
+function app_revoke_dev(int $uid, int $devId): bool { ensure_app_schema(); return q('DELETE FROM app_dev WHERE id=? AND user_id=?', [$devId, $uid])->rowCount() > 0; }
+/** Nombre legible de un aparato a partir de su navegador. */
+function app_dev_label(string $ua): string {
+    foreach (['iPhone' => 'iPhone', 'iPad' => 'iPad', 'Android' => 'Android', 'Windows' => 'Windows', 'Macintosh' => 'Mac', 'Linux' => 'Linux'] as $k => $v) if (stripos($ua, $k) !== false) return $v . (stripos($ua, 'wv)') !== false || stripos($ua, 'okhttp') !== false ? ' (app)' : '');
+    return $ua !== '' ? 'Appareil' : 'Appareil inconnu';
+}
 /** Cierra la sesión de todos los dispositivos de una persona (cambio de clave, teléfono perdido). */
 function app_revoke_all(int $uid): int { ensure_app_schema(); return q('DELETE FROM app_dev WHERE user_id=?', [$uid])->rowCount(); }
 function app_device_count(int $uid): int { ensure_app_schema(); return (int)q('SELECT COUNT(*) c FROM app_dev WHERE user_id=?', [$uid])->fetch()['c']; }
@@ -173,7 +181,8 @@ function app_login(string $un, string $pw, bool $keep = true): array {
     ensure_app_schema();
     $un = app_login_name($un, $pw);
     [$u, $err] = tc_login($un, $pw);
-    if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
+    if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];
+    if (mb_strlen($pw) < PW_MIN) return [null, 'weak'];   // clave corta: no se abre nada; la dirección genera una nueva en Équipe   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
     app_issue($u, $keep);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
@@ -482,7 +491,7 @@ function app_admin_url(): string {
     $c = cfg()['admin_url'] ?? '';
     if ($c) return rtrim($c, '/') . '/';
     $b = (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'calendar.saborvoyage.com');
-    return preg_replace('#//calendar\.#', '//admin.', $b, 1) . '/';
+    return preg_replace(['#//calendar-essai\.#', '#//calendar\.#'], ['//admin-essai.', '//admin.'], $b, 1) . '/';
 }
 /** Calendrier : les réservations d'une période, avec exactement le même périmètre que la journée (chauffeur : les siennes ; gestionnaires : leurs biens). */
 function app_range_payload(array $u, string $from, string $to): array {

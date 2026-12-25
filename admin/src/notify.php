@@ -27,6 +27,7 @@ function nt_release(string $k): void { try { q('DELETE FROM meta WHERE k=?', [$k
 function tg_cfg(): array {
     static $c = null; if ($c !== null && !defined('SV_TG_NOCACHE')) return $c;
     $a = cfg()['telegram'] ?? []; $a = is_array($a) ? $a : [];
+    if (!empty(cfg()['telegram_off'])) return $c = [];   // entorno de pruebas: nunca el bot ni el grupo reales
     $p = [];
     foreach (private_dirs() as $d) if (is_file($d . '/config.php')) { $x = @include $d . '/config.php'; if (is_array($x)) { $p = $x; break; } }
     $pa = is_array($p['telegram'] ?? null) ? $p['telegram'] : [];
@@ -398,6 +399,8 @@ function cal_upcoming_html(array $up, int $max = 60): string {
     return $o;
 }
 
+/** Synchronisation : tout ce qui échange des calendriers avec l'extérieur, au même endroit (anciennement la page « Calendriers »).
+    Les liens d'abonnement /cal/*.ics et /ical/*.ics, et les adresses des tâches Cron, n'ont pas changé : seule la page qui les montre a bougé. */
 function calendars_page(array $u): never {
     $err = ''; $ok = '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -405,19 +408,51 @@ function calendars_page(array $u): never {
         elseif ($u['role'] !== 'owner') $err = 'Seul le propriétaire peut changer les liens.';
         elseif (($_POST['do'] ?? '') === 'regen') { nt_meta_set('cal_gen', (string)((int)cal_gen() + 1)); audit('calendriers_liens', $u, 'calendar', '', 'Liens régénérés'); $ok = 'Nouveaux liens générés. Les anciens ne fonctionnent plus : réabonnez vos calendriers.'; }
     }
-    $blocks = '';
+    $own = $u['role'] === 'owner'; $age = function (?string $utc): string {
+        if (!$utc) return 'jamais';
+        $s = max(0, time() - (int)strtotime($utc . ' UTC'));
+        return $s < 90 ? 'à l\'instant' : ($s < 5400 ? 'il y a ' . (int)round($s / 60) . ' min' : ($s < 129600 ? 'il y a ' . (int)round($s / 3600) . ' h' : 'il y a ' . (int)round($s / 86400) . ' j'));
+    };
+    /* 1 · Plateformes : une ligne par appartement et par lien */
+    $rows = ''; $nNone = 0; $nLinked = 0; $nBad = 0; $last = '';
+    foreach (doc_all()['acc'] ?? [] as $r) foreach ($r['units'] ?? [] as $un) {
+        $key = $r['id'] . '--' . ($un['id'] ?? ''); $c = doc_get('cal', $key) ?? []; $cells = '';
+        foreach (['airbnb' => 'Airbnb', 'booking' => 'Booking', 'autre' => 'Autre'] as $s => $lab) {
+            $url = ical_clean_url((string)($c['urls'][$s] ?? '')); $sy = $c['sync'][$s] ?? [];
+            if ($url === '') { $cells .= '<td class="sy-off">—</td>'; continue; }
+            $nLinked++; $okk = !empty($sy['ok']); if (!$okk && !empty($sy['tried'])) $nBad++;
+            if (!empty($sy['tried']) && $sy['tried'] > $last) $last = (string)$sy['tried'];
+            $cells .= '<td class="' . ($okk ? 'sy-ok' : (empty($sy['tried']) ? 'sy-wait' : 'sy-ko')) . '"><b>' . ($okk ? '✓ ' . (int)($sy['n'] ?? 0) . ' période(s)' : (empty($sy['tried']) ? 'À lire' : '⚠ Erreur')) . '</b><small>' . h($okk ? $age($sy['at'] ?? null) : (string)($sy['err'] ?? '')) . '</small></td>';
+        }
+        if (!array_filter(['airbnb', 'booking', 'autre'], fn($x) => ical_clean_url((string)($c['urls'][$x] ?? '')) !== '')) { $nNone++; continue; }
+        $rows .= '<tr><th scope="row">' . h((string)$r['name']) . '<small>' . h((string)($un['n'] ?? '')) . '</small></th>' . $cells . '</tr>';
+    }
+    $plat = '<section class="sy-sec"><div class="sy-h"><div><h2>Airbnb, Booking et autres plateformes</h2><p class="hint">Chaque appartement reçoit les dates occupées de ses plateformes et leur envoie les siennes, par lien iCal. Lecture automatique toutes les 15 minutes.</p></div>'
+      . '<a class="sv-btn ghost" href="/contenu">Gérer les liens par appartement</a></div>'
+      . ($rows !== '' || $nNone ? '<div class="sy-sum"><span><b>' . $nLinked . '</b> lien(s) reçu(s)</span><span class="' . ($nBad ? 'bad' : '') . '"><b>' . $nBad . '</b> en erreur</span><span>Dernière lecture : <b>' . h($last ? $age($last) : 'jamais') . '</b></span><span><b>' . $nNone . '</b> appartement(s) sans lien</span></div>' . ($rows !== '' ? '<div class="sy-tw"><table class="sy-t"><thead><tr><th></th><th>Airbnb</th><th>Booking</th><th>Autre</th></tr></thead><tbody>' . $rows . '</tbody></table></div>' : '<p class="hint">Aucun lien reçu pour le moment. Ajoutez-les dans « Gérer les liens par appartement ».</p>') : '<p class="hint">Aucun appartement pour le moment.</p>') . '</section>';
+    /* 2 · Calendriers de l'équipe (sorties) */
+    $feeds = '';
     foreach (CAL_FEEDS as $f => $label) {
         $url = cal_url($f); $wc = preg_replace('#^https?://#', 'webcal://', $url); $ev = cal_events($f);
-        $up = array_values(array_filter($ev, fn($e) => substr($e['a'], 0, 10) >= today_ma()));
-        $blocks .= '<section class="cl-sec"><div class="cl-head"><h2>' . h($label) . '</h2>'
-          . (can_edit($u) ? '<div class="cl-sub"><label class="cl-link"><span>Lien d\'abonnement (secret)</span><input readonly value="' . h($url) . '" onclick="this.select()"></label>'
-          . '<a class="sv-btn ghost" href="' . h($wc) . '">S\'abonner (Apple / Outlook)</a></div>' : '') . '</div>'
-          . '<h3 class="cl-h3">À venir <small>' . count($up) . ' sur ' . count($ev) . ' au total</small></h3>' . cal_upcoming_html($up) . '</section>';
+        $up = array_filter($ev, fn($e) => substr($e['a'], 0, 10) >= today_ma());
+        $feeds .= '<div class="sy-f"><div><b>' . h($label) . '</b><small>' . count($up) . ' à venir · ' . count($ev) . ' au total</small></div>'
+          . (can_edit($u) ? '<label class="cl-link"><span>Lien d\'abonnement (secret)</span><input readonly value="' . h($url) . '" onclick="this.select()"></label><a class="sv-btn ghost" href="' . h($wc) . '">S\'abonner (Apple / Outlook)</a>' : '') . '</div>';
     }
-    $inner = '<h1>Calendriers</h1>' . nt_flash($err, $ok)
-      . '<p class="hint">Deux calendriers alimentés par les réservations <b>payées</b> : un pour les séjours, un pour les trajets (heure de prise en charge et durée estimée d\'après la distance). Les réservations TEST, annulées, remboursées ou en attente n\'y figurent pas ; si une réservation change, l\'événement suit.</p>'
-      . '<p class="hint"><b>Google Agenda</b> : « Autres agendas » → « + » → « À partir de l\'URL », collez le lien. Google se met à jour toutes les quelques heures. <b>Apple / Outlook</b> : bouton « S\'abonner ». Les liens contiennent des noms et téléphones de clients : ne les partagez qu\'avec l\'équipe.</p>'
-      . $blocks . ($u['role'] === 'owner' ? rem_status_html() : '')
-      . ($u['role'] === 'owner' ? '<form method="post" onsubmit="return confirm(\'Les anciens liens cesseront de fonctionner. Continuer ?\')"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="regen"><button class="sv-btn ghost">Régénérer les liens</button> <small class="hint">si un lien a fuité</small></form>' : '');
-    shell($u, 'cal', 'Calendriers', $inner);
+    $out = '<section class="sy-sec"><h2>Abonner un agenda</h2><p class="hint">Deux agendas alimentés par les réservations <b>payées</b> : un pour les séjours, un pour les trajets. Les réservations TEST, annulées, remboursées ou en attente n\'y figurent pas ; si une réservation change, l\'événement suit. <b>Google Agenda</b> : « Autres agendas » → « + » → « À partir de l\'URL ». <b>Apple / Outlook</b> : « S\'abonner ». Les liens contiennent des noms et téléphones de clients : ne les partagez qu\'avec l\'équipe.</p>' . $feeds
+      . ($own ? '<form method="post" onsubmit="return confirm(\'Les anciens liens cesseront de fonctionner. Continuer ?\')"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="regen"><button class="sv-btn ghost">Régénérer les liens</button> <small class="hint">si un lien a fuité</small></form>' : '') . '</section>';
+    /* 3 · Tâches automatiques (Cron) */
+    $cron = '';
+    if ($own) {
+        $rl = nt_meta_get('rem_last'); $rp = $rl ? explode('|', $rl) : [];
+        $jobs = [
+            ['Lecture des calendriers', 'toutes les 15 minutes', 'wget -q -O /dev/null "' . admin_base() . '/ical/sync?t=' . ical_token('cron') . '"', nt_meta_get('ical_last')],
+            ['Rappel de la veille', 'toutes les heures', 'wget -q -O /dev/null "' . rem_cron_url() . '"', $rp ? substr($rp[0], 0, 19) : null],
+            ['Application de l\'équipe', 'toutes les 5 minutes', 'wget -q -O /dev/null "' . (function_exists('tc_base') ? tc_base() : admin_base()) . '/cron/app?t=' . ical_token('cron-app') . '"', nt_meta_get('app_last')],
+        ];
+        foreach ($jobs as [$n, $when, $cmd, $at]) $cron .= '<div class="sy-j"><div><b>' . h($n) . '</b><small>' . h($when) . ' · dernière exécution : ' . h($age($at)) . '</small></div><label class="sv-f"><span>Commande</span><input readonly onclick="this.select()" value="' . h($cmd) . '"></label></div>';
+        $cron = '<section class="sy-sec"><h2>Tâches automatiques</h2><p class="hint"><b>Hostinger › Avancé › Tâches Cron</b> : une tâche par ligne, avec la fréquence indiquée. Sans elles, rien ne se lit ni ne s\'envoie tant que personne n\'ouvre le site.</p>' . $cron . '</section>';
+    }
+    $css = '<style>.sy{max-width:980px}.sy h1{margin:0 0 4px}.sy-sec{margin:26px 0;padding-top:22px;border-top:1px solid var(--line,#E6E0D3)}.sy-sec h2{margin:0 0 6px;font-size:19px}.sy-h{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}.sy-sum{display:flex;gap:10px 26px;flex-wrap:wrap;margin:10px 0 12px;color:var(--mute,#6F6A5E)}.sy-sum b{color:var(--ink,#1C1B18)}.sy-sum .bad b{color:#B3261E}.sy-tw{overflow-x:auto;border:1px solid var(--line,#E6E0D3);border-radius:3px;background:#FFFEFB}.sy-t{width:100%;border-collapse:collapse;font-size:14px}.sy-t th,.sy-t td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--line,#E6E0D3);vertical-align:top}.sy-t thead th{font-size:12px;color:var(--mute,#6F6A5E);font-weight:600}.sy-t tbody tr:last-child>*{border-bottom:0}.sy-t th small,.sy-t td small,.sy-f small,.sy-j small{display:block;color:var(--mute,#6F6A5E);font-weight:400;font-size:12.5px}.sy-ok b{color:#2E7D4F}.sy-ko b{color:#B3261E}.sy-wait b{color:#A8512D}.sy-off{color:#B3AD9F}.sy-f,.sy-j{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.2fr) auto;gap:10px 14px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line,#E6E0D3)}.sy-j{grid-template-columns:minmax(170px,1fr) minmax(0,3fr)}.sy-f .cl-link,.sy-j .sv-f{margin:0}@media(max-width:720px){.sy-f,.sy-j{grid-template-columns:1fr}}</style>';
+    $inner = $css . '<div class="sy"><h1>Synchronisation</h1><p class="hint">Les échanges de calendriers avec l\'extérieur : plateformes de réservation, agendas de l\'équipe et tâches automatiques. Le calendrier des réservations est dans <a href="/calendriers">Calendrier</a>.</p>' . nt_flash($err, $ok) . $plat . $out . $cron . '</div>';
+    shell($u, 'sync', 'Synchronisation', $inner);
 }

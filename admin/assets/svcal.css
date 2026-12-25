@@ -119,3 +119,82 @@
 .svc-acts{margin-top:16px;display:grid;gap:10px;border:0;padding:0;background:none}
 @media (prefers-reduced-motion:reduce){.svc *{transition:none!important;animation:none!important}}
 @media print{.svc-nav,.svc-seg,.svc-ov{display:none!important}.svc-main{overflow:visible}}
+
+/* Jour : la légende informe seulement ; le filtre n'agit qu'en Semaine et Mois */
+.svc .svc-leg.info button{cursor:default;pointer-events:none}
+
+/* filtre de couleur actif : le calendrier s'éteint, seuls les services choisis restent éclairés ; les autres restent à leur place, voilés (option fx de SVCal.mount)
+   Un seul système : espaces 4/8/12, surface r20, cartes r12 (20 - 8 de marge), filets de 1px, un seul foyer de lumière, en haut. */
+.svc-fb{flex:none;display:flex;align-items:center;gap:8px;height:32px;margin:0 0 8px;font-size:13px;line-height:1;color:var(--s-mute)}
+.svc-fb[hidden]{display:none}.svc-fb b{font-weight:600;color:var(--s-ink);flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.svc-fbd{width:6px;height:6px;border-radius:50%;background:var(--s-clay);flex:none}
+.svc .svc-fb button{flex:none;height:28px;padding:0 12px;border-radius:14px;border:1px solid var(--s-line);background:var(--s-bg);font-size:12.5px;font-weight:600;color:var(--s-ink)}
+.svc-fb.zero{height:40px;padding:0 6px 0 12px;border-radius:12px;background:var(--s-clay);color:#fff}.svc-fb.zero b{color:#fff}.svc-fb.zero .svc-fbd{background:#fff}.svc .svc-fb.zero button{height:28px;border-radius:8px;border-color:#ffffff66;background:#ffffff1f;color:#fff}
+.svc-fx{position:absolute;inset:0;pointer-events:none}
+.svc-fxg{position:absolute;inset:0;border-radius:20px;background:linear-gradient(180deg,#322E27,#25221D);box-shadow:inset 0 1px 0 #ffffff14,0 0 0 1px #1c1b1833;animation:svc-in .4s ease both}
+.svc-fxg i{display:none}
+@keyframes svc-in{from{opacity:0}}
+.svc[data-fx] .svc-main{z-index:1;background:none;padding:4px 8px 8px;border-radius:20px}
+.svc[data-fxs] .svc-main,.svc[data-fx]:not([data-fxs]) .svc-m,.svc[data-fx]:not([data-fxs]) .svc-ag{--s-ink:#F0EADC;--s-mute:#B9B2A2;--s-line:#47433B;--s-line2:#3A3731;--s-bg:#2B2823;--s-paper:#322E27;--td:#EE9A70;color:#F0EADC}
+/* titres des jours : sans cadre, alignés sur le bord des cartes */
+.svc[data-fx] .svc-ag{padding:16px 0 0}.svc[data-fx] .svc-ag:first-child{padding-top:8px}
+.svc[data-fx] .svc-ag h3{padding:0 0 8px!important;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:#CFC8B8;text-transform:none}
+.svc[data-fx] .svc-ag h3 em{font-size:11px;padding:2px 8px;border-radius:10px}
+.svc[data-fx] .svc-no{color:var(--s-mute);padding:0 0 8px}
+/* cartes éclairées (un foyer : lumière du haut, ombre portée vers le bas) */
+.svc[data-fx] .svc-i:not(.dim),.svc[data-fx] .svc-e:not(.dim),.svc[data-fx] .svc-p:not(.dim){--s-ink:#1C1B18;--s-mute:#6F6A5E;--s-line:#E6E0D3;--s-bg:#FFFEFB;--s-paper:#F7F3EB;color:#1C1B18}
+.svc[data-fx] .svc-i:not(.dim){background:#FFFEFB;border-color:#FFFEFB;box-shadow:0 1px 2px #0006,0 8px 16px -8px #000a}
+.svc[data-fx] .svc-e:not(.dim),.svc[data-fx] .svc-p:not(.dim){box-shadow:0 1px 2px #0006,0 6px 12px -6px #000a}
+/* le cadre jaune reste réservé aux réservations externes */
+.svc[data-fx] .svc-i.ext:not(.dim){border-color:var(--s-yel);box-shadow:inset 0 0 0 1px var(--s-yel),0 1px 2px #0006,0 8px 16px -8px #000a}
+.svc[data-fx] .svc-e.ext:not(.dim),.svc[data-fx] .svc-p.ext:not(.dim){box-shadow:0 0 0 2px var(--s-yel),0 6px 12px -6px #000a}
+.svc[data-fx] .svc-i{margin-bottom:8px}
+/* cartes voilées : même cadre, même place, sans relief ni lisibilité */
+.svc[data-fx] .svc-i.dim,.svc[data-fx] .svc-e.dim,.svc[data-fx] .svc-p.dim{background:#ffffff0d;box-shadow:none;filter:grayscale(1) blur(1.6px);opacity:.5;cursor:pointer;pointer-events:auto}
+.svc[data-fx] .svc-i.dim{border:1px solid #ffffff14}
+.svc[data-fx] .svc-e.dim,.svc[data-fx] .svc-p.dim{border-inline-start-color:#ffffff40}
+.svc[data-fx] .svc-i.dim::before{opacity:.5}
+.svc[data-fx] .svc-i.dim *,.svc[data-fx] .svc-e.dim *,.svc[data-fx] .svc-p.dim *{color:#F0EADC}
+/* mois : décompte du voilé sur la ligne des points */
+.svc-d{position:relative}
+.svc-dots{min-height:14px}
+.svc-vl{display:inline-block;text-decoration:none;font-size:10px;font-weight:700;line-height:14px;min-width:14px;padding:0 4px;border-radius:7px;text-align:center;color:var(--s-mute);background:#ffffff1f;margin-inline-start:3px}
+.svc-dots i.dim{background:none;border:1.5px dotted var(--k);opacity:.55}
+@media (prefers-reduced-motion:reduce){.svc-fxg{animation:none!important}}
+
+/* retouches */
+.svc .svc-fb button{display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:0 12px}
+.svc-vl{display:inline-flex;align-items:center;justify-content:center;height:14px;min-width:20px;line-height:1;padding:0 5px;font-size:10.5px;letter-spacing:.01em}
+.svc-dots i.dim{display:none}
+.svc[data-fx] .svc-main{padding-top:12px}.svc[data-fx] .svc-ag:first-child{padding-top:4px}
+.svc[data-fx] .svc-i.dim::before{background:#ffffff33}
+
+/* présentation du jour (option dh, « b » par défaut) : chaque jour est un bloc, avec un en-tête à surface propre soudé à ses cartes */
+.svc{--td:#A8512D}
+.svc .dh header{color:var(--s-ink)}.svc .dh header u{text-decoration:none}
+.svc[data-dh=b] .svc-ag.dh{--pn:#EEE8DB;--hd:#E3DBCA;margin-top:12px;padding:0;border-radius:20px;background:var(--pn);box-shadow:inset 0 0 0 1px #1c1b180f}
+.svc[data-dh=b] .svc-ag.dh:first-child{margin-top:0}
+.svc[data-fx]:not([data-fxs]) .svc-ag.dh{--pn:#2B2823;--hd:#3A362E;background:var(--pn);box-shadow:inset 0 0 0 1px #ffffff0f}
+.svc[data-dh=b] .dl{padding:0 8px 8px}
+.svc[data-dh=b] .svc-ag.dh .svc-i:last-child{margin-bottom:0}
+.svc[data-dh=b] .svc-ag.dh .svc-no{padding:4px 8px 8px;font-size:14px}
+.svc[data-dh=b] .dh header{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;padding:12px 16px 10px;background:var(--hd);border-radius:20px 20px 0 0;border-bottom:1px solid #1c1b1814}
+.svc[data-fx] .dh header{border-bottom-color:#ffffff12}
+.svc[data-dh=b] .dh header small,.svc[data-dh=b] .dh header i{display:none}
+.svc[data-dh=b] .dh header b{font-size:24px;line-height:1;font-weight:650;letter-spacing:-.02em;color:var(--c,inherit)}
+.svc[data-dh=b] .dh header span{font-size:14px;font-weight:600;color:var(--c,var(--s-mute))}
+.svc[data-dh=b] .dh header u{margin-inline-start:auto;font-size:12px;font-weight:500;color:var(--s-mute);white-space:nowrap}
+.svc .dh.now header{--c:var(--td)}
+.svc[data-fx]:not([data-fxs]) .svc-fxg{display:none}
+.svc[data-fx]:not([data-fxs]) .svc-main{padding:0 0 8px}
+.svc[data-fx]:not([data-fxs]) .svc-m{padding:8px;border-radius:20px;background:linear-gradient(180deg,#322E27,#25221D);margin-bottom:12px}
+.svc[data-fx]:not([data-fxs]) .svc-m+.svc-ag{border-top:0}
+.svc[data-dh=b] .svc-m+.svc-ag.dh{margin-top:12px}
+/* grille horaire : 00:00 visible en tête */
+.svc-hr span.z{transform:translateY(2px)}
+/* grand écran avec filtre : la colonne et la case d'aujourd'hui suivent la surface sombre */
+.svc[data-fxs] .svc-c.now{background-color:#3A342B}
+.svc[data-fxs] .svc-d.out{background:none}.svc[data-fxs] .svc-d.out .svc-dn{color:#7C766A}
+.svc[data-fxs] .svc-mo,.svc[data-fxs] .svc-e.more{color:var(--s-mute)}
+.svc[data-fxs] .svc-main.v-grid{padding-top:0}
+.svc-vl{align-self:center}

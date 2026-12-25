@@ -96,7 +96,7 @@ function chauf_price_booking(array $in): array {
     if ($cz === '' || norm_txt($cz) !== norm_txt($row['city'])) throw new BookingError('Le point de prise en charge doit se trouver à ' . $row['city'] . '. Choisissez-le de nouveau dans la liste.', 400, ['code' => 'place']);
     $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
     $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+' . $conf['lead'] . ' minutes')->format('Y-m-d H:i');
-    if ($d . ' ' . $t < $limit) throw new BookingError('Le chauffeur se réserve au moins ' . $conf['lead_h'] . ' h à l\'avance. Le plus tôt possible : ' . substr($limit, 8, 2) . '/' . substr($limit, 5, 2) . ' à ' . substr($limit, 11, 5) . '.', 400, ['code' => 'lead', 'lead' => $conf['lead'], 'earliest' => $limit]);
+    if (!essai_bypass() && $d . ' ' . $t < $limit) throw new BookingError('Le chauffeur se réserve au moins ' . $conf['lead_h'] . ' h à l\'avance. Le plus tôt possible : ' . substr($limit, 8, 2) . '/' . substr($limit, 5, 2) . ' à ' . substr($limit, 11, 5) . '.', 400, ['code' => 'lead', 'lead' => $conf['lead'], 'earliest' => $limit]);
     $sign = s_clean($in['sign'] ?? '', 60);
     return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $price * 100,
         'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'km_extra' => $conf['km_extra'], 'cancel_days' => $conf['cancel_days'], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],
@@ -184,6 +184,7 @@ function pend_save_image(): string {
     $f = $_FILES['img'] ?? null;
     if (!$f || ($f['error'] ?? 4) === UPLOAD_ERR_NO_FILE) return '';
     if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) throw new BookingError('Capture trop lourde (8 Mo maximum).');
+    if (essai_env()) throw new BookingError('Envoi de photos désactivé dans l\'environnement d\'essai.');
     $info = @getimagesize($f['tmp_name']);
     if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 40_000_000) throw new BookingError('Image non reconnue (JPG, PNG ou WebP).');
     $im = @imagecreatefromstring((string)file_get_contents($f['tmp_name']));

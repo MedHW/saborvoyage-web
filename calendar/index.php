@@ -4,7 +4,7 @@ declare(strict_types=1);
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'bank'] as $f) require $A . '/src/' . $f . '.php';
-if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
+if (!is_file(conf_file())) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
 $method = $_SERVER['REQUEST_METHOD'];
@@ -43,7 +43,7 @@ function tc_t(string $k): string {
         'back' => ['fr' => 'Retour', 'en' => 'Back', 'es' => 'Volver', 'ar' => 'رجوع'],
         'ok' => ['fr' => 'Mot de passe changé.', 'en' => 'Password changed.', 'es' => 'Contraseña cambiada.', 'ar' => 'تم تغيير كلمة المرور.'],
         'bad' => ['fr' => 'Mot de passe actuel incorrect.', 'en' => 'Current password is incorrect.', 'es' => 'La contraseña actual es incorrecta.', 'ar' => 'كلمة المرور الحالية غير صحيحة.'],
-        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 4 caractères.', 'en' => 'The new password must have at least 4 characters.', 'es' => 'La nueva contraseña debe tener al menos 4 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 4 أحرف على الأقل.'],
+        'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 10 caractères.', 'en' => 'The new password must have at least 10 characters.', 'es' => 'La nueva contraseña debe tener al menos 10 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 10 أحرف على الأقل.'],
         'diff' => ['fr' => 'Les deux mots de passe ne sont pas identiques.', 'en' => 'The two passwords do not match.', 'es' => 'Las dos contraseñas no coinciden.', 'ar' => 'كلمتا المرور غير متطابقتين.'],
         'same' => ['fr' => 'Choisissez un mot de passe différent de l\'actuel.', 'en' => 'Choose a password different from the current one.', 'es' => 'Elige una contraseña distinta de la actual.', 'ar' => 'اختر كلمة مرور مختلفة عن الحالية.'],
         'csrf' => ['fr' => 'Session expirée : réessayez.', 'en' => 'Session expired: try again.', 'es' => 'Sesión caducada: inténtalo de nuevo.', 'ar' => 'انتهت الجلسة: حاول مرة أخرى.'],
@@ -60,7 +60,7 @@ function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/asse
 if ($path === '/cron/app') {
     if (!hash_equals(ical_token('cron-app'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
-    $r = app_tick(true); echo 'ok ' . json_encode($r) . "\n"; exit;
+    $r = app_tick(true); nt_meta_set('app_last', gmdate('Y-m-d H:i:s')); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
 if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
     ensure_app_schema(); $t = (string)($_GET['t'] ?? ''); $k = sso_key('sso:', $t); $v = preg_match('/^[a-f0-9]{48}$/', $t) ? nt_meta_get($k) : null;
@@ -87,7 +87,7 @@ if ($path === '/app' || $path === '/app/') {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
-       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"><link rel="stylesheet" href="/assets/svtask.css?v=' . sc_av('svtask.css') . '"><link rel="stylesheet" href="/assets/app-trip.css?v=' . app_av('app-trip.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/svtask.js?v=' . sc_av('svtask.js') . '"></script><script src="/assets/app-trip.js?v=' . app_av('app-trip.js') . '"></script><script src="/assets/app-outbox.js?v=' . app_av('app-outbox.js') . '"></script><script src="/assets/bank.js?v=' . app_av('bank.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
+       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"><link rel="stylesheet" href="/assets/app-look.css?v=' . app_av('app-look.css') . '"><link rel="stylesheet" href="/assets/svtask.css?v=' . sc_av('svtask.css') . '"><link rel="stylesheet" href="/assets/app-trip.css?v=' . app_av('app-trip.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/svtask.js?v=' . sc_av('svtask.js') . '"></script><script src="/assets/app-trip.js?v=' . app_av('app-trip.js') . '"></script><script src="/assets/app-outbox.js?v=' . app_av('app-outbox.js') . '"></script><script src="/assets/bank.js?v=' . app_av('bank.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
     exit;
 }
 if (str_starts_with($path, '/app/api/')) {
@@ -280,6 +280,7 @@ if (str_starts_with($path, '/app/api/')) {
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
     [$u, $err] = tc_login(app_login_name((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? '')), (string)($_POST['password'] ?? ''));
+    if ($u && mb_strlen((string)($_POST['password'] ?? '')) < PW_MIN) { $u = null; $err = 'Clé trop courte : demandez-en une nouvelle à la direction.'; }
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
@@ -310,7 +311,7 @@ if ($path === '/password') {
             $good = $row && $row['pass_hash'] !== '' && password_verify($cur, $row['pass_hash']);
             note_attempt($key, $good);
             if (!$good) $msg = tc_t('bad');
-            elseif (mb_strlen($new) < 4) $msg = tc_t('short');
+            elseif (mb_strlen($new) < PW_MIN) $msg = tc_t('short');
             elseif ($new !== $rep) $msg = tc_t('diff');
             elseif ($new === $cur) $msg = tc_t('same');
             else {
@@ -321,7 +322,7 @@ if ($path === '/password') {
             }
         }
     }
-    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="4"') . '></label>';
+    $L = tc_lang(); $f = fn($n, $lbl, $ac) => '<label class="f"><span>' . tc_t($lbl) . '</span><input name="' . $n . '" type="password" autocomplete="' . $ac . '" required' . ($n === 'cur' ? '' : ' minlength="10"') . '></label>';
     tc_page(tc_t('title'), '<main class="lg"' . ($L === 'ar' ? ' dir="rtl"' : '') . '><form class="lg-c" method="post" action="/password"><h1>' . tc_t('title') . '</h1><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="l" value="' . $L . '">'
       . $f('cur', 'cur', 'current-password') . $f('new', 'new', 'new-password') . $f('rep', 'rep', 'new-password')
       . ($msg ? '<p class="' . ($okm ? 'ok' : 'er') . '">' . h($msg) . '</p>' : '') . '<button class="bt">' . tc_t('save') . '</button> <a href="/">' . tc_t('back') . '</a></form></main>');

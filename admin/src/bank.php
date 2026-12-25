@@ -74,6 +74,8 @@ function bank_drivers(): array { return q("SELECT * FROM cal_users WHERE role='d
 function bank_post(int $driver, string $kind, string $ukey, string $ev, string $ref, string $label, string $day, int $amount, string $by): ?int {
     bank_ensure();
     if (!isset(BANK_KINDS[$kind])) return null;
+    $rf = $ref !== '' ? $ref : (preg_match('/^(SV-[A-Z0-9]{7})/', $ev, $mm) ? $mm[1] : '');
+    if ($rf !== '' && ($tb = booking_get($rf)) && b_test($tb) && !essai_env()) return null;   // un servicio de ENSAYO nunca genera ganancias reales
     $now = now_utc(); $pay = bank_pay_on(today_ma());
     try {
         q('INSERT INTO bank_lines (ukey,driver_id,kind,ev,ref,label,service_day,amount_c,pay_on,approved_by,approved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
@@ -89,6 +91,7 @@ function bank_post(int $driver, string $kind, string $ukey, string $ev, string $
 function bank_confirm_task(string $ev, string $by, ?int $amountC = null, ?array $driver = null): ?string {
     bank_ensure();
     $info = bank_task_info($ev); if (!$info) return 'Service introuvable.';
+    if ($info['test'] && !essai_env()) return null;   // ensayo: se valida el servicio, pero no hay ganancia que anotar
     if (!$driver) $driver = bank_ev_driver($ev);
     if (!$driver) return 'Aucun chauffeur sur ce service.';
     $amountC ??= bank_default_c($info['kc']);
@@ -115,7 +118,7 @@ function bank_pending_tasks(): array {
         $seen[(string)$r['ev']] = 1;
     }
     foreach (array_keys($seen) as $ev) {
-        $info = bank_task_info($ev); if (!$info || $info['test']) continue;
+        $info = bank_task_info($ev); if (!$info || ($info['test'] && !essai_env())) continue;
         $drv = bank_ev_driver($info['ev']); if (!$drv) continue;
         $out[] = $info + ['driver' => $drv, 'def' => bank_default_c($info['kc'], $conf)];
     }
@@ -151,14 +154,19 @@ function bank_task_approved(array $task, array $by): void {
 /* ---------- Commission du code promo du chauffeur (ambassadeur) ---------- */
 function bank_amb_campaigns(array $drv): array {
     promo_ensure();
-    return q("SELECT * FROM promo_campaigns WHERE partner=? AND unlimited=1 AND comm_bp>0 ORDER BY id", [tc_label($drv)])->fetchAll();
+    return array_values(array_filter(promo_comm_camps('unlimited=1 AND comm_bp>0'), fn($c) => $c['partner'] === tc_label($drv)));
+}
+/** Son code utilisable aujourd'hui : ni à la corbeille ni supprimé (ceux-là ne comptent que pour les commissions déjà gagnées). */
+function bank_amb_live(array $drv): array {
+    promo_ensure();
+    return q("SELECT id, name, partner, partner_email, comm_bp, unlimited FROM promo_campaigns WHERE partner=? AND unlimited=1 AND comm_bp>0 AND trashed_at IS NULL ORDER BY id", [tc_label($drv)])->fetchAll();
 }
 /** Réservations réelles, payées, déjà passées, portant son code, qui n'ont pas encore été validées. */
 function bank_pending_amb(): array {
     bank_ensure(); promo_ensure(); $out = [];
     foreach (bank_drivers() as $drv) {
         foreach (bank_amb_campaigns($drv) as $c) {
-            foreach (q("SELECT b.* FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.starts_on<=? AND b.promo_code IN (SELECT code FROM promo_codes WHERE campaign_id=?) ORDER BY b.starts_on", [today_ma(), $c['id']])->fetchAll() as $b) {
+            foreach (q("SELECT b.* FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.starts_on<=? AND b.promo_code IN (" . PROMO_CODES_OF_SQL . ") ORDER BY b.starts_on", [today_ma(), $c['id'], $c['id']])->fetchAll() as $b) {
                 if (q('SELECT 1 FROM bank_lines WHERE ukey=?', ['amb:' . $b['ref'] . ':' . $drv['id']])->fetch()) continue;
                 $got = amb_got($b); $comm = intdiv($got * (int)$c['comm_bp'] + 5000, 10000);
                 $out[] = ['driver' => $drv, 'ref' => (string)$b['ref'], 'client' => (string)$b['customer_name'], 'label' => (string)$b['item_label'], 'day' => (string)$b['starts_on'], 'got_c' => $got, 'bp' => (int)$c['comm_bp'], 'comm_c' => $comm];
@@ -296,7 +304,7 @@ function bank_post_route(array $u, string $path): never {
     }
     if ($path === '/gains/tarifs' && $do === 'code') {
         $drv = bank_driver_by_id((int)($_POST['driver'] ?? 0)); if (!$drv) pr_redirect($path, null, 'Chauffeur introuvable.');
-        if (bank_amb_campaigns($drv)) pr_redirect($path, null, 'Ce chauffeur a déjà un code.');
+        if (bank_amb_live($drv)) pr_redirect($path, null, 'Ce chauffeur a déjà un code.');
         $code = promo_norm($_POST['code'] ?? ''); if (($e = promo_custom_error($code)) !== '') pr_redirect($path, null, $e);
         $c = bank_conf();
         q('INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,partner_email,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,1,0,1,0,?,?,?,?,?)',
@@ -390,7 +398,7 @@ function bank_rates_page(array $u): never {
     $c = bank_conf(); $mad = fn($v) => $v === null ? '' : h(rtrim(rtrim(number_format($v / 100, 2, '.', ''), '0'), '.'));
     $rows = ''; foreach (TC_KINDS as $k => [$lab]) { if (in_array($k, ['ci', 'co'], true)) continue; $rows .= '<label>' . h($lab) . ' (MAD, vide = variable)<input name="def_' . $k . '" inputmode="decimal" value="' . $mad($c['def'][$k] ?? null) . '"></label>'; }
     $codes = ''; foreach (bank_drivers() as $d) {
-        if (!(int)$d['active']) continue; $cp = bank_amb_campaigns($d);
+        if (!(int)$d['active']) continue; $cp = bank_amb_live($d);
         $codes .= '<li class="amb-p"><div><b>' . h(tc_label($d)) . '</b><small>' . ($cp ? 'Code actif · commission ' . h(promo_comm_text((int)$cp[0]['comm_bp'])) : 'Pas de code promo') . '</small></div>'
           . ($cp ? '' : pr_form('/gains/tarifs', '<input type="hidden" name="do" value="code"><input type="hidden" name="driver" value="' . (int)$d['id'] . '"><label>Code (4 à 16 lettres ou chiffres)<input name="code" maxlength="16" required></label><button class="sv-btn">Créer le code</button>', 'Créer ce code promo ?')) . '</li>';
     }

@@ -242,7 +242,7 @@ function avail_public(string $acc, string $unit): array {
     $out = [];
     foreach ($doc['blocks'] ?? [] as $k) if (!empty($k['a']) && !empty($k['b']) && $k['b'] > today_ma()) $out[] = ['a' => $k['a'], 'b' => $k['b']];
     $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
-    foreach (q("SELECT starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ends_on>? AND (status='paid' OR (status='pending' AND created_at>?))",
+    foreach (q("SELECT starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND is_test=0 AND ends_on>? AND (status='paid' OR (status='pending' AND created_at>?))",
                [$acc, $unit, today_ma(), $hold])->fetchAll() as $r) $out[] = ['a' => $r['a'], 'b' => $r['b']];
     $age = null;
     foreach ($linked as $s) { $a = ical_age($doc['sync'][$s]['at'] ?? null); if ($a !== PHP_INT_MAX) $age = max($age ?? 0, $a); else { $age = null; break; } }

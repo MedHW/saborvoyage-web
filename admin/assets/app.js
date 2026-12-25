@@ -279,6 +279,7 @@ function editor(){
     h+='<section class="sv-sec"><h3>L\'essentiel</h3>'+fld('Nom','n',d.n)+
       sel('Type','t',d.t||'exc',[['exc','Excursion : le chauffeur emmène et ramène le client'],['att','Attraction : une activité sur place (quad, chameau, parapente…)']])+
       '<div class="sv-2">'+fld('Durée','d',d.d,{ph:'8 h'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
+      sel('Disponibilité','soldout',d.soldout?'1':'',[['','Disponible : on peut réserver'],['1','Complet : affiché « Complet », réservation impossible (site et serveur)']])+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+'</section>'+
       '<section class="sv-sec"><h3>Prix et places</h3><div class="sv-2">'+fld('Privée, par personne (MAD)','p',d.p||'',{num:1})+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+
       fld('Personnes minimum','min',d.min||'',{num:1,ph:'1'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
@@ -469,9 +470,10 @@ async function save(){
     if((d.prog||[]).some(p=>String(p[1]||'').trim().length>90)){toast('Une étape du programme est trop longue : 90 caractères au maximum, une ligne par étape.');return}
     if(String(d.more||'').trim().length>420){toast('La description est trop longue : 420 caractères au maximum.');return}
     const mx=Math.round(+d.max||0),mn=Math.round(+d.min||0);
+    const so=d.soldout?{soldout:true}:{};
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
     const sl=slotTxt(d.slots).split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
-    data={o,t:d.t==='att'?'att':'exc',...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
+    data={o,t:d.t==='att'?'att':'exc',...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);

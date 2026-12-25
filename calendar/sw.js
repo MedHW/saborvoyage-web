@@ -1,5 +1,5 @@
 /* Sabor Voyage Équipe : service worker. Reçoit les push (sans contenu), va lire la boîte de réception du serveur et affiche les avis. */
-const SHELL = 'sv-shell-2';
+const SHELL = 'sv-shell-3';
 self.addEventListener('install', e => { self.skipWaiting(); });
 /* Dès la première ouverture, la page et ses fichiers sont gardés : un chauffeur sans réseau peut rouvrir l'application. */
 const warm = async () => { try { const r = await fetch('/app', { cache: 'no-store' }); if (!r.ok) return; const h = await r.clone().text(), ch = await caches.open(SHELL); await ch.put('/app', r); await Promise.all([...h.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m => ch.add(m[1]).catch(() => {}))); } catch (e) {} };
@@ -8,8 +8,13 @@ self.addEventListener('activate', e => { e.waitUntil(Promise.all([self.clients.c
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
-  if (!(u.pathname === '/app' || u.pathname.startsWith('/assets/app') || u.pathname.startsWith('/assets/svcal') || u.pathname.startsWith('/assets/svtask') || u.pathname === '/assets/bank.js' || u.pathname === '/assets/logo-v2.png' || u.pathname === '/app/manifest.webmanifest')) return;
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(SHELL).then(async ch => { await ch.delete(r, { ignoreSearch: true }); await ch.put(u.pathname === '/app' ? '/app' : r, c); }); } return res; }).catch(() => caches.match(r, { ignoreSearch: true })));   // une seule version par fichier
+  const asset = u.pathname.startsWith('/assets/');
+  if (!(u.pathname === '/app' || asset || u.pathname === '/app/manifest.webmanifest')) return;
+  if (asset && !/\.(js|css|png|jpg|webp|svg|woff2)$/.test(u.pathname)) return;
+  const keep = res => { if (res.ok) { const c = res.clone(); caches.open(SHELL).then(async ch => { await ch.delete(r, { ignoreSearch: true }); await ch.put(u.pathname === '/app' ? '/app' : r, c); }); } return res; };   // une seule version par fichier
+  /* Un fichier demandé avec sa version (?v=) ne change jamais : il sort du cache sans attendre le réseau. La page, elle, vient toujours du réseau quand il y en a. */
+  if (asset && u.searchParams.has('v')) { e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(keep))); return; }
+  e.respondWith(fetch(r).then(keep).catch(() => caches.match(r, { ignoreSearch: true })));
 });
 self.addEventListener('push', e => {
   e.waitUntil((async () => {

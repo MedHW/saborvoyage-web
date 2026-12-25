@@ -9,14 +9,19 @@ const J=r=>r.json().then(j=>({ok:r.ok,status:r.status,j}),()=>({ok:false,status:
 /* Lista propia de metodos de pago (circulos). El servidor solo ofrece los activados y con proveedor listo; el elegido se vuelve a validar al reservar. */
 const LBL={card:['Carte bancaire','Visa, Mastercard, carte marocaine'],gpay:['Google Pay',''],apple:['Apple Pay',''],paypal:['PayPal','']};
 let M=['card'],sel='card';
+/* Apple Pay solo se ofrece donde el aparato puede usarlo (Safari en iPhone, iPad o Mac con Apple Pay); en el resto no sale, para no dar una opcion que falla. */
+function canApple(){try{return !!(window.ApplePaySession&&ApplePaySession.canMakePayments())}catch(e){return false}}
 fetch(API()+'/api/pay/methods',{credentials:'omit'}).then(r=>r.ok?r.json():null).then(j=>{
-  if(j&&Array.isArray(j.methods)&&j.methods.length){M=j.methods.map(m=>m.id).filter(id=>LBL[id]);if(!M.includes(sel))sel=M[0]||'card'}}).catch(()=>{});
+  if(j&&Array.isArray(j.methods)&&j.methods.some(m=>m.id==='apple'))document.querySelectorAll('[data-apple]').forEach(e=>e.hidden=false);
+  if(j&&Array.isArray(j.methods)&&j.methods.length){M=j.methods.map(m=>m.id).filter(id=>LBL[id]&&(id!=='apple'||canApple()));if(!M.includes(sel))sel=M[0]||'card'}}).catch(()=>{});
 function methodsHtml(){
   if(M.length<2)return '';
   const T=x=>window.I18N?I18N.t(x):x;
-  return '<fieldset class="k-pay k-meth"><legend>'+T('Moyen de paiement')+'</legend>'+M.map(id=>'<label class="k-opt'+(sel===id?' on':'')+'"><input type="radio" name="pmeth" value="'+id+'"'+(sel===id?' checked':'')+'><span><b>'+T(LBL[id][0])+'</b>'+(LBL[id][1]?'<small>'+T(LBL[id][1])+'</small>':'')+'</span></label>').join('')+'</fieldset>';
+  return '<fieldset class="k-pay k-meth"><legend>'+T('Moyen de paiement')+'</legend>'+M.map(id=>'<label class="k-opt'+(sel===id?' on':'')+'"><input type="radio" name="pmeth" value="'+id+'"'+(sel===id?' checked':'')+'><span><b>'+T(LBL[id][0])+'</b>'+(LBL[id][1]?'<small>'+T(LBL[id][1])+'</small>':'')+'</span></label>').join('')+'</fieldset><p class="k-meth-note"'+(sel==='apple'?'':' hidden')+'>'+T('Sur la page de paiement qui s\'ouvre, touchez le bouton Apple Pay.')+'</p>';
 }
-document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='pmeth'){sel=t.value;document.querySelectorAll('.k-meth .k-opt').forEach(l=>l.classList.toggle('on',l.contains(t)))}});
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.name!=='pmeth')return;sel=t.value;
+  /* otros escuchadores pueden volver a dibujar el paso con el valor anterior: se sincroniza el DOM actual con lo elegido */
+  setTimeout(()=>{document.querySelectorAll('.k-meth input[name=pmeth]').forEach(i=>{i.checked=i.value===sel;i.closest('.k-opt').classList.toggle('on',i.checked)});document.querySelectorAll('.k-meth-note').forEach(n=>n.hidden=sel!=='apple')},0)});
 function start(payload){
   payload=Object.assign({method:sel},payload);
   return fetch(API()+'/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'omit'}).then(J)

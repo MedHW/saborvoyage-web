@@ -4,7 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/src/lib.php';
 require __DIR__ . '/src/views.php';
 require __DIR__ . '/src/booking.php';
-if (is_file(__DIR__ . '/config.local.php')) { http_response_code(403); page('Installation', '<div class="sv-login"><div class="sv-card"><h1>Déjà installé</h1><p>Pour réinstaller, supprimez config.local.php dans le Gestionnaire de fichiers.</p><a class="sv-back" href="/">Aller à la connexion</a></div></div>'); }
+if (is_file(conf_file())) { http_response_code(403); page('Installation', '<div class="sv-login"><div class="sv-card"><h1>Déjà installé</h1><p>Pour réinstaller, supprimez config.local.php dans le Gestionnaire de fichiers.</p><a class="sv-back" href="/">Aller à la connexion</a></div></div>'); }
 if (!extension_loaded('pdo_mysql') && !extension_loaded('pdo_sqlite')) page('Installation', '<p>PHP sans PDO.</p>');
 
 $err = ''; $v = $_POST + ['host' => 'localhost', 'name' => '', 'dbuser' => '', 'user' => 'admin'];
@@ -27,10 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               // Paiements : 'none' (fermé) | 'sandbox' (simulé, pour tester) | 'payzone'. Voir LISEZMOI.md
               'payments' => ['gateway' => 'none', 'currency' => 'MAD']];
         if (!empty($v['public_url'])) $c['public_url'] = rtrim($v['public_url'], '/') . '/';
+        if (essai_host() && (stripos($v['name'], 'essai') === false || stripos($v['dbuser'], 'essai') === false)) throw new Exception('Entorno de pruebas : la base y el usuario deben llevar « essai » en el nombre (protege la base real).');
         // prueba de conexion antes de escribir nada
         $pdo = new PDO($dsn, $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $pdo = null;
-        $f = __DIR__ . '/config.local.php';
+        $f = conf_file();
         $php = "<?php\nreturn " . var_export($c, true) . ";\n";
         if (file_put_contents($f, $php, LOCK_EX) === false) throw new Exception("Impossible d'écrire config.local.php (droits du dossier).");
         @chmod($f, 0600);

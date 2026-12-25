@@ -26,3 +26,4 @@ admin/uploads/*
 # Tâches (tasks.saborvoyage.com) : données du serveur
 tasks/data/*
 !tasks/data/.htaccess
+admin/config.essai.php

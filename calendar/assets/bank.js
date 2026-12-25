@@ -31,12 +31,8 @@ const loc = { ar: 'ar-MA-u-nu-latn', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' };
 const mad = c => (c / 100).toLocaleString(loc[lang] || 'fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' MAD';
 const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString(loc[lang] || 'fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-async function call(path, body) {
-  const r = await fetch('/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'err');
-  return j;
-}
+/* les appels passent par ceux de l'application (session, adresse du serveur dans l'application installée) */
+let call = async () => { throw new Error('err'); };
 function line(l) {
   return `<li class="bk-l"><span class="bk-k">${esc(t('k_' + l.kind))}</span><span class="bk-t">${esc(l.label)}<small>${esc(day(l.day))}</small></span><b class="${l.c < 0 ? 'neg' : ''}">${esc(mad(l.c))}</b></li>`;
 }
@@ -53,8 +49,8 @@ function html() {
     h += `<form class="bk-f" data-bk-form><label>${esc(t('svc'))}<select name="ev" data-bk-dr="ev"><option value="">${esc(t('none'))}</option>${d.recent.map(r => `<option value="${esc(r.id)}" ${st.dr.ev === r.id ? 'selected' : ''}>${esc(day(r.day))} · ${esc(r.text.slice(0, 70))}</option>`).join('')}</select></label>
       <label>${esc(t('concept'))}<input name="concept" maxlength="80" required data-bk-dr="concept" value="${esc(st.dr.concept)}"></label>
       <label>${esc(t('amount'))}<input name="amount" inputmode="decimal" required data-bk-dr="amount" value="${esc(st.dr.amount)}"></label>
-      ${st.err ? `<p class="er">${esc(st.err)}</p>` : ''}<button class="bt" ${st.busy ? 'disabled' : ''}>${esc(t('send'))}</button></form>`;
-  } else h += `<button class="bt s" data-bk-open>${esc(t('declare'))}</button>`;
+      ${st.err ? `<p class="er">${esc(st.err)}</p>` : ''}<button class="bt go" ${st.busy ? 'disabled' : ''}>${esc(t('send'))}</button></form>`;
+  } else h += `<button class="bt ghost full" data-bk-open>${esc(t('declare'))}</button>`;
   if (d.collab.length) h += `<ul class="bk-c">${d.collab.map(c => `<li><span>${esc(c.concept)}<small>${esc(day(c.at.slice(0, 10)))}</small></span><i class="${c.status}">${esc(t('st_' + c.status))}</i><b>${c.status === 'ok' ? esc(mad(c.share_c)) : ''}</b></li>`).join('')}</ul>`;
   return h + `<p class="fn">${esc(t('note'))}</p>`;
 }
@@ -69,5 +65,5 @@ document.addEventListener('submit', async e => {
   catch (x) { st.err = x.message === 'err' ? '' : x.message; }
   st.busy = false; rerender();
 });
-window.SVBank = { html, load, setup(o) { lang = o.lang; esc = o.esc || esc; rerender = o.rerender || rerender; }, reset() { st.data = null; st.form = false; st.ok = ''; } };
+window.SVBank = { html, load, setup(o) { lang = o.lang; esc = o.esc || esc; if (o.api) call = o.api; rerender = o.rerender || rerender; }, reset() { st.data = null; st.form = false; st.ok = ''; } };
 })();

@@ -42,7 +42,9 @@ function pay_method_ready(string $m): bool {
     if ($g === 'none' || !isset(PAY_METHODS[$m])) return false;
     if ($m === 'card') return true;
     if ($g === 'sandbox') return $m !== 'paypal';       // simulacion para probar la lista; nunca mueve dinero
-    return $g === 'payzone' && in_array($m, ['gpay', 'apple'], true) && pay_method_code($m) !== '';
+    if ($g !== 'payzone') return false;
+    if ($m === 'apple') return true;   // Payzone ya muestra el boton de Apple Pay en su pagina (verificado): sin codigo, el cliente llega a esa misma pagina y lo toca alli; el codigo solo servira para abrirlo directo
+    return $m === 'gpay' && pay_method_code($m) !== '';
 }
 function pay_methods_on(): array {
     $on = []; try { $on = json_decode((string)nt_meta_get('pay_methods'), true) ?: []; } catch (Throwable $e) {}
@@ -250,16 +252,16 @@ function pay_methods_page(array $u): never {
         }
     }
     $on = pay_methods_on(); $gw = pay_cfg()['gateway'];
-    $why = ['gpay' => 'Payzone doit d\'abord l\'activer sur votre compte, puis il faut renseigner son code dans la configuration du serveur.', 'apple' => 'Payzone doit d\'abord l\'activer sur votre compte (et vérifier le domaine saborvoyage.com), puis il faut renseigner son code dans la configuration du serveur.', 'paypal' => 'Aucun prestataire n\'est branché derrière PayPal : Payzone ne le traite pas.'];
+    $why = ['gpay' => 'Payzone doit d\'abord l\'activer sur votre compte, puis il faut renseigner son code dans la configuration du serveur.', 'apple' => '', 'paypal' => 'Aucun prestataire n\'est branché derrière PayPal : Payzone ne le traite pas.'];
     $rows = '';
     foreach (PAY_METHODS as $k => $label) {
         $ready = pay_method_ready($k); $shown = $k === 'card' ? $gw !== 'none' : (!empty($on[$k]) && $ready);
         $st = $k === 'card' ? ($gw === 'none' ? 'Fermé' : 'Toujours affiché') : (!$ready ? 'Pas encore possible' : (!empty($on[$k]) ? 'Affiché sur le site' : 'Masqué'));
         $rows .= '<label class="ch-sw row"><span><b>' . h($label) . '</b>' . (!$ready && $k !== 'card' ? '<small>' . h($why[$k]) . '</small>' : '') . '</span><span class="bd ' . ($shown ? 'bd-paid' : 'bd-pending') . '">' . h($st) . '</span>'
-            . '<input type="checkbox" role="switch" name="m[' . $k . ']" value="1"' . (!empty($on[$k]) ? ' checked' : '') . ($k === 'card' || !can_edit($u) ? ' disabled' : '') . '></label>';
+            . '<input type="checkbox" role="switch" name="m[' . $k . ']" value="1"' . (!empty($on[$k]) ? ' checked' : '') . ($k === 'card' || !can_edit($u) ? ' disabled' : ' onchange="this.form.submit()"') . '></label>';
     }
     $inner = '<h1>Moyens de paiement</h1>' . nt_flash($err, $ok)
-      . '<p class="pg-s">Ce que vos clients voient au moment de payer. Un moyen n\'apparaît que s\'il est activé ici <b>et</b> prêt côté prestataire.</p>'
+      . '<p class="pg-s">Ce que vos clients voient au moment de payer. Un moyen n\'apparaît que s\'il est activé ici <b>et</b> prêt côté prestataire. Chaque interrupteur s\'enregistre tout seul ; l\'état à droite confirme ce que voient les clients.</p>'
       . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><div class="tr-gc">' . $rows . '</div>'
       . (can_edit($u) ? '<p><button class="sv-btn">Enregistrer</button></p>' : '') . '</form>';
     shell($u, 'pm', 'Moyens de paiement', $inner);
