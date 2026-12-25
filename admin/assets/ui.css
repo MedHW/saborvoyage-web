@@ -750,3 +750,39 @@ body.ui .cl-link input,body.ui code,body.ui textarea.mono{font-family:ui-monospa
 @media(prefers-reduced-motion:reduce){
   body.ui *,body.ui *::before,body.ui *::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
+
+/* Équipe : liste claire, mêmes gabarits que l'application (rayon 12, pastilles, trait fin). */
+.sv-tm-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 20px}
+.sv-tm-top p{margin:0;color:var(--mute);font-size:15px;max-width:44ch}
+.sv-tm-top>span{display:flex;gap:8px;flex-wrap:wrap}
+.sv-tm-pill{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:14.5px;text-decoration:none;transition:border-color .16s,background .16s}
+.sv-tm-pill:hover{border-color:var(--clay)}.sv-tm-pill.pri{background:var(--ink);border-color:var(--ink);color:#fff}.sv-tm-pill.pri:hover{background:var(--clay);border-color:var(--clay)}
+.sv-tm-g{margin:24px 0 0;max-width:920px}
+.sv-tm-g>header{border:0;padding:0;margin:0 0 8px;align-items:center}
+.sv-tm-g h2{font-size:17px;font-weight:650;display:flex;align-items:center;gap:8px}
+.sv-tm-n{font-size:12.5px;font-weight:600;color:var(--mute);background:var(--line2,#F0EBE0);border-radius:999px;padding:1px 9px}
+.sv-tm-g header p{font-size:13.5px;max-width:62ch}
+.sv-tm-add{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px;font-weight:600}
+.sv-tm-add:hover{border-color:var(--clay);color:var(--clay)}
+.sv-tm-g.empty{margin-top:12px;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.sv-tm-g.empty>header{margin:0}.sv-tm-g.empty h2{font-size:15px;font-weight:600}.sv-tm-g.empty p{margin-top:1px}
+.sv-tm-grid{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sv-tm-c{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:68px;border:0;border-radius:0;border-top:1px solid var(--line2,#F0EBE0);background:none;transform:none!important}
+.sv-tm-c:first-child{border-top:0}.sv-tm-c:hover{background:var(--paper);border-color:var(--line2,#F0EBE0)}
+.sv-tm-ci{flex:1}.sv-tm-ci b{font-size:16px;font-weight:600}
+.sv-tm-go{flex:none;width:8px;height:8px;border-top:1.6px solid var(--mute);border-right:1.6px solid var(--mute);transform:rotate(45deg);opacity:.55;margin-inline:4px 2px}
+.sv-tm-b{border-radius:999px;padding:2px 10px;background:var(--paper)}.sv-tm-b.on{background:var(--clay-bg)}
+.sv-tm-app{margin:32px 0 8px;max-width:920px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.sv-tm-qr{display:flex;gap:16px;align-items:center}.sv-tm-qr>svg,.sv-tm-qr>img{flex:none;width:132px;height:132px;border-radius:8px;border:1px solid var(--line2,#F0EBE0)}
+.sv-tm-qr h2{margin:0 0 4px;font-size:17px;font-weight:650}.sv-tm-qr p{margin:0 0 8px;color:var(--mute);font-size:14px}
+.sv-tm-cron{margin-top:12px;border-top:1px solid var(--line2,#F0EBE0);padding-top:12px}
+.sv-tm-cron summary{cursor:pointer;font-weight:600;font-size:14.5px}.sv-tm-cron p{color:var(--mute);font-size:13.5px;margin:8px 0 0}.sv-tm-cron code{overflow-wrap:anywhere}
+@media(max-width:640px){.sv-tm-top>span{width:100%}.sv-tm-top .sv-tm-pill{flex:1;justify-content:center}.sv-tm-g>header{flex-wrap:wrap}.sv-tm-qr{flex-direction:column;align-items:flex-start}.sv-tm-c{padding:12px}}
+.sv-tm-g,.sv-tm-app{box-sizing:border-box}
+.sv-tm-pill{white-space:nowrap}
+.sv-tm-g>header>div{display:grid;gap:2px;min-width:0}.sv-tm-g header p{margin:0}
+.sv-tm-g.empty>header{min-height:0;padding:0}
+@media(max-width:640px){.sv-tm-top>span{flex-direction:column}.sv-tm-g>header{flex-wrap:nowrap;align-items:flex-start}.sv-tm-add{flex:none}}
+@media(max-width:640px){.sv-tm-g>header{flex-direction:row!important;align-items:center}.sv-tm-g>header>div{flex:1}}
+.sv-tm-g>header>div{align-content:start}.sv-tm-g h2,.sv-tm-g header p{margin:0!important;line-height:1.3}
+.sv-tm-g>header{min-height:0!important;height:auto!important}
