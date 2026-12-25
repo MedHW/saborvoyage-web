@@ -799,3 +799,8 @@ body.ui .cl-link input,body.ui code,body.ui textarea.mono{font-family:ui-monospa
 .sv-tm-sec .sv-txt{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--bad,#A8332A);font-weight:600;font-size:13.5px;text-decoration:none;cursor:pointer}
 .sv-tm-sec .sv-txt:hover{border-color:var(--bad,#A8332A)}
 .sv-tm-f .sv-btn,.sv-tm-sec .sv-btn{border-radius:999px;min-height:48px}
+
+/* Boutons du panneau : pastille, comme dans l'application */
+body.ui .sv-btn,.sv-btn{border-radius:999px;min-height:44px;padding-inline:20px}
+body.ui .sv-btn.sm,.sv-btn.small{min-height:36px}
+.flt{align-items:end}
