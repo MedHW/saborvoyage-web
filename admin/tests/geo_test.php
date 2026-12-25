@@ -33,6 +33,7 @@ ok(!q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_cycas'])->fetch(), 'migración 
 $d = doc_get('acc', 'majorelle'); unset($d['geo']); doc_put('acc', 'majorelle', $d, 't');
 (function () { doc_all(); })();
 ok(!isset(doc_get('acc', 'majorelle')['geo']), 'migración : si el admin borra la posición, no vuelve sola');
+ok(max(array_map(fn($id) => strlen(geo_seed_key($id)), array_keys(GEO_SEED))) <= 40 && geo_seed_key('villa') === 'geo_seed_villa', 'migración : ninguna marca pasa de 40 caracteres (límite de meta.k en MariaDB)');
 /* segunda pasada : la villa sembrada con el primer punto pasa al punto corregido ; una puesta a mano no */
 $seed2 = function (array $geo) {
     foreach (['docs', 'meta'] as $t) db()->exec("DELETE FROM $t");
