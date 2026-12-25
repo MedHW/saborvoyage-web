@@ -62,3 +62,14 @@ input,textarea,select{border-radius:var(--r)}
 .tiles{margin-bottom:var(--s3)}
 .fn{text-align:center}
 .fn{text-align:center}
+/* Gains */
+.bk-big{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4);position:relative;overflow:hidden}
+.bk-big::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:6px;background:var(--clay)}
+.bk-big small{color:var(--mute);font-size:13.5px}.bk-big span{color:var(--mute)!important}.bk-big b{font-size:36px}
+.bk-sec{font-size:12.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:var(--s4) 2px var(--s2)}
+.bk-w{border-radius:var(--r)}.bk-f input,.bk-f select{border-radius:var(--r);min-height:48px}
+/* viaje por etapas, hojas y formularios */
+.tr-c,.cam,.trip textarea,.trip .ln{border-radius:var(--r)}
+.sl,.tr-all{border-radius:999px}
+.onb input,.addf input,.vcard textarea,.vcard input{border-radius:var(--r);min-height:48px}
+.addf,.onb{border-radius:var(--r)}
