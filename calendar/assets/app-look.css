@@ -73,3 +73,7 @@ input,textarea,select{border-radius:var(--r)}
 .sl,.tr-all{border-radius:999px}
 .onb input,.addf input,.vcard textarea,.vcard input{border-radius:var(--r);min-height:48px}
 .addf,.onb{border-radius:var(--r)}
+/* À traiter : les textes longs passent à la ligne au lieu d'être coupés */
+.opn .svt-m b,.opn .svt-m small,.al .svc-im b,.al .svc-im b u,.al .svc-im>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.opn .svt-i{align-items:flex-start;border-radius:0}
+.opn{border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
