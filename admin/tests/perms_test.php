@@ -145,7 +145,7 @@ foreach (['mohamed' => ['tr', 'ex', 'ac'], 'recep' => ['tr', 'ex', 'ac'], 'coord
 /* ---------- 3b. Dossier d'un service : étapes du chauffeur, photos privées, validation ---------- */
 $im = imagecreatetruecolor(320, 240); imagefill($im, 0, 0, imagecolorallocate($im, 200, 180, 150)); imagestring($im, 5, 20, 100, 'MANIFESTE Dupont ' . mt_rand(), imagecolorallocate($im, 0, 0, 0)); ob_start(); imagejpeg($im, null, 80); $jpg = 'data:image/jpeg;base64,' . base64_encode(ob_get_clean());
 $rT3 = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rT3-out", 'Chofer', 'x', $now]);
-$ev = "$rT3-out"; $cn = 0; $do = function (Nav $b, string $act, array $x = [], ?string $e = null) use ($C, $ev, &$cn) { return $b->go("$C/app/api/task", ['_json' => true, 'ev' => $e ?? $ev, 'act' => $act, 'cid' => 'perms-test-' . ++$cn] + $x); };
+$ev = "$rT3-out"; $cn = 0; $do = function (Nav $b, string $act, array $x = [], ?string $e = null) use ($C, $ev, &$cn) { if ($act === 'odo_start' && !isset($x['car']) && function_exists('veh_cars') && ($vc = veh_cars())) $x['car'] = (int)$vc[0]['id'];   /* unión 188+190: con coches dados de alta, el contador se apunta a UN coche */ return $b->go("$C/app/api/task", ['_json' => true, 'ev' => $e ?? $ev, 'act' => $act, 'cid' => 'perms-test-' . ++$cn] + $x); };
 $dr = app('chofer'); $ot = app('otro');
 ok($do($ot, 'start')[0] === 403, 'dossier · un autre chauffeur ne commence pas le service');
 ok($do($dr, 'manifest', ['img' => $jpg])[0] === 409, 'dossier · rien avant de commencer');

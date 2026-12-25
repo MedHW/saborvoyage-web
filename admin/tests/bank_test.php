@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_bank_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'team_views', 'dcr', 'bank'] as $f) require_once "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'dcr', 'bank'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
@@ -93,7 +93,7 @@ ok((int)q('SELECT COALESCE(SUM(amount_c),0) s FROM amb_payouts')->fetch()['s'] =
 
 /* --- permisos de las pantallas de dirección --- */
 foreach (['owner' => true, 'manager' => false, 'reception' => false, 'viewer' => false] as $role => $exp) ok(bank_allowed(['role' => $role]) === $exp, "página /gains: $role " . ($exp ? 'sí' : 'NO'));
-ok(app_tabs($d1) === ['day', 'cal', 'bank', 'msg', 'acc'], 'el chófer tiene la pestaña Gains');
+ok(app_tabs($d1) === ['day', 'cal', 'veh', 'bank', 'msg', 'acc'], 'el chófer tiene la pestaña Gains');   /* unión 188+189: Véhicule y Gains juntos */
 foreach (['boss', 'coord', 'stays', 'tours'] as $r) { $u = ['role' => $r, 'level' => 'edit', 'cals' => 'tr,ex,ac', 'username' => 'x']; ok(!in_array('bank', app_tabs($u), true), "$r no tiene pestaña Gains"); }
 
 foreach (['bookings', 'cal_assign', 'app_svc', 'bank_lines', 'bank_collab', 'bank_payouts', 'bank_vals', 'promo_codes', 'promo_campaigns'] as $t) db()->exec("DELETE FROM $t");
