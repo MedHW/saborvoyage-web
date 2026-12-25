@@ -27,7 +27,7 @@ db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM users'); db()->exec(
 const PW = 'clave-de-prueba-1'; $now = gmdate('Y-m-d H:i:s');
 $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$u, ucfirst($u), $role, pw_hash(PW), $now, $scope]); };
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
-$adm('jefe', 'owner'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
+$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
 $cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('vehdrv', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Reservas con marcas fáciles de buscar ---------- */
@@ -69,7 +69,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi'];
+$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/users', '/reservations-externes'],
@@ -85,6 +85,20 @@ ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/
 $b = admin('lector'); foreach (['/calendriers', '/telegram', '/promos', '/users'] as $p) { [, $t] = $b->go($A . $p); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t), "lectura · $p sin enlaces secretos"); }
 $sc = $uid('users', 'nada'); [$c] = $b->go("$A/users/a/$sc", ['do' => 'role', 'role' => 'owner', 'csrf' => 'x']); ok(q('SELECT role FROM users WHERE id=?', [$sc])->fetch()['role'] === 'viewer', 'lectura no cambia roles');
 
+/* Reservas de ENSAYO: solo propietarios, comprobado en el servidor (no solo ocultando el botón) */
+$tot0 = (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'];
+foreach (['gestor', 'recep', 'lector', 'soloresa', 'nada'] as $as) { $nv = admin($as); [$c, $t] = $nv->go("$A/essais"); ok($c === 403 || $c === 302, "essais · $as no abre la página ($c)");
+    foreach ([['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00'], ['do' => 'mode', 'min' => '60'], ['do' => 'purge_all'], ['do' => 'purge', 'ref' => $rT]] as $post) { $nv->go("$A/essais", $post + ['csrf' => 'x']); } }
+ok((int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $tot0, 'essais · ningún no-propietario crea ni borra nada');
+ok(essai_active() === false, 'essais · ningún no-propietario abre el modo ensayo');
+ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · una reserva real sobrevive a los intentos de borrado');
+[, $t] = admin('gestor')->go("$A/reservations"); ok(!str_contains($t, 'href="/essais"'), 'essais · el gestor ni siquiera ve el enlace del menú');
+[, $t] = admin('jefe')->go("$A/reservations"); ok(str_contains($t, 'href="/essais"'), 'essais · el propietario sí lo ve');
+$jb = admin('jefe'); $tk = $jb->csrf("$A/essais");
+$jb->go("$A/essais", ['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00', 'pax' => '2', 'name' => 'Cliente', 'price' => '300', 'csrf' => $tk]);
+$er = q("SELECT * FROM bookings WHERE is_test=1 AND details LIKE '%test_demo%' ORDER BY id DESC LIMIT 1")->fetch(); ok($er !== false, 'essais · el propietario crea un ensayo');
+$jb->go("$A/essais", ['do' => 'purge', 'ref' => $rT, 'csrf' => $tk]); ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · el propietario tampoco puede borrar una reserva real');
+$jb->go("$A/essais", ['do' => 'purge', 'ref' => $er['ref'], 'csrf' => $tk]); ok(q('SELECT 1 FROM bookings WHERE ref=?', [$er['ref']])->fetch() === false, 'essais · el propietario borra su ensayo');
 $csrf = admin('lector'); [$c, $t] = $csrf->go("$A/reservations-externes", ['do' => 'create', 'kind' => 'transfer', 'csrf' => 'x']); ok($c === 403, 'lectura no crea reservas externas');
 foreach (['jefe' => true, 'recep' => true, 'lector' => false, 'soloresa' => false, 'nada' => false] as $as => $y) ok((admin($as)->go("$A/api/lieux?q=x")[0] !== 403) === $y, "búsqueda de lugares · $as");
 $b = admin('recep'); [, $t] = $b->go("$A/reservations-externes"); ok(leaks($t) === '', 'recepción: reservas externas sin importes');

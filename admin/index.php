@@ -527,6 +527,7 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 
 if ($path === '/clients') clients_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }

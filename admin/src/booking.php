@@ -8,6 +8,7 @@ require_once __DIR__ . "/geo.php";   // posición Google Maps de los alojamiento
 const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'failed' => 'Paiement refusé', 'expired' => 'Expirée', 'cancelled' => 'Annulée', 'refunded' => 'Remboursée'];
 const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'];
 require_once __DIR__ . '/promo.php';
+require_once __DIR__ . '/essai.php';
 require_once __DIR__ . '/chauf.php';
 require_once __DIR__ . '/ambassadors.php';
 
@@ -569,7 +570,7 @@ function acc_clash(string $acc, string $unit, string $a, string $b, string $exce
     $cal = doc_get('cal', $acc . '--' . $unit)['blocks'] ?? [];
     foreach ($cal as $k) if (($k['t'] ?? '') !== $exceptRef && $k['a'] < $b && $a < $k['b']) return $k;
     $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
-    $r = q("SELECT ref, starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>? AND ip<>?)) LIMIT 1",
+    $r = q("SELECT ref, starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND is_test=0 AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>? AND ip<>?)) LIMIT 1",
            [$acc, $unit, $exceptRef, $b, $a, $hold, $ignoreIp])->fetch();
     return $r ?: null;
 }
@@ -597,8 +598,9 @@ function booking_create(array $in): array {
     $p = price_booking($in);
     $p['details']['pay_method'] = $meth;
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
-    $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? '');
-    if ($pcode !== '') {
+    $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
+    if ($pcode !== '' && essai_is_code($pcode)) { essai_gate(); $essai = true; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_web' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // código de ensayo: solo con el modo ensayo abierto por un propietario
+    elseif ($pcode !== '') {
         // la même personne qui réessaie après un paiement abandonné ou refusé retrouve son code : on libère la retenue de ses essais encore en attente
         try { promo_ensure(); foreach (q("SELECT ref FROM bookings WHERE status='pending' AND promo_code=? AND LOWER(email)=?", [$pcode, mb_strtolower($mail)])->fetchAll() as $old) promo_release($old['ref']); } catch (Throwable $e) {}
         [$promo, $disc] = promo_validate($pcode, $p['kind'], $mail, $p['total_c'], '', $mode);
@@ -620,6 +622,7 @@ function booking_create(array $in): array {
     $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
     $lang = booking_lang($in);
     $ref = new_ref($p['kind']);
+    if ($essai) return essai_web_finish($p, $mode, $due, $name, $mail, $tel, $lang, $ref, $ip);
     if ($promo) promo_reserve($promo, $ref);   // atomico: si otra reserva lo retuvo antes, falla aqui, antes de crear nada
     try {
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at)

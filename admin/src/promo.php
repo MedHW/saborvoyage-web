@@ -260,6 +260,7 @@ function promo_api_check(array $in): array {
     $code = promo_norm($in['code'] ?? ''); $kind = (string)($in['kind'] ?? ''); $email = s_clean($in['email'] ?? '', 160); $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     if (!isset(B_KIND[$kind])) throw new BookingError('Type de réservation inconnu.');
     if (strlen($code) < PROMO_MIN_LEN) promo_fail();
+    if (essai_is_code($code)) return essai_check_reply();   // código de ensayo del equipo (solo con el modo ensayo abierto)
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();

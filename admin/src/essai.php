@@ -1,0 +1,160 @@
+<?php
+declare(strict_types=1);
+/* Réservations d'ESSAI (équipe) · pour répéter face à face avec les chauffeurs, la réception et la direction.
+   Elles vivent dans la même table `bookings` et suivent exactement le même chemin qu'une réservation réelle (calendriers, attribution,
+   avis au chauffeur, application, service par étapes), mais portent is_test=1 + details.test_demo=1 : jamais dans la comptabilité,
+   les statistiques réelles, les factures réelles, les commissions des ambassadeurs, les gains des chauffeurs ni les avis Telegram.
+   Deux entrées :
+   · l'application / l'admin, par un PROPRIÉTAIRE (page /essais) ;
+   · le site public, avec le code PRUEBAREALSIMO, seulement quand un propriétaire a ouvert le « mode essai » pour une durée limitée.
+   Seules les réservations portant le marqueur test_demo / app_demo peuvent être supprimées ici, et définitivement : une réservation réelle
+   ou marquée TEST à la main n'est jamais touchée (règle du 24-12 : on n'efface pas de réservations réelles). */
+
+const ESSAI_CODE = 'PRUEBAREALSIMO';
+const ESSAI_MAX_MIN = 480;     // durée maximale d'un mode essai ouvert
+const ESSAI_WEB_MAX = 30;      // réservations d'essai du site gardées au plus par 24 h
+const ESSAI_WEB_IP = 5;        // et par adresse IP et par heure
+
+function essai_is_code(string $c): bool { return $c === ESSAI_CODE; }
+function essai_meta_get(string $k): string { try { $r = q('SELECT v FROM meta WHERE k=?', [$k])->fetch(); return $r ? (string)$r['v'] : ''; } catch (Throwable $e) { return ''; } }
+function essai_meta_set(string $k, string $v): void {
+    if (q('UPDATE meta SET v=? WHERE k=?', [$v, $k])->rowCount() < 1) { try { q('INSERT INTO meta (k,v) VALUES (?,?)', [$k, $v]); } catch (Throwable $e) { q('UPDATE meta SET v=? WHERE k=?', [$v, $k]); } }
+}
+/** Fin du mode essai du site (UTC), ou '' s'il est fermé ou expiré. */
+function essai_until(): string { $v = essai_meta_get('essai_until'); return ($v !== '' && $v > now_utc()) ? $v : ''; }
+function essai_active(): bool { return essai_until() !== ''; }
+/** Le code ne marche que pendant le mode essai ; sinon il se comporte comme n'importe quel code inconnu (aucune piste), et le nombre d'essais est borné. */
+function essai_gate(): void {
+    if (!essai_active()) promo_fail();
+    $n = (int)q("SELECT COUNT(*) c FROM bookings WHERE is_test=1 AND details LIKE '%\"test_web\":1%' AND created_at>?", [gmdate('Y-m-d H:i:s', time() - 86400)])->fetch()['c'];
+    $i = (int)q("SELECT COUNT(*) c FROM bookings WHERE is_test=1 AND details LIKE '%\"test_web\":1%' AND ip=? AND created_at>?", [client_ip(), gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'];
+    if ($n >= ESSAI_WEB_MAX || $i >= ESSAI_WEB_IP) throw new BookingError('Trop de demandes, réessayez plus tard.', 429);
+}
+/** Réponse de /api/promo/check pour le code d'essai : aucune remise, le site affiche seulement que c'est un essai. */
+function essai_check_reply(): array { essai_gate(); return ['ok' => true, 'code' => ESSAI_CODE, 'type' => 'test', 'value' => 0, 'full_only' => false, 'scope' => array_keys(B_KIND), 'min_pay' => 0]; }
+
+/** Réservation d'essai prise depuis le site : même prix, mêmes contrôles et mêmes suites qu'une vraie, mais sans paiement et sans message de plus à un tiers. */
+function essai_web_finish(array $p, string $mode, int $due, string $name, string $mail, string $tel, string $lang, string $ref, string $ip): array {
+    $now = now_utc();
+    q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,promo_code,is_test)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [$ref, $p['kind'], 'pending', $mode, 'MAD', $p['total_c'], $due, 'MAD', $due, $name, $mail, $tel, $lang, $p['item_id'], $p['unit_id'], mb_substr($p['label'], 0, 200), $p['starts'], $p['ends'],
+       json_encode($p['details'], JSON_UNESCAPED_UNICODE), 'essai', 'Essai depuis le site (code ' . ESSAI_CODE . ')', $ip, $now, $now, ESSAI_CODE, 1]);
+    $b = booking_get($ref);
+    audit('essai_cree', null, 'booking', $ref, B_KIND[$p['kind']] . ' d\'essai prise depuis le site · ' . $name);
+    booking_apply_result($b, ['final' => true, 'ok' => true, 'amount_c' => $due, 'currency' => 'MAD', 'tx' => 'ESSAI-' . $ref, 'raw' => ['essai' => 1]]);
+    if (function_exists('app_rev_bump')) app_rev_bump();
+    return ['ref' => $ref, 'k' => book_k($ref), 'pay_url' => public_base() . lang_prefix($lang) . '/paiement/' . $ref . '/' . book_k($ref), 'test' => true];
+}
+
+/* ---------- Suppression définitive (uniquement ce qui porte le marqueur d'essai) ---------- */
+function essai_marked(array $b): bool { return (int)$b['is_test'] === 1 && (strpos((string)$b['details'], '"test_demo":1') !== false || strpos((string)$b['details'], '"app_demo":1') !== false); }
+/** Efface une réservation d'essai et tout ce qu'elle a produit (service, photos, chat, avis, gains, factures TEST…). Renvoie false si elle n'est pas un essai. */
+function essai_purge(string $ref, ?array $u): bool {
+    ensure_booking_schema();
+    $b = booking_get($ref);
+    if (!$b || !essai_marked($b)) return false;
+    try { if ((int)q('SELECT COUNT(*) c FROM invoices WHERE booking_id=? AND test=0', [$b['id']])->fetch()['c'] > 0) return false; } catch (Throwable $e) {}   // jamais de pièce comptable réelle
+    $evs = [$ref, $ref . '-out', $ref . '-back', $ref . '-co'];
+    $in = implode(',', array_fill(0, count($evs), '?'));
+    try { foreach (q("SELECT name FROM app_file WHERE ev IN ($in)", $evs)->fetchAll() as $f) { $path = function_exists('app_file_path') ? app_file_path((string)$f['name']) : null; if ($path && is_file($path)) @unlink($path); } } catch (Throwable $e) {}
+    $del = function (string $sql, array $a) { try { q($sql, $a); } catch (Throwable $e) { /* table absente (installation plus ancienne) */ } };
+    foreach (['app_rec', 'app_file', 'app_task', 'app_svc', 'app_veh', 'app_msg', 'app_chat', 'cal_assign', 'bank_vals', 'bank_collab', 'bank_lines'] as $t) $del("DELETE FROM $t WHERE ev IN ($in)", $evs);
+    $del('DELETE FROM bank_lines WHERE ref=?', [$ref]);
+    $del('DELETE FROM bk_log WHERE ref=?', [$ref]);
+    $del('DELETE FROM mods WHERE ref=?', [$ref]);
+    $del('DELETE FROM invoices WHERE booking_id=? AND test=1', [$b['id']]);
+    $del('DELETE FROM payments WHERE booking_id=?', [$b['id']]);
+    $del('DELETE FROM pay_tokens WHERE booking_id=?', [$b['id']]);
+    $del('DELETE FROM st_bk WHERE ref=?', [$ref]);
+    $del('DELETE FROM st_ev WHERE x=? OR x=?', [$ref, $ref . '|test']);
+    $del('DELETE FROM bookings WHERE id=?', [$b['id']]);
+    audit('essai_supprime', $u, 'booking', $ref, 'Réservation d\'essai supprimée (' . $b['item_label'] . ').');
+    return true;
+}
+function essai_rows(): array {
+    ensure_booking_schema();
+    return q("SELECT * FROM bookings WHERE is_test=1 AND (details LIKE '%\"test_demo\":1%' OR details LIKE '%\"app_demo\":1%') ORDER BY id DESC LIMIT 200")->fetchAll();
+}
+function essai_purge_all(?array $u): int { $n = 0; foreach (essai_rows() as $b) if (essai_purge((string)$b['ref'], $u)) $n++; if ($n && function_exists('app_rev_bump')) app_rev_bump(); return $n; }
+
+/* ---------- Création depuis l'admin / l'application ---------- */
+function essai_place(string $id, string $what): array {
+    $b = loc_base()[$id] ?? null; if (!$b) throw new BookingError($what . ' : choisissez un lieu de la liste.');
+    return ['id' => $b['id'], 'name' => $b['name'], 'city' => $b['city'], 'type' => $b['type'], 'lat' => $b['lat'], 'lng' => $b['lng']];
+}
+function essai_create(array $in, array $u): string {
+    $k = (string)($in['kind'] ?? 'transfer'); if (!isset(DCR_KINDS[$k])) throw new BookingError('Type inconnu.');
+    $o = ['kind' => $k, 'name' => (string)($in['name'] ?? '') !== '' ? $in['name'] : 'Client', 'phone' => (string)($in['phone'] ?? '') !== '' ? $in['phone'] : '+212600000000', 'email' => '',
+          'price' => (string)($in['price'] ?? '0'), 'lang' => (string)($in['lang'] ?? 'fr'), 'date' => $in['date'] ?? '', 'time' => $in['time'] ?? '', 'pax' => $in['pax'] ?? 2, 'note' => 'ESSAI · ' . dcr_clean((string)($in['note'] ?? ''), 300), 'src' => 'Essai'];
+    if ($k === 'transfer') { $o['from'] = json_encode(essai_place((string)($in['from'] ?? ''), 'Départ')); $o['to'] = json_encode(essai_place((string)($in['to'] ?? ''), 'Arrivée')); $o['flight'] = dcr_clean((string)($in['flight'] ?? ''), 20); if (!empty($in['rdate'])) { $o['rdate'] = $in['rdate']; $o['rtime'] = $in['rtime'] ?? ''; } }
+    elseif ($k === 'chauf') { $o['from'] = json_encode(essai_place((string)($in['from'] ?? ''), 'Prise en charge')); $o['hours'] = $in['hours'] ?? 4; }
+    elseif ($k === 'exc') { $o['item'] = (string)($in['item'] ?? ''); if (!empty($in['hotel'])) $o['hotel'] = json_encode(essai_place((string)$in['hotel'], 'Prise en charge')); }
+    else { [$o['item'], $o['unit']] = array_pad(explode('|', (string)($in['acc'] ?? ''), 2), 2, ''); $o['end'] = $in['end'] ?? ''; }
+    return dcr_create($o, $u, true);
+}
+
+/* ---------- Page (propriétaires seulement : le contrôle est ici, côté serveur) ---------- */
+function essai_page(array $u): never {
+    if (($u['role'] ?? '') !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée aux propriétaires.</p>'); }
+    ensure_booking_schema(); ensure_tc_schema();
+    $self = '/essais'; $err = ''; $ok = $_SESSION['essai_ok'] ?? ''; unset($_SESSION['essai_ok']);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        $go = function (string $m) use ($self) { $_SESSION['essai_ok'] = $m; header('Location: ' . $self, true, 303); exit; };
+        if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : vérifiez et envoyez de nouveau.';
+        else {
+            $do = (string)($_POST['do'] ?? '');
+            if ($do === 'mode') {
+                $m = max(0, min(ESSAI_MAX_MIN, (int)($_POST['min'] ?? 0)));
+                essai_meta_set('essai_until', $m > 0 ? gmdate('Y-m-d H:i:s', time() + $m * 60) : '');
+                audit($m > 0 ? 'essai_mode_ouvert' : 'essai_mode_ferme', $u, 'site', 'essai', $m > 0 ? 'Mode essai du site ouvert pour ' . $m . ' min.' : 'Mode essai du site fermé.');
+                $go($m > 0 ? 'Mode essai ouvert pour ' . $m . ' min.' : 'Mode essai fermé.');
+            } elseif ($do === 'purge') {
+                $go(essai_purge((string)($_POST['ref'] ?? ''), $u) ? 'Essai supprimé.' : 'Essai introuvable.');
+            } elseif ($do === 'purge_all') {
+                $go(essai_purge_all($u) . ' essai(s) supprimé(s).');
+            } elseif ($do === 'create') {
+                try {
+                    $ref = essai_create($_POST, $u); $who = dcr_clean((string)($_POST['who'] ?? ''), 60);
+                    $as = $who === '' || dcr_assign($ref, $who, $u);
+                    $go('Essai créé : ' . $ref . ($who === '' ? '.' : ($as ? '. Le chauffeur est prévenu.' : '. Le chauffeur n\'a pas pu être attribué.')));
+                } catch (BookingError $e) { $err = $e->getMessage(); }
+            }
+        }
+    }
+    $cat = loc_base(); $opt = function (string $sel = '') use ($cat) { $s = ''; foreach ($cat as $c) $s .= '<option value="' . h($c['id']) . '"' . ($c['id'] === $sel ? ' selected' : '') . '>' . h($c['name']) . ' · ' . h($c['city']) . '</option>'; return $s; };
+    $t = time() + 3600; $t = (int)(ceil($t / 300) * 300); $tz = new DateTimeZone('Africa/Casablanca'); $d0 = (new DateTime('@' . $t))->setTimezone($tz);
+    $drv = array_column(q("SELECT name FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll(), 'name');
+    $dopt = '<option value="">À attribuer plus tard</option>'; foreach ($drv as $n) $dopt .= '<option>' . h($n) . '</option>';
+    $exc = ''; foreach (doc_all()['exc'] as $e) $exc .= '<option value="' . h((string)$e['id']) . '">' . h((string)($e['n'] ?? $e['id'])) . '</option>';
+    $acc = ''; foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $x) $acc .= '<option value="' . h($r['id'] . '|' . ($x['id'] ?? '')) . '">' . h((string)$r['name'] . ' · ' . (string)($x['n'] ?? '')) . '</option>';
+    $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
+    $until = essai_until(); $loc = $until !== '' ? (new DateTime($until . ' UTC'))->setTimezone($tz)->format('H:i') : '';
+    $sel = fn(string $l, string $n, string $o) => '<label class="sv-f"><span>' . $l . '</span><select name="' . $n . '">' . $o . '</select></label>';
+    $fld = fn(string $l, string $n, string $type = 'text', string $x = '', string $v = '') => field($l, $n, $type, $x, $v);
+    $form = '<form method="post" action="' . $self . '" class="sv-card g2" style="max-width:820px">' . $csrf . '<input type="hidden" name="do" value="create">'
+        . $sel('Service', 'kind', '<option value="transfer">Transfert</option><option value="chauf">Chauffeur privé</option><option value="exc">Excursion</option><option value="acc">Logement</option>')
+        . $sel('Départ (transfert) · prise en charge (chauffeur)', 'from', $opt('rak')) . $sel('Arrivée (transfert)', 'to', $opt())
+        . $sel('Excursion', 'item', '<option value="">—</option>' . $exc) . $sel('Logement', 'acc', '<option value="">—</option>' . $acc)
+        . $fld('Date (arrivée du logement)', 'date', 'date', 'required', $d0->format('Y-m-d')) . $fld('Heure', 'time', 'time', 'required', $d0->format('H:i'))
+        . $fld('Départ du logement', 'end', 'date', '', (clone $d0)->modify('+2 days')->format('Y-m-d')) . $fld('Durée du chauffeur (h)', 'hours', 'number', 'min="1" max="14"', '4')
+        . $fld('Personnes', 'pax', 'number', 'min="1" max="30" required', '2') . $fld('Nom du client', 'name', 'text', 'maxlength="60"', 'Client') . $fld('Prix total en MAD, à régler sur place', 'price', 'text', 'inputmode="decimal"', '300')
+        . $sel('Chauffeur', 'who', $dopt) . '<button class="sv-btn">Créer l\'essai</button></form>';
+    $rows = '';
+    foreach (essai_rows() as $b) {
+        $d = json_decode((string)$b['details'], true) ?: [];
+        $rows .= '<li class="dc-r"><div class="dc-w"><b>' . h(date('d/m', strtotime((string)$b['starts_on']))) . '</b><span>' . h((string)($d['time'] ?? $d['slot_label'] ?? $d['arr'] ?? '')) . '</span></div><div class="dc-m"><b>' . h((string)$b['item_label']) . '</b><span>' . h($b['ref'] . ' · ' . $b['customer_name'] . (!empty($d['test_web']) ? ' · site' : '')) . '</span></div>'
+            . '<form method="post" action="' . $self . '" class="dc-x" onsubmit="return confirm(\'Supprimer cet essai pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge"><input type="hidden" name="ref" value="' . h($b['ref']) . '"><button class="sv-btn ghost">Supprimer</button></form></li>';
+    }
+    $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><div class="dc"><h1>Réservations d\'essai</h1>'
+        . '<p class="dc-ban">Pour répéter avec l\'équipe. Elles fonctionnent comme les vraies (attribution, service par étapes, avis) mais ne comptent nulle part : ni comptabilité, ni statistiques, ni gains, ni commissions, ni message à un client réel.</p>'
+        . ($ok ? '<p class="rs-note ok" role="status">' . h($ok) . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
+        . '<h2>Code du site · ' . h(ESSAI_CODE) . '</h2><form method="post" action="' . $self . '" class="sv-card" style="max-width:820px">' . $csrf . '<input type="hidden" name="do" value="mode">'
+        . '<p>' . ($until !== '' ? 'Mode essai <b>ouvert</b> jusqu\'à ' . h($loc) . '. Le code est accepté sur le site.' : 'Mode essai <b>fermé</b>. Le code est refusé sur le site comme n\'importe quel code inconnu.') . '</p>'
+        . '<label class="sv-f"><span>Ouvrir pour (minutes, 8 h maximum)</span><input type="number" name="min" min="0" max="' . ESSAI_MAX_MIN . '" value="120"></label>'
+        . '<button class="sv-btn">Ouvrir</button> ' . ($until !== '' ? '<button class="sv-btn ghost" name="min" value="0" formnovalidate>Fermer maintenant</button>' : '') . '</form>'
+        . '<h2>Créer un essai</h2>' . $form
+        . '<h2>Essais en cours</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul><form method="post" action="' . $self . '" onsubmit="return confirm(\'Supprimer tous les essais pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge_all"><button class="sv-btn ghost">Tout supprimer</button></form>' : '<p class="hint">Aucun essai.</p>')
+        . '</div>';
+    shell($u, '/essais', 'Réservations d\'essai', $inner);
+}

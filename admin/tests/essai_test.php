@@ -1,0 +1,94 @@
+<?php
+declare(strict_types=1);
+/* Reservas de ENSAYO del equipo: código PRUEBAREALSIMO (solo con el modo ensayo abierto), creación desde el admin, que no cuenten en nada real y borrado definitivo
+   solo de lo marcado. Uso: php admin/tests/essai_test.php  (SQLite temporal, o SV_DSN/SV_USER/SV_PASS). */
+$sm = sys_get_temp_dir() . '/sv_es_' . getmypid();
+if (!getenv('SV_ES_CHILD')) {
+    file_put_contents($sm, "#!/bin/sh\ncat >> $sm.log\n"); chmod($sm, 0755);
+    passthru('SV_ES_CHILD=' . escapeshellarg($sm) . ' ' . escapeshellarg(PHP_BINARY) . ' -d sendmail_path=' . escapeshellarg($sm) . ' ' . escapeshellarg(__FILE__), $rc); @unlink($sm); @unlink($sm . '.log'); exit($rc);
+}
+$root = dirname(__DIR__); $conf = $root . '/config.local.php';
+if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
+$dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_es_' . getmypid() . '.db';
+register_shutdown_function(function () use ($conf) { @unlink($conf); });
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret',
+    'payments' => ['gateway' => 'payzone', 'min_form_ms' => 0, 'ip_hourly' => 999, 'ip_pending_acc' => 999], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com', 'public_url' => 'https://saborvoyage.test/'], true) . ';');
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify', 'reminder', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'task', 'bank', 'dcr'] as $f) require_once "$root/src/$f.php";
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
+$fail = 0; function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
+create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure(); ensure_tc_schema(); ensure_app_schema(); ensure_task_schema();
+$seed = json_decode((string)file_get_contents("$root/src/seed.json"), true);
+foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? [] as $i => $d) { $id = $d['id']; unset($d['id']); $d['o'] = $i; doc_put($k, $id, $d, 'install'); }
+doc_put('site', 'main', $seed['site'] ?? [], 'install'); mad_mark();
+db()->exec("DELETE FROM bookings WHERE ref LIKE 'SV-%'"); db()->exec("DELETE FROM meta WHERE k='essai_until'");
+$off = random_int(100, 3000); $day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * ($n + $off));
+$cat = doc_all(); $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0) { $exc = $e; break; }
+$acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
+$in = fn(array $x, string $promo = ESSAI_CODE) => $x + ['accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'promo' => $promo, 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
+$mkExc = fn(int $n) => $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day($n), 'n' => 2, 'hotel' => 'Riad Test']);
+
+/* --- código de ensayo: cerrado = como un código desconocido --- */
+$msg = ''; try { promo_api_check(['code' => ESSAI_CODE, 'kind' => 'exc', 'email' => 'a@b.co']); } catch (BookingError $e) { $msg = $e->getMessage(); }
+ok($msg !== '', 'modo ensayo cerrado: /api/promo/check rechaza el código');
+$msg2 = ''; try { promo_api_check(['code' => 'ZZZZZZZZZZ', 'kind' => 'exc', 'email' => 'a@b.co']); } catch (BookingError $e) { $msg2 = $e->getMessage(); }
+ok($msg === $msg2, 'mismo mensaje que un código inexistente (sin pistas)');
+$n0 = (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c']; $thrown = false;
+try { booking_create($mkExc(30)); } catch (BookingError $e) { $thrown = true; }
+ok($thrown && (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $n0, 'modo cerrado: no se crea ninguna reserva con el código');
+
+/* --- abierto por un propietario: reserva de la web, idéntica pero de ensayo --- */
+essai_meta_set('essai_until', gmdate('Y-m-d H:i:s', time() + 600));
+$r = promo_api_check(['code' => ESSAI_CODE, 'kind' => 'exc', 'email' => 'a@b.co']);
+ok($r['ok'] === true && $r['type'] === 'test' && $r['value'] === 0, 'modo abierto: el código se acepta y no rebaja nada');
+$res = booking_create($mkExc(30)); $b = booking_get($res['ref']); $d = json_decode((string)$b['details'], true);
+ok($b['status'] === 'paid' && (int)$b['is_test'] === 1 && b_test($b), 'reserva del código: pagada y marcada TEST');
+ok(!empty($d['test_demo']) && !empty($d['app_demo']) && !empty($d['test_web']), 'lleva los marcadores de ensayo');
+ok(str_starts_with((string)$b['customer_name'], 'TEST'), 'el nombre empieza por TEST');
+ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND ' . SV_SQL_REAL, [$b['ref']])->fetch()['c'] === 0, 'no cuenta como reserva real (contabilidad, stats, clientes)');
+ok($res['pay_url'] === 'https://saborvoyage.test/paiement/' . $b['ref'] . '/' . book_k($b['ref']), 'la web vuelve a la página de confirmación, sin pasar por Payzone');
+ok((int)q("SELECT COUNT(*) c FROM promo_codes WHERE code=?", [ESSAI_CODE])->fetch()['c'] === 0, 'no existe como código promo real (nada que canjear ni exportar)');
+$ev = array_filter(tc_events('ex', $b['starts_on'], $b['starts_on']), fn($e) => $e['ref'] === $b['ref']);
+ok(count($ev) === 1, 'sale en el calendario y en la app como una reserva normal');
+ok((int)q("SELECT COUNT(*) c FROM bookings WHERE status='paid' AND " . SV_SQL_REAL . ' AND ref=?', [$b['ref']])->fetch()['c'] === 0, 'no entra en los recordatorios ni en los avisos reales');
+/* alojamiento de ensayo: no bloquea fechas reales */
+$a = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $day(50), 'b' => $day(53), 'arr' => '17:30'])); $ba = booking_get($a['ref']);
+ok($ba['status'] === 'paid' && (int)$ba['is_test'] === 1, 'alojamiento de ensayo creado');
+ok(acc_clash((string)$acc['id'], (string)$unit['id'], $day(50), $day(53), '') === null, 'un alojamiento de ensayo no bloquea las fechas reales');
+/* tope por IP */
+$over = false; for ($i = 0; $i < 8; $i++) { try { booking_create($mkExc(31 + $i)); } catch (BookingError $e) { if ($e->http === 429) { $over = true; break; } } }
+ok($over, 'tope de ensayos por hora y por IP (429)');
+/* caduca */
+essai_meta_set('essai_until', gmdate('Y-m-d H:i:s', time() - 5));
+ok(!essai_active(), 'al caducar el modo ensayo se cierra solo');
+
+/* --- creación desde el admin (propietario) --- */
+$boss = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'owner', 'level' => 'edit'];
+$ref = essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day(20), 'time' => '14:00', 'pax' => 2, 'name' => 'Cliente', 'price' => '300'], $boss); $t = booking_get($ref);
+ok((int)$t['is_test'] === 1 && str_starts_with((string)$t['customer_name'], 'TEST') && (int)$t['total_c'] === 30000, 'transfer de ensayo creado desde el admin');
+$evs = array_filter(tc_events('tr', $day(20), $day(20)), fn($e) => $e['ref'] === $ref); ok(count($evs) === 1, 'sale en el calendario de trayectos');
+db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('abdel','Abdelghani','x','','view','" . gmdate('Y-m-d H:i:s') . "','driver')");
+$bossC = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
+[$okA] = tc_assign($bossC, $ref . '-out', 'Abdelghani'); ok($okA === true, 'se puede asignar a un chófer, como una real');
+$bad = 0; foreach (['', 'zz', 'rak'] as $to) { try { essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => $to, 'date' => $day(20), 'time' => '14:00'], $boss); $bad++; } catch (BookingError $e) {} }
+ok($bad === 0, 'solo lugares del catálogo (sin texto libre) y origen distinto de destino');
+bank_ensure(); $lc0 = (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'];
+$e1 = bank_confirm_task($ref . '-out', 'mohamed', 5000); $e2 = bank_post(1, 'task', 'task:' . $ref . '-out', $ref . '-out', $ref, 'x', $day(20), 5000, 'mohamed');
+ok($e1 === null && $e2 === null && (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'] === $lc0, 'un servicio de ensayo no genera ganancias del chófer');
+/* un trozo de servicio y su foto, para comprobar el borrado completo */
+q('INSERT INTO app_svc (ev,state,t_set,by_user,end_how,near) VALUES (?,?,?,?,?,?)', [$ref . '-out', 'doing', '', 'abdel', '', 0]);
+q('INSERT INTO bk_log (ref,ev,field,old_v,new_v,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [$ref, $ref . '-out', 'time', '', '', 'x', now_utc()]);
+
+/* --- borrado definitivo: solo lo marcado --- */
+$real = 'SV-TREAL01'; $now = now_utc();
+q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  [$real, 'transfer', 'paid', 'full', 'MAD', 10000, 10000, 'MAD', 10000, 'Cliente real', 'x@y.co', '+212600', 'fr', 'transfer', '', 'Transfert', $day(5), $day(5), '{"time":"10:00"}', 'payzone', '', '1.1.1.1', $now, $now, 10000, 0]);
+$man = 'SV-TMANU01'; q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  [$man, 'transfer', 'paid', 'full', 'MAD', 10000, 10000, 'MAD', 10000, 'Marcada a mano', 'x@y.co', '+212600', 'fr', 'transfer', '', 'Transfert', $day(5), $day(5), '{"time":"10:00"}', 'payzone', '', '1.1.1.1', $now, $now, 10000, 1]);
+ok(essai_purge($real, $boss) === false && booking_get($real) !== null, 'una reserva REAL nunca se borra');
+ok(essai_purge($man, $boss) === false && booking_get($man) !== null, 'una reserva marcada TEST a mano (sin marcador de ensayo) tampoco');
+ok(essai_purge($ref, $boss) === true && booking_get($ref) === null, 'el ensayo se borra del todo');
+ok((int)q("SELECT COUNT(*) c FROM app_svc WHERE ev LIKE ?", [$ref . '%'])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM bk_log WHERE ref=?', [$ref])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM cal_assign WHERE ev LIKE ?', [$ref . '%'])->fetch()['c'] === 0, 'desaparecen el servicio, la asignación y el historial');
+$cnt = essai_purge_all($boss); ok($cnt >= 2 && !essai_rows(), 'borrar todo deja cero ensayos');
+ok(booking_get($real) !== null && booking_get($man) !== null, 'tras borrar todo, las reservas reales siguen ahí');
+db()->exec("DELETE FROM bookings WHERE ref IN ('$real','$man')"); db()->exec("DELETE FROM cal_users WHERE username='abdel'");
+echo $fail ? "$fail fallos\n" : "OK\n"; exit($fail ? 1 : 0);
