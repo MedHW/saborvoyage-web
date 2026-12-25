@@ -116,3 +116,4 @@ html .sl{color:var(--invt)}html .sl.end{color:#fff}
 .ib.cap .ico,#lay .ib.cap .ico{display:block;flex:none;width:19px;height:19px}
 .ib.cap span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .act>.bt{flex:1 1 100%}
+@media(max-width:430px){.ib.cap,.act .ib.cap,#lay .ib.cap{padding:0 8px;gap:6px;font-size:13px}.act{gap:6px}}
