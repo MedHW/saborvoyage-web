@@ -9,11 +9,25 @@ function root_dir(): string { return dirname(__DIR__); }
 function cfg(): array {
     static $c = null;
     if ($c === null) {
-        $f = root_dir() . '/config.local.php';
+        $f = conf_file();
         $c = is_file($f) ? (require $f) : [];
+        if (essai_host() || !empty($c['essai_env'])) $c = essai_overrides($c);
     }
     return $c;
 }
+/** Entorno de PRUEBAS (essai.saborvoyage.com, admin-essai.…, calendar-essai.…): se reconoce por el nombre del sitio, sin depender de ninguna configuración, para que no pueda confundirse con lo real. */
+function essai_host(): bool { return (bool)preg_match('/^(admin-|calendar-)?essai\./i', (string)($_SERVER['HTTP_HOST'] ?? '')); }
+/** En el entorno de pruebas: pasarela simulada (nunca Payzone), ningún correo sale, sin Telegram, fotos en su propia carpeta y todo apunta a los sitios de prueba. */
+function essai_overrides(array $c): array {
+    $c['essai_env'] = true; $c['mail_off'] = true; $c['smtp'] = null; $c['telegram'] = []; $c['telegram_off'] = true; $c['files_local'] = true;
+    $c['payments'] = ['gateway' => 'sandbox', 'payzone' => []] + (is_array($c['payments'] ?? null) ? $c['payments'] : []);
+    $c['payments']['gateway'] = 'sandbox'; $c['payments']['payzone'] = [];
+    if (essai_host()) { $c['public_url'] = 'https://essai.saborvoyage.com/'; $c['cors'] = 'https://essai.saborvoyage.com'; unset($c['admin_url'], $c['calendar_url']); }
+    return $c;
+}
+/** Archivo de configuración: el del sitio real, o el del entorno de pruebas (otra base de datos; nunca se carga config.local.php desde un sitio de pruebas). */
+function conf_file(): string { return root_dir() . '/' . (essai_host() ? 'config.essai.php' : 'config.local.php'); }
+function essai_env(): bool { return !empty(cfg()['essai_env']); }
 
 function db(): PDO {
     static $pdo = null;

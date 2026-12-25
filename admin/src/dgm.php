@@ -485,7 +485,7 @@ function dgm_client_state(array $b, string $lang): array {
     if ($b['kind'] === 'acc') {
         $doc = doc_get('cal', $b['item_id'] . '--' . $b['unit_id']) ?? [];
         foreach ($doc['blocks'] ?? [] as $k) if (!empty($k['a']) && !empty($k['b']) && $k['b'] > today_ma() && ($k['t'] ?? '') !== $b['ref']) $blocked[] = ['a' => $k['a'], 'b' => $k['b']];
-        foreach (q("SELECT starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND ends_on>? AND status='paid'", [$b['item_id'], $b['unit_id'], $b['ref'], today_ma()])->fetchAll() as $r) $blocked[] = $r;
+        foreach (q("SELECT starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND is_test=0 AND ref<>? AND ends_on>? AND status='paid'", [$b['item_id'], $b['unit_id'], $b['ref'], today_ma()])->fetchAll() as $r) $blocked[] = $r;
     }
     $hist = [];
     foreach (dgm_list((string)$b['ref']) as $m) {

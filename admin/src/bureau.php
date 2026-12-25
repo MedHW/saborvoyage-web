@@ -249,6 +249,7 @@ function smtp_send(array $s, string $from, array $to, string $raw): void {
 function mailer_send($to, string $subject, string $text, string $html, array $opt = []): bool {
     $to = array_values(array_filter(array_map('trim', (array)$to), fn($t) => filter_var($t, FILTER_VALIDATE_EMAIL)));
     if (!$to) { mail_error('sans destinataire'); return false; }
+    if (!empty(cfg()['mail_off'])) { mail_error(''); mail_log($to, $subject, true, 'essai (non envoyé)'); return true; }   // entorno de pruebas: ningún correo sale
     $from = mail_from_addr();
     [$hdr, $body] = mime_build($from, $text, $html, $opt['attach'] ?? []);
     if (!empty($opt['replyTo']) && filter_var($opt['replyTo'], FILTER_VALIDATE_EMAIL)) $hdr[] = 'Reply-To: ' . $opt['replyTo'];

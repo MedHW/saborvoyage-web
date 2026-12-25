@@ -2,7 +2,7 @@
    (admin.saborvoyage.com/api/catalogue) responde, sustituyen a los de arranque y se avisa con 'sv:data'. */
 (function(){
 const SV=window.SV;
-const API=window.SV_API='https://admin.saborvoyage.com';
+const API=window.SV_API=/^essai\./i.test(location.hostname)?'https://admin-essai.saborvoyage.com':'https://admin.saborvoyage.com';   // el sitio de pruebas habla con su propio admin
 window.SV_MEDIA=API+'/uploads/';
 const S=window.Store={state:'wait',live:false};
 function norm(){

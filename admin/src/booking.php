@@ -8,6 +8,7 @@ require_once __DIR__ . "/geo.php";   // posición Google Maps de los alojamiento
 const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'failed' => 'Paiement refusé', 'expired' => 'Expirée', 'cancelled' => 'Annulée', 'refunded' => 'Remboursée'];
 const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'];
 require_once __DIR__ . '/promo.php';
+require_once __DIR__ . '/essai.php';
 require_once __DIR__ . '/chauf.php';
 require_once __DIR__ . '/ambassadors.php';
 
@@ -544,7 +545,7 @@ function price_booking(array $in): array {
         if ($km > 1500) throw new BookingError('Trajet trop long : contactez-nous.', 400, ['code' => 'far']);
         $lead = $ti['lead'];
         $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify("+$lead minutes")->format('Y-m-d H:i');
-        if ($d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . lead_label($lead) . ' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $lead]);
+        if (!essai_bypass() && $d . ' ' . $t < $limit) throw new BookingError('Réservation en ligne possible au moins ' . lead_label($lead) . ' avant la prise en charge. Pour un départ plus proche, écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'lead' => $lead]);
         $bands = doc_get('tarif', $tk)['bands'] ?? [];
         if (!$out && !$bands) $out = true;
         $vm = vehicle_mult($conf, doc_all()['fleet'], [doc_get('tarif', 'air')['bands'] ?? [], doc_get('tarif', 'city')['bands'] ?? []], $v['id']);
@@ -570,20 +571,20 @@ function acc_clash(string $acc, string $unit, string $a, string $b, string $exce
     $cal = doc_get('cal', $acc . '--' . $unit)['blocks'] ?? [];
     foreach ($cal as $k) if (($k['t'] ?? '') !== $exceptRef && $k['a'] < $b && $a < $k['b']) return $k;
     $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
-    $r = q("SELECT ref, starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>? AND ip<>?)) LIMIT 1",
+    $r = q("SELECT ref, starts_on a, ends_on b FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND ref<>? AND is_test=0 AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>? AND ip<>?)) LIMIT 1",
            [$acc, $unit, $exceptRef, $b, $a, $hold, $ignoreIp])->fetch();
     return $r ?: null;
 }
 
 /* ---------- Creacion ---------- */
-function booking_create(array $in): array {
+function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiBy: propietario que crea un ENSAYO desde /essais (sin anti-bots ni plazos; nunca desde la web pública)
     ensure_booking_schema();
-    $pc = pay_cfg();
-    if ($pc['gateway'] === 'none') throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
+    $pc = pay_cfg(); if ($essaiBy !== null) essai_bypass(true);
+    if ($pc['gateway'] === 'none' && $essaiBy === null) throw new BookingError('Le paiement en ligne n\'est pas encore ouvert.', 503, ['code' => 'closed']);
     $ip = client_ip();
     // anti-bots ligero: campo trampa que una persona no ve y tiempo minimo entre abrir el formulario y enviarlo
-    if (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms']) throw new BookingError('Réessayez dans un instant.', 429);
-    if ((int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
+    if ($essaiBy === null && (!empty($in['website']) || !isset($in['el']) || (int)$in['el'] < (int)$pc['min_form_ms'])) throw new BookingError('Réessayez dans un instant.', 429);
+    if ($essaiBy === null && (int)q('SELECT COUNT(*) c FROM bookings WHERE ip=? AND created_at>?', [$ip, gmdate('Y-m-d H:i:s', time() - 3600)])->fetch()['c'] >= (int)$pc['ip_hourly'])
         throw new BookingError('Trop de demandes, réessayez plus tard.', 429);
     $c = is_array($in['customer'] ?? null) ? $in['customer'] : [];
     $name = s_clean($c['name'] ?? '', 120); $mail = s_clean($c['email'] ?? '', 160); $tel = s_clean($c['phone'] ?? '', 40);
@@ -593,13 +594,16 @@ function booking_create(array $in): array {
     if (empty($in['accepted'])) throw new BookingError('Il faut accepter les conditions générales de vente.');
     /* metodo elegido: validado aqui; un metodo apagado o sin proveedor se rechaza (nunca cae en silencio a otro) */
     $meth = (string)($in['method'] ?? 'card'); if ($meth === '') $meth = 'card';
-    if (!in_array($meth, pay_methods_available(), true)) throw new BookingError('Ce moyen de paiement n\'est pas disponible. Choisissez la carte bancaire.', 422, ['code' => 'method']);
+    if ($essaiBy !== null) $meth = 'card';
+    if ($essaiBy === null && !in_array($meth, pay_methods_available(), true)) throw new BookingError('Ce moyen de paiement n\'est pas disponible. Choisissez la carte bancaire.', 422, ['code' => 'method']);
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
-    $p = price_booking($in);
+    try { $p = price_booking($in); } finally { essai_bypass(false); }
     $p['details']['pay_method'] = $meth;
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
-    $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? '');
-    if ($pcode !== '') {
+    $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
+    if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }
+    elseif ($pcode !== '' && essai_is_code($pcode)) { essai_gate(); $essai = true; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_web' => 1]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }   // código de ensayo: solo con el modo ensayo abierto por un propietario
+    elseif ($pcode !== '') {
         // la même personne qui réessaie après un paiement abandonné ou refusé retrouve son code : on libère la retenue de ses essais encore en attente
         try { promo_ensure(); foreach (q("SELECT ref FROM bookings WHERE status='pending' AND promo_code=? AND LOWER(email)=?", [$pcode, mb_strtolower($mail)])->fetchAll() as $old) promo_release($old['ref']); } catch (Throwable $e) {}
         [$promo, $disc] = promo_validate($pcode, $p['kind'], $mail, $p['total_c'], '', $mode);
@@ -608,7 +612,7 @@ function booking_create(array $in): array {
     }
     if (isset($in['expect']) && (int)round((float)$in['expect'] * 100) !== $p['total_c'])
         throw new BookingError('Le prix a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
-    if ($p['kind'] === 'acc') {
+    if ($p['kind'] === 'acc' && !$essai) {
         $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)$pc['hold_minutes']);
         // un nuevo intento de la misma persona sobre el mismo apartamento sustituye al anterior sin pagar
         q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='acc' AND status='pending' AND ip=? AND item_id=? AND unit_id=? AND created_at>?", [now_utc(), $ip, $p['item_id'], $p['unit_id'], $hold]);
@@ -621,6 +625,7 @@ function booking_create(array $in): array {
     $cur = 'MAD'; $charge = $due; // tout est déjà en dirhams : on débite exactement le prix affiché
     $lang = booking_lang($in);
     $ref = new_ref($p['kind']);
+    if ($essai) return essai_web_finish($p, $mode, $due, $name, $mail, $tel, $lang, $ref, $ip);
     if ($promo) promo_reserve($promo, $ref);   // atomico: si otra reserva lo retuvo antes, falla aqui, antes de crear nada
     try {
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at)
