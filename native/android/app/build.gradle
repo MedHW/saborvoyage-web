@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId "com.saborvoyage.equipe"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        versionCode 10
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -35,6 +35,15 @@ android {
                 keyPassword ks['keyPassword']
             }
         }
+    }
+    // -Pessai=driver ou -Pessai=admin : applications d'essai installables à côté de la vraie et l'une à côté de l'autre.
+    // « driver » garde l'identifiant .essai déjà installé (la session est conservée).
+    if (project.hasProperty('essai')) {
+        def mode = project.property('essai')
+        if (!(mode in ['driver', 'admin'])) { throw new GradleException('-Pessai=driver ou -Pessai=admin') }
+        defaultConfig.applicationIdSuffix mode == 'admin' ? '.essaiadmin' : '.essai'
+        defaultConfig.versionNameSuffix "-essai-${mode}"
+        sourceSets.release.res.srcDirs += mode == 'admin' ? 'src/essaiadmin/res' : 'src/essai/res'
     }
     buildTypes {
         release {

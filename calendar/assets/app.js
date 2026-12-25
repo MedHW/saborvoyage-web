@@ -179,6 +179,7 @@ const D = {
   nothing: ['Rien aujourd\'hui.', 'Nothing today.', 'Nada hoy.', 'لا شيء اليوم.'],
   all_ok: ['Tout est en ordre.', 'All clear.', 'Todo en orden.', 'كل شيء على ما يرام.'],
   tap_svc: ['Touchez un service pour le détail.', 'Tap a service for details.', 'Toca un servicio para ver el detalle.', 'المس خدمة لعرض التفاصيل.'],
+  th_: ['Affichage', 'Appearance', 'Apariencia', 'المظهر'], th_n: ['Clair se lit mieux au soleil.', 'Light reads better in the sun.', 'El claro se lee mejor al sol.', 'الفاتح أوضح تحت الشمس.'], th_light: ['Clair', 'Light', 'Claro', 'فاتح'], th_dark: ['Sombre', 'Dark', 'Oscuro', 'داكن'], th_auto: ['Auto', 'Auto', 'Auto', 'تلقائي'],
   lang_: ['Langue', 'Language', 'Idioma', 'اللغة'],
   contact: ['Contact', 'Contact', 'Contacto', 'الاتصال'],
   edit: ['Modifier', 'Edit', 'Editar', 'تعديل'],
@@ -223,6 +224,9 @@ const D = {
   p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
   f_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'السيارة'], f_seats: ['Sièges enfant', 'Child seats', 'Sillas infantiles', 'مقاعد أطفال'], f_hotel: ['Prise en charge', 'Pick-up', 'Recogida', 'نقطة الانطلاق'], f_slot: ['Horaire', 'Time slot', 'Horario', 'الموعد'], f_sign: ['Pancarte', 'Name sign', 'Cartel', 'لافتة'], f_nights: ['%d nuit(s)', '%d night(s)', '%d noche(s)', '%d ليلة'], f_ref: ['Réf.', 'Ref.', 'Ref.', 'المرجع'],
 };
+/* Clair par défaut (chauffeurs en plein soleil) ; sombre ou « comme le téléphone » au choix, par appareil. Les styles lisent html[data-th]. */
+const TH = { get: () => { const v = localStorage.getItem('sv_th'); return v === 'dark' || v === 'auto' ? v : 'light'; }, mq: matchMedia('(prefers-color-scheme: dark)'), put() { const v = TH.get(); document.documentElement.dataset.th = v === 'auto' ? (TH.mq.matches ? 'dark' : 'light') : v; } };
+TH.put(); TH.mq.addEventListener('change', TH.put);
 let LANG = localStorage.getItem('sv_lang') || (navigator.language || 'fr').slice(0, 2);
 if (!LANGS.includes(LANG)) LANG = 'fr';
 const T = (k, a) => { const r = (D[k] || [k])[LANGS.indexOf(LANG)] || (D[k] || [k])[0]; return a === undefined ? r : r.replace(/%[sd]/, a); };
@@ -713,6 +717,7 @@ function accTab(d) {
   const vehRow = (d.tabs || []).includes('veh') ? `<div class="set"><div class="clk" data-tab="veh">${I('car')}<span class="gr"><b>${esc(T('v_title'))}</b><div class="mt">${esc(T('v_sub'))}</div></span>${I('chev')}</div></div>` : '';
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${vehRow}${prof}${role}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
+    ${drv ? `<div><span>${esc(T('th_'))}<div class="mt">${esc(T('th_n'))}</div></span><span class="lgs">${['light', 'dark', 'auto'].map(k => `<button data-th="${k}" aria-pressed="${k === TH.get()}" class="${k === TH.get() ? 'on' : ''}">${esc(T('th_' + k))}</button>`).join('')}</span></div>` : ''}
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' ? T('loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
     <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
@@ -813,7 +818,7 @@ async function openChat(soft) {
 /* ---------- Événements ---------- */
 trip.bindSlide(root);
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-finish],[data-day],[data-tab],[data-st],[data-lang],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd]');
+  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -834,6 +839,7 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-caradd')) { const f = S.cf || {}; try { await api('car/add', { plate: f.plate || '', label: f.label || '' }); S.cf = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }
   else if (b.hasAttribute('data-vfleet')) { try { await api('driver/fleet', { id: +g('vfleet'), on: g('on') === '1' }); await load(S.day); } catch (x) { toast(T('v_err')); } }
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
+  else if (g('th')) { localStorage.setItem('sv_th', g('th')); TH.put(); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
