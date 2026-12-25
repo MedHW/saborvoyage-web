@@ -29,7 +29,7 @@ $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q(
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
 $adm('jefe', 'owner'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
-$cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
+$cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('vehdrv', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Reservas con marcas fáciles de buscar ---------- */
 $day = app_now()->format('Y-m-d');
 $mk = function (string $kind, array $d, string $item) use ($day, $now) {
@@ -117,6 +117,21 @@ foreach (['mohamed' => [false, false], 'recep' => [false, false], 'coordi' => [f
     ok(!in_array('adm', $dd['tabs'] ?? [], true) || in_array($w, ['mohamed', 'recep'], true), "app · $w sin pestaña Admin");
 }
 db()->exec("UPDATE cal_users SET fleet=0 WHERE username='chofer'");
+/* ficha de coches: solo dirección y recepción dan de alta; solo dirección y el jefe los leen */
+foreach (['mohamed' => [true, true], 'recep' => [true, true], 'coordi' => [false, false], 'chofer' => [false, false], 'lidercoch' => [false, true]] as $w => [$add, $list]) {
+    $b = app($w);
+    ok(($b->go("$C/app/api/car/add", ['_json' => true, 'plate' => 'A-1234-' . strlen($w), 'label' => 'Test'])[0] === 200) === $add, "app · $w alta de coche");
+    ok(($b->go("$C/app/api/cars")[0] === 200) === $list, "app · $w lista de coches");
+    ok(($b->go("$C/app/api/car/off", ['_json' => true, 'id' => 999])[0] === 200) === $add, "app · $w baja de coche");
+}
+$cars = veh_cars(); ok(count($cars) >= 2, 'coches dados de alta'); $c1 = $cars[0]['id']; $c2 = $cars[1]['id'];
+$vz2 = q("SELECT * FROM cal_users WHERE username='vehdrv'")->fetch();
+ok(veh_log($vz2, '', 'check', ['km' => 5000, 'car_id' => $c1])[0] === true && veh_log($vz2, '', 'check', ['km' => 100, 'car_id' => $c2]) === [true, ''], 'km se compara por coche, no por chófer');
+ok(veh_log($vz2, '', 'check', ['km' => 4000, 'car_id' => $c1]) === [true, 'lower'] && veh_log($vz2, '', 'check', ['km' => 1, 'car_id' => 99999])[0] === false, 'km menor en el mismo coche se marca; coche inexistente se rechaza');
+ok((int)veh_last((int)$vz2['id'])['car_id'] === $c1, 'sin elegir coche usa el último');
+/* quien solo es chófer o jefe no entra en la administración ni ve calendarios ajenos */
+foreach (['chofer', 'lidercoch'] as $w) { $b = new Nav; [$c, $t] = $b->go("$A/login", ['csrf' => $b->csrf("$A/login"), 'username' => $w, 'password' => PW]); ok(!str_contains((string)($b->go("$A/")[1] ?? ''), 'Réservations') , "admin web · $w sin acceso"); [$c2] = $b->go("$A/reservations"); ok($c2 !== 200, "admin web · $w no abre reservas ($c2)"); }
+$b = web('lidercoch'); [$c, $t] = $b->go("$C/api/events?c=ac&from=$day&to=$day"); ok($c === 403 || !str_contains($t, 'SV-'), 'web · jefe sin calendario de alojamientos'); [$c, $t] = $b->go("$C/api/events?c=tr&from=$day&to=$day"); ok(leaks($t) === '' && !str_contains($t, $rT2), 'web · jefe en trayectos: solo lo suyo, sin importes');
 foreach (['crew', 'veh'] as $p) ok((new Nav)->go("$C/app/api/$p")[0] === 401, "app · sin sesión · $p");
 $b = new Nav; foreach (["day?d=$day", 'fleet', 'chat', 'inbox', 'sync'] as $p) ok($b->go("$C/app/api/$p")[0] === 401, "app · sin sesión · $p");
 
@@ -153,7 +168,7 @@ app('recep', null, 'otra-clave-22'); ok($code === 200, 'clave nueva válida en l
 $b = app('chofer'); $jefe->go("$A/users/c/$ch", ['do' => 'toggle', 'csrf' => $jefe->csrf("$A/users/c/$ch")]); ok($b->go("$C/app/api/day?d=$day")[0] === 401, 'chófer desactivado: fuera al instante');
 
 $wipe();   // la base se comparte con las demás pruebas
-$cu('vehdrv', 'driver'); $vz = q("SELECT * FROM cal_users WHERE username='vehdrv'")->fetch();
+$vz = q("SELECT * FROM cal_users WHERE username='vehdrv'")->fetch();
 /* --- vehículo: solo añadir, solo el chófer sobre sí mismo --- */
 ok(veh_log($vz, '', 'check', ['km' => 1000, 'oil' => 0])[0] === true && veh_log($boss, '', 'check', ['km' => 1])[0] === false, 'vehículo: solo un chófer declara');
 ok(veh_log($vz, '', 'start', [])[0] === false && veh_log($vz, '', 'end', ['km' => -3])[0] === false && veh_log($vz, '', 'check', ['oil' => 5])[0] === false && veh_log($vz, '', 'check', ['km' => 'abc'])[0] === false, 'vehículo: km obligatorio al empezar/acabar y valores válidos');
