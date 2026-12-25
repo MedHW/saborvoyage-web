@@ -14,7 +14,7 @@
     ville: ['En ville', 'City', 'Ciudad', 'داخل المدينة'], depart: ['Départ', 'Departure', 'Salida', 'مغادرة'], arrive: ['Arrivée', 'Arrival', 'Llegada', 'وصول'],
     chauf: ['Chauffeur privé', 'Private driver', 'Chófer privado', 'سائق خاص'], exc: ['Excursion', 'Excursion', 'Excursión', 'رحلة'], ci: ['Check-in', 'Check-in', 'Check-in', 'تسجيل الدخول'], co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل الخروج'],
     ext: ['Externe', 'External', 'Externa', 'خارجي'], extb: ['Réservation externe, saisie par l\'équipe', 'External booking, entered by the team', 'Reserva externa, introducida por el equipo', 'حجز خارجي أدخله الفريق'],
-    month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'],
+    month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], sv1: ['service', 'service', 'servicio', 'خدمة'], sv2: ['services', 'services', 'servicios', 'خدمات'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'],
     fcount: ['%n sur %t · %h %s', '%n of %t · %h %s', '%n de %t · %h %s', '%n من %t · %h %s'], fmask1: ['masquée', 'hidden', 'oculta', 'مخفية'], fmask2: ['masquées', 'hidden', 'ocultas', 'مخفية'],
     fzero: ['Aucun de ce type · %h masquées', 'None of this type · %h hidden', 'Ninguno de este tipo · %h ocultas', 'لا شيء من هذا النوع · %h مخفية'], fnone: ['Filtre actif · rien sur cette période', 'Filter on · nothing in this period', 'Filtro activo · nada en este periodo', 'فلتر نشط · لا شيء في هذه الفترة'], today: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'],
     prev: ['Précédent', 'Previous', 'Anterior', 'السابق'], next: ['Suivant', 'Next', 'Siguiente', 'التالي'], close: ['Fermer', 'Close', 'Cerrar', 'إغلاق'],
@@ -139,7 +139,7 @@
   }
 
   function mount(el, opt) {
-    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'], fx: null }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
+    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'], fx: null, dh: null }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
     var S = { date: o.date || maNow().d, view: o.view || 'day', ev: [], cache: {}, only: {}, open: null, sig: '', err: false, seq: 0, dead: false };
     if (o.views.indexOf(S.view) < 0) S.view = o.views[0];
     var T = function (k) { return tr(k, o.lang); };
@@ -188,7 +188,7 @@
     function paintFx() {
       vis(); /* met à jour les services voilés avant de compter */
       var on = S.view !== 'day' && Object.keys(S.only).length > 0, k = o.fx && on ? o.fx : '';
-      el.setAttribute('data-fx', k); fb.hidden = !k;
+      el.setAttribute('data-fx', k); el.setAttribute('data-dh', o.dh || ''); fb.hidden = !k;
       if (!k) { fb.innerHTML = ''; fb._h = null; fxo._h = null; fxo.innerHTML = ''; return; }
       var sp = span(), t = 0, n = 0; S.ev.forEach(function (e) { if (!pass(e) || e.date < sp[0] || e.date > sp[1]) return; t++; if (!e.dim) n++; });
       var h = t - n, none = t > 0 && !n, l = o.lang, w = h === 1 ? 1 : 2;
@@ -215,6 +215,14 @@
     }
 
     /* ---------- vues ---------- */
+    /* un jour de la liste : sans o.dh, le titre classique ; avec o.dh (a, b, c) une présentation éditoriale du jour */
+    function dayAg(d, ev, now, cross, plain) {
+      if (!o.dh) return '<section class="svc-ag' + (d === now ? ' now' : '') + '"><h3>' + esc(cap(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }))) + (d === now ? '<em>' + esc(T('today')) + '</em>' : '') + '</h3>' + (ev.length ? ev.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</section>';
+      var t = ev.length, n = ev.filter(function (e) { return !e.dim; }).length, filt = !!o.fx && S.view !== 'day' && Object.keys(S.only).length > 0;
+      var wd = fmt(d, o.lang, { weekday: 'long' }), sh = fmt(d, o.lang, { weekday: 'short' }).replace(/\./g, '').toUpperCase().slice(0, o.lang === 'ar' ? 9 : 3), mo = cross || plain === 'm' ? fmt(d, o.lang, { month: 'short' }).replace(/\./g, '') : '';
+      var cnt = !t ? '' : filt ? tr('fcount', o.lang).replace('%n', n).replace('%t', t).replace(' · %h %s', '') : t + ' ' + tr(t === 1 ? 'sv1' : 'sv2', o.lang);
+      return '<section class="svc-ag dh' + (d === now ? ' now' : '') + '"><header' + (d === now ? ' aria-current="date"' : '') + '><small>' + esc(sh) + '</small><b>' + pd(d).getUTCDate() + '</b>' + (mo ? '<i>' + esc(mo) + '</i>' : '') + '<span>' + esc(cap(wd)) + (mo ? ' · ' + esc(mo) : '') + '</span><u>' + esc(cnt) + '</u></header><div class="dl">' + (ev.length ? ev.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</div></section>';
+    }
     function vMonth() {
       var s = span(), L = vis(), now = maNow().d, w = wide(), h = '<div class="svc-m"><div class="svc-wd">', d;
       for (d = 0; d < 7; d++) h += '<span>' + esc(fmt(add(s[0], d), o.lang, { weekday: w ? 'short' : 'narrow' })) + '</span>';
@@ -227,12 +235,13 @@
         h += '</div>';
       }
       h += '</div></div>';
-      if (!w) { var sel = onDay(L, S.date); h += '<div class="svc-ag"><h3>' + esc(cap(fmt(S.date, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }))) + '</h3>' + (sel.length ? sel.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</div>'; }
+      if (!w) { var sel = onDay(L, S.date); h += o.dh ? dayAg(S.date, sel, maNow().d, false) : '<div class="svc-ag"><h3>' + esc(cap(fmt(S.date, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }))) + '</h3>' + (sel.length ? sel.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</div>'; }
       return h;
     }
     function vAgenda() {
       var s = span(), L = vis(), now = maNow().d, h = '', d;
-      for (d = s[0]; d <= s[1]; d = add(d, 1)) { var ev = onDay(L, d); if (ev.length || d === now) h += '<section class="svc-ag' + (d === now ? ' now' : '') + '"><h3>' + esc(cap(fmt(d, o.lang, { weekday: 'long', day: 'numeric', month: 'long' }))) + (d === now ? '<em>' + esc(T('today')) + '</em>' : '') + '</h3>' + (ev.length ? ev.map(item).join('') : '<p class="svc-no">' + esc(T('none')) + '</p>') + '</section>'; }
+      var cross = s[0].slice(0, 7) !== s[1].slice(0, 7);
+      for (d = s[0]; d <= s[1]; d = add(d, 1)) { var ev = onDay(L, d); if (ev.length || d === now) h += dayAg(d, ev, now, cross); }
       return h || '<p class="svc-no big">' + esc(T('nonew')) + '</p>';
     }
     function vGrid() {
