@@ -93,6 +93,12 @@ foreach (['jefe' => [true, true], 'gestor' => [true, false], 'lector' => [false,
     ok(in_array('Chofer', array_column($js['ev'] ?? [], 'who'), true), "calendrier · $as · trae el chófer asignado");
 }
 foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont') && !str_contains($raw, 'leakmail'), "calendrier · $as no obtiene datos ($c)"); }
+/* soutien limité à « Calendrier et synchronisation », sans « Réservations et clients » : le planning, sans téléphone, note, e-mail ni montant */
+$adm('solocal', 'viewer', 'calendriers'); q("UPDATE bookings SET note='NOTA-INTERNA' WHERE ref=?", [$rT]);
+[$c, $raw, $js] = admin('solocal')->go("$A/calendriers/cal.json?from=$day&to=$day");
+ok($c === 200 && str_contains($raw, 'Marca Dupont') && !str_contains($raw, '698765432') && !str_contains($raw, 'NOTA-INTERNA') && leaks($raw) === '', 'calendrier · soutien sin «Réservations» ve el plan, sin teléfono, nota, correo ni importe');
+[, $raw] = admin('lector')->go("$A/calendriers/cal.json?from=$day&to=$day"); ok(str_contains($raw, '698765432') && str_contains($raw, 'NOTA-INTERNA'), 'calendrier · lectura completa conserva teléfono y nota');
+q("UPDATE bookings SET note='' WHERE ref=?", [$rT]);
 [$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
 [, $t] = admin('lector')->go("$A/synchronisation"); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t) && !str_contains($t, 'wget'), 'sincronización · lectura sin enlaces ni comandos secretos');
 [, $t] = admin('gestor')->go("$A/synchronisation"); ok(!str_contains($t, 'wget') && str_contains($t, '.ics?t='), 'sincronización · el gestor ve los enlaces pero no los comandos Cron');

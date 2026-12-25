@@ -11,7 +11,7 @@
     q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Planning', 'Schedule', 'Plan'], list: ['Liste', 'List', 'Lista'],
     byt: ['Par heure', 'By time', 'Por hora'], byp: ['Par personne', 'By person', 'Por persona'], on: ['Filtres actifs', 'Active filters', 'Filtros activos'], clear: ['Tout afficher', 'Show all', 'Mostrar todo'],
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
-    load: ['Chargement…', 'Loading…', 'Cargando…'], none: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
+    load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
   var GROUP = { tr: ['ville', 'depart', 'arrive', 'chauf'], ac: ['ci', 'co'], ex: ['exc'] };
@@ -81,7 +81,7 @@
     if (!on) return;
     var ev = dayList(), h = '';
     if (loadedDay !== cal.date && !ev.length) h = '<p class="cdr-no">' + esc(T('load')) + '</p>';
-    else if (!ev.length) h = '<p class="cdr-no">' + esc(T('none')) + '</p>';
+    else if (!ev.length) h = '<p class="cdr-no">' + esc(T('empty')) + '</p>';
     else {
       var groups = [], idx = {}, key = function (e) { return by === 'who' ? (e.who || (e.kc === 'ci' || e.kc === 'co' ? '\u2063' : '')) : (e.time || '—').slice(0, 2); };
       ev.forEach(function (e) { var k = key(e); if (!(k in idx)) { idx[k] = groups.length; groups.push({ k: k, a: [] }); } groups[idx[k]].a.push(e); });

@@ -13,6 +13,9 @@ function admcal_route(array $u, string $path): never {
         header('Cache-Control: no-store');
         $ev = dgm_cal_events(is_string($_GET['from'] ?? null) ? $_GET['from'] : '', is_string($_GET['to'] ?? null) ? $_GET['to'] : '', admcal_money($u));
         if (($u['role'] ?? '') !== 'owner') foreach ($ev as &$e) unset($e['email']);
+        unset($e);
+        /* compte de soutien limité à cette section, sans « Réservations et clients » : le planning, mais ni téléphone ni note interne */
+        if (!sup_allows($u, 'resa')) foreach ($ev as &$e) unset($e['phone'], $e['note']);
         unset($e); json_out(['ev' => $ev]);
     }
     if ($path !== '/calendriers') { http_response_code(404); shell($u, 'cal', 'Introuvable', '<h1>Introuvable</h1>'); }

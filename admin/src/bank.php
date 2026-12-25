@@ -156,6 +156,11 @@ function bank_amb_campaigns(array $drv): array {
     promo_ensure();
     return array_values(array_filter(promo_comm_camps('unlimited=1 AND comm_bp>0'), fn($c) => $c['partner'] === tc_label($drv)));
 }
+/** Son code utilisable aujourd'hui : ni à la corbeille ni supprimé (ceux-là ne comptent que pour les commissions déjà gagnées). */
+function bank_amb_live(array $drv): array {
+    promo_ensure();
+    return q("SELECT id, name, partner, partner_email, comm_bp, unlimited FROM promo_campaigns WHERE partner=? AND unlimited=1 AND comm_bp>0 AND trashed_at IS NULL ORDER BY id", [tc_label($drv)])->fetchAll();
+}
 /** Réservations réelles, payées, déjà passées, portant son code, qui n'ont pas encore été validées. */
 function bank_pending_amb(): array {
     bank_ensure(); promo_ensure(); $out = [];
@@ -299,7 +304,7 @@ function bank_post_route(array $u, string $path): never {
     }
     if ($path === '/gains/tarifs' && $do === 'code') {
         $drv = bank_driver_by_id((int)($_POST['driver'] ?? 0)); if (!$drv) pr_redirect($path, null, 'Chauffeur introuvable.');
-        if (bank_amb_campaigns($drv)) pr_redirect($path, null, 'Ce chauffeur a déjà un code.');
+        if (bank_amb_live($drv)) pr_redirect($path, null, 'Ce chauffeur a déjà un code.');
         $code = promo_norm($_POST['code'] ?? ''); if (($e = promo_custom_error($code)) !== '') pr_redirect($path, null, $e);
         $c = bank_conf();
         q('INSERT INTO promo_campaigns (name,list_id,type,value,scope,expires_on,active,bind,unlimited,full_only,partner,partner_email,comm_bp,created_at,created_by) VALUES (?,?,?,?,?,?,1,0,1,0,?,?,?,?,?)',
@@ -393,7 +398,7 @@ function bank_rates_page(array $u): never {
     $c = bank_conf(); $mad = fn($v) => $v === null ? '' : h(rtrim(rtrim(number_format($v / 100, 2, '.', ''), '0'), '.'));
     $rows = ''; foreach (TC_KINDS as $k => [$lab]) { if (in_array($k, ['ci', 'co'], true)) continue; $rows .= '<label>' . h($lab) . ' (MAD, vide = variable)<input name="def_' . $k . '" inputmode="decimal" value="' . $mad($c['def'][$k] ?? null) . '"></label>'; }
     $codes = ''; foreach (bank_drivers() as $d) {
-        if (!(int)$d['active']) continue; $cp = bank_amb_campaigns($d);
+        if (!(int)$d['active']) continue; $cp = bank_amb_live($d);
         $codes .= '<li class="amb-p"><div><b>' . h(tc_label($d)) . '</b><small>' . ($cp ? 'Code actif · commission ' . h(promo_comm_text((int)$cp[0]['comm_bp'])) : 'Pas de code promo') . '</small></div>'
           . ($cp ? '' : pr_form('/gains/tarifs', '<input type="hidden" name="do" value="code"><input type="hidden" name="driver" value="' . (int)$d['id'] . '"><label>Code (4 à 16 lettres ou chiffres)<input name="code" maxlength="16" required></label><button class="sv-btn">Créer le code</button>', 'Créer ce code promo ?')) . '</li>';
     }
