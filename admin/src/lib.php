@@ -22,7 +22,7 @@ function essai_overrides(array $c): array {
     $c['essai_env'] = true; $c['mail_off'] = true; $c['smtp'] = null; $c['telegram'] = []; $c['telegram_off'] = true; $c['files_local'] = true;
     $c['payments'] = ['gateway' => 'sandbox', 'payzone' => []] + (is_array($c['payments'] ?? null) ? $c['payments'] : []);
     $c['payments']['gateway'] = 'sandbox'; $c['payments']['payzone'] = [];
-    if (essai_host()) { $c['public_url'] = 'https://essai.saborvoyage.com/'; unset($c['admin_url'], $c['calendar_url']); }
+    if (essai_host()) { $c['public_url'] = 'https://essai.saborvoyage.com/'; $c['cors'] = 'https://essai.saborvoyage.com'; unset($c['admin_url'], $c['calendar_url']); }
     return $c;
 }
 /** Archivo de configuración: el del sitio real, o el del entorno de pruebas (otra base de datos; nunca se carga config.local.php desde un sitio de pruebas). */
