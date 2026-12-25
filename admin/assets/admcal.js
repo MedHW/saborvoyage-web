@@ -56,13 +56,13 @@
       + '<input type="search" id="cdr-q" placeholder="' + esc(T('q')) + '" aria-label="' + esc(T('q')) + '" value="' + esc(F.q) + '" autocomplete="off" enterkeyhint="search">';
     if (bar._built !== h) { var q = document.getElementById('cdr-q'), had = q && document.activeElement === q; bar.innerHTML = h; bar._built = h; if (had) { var n = document.getElementById('cdr-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
   }
+  /* L'avertissement de filtre (franja Proyector, « N sur T · X masquées », « Tout afficher ») vient du composant SVCal, comme dans l'application.
+     Ici on marque seulement les réglages actifs de la barre d'outils. */
   function banner() {
-    var b = document.getElementById('cdr-on'); if (!b) { b = document.createElement('div'); b.id = 'cdr-on'; b.className = 'cdr-on'; b.setAttribute('role', 'status'); root.parentNode.insertBefore(b, root); }
-    var a = active(), all0 = inSpan(), n = all0.filter(pass).length;
-    root.parentNode.classList.toggle('is-filtered', a);
-    var bits = []; if (F.g !== 'all') bits.push(T(F.g)); if (F.p === '@none') bits.push(T('none')); else if (F.p) bits.push(F.p.slice(1)); if (F.q) bits.push('« ' + F.q + ' »');
-    var h = a ? '<span class="cdr-dot" aria-hidden="true"></span><b>' + esc(T('on')) + '</b><span class="cdr-bits">' + esc(bits.join(' · ')) + '</span><span class="cdr-n">' + n + ' ' + esc(T('of')) + ' ' + all0.length + '</span><button type="button" data-clear>' + esc(T('clear')) + '</button>' : '';
-    if (b._h !== h) { b.innerHTML = h; b._h = h; b.hidden = !a; }
+    bar.classList.toggle('on', active());
+    var q = document.getElementById('cdr-q'), p = document.getElementById('cdr-p');
+    if (q) q.classList.toggle('set', F.q !== ''); if (p) p.classList.toggle('set', F.p !== '');
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-g]'), function (b) { b.classList.toggle('set', F.g !== 'all' && b.dataset.g === F.g); });
   }
 
   /* ---------- liste du jour : lisible même avec 100 réservations ---------- */
@@ -76,7 +76,7 @@
     if (!(cal && cal.view === 'day')) return;
     var m = curMode(), t = '<div class="cdr-seg sm" role="tablist"><button type="button" role="tab" aria-selected="' + (m === 'plan') + '" data-m="plan">' + esc(T('plan')) + '</button><button type="button" role="tab" aria-selected="' + (m === 'list') + '" data-m="list">' + esc(T('list')) + '</button></div>'
       + (m === 'list' ? '<div class="cdr-seg sm" role="tablist"><button type="button" role="tab" aria-selected="' + (by === 'time') + '" data-by="time">' + esc(T('byt')) + '</button><button type="button" role="tab" aria-selected="' + (by === 'who') + '" data-by="who">' + esc(T('byp')) + '</button></div>' : '')
-      + '<span class="cdr-cnt">' + dayList().length + ' ' + esc(dayList().length === 1 ? T('res1') : T('res')) + '</span>';
+      + '<span class="cdr-cnt">' + (active() ? dayList().length + ' ' + esc(T('of')) + ' ' + inSpan().length : dayList().length) + ' ' + esc(dayList().length === 1 ? T('res1') : T('res')) + '</span>';
     if (tb._h !== t) { tb.innerHTML = t; tb._h = t; }
     if (!on) return;
     var ev = dayList(), h = '';
@@ -109,7 +109,8 @@
     if (B.mods && e.mod && e.mod.st === 'wait') a += '<button type="button" class="sv-btn ghost" data-act="mod">' + esc(T('mod')) + '</button>'; return a;
   }
   cal = SVCal.mount(root, {
-    lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
+    lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, filterVeils: true,
+    onClearFilters: function () { F = { g: 'all', p: '', q: '' }; bar._built = null; setTimeout(function () { tools(); refresh(); }, 0); }, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
     actions: actions, onAction: function (n, e) { if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
     onNav: function () { setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
   });
@@ -119,8 +120,7 @@
   bar.addEventListener('click', function (x) { var b = x.target.closest('[data-g]'); if (!b) return; F.g = b.dataset.g; apply(); });
   bar.addEventListener('change', function (x) { if (x.target.id === 'cdr-p') { F.p = x.target.value; apply(); } });
   var qt = 0; bar.addEventListener('input', function (x) { if (x.target.id !== 'cdr-q') return; clearTimeout(qt); var v = x.target.value; qt = setTimeout(function () { F.q = norm(v).trim(); apply(); }, 160); });
-  document.addEventListener('click', function (x) { if (x.target.closest('[data-clear]')) { F = { g: 'all', p: '', q: '' }; bar._built = null; apply(); } });
-  root.addEventListener('click', function (x) {
+    root.addEventListener('click', function (x) {
     var mo = x.target.closest('.svc-e.more'); if (mo && cal.view === 'day') { mode = 'list'; paintList(); return; }
     var m = x.target.closest('[data-m]'), by2 = x.target.closest('[data-by]'), it = x.target.closest('.cdr-lb [data-ev]');
     if (m) { mode = m.dataset.m; paintList(); }
