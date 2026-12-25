@@ -143,3 +143,4 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .fc-l{list-style:none;margin:8px 0 0;padding:0}.fc-l li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line2)}.fc-l span{flex:1;min-width:0}.fc-l b{display:block;color:var(--late)}.fc-l small{display:block;color:var(--mute);font-size:13.5px;overflow-wrap:anywhere}.fc-l .tr-th img{width:44px;height:44px;object-fit:cover;border-radius:8px}.fc-l .tr-th{background:none;border:0;padding:0}
 .fc-ok{margin:6px 0 0;color:var(--mute);font-size:13px}
 .nav:has(button:nth-child(6)) button{font-size:11px;letter-spacing:-.015em}
+.vcard .kmf input{background:var(--room,var(--card));color:var(--on,inherit);border:1px solid var(--hair,var(--line))}
