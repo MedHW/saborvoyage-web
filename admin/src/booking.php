@@ -249,19 +249,19 @@ function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airpo
     return $conf['cities'][$c1]['short'] ?? $conf['short_price'];
 }
 /** Prix fixe d'un trajet spécial (même prix pour tous les véhicules), ou null. La ville d'un point et les lieux viennent des coordonnées, jamais du texte envoyé par le navigateur. */
+/** Un extrémité de trajet (ville entière ou lieu du catalogue) correspond-elle à ce point ? $city = ville du point (city_of). */
+function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
+    if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
+    $b = loc_base()[$e['v']] ?? null;
+    return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
+}
 function special_fare(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?int {
     if (!$conf['special']) return null;
-    $base = loc_base();
     $c1 = norm_txt(city_of($la1, $ln1)); $c2 = norm_txt(city_of($la2, $ln2));
-    $at = function (array $e, float $la, float $ln, string $city) use ($base): bool {
-        if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
-        $b = $base[$e['v']] ?? null;
-        return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
-    };
     foreach ($conf['special'] as $r) {
         if (!$r['on']) continue;
-        if ($at($r['from'], $la1, $ln1, $c1) && $at($r['to'], $la2, $ln2, $c2)) return $r['price'];
-        if ($r['both'] && $at($r['from'], $la2, $ln2, $c2) && $at($r['to'], $la1, $ln1, $c1)) return $r['price'];
+        if (tarif_end_at($r['from'], $la1, $ln1, $c1) && tarif_end_at($r['to'], $la2, $ln2, $c2)) return $r['price'];
+        if ($r['both'] && tarif_end_at($r['from'], $la2, $ln2, $c2) && tarif_end_at($r['to'], $la1, $ln1, $c1)) return $r['price'];
     }
     return null;
 }
