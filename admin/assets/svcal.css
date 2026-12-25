@@ -196,4 +196,5 @@
 .svc[data-fxs] .svc-c.now{background-color:#3A342B}
 .svc[data-fxs] .svc-d.out{background:none}.svc[data-fxs] .svc-d.out .svc-dn{color:#7C766A}
 .svc[data-fxs] .svc-mo,.svc[data-fxs] .svc-e.more{color:var(--s-mute)}
+.svc[data-fxs] .svc-main.v-grid{padding-top:0}
 .svc-vl{align-self:center}
