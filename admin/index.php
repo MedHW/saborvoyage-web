@@ -29,6 +29,7 @@ require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/suivi.php';
 require __DIR__ . '/src/vehicle.php';
+require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
@@ -534,6 +535,7 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 
 if ($path === '/clients') clients_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 

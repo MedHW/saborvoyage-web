@@ -15,6 +15,7 @@ const X = {
   t_road: ['En route', 'On the way', 'En ruta', 'في الطريق'], t_stay: ['Sur place', 'On site', 'En el lugar', 'في المكان'],
   t_odo_end: ['Arrivée', 'Arrival', 'Llegada', 'الوصول'], h_odo_end: ['Une photo, puis le chiffre écrit.', 'One photo, then type the number.', 'Una foto y después el número escrito.', 'صورة ثم اكتب الرقم.'],
   t_close: ['Pour finir', 'To finish', 'Para terminar', 'للختام'], h_close: ['Facultatif, puis envoyez.', 'Optional, then send.', 'Opcional, y envía.', 'اختياري، ثم أرسل.'],
+  mascot: ['La mascotte doit être visible sur la photo.', 'The mascot must be visible in the photo.', 'Que el muñequito se vea en la foto.', 'يجب أن تظهر التميمة في الصورة.'],
   shoot: ['Prendre la photo', 'Take the photo', 'Hacer la foto', 'التقط الصورة'], again: ['Reprendre', 'Retake', 'Repetir', 'إعادة'], shoot_o: ['Photo (facultatif)', 'Photo (optional)', 'Foto (opcional)', 'صورة (اختياري)'], ticket: ['Photo de la facture', 'Photo of the receipt', 'Foto de la factura', 'صورة الفاتورة'],
   km: ['Kilomètres', 'Kilometres', 'Kilómetros', 'الكيلومترات'], km_was: ['Au départ : %a km', 'At start: %a km', 'Al salir: %a km', 'عند الانطلاق: %a كم'], km_trip: ['%a km parcourus', '%a km driven', '%a km recorridos', 'قُطعت %a كم'], which: ['Voiture', 'Car', 'Coche', 'السيارة'],
   good: ['Tout est bon', 'All good', 'Todo bien', 'كل شيء جيد'], prob: ['Décrivez le problème', 'Describe the problem', 'Describe el problema', 'صف المشكلة'],
@@ -117,6 +118,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
 
   /* ---------- Écrans ---------- */
+  const mascot = c => c && c.emoji ? `<p class="mascot"><b aria-hidden="true">${esc(c.emoji)}</b><span>${esc(T('mascot'))}<small dir="ltr">${esc(c.plate)}</small></span></p>` : '';
   const cam = (k, label, small) => { const f = form(sheet || undefined), odo = k === 'odo'; if (odo) k = ''; const img = f[k || 'img'], hint = odo ? T('frame') : sheet === 'photo' ? T('shoot') : T('h_manifest'); return `<label class="cam ${img ? 'has' : ''} ${small ? 'sm' : ''}">${img ? `<img src="${img}" alt=""><span class="rt">${esc(T('again'))}</span>` : small ? `${I('cam')}<b>${esc(label || T('shoot'))}</b>` : `<i></i><i></i><i></i><i></i><p>${esc(hint)}</p>`}<input type="file" accept="image/*" capture="environment" data-cam="${k || 'img'}" aria-label="${esc(label || T('shoot'))}"></label>`; };
   const kmIn = (v, end) => { const f = form(sheet || undefined), n = +String(f.km || '').replace(/\D/g, ''); return `<label class="kmf"><input inputmode="numeric" data-f="km" autocomplete="off" maxlength="9" placeholder="0" aria-label="${esc(T('km'))}" value="${esc(f.km || '')}"><b>km</b></label>${end && v.km_start != null ? `<p class="tr-h" data-kmt>${esc(n > v.km_start ? T('km_trip', N(n - v.km_start)) : T('km_was', N(v.km_start)))}</p>` : ''}`; };
   function recRow(r) {
@@ -130,7 +132,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     const f = form(sheet); let b = '', title = T(sheet);
     if (sheet === 'photo') b = cam('img') + `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('say'))}">${esc(f.text || '')}</textarea>`;
     if (sheet === 'manifest') b = cam('img');
-    if (sheet === 'odo') b = cam('odo') + kmIn(v, true);
+    if (sheet === 'odo') b = mascot(v.car) + cam('odo') + kmIn(v, true);
     if (sheet === 'note') b = `<textarea rows="4" maxlength="600" data-f="text" placeholder="${esc(T('write'))}">${esc(f.text || '')}</textarea>`;
     if (sheet === 'exp') b = `<div class="ch">${EXP.map(k => `<button type="button" data-set="cat:${k}" aria-pressed="${f.cat === k}">${esc(RT(k))}</button>`).join('')}</div><label class="kmf"><input inputmode="decimal" data-f="amount" autocomplete="off" maxlength="10" placeholder="0" aria-label="${esc(T('amount'))}" value="${esc(f.amount || '')}"><b>MAD</b></label>${cam('img', T('ticket'), 1)}<input class="ln" maxlength="300" data-f="text" placeholder="${esc(T('say'))}" value="${esc(f.text || '')}">`;
     return `<div class="tr-sb" data-shut></div><section class="tr-s" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${b}<p class="tr-e" role="alert">${esc(err)}</p><div class="tr-2"><button type="button" class="bt ghost" data-shut>${esc(T('cancel'))}</button><button type="button" class="bt go" data-add>${esc(T('add'))}</button></div></section>`;
@@ -168,8 +170,8 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     }
     h = head(v, T('t_' + st)); foot = `<button type="button" class="bt big go" ${/^(manifest|odo_)/.test(st) && !f.img ? `data-shoot>${esc(T('shoot'))}` : `data-next>${esc(T('next'))}`}</button>`;
     if (st === 'manifest') h += cam();
-    if (st === 'odo_start') { const cs = v.cars || []; if (cs.length && !f.car && cs.length === 1) f.car = cs[0].id; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b dir="ltr">${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : '') + cam('odo') + kmIn(v); }
-    if (st === 'odo_end') h += cam('odo') + kmIn(v, true);
+    if (st === 'odo_start') { const cs = v.cars || []; if (cs.length && !f.car && cs.length === 1) f.car = cs[0].id; h += (cs.length ? `<div class="ch car">${cs.map(c => `<button type="button" data-set="car:${c.id}" aria-pressed="${+f.car === c.id}"><b dir="ltr">${c.emoji ? esc(c.emoji) + ' ' : ''}${esc(c.plate)}</b>${c.label ? `<small>${esc(c.label)}</small>` : ''}</button>`).join('')}</div>` : '') + mascot(cs.find(c => c.id === +f.car)) + cam('odo') + kmIn(v); }
+    if (st === 'odo_end') h += mascot(v.car) + cam('odo') + kmIn(v, true);
     if (st === 'car') {
       const c = f.checks || (f.checks = {}), bad = CHECKS.some(k => c[k] === 2), rest = CHECKS.find(k => c[k] === undefined), at = f.at !== undefined ? f.at : rest || '';   // la lumière est sur un seul point ; les autres attendent
       h += `<ul class="ck3">${CHECKS.map(k => `<li class="${k === at ? 'f' : c[k] !== undefined ? 'd' : ''}"><button type="button" class="ck-n" data-at="${k}" ${k === at ? 'aria-current="true"' : ''}><span>${esc(RT(k))}</span>${k !== at && c[k] !== undefined ? `<em class="c${c[k]}">${esc(RT('c' + c[k]))}</em>` : ''}</button>${k === at ? `<div role="radiogroup" aria-label="${esc(RT(k))}">${[0, 1, 2].map(n => `<button type="button" role="radio" class="c${n}" data-chk="${k}:${n}" aria-checked="${c[k] === n}">${esc(RT('c' + n))}</button>`).join('')}</div>` : ''}</li>`).join('')}</ul>${bad || f.text ? `<textarea rows="2" maxlength="600" data-f="text" placeholder="${esc(T('prob'))}">${esc(f.text || '')}</textarea>${cam('img', T('shoot_o'), 1)}` : ''}`;

@@ -69,7 +69,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
+$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/users', '/reservations-externes'],
@@ -323,5 +323,21 @@ ok(promo_find('PAPELERA2345') === null && promo_custom_error('PAPELERA2345') !==
 [$rep1] = amb_report(); $zoe1 = array_values(array_filter($rep1, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
 ok($zoe0 !== null && $zoe1 !== null && $zoe0['n'] === $zoe1['n'] && $zoe0['comm_c'] === $zoe1['comm_c'] && $zoe0['saved_c'] === $zoe1['saved_c'], 'ambassadeurs: importes y comisión idénticos tras borrar');
 ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND promo_c=1000', [$rT2])->fetch()['c'] === 1, 'la reserva conserva su descuento');
+/* coches: sección del admin y muñequito, solo dirección */
+foreach (['jefe' => true, 'gestor' => false, 'lector' => false, 'soloresa' => false, 'nada' => false, 'recep' => false] as $as => $y) {
+    $b = admin($as); [$c, $html] = $b->go("$A/vehicules"); ok(($c === 200) === $y, "admin · $as sección Véhicules → $c");
+    [, $home] = $b->go("$A/account"); ok(str_contains($home, 'href="/vehicules"') === $y, "admin · $as enlace Véhicules en el menú");
+    $tk = $b->csrf("$A/account"); $b->go("$A/vehicules", ['do' => 'add', 'csrf' => $tk, 'plate' => 'Z-' . strtoupper($as), 'label' => 'Prueba', 'emoji' => '🦊']);
+    ok((bool)q('SELECT 1 FROM app_car WHERE plate=?', ['Z-' . strtoupper($as)])->fetch() === $y, "admin · $as alta de coche");
+}
+$zid = (int)q("SELECT id FROM app_car WHERE plate='Z-JEFE'")->fetch()['id']; $car = fn() => q('SELECT * FROM app_car WHERE id=?', [$zid])->fetch();
+$b = admin('jefe'); $tk = $b->csrf("$A/vehicules");
+$b->go("$A/vehicules", ['do' => 'save', 'id' => $zid, 'csrf' => 'malo', 'plate' => 'Z-JEFE', 'label' => 'X', 'emoji' => '🐪']); ok($car()['emoji'] === '🦊', 'admin · sin csrf no cambia');
+$b->go("$A/vehicules", ['do' => 'save', 'id' => $zid, 'csrf' => $tk, 'plate' => 'Z-JEFE', 'label' => 'Vito', 'emoji' => '<b>']); ok($car()['emoji'] === '🦊', 'admin · muñequito fuera de la lista rechazado');
+$b->go("$A/vehicules", ['do' => 'save', 'id' => $zid, 'csrf' => $tk, 'plate' => 'Z-NUEVA', 'label' => 'Vito', 'emoji' => '🐪']); ok($car()['emoji'] === '🐪' && $car()['plate'] === 'Z-NUEVA' && $car()['label'] === 'Vito', 'admin · cambiar nombre, matrícula y muñequito');
+foreach (['mohamed' => true, 'recep.app' => false, 'coordi' => false, 'chofer' => false, 'lidercoch' => false] as $w => $y) { $x = app($w); ok(($x->go("$C/app/api/car/emoji", ['_json' => true, 'id' => $zid, 'emoji' => '🦁'])[0] === 200) === $y, "app · $w cambiar muñequito"); }
+[, , $d] = app('lidercoch')->go("$C/app/api/cars"); ok(in_array('🦁', array_column($d['cars'] ?? [], 'emoji'), true), 'app · el jefe ve el muñequito');
+$b = admin('jefe'); $b->go("$A/vehicules", ['do' => 'off', 'id' => $zid, 'csrf' => $b->csrf("$A/vehicules")]); ok((int)$car()['active'] === 0, 'admin · retirar desactiva, no borra');
+
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
