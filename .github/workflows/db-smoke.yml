@@ -147,6 +147,8 @@ jobs:
         run: php admin/tests/exc_min_test.php
       - name: Promo (aucun code sur les attractions)
         run: php admin/tests/promo_att_test.php
+      - name: Attractions (calendrier de prix, réception exclue)
+        run: php admin/tests/exc_px_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest
