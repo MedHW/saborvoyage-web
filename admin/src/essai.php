@@ -134,7 +134,7 @@ function essai_page(array $u): never {
     $fld = fn(string $l, string $n, string $type = 'text', string $x = '', string $v = '') => field($l, $n, $type, $x, $v);
     $form = '<form method="post" action="' . $self . '" class="sv-card g2" style="max-width:820px">' . $csrf . '<input type="hidden" name="do" value="create">'
         . $sel('Service', 'kind', '<option value="transfer">Transfert</option><option value="chauf">Chauffeur privé</option><option value="exc">Excursion</option><option value="acc">Logement</option>')
-        . $sel('Départ (transfert) · prise en charge (chauffeur)', 'from', $opt('rak')) . $sel('Arrivée (transfert)', 'to', $opt())
+        . $sel('Départ (transfert) · prise en charge (chauffeur)', 'from', $opt('rak')) . $sel('Arrivée (transfert)', 'to', $opt(isset($cat['mk-jemaa']) ? 'mk-jemaa' : ''))
         . $sel('Excursion', 'item', '<option value="">—</option>' . $exc) . $sel('Logement', 'acc', '<option value="">—</option>' . $acc)
         . $fld('Date (arrivée du logement)', 'date', 'date', 'required', $d0->format('Y-m-d')) . $fld('Heure', 'time', 'time', 'required', $d0->format('H:i'))
         . $fld('Départ du logement', 'end', 'date', '', (clone $d0)->modify('+2 days')->format('Y-m-d')) . $fld('Durée du chauffeur (h)', 'hours', 'number', 'min="1" max="14"', '4')
