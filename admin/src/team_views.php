@@ -140,7 +140,7 @@ function tm_probe_admin(array $u): array {
 }
 /** [clé => [titre, description, admin[], app[], calendriers[], notes]] : une ligne par catégorie, avec ce que le serveur laisse réellement voir. */
 function tm_role_matrix(): array {
-    $tabsOf = fn(array $u) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'alerts' => 'Alertes', 'team' => 'Chauffeurs', 'adm' => 'Admin', 'msg' => 'Messages', 'acc' => 'Compte'][$k] ?? $k, app_tabs($u));
+    $tabsOf = fn(array $u) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'alerts' => 'Alertes', 'team' => 'Chauffeurs', 'adm' => 'Admin', 'msg' => 'Messages', 'acc' => 'Compte', 'veh' => 'Véhicule', 'bank' => 'Gains', 'crew' => 'Flotte'][$k] ?? $k, app_tabs($u));
     $calsOf = fn(array $u) => array_map(fn($k) => TC_CALS[$k], tc_user_cals($u));
     $m = [];
     $m['admin'] = [TM_GROUPS['admin'][0], TM_GROUPS['admin'][1], tm_probe_admin(['role' => 'owner']), array_merge($tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'mohamed']), []), $calsOf(['role' => 'boss']), 'Seul rôle qui voit tout. Seul à voir Équipe et Journal, à créer des comptes et à modifier les droits.'];

@@ -22,7 +22,7 @@ function veh_schema(): void {
 
 /** Jefe de conductores: chófer activo marcado como tal. Nunca otro rol. */
 function app_is_fleet(?array $u): bool {
-    if (!$u || tc_role($u) !== 'driver') return false;
+    if (!$u || empty($u['id']) || tc_role($u) !== 'driver') return false;
     veh_schema();
     $r = q('SELECT fleet FROM cal_users WHERE id=? AND active=1', [$u['id']])->fetch();
     return $r && (int)$r['fleet'] === 1;

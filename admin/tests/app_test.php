@@ -270,7 +270,7 @@ $ins9 = fn($un, $role, $cals, $lvl, $scope) => db()->exec("INSERT INTO cal_users
 $ins9('gst', 'stays', '', 'view', 'maj'); $ins9('gst2', 'stays', '', 'view', 'otra'); $ins9('gtr', 'tours', '', 'view', 'agafay'); $ins9('gcv', 'coord', 'tr', 'view', ''); $ins9('gce', 'coord', 'tr,ex', 'edit', ''); $ins9('gnone', 'coord', '', 'view', '');
 $U9 = fn($un) => q('SELECT * FROM cal_users WHERE username=?', [$un])->fetch();
 ok(app_role($U9('gst')) === 'viewer' && app_role($U9('gtr')) === 'viewer' && app_role($U9('gcv')) === 'viewer' && app_role($U9('gce')) === 'admin' && app_role($U9('gnone')) === null, 'rol app: gestores y coordinación lectura = viewer; sin calendarios = sin acceso');
-ok(app_tabs($U9('exd')) === ['day', 'cal', 'msg', 'acc'] && app_tabs($U9('gst')) === ['day', 'cal', 'acc'] && app_tabs($boss9) === ['day', 'cal', 'alerts', 'team', 'adm', 'acc'] && app_tabs($U9('gnone')) === [], 'pestañas por rol, las manda el servidor');
+ok(app_tabs($U9('exd')) === ['day', 'cal', 'veh', 'bank', 'msg', 'acc'] && app_tabs($U9('gst')) === ['day', 'cal', 'acc'] && app_tabs($boss9) === ['day', 'cal', 'alerts', 'team', 'adm', 'acc'] && app_tabs($U9('gnone')) === [], 'pestañas por rol, las manda el servidor');
 $sv9 = fn($un) => array_column(app_services($day9, null, $U9($un)), 'id');
 $rAcc2 = $mk9('acc', ['guests' => 1, 'nights' => 1, 'arr' => '16:00'], 'otra', 'Otra villa', $day9, ics_add_days($day9, 1));
 $rAcc3 = $mk9('acc', ['guests' => 2, 'nights' => 1, 'arr' => '17:00'], 'maj', 'Majorelle 2', $day9, ics_add_days($day9, 1));
@@ -300,7 +300,7 @@ $mx = tm_role_matrix();
 ok(in_array('Équipe', $mx['admin'][2], true) && in_array('Journal d\'activité', $mx['admin'][2], true) && in_array('Codes promo et ambassadeurs', $mx['admin'][2], true), 'matriz: el administrador lo ve todo (también Équipe y Journal)');
 ok(!in_array('Équipe', $mx['manager'][2], true) && !in_array('Journal d\'activité', $mx['manager'][2], true) && in_array('Réservations et clients', $mx['manager'][2], true), 'matriz: el gestor admin no ve Équipe ni Journal');
 ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_array('Factures', $mx['reception'][2], true) && !in_array('Réservations et clients', $mx['reception'][2], true) && count(array_filter($mx['reception'][2], fn($x) => str_starts_with($x, 'Logements'))) === 1 && in_array('Chauffeurs (créer, modifier, retirer)', $mx['reception'][2], true), 'matriz: recepción solo logements y chóferes');
-ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions', 'Logements'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
+ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Véhicule', 'Gains', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions', 'Logements'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
 ok($mx['driver'][2] === [] && $mx['stays'][2] === [] && $mx['boss'][2] === [], 'matriz: las cuentas del calendario no tienen acceso al admin');
 foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl === 'owner') === (tm_probe_admin(['role' => $rl]) !== [] && in_array('Équipe', tm_probe_admin(['role' => $rl]), true)), "Équipe solo para el propietario ($rl)");
 /* --- DCR: reservas externas (no vienen de la web) --- */
