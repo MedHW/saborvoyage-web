@@ -84,7 +84,7 @@ function topbar(array $u, string $cur = ''): string {
       . $grp('Réservations', $l('/reservations', 'Réservations', 'resa', $badge)
           . (function_exists('dgm_page') ? $l('/modifications', 'Modifications', 'dgm', function_exists('dgm_pending_count') && sup_allows($u, sup_section_of('/modifications')) && rcp_page($u, '/modifications') && ($dn = dgm_pending_count()) ? '<i class="nb" title="En attente">' . $dn . '</i>' : '') : '')
           . (function_exists('dcr_page') ? $l('/reservations-externes', 'Réservations externes', 'dcr') : '')
-          . (($u['role'] ?? '') === 'owner' ? $l('/essais', 'Réservations d\'essai', 'essai') : '')
+          . (($u['role'] ?? '') === 'owner' && essai_env() ? $l('/essais', 'Réservations d\'essai', 'essai') : '')
           . $l('/clients', 'Clients', 'clients') . $l('/calendriers', 'Calendriers', 'cal') . ($rcp ? $rk('/trajets', 'Trajets et alertes', 'trajets') : ''))
       . $grp($rcp ? '' : 'Site et offre', $l('/contenu', $rcp ? 'Logements' : 'Contenu du site', 'panel') . $l('/chauffeur', 'Chauffeur privé', 'chauf') . $l('/promos', 'Codes promo', 'promos') . $l('/ambassadeurs', 'Ambassadeurs', 'amb') . $l('/gains', 'Gains des chauffeurs', 'gains'))
       . $grp('Gestion', $l('/stats', 'Statistiques', 'stats') . $l('/bureaucratie', 'Factures et bureaucratie', 'bureau') . $l('/moyens-paiement', 'Moyens de paiement', 'pm') . $l('/a-venir', 'Mises à jour en attente', 'pend') . $l('/trash', 'Corbeille', 'trash'))

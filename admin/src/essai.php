@@ -4,27 +4,21 @@ declare(strict_types=1);
    Elles vivent dans la même table `bookings` et suivent exactement le même chemin qu'une réservation réelle (calendriers, attribution,
    avis au chauffeur, application, service par étapes), mais portent is_test=1 + details.test_demo=1 : jamais dans la comptabilité,
    les statistiques réelles, les factures réelles, les commissions des ambassadeurs, les gains des chauffeurs ni les avis Telegram.
-   Deux entrées :
+   SOLO EXISTEN EN EL ENTORNO DE PRUEBAS (essai.saborvoyage.com y sus admin-essai / calendar-essai, con su propia base de datos): en el sitio real la
+   página /essais da 404 y el código se rechaza como cualquier código inexistente. Dos entradas :
    · l'application / l'admin, par un PROPRIÉTAIRE (page /essais) ;
-   · le site public, avec le code PRUEBAREALSIMO, seulement quand un propriétaire a ouvert le « mode essai » pour une durée limitée.
+   · le site de test, avec le code PRUEBAREALSIMO.
    Seules les réservations portant le marqueur test_demo / app_demo peuvent être supprimées ici, et définitivement : une réservation réelle
    ou marquée TEST à la main n'est jamais touchée (règle du 24-12 : on n'efface pas de réservations réelles). */
 
 const ESSAI_CODE = 'PRUEBAREALSIMO';
-const ESSAI_MAX_MIN = 480;     // durée maximale d'un mode essai ouvert
 const ESSAI_WEB_MAX = 30;      // réservations d'essai du site gardées au plus par 24 h
 const ESSAI_WEB_IP = 5;        // et par adresse IP et par heure
 
 /** Interruptor interno: mientras se crea un ensayo desde /essais no se aplican los plazos mínimos de reserva (para poder ensayar «dentro de 10 minutos»). Nunca lo activa la web pública. */
 function essai_bypass(?bool $set = null): bool { static $on = false; if ($set !== null) $on = $set; return $on; }
 function essai_is_code(string $c): bool { return $c === ESSAI_CODE; }
-function essai_meta_get(string $k): string { try { $r = q('SELECT v FROM meta WHERE k=?', [$k])->fetch(); return $r ? (string)$r['v'] : ''; } catch (Throwable $e) { return ''; } }
-function essai_meta_set(string $k, string $v): void {
-    if (q('UPDATE meta SET v=? WHERE k=?', [$v, $k])->rowCount() < 1) { try { q('INSERT INTO meta (k,v) VALUES (?,?)', [$k, $v]); } catch (Throwable $e) { q('UPDATE meta SET v=? WHERE k=?', [$v, $k]); } }
-}
-/** Fin du mode essai du site (UTC), ou '' s'il est fermé ou expiré. */
-function essai_until(): string { $v = essai_meta_get('essai_until'); return ($v !== '' && $v > now_utc()) ? $v : ''; }
-function essai_active(): bool { return essai_until() !== ''; }
+function essai_active(): bool { return essai_env(); }   // el código solo vale en el entorno de pruebas (nunca en el sitio real)
 /** Le code ne marche que pendant le mode essai ; sinon il se comporte comme n'importe quel code inconnu (aucune piste), et le nombre d'essais est borné. */
 function essai_gate(): void {
     if (!essai_active()) promo_fail();
@@ -128,6 +122,7 @@ function essai_create(array $in, array $u): string {
 
 /* ---------- Page (propriétaires seulement : le contrôle est ici, côté serveur) ---------- */
 function essai_page(array $u): never {
+    if (!essai_env()) { http_response_code(404); exit('Introuvable'); }   // en el sitio real esta página no existe
     if (($u['role'] ?? '') !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée aux propriétaires.</p>'); }
     ensure_booking_schema(); ensure_tc_schema();
     $self = '/essais'; $err = ''; $ok = $_SESSION['essai_ok'] ?? ''; unset($_SESSION['essai_ok']);
@@ -136,12 +131,7 @@ function essai_page(array $u): never {
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : vérifiez et envoyez de nouveau.';
         else {
             $do = (string)($_POST['do'] ?? '');
-            if ($do === 'mode') {
-                $m = max(0, min(ESSAI_MAX_MIN, (int)($_POST['min'] ?? 0)));
-                essai_meta_set('essai_until', $m > 0 ? gmdate('Y-m-d H:i:s', time() + $m * 60) : '');
-                audit($m > 0 ? 'essai_mode_ouvert' : 'essai_mode_ferme', $u, 'site', 'essai', $m > 0 ? 'Mode essai du site ouvert pour ' . $m . ' min.' : 'Mode essai du site fermé.');
-                $go($m > 0 ? 'Mode essai ouvert pour ' . $m . ' min.' : 'Mode essai fermé.');
-            } elseif ($do === 'purge') {
+            if ($do === 'purge') {
                 $go(essai_purge((string)($_POST['ref'] ?? ''), $u) ? 'Essai supprimé.' : 'Essai introuvable.');
             } elseif ($do === 'purge_all') {
                 $go(essai_purge_all($u) . ' essai(s) supprimé(s).');
@@ -161,7 +151,6 @@ function essai_page(array $u): never {
     $exc = ''; foreach (doc_all()['exc'] as $e) $exc .= '<option value="' . h((string)$e['id']) . '">' . h((string)($e['n'] ?? $e['id'])) . '</option>';
     $acc = ''; foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $x) $acc .= '<option value="' . h($r['id'] . '|' . ($x['id'] ?? '')) . '">' . h((string)$r['name'] . ' · ' . (string)($x['n'] ?? '')) . '</option>';
     $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
-    $until = essai_until(); $loc = $until !== '' ? (new DateTime($until . ' UTC'))->setTimezone($tz)->format('H:i') : '';
     $sel = fn(string $l, string $n, string $o) => '<label class="sv-f"><span>' . $l . '</span><select name="' . $n . '">' . $o . '</select></label>';
     $fld = fn(string $l, string $n, string $type = 'text', string $x = '', string $v = '') => field($l, $n, $type, $x, $v);
     $fleet = ''; foreach (doc_all()['fleet'] as $v) $fleet .= '<option value="' . h((string)$v['id']) . '">' . h((string)($v['n'] ?? $v['id'])) . '</option>';
@@ -189,10 +178,7 @@ function essai_page(array $u): never {
     $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><div class="dc"><h1>Réservations d\'essai</h1>'
         . '<p class="dc-ban">Pour répéter avec l\'équipe. Elles fonctionnent comme les vraies (attribution, service par étapes, avis) mais ne comptent nulle part : ni comptabilité, ni statistiques, ni gains, ni commissions, ni message à un client réel.</p>'
         . ($ok ? '<p class="rs-note ok" role="status">' . h($ok) . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
-        . '<h2>Code du site · ' . h(ESSAI_CODE) . '</h2><form method="post" action="' . $self . '" class="sv-card" style="max-width:820px">' . $csrf . '<input type="hidden" name="do" value="mode">'
-        . '<p>' . ($until !== '' ? 'Mode essai <b>ouvert</b> jusqu\'à ' . h($loc) . '. Le code est accepté sur le site.' : 'Mode essai <b>fermé</b>. Le code est refusé sur le site comme n\'importe quel code inconnu.') . '</p>'
-        . '<label class="sv-f"><span>Ouvrir pour (minutes, 8 h maximum)</span><input type="number" name="min" min="0" max="' . ESSAI_MAX_MIN . '" value="120"></label>'
-        . '<button class="sv-btn">Ouvrir</button> ' . ($until !== '' ? '<button class="sv-btn ghost" name="min" value="0" formnovalidate>Fermer maintenant</button>' : '') . '</form>'
+        . '<p class="hint">Entorno de pruebas: aquí el código <b>' . h(ESSAI_CODE) . '</b> funciona en la web de pruebas, sin pagos, correos ni Telegram reales.</p>'
         . '<h2>Créer un essai</h2>' . $form
         . '<h2>Essais en cours</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul><form method="post" action="' . $self . '" onsubmit="return confirm(\'Supprimer tous les essais pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge_all"><button class="sv-btn ghost">Tout supprimer</button></form>' : '<p class="hint">Aucun essai.</p>')
         . '</div>';

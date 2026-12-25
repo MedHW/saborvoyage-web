@@ -343,5 +343,5 @@ function tc_base(): string {
     $c = cfg()['calendar_url'] ?? '';
     if ($c) return rtrim($c, '/');
     $b = admin_base();
-    return preg_replace('#//admin\.#', '//calendar.', $b, 1);
+    return preg_replace(['#//admin-essai\.#', '#//admin\.#'], ['//calendar-essai.', '//calendar.'], $b, 1);
 }

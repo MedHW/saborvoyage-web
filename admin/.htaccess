@@ -9,8 +9,8 @@ Header always set Strict-Transport-Security "max-age=31536000"
 
 <IfModule mod_rewrite.c>
 RewriteEngine On
-# Cette carpeta solo se sirve desde el subdominio admin.*
-RewriteCond %{HTTP_HOST} !^admin\. [NC]
+# Cette carpeta solo se sirve desde el subdominio admin.* (o admin-essai.*, el entorno de pruebas)
+RewriteCond %{HTTP_HOST} !^admin(-essai)?\. [NC]
 RewriteCond %{HTTP_HOST} !^localhost [NC]
 RewriteRule ^ - [R=404,L]
 RewriteCond %{HTTPS} !=on

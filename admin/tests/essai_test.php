@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 /* Reservas de ENSAYO del equipo: código PRUEBAREALSIMO (solo con el modo ensayo abierto), creación desde el admin, que no cuenten en nada real y borrado definitivo
-   solo de lo marcado. Uso: php admin/tests/essai_test.php  (SQLite temporal, o SV_DSN/SV_USER/SV_PASS). */
+   solo de lo marcado. Uso: php admin/tests/essai_test.php   (con SV_ES_PROD=1 prueba el sitio REAL: sin entorno de pruebas)
+   Uso: php admin/tests/essai_test.php  (SQLite temporal, o SV_DSN/SV_USER/SV_PASS). */
 $sm = sys_get_temp_dir() . '/sv_es_' . getmypid();
 if (!getenv('SV_ES_CHILD')) {
     file_put_contents($sm, "#!/bin/sh\ncat >> $sm.log\n"); chmod($sm, 0755);
@@ -11,7 +12,7 @@ $root = dirname(__DIR__); $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_es_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
-file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret',
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'essai_env' => !getenv('SV_ES_PROD'),
     'payments' => ['gateway' => 'payzone', 'min_form_ms' => 0, 'ip_hourly' => 999, 'ip_pending_acc' => 999], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com', 'public_url' => 'https://saborvoyage.test/'], true) . ';');
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify', 'reminder', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'task', 'bank', 'dcr'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
@@ -20,24 +21,34 @@ create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure()
 $seed = json_decode((string)file_get_contents("$root/src/seed.json"), true);
 foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? [] as $i => $d) { $id = $d['id']; unset($d['id']); $d['o'] = $i; doc_put($k, $id, $d, 'install'); }
 doc_put('site', 'main', $seed['site'] ?? [], 'install'); mad_mark();
-db()->exec("DELETE FROM bookings WHERE ref LIKE 'SV-%'"); db()->exec("DELETE FROM meta WHERE k='essai_until'");
+db()->exec("DELETE FROM bookings WHERE ref LIKE 'SV-%'"); 
 $off = random_int(100, 3000); $day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * ($n + $off));
 $cat = doc_all(); $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0) { $exc = $e; break; }
 $acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
 $in = fn(array $x, string $promo = ESSAI_CODE) => $x + ['accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'promo' => $promo, 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
 $mkExc = fn(int $n) => $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day($n), 'n' => 2, 'hotel' => 'Riad Test']);
 
-/* --- código de ensayo: cerrado = como un código desconocido --- */
-$msg = ''; try { promo_api_check(['code' => ESSAI_CODE, 'kind' => 'exc', 'email' => 'a@b.co']); } catch (BookingError $e) { $msg = $e->getMessage(); }
-ok($msg !== '', 'modo ensayo cerrado: /api/promo/check rechaza el código');
-$msg2 = ''; try { promo_api_check(['code' => 'ZZZZZZZZZZ', 'kind' => 'exc', 'email' => 'a@b.co']); } catch (BookingError $e) { $msg2 = $e->getMessage(); }
-ok($msg === $msg2, 'mismo mensaje que un código inexistente (sin pistas)');
-$n0 = (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c']; $thrown = false;
-try { booking_create($mkExc(30)); } catch (BookingError $e) { $thrown = true; }
-ok($thrown && (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $n0, 'modo cerrado: no se crea ninguna reserva con el código');
+$h0 = $_SERVER['HTTP_HOST']; $hh = [];
+foreach (['essai.saborvoyage.com' => true, 'admin-essai.saborvoyage.com' => true, 'calendar-essai.saborvoyage.com' => true, 'saborvoyage.com' => false, 'admin.saborvoyage.com' => false, 'calendar.saborvoyage.com' => false, 'www.saborvoyage.com' => false, 'essai.evil.com.saborvoyage.com' => true, 'xessai.saborvoyage.com' => false] as $h => $want) { $_SERVER['HTTP_HOST'] = $h; $hh[] = essai_host() === $want; }
+$_SERVER['HTTP_HOST'] = $h0; ok(!in_array(false, $hh, true), 'el entorno de pruebas se reconoce solo por su nombre de sitio (essai, admin-essai, calendar-essai)');
+$ov = essai_overrides(['payments' => ['gateway' => 'payzone', 'payzone' => ['paywall_secret' => 'x']], 'smtp' => ['host' => 'real'], 'telegram' => ['bot_token' => 't'], 'admin_url' => 'https://admin.saborvoyage.com']);
+ok($ov['payments']['gateway'] === 'sandbox' && $ov['payments']['payzone'] === [] && $ov['smtp'] === null && $ov['telegram'] === [] && $ov['mail_off'] && $ov['telegram_off'], 'las claves reales (Payzone, SMTP, Telegram) se anulan aunque estén en la configuración');
+/* --- sitio REAL (sin entorno de pruebas): el código es un código cualquiera inexistente y la página no existe --- */
+if (getenv('SV_ES_PROD')) {
+    ok(!essai_env() && cfg()['payments']['gateway'] === 'payzone', 'sitio real: no es entorno de pruebas');
+    $msg = ''; try { promo_api_check(['code' => ESSAI_CODE, 'kind' => 'exc', 'email' => 'a@b.co']); } catch (BookingError $e) { $msg = $e->getMessage(); }
+    $msg2 = ''; try { promo_api_check(['code' => 'ZZZZZZZZZZ', 'kind' => 'exc', 'email' => 'a@b.co']); } catch (BookingError $e) { $msg2 = $e->getMessage(); }
+    ok($msg !== '' && $msg === $msg2, 'sitio real: PRUEBAREALSIMO se rechaza igual que un código inexistente');
+    $n0 = (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c']; $thrown = false;
+    try { booking_create($mkExc(30)); } catch (BookingError $e) { $thrown = true; }
+    ok($thrown && (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $n0, 'sitio real: el código no crea ninguna reserva');
+    echo $fail ? "$fail fallos\n" : "OK\n"; exit($fail ? 1 : 0);
+}
+ok(essai_env() && cfg()['payments']['gateway'] === 'sandbox' && !empty(cfg()['mail_off']) && !empty(cfg()['telegram_off']), 'entorno de pruebas: pasarela simulada, sin correos ni Telegram');
+ok(mailer_send('a@b.co', 'x', 'x', '<p>x</p>') === true, 'entorno de pruebas: ningún correo sale (mailer_send no envía)');
+ok(tg_ready() === false, 'entorno de pruebas: Telegram apagado');
 
 /* --- abierto por un propietario: reserva de la web, idéntica pero de ensayo --- */
-essai_meta_set('essai_until', gmdate('Y-m-d H:i:s', time() + 600));
 $r = promo_api_check(['code' => ESSAI_CODE, 'kind' => 'exc', 'email' => 'a@b.co']);
 ok($r['ok'] === true && $r['type'] === 'test' && $r['value'] === 0, 'modo abierto: el código se acepta y no rebaja nada');
 $res = booking_create($mkExc(30)); $b = booking_get($res['ref']); $d = json_decode((string)$b['details'], true);
@@ -57,9 +68,6 @@ ok(acc_clash((string)$acc['id'], (string)$unit['id'], $day(50), $day(53), '') ==
 /* tope por IP */
 $over = false; for ($i = 0; $i < 8; $i++) { try { booking_create($mkExc(31 + $i)); } catch (BookingError $e) { if ($e->http === 429) { $over = true; break; } } }
 ok($over, 'tope de ensayos por hora y por IP (429)');
-/* caduca */
-essai_meta_set('essai_until', gmdate('Y-m-d H:i:s', time() - 5));
-ok(!essai_active(), 'al caducar el modo ensayo se cierra solo');
 
 /* --- creación desde el admin (propietario) --- */
 $boss = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'owner', 'level' => 'edit'];
