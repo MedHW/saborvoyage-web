@@ -45,3 +45,6 @@
 
 /* réglage actif dans la barre d'outils */
 .cdr-tools select.set,.cdr-tools input.set{border-color:#A8512D;box-shadow:0 0 0 1px #A8512D}.cdr-seg button.set{background:#FBF1EA;color:#6B2E14}
+
+.cdr-nx{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border:1px solid #E6E0D3;border-radius:10px;background:#FFFEFB;color:#6F6A5E;font-size:14px}.cdr-nx[hidden]{display:none}.cdr-nx b{color:#1C1B18}
+.cdr-nx button{font:inherit;font-weight:600;font-size:14px;height:34px;padding:0 14px;border:1px solid #1C1B18;border-radius:8px;background:#1C1B18;color:#fff;cursor:pointer;min-height:0;box-shadow:none}
