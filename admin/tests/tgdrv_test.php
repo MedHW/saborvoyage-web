@@ -47,7 +47,9 @@ ok(q('SELECT tg_chat FROM cal_users WHERE id=?', [$hz['id']])->fetch()['tg_chat'
 /* --- avisos privados + tema --- */
 $t = app_tick(true);
 ok(has('sendMessage', '/app?ev=' . $r1 . '-out', 555), 'aviso 1 h: mensaje privado con botón que abre el servicio en la app');
-ok(has('sendMessage', 'Today', -1001) || has('sendMessage', '📅', -1001), 'programa del día en el grupo');
+/* el programa del día solo sale a partir de las 07 h de Marruecos (app_tick) : antes de esa hora no debe salir, y esta prueba fallaba de madrugada */
+$am = (int)app_now()->format('G') >= 7;
+ok((has('sendMessage', 'Today', -1001) || has('sendMessage', '📅', -1001)) === $am, 'programa del día en el grupo ' . ($am ? 'a partir de las 07 h' : 'todavía no (antes de las 07 h)'));
 ok(!has('sendMessage', $r2 . '-out', 555), 'el servicio lejano aún no avisa');
 foreach (calls('sendMessage') as $c) if (($c['b']['chat_id'] ?? '') === '-1001') { ok(($c['b']['message_thread_id'] ?? 0) === 9, 'el grupo recibe en el tema «Statut des trajets»'); break; }
 
