@@ -19,7 +19,7 @@ function bank_ensure(): void {
     try {
         $p->exec("CREATE TABLE IF NOT EXISTS bank_lines (id $ai, ukey VARCHAR(100) NOT NULL UNIQUE, driver_id INT NOT NULL, kind VARCHAR(8) NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', ref VARCHAR(16) NOT NULL DEFAULT '', label VARCHAR(200) NOT NULL DEFAULT '', service_day VARCHAR(10) NOT NULL DEFAULT '', amount_c INT NOT NULL, pay_on VARCHAR(10) NOT NULL, payout_id INT NULL, approved_by VARCHAR(40) NOT NULL DEFAULT '', approved_at VARCHAR(19) NOT NULL)$eng");
         $p->exec("CREATE TABLE IF NOT EXISTS bank_collab (id $ai, driver_id INT NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', concept VARCHAR(80) NOT NULL, received_c INT NOT NULL, status VARCHAR(8) NOT NULL DEFAULT 'pending', pct INT NOT NULL DEFAULT 50, created_at VARCHAR(19) NOT NULL, decided_by VARCHAR(40) NOT NULL DEFAULT '', decided_at VARCHAR(19) NULL)$eng");
-        $p->exec("CREATE TABLE IF NOT EXISTS bank_vals (ev VARCHAR(64) NOT NULL PRIMARY KEY, amount_c INT NOT NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', at VARCHAR(19) NOT NULL)$eng");
+        $p->exec("CREATE TABLE IF NOT EXISTS bank_vals (ev VARCHAR(64) NOT NULL PRIMARY KEY, amount_c INT NOT NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', at_ts VARCHAR(19) NOT NULL)$eng");
         $p->exec("CREATE TABLE IF NOT EXISTS bank_payouts (id $ai, driver_id INT NOT NULL, pay_on VARCHAR(10) NOT NULL, amount_c INT NOT NULL, paid_on VARCHAR(10) NOT NULL, note VARCHAR(160) NOT NULL DEFAULT '', created_by VARCHAR(40) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL)$eng");
     } catch (Throwable $e) {}
     foreach (['CREATE INDEX idx_bank_lines_d ON bank_lines (driver_id, pay_on)'] as $ix) { try { $p->exec($ix); } catch (Throwable $e) {} }
@@ -136,7 +136,7 @@ function bank_task_value(string $ev, array $in, array $by): ?string {
     $a = $raw === '' ? bank_default_c($info['kc']) : bank_amount_in($raw);
     if ($a === null) return $raw === '' ? 'Indiquez ce que ce service rapporte au chauffeur.' : 'Montant invalide.';
     q('DELETE FROM bank_vals WHERE ev=?', [$ev]);
-    q('INSERT INTO bank_vals (ev,amount_c,by_user,at) VALUES (?,?,?,?)', [$ev, $a, (string)($by['username'] ?? ''), now_utc()]);
+    q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$ev, $a, (string)($by['username'] ?? ''), now_utc()]);
     return null;
 }
 /** Tarea confirmada por la administración (definitiva): entra en el banco. Idempotente por ev. */
