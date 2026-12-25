@@ -91,7 +91,32 @@ function app_role(?array $u): ?string {
     $r = tc_role($u);
     if ($r === 'driver') return 'driver';
     if ($r === 'boss' || ($r === 'coord' && tc_can_edit($u))) return 'admin';
+    if ($r === 'stays' || $r === 'tours' || ($r === 'coord' && tc_user_cals($u))) return 'viewer';   // lectura: ven solo lo suyo, sin acciones
     return null;
+}
+/** Categoría de la persona (clave que la app traduce): lo que ve cada una está definido aquí y en app_tabs(). */
+function app_cat(array $u): string {
+    if (rcp_locked_cal($u)) return 'reception';
+    $r = tc_role($u);
+    if ($r === 'boss') return app_admin_tab($u) ? 'owner' : 'boss';
+    return $r === 'coord' ? (tc_can_edit($u) ? 'coord' : 'coordv') : $r;
+}
+/** Pestañas de la app por rol (única fuente: el cliente las dibuja tal cual, el servidor decide). */
+function app_tabs(array $u): array {
+    switch (app_role($u)) {
+        case 'driver': return ['day', 'cal', 'msg', 'acc'];
+        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
+        case 'viewer': return ['day', 'cal', 'acc'];
+    }
+    return [];
+}
+/** Nombres de lo que gestiona un gestor de alojamientos o excursiones ('' = todo). */
+function app_scope_names(array $u): array {
+    $r = tc_role($u); if ($r !== 'stays' && $r !== 'tours') return [];
+    $sc = tc_scope($u); if (in_array('*', $sc, true)) return ['*'];
+    $kind = $r === 'stays' ? 'acc' : 'exc'; $o = [];
+    foreach (doc_all()[$kind] as $d) if (in_array((string)$d['id'], $sc, true)) $o[] = (string)($kind === 'acc' ? ($d['name'] ?? $d['id']) : ($d['n'] ?? $d['id']));
+    return $o;
 }
 /** Jeton de dispositivo. «Rester connecté» = 90 días de inactividad (se renueva al usarse; revocable en Équipe). Sin marcar = cookie de sesión y 12 h. */
 function app_issue(array $u, bool $keep = true): void {
@@ -108,7 +133,7 @@ function app_me(bool $any = false): ?array {
     if (!$d) return null;
     if (strtotime($d['seen_at'] . ' UTC') < time() - ((int)$d['keep'] ? 90 * 86400 : 12 * 3600)) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
-    if (!$u || $u['pass_hash'] === '' || (!$any && app_role($u) === null)) return null;
+    if (!$u || $u['pass_hash'] === '' || rcp_pair_off($u) || (!$any && app_role($u) === null)) return null;
     if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
     $u['_dev'] = (int)$d['id'];
     return $u;
@@ -121,8 +146,8 @@ function app_logout(): void {
     if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
     setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
-/** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
-function app_login(string $un, string $pw, bool $keep = true): array {
+/** Un seul identifiant pour l'administration, l'application et le calendrier : « khadija » ouvre son accès « khadija.app ». */
+function app_login_name(string $un, string $pw): string {
     ensure_app_schema();
     $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
     if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role='reception' AND active=1", [$ul])->fetch())) {
@@ -132,6 +157,12 @@ function app_login(string $un, string $pw, bool $keep = true): array {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
         }
     }
+    return $un;
+}
+/** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
+function app_login(string $un, string $pw, bool $keep = true): array {
+    ensure_app_schema();
+    $un = app_login_name($un, $pw);
     [$u, $err] = tc_login($un, $pw);
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
@@ -148,15 +179,21 @@ function app_dt(string $day, string $time): ?DateTime {
     try { return new DateTime($day . ' ' . $time, app_tz()); } catch (Throwable $e) { return null; }
 }
 function app_type_of(array $e, string $cal): string { return $cal === 'tr' ? (str_contains((string)($e['to'] ?? ''), 'Chauffeur privé') ? 'chauf' : 'trf') : ($cal === 'ex' ? 'exc' : 'acc'); }
-/** Tous les services d'un jour (trajets, excursions, arrivées en logement), fusionnés avec leur état. $who = nom du chauffeur à garder, ou null pour tout. */
-function app_services(string $day, ?string $who = null): array {
+/** Tous les services d'un jour (trajets, excursions, arrivées et départs en logement), fusionnés avec leur état. $who = nom du chauffeur à garder, ou null pour tout. */
+function app_services(string $day, ?string $who = null, ?array $viewer = null): array { return app_services_range($day, $day, $who, $viewer); }
+/** Même chose sur plusieurs jours (calendrier) : chaque carte porte son jour. */
+function app_services_range(string $from, string $to, ?string $who = null, ?array $viewer = null): array {
     ensure_app_schema();
-    $out = [];
-    foreach (['tr', 'ex', 'ac'] as $cal) {
-        foreach (tc_events($cal, $day, $day) as $e) {
-            if ($cal === 'ac' && ($e['date'] ?? '') !== $day) continue; // logement : seulement l'arrivée du jour
+    $out = []; $in = fn($d) => $d >= $from && $d <= $to;
+    foreach ($viewer ? tc_user_cals($viewer) : ['tr', 'ex', 'ac'] as $cal) {
+        foreach (tc_events($cal, $from, $to, $viewer) as $e) {
             if ($who !== null && ($e['who'] ?? '') !== $who) continue;
-            $out[] = ['cal' => $cal, 'type' => app_type_of($e, $cal), 'day' => $day] + $e;
+            if ($cal === 'ac') {   // logement : l'arrivée (check-in) et le départ (check-out), deux cartes distinctes
+                if ($in($e['date'] ?? '')) $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $e['date']] + $e;
+                if ($in($e['end'] ?? '')) { $c = $e; $c['id'] = $e['id'] . '-co'; $c['kc'] = 'co'; $c['arr'] = ''; $c['time'] = (string)($e['out'] ?? '11:00'); $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $e['end']] + $c; }
+                continue;
+            }
+            if ($in($e['date'] ?? '')) $out[] = ['cal' => $cal, 'type' => app_type_of($e, $cal), 'day' => $e['date']] + $e;
         }
     }
     if (!$out) return [];
@@ -175,18 +212,18 @@ function app_services(string $day, ?string $who = null): array {
         $e['at_pickup'] = false;
         if ($e['pos'] && isset($e['flat']) && $e['flat'] !== null && $e['state'] !== 'done' && strtotime($e['pos']['at'] . ' UTC') > time() - 600)
             $e['at_pickup'] = app_dist_m($e['pos']['lat'], $e['pos']['lng'], (float)$e['flat'], (float)$e['flng']) <= APP_PICKUP_M;
-        $dt = $e['time'] !== '' ? app_dt($day, $e['time']) : null;
+        $dt = $e['time'] !== '' ? app_dt($e['day'], $e['time']) : null;
         $e['mins'] = $dt ? (int)floor(($dt->getTimestamp() - $now->getTimestamp()) / 60) : null; // minutes avant l'heure (négatif : en retard)
         $e['late'] = $e['cal'] !== 'ac' && $e['state'] === 'todo' && $e['mins'] !== null && $e['mins'] <= -APP_GRACE_MIN;
         $e['nodrv'] = ($e['who'] ?? '') === '' && $e['state'] === 'todo' && ($e['cal'] !== 'ac') && ($e['mins'] === null || $e['mins'] <= APP_NODRV_MIN);
     }
     unset($e);
-    usort($out, fn($a, $b) => [$a['time'] === '' ? '99:99' : $a['time'], $a['id']] <=> [$b['time'] === '' ? '99:99' : $b['time'], $b['id']]);
+    usort($out, fn($a, $b) => [$a['day'], $a['time'] === '' ? '99:99' : $a['time'], $a['id']] <=> [$b['day'], $b['time'] === '' ? '99:99' : $b['time'], $b['id']]);
     return $out;
 }
 /** Retrouve un service par son identifiant (aujourd'hui ± 1 jour) : sert de contrôle « réservation payée et réelle ». */
 function app_find(string $ev, ?string $day = null): ?array {
-    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back)?$/', $ev)) return null;
+    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev)) return null;
     $today = today_ma(); $days = [$today, ics_add_days($today, -1), ics_add_days($today, 1)];
     if ($day !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) && abs(nights_between($today, $day)) <= 120) array_unshift($days, $day); // l'administration peut préparer les jours à venir
     foreach (array_unique($days) as $d) foreach (app_services($d) as $s) if ($s['id'] === $ev) return $s;
@@ -199,10 +236,10 @@ function app_driver_user(string $label): ?array {
     foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1")->fetchAll() as $u) if (tc_label($u) === $label) return $u;
     return null;
 }
-function app_bosses(): array { return q("SELECT * FROM cal_users WHERE role='boss' AND active=1 AND pass_hash<>''")->fetchAll(); }
+function app_bosses(): array { return array_values(array_filter(q("SELECT * FROM cal_users WHERE role='boss' AND active=1 AND pass_hash<>''")->fetchAll(), fn($u) => !rcp_pair_off($u))); }
 function app_summary(array $s): string {
     $r = $s['type'] === 'chauf' ? ($s['from'] ?? '') . ' · ' . ($s['to'] ?? '') : (($s['from'] ?? '') !== '' ? ($s['from'] . ' → ' . ($s['to'] ?? '')) : ($s['label'] ?? ''));
-    return trim(($s['time'] !== '' ? $s['time'] . ' · ' : '') . $r . ' · ' . ($s['client'] ?? ''));
+    return trim(($s['time'] !== '' ? $s['time'] . ' · ' : '') . $r . ' · ' . ($s['client'] ?? '') . ((int)($s['pax'] ?? 0) > 0 ? ' · ' . (int)$s['pax'] . ' pers.' : ''));
 }
 
 /* ---------- Actions ---------- */
@@ -221,6 +258,7 @@ function app_set_state(array $s, string $state, string $by, ?array $pos = null, 
 function app_action(string $act, array $u, array $s, ?array $pos): ?string {
     $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($u);
     if (!$mine && app_role($u) !== 'admin') return 'Ce service n\'est pas attribué à votre compte.';
+    if ($s['cal'] === 'ac') return 'Un logement ne se démarre pas.';
     if ($act === 'start') { if ($s['state'] !== 'todo') return 'Déjà commencé.'; app_set_state($s, 'doing', $u['username'], $pos); return null; }
     if ($s['state'] !== 'doing') return $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.';
     app_set_state($s, 'done', $u['username'], $pos, 'manual'); return null;
@@ -377,11 +415,12 @@ function app_tick(bool $force = false): array {
 function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token('cron-app'); }
 
 /* ---------- Réponses JSON pour l'application ---------- */
-function app_public(array $s, bool $admin, bool $money = true): array {
-    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref'];
+function app_public(array $s, bool $admin, bool $money = true, bool $cash = false): array {
+    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
-    if ($admin && $money) $o['rest'] = $s['rest'] ?? '';   // la recepción no ve importes de clientes
+    if ($cash && ($s['who'] ?? '') !== '') $o['rest'] = $s['rest'] ?? '';   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
+    if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
     return $o;
 }
 /* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */
@@ -433,14 +472,21 @@ function app_admin_url(): string {
     $b = (is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'calendar.saborvoyage.com');
     return preg_replace('#//calendar\.#', '//admin.', $b, 1) . '/';
 }
+/** Calendrier : les réservations d'une période, avec exactement le même périmètre que la journée (chauffeur : les siennes ; gestionnaires : leurs biens). */
+function app_range_payload(array $u, string $from, string $to): array {
+    $role = app_role($u); $admin = $role === 'admin'; $money = tc_sees_money($u);
+    $sv = app_only_mine($u, app_services_range($from, $to, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
+    $col = tc_colors(array_values(array_unique(array_filter(array_column($sv, 'who')))));
+    return ['events' => array_map(fn($s) => ['date' => $s['day'], 'whoc' => $col[$s['who'] ?? ''] ?? ''] + app_public($s, $admin, $money, $role === 'driver'), $sv), 'today' => today_ma()];
+}
 function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
-    $sv = app_only_mine($admin ? $u : null, app_services($day, $admin ? null : tc_label($u)));
+    $sv = app_only_mine($u, app_services($day, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
     $drivers = [];
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
-        'services' => array_map(fn($s) => app_public($s, $admin, tc_role($u) === 'boss' && !rcp_locked_cal($u)), $sv), 'drivers' => $drivers, 'colors' => $col,
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+        'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver'), $sv), 'drivers' => $drivers, 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
@@ -547,6 +593,8 @@ function app_profile_save(array $u, array $in): ?string {
     q('UPDATE cal_users SET phone=?, wa=?, email=?, prof_done=1 WHERE id=?', [$tel, $wa, $em, $u['id']]);
     return null;
 }
+/** Créer un chauffeur : direction et réception. La coordination attribue, elle ne crée pas de comptes. */
+function app_can_add(array $u): bool { return tc_role($u) === 'boss' && tc_can_edit($u); }
 function app_driver_create(array $by, string $name, string $username, string $pw): array {
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
     if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];

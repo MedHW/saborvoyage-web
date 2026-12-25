@@ -19,13 +19,21 @@ Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arr
 Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne et le solde sur place, en espèces ou par carte, au plus tard au début de la prestation.
 Le paiement en ligne se fait sur la page sécurisée de Payzone, avec authentification 3-D Secure par la banque du client. Les cartes Visa, Mastercard et les cartes marocaines sont acceptées. Sabor Voyage ne voit ni ne conserve aucun numéro de carte.
 
-## 5. Annulation ou modification par le client
-Transferts : modification ou annulation gratuite jusqu'à 48 heures avant l'heure de prise en charge, avec remboursement intégral. À moins de 48 heures, aucune modification n'est possible et, en cas d'annulation ou d'absence, la totalité du montant payé reste acquise à l'agence.
-Excursions : annulation gratuite jusqu'à 48 heures avant le départ. Passé ce délai, ou en cas d'absence au départ, le montant payé en ligne reste acquis à l'agence.
-Chauffeur privé : remboursement intégral si l'annulation est demandée plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent la prise en charge, ou en cas d'absence, l'agence conserve le montant déjà payé en ligne.
-Logements : annulation gratuite jusqu'à 7 jours avant l'arrivée. Entre 7 jours et 48 heures avant l'arrivée, l'acompte de 30 % reste acquis à l'agence. À moins de 48 heures, ou si le client ne se présente pas, le montant payé en ligne reste acquis à l'agence. Arrivée à partir de 15 h 00, départ avant 11 h 00.
-Une modification de date ou d'heure est gratuite, selon les disponibilités, si elle est demandée dans les mêmes délais.
-Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours.
+## 5. Modification et annulation par le client
+Le lien « Gérer ma réservation » de l'e-mail de confirmation permet de changer la date, l'heure ou les coordonnées, ou d'annuler, dans les délais ci-dessous. Chaque demande reçoit un numéro (M1, M2…) et une réponse par e-mail.
+### Transferts
+Modification : à plus de 48 heures de la prise en charge, le changement est appliqué tout de suite. Entre 48 et 12 heures, la demande est transmise à l'équipe, qui fait son possible pour l'accepter sans pouvoir le garantir. À moins de 12 heures, écrivez-nous sur WhatsApp. Pour un aller-retour, le délai se compte pour chaque trajet.
+Annulation : remboursement intégral jusqu'à 48 heures avant la prise en charge. Après, ou en cas d'absence, le montant payé reste acquis à l'agence.
+### Logements
+Modification : jusqu'à 14 jours avant l'arrivée, selon les disponibilités et après confirmation de l'équipe.
+Annulation : remboursement intégral jusqu'à 14 jours avant l'arrivée. Ensuite, quel que soit le montant payé, il reste acquis à l'agence.
+Arrivée à partir de 15 h 00, départ avant 11 h 00.
+### Excursions
+Modification ou annulation jusqu'à 72 heures avant le départ, avec remboursement intégral ; les changements sont confirmés par l'équipe. Passé ce délai, ou en cas d'absence, le montant payé reste acquis à l'agence.
+### Chauffeur privé
+Modification ou annulation avec remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, ou en cas d'absence, l'agence conserve le montant déjà payé.
+### Remboursement
+Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours. Si une modification est refusée, la réservation reste valable telle qu'elle était.
 
 ## 6. Annulation par l'agence
 Si Sabor Voyage doit annuler une prestation (panne, météo dangereuse, route fermée, logement indisponible), le client choisit entre une solution équivalente et le remboursement intégral des sommes payées.
@@ -60,7 +68,7 @@ function html(){
   const s=SV.site;
   const ids=[['Raison sociale',s.raison],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence]].filter(x=>x[1]);
   let h=NOTE();
-  text().split(/\n+/).forEach(l=>{l=l.trim();if(!l)return;h+=l.startsWith('## ')?'<h2>'+esc(l.slice(3))+'</h2>':'<p>'+esc(l)+'</p>'});
+  text().split(/\n+/).forEach(l=>{l=l.trim();if(!l)return;h+=l.startsWith('### ')?'<h3>'+esc(l.slice(4))+'</h3>':l.startsWith('## ')?'<h2>'+esc(l.slice(3))+'</h2>':'<p>'+esc(l)+'</p>'});
   if(ids.length)h+='<h2>Mentions légales</h2><p>'+ids.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p>';
   return h;
 }
@@ -71,7 +79,7 @@ function close(){ov.hidden=true}
 ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('.lg-x'))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden){close();e.stopPropagation()}},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-cgv]');if(a){e.preventDefault();ov.querySelector('.lg-txt').innerHTML=html();ov.hidden=false;ov.querySelector('.lg-box').scrollTop=0;ov.querySelector('.lg-x').focus()}});
-const para=t=>t.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>x.startsWith('## ')?'<h2>'+esc(x.slice(3))+'</h2>':'<p>'+esc(x)+'</p>').join('');
+const para=t=>t.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>x.startsWith('### ')?'<h3>'+esc(x.slice(4))+'</h3>':x.startsWith('## ')?'<h2>'+esc(x.slice(3))+'</h2>':'<p>'+esc(x)+'</p>').join('');
 function section(n){const m=new RegExp('## '+n+'\\. [^\\n]*\\n([\\s\\S]*?)(?=\\n## |$)').exec(text());return m?m[1]:''}
 const PRIV=`## Quelles données nous recueillons
 Pour une réservation : nom, prénom, téléphone, e-mail, dates, adresse de prise en charge et numéro de vol. Nous ne recevons jamais votre numéro de carte : il est saisi sur la page sécurisée de Payzone.
@@ -89,7 +97,7 @@ Pour améliorer le site, nous comptons de façon anonyme les pages vues, le temp
 Le site n'utilise aucun cookie publicitaire ni de suivi. Seuls les éléments nécessaires au fonctionnement du site et à la réservation sont utilisés.`;
 const pages={
   'conditions':['Conditions générales de vente',()=>html()],
-  'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Écrivez à '+esc(SV.site.mail)+' ou sur WhatsApp au '+esc(SV.site.tel1)+' avec votre numéro de référence. Le remboursement est fait sur la carte utilisée pour le paiement.</p>'],
+  'annulation':['Annulation et remboursement',()=>NOTE()+'<h2>Si vous annulez</h2>'+para(section(5))+'<h2>Si l\'agence annule</h2>'+para(section(6))+'<h2>Comment demander un remboursement</h2><p>Annulez avec votre lien : le remboursement part sur la carte utilisée pour le paiement, sous 14 jours. Une question ? Écrivez à '+esc(SV.site.mail)+' avec votre numéro de réservation.</p><p><a class="btn" href="/gerer">Recevoir mon lien</a></p>'],
   'confidentialite':['Politique de confidentialité',()=>NOTE()+para((G()?G().priv:PRIV).replace(/\{mail\}/g,SV.site.mail||''))+(SV.site.cndp?'<p>Déclaration CNDP : '+esc(SV.site.cndp)+'</p>':'')],
   'mentions-legales':['Mentions légales',()=>{const s=SV.site,r=[['Éditeur du site',s.raison||'Sabor Voyage'],['Adresse',s.addr],['Téléphone',s.tel1],...(s.wa?[['WhatsApp',s.wa]]:[]),['E-mail',s.mail],['Registre du commerce',s.rc],['ICE',s.ice],['Licence d\'agence de tourisme et de transport',s.licence],['Déclaration CNDP',s.cndp]].filter(x=>x[1]);return '<p>'+r.map(x=>esc(x[0])+' : '+esc(x[1])).join('<br>')+'</p><h2>Paiement en ligne</h2><p>Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.</p>'}]
 };
@@ -98,29 +106,31 @@ const REF=['Remboursement','Sur la carte utilisée, sous 14 jours.'];
 const CD={
  transfert:['Transferts',[
   ['Prix','Prix fixe, tout compris : véhicule, chauffeur, carburant et péages.'],PAY,
-  ['Modification et annulation','Gratuites jusqu\'à 48 h avant la prise en charge, avec remboursement intégral. Passé ce délai, ni modification ni remboursement.'],
+  ['Modification','Au-delà de 48 h : appliquée tout de suite. De 48 h à 12 h : demande confirmée par l\'équipe, sans garantie. Moins de 12 h : par WhatsApp.'],
+  ['Annulation','Remboursement intégral jusqu\'à 48 h avant la prise en charge. Après, le montant payé reste acquis.'],
   ['Attente','Aéroport : 60 minutes après l\'atterrissage, sans supplément. Ailleurs : 15 minutes.'],
   ['Vol retardé','Prévenez-nous : le transfert est décalé sans frais, selon les disponibilités.'],
   ['Bagages','Dans la limite du véhicule réservé. Siège enfant gratuit sur demande.'],REF]],
  logement:['Logements',[
   ['Arrivée et départ','Arrivée dès 15 h, départ avant 11 h. Indiquez votre heure d\'arrivée à la réservation.'],PAY,
-  ['Annulation','Gratuite jusqu\'à 7 jours avant l\'arrivée. De 7 jours à 48 h, l\'acompte de 30 % reste acquis. Après, le montant payé reste acquis.'],
+  ['Modification','Jusqu\'à 14 jours avant l\'arrivée, selon les disponibilités, après confirmation de l\'équipe.'],
+  ['Annulation','Remboursement intégral jusqu\'à 14 jours avant l\'arrivée. Ensuite, le montant payé reste acquis à l\'agence.'],
   ['Occupation','Le logement est prévu pour le nombre de personnes réservé.'],
   ['Taxe de séjour','Si elle est due, elle se règle sur place.'],REF]],
  excursion:['Excursions',[
   ['Prix','Prix par personne. Ce qui est compris figure sur la page de l\'excursion.'],PAY,
   ['Prise en charge','À votre hôtel pour les excursions. Les horaires sont indicatifs.'],
-  ['Annulation','Gratuite jusqu\'à 48 h avant le départ. Après, ou en cas d\'absence, le montant payé reste acquis.'],
+  ['Modification et annulation','Jusqu\'à 72 h avant le départ, avec remboursement intégral. Après, ou en cas d\'absence, le montant payé reste acquis.'],
   ['Santé','Signalez à la réservation tout problème de santé ou de mobilité.'],
   ['Programme','Le guide peut l\'adapter pour votre sécurité : météo, route.'],REF]],
  chauffeur:['Chauffeur privé',[
   ['Prix','Forfait selon la durée et le kilométrage inclus. Chaque kilomètre en plus : 5 MAD, à régler au chauffeur.'],PAY,
-  ['Annulation','Remboursement intégral si elle est demandée plus de 5 jours avant la prise en charge. Après, ou en cas d\'absence, le montant est conservé.'],
+  ['Modification et annulation','Remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, le montant est conservé.'],
   ['Prise en charge','Le chauffeur vous retrouve à l\'heure et au point choisis.'],REF]]
 };
 function cond(k){const c=CD[k];
   return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'
-   +'<p class="cd-more">'+Object.keys(CD).filter(x=>x!==k).map(x=>'<a href="/conditions/'+x+'">'+esc(CD[x][0])+'</a>').join('')+'<a href="/conditions">Conditions générales complètes</a></p>'}
+   +'<p class="cd-more">'+Object.keys(CD).filter(x=>x!==k).map(x=>'<a href="/conditions/'+x+'">'+esc(CD[x][0])+'</a>').join('')+'<a href="/gerer">Gérer ma réservation</a><a href="/conditions">Conditions générales complètes</a></p>'}
 Object.keys(CD).forEach(k=>{pages['conditions/'+k]=['Conditions · '+CD[k][0],()=>cond(k)]});
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="/">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};
 })();

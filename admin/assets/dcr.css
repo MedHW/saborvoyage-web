@@ -1,0 +1,27 @@
+/* Réservations externes : formulaire à deux colonnes, liste en cartes, une seule couleur d'accent (le jaune des réservations hors site). */
+.dc{max-width:820px}.dc h2{margin:34px 0 12px}
+.dc-ban{margin:10px 0 18px;padding:12px 16px;background:#FFF6D9;border:1.5px solid #F2C230;border-radius:6px;color:#4A3900;font-size:14.5px;line-height:1.5}
+.dc-k{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin:0 0 14px;background:var(--line2);border-radius:8px}
+.dc-k a{display:grid;place-items:center;text-align:center;min-height:42px;padding:4px 6px;border-radius:6px;font-weight:600;font-size:14.5px;line-height:1.2;color:var(--mute);text-decoration:none;transition:background .2s,color .2s}
+.dc-k a:hover{color:var(--ink)}.dc-k a.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px #1c1b1826}
+.dc .dc-f{width:100%;max-width:none!important;box-sizing:border-box;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.dc-f>.full,.dc-f>.sv-btn{grid-column:1/-1}
+.dc-f h3{margin:8px 0 -4px;font-size:17px;font-weight:650}.dc-f h3:first-of-type{margin-top:0}.dc-f .sv-f{margin:0;min-width:0}.dc-f input,.dc-f select,.dc-f textarea{width:100%;box-sizing:border-box}
+.dc-f>.sv-btn{min-height:48px;font-size:16px}.dc-f.wait>.sv-btn{opacity:.6;pointer-events:none}
+.dc-ret summary{cursor:pointer;color:var(--clay);font-weight:600;padding:6px 0}.dc-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:8px}
+input:is(.dc-f *)::placeholder{color:#8C8678}.dc-pl{position:relative}.dc-pl label span{display:block;margin-bottom:6px}
+.dc-pl ul{position:absolute;z-index:20;inset:calc(100% + 4px) 0 auto;margin:0;padding:4px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 14px 34px #1c1b1829;max-height:300px;overflow:auto;animation:dc-in .16s ease-out}
+.dc-pl li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:10px 12px;border-radius:5px;cursor:pointer;font-weight:500}.dc-pl li[aria-selected=true],.dc-pl li:hover{background:var(--line2)}
+.dc-pl li>span{min-width:0}.dc-pl li b{display:block;font-weight:600}.dc-pl li small{color:var(--mute);font-size:13px}.dc-pl li>small{flex:none}.dc-pl li.no{color:var(--mute);cursor:default;background:none}
+.dc-pl input.ok{background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%232E6B49' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l4 4 8-9'/%3E%3C/svg%3E") no-repeat right 12px center/18px!important;padding-right:40px}
+@keyframes dc-in{from{opacity:0;transform:translateY(-4px)}}
+.dc-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dc-r{display:flex;align-items:center;gap:16px;padding:12px 16px;background:var(--surface);border:1.5px solid #F2C230;border-radius:8px}.dc-r.off{border-color:var(--line);color:var(--mute)}
+.dc-w{flex:none;width:52px;font-variant-numeric:tabular-nums}.dc-w b{display:block;font-size:17px}.dc-w span{color:var(--mute);font-size:13.5px}
+.dc-m{flex:1;min-width:0}.dc-m b{display:block;font-weight:600;overflow-wrap:anywhere}.dc-m>span{display:block;color:var(--mute);font-size:14px}.dc-m a{color:var(--mute)}.dc-m small{font-size:12.5px;color:var(--mute)}
+.dc-off{font-size:13px;font-weight:600}.dc-x{flex:none;margin:0}
+.dc-d{box-sizing:border-box;width:min(420px,calc(100vw - 32px));border:0;border-radius:12px;padding:24px;background:var(--surface);color:var(--ink);box-shadow:0 24px 70px #1c1b1840}.dc-d[open]{animation:dc-up .24s cubic-bezier(.22,.8,.24,1)}.dc-d::backdrop{background:#1c1b1866;animation:dc-f .24s ease}
+.dc-d h2{margin:0 0 12px;font-size:21px}.dc-d p{margin:0 0 12px}.dc-d p b,.dc-d p span{display:block}.dc-d>div{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+@keyframes dc-up{from{opacity:0;transform:translateY(14px)}}@keyframes dc-f{from{opacity:0}}
+@media(max-width:640px){.dc-k{grid-template-columns:1fr 1fr}.dc-r{flex-wrap:wrap;gap:8px 14px}.dc-x{width:100%}.dc-x .sv-btn{width:100%}.dc-d>div{flex-direction:column-reverse}.dc-d .sv-btn{width:100%}}
+@media(max-width:640px){.dc .dc-f{grid-template-columns:minmax(0,1fr);padding:18px 16px}.dc .dc-f .sv-f{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.dc *,.dc-d{animation:none!important;transition:none!important}}

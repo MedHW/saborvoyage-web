@@ -80,7 +80,7 @@ tc_assign($coord, $r1 . '-out', 'Karim'); tc_assign($coord, $r2 . '-out', 'Samir
 $all = tc_events('tr', $day, $day, $coord); $dk = tc_events('tr', $day, $day, $getu('d1')); $ds = tc_events('tr', $day, $day, $getu('d2'));
 ok(count($all) >= 2 && count($dk) === 1 && $dk[0]['who'] === 'Karim' && count($ds) === 1 && $ds[0]['who'] === 'Samir', 'chauffeur : ne reçoit QUE ses trajets');
 ok(tc_events('ex', $day, $day, $getu('d1')) === [] && tc_events('ac', $day, ics_add_days($day, 7), $getu('d1')) === [], 'chauffeur : aucune excursion ni logement');
-ok(tc_user_cals($getu('d1')) === ['tr'] && tc_user_cals($getu('s1')) === ['ac'] && tc_user_cals($getu('t1')) === ['ex'], 'calendrier accessible déduit du rôle');
+ok(tc_user_cals($getu('d1')) === ['tr', 'ex'] && tc_user_cals($getu('s1')) === ['ac'] && tc_user_cals($getu('t1')) === ['ex'], 'calendrier accessible déduit du rôle');
 ok(tc_events('ac', $day, ics_add_days($day, 7), $getu('s1')) === [], 'gestionnaire de logements : pas de logement hors de sa liste');
 ok(count(tc_events('ac', $day, ics_add_days($day, 7), $getu('s2'))) === 1 && tc_events('tr', $day, $day, $getu('s2')) === [], 'gestionnaire « tous » : tous les logements, aucun trajet');
 ok(count(tc_events('ex', $day, $day, $getu('t1'))) === 0 && tc_rows($getu('s1')) === [], 'gestionnaire d\'excursions / lignes de logements : filtrés');

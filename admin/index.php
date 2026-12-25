@@ -12,12 +12,15 @@ require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
+require_once __DIR__ . '/src/dgm.php';
+require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
-require __DIR__ . '/src/ambassadors.php';
+require_once __DIR__ . '/src/ambassadors.php';
 require __DIR__ . '/src/clients.php';
+require __DIR__ . '/src/dcr.php';
 require __DIR__ . '/src/home.php';
 require __DIR__ . '/src/notify.php';
 require __DIR__ . '/src/reminder.php';
@@ -52,6 +55,7 @@ if ($path === '/api/catalogue') {
 
 /* ---------- API publica: disponibilidad de un apartamento (calendario de la ficha) ---------- */
 if ($path === '/api/avail') {
+    rate_limit('av', 120, 60);
     $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     header('Cache-Control: no-store');
@@ -65,6 +69,7 @@ if ($path === '/api/avail') {
    Calculo en src/booking.php (transfer_info): pares de ciudades del admin, cache, Google/ORS (claves del servidor, nunca salen), OSRM publico, estimacion.
    Respuesta: {km, min, src, out, lead}. Resultados en cache para no pagar dos veces el mismo trayecto. */
 if ($path === '/api/distance') {
+    rate_limit('dist', 60, 60);
     $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     $pt = function (string $k): ?array {
@@ -120,6 +125,7 @@ function book_fail(BookingError $e): never { json_out(['error' => $e->getMessage
 
 if ($path === '/api/booking' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
+    if ($method === 'POST') rate_limit('bk', 12, 600);
     try { json_out(booking_create(book_json_in())); } catch (BookingError $e) { book_fail($e); }
 }
 /* Metodos de pago disponibles (circulos de la web): solo los activados Y con proveedor listo */
@@ -130,8 +136,24 @@ if ($path === '/api/pay/methods') {
 /* Comprobar un codigo promocional (solo informa; el canje real se decide al reservar, en el servidor) */
 if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS');
+    rate_limit('promo', 30, 600);
     ensure_booking_schema();
     try { header('Cache-Control: no-store'); json_out(promo_api_check(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
+/* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
+if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
+    public_cors('POST, OPTIONS'); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
+    $in = book_json_in();
+    $r = dgm_find(strtoupper(trim((string)($in['ref'] ?? ''))), (string)($in['name'] ?? ''), (string)($in['email'] ?? ''), (string)($in['l'] ?? 'fr'));
+    json_out($r, (int)($r['http'] ?? 200));
+}
+if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
+    public_cors('GET, POST, OPTIONS'); ensure_booking_schema(); header('Cache-Control: no-store');
+    $b = booking_get($m[1]);
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
+    $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
+    if ($method === 'POST') { $r = dgm_public_post($b, book_json_in() + ['l' => $lg]); json_out($r, (int)($r['http'] ?? 200)); }
+    dgm_schema(); json_out(dgm_client_state($b, $lg));
 }
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4}-\d{3,9})\.pdf$#', $path, $m)) {
     ensure_booking_schema(); ensure_bureau_schema();
@@ -140,6 +162,7 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4
     send_pdf(invoice_pdf(invoice_snap($inv)), invoice_filename($inv));
 }
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
+    rate_limit('bkref', 60, 600);
     public_cors();
     ensure_booking_schema();
     $b = booking_get($m[1]);
@@ -253,7 +276,7 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
     $un = mb_strtolower(trim((string)($_POST['username'] ?? '')));
-    if (throttled($un)) { audit('login_bloque', null, '', $un); login_page('Trop de tentatives. Patientez 15 minutes.', $un); }
+    if (throttled($un)) { audit('login_bloque', null, '', $un); login_alert($un); login_page('Trop de tentatives. Patientez 15 minutes.', $un); }
     $u = q('SELECT * FROM users WHERE username=? AND active=1', [$un])->fetch();
     // mismo coste aunque el usuario no exista (evita enumerar usuarios)
     $ok = password_verify((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');
@@ -311,6 +334,7 @@ if (!$u) {
     header('Location: /login'); exit;
 }
 
+team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);
 if (str_starts_with($path, '/passkey/') && $method === 'POST') {
@@ -333,6 +357,7 @@ if ($path === '/api/i18n-dict.js') {
 
 /* Tâches (liste partagée avec calendar.saborvoyage.com) : le jeton CSRF voyage dans le corps de la requête, comme sur le calendrier */
 if ($path === '/api/tasks') { ensure_tc_schema(); admin_tasks_api($u, $method); }
+if ($path === '/api/lieux' && $method === 'GET') { if (!can_edit($u)) json_out(['error' => 'forbidden'], 403); dcr_places_api(); }   // recherche d'adresses (réservations externes)
 /* ---------- API privada ---------- */
 if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
@@ -349,6 +374,7 @@ if (str_starts_with($path, '/api/')) {
             if (!is_array($d)) json_out(['error' => 'json'], 400);
             unset($d['id']);
             if ($kind === 'rev') $d = rev_clean($d);
+            if ($kind === 'acc') { $gc = geo_clean($d['geo'] ?? null); if ($gc) $d['geo'] = $gc; else unset($d['geo']); }   // posición Google Maps: solo Marruecos
             if ($kind === 'cal') { // solo se aceptan los enlaces; las fechas las gestionan la sync, las reservas y /api/ical/*
                 $u2 = []; foreach (ICAL_SRC_IMPORT as $s0) $u2[$s0] = ical_clean_url((string)($d['urls'][$s0] ?? ''));
                 $doc = cal_update($id, function (array $c) use ($u2) { $c['urls'] = $u2; return $c; }, $u['username']);
@@ -369,6 +395,11 @@ if (str_starts_with($path, '/api/')) {
             json_out(['ok' => true]);
         }
         json_out(['error' => 'method'], 405);
+    }
+    if ($path === '/api/geo/resolve' && $method === 'POST') {   // enlace corto de Google Maps → posición (solo hosts de Google; mismo permiso que editar)
+        $b0 = json_decode(file_get_contents('php://input'), true) ?: [];
+        $g = geo_resolve((string)($b0['url'] ?? ''));
+        json_out($g ? ['ok' => true, 'lat' => $g['lat'], 'lng' => $g['lng'], 'url' => $g['url']] : ['ok' => false], $g ? 200 : 422);
     }
     if (preg_match('#^/api/ical/(sync|block|unblock|import)$#', $path, $m) && $method === 'POST') {
         $b = json_decode(file_get_contents('php://input'), true) ?: [];
@@ -463,7 +494,7 @@ if ($path === '/account') {
         elseif (!password_verify((string)$_POST['old'], $u['pass_hash'])) { $err = 'Mot de passe actuel incorrect.'; audit('mdp_echec', $u); }
         elseif ($_POST['new'] !== $_POST['new2']) $err = 'Les deux nouveaux mots de passe sont différents.';
         elseif ($e = pw_strong((string)$_POST['new'])) $err = $e;
-        else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
+        else { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash((string)$_POST['new']), $u['id']]); $_SESSION['pv'] = pw_mark(q('SELECT pass_hash FROM users WHERE id=?', [$u['id']])->fetch()); audit('mdp_change', $u); $msg = 'Mot de passe modifié.'; }
     }
     shell($u, 'account', 'Mon compte', '<h1>Mon compte</h1><p>Connecté : <b>' . h($u['username']) . '</b> · rôle ' . h(ROLES[$u['role']]) . '</p>' . pk_account_card($u) . ($rcpA ? '<p class="hint">Votre mot de passe est géré par le propriétaire.</p>' . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') : '')
       . ($rcpA ? '' : ('<form method="post" class="sv-card flat"><h2>Changer le mot de passe</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
@@ -476,6 +507,7 @@ if ($path === '/account') {
 
 /* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */
 if ($path === '/stats') stats_page($u);
+if ($path === '/stats/team') stats_team($u, $method);
 if ($path === '/stats/data') json_out(stats_data());
 if ($path === '/stats/export') { if (!can_edit($u)) json_out(['error' => 'forbidden'], 403); stats_export(); }
 if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tables' => st_dictionary()]);
@@ -488,7 +520,10 @@ if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^
     resa_list($u);
 }
 
+if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm_page($u, $path, $method);
+
 if ($path === '/clients') clients_page($u);
+if ($path === '/reservations-externes') dcr_page($u);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
 

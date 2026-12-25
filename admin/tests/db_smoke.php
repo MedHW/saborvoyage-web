@@ -283,5 +283,41 @@ must(function () {
     q("DELETE FROM docs WHERE kind='tarif' AND id='chauf'");
 }, 'chauffeur privé');
 
+/* Estadísticas del equipo: visitas marcadas, fecha de corte y red del equipo se excluyen de TODAS las lecturas, sin borrar nada */
+must(function () {
+    ensure_stats_schema(); st_team_schema();
+    $d = st_local()->format('Y-m-d'); $old = date('Y-m-d', strtotime($d . ' -10 days'));
+    $ins = fn($sid, $t, $day) => q('INSERT INTO st_ev (d,h,sid,t,k,i) VALUES (?,?,?,?,?,?)', [$day, 12, $sid, $t, 'acc', 'x']);
+    foreach (['teamreal1', 'teamreal2'] as $s) $ins($s, 'pv', $d);
+    $ins('teamboss01', 'pv', $d); $ins('teamboss01', 'bo', $d); $ins('teamold001', 'pv', $old);
+    $cnt = fn() => st_n("SELECT COUNT(DISTINCT sid) FROM st_ev WHERE sid LIKE 'team%'");
+    ok($cnt() === 4, 'équipe : 4 visites avant exclusion');
+    q("INSERT INTO st_ex (sid, why, d) VALUES ('teamboss01','manual',?)", [$d]);
+    ok($cnt() === 3, 'équipe : visite marquée exclue des lectures');
+    ok((int)q("SELECT COUNT(*) FROM st_ev WHERE sid='teamboss01'")->fetchColumn() === 2, 'équipe : les lignes brutes ne sont pas supprimées');
+    ok(st_n("SELECT COUNT(DISTINCT e.sid) FROM st_ev e WHERE e.sid LIKE 'team%' AND e.t='pv'") === 3, 'équipe : alias « st_ev e » filtré aussi');
+    q("INSERT INTO st_ex (sid, why, d) VALUES ('~before','before',?)", [date('Y-m-d', strtotime($d . ' -5 days'))]);
+    ok($cnt() === 2, 'équipe : la date de départ écarte les jours antérieurs');
+    q("DELETE FROM st_ex WHERE sid IN ('~before','teamboss01')");
+    ok($cnt() === 4, 'équipe : retirer la marque rend les données');
+    ok(st_team_net() === '', 'équipe : réseau inconnu non exclu');
+    q('INSERT INTO st_exip (h,label,until) VALUES (?,?,?)', [st_ip_hash(), 'test', $d]);
+    ok(st_team_net() === st_net_why(st_ip_hash()) && strlen(st_team_net()) === 12, 'équipe : réseau reconnu');
+    q('UPDATE st_exip SET until=?', [date('Y-m-d', strtotime($d . ' -1 day'))]);
+    ok(st_team_net() === '', 'équipe : réseau expiré');
+    ok(st_mark(['teamreal1', 'teamreal1', 'teamboss01'], 'manual') === ['teamreal1', 'teamboss01'], 'équipe : marquer deux fois ne casse rien');
+    ok(st_excluded($d, $d) === 2, 'équipe : nombre de visites écartées');
+    // enlace con reserva: visita ligada a TEST = indicio; la conversión no cuenta pagos de visitas excluidas
+    for ($n = 0; $n < 26; $n++) $ins('teambusy1', 'pv', $d);
+    $st = st_team_state(); $by = array_column($st['list'], null, 'sid');
+    ok($by['teambusy1']['hint'] === 'busy' && $by['teamreal2']['hint'] === '' && $by['teamboss01']['ex'] === true, 'équipe : indices et marques');
+    ok($st['list'][0]['hint'] !== '', 'équipe : les probables en premier');
+    ok(isset(stats_data()['excl']), 'équipe : /stats/data complet avec exclusions');
+    q("DELETE FROM st_ex WHERE sid LIKE 'team%'");
+    ok(team_cookie_domain('admin.saborvoyage.com', 'https://saborvoyage.com/') === 'saborvoyage.com' && team_cookie_domain('calendar.saborvoyage.com', 'https://www.saborvoyage.com') === 'saborvoyage.com', 'témoin : partagé avec le site');
+    ok(team_cookie_domain('127.0.0.1:8081', 'https://saborvoyage.com/') === '' && team_cookie_domain('evilsaborvoyage.com', 'https://saborvoyage.com/') === '', 'témoin : jamais pour un autre domaine');
+    q("DELETE FROM st_ev WHERE sid LIKE 'team%'"); q('DELETE FROM st_exip');
+}, 'stats : exclusion de l\'équipe');
+
 echo $fail ? "\n$fail ÉCHEC(S)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

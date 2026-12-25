@@ -10,11 +10,12 @@ $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/')
 $method = $_SERVER['REQUEST_METHOD'];
 start_session();
 function tc_av(string $f): string { return (string)(@filemtime(__DIR__ . '/assets/' . $f) ?: 1); }
+function sc_av(string $f): string { return (string)(@filemtime(__DIR__ . '/../admin/assets/' . $f) ?: 1); }
 function tc_page(string $title, string $body, string $boot = ''): never {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
-       . '<title>' . h($title) . ' · Sabor Voyage</title><link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '<script src="/assets/pwtoggle.js?v=' . tc_av('pwtoggle.js') . '"></script></body></html>';
+       . '<title>' . h($title) . ' · Sabor Voyage</title><link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/tc.css?v=' . tc_av('tc.css') . '"></head><body>' . $body . $boot . '<script src="/assets/pwtoggle.js?v=' . tc_av('pwtoggle.js') . '"></script></body></html>';
     exit;
 }
 function tc_login_page(string $err = '', string $user = ''): never {
@@ -52,6 +53,7 @@ function tc_t(string $k): string {
 }
 
 if ($path === '/assets/logo-v2.png') { header('Content-Type: image/png'); header('Cache-Control: public, max-age=86400'); readfile($A . '/assets/logo-v2.png'); exit; }
+if (preg_match('#^/assets/(svcal\.(js|css))$#', $path, $pm)) { header('Content-Type: ' . ($pm[2] === 'js' ? 'text/javascript' : 'text/css') . '; charset=utf-8'); header('Cache-Control: public, max-age=604800'); readfile($A . '/assets/' . $pm[1]); exit; }   // calendrier commun à l'administration, au calendrier et à l'application
 if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($A . '/uploads/' . $pm[1] . '.jpg')) { header('Content-Type: image/jpeg'); header('Cache-Control: public, max-age=604800'); readfile($A . '/uploads/' . $pm[1] . '.jpg'); exit; }
 /* ---------- Application Android (PWA) : /app ---------- */
 function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/assets/' . $f) ?: 1); }
@@ -85,7 +87,7 @@ if ($path === '/app' || $path === '/app/') {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
-       . '<link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
+       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
     exit;
 }
 if (str_starts_with($path, '/app/api/')) {
@@ -100,11 +102,12 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'login' && $method === 'POST') {
         [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), !empty($in['keep']));
-        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
+        if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
         $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
     }
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
+    team_cookie();
     $isAdmin = app_role($au) === 'admin';
     $okDay = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
     if ($api === 'logout' && $method === 'POST') { app_logout(); unset($_SESSION['tc_uid']); json_out(['ok' => true]); }
@@ -112,6 +115,11 @@ if (str_starts_with($path, '/app/api/')) {
         $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);
         try { app_tick(); } catch (Throwable $e) {}
         json_out(app_day_payload($au, $d));
+    }
+    if ($api === 'range') {
+        $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
+        if (!$okDay($a) || !$okDay($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
+        json_out(app_range_payload($au, $a, $b));
     }
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
@@ -137,7 +145,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'profile' && $method === 'POST') { $e = app_profile_save($au, $in); $e ? json_out(['error' => $e], 400) : json_out(['ok' => true]); }
     if ($api === 'driver/create' && $method === 'POST') {
-        if (!$isAdmin || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        if (!app_can_add($au)) json_out(['error' => 'forbidden'], 403);
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
@@ -149,6 +157,7 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
     }
     /* Conversations individuelles : seuls le chauffeur et la personne de la direction concernés les voient (même la propriété n'a pas accès aux autres). */
+    if (str_starts_with($api, 'chat') && !in_array(app_role($au), ['admin', 'driver'], true)) json_out(['error' => 'forbidden'], 403);   // mensajería: solo chóferes y dirección
     if ($api === 'chat') {
         $other = fn(int $id) => q('SELECT * FROM cal_users WHERE id=? AND active=1', [$id])->fetch();
         if ($method === 'POST') {
@@ -171,7 +180,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
     /* --- actions sur un service --- */
-    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue'], true) && $method === 'POST') {
+    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');
         $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping', 'issue'], true) ? (string)($in['d'] ?? '') : null);
         if ($s && $isAdmin && !app_only_mine($au, [$s])) $s = null;   // calendrier non autorisé pour cette coordination
@@ -209,6 +218,14 @@ if (str_starts_with($path, '/app/api/')) {
             if ($t !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) json_out(['error' => 'time'], 400);
             if (!q('SELECT 1 FROM app_svc WHERE ev=?', [$ev])->fetch()) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$ev, 'todo']);
             q('UPDATE app_svc SET t_set=? WHERE ev=?', [$t, $ev]); app_rev_bump();
+            if ($t !== (string)($s['time'] ?? '')) bk_log_add((string)($s['ref'] ?? ''), $ev, 'time', (string)($s['time'] ?? ''), $t, tc_label($au));
+            json_out(['ok' => true]);
+        }
+        if ($api === 'note') {   // note de changement (adresse, jour, heure…) sur une réservation : direction qui peut modifier uniquement
+            if (!tc_can_edit($au)) json_out(['error' => 'Lecture seule.'], 403);
+            $txt = trim(mb_substr(strip_tags((string)($in['text'] ?? '')), 0, 300)); $f = (string)($in['field'] ?? 'note');
+            if ($txt === '' || !isset(BK_LOG_FIELDS[$f])) json_out(['error' => 'Note vide.'], 400);
+            bk_log_add((string)($s['ref'] ?? ''), $ev, $f, '', $txt, tc_label($au));
             json_out(['ok' => true]);
         }
         if ($api === 'msg') {
@@ -223,22 +240,24 @@ if (str_starts_with($path, '/app/api/')) {
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
-    [$u, $err] = tc_login((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''));
+    [$u, $err] = tc_login(app_login_name((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? '')), (string)($_POST['password'] ?? ''));
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
-    $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_seen'] = time();
-    ensure_app_schema(); $keep = !empty($_POST['keep']);
+    $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
+    ensure_app_schema(); app_logout();   // l'application restait ouverte au nom de la personne précédente sur un navigateur partagé
+    $keep = !empty($_POST['keep']);
     if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }
 if ($path === '/logout') { unset($_SESSION['tc_uid']); ensure_app_schema(); app_logout(); header('Location: /login', true, 302); exit; }
 $u = tc_me();
-if (!$u && ($au0 = app_me(true))) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
+if (!$u && ($au0 = app_me(true))) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au0['id']; $_SESSION['tc_pv'] = pw_mark($au0); $_SESSION['tc_seen'] = time(); $u = tc_me(); } // abierto desde la app: mismo usuario
 if (!$u) {
     if (str_starts_with($path, '/api/')) json_out(['error' => 'auth'], 401);
     tc_login_page();
 }
+team_cookie();
 if ($path === '/password') {
     $msg = ''; $okm = false;
     if (rcp_locked_cal($u)) { header('Location: /', true, 302); exit; }   // le mot de passe de la réception est géré par le propriétaire
@@ -257,7 +276,7 @@ if ($path === '/password') {
             elseif ($new === $cur) $msg = tc_t('same');
             else {
                 q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($new), $u['id']]);
-                ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
+                $_SESSION['tc_pv'] = pw_mark(q('SELECT pass_hash FROM cal_users WHERE id=?', [$u['id']])->fetch()); ensure_app_schema(); app_revoke_all((int)$u['id']); app_issue($u, true); // los demás dispositivos tienen que volver a entrar
                 audit('cal_user_mdp_self', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
                 session_regenerate_id(true); $okm = true; $msg = tc_t('ok');
             }
@@ -284,6 +303,14 @@ if ($path === '/api/events') {
     $ppl = $drv ? array_column($drv, 'name') : [];
     json_out(['events' => $ev, 'people' => $ppl, 'drivers' => $drv, 'colors' => tc_colors(array_values(array_unique(array_merge($ppl, $names)))), 'photos' => tc_photos(), 'rows' => $c === 'ac' ? tc_rows($u) : [], 'now' => gmdate('c')]);
 }
+/* Calendrier commun : exactement les mêmes données que l'application, limitées aux calendriers de la personne. */
+if ($path === '/api/range') {
+    $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
+    $ok = fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
+    if (!$mine || app_role($u) === null) json_out(['error' => 'forbidden'], 403);
+    if (!$ok($a) || !$ok($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
+    json_out(app_range_payload($u, $a, $b) + ['drivers' => tc_can_edit($u) ? tc_drivers() : []]);
+}
 if ($path === '/api/assign' && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
@@ -308,10 +335,10 @@ if ($path === '/api/tasks') {
 }
 
 $hasTasks = tc_can_tasks($u);
-$home = $mine ? array_search($mine[0], $slug, true) : ($hasTasks ? 'taches' : '');
+$home = $mine ? 'calendrier' : ($hasTasks ? 'taches' : '');
 if (!$mine && !$hasTasks) tc_page('Calendrier', '<main class="lg"><div class="lg-c"><h1>Aucun calendrier</h1><p>Votre compte n\'a accès à aucun calendrier. Demandez au propriétaire de vous en donner un.</p><a class="bt" href="/logout">Se déconnecter</a></div></main>');
-$tabs = function (string $on) use ($mine, $slug, $hasTasks): string {
-    $t = ''; foreach ($mine as $k) { $s = array_search($k, $slug, true); $t .= '<a href="/' . $s . '"' . ($k === $on ? ' class="on" aria-current="page"' : '') . '>' . h(TC_CALS[$k]) . '</a>'; }
+$tabs = function (string $on) use ($mine, $hasTasks): string {
+    $t = ''; foreach (($mine ? ['all' => ['calendrier', 'Calendrier']] : []) + (in_array('ac', $mine, true) ? ['ac' => ['logements', 'Occupation']] : []) as $k => [$s, $n]) $t .= '<a href="/' . $s . '"' . ($k === $on ? ' class="on" aria-current="page"' : '') . '>' . $n . '</a>';
     if ($hasTasks) $t .= '<a href="/taches"' . ($on === 'tk' ? ' class="on" aria-current="page"' : '') . '>Tâches</a>';
     return $t;
 };
@@ -322,11 +349,11 @@ if (trim($path, '/') === 'taches') {
     $boot = '<script>window.TK=' . json_encode(['csrf' => csrf(), 'user' => tc_label($u)], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tk.js?v=' . tc_av('tk.js') . '"></script>';
     tc_page('Tâches', '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Sections">' . $tabs('tk') . '</nav>' . $meBox() . '</header><div id="app" class="tk"></div>', $boot);
 }
-$cal = $slug[trim($path, '/')] ?? null;
-if ($cal === null) { header('Location: /' . $home, true, 302); exit; }
-if (!in_array($cal, $mine, true)) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
-
-$boot = '<script>window.TC=' . json_encode(['cal' => $cal, 'user' => tc_label($u), 'edit' => tc_can_edit($u), 'restricted' => !in_array(tc_role($u), ['coord', 'boss'], true), 'csrf' => csrf(), 'today' => today_ma(), 'cals' => array_map(fn($k) => [$k, array_search($k, $slug, true), TC_CALS[$k]], $mine)],
-    JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
-tc_page(TC_CALS[$cal], '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Calendriers">' . $tabs($cal) . '</nav>'
+$pg = trim($path, '/');
+if ($pg !== 'calendrier' && $pg !== 'logements') { header('Location: /' . $home, true, 302); exit; }   // /trajets et /excursions vivent désormais dans le calendrier unique
+if (!$mine || ($pg === 'logements' && !in_array('ac', $mine, true))) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
+$occ = $pg === 'logements'; $tl = $occ ? 'Occupation' : 'Calendrier';
+$kinds = array_merge(in_array('tr', $mine, true) ? ['ville', 'depart', 'arrive', 'chauf'] : [], in_array('ex', $mine, true) ? ['exc'] : [], in_array('ac', $mine, true) ? ['ci', 'co'] : []);
+$boot = '<script>window.TC=' . json_encode(['mode' => $occ ? 'ac' : 'cal', 'kinds' => $kinds, 'edit' => tc_can_edit($u), 'driver' => tc_role($u) === 'driver', 'csrf' => csrf(), 'today' => today_ma()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
+tc_page($tl, '<header class="top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a><nav class="tabs" aria-label="Sections">' . $tabs($occ ? 'ac' : 'all') . '</nav>'
   . $meBox() . '</header><div id="app"></div>', $boot);

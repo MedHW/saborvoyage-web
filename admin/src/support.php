@@ -4,7 +4,7 @@ declare(strict_types=1);
 const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendriers', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
-    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => 'contenu', '/taches' => 'contenu', '/api' => 'contenu', '/promos' => 'promos', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
         '/calendriers' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
@@ -20,7 +20,7 @@ function sup_scope(array $u): ?array {
 function sup_allows(array $u, string $section): bool {
     if ($section === '') return true;
     if ($section === '#owner') return ($u['role'] ?? '') === 'owner';
-    $sc = sup_scope($u);
+    $sc = sup_scope($u);   // '#team' : travail interne, jamais pour un compte limité à des sections
     return $sc === null || in_array($section, $sc, true);
 }
 /** Clé du jeton de connexion directe dans `meta` : la colonne k est un VARCHAR(40), la clé doit y tenir EXACTEMENT (sinon MySQL la tronque et le jeton n'est jamais retrouvé). */
@@ -29,7 +29,13 @@ function sso_key(string $prefix, string $t): string { return $prefix . substr(ha
 function rcp_locked_cal(array $c): bool {
     $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
     $r = q('SELECT role FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
-    return $r && $r['role'] === 'reception';
+    return $r && $r['role'] !== 'owner';   // si le propriétaire change ensuite son rôle, l'accès application ne devient pas « direction » pour autant
+}
+/** L'accès application d'une réceptionniste suit son compte : désactivé dans l'administration, il l'est partout, tout de suite. */
+function rcp_pair_off(array $c): bool {
+    $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
+    $r = q('SELECT role, active FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
+    return $r && (!(int)$r['active'] || !in_array($r['role'], ['reception', 'owner'], true));
 }
 /** Accueil de la réception : trois grandes entrées. */
 function rcp_home(array $u): never {
@@ -62,11 +68,12 @@ function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
 }
 function rcp_page(array $u, string $path): bool {
     if (($u['role'] ?? '') !== 'reception') return true;
-    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
+    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets', '/reservations-externes'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
 }
 function rcp_api_ok(string $path, string $method): bool {
     if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');
-    return (bool)preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete)$#', $path);
+    if ($path === '/api/lieux') return $method === 'GET';
+    return (bool)preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete|geo/resolve)$#', $path);
 }
 function rcp_gate(array $u, string $path, string $method): void {
     if (($u['role'] ?? '') !== 'reception') return;
@@ -74,7 +81,7 @@ function rcp_gate(array $u, string $path, string $method): void {
     if (str_starts_with($path, '/passkey/')) return;
     if ($path === '/trajets') rcp_trajets($u);
     if (str_starts_with($path, '/api/')) { if (rcp_api_ok($path, $method)) return; json_out(['error' => 'forbidden'], 403); }
-    if (rcp_page($u, $path) && ($path === '/' || !preg_match('#^/(reservations|clients|stats)#', $path) || rcp_feature_ok($u, $path, $method))) return;
+    if (rcp_page($u, $path) && ($path === '/' || !preg_match('#^/(reservations(?!-externes)|clients|stats)#', $path) || rcp_feature_ok($u, $path, $method))) return;
     http_response_code(403);
     shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>');
 }

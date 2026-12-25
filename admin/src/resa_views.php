@@ -201,8 +201,10 @@ function resa_detail(array $u, string $ref): never {
                 audit('solde_encaisse', $u, 'booking', $ref, rs_mad((int)$b['total_c'] - (int)$b['paid_c']) . ' encaissés sur place'); $ok = 'Solde marqué comme encaissé.';
                 try { ensure_bureau_schema(); invoice_after_payment(booking_get($ref), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
             } else $err = 'Rien à encaisser : le solde est déjà marqué comme encaissé.';
+        } elseif ($a === 'cancel' && $b['status'] === 'paid') {   // payée : l'annulation passe par Modifications (item, e-mail, remboursement ou montant conservé)
+            $err = 'Une réservation payée s\'annule dans « Modifications ».' . (dgm_role_manual($u) ? '' : ' Seul le propriétaire peut le faire.');
         } elseif ($a === 'cancel') {
-            $n = q("UPDATE bookings SET status='cancelled', updated_at=? WHERE id=? AND status IN ('pending','failed','paid')", [$now, $b['id']])->rowCount();
+            $n = q("UPDATE bookings SET status='cancelled', updated_at=? WHERE id=? AND status IN ('pending','failed')", [$now, $b['id']])->rowCount();
             if ($n) { unblock_calendar($b); if ($b['status'] === 'paid') app_booking_closed($b); if ($b['status'] !== 'paid') promo_release($ref); audit('reservation_annulee', $u, 'booking', $ref, $b['status'] === 'paid' ? 'Annulée après paiement : penser au remboursement' : 'Annulée'); $ok = 'Réservation annulée, les dates sont libérées.' . ($b['status'] === 'paid' ? ' Pensez à rembourser le client dans l\'espace Payzone, puis à le noter ici.' : ''); }
             else $err = 'Cette réservation ne peut plus être annulée.';
         } elseif ($a === 'refund') {
@@ -212,6 +214,7 @@ function resa_detail(array $u, string $ref): never {
                 audit('remboursement_note', $u, 'booking', $ref, rs_mad((int)$b['paid_c']) . ' remboursés (virement fait dans l\'espace Payzone)'); $ok = 'Remboursement enregistré. Le virement lui-même se fait dans l\'espace Payzone.';
                 try { ensure_bureau_schema(); invoice_after_refund(booking_get($ref), $u); $ok .= ' L\'avoir correspondant est émis.'; } catch (Throwable $e) {}
                 tg_notify_booking('refund', booking_get($ref));
+                try { amb_notify(booking_get($ref), 'cancel'); } catch (Throwable $e) {}   // sans effet si l'annulation a déjà été annoncée
             } else $err = 'Aucun remboursement à enregistrer pour cette réservation.';
         } elseif ($a === 'done' || $a === 'undone') {
             ensure_done_column();
@@ -248,13 +251,14 @@ function resa_detail(array $u, string $ref): never {
         if ($bal > 0) $acts .= $btn('balance', 'Marquer le solde comme encaissé (' . h(rs_mad($bal)) . ')', 'sv-btn', 'Confirmer que le client a bien payé ' . rs_mad($bal) . ' sur place ? Une facture de solde sera envoyée.');
         if ($b['status'] === 'paid') { ensure_done_column(); $dn = q('SELECT done_at FROM bookings WHERE id=?', [$b['id']])->fetch()['done_at'] ?? null; $acts .= $dn === null ? $btn('done', 'Marquer le service comme réalisé', 'sv-btn', 'Confirmer que le service (séjour, excursion ou transfert) a bien été effectué ?') : $btn('undone', 'Service réalisé le ' . h(substr((string)$dn, 0, 10)) . ' · annuler', 'sv-btn ghost', 'Remettre ce service « à réaliser » ?'); }
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
-        if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
+        if (dgm_role_view($u)) $acts .= '<a class="sv-btn ghost" href="/modifications/' . h($ref) . '">' . (dgm_role_manual($u) && $b['status'] === 'paid' ? 'Modifier ou annuler' : 'Modifications') . (($nm = count(dgm_list($ref))) ? ' (' . $nm . ')' : '') . '</a>';
+        if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0 && !dgm_kept($b)) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
         if (!b_test($b)) $acts .= $btn('mark_test', 'Marquer comme TEST', 'sv-btn ghost', 'Marquer cette réservation comme TEST (paiement fait avec les identifiants de test) ? Elle sortira de la comptabilité, des statistiques réelles et des exports.');
         elseif ($b['gateway'] !== 'sandbox') $acts .= $btn('unmark_test', 'Retirer la marque TEST', 'sv-btn ghost', 'Cette réservation redeviendra réelle et comptera dans la comptabilité. Confirmer ?');
         if (b_test($b)) { try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test'] && (int)$i0['ttc_c'] - invoice_credited($i0['number']) > 0) { $acts .= $btn('test_credit', 'Annuler les factures par avoir', 'sv-btn', 'Émettre un avoir pour la facture de la série réelle de cette réservation de test ? La facture et l\'avoir resteront dans la numérotation, sans trou. Action définitive.'); break; } } catch (Throwable $e) {} }
         if ($b['status'] === 'paid') { $nInv = 0; try { ensure_bureau_schema(); $nInv = count(invoices_of($b)); } catch (Throwable $e) {} $acts .= $btn('invoice', $nInv ? 'Renvoyer / vérifier la facture' : 'Émettre la facture', $nInv ? 'sv-btn ghost' : 'sv-btn', $nInv ? '' : 'Émettre maintenant la facture de cette réservation payée et l\'envoyer au client ?'); }
         if ($b['status'] === 'paid') $acts .= $btn('remind_test', 'Rappel de la veille : m\'envoyer un test', 'sv-btn ghost') . $btn('remind', 'Envoyer le rappel au client maintenant', 'sv-btn ghost', 'Envoyer maintenant le rappel de la veille à ' . $b['email'] . ' ?');
-        if (in_array($b['status'], ['pending', 'failed', 'paid'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
+        if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
     }
     if ($b['status'] === 'paid') { $wc = wa_link($b, wa_confirm_text($b)); $lg = rem_legs($b); $wr = $lg ? wa_link($b, rem_text_plain(rem_content($b, (string)reset($lg)), $b, true)) : null;
         if ($wc) $acts .= '<a class="sv-btn ghost" href="' . h($wc) . '" target="_blank" rel="noopener">Confirmation par WhatsApp</a>';
@@ -265,12 +269,13 @@ function resa_detail(array $u, string $ref): never {
     elseif ($sk === 'pending') $todo = 'Le client n\'a pas encore payé. Si le paiement a été fait, utilisez « Vérifier auprès de Payzone ».';
     elseif ($sk === 'expired') $todo = 'Le client n\'a pas payé dans le délai : les dates ne sont plus retenues.';
     elseif ($sk === 'failed') $todo = 'La banque a refusé le paiement. Le client peut réessayer depuis le site.';
+    elseif ($b['status'] === 'cancelled' && (int)$b['paid_c'] > 0 && dgm_kept($b)) $todo = 'Annulée hors délai (conditions) : <b>' . h(rs_mad((int)$b['paid_c'])) . '</b> conservés par l\'agence, rien à rembourser.';
     elseif ($b['status'] === 'cancelled' && (int)$b['paid_c'] > 0) $todo = 'Réservation annulée après paiement : <b>' . h(rs_mad((int)$b['paid_c'])) . '</b> à rembourser au client dans l\'espace Payzone.';
     if (b_test($b)) $todo = '<b>RÉSERVATION DE TEST.</b> Payée avec des identifiants de test : aucun argent réel, hors comptabilité et statistiques réelles.' . ($todo !== '' ? '<br>' . $todo : '');
     $alerts = ''; foreach ($d['alerts'] ?? [] as $al) $alerts .= '<li>' . h((string)$al) . '</li>';
     $dl = function(array $L): string { $o = ''; foreach ($L as $l) $o .= '<dt>' . h($l[0]) . '</dt><dd>' . $l[1] . '</dd>'; return '<dl class="rs-dl">' . $o . '</dl>'; };
     $svc = [];
-    foreach (voucher_lines($b) as $l) { if (in_array($l[0], ['Référence', 'Service', 'Total', 'Payé en ligne', 'Reste à régler sur place'], true)) continue; $svc[] = [$l[0], h($l[1])]; }
+    foreach (voucher_lines($b) as $l) { if (in_array($l[0], ['Référence', 'Service', 'Total', 'Payé en ligne', 'Reste à régler sur place'], true)) continue; $svc[] = [$l[0], isset($l[2]) ? '<a href="' . h($l[2]) . '" target="_blank" rel="noopener">' . h($l[1]) . '</a>' : h($l[1])]; }
     if ($b['kind'] === 'transfer' && !empty($d['from'])) {
         $svc[] = ['Trajet retenu', (int)($d['km'] ?? 0) . ' km · ' . (($d['tkind'] ?? '') === 'city' ? 'tarif ville' : 'tarif aéroport') . (!empty($d['map']) && str_starts_with((string)$d['map'], 'http') ? ' · <a href="' . h($d['map']) . '" target="_blank" rel="noopener">voir la carte</a>' : '')
           . '<small>Départ : ' . h(($d['from']['name'] ?? '') . ' (' . ($d['from']['city'] ?? '') . ', ' . ($d['from']['src'] ?? '') . ')') . '<br>Arrivée : ' . h(($d['to']['name'] ?? '') . ' (' . ($d['to']['city'] ?? '') . ', ' . ($d['to']['src'] ?? '') . ')') . '</small>'];

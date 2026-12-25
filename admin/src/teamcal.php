@@ -13,6 +13,8 @@ const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture s
 /** Rôles des comptes du calendrier. coord = répartiteur (voit les calendriers cochés, peut attribuer les chauffeurs) ; les trois autres ne voient QUE ce qui leur est confié. */
 const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 const TC_ROLE_CAL = ['driver' => 'tr', 'stays' => 'ac', 'tours' => 'ex'];
+/** Un chauffeur voit aussi, dans son calendrier, les excursions qui lui sont attribuées. */
+const TC_DRIVER_CALS = ['tr', 'ex'];
 
 function ensure_tc_schema(): void {
     static $done = false; if ($done) return; $done = true;
@@ -35,6 +37,8 @@ function ensure_tc_schema(): void {
     try { $p->query('SELECT scope FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE users ADD COLUMN scope VARCHAR(200) NULL'); } catch (Throwable $e2) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS cal_colors (who VARCHAR(80) NOT NULL PRIMARY KEY, color VARCHAR(7) NOT NULL)$eng");
     $p->exec("CREATE TABLE IF NOT EXISTS cal_tasks (id VARCHAR(16) NOT NULL PRIMARY KEY, txt VARCHAR(300) NOT NULL, term VARCHAR(8) NOT NULL DEFAULT 'short', state VARCHAR(8) NOT NULL DEFAULT 'todo', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts INT NOT NULL DEFAULT 0, up_ts INT NOT NULL DEFAULT 0)$eng");
+    $p->exec("CREATE TABLE IF NOT EXISTS bk_log (id $ai, ref VARCHAR(16) NOT NULL, ev VARCHAR(64) NOT NULL DEFAULT '', field VARCHAR(8) NOT NULL, old_v VARCHAR(300) NOT NULL DEFAULT '', new_v VARCHAR(300) NOT NULL DEFAULT '', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts VARCHAR(19) NOT NULL)$eng");
+    try { $p->exec('CREATE INDEX bk_log_ref ON bk_log (ref)'); } catch (Throwable $e) {}
     $p->exec("CREATE TABLE IF NOT EXISTS cal_assign (ev VARCHAR(64) NOT NULL PRIMARY KEY, who VARCHAR(80) NOT NULL, by_user VARCHAR(40) NOT NULL DEFAULT '', updated_at VARCHAR(19) NOT NULL)$eng");
 }
 
@@ -46,6 +50,7 @@ function tc_cals_clean($v): string {
 function tc_role(array $u): string { return isset(TC_ROLES[$u['role'] ?? '']) ? (string)$u['role'] : 'coord'; }
 function tc_user_cals(array $u): array {
     if (tc_role($u) === 'boss') return array_keys(TC_CALS);
+    if (tc_role($u) === 'driver') return TC_DRIVER_CALS;
     if (isset(TC_ROLE_CAL[tc_role($u)])) return [TC_ROLE_CAL[tc_role($u)]];
     return array_values(array_filter(explode(',', (string)$u['cals']), fn($k) => isset(TC_CALS[$k])));
 }
@@ -61,7 +66,7 @@ function tc_me(): ?array {
     if (time() - ($_SESSION['tc_seen'] ?? 0) > 28800) { unset($_SESSION['tc_uid']); return null; }
     ensure_tc_schema();
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$_SESSION['tc_uid']])->fetch();
-    if (!$u) { unset($_SESSION['tc_uid']); return null; }
+    if (!$u || rcp_pair_off($u) || !sess_pw_ok('tc_pv', $u)) { unset($_SESSION['tc_uid'], $_SESSION['tc_pv']); return null; }
     $_SESSION['tc_seen'] = time();
     return $u;
 }
@@ -71,7 +76,7 @@ function tc_login(string $username, string $password): array {
     $un = mb_strtolower(trim($username)); $key = mb_substr('tc:' . $un, 0, 40);
     if (throttled($key)) return [null, 'Trop d\'essais. Patientez un quart d\'heure.'];
     $u = q('SELECT * FROM cal_users WHERE username=? AND active=1', [$un])->fetch();
-    if ($u && $u['pass_hash'] === '') $u = null; // fiche sans accès (chauffeur sans connexion)
+    if ($u && ($u['pass_hash'] === '' || rcp_pair_off($u))) $u = null; // fiche sans accès (chauffeur sans connexion)
     $ok = password_verify($password, $u['pass_hash'] ?? '$2y$10$usesomesillystringforsaltuQyMmd0hx0b6gX2n1b8e9o3yCnqXe');
     note_attempt($key, $u && $ok);
     if (!$u || !$ok) return [null, 'Identifiant ou mot de passe incorrect.'];
@@ -87,6 +92,52 @@ function tc_assignments(array $uids): array {
     foreach (array_chunk($uids, 400) as $ch) foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $o[$r['ev']] = $r['who'];
     return $o;
 }
+
+/** Types de service et leur couleur (une par type ; le cadre jaune marque une réservation saisie à la main hors du site). */
+const TC_KINDS = [
+    'ville'  => ['Trajet en ville', '#2F6FB0'],
+    'depart' => ['Départ vers l\'aéroport', '#2E8B57'],
+    'arrive' => ['Arrivée à l\'aéroport', '#C0392B'],
+    'chauf'  => ['Chauffeur privé', '#4A4A4A'],
+    'exc'    => ['Excursion', '#7A4FA3'],
+    'ci'     => ['Check-in', '#C9A27A'],
+    'co'     => ['Check-out', '#6B4A2B'],
+];
+const TC_KIND_ORDER = ['ville', 'depart', 'arrive', 'chauf', 'exc', 'ci', 'co'];
+/** Un lieu est-il un aéroport ? Type du catalogue («air») ou nom reconnaissable. */
+function tc_is_airport($p): bool {
+    $p = is_array($p) ? $p : []; if (in_array((string)($p['type'] ?? ''), ['air', 'airport'], true)) return true;
+    return (bool)preg_match('/a[ée]ro(port|puerto)|airport|\((RAK|AGA|CMN|TNG|FEZ|OZZ|ESU|RBA|NDR)\)/iu', (string)($p['name'] ?? ''));
+}
+/** Code de couleur d'un service. $leg : 'out' | 'back' (transfert aller-retour) ; $co : sortie d'un logement. */
+function tc_kind_code(string $bkKind, array $d, string $leg = 'out', bool $co = false): string {
+    if ($bkKind === 'chauf') return 'chauf';
+    if ($bkKind === 'exc') return 'exc';
+    if ($bkKind === 'acc') return $co ? 'co' : 'ci';
+    $f = $d['from'] ?? []; $t = $d['to'] ?? []; if ($leg === 'back') [$f, $t] = [$t, $f];
+    return tc_is_airport($f) ? 'arrive' : (tc_is_airport($t) ? 'depart' : 'ville');
+}
+/** Nombre de personnes d'une réservation, quel que soit son type (0 si inconnu). */
+function bk_pax(string $kind, array $d): int {
+    return (int)($kind === 'transfer' ? ($d['passengers'] ?? 0) : ($kind === 'exc' ? ($d['people'] ?? 0) : ($kind === 'acc' ? ($d['guests'] ?? 0) : ($d['pax'] ?? 0))));
+}
+/** Notes de changement (adresse, jour, heure, autre) d'une réservation : l'historique que voient la direction et les chauffeurs concernés. */
+const BK_LOG_FIELDS = ['addr' => 'Adresse', 'day' => 'Jour', 'time' => 'Heure', 'pax' => 'Personnes', 'note' => 'Note'];
+function bk_log_add(string $ref, string $ev, string $field, string $old, string $new, string $by): void {
+    ensure_tc_schema();
+    if (!isset(BK_LOG_FIELDS[$field])) $field = 'note';
+    q('INSERT INTO bk_log (ref,ev,field,old_v,new_v,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [$ref, mb_substr($ev, 0, 64), $field, mb_substr($old, 0, 300), mb_substr($new, 0, 300), mb_substr($by, 0, 80), gmdate('Y-m-d H:i:s')]);
+    if (function_exists('app_rev_bump')) app_rev_bump();
+}
+/** [ref => [[field, old, new, by, at], …]] (plus récent en dernier, 12 par réservation). */
+function bk_log_get(array $refs): array {
+    $refs = array_values(array_unique(array_filter($refs))); if (!$refs) return [];
+    ensure_tc_schema(); $o = [];
+    foreach (array_chunk($refs, 400) as $ch) foreach (q('SELECT ref,ev,field,old_v,new_v,by_name,at_ts FROM bk_log WHERE ref IN (' . implode(',', array_fill(0, count($ch), '?')) . ') ORDER BY id', $ch)->fetchAll() as $r)
+        $o[$r['ref']][] = ['ev' => $r['ev'], 'f' => $r['field'], 'old' => $r['old_v'], 'new' => $r['new_v'], 'by' => $r['by_name'], 'at' => $r['at_ts']];
+    foreach ($o as $k => $v) $o[$k] = array_slice($v, -12);
+    return $o;
+}
 /** Événements d'un calendrier entre deux dates (incluses), au format JSON consommé par assets/tc.js. */
 function tc_events(string $cal, string $from, string $to, ?array $viewer = null): array {
     ensure_booking_schema(); ensure_tc_schema();
@@ -99,13 +150,14 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
         $rest = max(0, (int)$b['total_c'] - (int)$b['paid_c']);
         $base = ['ref' => (string)$b['ref'], 'client' => (string)$b['customer_name'], 'phone' => (string)$b['phone'], 'email' => (string)$b['email'], 'label' => (string)$b['item_label'],
             'total' => money((int)$b['total_c'], (string)$b['currency']), 'paid' => money((int)$b['paid_c'], (string)$b['currency']),
-            'rest' => ($rest > 0 && empty($b['balance_paid_at'])) ? money($rest, (string)$b['currency']) : '', 'note' => (string)($b['note'] ?? '')];
+            'rest' => ($rest > 0 && empty($b['balance_paid_at'])) ? money($rest, (string)$b['currency']) : '', 'note' => (string)($b['note'] ?? ''),
+            'ext' => !empty($d['ext']), 'src' => !empty($d['ext']) ? 'manual' : 'web', 'lang' => (string)($b['lang'] ?? '')];
         if ($b['kind'] === 'chauf') {
             /* chauffeur à l'heure : un seul événement, au point de prise en charge, pour la durée réservée */
             $p = $d['pick'] ?? [];
             if (!preg_match('/^\d{2}:\d{2}$/', (string)($d['time'] ?? ''))) continue;
             $out[] = $base + ['id' => (string)$b['ref'] . '-out', 'date' => (string)$b['starts_on'], 'time' => (string)$d['time'], 'min' => (int)(($d['hours'] ?? 2) * 60), 'from' => (string)($p['name'] ?? '?'), 'to' => 'Chauffeur privé · ' . chauf_dur_label((string)($d['dur'] ?? '')) . ' · ' . (int)($d['km_incl'] ?? 0) . ' km',
-                'back' => false, 'pax' => 0, 'vehicle' => '', 'flight' => '', 'seats' => 0, 'km' => (int)($d['km_incl'] ?? 0), 'sign' => (string)($d['sign'] ?? ''), 'map' => (string)($d['map'] ?? '')];
+                'back' => false, 'pax' => bk_pax('chauf', $d), 'vehicle' => '', 'flight' => '', 'seats' => 0, 'km' => (int)($d['km_incl'] ?? 0), 'sign' => (string)($d['sign'] ?? ''), 'map' => (string)($d['map'] ?? ''), 'kc' => 'chauf'];
         } elseif ($kind === 'transfer') {
             $mins = tc_round15(transfer_minutes((float)($d['km'] ?? 0)));
             $legs = [['out', (string)($d['date'] ?? $b['starts_on']), (string)($d['time'] ?? ''), $d['from'] ?? [], $d['to'] ?? []]];
@@ -113,20 +165,20 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
             foreach ($legs as [$tag, $date, $time, $f, $t]) {
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !preg_match('/^\d{2}:\d{2}$/', $time) || $date < $from || $date > $to) continue;
                 $out[] = $base + ['id' => $b['ref'] . '-' . $tag, 'date' => $date, 'time' => $time, 'min' => $mins, 'from' => (string)($f['name'] ?? '?'), 'to' => (string)($t['name'] ?? '?'),
-                    'back' => $tag === 'back', 'pax' => (int)($d['passengers'] ?? 0), 'vehicle' => (string)($d['vehicle_label'] ?? ''), 'flight' => (string)($d['flight'] ?? ''),
+                    'back' => $tag === 'back', 'kc' => tc_kind_code('transfer', $d, $tag), 'pax' => (int)($d['passengers'] ?? 0), 'vehicle' => (string)($d['vehicle_label'] ?? ''), 'flight' => (string)($d['flight'] ?? ''),
                     'seats' => (int)($d['child_seats'] ?? 0), 'km' => (int)round((float)($d['km'] ?? 0)),
                     'flat' => isset($f['lat']) ? (float)$f['lat'] : null, 'flng' => isset($f['lng']) ? (float)$f['lng'] : null, 'tlat' => isset($t['lat']) ? (float)$t['lat'] : null, 'tlng' => isset($t['lng']) ? (float)$t['lng'] : null,
                     'map' => (isset($f['lat'], $f['lng'], $t['lat'], $t['lng'])) ? 'https://www.google.com/maps/dir/?api=1&origin=' . $f['lat'] . ',' . $f['lng'] . '&destination=' . $t['lat'] . ',' . $t['lng'] : ''];
             }
         } elseif ($kind === 'exc') {
-            $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'item' => (string)$b['item_id'], 'pax' => (int)($d['people'] ?? 0), 'hotel' => (string)($d['hotel'] ?? '')];
+            $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'item' => (string)$b['item_id'], 'pax' => (int)($d['people'] ?? 0), 'hotel' => (string)($d['hotel'] ?? ''), 'slot' => (string)($d['slot_label'] ?? ''), 'mode' => (string)($d['mode'] ?? ''), 'kc' => 'exc'];
         } else {
             $out[] = $base + ['id' => (string)$b['ref'], 'date' => (string)$b['starts_on'], 'end' => (string)$b['ends_on'], 'item' => (string)$b['item_id'], 'row' => $b['item_id'] . '--' . $b['unit_id'], 'arr' => (string)($d['arr'] ?? ''), 'pax' => (int)($d['guests'] ?? 0),
-                'nights' => (int)($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on']))];
+                'nights' => (int)($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on'])), 'kc' => 'ci', 'out' => (string)($d['checkout'] ?? '11:00')];
         }
     }
-    $as = tc_assignments(array_column($out, 'id'));
-    foreach ($out as &$e) $e['who'] = $as[$e['id']] ?? '';
+    $as = tc_assignments(array_column($out, 'id')); $lg = bk_log_get(array_column($out, 'ref'));
+    foreach ($out as &$e) { $e['who'] = $as[$e['id']] ?? ''; $e['log'] = $lg[$e['ref']] ?? []; }
     unset($e);
     if (!$viewer) return $out;
     $out = tc_filter($viewer, $out, $cal);
@@ -140,7 +192,7 @@ function tc_sees_money(array $u): bool { return tc_role($u) === 'boss' && !rcp_l
 /** Restriction côté serveur : un chauffeur ne reçoit QUE ses trajets, un gestionnaire QUE ses logements ou excursions. Les autres rôles voient tout ce que leur donne leur accès. */
 function tc_filter(array $u, array $events, string $cal): array {
     $r = tc_role($u);
-    if ($r === 'driver') { $me = tc_label($u); return array_values(array_filter($events, fn($e) => $cal === 'tr' && ($e['who'] ?? '') === $me)); }
+    if ($r === 'driver') { $me = tc_label($u); return array_values(array_filter($events, fn($e) => in_array($cal, TC_DRIVER_CALS, true) && ($e['who'] ?? '') === $me)); }
     if ($r === 'stays' || $r === 'tours') {
         if ($cal !== TC_ROLE_CAL[$r]) return [];
         $sc = tc_scope($u); if (in_array('*', $sc, true)) return $events;
@@ -273,6 +325,9 @@ function tc_assign(array $u, string $ev, string $who): array {
     $who = mb_substr($who, 0, 60);
     $cur = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
     if ($who !== '' && $who !== $cur && !in_array($who, tc_people(), true)) return [false, 'Choisissez un chauffeur de la liste.'];
+    if ($cur !== '' && $cur !== $who && function_exists('app_driver_user')) {   // le service n'est plus à lui : ses anciens avis (client, adresse) disparaissent
+        try { ensure_app_schema(); if ($od = app_driver_user($cur)) q('DELETE FROM app_msg WHERE user_id=? AND ev=?', [$od['id'], $ev]); } catch (Throwable $e) {}
+    }
     if ($who === '') q('DELETE FROM cal_assign WHERE ev=?', [$ev]);
     elseif (q('SELECT 1 FROM cal_assign WHERE ev=?', [$ev])->fetch()) q('UPDATE cal_assign SET who=?, by_user=?, updated_at=? WHERE ev=?', [$who, $u['username'], gmdate('Y-m-d H:i:s'), $ev]);
     else q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, $who, $u['username'], gmdate('Y-m-d H:i:s')]);

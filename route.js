@@ -37,17 +37,17 @@ function resample(c,n){
 async function line(a,b,sig){
   const k=[a.lat,a.lng,b.lat,b.lng].map(x=>(+x).toFixed(5)).join(',');
   if(cache.has(k))return cache.get(k);
-  let c=null;
+  let c=null,dist=null,dur=null;
   const near=hav([a.lng,a.lat],[b.lng,b.lat])<60;
   try{
     const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
     sig&&sig.addEventListener('abort',()=>ctl.abort(),{once:true});
     const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview='+(near?'full':'simplified')+'&geometries=geojson',{signal:ctl.signal,credentials:'omit'});
     clearTimeout(t);
-    if(r.ok){const j=await r.json();c=j.routes&&j.routes[0]&&j.routes[0].geometry.coordinates}
+    if(r.ok){const j=await r.json(),rt=j.routes&&j.routes[0];c=rt&&rt.geometry.coordinates;if(rt){dist=rt.distance/1000;dur=rt.duration/60}}
   }catch(e){if(sig&&sig.aborted)throw e}
   let res;
-  if(c&&c.length>=2)res={...resample(c,320),exact:true};
+  if(c&&c.length>=2)res={...resample(c,320),exact:true,km:dist,min:dur};
   else{/* courbe douce entre A et B, signalée comme indicative */
     const n=48,mx=(a.lng+b.lng)/2,my=(a.lat+b.lat)/2,dx=b.lng-a.lng,dy=b.lat-a.lat,o=.16;c=[];
     for(let i=0;i<=n;i++){const t=i/n,cx=mx-dy*o,cy=my+dx*o;c.push([(1-t)*(1-t)*a.lng+2*(1-t)*t*cx+t*t*b.lng,(1-t)*(1-t)*a.lat+2*(1-t)*t*cy+t*t*b.lat])}
@@ -260,5 +260,6 @@ function mount(el,a,b,info){
   const w=new MutationObserver(()=>{if(!el.isConnected){m.kill();w.disconnect()}});w.observe(document.body,{childList:true,subtree:true})}
 /* précharge MapLibre dès que le visiteur touche au formulaire : la carte est prête quand il choisit le départ */
 function warm(){if(webgl())load().catch(()=>{})}
-window.Route={mount,live,warm};
+/* drive/lib/tint/webgl : la carte des logements (stays-map.js) réutilise le même calcul de route, le même MapLibre et les mêmes couleurs */
+window.Route={mount,live,warm,drive:line,lib:load,tint,webgl,hav};
 })();

@@ -3,6 +3,16 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+/* carte des logements */
+"Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"المسوا علامة لرؤية السكن والمسارات نحو المطار ووسط المدينة والمحطات.",
+"Carte des logements":"خريطة أماكن الإقامة",
+"Villes":"المدن",
+"Voir le logement":"عرض السكن",
+"Trajets depuis le logement":"المسارات انطلاقاً من السكن",
+"Position approximative.":"الموقع تقريبي.",
+"La carte est momentanément indisponible.":"الخريطة غير متاحة مؤقتاً.",
+"Centre-ville":"وسط المدينة",
+"Gare routière":"محطة الحافلات",
 /* excursions et attractions */
 "Excursions et attractions":"رحلات وأنشطة",
 "Prise en charge à votre hôtel, transport compris pour les excursions.":"الاستقبال من فندقكم، والنقل مشمول في الرحلات.",
@@ -379,6 +389,40 @@ addAr({
 "Autres logements":"إقامات أخرى",
 "Le programme":"البرنامج",
 "Compris dans le prix":"مشمول في السعر",
+"Non compris dans le prix":"غير مشمول في السعر",
+"Prix par nuit, conversion indicative":"السعر لليلة، تحويل تقريبي",
+"Une journée au pied de chutes de 110 mètres, dans un paysage verdoyant. Prévoyez des chaussures confortables, de l'eau et une protection solaire. Les horaires varient selon la route et la météo.":"يوم كامل عند سفح شلالات يبلغ علوها 110 أمتار وسط طبيعة خضراء. يُنصح بحذاء مريح وماء وواقٍ من الشمس. تتغيّر المواعيد حسب الطريق والطقس.",
+"Guide montagne":"مرشد جبلي",
+"Déjeuner et boissons":"الغداء والمشروبات",
+"Dépenses personnelles":"المصاريف الشخصية",
+"Pourboires facultatifs":"الإكراميات (اختيارية)",
+"Prise en charge et retour à votre hébergement.":"الاستقبال من مقر إقامتكم والعودة إليه.",
+"Transport aller-retour en véhicule climatisé.":"نقل ذهاب وإياب في سيارة مكيّفة.",
+"Chauffeur professionnel.":"سائق محترف.",
+"Transport aller-retour climatisé, chauffeur guide, quad, dromadaire et déjeuner.":"نقل ذهاب وإياب مكيّف، سائق مرشد، كواد، جمل وغداء.",
+"Pistes désertiques, oasis de palmiers, pauses photos et thé à la menthe. Accessible aux débutants comme aux conducteurs confirmés.":"مسالك صحراوية وواحات نخيل ووقفات للتصوير وشاي بالنعناع. مناسبة للمبتدئين والمتمرّسين.",
+"Quad individuel, casque de protection, accompagnement par un guide expérimenté, briefing et initiation à la conduite, circuit dans la Palmeraie, pauses photos et thé à la menthe traditionnel.":"كواد فردي، خوذة واقية، مرافقة مرشد متمرّس، شرح أولي وتدريب على القيادة، جولة في النخيل، وقفات للتصوير وشاي تقليدي بالنعناع.",
+"Dîner-spectacle sous des tentes berbères : méchoui, folklore marocain et Tbourida.":"عشاء وعرض تحت الخيام الأمازيغية: مشوي وفولكلور مغربي وتبوريدة.",
+"Une soirée dans la Palmeraie de Marrakech, transfert offert.":"أمسية في نخيل مراكش، والنقل مجاني.",
+"Dîner-spectacle":"عشاء وعرض",
+"Singes magots et, selon les conditions, promenade en barque":"قردة المكاك، وجولة بالقارب حسب الظروف",
+"Déjeuner libre face aux cascades":"غداء حر أمام الشلالات",
+"Temps libre et boutiques artisanales":"وقت حر ومتاجر الصناعة التقليدية",
+"Dépose à votre hôtel ou riad":"الإرجاع إلى الفندق أو الرياض",
+"Préparation":"التحضير",
+"Exploration":"الاستكشاف",
+"Pause":"استراحة",
+"Rendez-vous au centre de quad de la Palmeraie":"اللقاء في مركز الكواد بالنخيل",
+"Équipement, consignes de sécurité et initiation":"المعدات وتعليمات السلامة والتدريب",
+"Pistes désertiques avec votre guide":"مسالك صحراوية مع مرشدكم",
+"Oasis de palmiers et environs de Marrakech":"واحات النخيل وضواحي مراكش",
+"Photos et thé à la menthe":"صور وشاي بالنعناع",
+"Départ de votre hôtel ou riad":"الانطلاق من الفندق أو الرياض",
+"Accueil en musique sous les tentes caïdales":"استقبال موسيقي تحت الخيام القايدية",
+"Dîner marocain : harira, méchoui ou tajine, pâtisseries":"عشاء مغربي: حريرة، مشوي أو طاجين، حلويات",
+"Cavaliers, voltige équestre et tirs de baroud":"فرسان واستعراض على الخيل وطلقات البارود",
+"Parade finale, puis retour vers Marrakech":"الاستعراض الختامي ثم العودة إلى مراكش",
+"Prix par nuit, en MAD":"السعر لليلة، بالدرهم",
 "Par personne":"للشخص الواحد",
 "Réserver cette excursion":"احجز هذه الرحلة",
 "Autres excursions":"رحلات أخرى",
@@ -575,11 +619,14 @@ const rules=[
  [/^Numéro de téléphone incomplet : (\d+(?: à \d+)?) chiffres attendus\.$/,m=>'رقم الهاتف غير مكتمل: المطلوب '+m[1].replace(' à ',' إلى ')+' أرقام.'],
  [/^Appeler (.+)$/,m=>'اتصل بـ '+m[1]],
  [/^Indicatif du pays : (.+)$/,m=>'رمز البلد: '+m[1]],
- [/^Écrivez à (.+) ou sur WhatsApp au (.+) avec votre numéro de référence\. Le remboursement est fait sur la carte utilisée pour le paiement\.$/,m=>'راسل '+m[1]+' أو عبر واتساب على الرقم '+m[2]+' مع رقمك المرجعي. يتم الاسترداد على البطاقة المستعملة في الدفع.'],
+ [/^Annulez avec votre lien : le remboursement part sur la carte utilisée pour le paiement, sous 14 jours\. Une question \? Écrivez à (.+) avec votre numéro de réservation\.$/,m=>'ألغِ عبر رابطك: يُعاد المبلغ إلى البطاقة المستعملة في الدفع خلال 14 يوماً. لديك سؤال؟ راسل '+m[1]+' مع رقم حجزك.'],
  [/^(Éditeur du site|Adresse|Téléphone|E-mail|Registre du commerce|ICE|Licence d'agence de tourisme et de transport|Déclaration CNDP|Raison sociale) : (.+)$/,(m,t)=>t(m[1])+': '+m[2]],
  /* lits : "Chambre 1: 1 grand lit double Salon : 2 canapés-lits" */
  [/^(Chambre|Salon)\b.*\blits?\b/,m=>[[/très grand lit double/g,'سرير كبير جداً مزدوج'],[/grand lit double/g,'سرير مزدوج كبير'],[/lit double/g,'سرير مزدوج'],[/lits simples/g,'سريران فرديان'],[/lit simple/g,'سرير فردي'],[/lits superposés/g,'سريران بطابقين'],[/lit superposé/g,'سرير بطابقين'],[/canapés-lits/g,'أريكتان سرير'],[/canapé-lit/g,'أريكة سرير'],[/Lits confortables/g,'أسرّة مريحة'],[/\s*:\s*/g,': '],[/Chambre/g,' · غرفة'],[/Salon/g,' · الصالون'],[/ et /g,' و'],[/^ · /,''],[/\s+·/g,' ·']].reduce((x,[a,b])=>x.replace(a,b),m.input)]
 ];
+ruleAr(/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,m=>'مطار '+place(m[1],true)+(m[2]?' ('+m[2]+')':''));
+ruleAr(/^Gare de (.+?)(?: \(ONCF\))?$/,m=>'محطة قطار '+place(m[1])+(/ONCF/.test(m[0])?' (ONCF)':''));
+ruleAr(/^(.+) centre-ville$/,m=>'وسط مدينة '+place(m[1]));
 rules.forEach(r=>ruleAr(r[0],r[1]));
 /* dernier recours : un nom de lieu seul (ville, quartier, hôtel de la base) */
 ruleAr(/^(?!.* · ).{2,80}$/,m=>{const o=place(m.input);return o!==m.input?o:null});

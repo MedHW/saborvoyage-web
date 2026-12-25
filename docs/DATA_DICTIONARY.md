@@ -70,3 +70,13 @@ Les paiements (`pd`, `pf`) sont écrits par le serveur après vérification Payz
 |---|---|---|
 | 1 | 2026-12-13 | Table `st_ev` (événements anonymes), `st_bk` (lien visite → réservation). |
 | 2 | 2026-12-15 | Colonne `sv`. Table `st_se` : recherches de transfert structurées (lieux avec id, nom, ville, type, coordonnées arrondies ; dates ; passagers). Événement `sy` : dates de séjour/excursion. `x` passe à 200 caractères. |
+
+## Exclusion de l'équipe
+
+Les visites de l'équipe ne sont jamais supprimées : elles sont ignorées à la lecture (statistiques, Accueil, exports).
+- Témoin `sv_team` : posé sur `.saborvoyage.com` à toute personne connectée à l'admin, au calendrier ou à l'application. `track.js` n'envoie alors rien. Aucun visiteur ne le reçoit ; il ne contient qu'une date d'expiration et n'ouvre aucun droit. À la main : `https://saborvoyage.com/?stats=off`.
+- `st_ex` : visites marquées (`sid`, `why` = `manual`, ou `n…` pour un réseau, `d` = jour du marquage). La ligne réservée `sid='~before'` porte la date de départ.
+- `st_exip` : réseaux de l'équipe (empreinte HMAC de l'IP, jamais l'IP), valables 30 jours. Leurs nouvelles visites sont enregistrées mais naissent marquées : on peut les remettre.
+- Indices affichés (jamais appliqués seuls) : visite liée à une réservation TEST, 25 pages/recherches ou plus, ou 8 et plus pendant une heure de travail dans l'admin.
+- Les montants et réservations payées ne changent pas ; seul le taux de conversion ignore les paiements liés aux visites écartées.
+Gestion : Admin > Statistiques > « Visites de l'équipe » (propriétaire et gestionnaire).

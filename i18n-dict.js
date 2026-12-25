@@ -3,6 +3,16 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+/* carte des logements */
+"Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":["Tap a marker to see the stay and the trips to the airport, the city centre and the stations.", "Toca un marcador para ver el alojamiento y los trayectos al aeropuerto, al centro y a las estaciones."],
+"Carte des logements":["Map of stays", "Mapa de alojamientos"],
+"Villes":["Cities", "Ciudades"],
+"Voir le logement":["View the stay", "Ver el alojamiento"],
+"Trajets depuis le logement":["Trips from the stay", "Trayectos desde el alojamiento"],
+"Position approximative.":["Approximate location.", "Ubicación aproximada."],
+"La carte est momentanément indisponible.":["The map is unavailable for the moment.", "El mapa no está disponible por el momento."],
+"Centre-ville":["City centre", "Centro"],
+"Gare routière":["Bus station", "Estación de autobuses"],
 /* excursions et attractions */
 "Excursions et attractions":["Excursions and attractions", "Excursiones y atracciones"],
 "Prise en charge à votre hôtel, transport compris pour les excursions.":["Pick-up at your hotel, transport included for excursions.", "Recogida en tu hotel, transporte incluido en las excursiones."],
@@ -393,6 +403,40 @@ add({
 "Le programme":["The programme","El programa"],
 "Compris dans le prix":["Included in the price","Incluido en el precio"],
 "Par personne":["Per person","Por persona"],
+"Non compris dans le prix":["Not included in the price","No incluido en el precio"],
+"Prix par nuit, conversion indicative":["Price per night, indicative conversion", "Precio por noche, conversión orientativa"],
+"Une journée au pied de chutes de 110 mètres, dans un paysage verdoyant. Prévoyez des chaussures confortables, de l'eau et une protection solaire. Les horaires varient selon la route et la météo.":["A day at the foot of 110-metre falls, in lush green scenery. Bring comfortable shoes, water and sun protection. Times vary with the road and the weather.", "Un día al pie de unas cascadas de 110 metros, en un paisaje verde. Lleve calzado cómodo, agua y protección solar. Los horarios varían según la carretera y el tiempo."],
+"Guide montagne":["Mountain guide", "Guía de montaña"],
+"Déjeuner et boissons":["Lunch and drinks", "Almuerzo y bebidas"],
+"Dépenses personnelles":["Personal expenses", "Gastos personales"],
+"Pourboires facultatifs":["Optional tips", "Propinas opcionales"],
+"Prise en charge et retour à votre hébergement.":["Pick-up and drop-off at your accommodation.", "Recogida y regreso a su alojamiento."],
+"Transport aller-retour en véhicule climatisé.":["Return transport in an air-conditioned vehicle.", "Transporte de ida y vuelta en vehículo climatizado."],
+"Chauffeur professionnel.":["Professional driver.", "Conductor profesional."],
+"Transport aller-retour climatisé, chauffeur guide, quad, dromadaire et déjeuner.":["Air-conditioned return transport, driver-guide, quad, camel ride and lunch.", "Transporte de ida y vuelta con aire acondicionado, conductor guía, quad, dromedario y almuerzo."],
+"Pistes désertiques, oasis de palmiers, pauses photos et thé à la menthe. Accessible aux débutants comme aux conducteurs confirmés.":["Desert tracks, palm oases, photo stops and mint tea. Suitable for beginners and experienced riders alike.", "Pistas desérticas, oasis de palmeras, paradas para fotos y té a la menta. Apto para principiantes y conductores con experiencia."],
+"Quad individuel, casque de protection, accompagnement par un guide expérimenté, briefing et initiation à la conduite, circuit dans la Palmeraie, pauses photos et thé à la menthe traditionnel.":["Individual quad, safety helmet, experienced guide, briefing and riding introduction, circuit in the Palmeraie, photo stops and traditional mint tea.", "Quad individual, casco de protección, guía con experiencia, briefing e iniciación a la conducción, circuito por la Palmeraie, paradas para fotos y té a la menta tradicional."],
+"Dîner-spectacle sous des tentes berbères : méchoui, folklore marocain et Tbourida.":["Dinner and show under Berber tents: mechoui, Moroccan folklore and Tbourida.", "Cena con espectáculo bajo tiendas bereberes: mechui, folclore marroquí y Tbourida."],
+"Une soirée dans la Palmeraie de Marrakech, transfert offert.":["An evening in the Marrakech Palmeraie, transfer included free of charge.", "Una velada en la Palmeraie de Marrakech, traslado gratuito."],
+"Dîner-spectacle":["Dinner and show", "Cena con espectáculo"],
+"Singes magots et, selon les conditions, promenade en barque":["Barbary macaques and, conditions permitting, a boat ride", "Monos de Berbería y, según las condiciones, paseo en barca"],
+"Déjeuner libre face aux cascades":["Lunch at leisure facing the falls", "Almuerzo libre frente a las cascadas"],
+"Temps libre et boutiques artisanales":["Free time and craft shops", "Tiempo libre y tiendas de artesanía"],
+"Dépose à votre hôtel ou riad":["Drop-off at your hotel or riad", "Regreso a su hotel o riad"],
+"Préparation":["Preparation", "Preparación"],
+"Exploration":["Exploration", "Exploración"],
+"Pause":["Break", "Pausa"],
+"Rendez-vous au centre de quad de la Palmeraie":["Meet at the quad centre in the Palmeraie", "Encuentro en el centro de quads de la Palmeraie"],
+"Équipement, consignes de sécurité et initiation":["Equipment, safety briefing and introduction", "Equipamiento, normas de seguridad e iniciación"],
+"Pistes désertiques avec votre guide":["Desert tracks with your guide", "Pistas desérticas con su guía"],
+"Oasis de palmiers et environs de Marrakech":["Palm oases and the outskirts of Marrakech", "Oasis de palmeras y alrededores de Marrakech"],
+"Photos et thé à la menthe":["Photos and mint tea", "Fotos y té a la menta"],
+"Départ de votre hôtel ou riad":["Departure from your hotel or riad", "Salida desde su hotel o riad"],
+"Accueil en musique sous les tentes caïdales":["Musical welcome under the caidal tents", "Bienvenida con música bajo las tiendas caidales"],
+"Dîner marocain : harira, méchoui ou tajine, pâtisseries":["Moroccan dinner: harira, mechoui or tagine, pastries", "Cena marroquí: harira, mechui o tajín, dulces"],
+"Cavaliers, voltige équestre et tirs de baroud":["Horsemen, trick riding and gunpowder salutes", "Jinetes, acrobacias ecuestres y salvas de pólvora"],
+"Parade finale, puis retour vers Marrakech":["Final parade, then return to Marrakech", "Desfile final y regreso a Marrakech"],
+"Prix par nuit, en MAD":["Price per night, in MAD","Precio por noche, en MAD"],
 "Réserver cette excursion":["Book this excursion","Reservar esta excursión"],
 "Autres excursions":["Other excursions","Otras excursiones"],
 "Réservation":["Booking","Reserva"],
@@ -530,6 +574,10 @@ add({
 
 const N=n=>n,pl=(n,a,b)=>+n>1?b:a;
 const rules=[
+ /* carte des logements : noms de lieux de la base (aéroport, gare, centre) */
+ [/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,(m,t)=>[m[1]+' Airport'+(m[2]?' ('+m[2]+')':''),'Aeropuerto '+m[1]+(m[2]?' ('+m[2]+')':'')]],
+ [/^Gare de (.+?)(?: \(ONCF\))?$/,m=>[m[1]+' station'+(/ONCF/.test(m[0])?' (ONCF)':''),'Estación de '+m[1]+(/ONCF/.test(m[0])?' (ONCF)':'')]],
+ [/^(.+) centre-ville$/,m=>[m[1]+' city centre','Centro de '+m[1]]],
 /* excursions et attractions */
  [/^De (\d+) à (\d+) personnes\.?$/,m=>["From "+m[1]+" to "+m[2]+" people"+(m[0].endsWith('.')?'.':''),"De "+m[1]+" a "+m[2]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>["Up to "+m[1]+" people"+(m[0].endsWith('.')?'.':''),"Hasta "+m[1]+" personas"+(m[0].endsWith('.')?'.':'')]],
@@ -585,7 +633,7 @@ const rules=[
  [/^Numéro de téléphone incomplet : (\d+(?: à \d+)?) chiffres attendus\.$/,m=>['Incomplete phone number: '+m[1].replace(' à ',' to ')+' digits expected.','Número de teléfono incompleto: se esperan '+m[1].replace(' à ',' a ')+' cifras.']],
  [/^Appeler (.+)$/,m=>['Call '+m[1],'Llamar al '+m[1]]],
  [/^Indicatif du pays : (.+)$/,(m,t)=>['Country code: '+m[1],'Prefijo del país: '+m[1]]],
- [/^Écrivez à (.+) ou sur WhatsApp au (.+) avec votre numéro de référence\. Le remboursement est fait sur la carte utilisée pour le paiement\.$/,m=>['Write to '+m[1]+' or on WhatsApp at '+m[2]+' with your reference number. The refund is made to the card used for payment.','Escribe a '+m[1]+' o por WhatsApp al '+m[2]+' con tu número de referencia. El reembolso se hace en la tarjeta usada para el pago.']],
+ [/^Annulez avec votre lien : le remboursement part sur la carte utilisée pour le paiement, sous 14 jours\. Une question \? Écrivez à (.+) avec votre numéro de réservation\.$/,m=>['Cancel with your link: the refund goes to the card used for payment, within 14 days. A question? Write to '+m[1]+' with your booking number.','Cancela con tu enlace: el reembolso llega a la tarjeta usada para el pago, en 14 días. ¿Una pregunta? Escribe a '+m[1]+' con tu número de reserva.']],
  [/^(Éditeur du site|Adresse|Téléphone|E-mail|Registre du commerce|ICE|Licence d'agence de tourisme et de transport|Déclaration CNDP|Raison sociale) : (.+)$/,(m,t)=>[t(m[1])+': '+m[2],t(m[1])+': '+m[2]]],
  /* camas: "Chambre 1: 1 grand lit double Salon : 2 canapés-lits" */
  [/^(Chambre|Salon)\b.*\blits?\b/,m=>{const s=m.input,w=(p)=>p.reduce((x,[a,b])=>x.replace(a,b),s);

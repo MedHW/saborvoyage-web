@@ -1,0 +1,142 @@
+/* Carte des logements (stays-map.js). Sobre : papier, encre, arcille. Panneau à droite sur ordinateur, feuille en bas sur mobile. */
+.sm-wrap{margin:0 0 30px;--sme:cubic-bezier(.22,.8,.24,1)}
+.sm-cap{margin:0 0 12px;font-size:15px;color:var(--mut)}
+.sm{position:relative;height:min(620px,78vh);min-height:460px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#E9DABE;isolation:isolate}
+/* les deux vues sont superposées ; on passe de l'une à l'autre par un fondu */
+.sm .sm-map{z-index:0;position:absolute;inset:0;width:auto;height:auto;opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
+.sm[data-view=axo] [data-v=axo],.sm[data-view=plan] [data-v=plan]{opacity:1;visibility:visible;transition:opacity .6s ease}
+.sm .maplibregl-canvas{outline:0}
+.sm .maplibregl-ctrl-group{border-radius:6px;box-shadow:0 1px 0 rgba(26,21,18,.08),0 6px 16px -8px rgba(26,21,18,.35)}
+.sm .maplibregl-ctrl-group button{width:38px;height:38px}
+.sm .maplibregl-ctrl-attrib{font-size:11px}
+.sm::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;border:2px solid rgba(180,83,42,.25);border-top-color:var(--acc);opacity:0;pointer-events:none;transition:opacity .3s;animation:sms .9s linear infinite paused}
+.sm.sm-busy::after{opacity:1;animation-play-state:running}
+@keyframes sms{to{transform:rotate(1turn)}}
+.sm-off{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mut)}
+.sm-off[hidden]{display:none}
+
+/* pastilles de villes */
+.sm-cities{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.sm-cities[hidden]{display:none}
+.sm-cities button{min-height:42px;padding:0 15px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+.sm-cities button small{color:var(--mut);font-weight:600;margin-inline-start:4px;transition:color .25s}
+.sm-cities button:hover{border-color:var(--earth)}
+.sm-cities button[aria-pressed=true]{background:var(--earth);border-color:var(--earth);color:#fff}
+.sm-cities button[aria-pressed=true] small{color:rgba(255,255,255,.7)}
+.sm-cities button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* repères : prix dans une pastille, tige, point au sol. Seules la pastille et la base captent le doigt */
+.sm-pin{display:block;border:0;background:none;padding:0;margin:0;font:inherit;pointer-events:none;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:0}
+.sm-in{display:flex;flex-direction:column;align-items:center;transform-origin:50% 100%}
+.sm-pin .sm-in{animation:smp .55s var(--sme) backwards;animation-delay:calc(.18s + var(--i,0)*70ms)}
+@keyframes smp{from{opacity:0;transform:translateY(-14px)}}
+.sm-chip{pointer-events:auto;display:block;white-space:nowrap;background:#fff;color:var(--ink);border-radius:6px;padding:9px 12px;font-weight:700;font-size:14px;line-height:1;letter-spacing:-.01em;translate:var(--dx,0) 0;box-shadow:0 0 0 1px rgba(26,21,18,.12),0 10px 20px -10px rgba(26,21,18,.6);transition:background .25s,color .25s,box-shadow .25s,transform .25s var(--sme),translate .3s var(--sme)}
+.sm-chip small,.sm-edge small{font-weight:600;font-size:11px;color:var(--mut);transition:color .25s}
+.sm-stem{display:block;width:2px;height:var(--h,14px);background:var(--ink);opacity:.8;transition:height .4s var(--sme),background .25s}
+.sm-dot{pointer-events:auto;display:block;width:12px;height:12px;margin-top:-1px;border-radius:50%;background:var(--acc);border:2.500px solid #fff;box-shadow:0 1px 5px rgba(26,21,18,.5);transition:transform .3s var(--sme)}
+.sm-pin:hover .sm-chip{transform:translateY(-3px)}.sm-pin:hover .sm-dot{transform:scale(1.2)}
+.sm-pin:focus-visible .sm-chip,.sm-edge:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sm-pin.on .sm-chip{background:var(--acc);color:#fff;box-shadow:0 0 0 1px var(--acc2),0 14px 24px -10px rgba(26,21,18,.7)}
+.sm-pin.on .sm-chip small{color:rgba(255,255,255,.85)}
+.sm-pin.on .sm-stem{background:var(--acc)}
+.sm.open .sm-pin:not(.on) .sm-chip{color:var(--mut)}
+
+/* pendant un trajet, seuls le logement et l'arrivée restent */
+.sm-pin .sm-in{transition:opacity .35s}
+.sm.sm-trip .sm-pin:not(.on) .sm-in{opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+
+/* carte très dézoomée : un simple point */
+.sm.sm-far .sm-chip,.sm.sm-far .sm-stem{display:none}.sm.sm-far .sm-dot{width:18px;height:18px}
+
+/* hors du dessin : au bord, dans la bonne direction */
+.sm-edges{position:absolute;inset:0;z-index:2;pointer-events:none;transition:opacity .35s,visibility 0s .35s;opacity:0;visibility:hidden;direction:ltr}
+.sm[data-view=axo]:not(.open) .sm-edges{opacity:1;visibility:visible;transition:opacity .35s .25s}
+.sm-edge{position:absolute;left:0;top:0;height:34px;display:flex;align-items:center;gap:7px;padding:0 11px;border:0;border-radius:6px;background:var(--earth);color:#fff;font:inherit;font-size:13px;opacity:0;visibility:hidden;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;pointer-events:auto;box-shadow:0 10px 20px -10px rgba(26,21,18,.7);transition:background .25s,opacity .3s,visibility 0s .3s}
+.sm-edge.sm-out{opacity:1;visibility:visible;transition:background .25s,opacity .3s}
+.sm-pin .sm-in{transition:opacity .3s}.sm-pin.sm-gone .sm-in{opacity:0;visibility:hidden}
+.sm-edge small{color:rgba(255,255,255,.72)}
+.sm-edge:hover{background:var(--acc)}
+
+/* la vie dans les rues : au-dessus du dessin, sous les repères */
+.sm-life{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .8s}
+.sm-life.ok{opacity:1}.sm.sm-trip .sm-life.ok{opacity:.4}
+
+/* noms de lieux sur le dessin */
+.sm-mark{pointer-events:none}
+.sm-mark span{display:block;font-size:12.5px;font-weight:700;letter-spacing:.01em;color:#4A2A1B;white-space:nowrap;opacity:0;transition:opacity .4s;text-shadow:0 0 3px #F8F0E0,0 0 3px #F8F0E0,0 0 6px #F8F0E0,0 0 10px #F8F0E0}
+.sm-mark .ok{opacity:1}
+
+/* arrivée du trajet */
+.sm-poi{pointer-events:none}
+.sm-poi .sm-in{opacity:0;transform:translateY(8px) scale(.96);transition:opacity .22s,transform .45s var(--sme)}
+.sm-poi.ok .sm-in{opacity:1;transform:none}
+.sm-pc{translate:var(--dx,0) 0;display:flex;gap:8px;align-items:baseline;background:var(--earth);color:#fff;border-radius:6px;padding:9px 12px;font-size:14px;line-height:1;white-space:nowrap;box-shadow:0 10px 20px -10px rgba(26,21,18,.7)}
+.sm-pc em{font-style:normal;color:#F3CF8C;font-weight:700}
+.sm-poi i{width:14px;height:14px;margin-top:7px;border-radius:50%;background:#fff;border:4px solid var(--earth)}
+
+/* fiche du logement */
+.sm-panel{position:absolute;z-index:3;top:14px;right:14px;bottom:auto;max-height:calc(100% - 28px);width:344px;max-width:calc(100% - 28px);background:#fff;border-radius:8px;box-shadow:0 0 0 1px rgba(26,21,18,.08),0 26px 50px -24px rgba(26,21,18,.6);overflow:auto;overscroll-behavior:contain;
+  transform:translateX(28px);opacity:0;visibility:hidden;transition:transform .45s var(--sme),opacity .28s ease,visibility 0s .45s}
+.sm.open .sm-panel{transform:none;opacity:1;visibility:visible;transition:transform .5s var(--sme),opacity .32s ease}
+.sm-grip{display:none}
+.sm-x{position:absolute;z-index:2;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.95);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(26,21,18,.22)}
+.sm-x svg{transition:transform .35s var(--sme)}.sm-x:hover svg{transform:rotate(90deg)}
+.sm-x:focus-visible,.sm-sp button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.sm-ph{display:block;aspect-ratio:3/1;background:var(--sand);overflow:hidden}
+.sm-ph img{display:block;width:100%;height:100%;object-fit:cover;animation:smi .7s var(--sme) backwards}
+@keyframes smi{from{opacity:0;transform:scale(1.05)}}
+.sm-bd{padding:16px 18px 18px}
+.sm-hd{animation:smu .5s var(--sme) .06s backwards}
+.sm-sp li{animation:smu .5s var(--sme) backwards}
+.sm-sp li:nth-child(1){animation-delay:.12s}.sm-sp li:nth-child(2){animation-delay:.17s}.sm-sp li:nth-child(3){animation-delay:.22s}.sm-sp li:nth-child(4){animation-delay:.27s}
+@keyframes smu{from{opacity:0;transform:translateY(10px)}}
+.sm-bd h3{margin:0;font-size:21px;line-height:1.15;letter-spacing:-.02em}
+.sm-loc{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.sm-pr{margin:8px 0 0;font-size:14px;color:var(--mut)}.sm-pr b{font-size:19px;color:var(--acc);letter-spacing:-.02em}
+.sm-go{width:100%;margin-top:14px;min-height:48px;position:sticky;bottom:14px;box-shadow:0 0 0 14px #fff}
+.sm-bd h4{margin:16px 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.sm-sp{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sm-sp li{border-bottom:1px solid var(--line)}
+.sm-sp button{position:relative;width:100%;min-height:50px;display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:12px;padding:7px 8px;border:0;background:none;font:inherit;color:var(--ink);text-align:start;cursor:pointer;border-radius:4px;-webkit-tap-highlight-color:transparent;transition:background .25s,color .25s}
+.sm-sp button:hover{background:var(--soft)}
+.sm-sp svg{color:var(--acc);transition:color .25s}
+.sm-n{min-width:0}.sm-n b{display:block;font-size:15px;line-height:1.25;font-weight:700}.sm-n small{display:block;font-size:12.5px;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .25s}
+.sm-t{text-align:end;white-space:nowrap}.sm-t b{display:block;font-size:15px;line-height:1.25}.sm-t span{display:block;font-size:12.5px;line-height:1.3;color:var(--mut);transition:color .25s}
+.sm-t b,.sm-t span{animation:smf .35s ease backwards}
+@keyframes smf{from{opacity:0}}
+.sm-w{display:inline-block;width:46px;height:14px;border-radius:4px;background:linear-gradient(90deg,var(--soft),#fff,var(--soft));background-size:200% 100%;animation:smw 1.1s linear infinite}
+@keyframes smw{to{background-position:-200% 0}}
+.sm-sp button[aria-pressed=true]{background:var(--earth);color:#fff}
+.sm-sp button[aria-pressed=true] :is(small,.sm-t span){color:rgba(255,255,255,.75)}
+.sm-sp button[aria-pressed=true] svg{color:#EDB74A}
+.sm-hint{margin:2px 0 0;font-size:12.5px;color:var(--mut)}
+
+/* mobile : la fiche monte du bas, la carte reste visible au-dessus ; les quatre trajets tiennent sur une ligne */
+@media(max-width:720px){
+  .sm{height:min(640px,calc(100svh - 170px));min-height:480px}
+  body :is(.chpill,.wafab){transition:opacity .3s,visibility 0s}
+  body.sm-under :is(.chpill,.wafab){opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+  body:has(.sm.open) :is(.chpill,.wafab){display:none}
+  .sm-cap{font-size:14px}
+  .sm .maplibregl-ctrl-top-left{transition:opacity .3s}.sm.open .maplibregl-ctrl-top-left{opacity:0;visibility:hidden}
+  .sm-edges{inset:auto 8px 12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .sm-edge{position:static;height:38px;font-size:12.5px;padding:0 10px;gap:5px}
+  .sm-edge small,.sm-edge:not(.sm-out){display:none}
+  .sm-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:calc(100% - 150px);opacity:1;transform:translateY(calc(100% + 20px));touch-action:pan-y}
+  .sm-panel.sm-drag,.sm.open .sm-panel.sm-drag{transition:none}
+  .sm-grip{display:block;width:36px;height:4px;margin:8px auto 0;border-radius:2px;background:var(--line)}
+  .sm-x{top:6px;right:auto;inset-inline-end:6px;box-shadow:none}
+  .sm-ph{position:absolute;top:20px;inset-inline-start:12px;width:76px;height:76px;aspect-ratio:auto;border-radius:6px}
+  .sm-bd{padding:8px 12px 12px}
+  .sm-hd{min-height:76px;margin-inline-start:88px;padding-inline-end:36px}
+  .sm-bd h3{font-size:17px}
+  .sm-loc{font-size:13px;margin-top:2px}.sm-pr{margin-top:4px;font-size:13px}.sm-pr b{font-size:17px}
+  .sm-bd h4{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .sm-sp{display:flex;gap:6px;border:0;margin-top:12px}
+  .sm-sp li{flex:1 1 0;min-width:0;border:0}
+  .sm-sp button{height:100%;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start;gap:3px;padding:9px 2px 8px;text-align:center;border-radius:6px;background:var(--soft)}
+  .sm-n b{font-size:12px;font-weight:600;line-height:1.2;overflow-wrap:break-word}.sm-n small{display:none}
+  .sm-t{text-align:center}.sm-t b{font-size:15px}.sm-t span{font-size:12px}
+  .sm-go{margin-top:12px;position:static;box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){.sm *,.sm::after{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}
