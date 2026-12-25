@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_bank_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'payments' => ['gateway' => 'payzone']], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'dcr', 'bank'] as $f) require_once "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'dcr', 'task', 'bank'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
@@ -90,6 +90,18 @@ ok(bank_pay((int)$d1['id'], $next, 'admin') === null, 'pago registrado');
 ok(bank_pay((int)$d1['id'], $next, 'admin') === 'Rien à verser.', 'no se paga dos veces');
 ok((int)q('SELECT amount_c FROM bank_payouts')->fetch()['amount_c'] === $due && bank_driver_payload($d1)['due_c'] === 0 && bank_driver_payload($d1)['periods'][0]['paid'] === true, 'el chófer ve la semana como pagada');
 ok((int)q('SELECT COALESCE(SUM(amount_c),0) s FROM amb_payouts')->fetch()['s'] === 0, 'con la anulación del código, nada se paga como embajador');
+
+/* --- gastos y propinas del chófer: solo los suyos, solo para consultarlos --- */
+ensure_task_schema(); db()->exec("DELETE FROM app_rec WHERE ev LIKE 'BKT-%'"); db()->exec("DELETE FROM app_task WHERE ev LIKE 'BKT-%'");
+q('INSERT INTO app_task (ev,kind,uid,who,day,stage,status,km_start,km_end,snap,started_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)', ['BKT-1', 'car', (int)$d1['id'], 'Hamza', $day, 'close', 'ok', 1000, 1042, json_encode(['kc' => 'ville', 'time' => '09:00', 'client' => 'Cliente Privado', 'phone' => '+212600000009', 'to' => 'Hôtel Palmeraie', 'label' => 'x']), now_utc()]);
+foreach ([[$d1, 'exp', 12050, 'MAD', 'fuel'], [$d1, 'tip', 2000, 'EUR', ''], [$d2, 'exp', 777700, 'MAD', 'toll'], [$d2, 'tip', 888800, 'MAD', '']] as [$w, $k, $c, $cu, $ca]) q('INSERT INTO app_rec (ev,uid,kind,amount,cur,cat,cid,created_at) VALUES (?,?,?,?,?,?,?,?)', ['BKT-1', (int)$w['id'], $k, $c, $cu, $ca, 'bkt-' . $c, now_utc()]);
+$p1 = bank_driver_payload($d1); $p2 = bank_driver_payload($d2); $by = array_column($p1['slips'], null, 'kind');
+ok(count($p1['slips']) === 2 && $by['exp']['c'] === 12050 && $by['exp']['cat'] === 'fuel' && $by['tip']['cur'] === 'EUR' && $by['exp']['day'] === $day && $by['exp']['title'] === 'Hôtel Palmeraie', 'el chófer ve su gasto y su propina, con su servicio');
+ok(!preg_match('/777700|888800/', json_encode($p1)) && count($p2['slips']) === 2 && !preg_match('/12050|Palmeraie/', json_encode($p2)), 'ninguno ve los gastos ni las propinas del otro, ni en un servicio compartido');
+ok(!preg_match('/Cliente Privado|212600000009/', json_encode($p1)), 'el banco no lleva ni el nombre ni el teléfono del cliente del servicio');
+ok($p1['due_c'] === 0 && $p2['due_c'] === 0, 'gastos y propinas nunca se suman a lo que se cobra el lunes');
+ok($p1['week'] === [bank_monday($day), gmdate('Y-m-d', strtotime(bank_monday($day)) + 6 * 86400)], 'la semana mostrada va de lunes a domingo');
+db()->exec("DELETE FROM app_rec WHERE ev LIKE 'BKT-%'"); db()->exec("DELETE FROM app_task WHERE ev LIKE 'BKT-%'");
 
 /* --- permisos de las pantallas de dirección --- */
 foreach (['owner' => true, 'manager' => false, 'reception' => false, 'viewer' => false] as $role => $exp) ok(bank_allowed(['role' => $role]) === $exp, "página /gains: $role " . ($exp ? 'sí' : 'NO'));

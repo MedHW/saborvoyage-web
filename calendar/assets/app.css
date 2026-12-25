@@ -116,12 +116,6 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .nf,.issue{grid-template-columns:minmax(0,1fr)}#lay .svc-acts>*{min-width:0}
 /* Gains du chauffeur */
-.bk-big{background:var(--ink);color:#fff;border-radius:14px;padding:18px 18px 16px;display:grid;gap:4px;margin-bottom:14px}.bk-big small{color:#CDBFA6;font-size:13.5px}.bk-big b{font-size:34px;font-weight:650;letter-spacing:-.01em}.bk-big span{color:#CDBFA6;font-size:13px}
-.bk-sec{margin:18px 2px 8px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-.bk-w{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}.bk-w>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer;font-weight:600}.bk-w>summary::-webkit-details-marker{display:none}.bk-w>summary span{flex:1}.bk-w>summary i{font-style:normal;font-size:12.5px;color:var(--mute);background:var(--line2);border-radius:6px;padding:3px 8px}.bk-w>summary i.ok{background:#E3EEDF;color:#2F5D3E}
-.bk-w ul,.bk-c{list-style:none;margin:0;padding:0}.bk-l{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line2)}.bk-k{flex:none;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);width:78px}.bk-t{flex:1;min-width:0;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}.bk-t small{display:block;color:var(--mute);font-size:12.5px}.bk-l b.neg{color:var(--late)}
-.bk-f{display:grid;gap:10px;margin:10px 0}.bk-f label{display:grid;gap:5px;font-size:13.5px;color:var(--mute)}.bk-f input,.bk-f select{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
-.bk-c li{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line2)}.bk-c li span{flex:1}.bk-c small{display:block;color:var(--mute);font-size:12.5px}.bk-c i{font-style:normal;font-size:12.5px;color:var(--mute)}.bk-c i.ok{color:#2F5D3E}.bk-c i.no{color:var(--late)}
 
 /* véhicule, flotte : les mêmes pièces que dans un service (app-trip.css : .ck3, .kmf, .ch) */
 .vcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:4px}.vcard .kmf{margin-top:4px}.vcard .ck3{margin-top:10px}.vcard textarea{width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;color:inherit;font:inherit;padding:13px 15px;margin:8px 0 12px;resize:none}
@@ -135,9 +129,8 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .cw .doing time{color:var(--doing)}.cw .done{opacity:.55}.cw0,.cwv{margin:10px 0 0;color:var(--mute);font-size:13.5px}.cwv{padding-top:9px;border-top:1px solid var(--line2)}.cwv.b1{color:#8A5A00}.cwv.b2{color:var(--late);font-weight:600}
 .set .clk>.ico:first-child{color:var(--clay);width:24px;height:24px}.set .gr{flex:1}.set .gr b{font-weight:600}
 .fleetbtn small{display:block;color:var(--mute);font-size:13.5px;font-weight:500}
-.bk-big{border-radius:18px;padding:20px}.bk-big b{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.1}.bk-sec{font-size:14.5px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--ink);margin:22px 2px 9px}.bk-f input,.bk-f select{min-height:52px;font-size:17px;border-radius:12px;background:#fff}.bk-f{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .body>.fn{text-align:start}
 .bn.off{background:var(--line2);border:0;color:var(--mute);font-size:13.5px;padding:9px 13px;border-radius:10px}
-.bk-f label{min-width:0}.bk-f input,.bk-f select{width:100%;min-width:0}.cw li>span{min-width:0}.crw{overflow:hidden}
-.vcard .ch.car{flex-wrap:wrap;min-width:0}.vcard .ch.car button{min-width:0;flex:1 1 44%}.vcard .ch.car b,.vone b,.vh b,.carsb b,.fleetbtn small{direction:ltr;unicode-bidi:isolate}[data-bk-open]{margin-top:12px}
+.cw li>span{min-width:0}.crw{overflow:hidden}
+.vcard .ch.car{flex-wrap:wrap;min-width:0}.vcard .ch.car button{min-width:0;flex:1 1 44%}.vcard .ch.car b,.vone b,.vh b,.carsb b,.fleetbtn small{direction:ltr;unicode-bidi:isolate}
 .vcard .ch.car{margin-inline:0;padding-inline:0}

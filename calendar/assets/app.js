@@ -782,7 +782,7 @@ function render(dir) {
   put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><div class="dt">${esc(d.me.name)}</div>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}`);
   bar.hidden = S.tab !== 'day';
   put(bar, `<button class="dpr" data-day="-1" aria-label="‹">${I('prev')}</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">${I('next')}</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button>`);
-  mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'adm' ? ' adm' : '');
+  mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
   if (isCal) {
     put($('.calf'), (S.offline ? `<p class="bn off">${esc(T('offline'))}</p>` : '') + (admin ? filterBar(d, true) : ''));
     if (!cal) mountCal(); else if (S.calDirty) cal.set({}); S.calDirty = false;

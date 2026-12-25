@@ -60,7 +60,7 @@ html[data-th=dark] .tile.d b{color:#7db4ff}html[data-th=dark] .tile.f b{color:#6
 .lgs{background:var(--slab)}.lgs button{color:var(--on2);background:none}.lgs .on,.lgs [aria-pressed=true]{background:var(--lit);color:var(--ink);box-shadow:0 1px 2px #0003}
 .rsee i{background:var(--slab);color:var(--on2)}
 .b.ot{background:var(--well);border:0;color:var(--on)}.b.me{background:var(--inv);color:var(--invt)}
-.chatp input,.onb input,.addf input,.vcard input,.vcard textarea,.bk-f input,.bk-f select{background:var(--well);color:var(--on);border:0;border-radius:18px}
+.chatp input,.onb input,.addf input,.vcard input,.vcard textarea{background:var(--well);color:var(--on);border:0;border-radius:18px}
 /* calendario: una sola hoja iluminada */
 .calw{background:var(--lit);color:var(--ink);border-radius:30px;margin:4px 12px 8px;padding:16px 12px 0;box-shadow:inset 0 1px #fff,var(--lsh);overflow:hidden}
 .calw .fs{background-color:var(--soft);color:var(--ink)}.calw .fs.on{background-color:var(--ink);color:#fff}.calw .bn.off{background:var(--soft);color:var(--ink)}
@@ -70,7 +70,6 @@ html[data-th=light] .nav{--nav:#f4f5f7}
 .nav button{color:var(--on3);font-size:12.5px;font-weight:550;min-height:58px}.nav .on{color:var(--on)}.nav button::before{display:none}
 .nav em{box-shadow:0 0 0 2px var(--nav,var(--room))}
 /* Gains legible en las dos versiones hasta que el otro hilo lo rehaga */
-.bk-big{background:var(--well);color:var(--on)}.bk-big b{color:var(--on)}.bk-big small,.bk-big span{color:var(--on2)!important}.bk-big::before{background:var(--inv)}
 /* cabecera de marca: el logo dorado va siempre sobre negro (legible a pleno sol) */
 .hd{background:#0c0c0d;color:#fff}.hd .dt{color:#ffffffd6}.hd .bell{background:#2a2a2d;color:#fff}.hd .bell.on{background:#fff;color:#0d0d0f}.hd .bell em{box-shadow:0 0 0 2px #0c0c0d}
 /* calendario: fuera el crema del componente; neutros fríos, mismos colores por tipo de reserva */

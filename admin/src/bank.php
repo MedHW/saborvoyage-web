@@ -250,15 +250,35 @@ function bank_pay(int $driverId, string $upTo, string $by, string $note = ''): ?
     return null;
 }
 
+/** Ce que le chauffeur a lui-même noté pendant ses services : dépenses et pourboires. Consultation seulement : rien de cela n'entre dans ce qu'il reçoit le lundi.
+    Filtré par son identifiant : jamais les notes d'un autre, même sur un service partagé. */
+function bank_driver_notes(int $uid, int $days = 120): array {
+    $o = ['slips' => [], 'ev' => []]; if (!function_exists('ensure_task_schema')) return $o;
+    ensure_task_schema(); $since = gmdate('Y-m-d H:i:s', time() - $days * 86400); $ma = new DateTimeZone('Africa/Casablanca');
+    foreach (q('SELECT ev, snap, km_start, km_end FROM app_task WHERE uid=? AND started_at>?', [$uid, $since])->fetchAll() as $t) {
+        $s = json_decode((string)$t['snap'], true) ?: []; $kc = isset(TC_KINDS[$s['kc'] ?? '']) ? (string)$s['kc'] : '';
+        $o['ev'][(string)$t['ev']] = ['kc' => $kc, 'time' => (string)($s['time'] ?? ''), 'title' => (string)(in_array($kc, ['ville', 'depart', 'arrive'], true) && !empty($s['to']) ? $s['to'] : ($s['label'] ?? '')),
+            'km' => $t['km_start'] !== null && $t['km_end'] !== null ? (int)$t['km_end'] - (int)$t['km_start'] : null];
+    }
+    foreach (q("SELECT id, ev, kind, amount, cur, cat, body, file, done_at, created_at FROM app_rec WHERE uid=? AND kind IN ('exp','tip') AND created_at>? ORDER BY id DESC LIMIT 800", [$uid, $since])->fetchAll() as $x) {
+        $d = (new DateTime((string)($x['done_at'] ?: $x['created_at']), new DateTimeZone('UTC')))->setTimezone($ma);
+        $e = $o['ev'][(string)$x['ev']] ?? ['kc' => '', 'title' => ''];
+        $o['slips'][] = ['id' => (int)$x['id'], 'ev' => (string)$x['ev'], 'kind' => (string)$x['kind'], 'c' => (int)$x['amount'], 'cur' => (string)$x['cur'] ?: 'MAD', 'cat' => (string)$x['cat'], 'note' => (string)$x['body'], 'file' => $x['file'] === null ? null : (int)$x['file'],
+            'day' => $d->format('Y-m-d'), 'kc' => $e['kc'], 'title' => $e['title']];
+    }
+    return $o;
+}
+
 /* ---------- Ce que voit le chauffeur : uniquement ses lignes validées ---------- */
 function bank_driver_payload(array $drv): array {
     bank_ensure();
     $lines = q('SELECT * FROM bank_lines WHERE driver_id=? ORDER BY pay_on DESC, service_day DESC, id DESC LIMIT 600', [$drv['id']])->fetchAll();
-    $next = bank_pay_on(today_ma()); $per = [];
+    $next = bank_pay_on(today_ma()); $per = []; $notes = bank_driver_notes((int)$drv['id']);
+    $kcOf = function (array $l) use ($notes): string { if (in_array($l['kind'], ['ci', 'co'], true)) return $l['kind']; if ($k = $notes['ev'][$l['ev']]['kc'] ?? '') return $k; foreach (TC_KINDS as $c => $d) if (str_starts_with((string)$l['label'], $d[0] . ' · ')) return $c; return ''; };
     foreach ($lines as $l) {
         $k = $l['pay_on']; $per[$k] ??= ['pay_on' => $k, 'from' => ics_add_days($k, -7), 'to' => ics_add_days($k, -1), 'total_c' => 0, 'paid' => true, 'lines' => []];
         $per[$k]['total_c'] += (int)$l['amount_c']; if ($l['payout_id'] === null) $per[$k]['paid'] = false;
-        $per[$k]['lines'][] = ['id' => (int)$l['id'], 'kind' => $l['kind'], 'label' => $l['label'], 'day' => $l['service_day'], 'c' => (int)$l['amount_c'], 'at' => $l['approved_at']];
+        $per[$k]['lines'][] = ['id' => (int)$l['id'], 'kind' => $l['kind'], 'label' => $l['label'], 'day' => $l['service_day'], 'c' => (int)$l['amount_c'], 'at' => $l['approved_at'], 'ok' => $l['payout_id'] !== null, 'kc' => $kcOf($l), 'x' => $l['kind'] === 'collab' || $l['ev'] === '' ? null : array_intersect_key($notes['ev'][$l['ev']] ?? [], ['time' => 1, 'km' => 1]) + ['ev' => $l['ev']]];
     }
     if (!isset($per[$next])) $per = [$next => ['pay_on' => $next, 'from' => ics_add_days($next, -7), 'to' => ics_add_days($next, -1), 'total_c' => 0, 'paid' => false, 'lines' => []]] + $per;
     krsort($per);
@@ -267,7 +287,7 @@ function bank_driver_payload(array $drv): array {
     $recent = [];
     foreach (app_services_range(ics_add_days(today_ma(), -7), today_ma(), tc_label($drv), $drv) as $s) if ($s['cal'] !== 'ac') $recent[] = ['id' => $s['id'], 'text' => ($s['time'] ?: '') . ' ' . app_summary($s), 'day' => $s['day']];
     return ['next' => $next, 'due_c' => $due, 'periods' => array_values($per), 'collab_pct' => bank_conf()['collab_pct'],
-        'collab' => array_map(fn($c) => ['id' => (int)$c['id'], 'concept' => $c['concept'], 'status' => $c['status'], 'share_c' => intdiv((int)$c['received_c'] * (int)$c['pct'], 100), 'at' => $c['created_at']], $mine), 'recent' => $recent];
+        'collab' => array_map(fn($c) => ['id' => (int)$c['id'], 'concept' => $c['concept'], 'status' => $c['status'], 'share_c' => intdiv((int)$c['received_c'] * (int)$c['pct'], 100), 'at' => $c['created_at']], $mine), 'recent' => $recent, 'week' => [bank_monday(today_ma()), ics_add_days(bank_monday(today_ma()), 6)], 'slips' => $notes['slips']];
 }
 
 /* =====================================================================  ADMIN  ===================================================================== */
