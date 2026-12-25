@@ -134,3 +134,7 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .cw li>span{min-width:0}.crw{overflow:hidden}
 .vcard .ch.car{flex-wrap:wrap;min-width:0}.vcard .ch.car button{min-width:0;flex:1 1 44%}.vcard .ch.car b,.vone b,.vh b,.carsb b,.fleetbtn small{direction:ltr;unicode-bidi:isolate}
 .vcard .ch.car{margin-inline:0;padding-inline:0}
+
+.carsb .addf>.mt,.carsb .addf>.emo,.carsb .addf>.row2,.carsb .addf>.bt{margin-inline:12px;width:auto}.carsb .addf{padding-bottom:12px}
+.emo{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;grid-column:1/-1;width:100%}.emo button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:24px;line-height:1}.emo button[aria-pressed=true]{border-color:var(--ink);background:var(--soft)}
+.vh li.carli{flex-wrap:wrap;justify-content:flex-start;gap:8px 10px}.emob{flex:none;width:46px;height:46px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:26px;line-height:1}

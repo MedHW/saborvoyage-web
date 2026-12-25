@@ -102,7 +102,7 @@ function task_cal(string $kind): string { return $kind === 'exc' ? 'ex' : ($kind
 
 /* ---------- Lecture ---------- */
 /** Voitures de l'agence [{id,plate,label}] : vide tant que le module des voitures n'est pas là ou n'en a aucune. */
-function task_cars(): array { return function_exists('veh_cars') ? array_map(fn($c) => ['id' => (int)$c['id'], 'plate' => (string)$c['plate'], 'label' => (string)$c['label']], veh_cars()) : []; }
+function task_cars(): array { return function_exists('veh_cars') ? array_map(fn($c) => ['id' => (int)$c['id'], 'plate' => (string)$c['plate'], 'label' => (string)$c['label'], 'emoji' => (string)($c['emoji'] ?? '')], veh_cars()) : []; }
 function task_flow(string $kind): array { return TASK_FLOW[$kind] ?? TASK_CAR; }
 function task_get(string $ev): ?array { ensure_task_schema(); return q('SELECT * FROM app_task WHERE ev=?', [$ev])->fetch() ?: null; }
 /** [ev => ['stage','status']] pour la liste du jour ou le calendrier. */
