@@ -67,8 +67,8 @@ function search_page(array $u): never {
     $html = '<h1>Recherche</h1><form class="rs-flt" action="/recherche" method="get" role="search"><input class="q" type="search" name="q" value="' . h($q) . '" placeholder="Un nom, une référence, un lieu, un logement, une page…" autofocus autocomplete="off"><button class="sv-btn">Chercher</button></form>';
     if ($q !== '' && !$res) $html .= '<p>Aucun résultat pour « ' . h($q) . ' ».</p>';
     foreach ($res as $g => $items) {
-        $html .= '<h2>' . h($g) . '</h2><div class="rs-list">';
-        foreach ($items as $i) $html .= '<a class="rs-row" href="' . h($i['h']) . '"><b>' . h($i['t']) . '</b>' . ($i['s'] !== '' ? '<span>' . h($i['s']) . '</span>' : '') . '</a>';
+        $html .= '<h2>' . h($g) . '</h2><div class="sr-l">';
+        foreach ($items as $i) $html .= '<a class="sr-r" href="' . h($i['h']) . '"><b>' . h($i['t']) . '</b>' . ($i['s'] !== '' ? '<span>' . h($i['s']) . '</span>' : '') . '</a>';
         $html .= '</div>';
     }
     shell($u, '', 'Recherche', $html);

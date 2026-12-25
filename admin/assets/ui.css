@@ -804,3 +804,9 @@ body.ui .cl-link input,body.ui code,body.ui textarea.mono{font-family:ui-monospa
 body.ui .sv-btn,.sv-btn{border-radius:999px;min-height:44px;padding-inline:20px}
 body.ui .sv-btn.sm,.sv-btn.small{min-height:36px}
 .flt{align-items:end}
+
+/* Recherche */
+.sr-l{display:grid;gap:8px;margin:0 0 22px}
+.sr-r{display:grid;gap:2px;padding:12px 14px;border:1px solid var(--line,#0002);border-radius:3px;color:inherit;text-decoration:none;background:#fff8}
+.sr-r b{font-weight:600}.sr-r span{font-size:13px;opacity:.7}
+.sr-r:hover{border-color:currentColor}
