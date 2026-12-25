@@ -23,6 +23,13 @@ function admcal_route(array $u, string $path): never {
         $r = q("SELECT (SELECT COUNT(*) FROM bookings) b1, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b2, (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COALESCE(MAX(id),0) FROM mods) m1, (SELECT COUNT(*) FROM mods WHERE status='pending') m2, (SELECT COALESCE(MAX(id),0) FROM bk_log) l1")->fetch();
         json_out(['v' => substr(md5(json_encode(array_values($r ?: []))), 0, 12)]);
     }
+    if ($path === '/calendriers/next.json') {   // jour de la réservation payée la plus proche d'une date : un jour vide ne doit pas ressembler à une panne
+        header('Cache-Control: no-store'); $a = is_string($_GET['after'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['after']) ? $_GET['after'] : today_ma();
+        $w = "status='paid' AND (" . SV_SQL_REAL . " OR (is_test=1 AND details LIKE '%\"app_demo\":1%'))";
+        $nx = q("SELECT MIN(d) m FROM (SELECT starts_on d FROM bookings WHERE $w AND starts_on>=? UNION ALL SELECT ends_on d FROM bookings WHERE kind='acc' AND $w AND ends_on>=?) t", [$a, $a])->fetch()['m'] ?? null;
+        $pv = q("SELECT MAX(d) m FROM (SELECT starts_on d FROM bookings WHERE $w AND starts_on<? UNION ALL SELECT ends_on d FROM bookings WHERE kind='acc' AND $w AND ends_on<?) t", [$a, $a])->fetch()['m'] ?? null;
+        json_out(['next' => $nx ?: null, 'prev' => $pv ?: null]);
+    }
     if ($path !== '/calendriers') { http_response_code(404); shell($u, 'cal', 'Introuvable', '<h1>Introuvable</h1>'); }
     $drivers = array_map(fn($d) => ['name' => $d['name'], 'color' => $d['color']], tc_drivers());
     $mgr = [];

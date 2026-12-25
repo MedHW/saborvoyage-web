@@ -103,6 +103,9 @@ foreach (['jefe' => 200, 'lector' => 200, 'recep' => 403, 'soloresa' => 403, 'na
 [, , $v1] = admin('jefe')->go("$A/calendriers/ver.json"); q('UPDATE bookings SET updated_at=? WHERE ref=?', [gmdate('Y-m-d H:i:s', time() + 5), $rT]); [, , $v2] = admin('jefe')->go("$A/calendriers/ver.json"); ok($v1['v'] !== $v2['v'], 'calendrier · la huella cambia cuando cambia una reserva');
 ok((new Nav)->go("$A/calendriers/ver.json")[0] !== 200, 'calendrier · huella sin sesión no');
 [$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
+[$c, , $js] = admin('jefe')->go("$A/calendriers/next.json?after=" . gmdate('Y-m-d', strtotime($day) - 86400 * 30)); ok($c === 200 && ($js['next'] ?? '') === $day, 'calendrier · la prochaine réservation se retrouve (' . ($js['next'] ?? '—') . ')');
+foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/next.json"); ok($c !== 200 && !str_contains($raw, '"next"'), "calendrier · $as sin next.json ($c)"); }
+[$c] = (new Nav)->go("$A/calendriers/next.json"); ok($c !== 200, 'calendrier · sin sesión no hay next.json');
 [, $t] = admin('lector')->go("$A/synchronisation"); ok(!preg_match('/\.ics\?|[?&]t=[A-Za-z0-9_-]{16,}/', $t) && !str_contains($t, 'wget'), 'sincronización · lectura sin enlaces ni comandos secretos');
 [, $t] = admin('gestor')->go("$A/synchronisation"); ok(!str_contains($t, 'wget') && str_contains($t, '.ics?t='), 'sincronización · el gestor ve los enlaces pero no los comandos Cron');
 [, $t] = admin('jefe')->go("$A/synchronisation"); ok(str_contains($t, '/ical/sync?t=') && str_contains($t, '/cron/rappels?t=') && str_contains($t, '/cron/app?t='), 'sincronización · el propietario ve los tres Cron');

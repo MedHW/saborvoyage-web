@@ -11,6 +11,7 @@
     q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Planning', 'Schedule', 'Plan'], list: ['Liste', 'List', 'Lista'],
     byt: ['Par heure', 'By time', 'Por hora'], byp: ['Par personne', 'By person', 'Por persona'], on: ['Filtres actifs', 'Active filters', 'Filtros activos'], clear: ['Tout afficher', 'Show all', 'Mostrar todo'],
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
+    nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
     load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
@@ -56,13 +57,13 @@
       + '<input type="search" id="cdr-q" placeholder="' + esc(T('q')) + '" aria-label="' + esc(T('q')) + '" value="' + esc(F.q) + '" autocomplete="off" enterkeyhint="search">';
     if (bar._built !== h) { var q = document.getElementById('cdr-q'), had = q && document.activeElement === q; bar.innerHTML = h; bar._built = h; if (had) { var n = document.getElementById('cdr-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }
   }
+  /* L'avertissement de filtre (franja Proyector, « N sur T · X masquées », « Tout afficher ») vient du composant SVCal, comme dans l'application.
+     Ici on marque seulement les réglages actifs de la barre d'outils. */
   function banner() {
-    var b = document.getElementById('cdr-on'); if (!b) { b = document.createElement('div'); b.id = 'cdr-on'; b.className = 'cdr-on'; b.setAttribute('role', 'status'); root.parentNode.insertBefore(b, root); }
-    var a = active(), all0 = inSpan(), n = all0.filter(pass).length;
-    root.parentNode.classList.toggle('is-filtered', a);
-    var bits = []; if (F.g !== 'all') bits.push(T(F.g)); if (F.p === '@none') bits.push(T('none')); else if (F.p) bits.push(F.p.slice(1)); if (F.q) bits.push('« ' + F.q + ' »');
-    var h = a ? '<span class="cdr-dot" aria-hidden="true"></span><b>' + esc(T('on')) + '</b><span class="cdr-bits">' + esc(bits.join(' · ')) + '</span><span class="cdr-n">' + n + ' ' + esc(T('of')) + ' ' + all0.length + '</span><button type="button" data-clear>' + esc(T('clear')) + '</button>' : '';
-    if (b._h !== h) { b.innerHTML = h; b._h = h; b.hidden = !a; }
+    bar.classList.toggle('on', active());
+    var q = document.getElementById('cdr-q'), p = document.getElementById('cdr-p');
+    if (q) q.classList.toggle('set', F.q !== ''); if (p) p.classList.toggle('set', F.p !== '');
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-g]'), function (b) { b.classList.toggle('set', F.g !== 'all' && b.dataset.g === F.g); });
   }
 
   /* ---------- liste du jour : lisible même avec 100 réservations ---------- */
@@ -76,7 +77,7 @@
     if (!(cal && cal.view === 'day')) return;
     var m = curMode(), t = '<div class="cdr-seg sm" role="tablist"><button type="button" role="tab" aria-selected="' + (m === 'plan') + '" data-m="plan">' + esc(T('plan')) + '</button><button type="button" role="tab" aria-selected="' + (m === 'list') + '" data-m="list">' + esc(T('list')) + '</button></div>'
       + (m === 'list' ? '<div class="cdr-seg sm" role="tablist"><button type="button" role="tab" aria-selected="' + (by === 'time') + '" data-by="time">' + esc(T('byt')) + '</button><button type="button" role="tab" aria-selected="' + (by === 'who') + '" data-by="who">' + esc(T('byp')) + '</button></div>' : '')
-      + '<span class="cdr-cnt">' + dayList().length + ' ' + esc(dayList().length === 1 ? T('res1') : T('res')) + '</span>';
+      + '<span class="cdr-cnt">' + (active() ? dayList().length + ' ' + esc(T('of')) + ' ' + inSpan().length : dayList().length) + ' ' + esc(dayList().length === 1 ? T('res1') : T('res')) + '</span>';
     if (tb._h !== t) { tb.innerHTML = t; tb._h = t; }
     if (!on) return;
     var ev = dayList(), h = '';
@@ -93,7 +94,21 @@
     }
     if (lb._h !== h) { var top = lb.scrollTop; lb.innerHTML = h; lb._h = h; lb.scrollTop = top; }
   }
-  function refresh() { tools(); banner(); paintList(); }
+  /* période vide : dire où est la prochaine réservation (une date sans rien ne doit pas ressembler à une panne) */
+  var nx = document.createElement('div'), nxKey = '';
+  function hint() {
+    var s = span(), key = s.join(), n = inSpan().length;
+    if (n || loadedDay === null && cal.view === 'day' && !Object.keys(all).length && !loadedAny) { nx.hidden = true; return; }
+    if (nxKey === key) return; nxKey = key; nx.hidden = true;
+    fetch('/calendriers/next.json?after=' + s[0], { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (nxKey !== key || inSpan().length) return;
+      var d = j.next && j.next > s[1] ? j.next : j.prev ? j.prev : null; if (!d) return;
+      var fut = d === j.next, lab = new Date(d + 'T12:00:00Z').toLocaleDateString({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[L], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); lab = lab.charAt(0).toUpperCase() + lab.slice(1);
+      nx.innerHTML = '<span>' + esc(fut ? T('nx') : T('pv')) + ' <b>' + esc(lab) + '</b></span><button type="button" data-goto="' + d + '">' + esc(T('go')) + ' →</button>'; nx.hidden = false;
+    }).catch(function () {});
+  }
+  var loadedAny = false;
+  function refresh() { tools(); banner(); paintList(); hint(); }
 
   /* ---------- données ---------- */
   function load(from, to) {
@@ -101,7 +116,7 @@
       Object.keys(all).forEach(function (k) { if (all[k].date >= from && all[k].date <= to) delete all[k]; });
       (j.ev || []).forEach(function (e) { all[e.id] = e; });
       if (from === to) loadedDay = from; else if (cal && cal.view === 'day') loadedDay = cal.date;
-      setTimeout(refresh, 0); return j.ev || [];
+      loadedAny = true; nxKey = ''; setTimeout(refresh, 0); return j.ev || [];
     });
   }
   function actions(e) {
@@ -109,19 +124,21 @@
     if (B.mods && e.mod && e.mod.st === 'wait') a += '<button type="button" class="sv-btn ghost" data-act="mod">' + esc(T('mod')) + '</button>'; return a;
   }
   cal = SVCal.mount(root, {
-    lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
+    lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, filterVeils: true,
+    onClearFilters: function () { F = { g: 'all', p: '', q: '' }; bar._built = null; setTimeout(function () { tools(); refresh(); }, 0); }, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
     actions: actions, onAction: function (n, e) { if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
-    onNav: function () { setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
+    onNav: function () { nxKey = ''; setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
   });
   lb.className = 'cdr-lb'; lb.hidden = true; root.appendChild(lb);
   tb.className = 'cdr-lt'; tb.hidden = true; root.insertBefore(tb, root.querySelector('.svc-main'));
+  nx.className = 'cdr-nx'; nx.hidden = true; root.insertBefore(nx, tb);
   function apply() { cal.set({ filter: pass }); refresh(); }
   bar.addEventListener('click', function (x) { var b = x.target.closest('[data-g]'); if (!b) return; F.g = b.dataset.g; apply(); });
   bar.addEventListener('change', function (x) { if (x.target.id === 'cdr-p') { F.p = x.target.value; apply(); } });
   var qt = 0; bar.addEventListener('input', function (x) { if (x.target.id !== 'cdr-q') return; clearTimeout(qt); var v = x.target.value; qt = setTimeout(function () { F.q = norm(v).trim(); apply(); }, 160); });
-  document.addEventListener('click', function (x) { if (x.target.closest('[data-clear]')) { F = { g: 'all', p: '', q: '' }; bar._built = null; apply(); } });
-  root.addEventListener('click', function (x) {
+    root.addEventListener('click', function (x) {
     var mo = x.target.closest('.svc-e.more'); if (mo && cal.view === 'day') { mode = 'list'; paintList(); return; }
+    var gt = x.target.closest('[data-goto]'); if (gt) { nxKey = ''; cal.go(gt.dataset.goto, null, 0); return; }
     var m = x.target.closest('[data-m]'), by2 = x.target.closest('[data-by]'), it = x.target.closest('.cdr-lb [data-ev]');
     if (m) { mode = m.dataset.m; paintList(); }
     else if (by2) { by = by2.dataset.by; paintList(); }
