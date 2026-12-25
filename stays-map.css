@@ -1,5 +1,5 @@
 /* Carte des logements (stays-map.js). Sobre : papier, encre, arcille. Panneau à droite sur ordinateur, feuille en bas sur mobile. */
-.sm-wrap{margin:0 0 30px;--sme:cubic-bezier(.22,.8,.24,1)}
+.sm-wrap{container:smw/inline-size;margin:0 0 30px;--sme:cubic-bezier(.22,.8,.24,1)}
 .sm-cap{margin:0 0 12px;font-size:15px;color:var(--mut)}
 .sm{position:relative;height:min(620px,78vh);min-height:460px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#E9DABE;isolation:isolate}
 /* les deux vues sont superposées ; on passe de l'une à l'autre par un fondu */
@@ -105,16 +105,19 @@
 
 /* mobile : la fiche monte du bas, la carte reste visible au-dessus ; les quatre trajets tiennent sur une ligne */
 @media(max-width:720px){
-  .sm{height:min(640px,calc(100svh - 170px));min-height:480px}
   body :is(.chpill,.wafab){transition:opacity .3s,visibility 0s}
   body.sm-under :is(.chpill,.wafab){opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
   body:has(.sm.open) :is(.chpill,.wafab){display:none}
+}
+/* carte étroite : téléphone, ou demi-largeur à côté de la liste (la règle suit la largeur de la carte, pas celle de l'écran) */
+@container smw (max-width:720px){
+  .sm{height:min(540px,calc(100svh - 230px));min-height:430px}
   .sm-cap{font-size:14px}
   .sm .maplibregl-ctrl-top-left{transition:opacity .3s}.sm.open .maplibregl-ctrl-top-left{opacity:0;visibility:hidden}
   .sm-edges{inset:auto 8px 12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
   .sm-edge{position:static;height:38px;font-size:12.5px;padding:0 10px;gap:5px}
   .sm-edge small,.sm-edge:not(.sm-out){display:none}
-  .sm-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:calc(100% - 150px);opacity:1;transform:translateY(calc(100% + 20px));touch-action:pan-y}
+  .sm-panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:calc(100% - 110px);opacity:1;transform:translateY(calc(100% + 20px));touch-action:pan-y}
   .sm-panel.sm-drag,.sm.open .sm-panel.sm-drag{transition:none}
   .sm-grip{display:block;width:36px;height:4px;margin:8px auto 0;border-radius:2px;background:var(--line)}
   .sm-x{top:6px;right:auto;inset-inline-end:6px;box-shadow:none}
@@ -131,4 +134,16 @@
   .sm-t{text-align:center}.sm-t b{font-size:15px}.sm-t span{font-size:12px}
   .sm-go{margin-top:12px;position:static;box-shadow:none}
 }
+/* grand écran : la carte tient la moitié de la largeur et reste en vue pendant que la liste des logements défile à côté */
+@media(min-width:980px){
+  .stay2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+  .stay2>#sm-slot{position:sticky;top:84px}
+  .stay2 .sm-wrap{margin:0}
+  .stay2 .sm{height:min(600px,calc(100vh - 190px));min-height:430px}
+  .stay2>.row{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:26px}
+  .stay2:has(>#sm-slot:empty){display:block}
+  .stay2:has(>#sm-slot:empty)>.row{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.sm-pin.hot .sm-chip{background:var(--earth);color:#fff}.sm-pin.hot .sm-chip small{color:rgba(255,255,255,.75)}.sm-pin.hot{z-index:450!important}
+.sm-edge.hot{background:var(--acc)}
 @media(prefers-reduced-motion:reduce){.sm *,.sm::after{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}

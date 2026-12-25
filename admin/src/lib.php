@@ -499,16 +499,22 @@ function exc_kikmin_migrate(): void {
 
 /* Positions des résidences données par l'agence (liens Google Maps, 25-12-2026). Chacune n'est posée qu'une fois (marqueur « geo_seed_<id> »)
    et seulement si la fiche n'a pas encore de position : ce qui est saisi dans l'admin n'est jamais écrasé. */
-const GEO_SEED = ['majorelle' => [31.6371109, -8.0028041], 'villa' => [31.6768086, -8.0540594], 'cycas' => [31.5546738, -7.9784015],
-    'coralia' => [31.581613, -7.993174], 'prestigia-luxury-golf-pool-view-residenc' => [31.5959961, -8.0078606]];
+const GEO_SEED = ['majorelle' => [31.6371109, -8.0028041], 'villa' => [31.676872, -8.052919], 'cycas' => [31.5546738, -7.9784015],
+    'coralia' => [31.581613, -7.993174], 'prestigia-luxury-golf-pool-view-residenc' => [31.5959961, -8.0078606],
+    'luxury' => [31.5959961, -8.0078606]]; // Luxury Golf est dans la résidence Prestigia
+/* meta.k tient 40 caractères (MariaDB refuse au-delà) : un identifiant long est remplacé par son empreinte */
+function geo_seed_key(string $id): string { $k = 'geo_seed_' . $id; return strlen($k) <= 40 ? $k : 'geo_seed_' . substr(md5($id), 0, 16); }
 function geo_seed_migrate(): void {
     static $done = false;
     if ($done) return;
     $done = true;
+    geo_seed_again();
+}
+function geo_seed_again(): void {
     try {
         if (!function_exists('geo_clean') || !q("SELECT 1 FROM docs WHERE kind='acc' LIMIT 1")->fetch()) return;
         foreach (GEO_SEED as $id => [$lat, $lng]) {
-            if (q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_' . $id])->fetch()) continue;
+            if (q('SELECT 1 FROM meta WHERE k=?', [geo_seed_key($id)])->fetch()) continue;
             $d = doc_get('acc', $id);
             if ($d === null) continue; // fiche absente : on réessaiera
             $n = 0;
@@ -516,7 +522,16 @@ function geo_seed_migrate(): void {
                 $d['geo'] = geo_clean(['lat' => $lat, 'lng' => $lng, 'url' => 'https://www.google.com/maps/search/?api=1&query=' . $lat . ',' . $lng]);
                 doc_put('acc', $id, $d, 'migration'); $n = 1;
             }
-            q('INSERT INTO meta (k,v) VALUES (?,?)', ['geo_seed_' . $id, gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+            q('INSERT INTO meta (k,v) VALUES (?,?)', [geo_seed_key($id), gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+        }
+        /* Cycas Villa Targa : l'agence a précisé le point (une centaine de mètres). On ne corrige que la position posée par la première passe, jamais une position saisie depuis. */
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_villa_2'])->fetch() && q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_villa'])->fetch()) {
+            $d = doc_get('acc', 'villa'); $g = $d ? geo_clean($d['geo'] ?? null) : null; $n = 0;
+            if ($g && abs($g['lat'] - 31.676809) < 2e-6 && abs($g['lng'] + 8.054059) < 2e-6) {
+                $d['geo'] = geo_clean(['lat' => 31.676872, 'lng' => -8.052919, 'url' => 'https://www.google.com/maps/search/?api=1&query=31.676872,-8.052919']);
+                doc_put('acc', 'villa', $d, 'migration'); $n = 1;
+            }
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['geo_seed_villa_2', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
         }
     } catch (Throwable $e) { error_log('geo_seed_migrate: ' . $e->getMessage()); }
 }

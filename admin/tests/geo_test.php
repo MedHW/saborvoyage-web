@@ -33,6 +33,19 @@ ok(!q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_cycas'])->fetch(), 'migración 
 $d = doc_get('acc', 'majorelle'); unset($d['geo']); doc_put('acc', 'majorelle', $d, 't');
 (function () { doc_all(); })();
 ok(!isset(doc_get('acc', 'majorelle')['geo']), 'migración : si el admin borra la posición, no vuelve sola');
+ok(max(array_map(fn($id) => strlen(geo_seed_key($id)), array_keys(GEO_SEED))) <= 40 && geo_seed_key('villa') === 'geo_seed_villa', 'migración : ninguna marca pasa de 40 caracteres (límite de meta.k en MariaDB)');
+/* segunda pasada : la villa sembrada con el primer punto pasa al punto corregido ; una puesta a mano no */
+$seed2 = function (array $geo) {
+    foreach (['docs', 'meta'] as $t) db()->exec("DELETE FROM $t");
+    doc_put('acc', 'villa', ['name' => 'Villa', 'units' => [], 'geo' => $geo], 't');
+    q('INSERT INTO meta (k,v) VALUES (?,?)', ['geo_seed_villa', 'x']);
+};
+$seed2(['lat' => 31.676809, 'lng' => -8.054059, 'url' => '']);
+geo_seed_again();
+ok(abs(doc_get('acc', 'villa')['geo']['lat'] - 31.676872) < 1e-6, 'migración 2 : la villa sembrada pasa al punto corregido');
+$seed2(['lat' => 31.65, 'lng' => -8.06, 'url' => '']);
+geo_seed_again();
+ok(doc_get('acc', 'villa')['geo']['lat'] === 31.65, 'migración 2 : una posición puesta a mano no se toca');
 foreach (['docs', 'meta'] as $t) { try { db()->exec("DELETE FROM $t"); } catch (Throwable $e) {} }
 
 /* limpieza del documento recibido */

@@ -19,16 +19,18 @@ const lang=()=>document.documentElement.lang||'fr';
 const AR=()=>lang()==='ar';
 const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 const ms=d=>still()?0:d;
-const mobile=()=>matchMedia('(max-width:720px)').matches;
+const phone=()=>matchMedia('(max-width:720px)').matches;
+/* carte étroite (téléphone, ou demi-largeur à côté de la liste des logements) : la fiche monte du bas au lieu de s'ouvrir sur le côté */
+const mobile=()=>S.root&&S.root.clientWidth?S.root.clientWidth<=720:phone();
 const okp=p=>p&&p.lat!=null&&p.lng!=null&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(+p.lat)<=90&&Math.abs(+p.lng)<=180;
 const soft=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const HOME={lat:31.629,lng:-7.99};/* Marrakech */
 
-const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'4',lv:[8,9]}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien ; lv : niveau de tuiles le plus fin du dessin entier, puis du centre (0 : aucun) */;
+const base={style:'https://tiles.openfreemap.org/styles/positron',axo:(window.SV_IMG||'')+'img/axo/',rev:'5',lv:[8,9]}/* rev : à augmenter quand le dessin change, sinon les navigateurs gardent l'ancien ; lv : niveau de tuiles le plus fin du dessin entier, puis du centre (0 : aucun) */;
 
 /* position de chaque résidence : exacte (admin) ou approximative (base des lieux, quartier publié) */
 /* ok : position donnée par l'agence (lien Google Maps), donc exacte ; elle cède devant celle saisie dans l'admin */
-const FALL={majorelle:{lat:31.6371109,lng:-8.0028041,ok:true},coralia:{lat:31.581613,lng:-7.993174,ok:true},luxury:'sv-luxury',villa:{lat:31.6768086,lng:-8.0540594,ok:true},dar:{lat:35.41376,lng:-5.06926},
+const FALL={majorelle:{lat:31.6371109,lng:-8.0028041,ok:true},coralia:{lat:31.581613,lng:-7.993174,ok:true},luxury:{lat:31.5959961,lng:-8.0078606,ok:true},villa:{lat:31.676872,lng:-8.052919,ok:true},dar:{lat:35.41376,lng:-5.06926},
   cycas:{lat:31.5546738,lng:-7.9784015,ok:true},'prestigia-luxury-golf-pool-view-residenc':{lat:31.5959961,lng:-8.0078606,ok:true},'palm-glof-villa-4ch-piscine-privee':'mk-ourika-rd'};
 function where(r){
   const g=r.geo;
@@ -135,7 +137,7 @@ function shell(){
   /* mobile : les boutons flottants s'effacent tant que la carte passe dessous, pour ne pas couvrir ses repères */
   try{new IntersectionObserver(es=>document.body.classList.toggle('sm-under',es[es.length-1].isIntersecting),{rootMargin:'-78% 0px -9% 0px'}).observe(S.sm)}catch(e){}
   const wake=()=>{S.awake=true;show(0)};
-  try{const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();wake()}},{rootMargin:'300px'});io.observe(root)}catch(e){wake()}
+  try{const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();wake()}},{rootMargin:'1400px'});io.observe(root)}catch(e){wake()}
 }
 
 /* ---------- les deux vues ---------- */
@@ -144,16 +146,17 @@ const HELP={fr:['Ctrl + molette pour zoomer','⌘ + molette pour zoomer','Deux d
   es:['Ctrl + rueda para hacer zoom','⌘ + rueda para hacer zoom','Usa dos dedos para mover el mapa'],
   ar:['Ctrl مع العجلة للتكبير','⌘ مع العجلة للتكبير','استخدموا إصبعين لتحريك الخريطة']};
 const ZOOM={fr:['Agrandir','Réduire'],en:['Zoom in','Zoom out'],es:['Acercar','Alejar'],ar:['تكبير','تصغير']};
-function axoStyle(){
+function axoStyle(size){
   const u=new URL('.',new URL(base.axo+'x',document.baseURI)).href+'{z}/{x}_{y}.webp?v='+base.rev,e=.5;
   const box=(x0,y0,x1,y1)=>{const a=ll(x0+e,y1-e),b=ll(x1-e,y0+e);return [a[0],a[1],b[0],b[1]]};
-  const size=(DENSE?256:512)/Math.SQRT2;/* MapLibre agrandit une tuile jusqu'à deux fois avant de passer au niveau suivant, d'où le flou : avec ce côté, jamais plus de 1,4 fois */
   const src=(o,z0,z1)=>({type:'raster',tiles:[u],tileSize:size,minzoom:z0,maxzoom:z1,bounds:o});
   const [la,lm]=base.lv;
-  return {version:8,sources:{all:src(box(0,0,AX.W,AX.H),3,la),...(lm?{med:src(box(...MED),lm,lm)}:{})},/* le niveau 9, très détaillé, n'existe que du centre à l'aéroport */
+  /* « low » : toute la ville en quelques tuiles légères, affichées tout de suite ; le détail vient se poser dessus */
+  return {version:8,sources:{low:src(box(0,0,AX.W,AX.H),3,4),all:src(box(0,0,AX.W,AX.H),3,la),...(lm?{med:src(box(...MED),lm,lm)}:{})},/* le niveau 9, très détaillé, n'existe que du centre à l'aéroport */
     layers:[{id:'bg',type:'background',paint:{'background-color':PAPER}},
+      {id:'low',type:'raster',source:'low',paint:{'raster-fade-duration':0}},
       {id:'all',type:'raster',source:'all',paint:{'raster-fade-duration':140}},
-      ...(lm?[{id:'med',type:'raster',source:'med',minzoom:lm-.5-(DENSE?1:0),paint:{'raster-fade-duration':140}}]:[])]}}
+      ...(lm?[{id:'med',type:'raster',source:'med',minzoom:lm-Math.log2(512/size)-.01,paint:{'raster-fade-duration':140}}]:[])]}}
 function view(n){
   if(V[n])return V[n].ready;
   const v=V[n]={n,map:null,gl:null,pins:{},marks:[],sig:'',P:n==='axo'?(lat,lng)=>ll(...axo(lat,lng)):(lat,lng)=>[lng,lat]};
@@ -167,14 +170,17 @@ async function build(v){
   return new Promise(res=>{
     let m,done=false;const fin=ok=>{if(done)return;done=true;clearTimeout(t);res(ok)};
     const t=setTimeout(()=>fin(false),12000);
-    try{m=v.map=new v.gl.Map({container:box,style:ax?axoStyle():base.style,center:ax?ll(4100+AX.X,2500+AX.Y):[HOME.lng,HOME.lat],zoom:ax?zoomOf(.16):11,
-      maxZoom:ax?zoomOf(sharp(7000,4300)):18,renderWorldCopies:!ax,attributionControl:false,cooperativeGestures:true,fadeDuration:0,dragRotate:false,pitchWithRotate:false,
+    /* MapLibre agrandit une tuile jusqu'à deux fois avant de changer de niveau, d'où le flou. On règle le côté des tuiles pour qu'au recul
+       maximal (la vue d'ouverture) une tuile tombe pile sur les pixels de l'écran ; chaque cran de zoom entier au-dessus est net lui aussi (v.z0 + n). */
+    if(ax){v.z0=zoomOf(Math.max((S.sm.clientWidth||350)/AX.W,(S.sm.clientHeight||500)/AX.H));v.T=512/2**(Math.ceil(v.z0)-v.z0)/(DENSE?2:1)}
+    try{m=v.map=new v.gl.Map({container:box,style:ax?axoStyle(v.T):base.style,center:ax?ll(4100+AX.X,2500+AX.Y):[HOME.lng,HOME.lat],zoom:ax?zoomOf(.16):11,
+      maxZoom:ax?top(v,7000,4300):18,renderWorldCopies:!ax,attributionControl:false,cooperativeGestures:true,fadeDuration:0,dragRotate:false,pitchWithRotate:false,
       pixelRatio:Math.min(window.devicePixelRatio||1,2),canvasContextAttributes:{antialias:false},
       locale:{'CooperativeGesturesHandler.WindowsHelpText':h[0],'CooperativeGesturesHandler.MacHelpText':h[1],'CooperativeGesturesHandler.MobileHelpText':h[2],'NavigationControl.ZoomIn':z[0],'NavigationControl.ZoomOut':z[1]}})}catch(e){return fin(false)}
     m.touchZoomRotate.disableRotation();m.keyboard.disableRotation();
     m.addControl(new v.gl.NavigationControl({showCompass:false}),'top-left');
     m.addControl(new v.gl.AttributionControl({compact:true,customAttribution:ax?'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>':undefined}),'bottom-left');
-    m.once('load',()=>{try{
+    m.once('style.load',()=>{try{/* sans attendre les tuiles : la carte se montre tout de suite et se précise */
       if(!ax)R.tint(m);
       const none={type:'FeatureCollection',features:[]},cap={'line-cap':'round','line-join':'round'},w=ax?(a,b)=>['interpolate',['linear'],['zoom'],zoomOf(.125),a,zoomOf(1),b]:(a,b)=>['interpolate',['linear'],['zoom'],8,a,15,b];
       /* le trajet : un trait d'encre fin sur un liseré clair, avec une ombre légère pour le détacher du dessin */
@@ -194,10 +200,14 @@ async function build(v){
       fin(true)}catch(e){fin(false)}});
     m.on('error',ev=>{if(!done&&ev&&ev.error&&!ev.tile&&!ev.sourceId)fin(false)})})}
 /* hors du centre, le dessin est moins fin : si l'on s'y est trop approché, la carte recule doucement jusqu'au net */
+/* crans nets : le plus proche, ou le plus haut qui ne dépasse pas z */
+const notch=(v,z)=>v.z0+Math.round(z-v.z0),under=(v,z)=>v.z0+Math.floor(z-v.z0+1e-6);
+const top=(v,x,y)=>under(v,zoomOf(sharp(x,y)));/* cran le plus proche permis en ce point du dessin */
 function crisp(v){
   if(v.n!=='axo'||!v.map||v.map.isMoving())return;
-  const c=v.map.getCenter(),x=((c.lng+180)/360-.25)*4*AX.SQ,y=((1-Math.log(Math.tan(Math.PI/4+c.lat*Math.PI/360))/Math.PI)/2-.25)*4*AX.SQ,z=zoomOf(sharp(x,y));
-  if(v.map.getZoom()>z+.02)v.map.easeTo({zoom:z,duration:ms(320),easing:soft})}
+  const c=v.map.getCenter(),x=((c.lng+180)/360-.25)*4*AX.SQ,y=((1-Math.log(Math.tan(Math.PI/4+c.lat*Math.PI/360))/Math.PI)/2-.25)*4*AX.SQ,z=v.map.getZoom(),lo=v.map.getMinZoom();
+  let t=Math.min(top(v,x,y),notch(v,z));if(t<lo-.001)t=z<lo+.3?lo:v.z0+Math.ceil(lo-v.z0-1e-6);
+  if(Math.abs(z-t)>.02)v.map.easeTo({zoom:t,duration:ms(240),easing:soft})}
 /* ouvrir une fiche ne doit pas attendre : au repos, on demande d'avance les quelques tuiles fines autour de chaque logement du dessin
    (jamais sur une connexion lente ou en mode économie de données) */
 function warm(v){
@@ -205,16 +215,18 @@ function warm(v){
   const n=navigator.connection;if(n&&(n.saveData||/2g|3g/.test(n.effectiveType||'')))return;
   const u=v.map.getStyle().sources.all.tiles[0],seen=new Set(),list=[];
   S.items.filter(i=>i.in).slice(0,8).forEach(it=>{
-    const [x,y]=axo(it.p.lat,it.p.lng),z=Math.min(deep(x,y),Math.floor(zoomOf(Math.min(sharp(x,y),NEAR))+(DENSE?1.5:.5))),t=2**z,px=(.25+x/AX.SQ*.25)*t,py=(.25+y/AX.SQ*.25)*t;
+    const [x,y]=axo(it.p.lat,it.p.lng),z=Math.min(deep(x,y),Math.floor(Math.min(top(v,x,y),notch(v,zoomOf(NEAR)))+Math.log2(512/v.T)+.01)),t=2**z,px=(.25+x/AX.SQ*.25)*t,py=(.25+y/AX.SQ*.25)*t;
     for(const a of [Math.floor(px-.5),Math.floor(px+.5)])for(const b of [Math.floor(py-.5),Math.floor(py+.5)]){const id=z+'/'+a+'_'+b;if(!seen.has(id)){seen.add(id);list.push(u.replace('{z}/{x}_{y}',id))}}});
   const go=()=>{const f=list.shift();if(!f||S.v!==v)return;fetch(f,{priority:'low'}).catch(()=>{}).then(()=>setTimeout(go,60))};
   (window.requestIdleCallback||setTimeout)(()=>{go();go()},{timeout:4000})}
 /* la carte dessinée a des bords : on la tient dans son cadre, sauf quand la fiche a besoin de la pousser sur le côté */
 function leash(v,free){
-  if(v.n!=='axo'||!v.map)return;
-  const W=S.sm.clientWidth||350,H=S.sm.clientHeight||500,k=Math.max(W/AX.W,H/AX.H)*(free||S.sel?.5:.98),e=free||S.sel?2600:0;
-  const mx=Math.max(160,(W/k-AX.W)/2+40)+e,my=Math.max(160,(H/k-AX.H)/2+40)+e;
-  const a=ll(-mx,AX.H+my),b=ll(AX.W+mx,-my);
+  if(!v.map)return;
+  if(v.n!=='axo'){v.map.setMaxBounds([[-17.5,20.5],[0,36.6]]);return}/* plan : on reste au Maroc */
+  /* jamais de vide autour du dessin ; fiche ouverte, on laisse seulement de quoi amener un repère du bord dans la partie libre, le vide reste alors sous la fiche */
+  const W=S.sm.clientWidth||350,H=S.sm.clientHeight||500,k=Math.max(W/AX.W,H/AX.H),open=free||S.sel,side=!mobile();
+  const ex=open&&side?(S.panel.offsetWidth||336)/NEAR+60:0,ey=open&&!side?(S.panel.offsetHeight||300)/NEAR+60:0;
+  const a=ll(-ex,AX.H+ey),b=ll(AX.W+ex,0);
   v.map.setMaxBounds(null);v.map.setMinZoom(zoomOf(k));v.map.setMaxBounds([a,b])}
 
 /* ---------- repères ---------- */
@@ -299,7 +311,7 @@ function fit(v,pts,dur,max){
   const b=pts.reduce((bb,p)=>bb.extend(p),new v.gl.LngLatBounds(pts[0],pts[0])),c=v.map.cameraForBounds(b,{padding:pad(),maxZoom:max});
   if(!c)return;
   /* le dessin a un zoom minimal : on garde alors le centre voulu, dans la partie libre de la carte */
-  const q=pad(),z=Math.max(v.map.getMinZoom(),c.zoom);
+  const q=pad(),z=Math.max(v.map.getMinZoom(),v.n==='axo'?under(v,c.zoom):c.zoom);
   fly(v,b.getCenter(),z,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2])}
 function fly(v,center,zoom,dur,offset){
   const o={center,zoom,offset,easing:soft};
@@ -312,15 +324,15 @@ function aim(dur){
   const v=S.v;if(!v||!v.map)return;
   const ax=v.n==='axo';let it=item();dur=ms(dur||0);
   if(ax&&it&&!it.in)it=null;/* plan indisponible : on garde la ville entière */
-  const near=ax&&it?zoomOf(Math.min(sharp(...axo(it.p.lat,it.p.lng)),NEAR)):13.400;
+  const near=ax&&it?Math.min(top(v,...axo(it.p.lat,it.p.lng)),notch(v,zoomOf(NEAR))):13.400;
   if(it&&S.ways){fit(v,S.ways.map(c=>v.P(c[1],c[0])).concat([v.P(it.p.lat,it.p.lng)]),dur,ax?near:15);return}
   if(it){const q=pad();fly(v,v.P(it.p.lat,it.p.lng),near,dur,[(q.left-q.right)/2,(q.top-q.bottom)/2]);return}
   /* à Marrakech on ouvre sur le cœur de la ville, là où le dessin vit ; le reste est signalé au bord et tient dans le cadre en dézoomant */
   const L=S.items.filter(i=>i.city===S.city);let A=ax?L.filter(i=>i.in):L;
   if(ax){const near=A.filter(i=>R.hav([i.p.lng,i.p.lat],[HOME.lng,HOME.lat])<5.500);if(near.length)A=near}
-  if(ax&&!A.length){fly(v,v.P(HOME.lat,HOME.lng),zoomOf(.2),dur,[0,0]);return}
+  if(ax&&!A.length){fly(v,v.P(HOME.lat,HOME.lng),notch(v,zoomOf(.2)),dur,[0,0]);return}
   /* écran étroit : le dessin ne peut pas reculer assez pour tout montrer ; on garde alors les plus proches du centre, le reste est signalé au bord */
-  if(ax){const far=i=>R.hav([i.p.lng,i.p.lat],[HOME.lng,HOME.lat]),zm=zoomOf(Math.max((S.sm.clientWidth||350)/AX.W,(S.sm.clientHeight||500)/AX.H)*.98);/* le recul permis une fois la carte posée (voir leash) */A=A.slice().sort((a,b)=>far(a)-far(b));
+  if(ax){const far=i=>R.hav([i.p.lng,i.p.lat],[HOME.lng,HOME.lat]),zm=zoomOf(Math.max((S.sm.clientWidth||350)/AX.W,(S.sm.clientHeight||500)/AX.H));/* le recul permis (voir leash) */A=A.slice().sort((a,b)=>far(a)-far(b));
     while(A.length>1){const P=A.map(i=>v.P(i.p.lat,i.p.lng)),c=v.map.cameraForBounds(P.reduce((b,p)=>b.extend(p),new v.gl.LngLatBounds(P[0],P[0])),{padding:pad()});if(!c||c.zoom>=zm)break;A.pop()}}
   fit(v,A.map(i=>v.P(i.p.lat,i.p.lng)),dur,ax?zoomOf(.3):13)}
 /* le dessin sert à Marrakech ; le plan au reste, et à ce qui sort du cadre */
@@ -383,7 +395,7 @@ function pick(id,kb){
   const fill=()=>{panel(it);S.sm.classList.add('open');S.panel.setAttribute('aria-hidden','false');if(kb)S.panel.querySelector('.sm-x').focus({preventScroll:true})};
   fill();S.panel.classList.toggle('sm-swap',!!was);
   /* mobile : la carte entière doit tenir au-dessus de la barre du bas, sinon la fiche passe dessous */
-  if(mobile()){const r=S.sm.getBoundingClientRect(),low=innerHeight-88;if(r.bottom>low||r.top<64)scrollBy({top:Math.min(r.bottom-low,r.top-64),behavior:still()?'auto':'smooth'})}
+  if(phone()){const r=S.sm.getBoundingClientRect(),low=innerHeight-88;if(r.bottom>low||r.top<64)scrollBy({top:Math.min(r.bottom-low,r.top-64),behavior:still()?'auto':'smooth'})}
   show(1000);times()}
 function times(){const id=S.sel,it=item();
   S.sp.forEach((s,i)=>drive(it.p,s.to).then(v=>{if(S.sel!==id)return;const el=S.panel.querySelector('[data-spot="'+i+'"] .sm-t');if(el)el.innerHTML='<b translate="no">'+fmtT(v.min)+'</b><span translate="no">'+(v.est?'≈ ':'')+fmtK(v.km)+'</span>'}))}
@@ -402,11 +414,20 @@ function panel(it){
 /* mobile : la feuille se referme en la glissant vers le bas */
 function swipe(){
   let y0=null,dy=0;const P=S.panel;
-  P.addEventListener('touchstart',e=>{y0=mobile()&&e.touches.length===1&&P.scrollTop<=0?e.touches[0].clientY:null;dy=0},{passive:true});
+  P.addEventListener('touchstart',e=>{y0=phone()&&e.touches.length===1&&P.scrollTop<=0?e.touches[0].clientY:null;dy=0},{passive:true});
   P.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){if(P.style.transform)P.style.transform='';return}
     if(e.cancelable)e.preventDefault();P.classList.add('sm-drag');P.style.transform='translateY('+dy+'px)'},{passive:false});
   const up=()=>{if(y0==null)return;y0=null;P.classList.remove('sm-drag');P.style.transform='';if(dy>80)close();dy=0};
   P.addEventListener('touchend',up);P.addEventListener('touchcancel',up)}
+
+/* la liste à côté de la carte : survoler un logement désigne son repère (ou sa pastille au bord) */
+let hot='';
+function point(id){
+  if(id===hot)return;hot=id;
+  Object.values(V).forEach(v=>{Object.entries(v.pins).forEach(([k,p])=>p.el.classList.toggle('hot',k===id));(v.edge||[]).forEach(e=>e.el.classList.toggle('hot',e.id===id))})}
+const idOf=e=>{const a=e.target.closest&&e.target.closest('.stay2 a.card[href]'),m=a&&a.getAttribute('href').match(/logement\/([^/?#]+)/);return m?decodeURIComponent(m[1]):''};
+document.addEventListener('mouseover',e=>point(idOf(e)));
+document.addEventListener('focusin',e=>point(idOf(e)));
 
 /* ---------- API ---------- */
 function mount(slot){
