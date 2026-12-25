@@ -23,7 +23,7 @@ foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? []
 doc_put('site', 'main', $seed['site'] ?? [], 'install'); mad_mark();
 db()->exec("DELETE FROM bookings WHERE ref LIKE 'SV-%'"); 
 $off = random_int(100, 3000); $day = fn(int $n) => gmdate('Y-m-d', time() + 86400 * ($n + $off));
-$cat = doc_all(); $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0) { $exc = $e; break; }
+$cat = doc_all(); $exc = null; foreach ($cat['exc'] as $e) if ((float)($e['p'] ?? 0) > 0 && empty($e['soldout'])) { $exc = $e; break; }
 $acc = $cat['acc'][0]; $unit = null; foreach ($acc['units'] as $u) if ((float)($u['p'] ?? 0) > 0) { $unit = $u; break; }
 $in = fn(array $x, string $promo = ESSAI_CODE) => $x + ['accepted' => true, 'el' => 99999, 'website' => '', 'pay' => 'full', 'method' => 'card', 'promo' => $promo, 'customer' => ['name' => 'Léa Martin', 'email' => 'lea@example.com', 'phone' => '+33 6 12 34 56 78']];
 $mkExc = fn(int $n) => $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day($n), 'n' => 2, 'hotel' => 'Riad Test']);
@@ -42,6 +42,13 @@ if (getenv('SV_ES_PROD')) {
     $n0 = (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c']; $thrown = false;
     try { booking_create($mkExc(30)); } catch (BookingError $e) { $thrown = true; }
     ok($thrown && (int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $n0, 'sitio real: el código no crea ninguna reserva');
+    $thr = false; try { essai_import_catalogue(['username' => 'x'], '{}'); } catch (BookingError $e) { $thr = true; }
+    ok($thr, 'sitio real: la importación de catálogo está bloqueada');
+    /* un servicio TEST en lo real nunca genera ganancias */
+    $tref = 'SV-TREAL02'; $nw = now_utc();
+    q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tref,'exc','paid','full','MAD',100,100,'MAD',100,'TEST x','a@b.co','+2126','fr','x','','x',gmdate('Y-m-d'),gmdate('Y-m-d'),'{}','sandbox','','1.1.1.1',$nw,$nw,100,1]);
+    bank_ensure(); $l0 = (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'];
+    ok(bank_post(1, 'task', 'task:x', $tref . '-x', $tref, 'x', gmdate('Y-m-d'), 5000, 'm') === null && (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'] === $l0, 'sitio real: un servicio TEST no genera ganancias');
     echo $fail ? "$fail fallos\n" : "OK\n"; exit($fail ? 1 : 0);
 }
 ok(essai_env() && cfg()['payments']['gateway'] === 'sandbox' && !empty(cfg()['mail_off']) && !empty(cfg()['telegram_off']), 'entorno de pruebas: pasarela simulada, sin correos ni Telegram');
@@ -95,8 +102,14 @@ $bossC = ['username' => 'mohamed', 'name' => 'Mohamed', 'role' => 'boss', 'level
 $bad = 0; foreach (['', 'zz', 'rak'] as $to) { try { essai_create(['kind' => 'transfer', 'from' => 'rak', 'to' => $to, 'date' => $day(20), 'time' => '14:00'], $boss); $bad++; } catch (BookingError $e) {} }
 ok($bad === 0, 'solo lugares del catálogo (sin texto libre) y origen distinto de destino');
 bank_ensure(); $lc0 = (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'];
-$e1 = bank_confirm_task($ref . '-out', 'mohamed', 5000); $e2 = bank_post(1, 'task', 'task:' . $ref . '-out', $ref . '-out', $ref, 'x', $day(20), 5000, 'mohamed');
-ok($e1 === null && $e2 === null && (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'] === $lc0, 'un servicio de ensayo no genera ganancias del chófer');
+$e2 = bank_post(1, 'task', 'task:' . $ref . '-out', $ref . '-out', $ref, 'x', $day(20), 5000, 'mohamed');
+ok($e2 !== null && (int)q('SELECT COUNT(*) c FROM bank_lines')->fetch()['c'] === $lc0 + 1, 'en el entorno de pruebas el banco del chófer SÍ se ensaya (BD aparte)');
+$fx = ['error' => 0, 'size' => 10, 'tmp_name' => '/nonexistent'];
+ok(photo_save($fx)[0] === null && stripos(photo_save($fx)[1], 'essai') !== false, 'entorno de pruebas: no se puede escribir en admin/uploads (carpeta compartida)');
+$js = json_encode(['exc' => [['id' => 'zz-complet', 'n' => 'Excursion complète', 'p' => 100, 'soldout' => true, 'o' => 9]], 'acc' => [], 'cal' => ['x' => ['blocks' => [['a' => '2030-01-01', 'b' => '2030-01-05']]]], 'site' => ['tel1' => '+212600000000']]);
+$ni = essai_import_catalogue($boss, $js);
+$ex = doc_get('exc', 'zz-complet');
+ok($ni === 2 && !empty($ex['soldout']) && (int)q("SELECT COUNT(*) c FROM docs WHERE kind='cal' AND id='x'")->fetch()['c'] === 0, 'catálogo real: copia fichas (agotadas incluidas) y no copia calendarios');
 /* un trozo de servicio y su foto, para comprobar el borrado completo */
 q('INSERT INTO app_svc (ev,state,t_set,by_user,end_how,near) VALUES (?,?,?,?,?,?)', [$ref . '-out', 'doing', '', 'abdel', '', 0]);
 q('INSERT INTO bk_log (ref,ev,field,old_v,new_v,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [$ref, $ref . '-out', 'time', '', '', 'x', now_utc()]);

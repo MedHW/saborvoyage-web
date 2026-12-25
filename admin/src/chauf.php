@@ -184,6 +184,7 @@ function pend_save_image(): string {
     $f = $_FILES['img'] ?? null;
     if (!$f || ($f['error'] ?? 4) === UPLOAD_ERR_NO_FILE) return '';
     if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) throw new BookingError('Capture trop lourde (8 Mo maximum).');
+    if (essai_env()) throw new BookingError('Envoi de photos désactivé dans l\'environnement d\'essai.');
     $info = @getimagesize($f['tmp_name']);
     if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 40_000_000) throw new BookingError('Image non reconnue (JPG, PNG ou WebP).');
     $im = @imagecreatefromstring((string)file_get_contents($f['tmp_name']));

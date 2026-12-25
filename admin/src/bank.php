@@ -75,7 +75,7 @@ function bank_post(int $driver, string $kind, string $ukey, string $ev, string $
     bank_ensure();
     if (!isset(BANK_KINDS[$kind])) return null;
     $rf = $ref !== '' ? $ref : (preg_match('/^(SV-[A-Z0-9]{7})/', $ev, $mm) ? $mm[1] : '');
-    if ($rf !== '' && ($tb = booking_get($rf)) && b_test($tb)) return null;   // un servicio de ENSAYO nunca genera ganancias reales
+    if ($rf !== '' && ($tb = booking_get($rf)) && b_test($tb) && !essai_env()) return null;   // un servicio de ENSAYO nunca genera ganancias reales
     $now = now_utc(); $pay = bank_pay_on(today_ma());
     try {
         q('INSERT INTO bank_lines (ukey,driver_id,kind,ev,ref,label,service_day,amount_c,pay_on,approved_by,approved_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
@@ -91,7 +91,7 @@ function bank_post(int $driver, string $kind, string $ukey, string $ev, string $
 function bank_confirm_task(string $ev, string $by, ?int $amountC = null, ?array $driver = null): ?string {
     bank_ensure();
     $info = bank_task_info($ev); if (!$info) return 'Service introuvable.';
-    if ($info['test']) return null;   // ensayo: se valida el servicio, pero no hay ganancia que anotar
+    if ($info['test'] && !essai_env()) return null;   // ensayo: se valida el servicio, pero no hay ganancia que anotar
     if (!$driver) $driver = bank_ev_driver($ev);
     if (!$driver) return 'Aucun chauffeur sur ce service.';
     $amountC ??= bank_default_c($info['kc']);
@@ -118,7 +118,7 @@ function bank_pending_tasks(): array {
         $seen[(string)$r['ev']] = 1;
     }
     foreach (array_keys($seen) as $ev) {
-        $info = bank_task_info($ev); if (!$info || $info['test']) continue;
+        $info = bank_task_info($ev); if (!$info || ($info['test'] && !essai_env())) continue;
         $drv = bank_ev_driver($info['ev']); if (!$drv) continue;
         $out[] = $info + ['driver' => $drv, 'def' => bank_default_c($info['kc'], $conf)];
     }

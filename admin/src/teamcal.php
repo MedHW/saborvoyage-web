@@ -250,6 +250,7 @@ function tc_photos(): array {
 }
 /** Enregistre une photo de profil : carré 320 px, JPEG recodé (aucune métadonnée). Retourne [nom|null, erreur]. */
 function photo_save(?array $f): array {
+    if (essai_env()) return [null, 'Envoi de photos désactivé dans l\'environnement d\'essai.'];
     if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || ($f['size'] ?? 0) > 8_000_000) return [null, 'Fichier invalide (8 Mo maximum).'];
     $info = @getimagesize($f['tmp_name']);
     if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) return [null, 'Format accepté : JPG, PNG ou WebP.'];

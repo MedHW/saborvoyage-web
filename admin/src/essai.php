@@ -121,6 +121,28 @@ function essai_create(array $in, array $u): string {
 }
 
 /* ---------- Page (propriétaires seulement : le contrôle est ici, côté serveur) ---------- */
+/** Copie, en lecture seule, le catalogue PUBLIC du site réel (logements, excursions complètes comprises, véhicules, lieux, tarifs, textes) dans la base d'essai.
+ *  Un seul GET vers admin.saborvoyage.com/api/catalogue : jamais d'écriture là-bas, ni de clients, réservations ou calendriers. Retourne le nombre de fiches copiées. */
+function essai_import_catalogue(array $u, ?string $json = null): int {
+    if (!essai_env()) throw new BookingError('Réservé à l\'environnement d\'essai.', 403);
+    if ($json === null) {
+        $r = http_call('GET', 'https://admin.saborvoyage.com/api/catalogue', null, null);
+        if ($r['code'] !== 200 || !is_array($r['json'])) throw new BookingError('Le catalogue réel est injoignable pour le moment.');
+        $d = $r['json'];
+    } else $d = json_decode($json, true);
+    if (!is_array($d)) throw new BookingError('Catalogue illisible.');
+    $n = 0;
+    foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) {
+        foreach ((array)($d[$k] ?? []) as $it) {
+            if (!is_array($it) || !preg_match('/^[A-Za-z0-9_.\-]{1,80}$/', (string)($it['id'] ?? ''))) continue;
+            $id = (string)$it['id']; unset($it['id']); doc_put($k, $id, $it, $u['username'] ?? 'essai'); $n++;
+        }
+    }
+    foreach (['site', 'txt'] as $k) if (!empty($d[$k]) && is_array($d[$k])) { doc_put($k, $k, $d[$k], $u['username'] ?? 'essai'); $n++; }
+    audit('essai_catalogue', $u, 'docs', (string)$n);
+    return $n;
+}
+
 function essai_page(array $u): never {
     if (!essai_env()) { http_response_code(404); exit('Introuvable'); }   // en el sitio real esta página no existe
     if (($u['role'] ?? '') !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée aux propriétaires.</p>'); }
@@ -135,6 +157,8 @@ function essai_page(array $u): never {
                 $go(essai_purge((string)($_POST['ref'] ?? ''), $u) ? 'Essai supprimé.' : 'Essai introuvable.');
             } elseif ($do === 'purge_all') {
                 $go(essai_purge_all($u) . ' essai(s) supprimé(s).');
+            } elseif ($do === 'catalogue') {
+                try { $go('Catalogue réel copié : ' . essai_import_catalogue($u) . ' fiches (lecture seule, rien n\'est modifié sur le site réel).'); } catch (BookingError $e) { $err = $e->getMessage(); }
             } elseif ($do === 'create') {
                 try {
                     $ref = essai_create($_POST, $u); $who = dcr_clean((string)($_POST['who'] ?? ''), 60);
@@ -176,9 +200,10 @@ function essai_page(array $u): never {
             . '<a class="sv-btn ghost" href="' . h(dgm_manage_url($b)) . '" target="_blank" rel="noopener">Lien client</a><form method="post" action="' . $self . '" class="dc-x" onsubmit="return confirm(\'Supprimer cet essai pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge"><input type="hidden" name="ref" value="' . h($b['ref']) . '"><button class="sv-btn ghost">Supprimer</button></form></li>';
     }
     $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><div class="dc"><h1>Réservations d\'essai</h1>'
-        . '<p class="dc-ban">Pour répéter avec l\'équipe. Elles fonctionnent comme les vraies (attribution, service par étapes, avis) mais ne comptent nulle part : ni comptabilité, ni statistiques, ni gains, ni commissions, ni message à un client réel.</p>'
+        . '<p class="dc-ban">Pour répéter avec l\'équipe. Elles fonctionnent comme les vraies (attribution, service par étapes, avis) mais ne comptent nulle part : ni comptabilité, ni statistiques, ni commissions, ni message à un client réel.</p>'
         . ($ok ? '<p class="rs-note ok" role="status">' . h($ok) . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
         . '<p class="hint">Entorno de pruebas: aquí el código <b>' . h(ESSAI_CODE) . '</b> funciona en la web de pruebas, sin pagos, correos ni Telegram reales.</p>'
+        . '<form method="post" action="' . $self . '" class="sv-card" style="max-width:820px;margin:0 0 14px">' . $csrf . '<input type="hidden" name="do" value="catalogue"><p class="hint">Mêmes logements, excursions (complètes aujourd\'hui comprises), véhicules et prix que le site réel. Copie en lecture seule : ni clients ni réservations.</p><button class="sv-btn ghost">Charger le catalogue réel</button></form>'
         . '<h2>Créer un essai</h2>' . $form
         . '<h2>Essais en cours</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul><form method="post" action="' . $self . '" onsubmit="return confirm(\'Supprimer tous les essais pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge_all"><button class="sv-btn ghost">Tout supprimer</button></form>' : '<p class="hint">Aucun essai.</p>')
         . '</div>';

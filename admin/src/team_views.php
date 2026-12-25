@@ -42,13 +42,13 @@ function tm_set_photo(string $table, int $id, ?array $file): string {
     if (!$name) return $err;
     $old = (string)(q("SELECT photo FROM $table WHERE id=?", [$id])->fetch()['photo'] ?? '');
     q("UPDATE $table SET photo=? WHERE id=?", [$name, $id]);
-    if (preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
+    if (!essai_env() && preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
     return '';
 }
 function tm_clear_photo(string $table, int $id): void {
     $old = (string)(q("SELECT photo FROM $table WHERE id=?", [$id])->fetch()['photo'] ?? '');
     q("UPDATE $table SET photo='' WHERE id=?", [$id]);
-    if (preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
+    if (!essai_env() && preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
 }
 function tm_page(array $u, string $title, string $body, string $crumb = ''): never {
     shell($u, 'users', 'Équipe', ($crumb ? '<p class="sv-tm-crumb"><a href="/users">Équipe</a></p>' : '') . '<h1>' . $title . '</h1>' . tm_take_flash() . $body);

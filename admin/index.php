@@ -443,6 +443,7 @@ if (str_starts_with($path, '/api/')) {
         }
     }
     if ($path === '/api/upload' && $method === 'POST') {
+        if (essai_env()) json_out(['error' => 'Envoi de photos désactivé dans l\'environnement d\'essai.'], 403); // la carpeta uploads es la misma que la real
         $f = $_FILES['file'] ?? null;
         if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8_000_000) json_out(['error' => 'fichier'], 400);
         $info = @getimagesize($f['tmp_name']);
