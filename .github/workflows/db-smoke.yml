@@ -103,6 +103,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/exc_short_test.php
+      - name: Excursions complètes (refus côté serveur)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/exc_soldout_test.php
       - name: Calendrier d'équipe (comptes, connexion, événements, attribution)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4

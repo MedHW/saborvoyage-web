@@ -144,7 +144,7 @@ $gj = go($r5['json']['pay_url'])['j']; ok($gj['price'] === number_format($b5['ch
 notify(notify_body(tok($r5['json']['pay_url']), $b5['ref'], 'CHARGED', $b5['charge_c'] / 100)); $b5 = row($b5['ref']);
 ok($b5['status'] === 'paid' && (int)$b5['paid_c'] === (int)$b5['charge_c'] && (int)$b5['paid_c'] < (int)$b5['total_c'], '30 % pagado: paid_c < total (queda saldo)');
 $rr = book(array_merge($transfer, ['trip' => 'ret', 'rd' => gmdate('Y-m-d', time() + 86400 * 25), 'rt' => '10:00'])); ok(($rr['json']['ref'] ?? '') !== '' && row($rr['json']['ref'])['total_c'] > row($ref)['total_c'], 'ida y vuelta: total mayor');
-$exc = $seed['exc'][0]; $re = book(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day, 'n' => 3]); $be = row($re['json']['ref']);
+$exc = current(array_filter($seed['exc'], fn($x) => empty($x['soldout']))); $re = book(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day, 'n' => 3]); $be = row($re['json']['ref']);
 ok((int)$be['total_c'] === (int)round($exc['p'] * 100) * 3, 'excursión x3: ' . $be['total_c'] / 100 . ' MAD');
 ok(($ge = go($re['json']['pay_url'])['j']) && $ge['price'] === number_format($be['total_c'] / 100, 2, '.', ''), 'excursión: price del paywall');
 $acc = $seed['acc'][0]; $u = $acc['units'][0]; $a = gmdate('Y-m-d', time() + 86400 * 40); $bb = gmdate('Y-m-d', time() + 86400 * 43);
