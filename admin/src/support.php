@@ -5,7 +5,7 @@ const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statisti
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
     static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
-        '/calendriers' => 'calendriers', '/synchronisation' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/users' => '#owner', '/log' => '#owner'];
+        '/calendriers' => 'calendriers', '/synchronisation' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/recherche' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
     return '#owner';
@@ -69,7 +69,7 @@ function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
 }
 function rcp_page(array $u, string $path): bool {
     if (($u['role'] ?? '') !== 'reception') return true;
-    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets', '/reservations-externes'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
+    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets', '/reservations-externes', '/recherche'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
 }
 function rcp_api_ok(string $path, string $method): bool {
     if (preg_match('#^/api/doc/(acc|cal|px)/[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');

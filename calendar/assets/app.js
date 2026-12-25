@@ -103,6 +103,9 @@ const D = {
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
   n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
+  srch: ['Rechercher', 'Search', 'Buscar', 'بحث'],
+  srch_ph: ['Client, référence, lieu, vol…', 'Client, reference, place, flight…', 'Cliente, referencia, lugar, vuelo…', 'عميل، مرجع، مكان، رحلة…'],
+  srch_none: ['Aucun résultat.', 'No results.', 'Sin resultados.', 'لا نتائج.'],
   n_team: ['Chauffeurs', 'Drivers', 'Conductores', 'السائقون'],
   n_bank: ['Gains', 'Earnings', 'Ganancias', 'الأرباح'],
   n_msg: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
@@ -253,7 +256,7 @@ const stOf = s => { const t = tsk(s); return !t ? s.state : t.status === 'sent' 
 
 /* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
 function wipeCache() { pics.forEach(p => p.then(u => u && URL.revokeObjectURL(u))); pics.clear(); Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); if (revS) revS.close(); if (locS) locS.hide(true); trip.wipe(); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
-let cal = null, cardS = null, pickS = null, locS = null;
+let cal = null, cardS = null, pickS = null, locS = null, srS = null;
 /* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
 const pics = new Map();
 const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
@@ -449,6 +452,7 @@ async function subscribePush(ask) {
 const IC = {
   prev: '<path d="m15 5-7 7 7 7"/>', next: '<path d="m9 5 7 7-7 7"/>',
   day: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.6 3.5 5.5"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
@@ -753,11 +757,12 @@ const admOrigin = u => { try { return new URL(u).origin; } catch (e) { return '*
 const SHELL = '<header class="hd"></header><div class="dbar" hidden></div><main class="body" id="mainb"></main><div class="calw" hidden><div class="calf"></div><div id="calx"></div></div><div class="pin" hidden></div><nav class="nav"></nav><div id="lay" class="svc"></div>';
 function layout() {
   if ($('#lay')) return;
-  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy(); if (locS) locS.destroy(); if (revS) revS.destroy();
+  if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.destroy(); if (pickS) pickS.destroy(); if (locS) locS.destroy(); if (srS) srS.destroy(); if (revS) revS.destroy();
   root.innerHTML = SHELL; root._h = null; S.shown = null;
   cardS = SVCal.sheet($('#lay'), { lang: LANG, onClose: () => { S.card = null; S.nf = null; if (cal) cal.close(); } });
   pickS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true, onClose: () => { S.pickId = null; } });
   locS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true });
+  srS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true });
   revS = SVTask.review($('#lay'), { lang: () => LANG, lazy: true,
     get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => Object.assign(r.task, { field: r.field })), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
     onDone: (ev, a, m) => { toast(m); S.revs = null; load(); } });
@@ -783,7 +788,7 @@ function render(dir) {
     if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   }
   const isCal = S.tab === 'cal', mb = $('#mainb'), cw = $('.calw'), pin = $('.pin'), bar = $('.dbar'), isToday = d.day === d.today;
-  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><div class="dt">${esc(d.me.name)}</div>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}`);
+  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><div class="dt">${esc(d.me.name)}</div><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}`);
   bar.hidden = S.tab !== 'day';
   put(bar, `<button class="dpr" data-day="-1" aria-label="‹">${I('prev')}</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">${I('next')}</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button>`);
   mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
@@ -831,12 +836,31 @@ async function openChat(soft) {
 
 /* ---------- Événements ---------- */
 trip.bindSlide(root);
+/* ---- Recherche par mots : le serveur applique le périmètre du rôle (les services que cette personne voit déjà dans le calendrier) ---- */
+let srT = 0, srN = 0;
+function searchOpen() {
+  S.sr = [];
+  srS.show(`<div class="srw"><h2 class="h">${esc(T('srch'))}</h2><input id="srq" class="srq" type="search" autocomplete="off" enterkeyhint="search" maxlength="80" placeholder="${esc(T('srch_ph'))}" aria-label="${esc(T('srch'))}"><div id="srr" class="srr"></div></div>`, T('srch'));
+  setTimeout(() => { const i = $('#srq'); if (i) i.focus(); }, 60);
+}
+function searchRows(list) {
+  if (!list.length) return `<p class="fn">${esc(T('srch_none'))}</p>`;
+  return list.map(x => `<button type="button" class="srx" style="--k:${esc(kcol(x))}" data-sro="${esc(x.id)}"><b>${esc(x.client || x.label || x.id)}</b><em>${esc(String(x.id).replace(/-(out|back|co)$/, ''))} · ${esc(kLabel(x))}</em><span>${esc(fmtDay(x.date))}${x.time ? ' · ' + esc(x.time) : ''}${x.from ? ' · ' + esc(x.from) + (x.to ? ' → ' + esc(x.to) : '') : x.label ? ' · ' + esc(x.label) : ''}</span></button>`).join('');
+}
+root.addEventListener('input', e => {
+  if (e.target.id !== 'srq') return;
+  clearTimeout(srT); const v = e.target.value.trim(), n = ++srN;
+  if (v.length < 2) { S.sr = []; const r = $('#srr'); if (r) r.innerHTML = ''; return; }
+  srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
+});
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
-  if (g('trip') !== undefined) { closeCard(); trip.open(g('trip')); }
+  if (g('srch') !== undefined) searchOpen();
+  else if (g('sro') !== undefined) { const ev = (S.sr || []).find(x => x.id === g('sro')); if (ev) { srS.hide(); openCard(ev.id, ev.date, null, ev); } }
+  else if (g('trip') !== undefined) { closeCard(); trip.open(g('trip')); }
   else if (g('task') !== undefined) { if (S.data.role === 'driver') trip.open(g('task')); else revS.open(g('task'), b); }
   else if (g('rev') !== undefined) revS.open(g('rev'), b);
   else if (g('finish') !== undefined) { const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }

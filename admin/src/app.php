@@ -501,6 +501,24 @@ function app_range_payload(array $u, string $from, string $to): array {
     $mk = app_task_marks($u, $sv);
     return ['events' => array_map(fn($s) => ['date' => $s['day'], 'whoc' => $col[$s['who'] ?? ''] ?? ''] + app_public($s, $admin, $money, $role === 'driver') + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []), $sv), 'today' => today_ma()];
 }
+/** Recherche par mots dans l'application : on réutilise EXACTEMENT le périmètre du calendrier (app_range_payload : un chauffeur ne trouve que ses services,
+    un gestionnaire que ses biens, ni montants ni e-mails hors direction) ; seule la sélection par mots est ajoutée. Fenêtre : 45 jours avant, 135 après. */
+function app_search_payload(array $u, string $q): array {
+    $norm = function (string $x): string { return strtr(mb_strtolower($x), ['à' => 'a', 'â' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n']); };
+    $words = array_values(array_filter(preg_split('/\s+/u', $norm(trim(mb_substr($q, 0, 80)))) ?: [], fn($w) => $w !== ''));
+    if (!$words) return ['events' => []];
+    $t = new DateTimeImmutable(today_ma()); $out = []; $tail = null;
+    for ($a = $t->modify('-45 days'); $a <= $t->modify('+135 days'); $a = $a->modify('+45 days')) {
+        $pl = app_range_payload($u, $a->format('Y-m-d'), $a->modify('+44 days')->format('Y-m-d'));
+        foreach ($pl['events'] as $e) {
+            $h = $norm(implode(' ', array_map(fn($k) => (string)($e[$k] ?? ''), ['id', 'client', 'phone', 'label', 'from', 'to', 'hotel', 'flight', 'who', 'city', 'note'])));
+            $ok = true; foreach ($words as $w) if (!str_contains($h, $w)) { $ok = false; break; }
+            if ($ok) $out[] = $e;
+        }
+    }
+    usort($out, fn($x, $y) => abs(strtotime($x['date']) - strtotime(today_ma())) <=> abs(strtotime($y['date']) - strtotime(today_ma())));
+    return ['events' => array_slice($out, 0, 30)];
+}
 /** Étape et état du dossier de chaque service déjà commencé : chauffeur (les siens) et direction ; rien pour les gestionnaires en lecture. */
 function app_task_marks(array $u, array $sv): array { return app_role($u) === 'viewer' || !$sv ? [] : task_marks(array_column($sv, 'id')); }
 function app_day_payload(array $u, string $day): array {
