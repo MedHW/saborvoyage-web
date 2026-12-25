@@ -22,22 +22,24 @@
     var n = String(e.phone || '').replace(/\D/g, ''), stay = e.kc === 'ci' || e.kc === 'co';
     var lk = (n ? '<a href="https://wa.me/' + n + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + (e.map ? '<a href="' + esc(e.map) + '" target="_blank" rel="noopener">Itinéraire</a>' : '');
     var h = lk ? '<div class="lks">' + lk + '</div>' : '';
-    if (B.edit && !stay && e.state !== 'done') {
-      var ds = S.drivers.filter(function (d) { return !d.legacy || d.name === e.who; });
-      h += '<h4>Chauffeur</h4>' + (ds.length ? '<div class="dvs" role="group" aria-label="Choisir un chauffeur">' + ds.map(function (d) {
-        var on = d.name === e.who; return '<button type="button" class="dv' + (on ? ' on' : '') + '" data-act="who" data-n="' + esc(d.name) + '" style="--c:' + esc(d.color) + '" aria-pressed="' + on + '"><span class="dvi">' + (d.photo ? '<img src="/assets/ph/' + esc(d.photo) + '.jpg" alt="">' : esc((d.name || '?').charAt(0).toUpperCase())) + '</span><b>' + esc(d.name) + '</b></button>';
-      }).join('') + '</div>' : '<p class="msg">Ajoutez un chauffeur dans Admin, Équipe.</p>') + (e.who ? '<button type="button" class="rmv" data-act="who" data-n="">Retirer l\'attribution</button>' : '') + '<p class="asg' + (state.ko ? ' ko' : '') + '" role="status">' + esc(state.id === e.id ? state.txt : '') + '</p>';
-    }
+    /* un chauffeur par service ; pour un logement, un pour le check-in et un pour le check-out */
+    var pick = function (title, who, sfx) {
+      var ds = S.drivers.filter(function (d) { return !d.legacy || d.name === who; });
+      return '<h4>' + title + '</h4>' + (ds.length ? '<div class="dvs" role="group" aria-label="' + title + '">' + ds.map(function (d) {
+        var on = d.name === who; return '<button type="button" class="dv' + (on ? ' on' : '') + '" data-act="who" data-x="' + sfx + '" data-n="' + esc(d.name) + '" style="--c:' + esc(d.color) + '" aria-pressed="' + on + '"><span class="dvi">' + (d.photo ? '<img src="/assets/ph/' + esc(d.photo) + '.jpg" alt="">' : esc((d.name || '?').charAt(0).toUpperCase())) + '</span><b>' + esc(d.name) + '</b></button>';
+      }).join('') + '</div>' : '<p class="msg">Ajoutez un chauffeur dans Admin, Équipe.</p>') + (who ? '<button type="button" class="rmv" data-act="who" data-x="' + sfx + '" data-n="">Retirer l\'attribution</button>' : '');
+    };
+    if (B.edit && e.state !== 'done') h += (stay ? pick('Check-in', e.who, '') + pick('Check-out', e.who_co, '-co') : pick('Chauffeur', e.who, '')) + '<p class="asg' + (state.ko ? ' ko' : '') + '" role="status">' + esc(state.id === e.id ? state.txt : '') + '</p>';
     return h;
   }
   var busy = false;
-  function assign(e, who) {
-    if (busy || who === e.who) return; busy = true;
-    var say = function (t, ko) { state = { id: e.id, txt: t, ko: !!ko }; cal.repaint(true); };
+  function assign(e, who, sfx, redraw) {
+    sfx = sfx || ''; if (busy || who === (sfx ? e.who_co : e.who)) return; busy = true;
+    var say = function (t, ko) { state = { id: e.id, txt: t, ko: !!ko }; redraw ? redraw() : cal.repaint(true); };
     say('Enregistrement…');
-    fetch('/api/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ev: e.id, who: who, csrf: B.csrf }) })
+    fetch('/api/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ev: e.id + sfx, who: who, csrf: B.csrf }) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
-      .then(function (x) { if (!x[0]) return say(x[1].error || 'Échec.', 1); S.drivers = x[1].drivers || S.drivers; state = { id: e.id, txt: who ? 'Attribué à ' + who + '.' : 'Attribution retirée.', ko: false }; return cal.refresh(); })
+      .then(function (x) { if (!x[0]) return say(x[1].error || 'Échec.', 1); S.drivers = x[1].drivers || S.drivers; state = { id: e.id, txt: who ? 'Attribué à ' + who + '.' : 'Attribution retirée.', ko: false }; return redraw ? redraw(1) : cal.refresh(); })
       .catch(function () { say('Connexion impossible.', 1); }).then(function () { busy = false; });
   }
 
@@ -80,15 +82,17 @@
       });
       t += '</div></div>'; if (top._h === t) return; top._h = t; top.innerHTML = t; g = top.querySelector('.og'); g.scrollLeft = sx; g.scrollTop = sy;
     }
+    function card(e) { return SVCal.card(Object.assign({}, e, { kc: 'ci', time: e.arr || '' }), { lang: 'fr', who: false, actions: actions(Object.assign({ kc: 'ci' }, e)) }); }
     function load() {
       var k = ++seq;
-      return get('/api/events?c=ac&from=' + from + '&to=' + add(from, n - 1)).then(function (j) { if (k !== seq) return; ev = j.events; rows = j.rows || []; paint(); }, function () { if (k === seq && !rows.length) top.innerHTML = '<p class="msg">Impossible de charger le calendrier. Vérifiez la connexion.</p>'; });
+      return get('/api/events?c=ac&from=' + from + '&to=' + add(from, n - 1)).then(function (j) { if (k !== seq) return; ev = j.events; rows = j.rows || []; S.drivers = j.drivers || S.drivers; paint(); }, function () { if (k === seq && !rows.length) top.innerHTML = '<p class="msg">Impossible de charger le calendrier. Vérifiez la connexion.</p>'; });
     }
     function go(d, dir) { from = d; hash(d); paint(); load(); var g = top.querySelector('.or') && top.querySelector('.ot'); if (g && g.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) g.animate([{ opacity: .2, transform: 'translateX(' + dir * 18 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.22,.8,.24,1)' }); }
     app.addEventListener('click', function (x) {
       var b = x.target.closest('button'); if (!b) return;
       if (b.dataset.o) { var s = +b.dataset.o, d = s ? add(from, s) : monday(B.today); go(d, s ? (s > 0 ? 1 : -1) : d > from ? 1 : d < from ? -1 : 0); }
-      else if (b.dataset.e) { var e = ev.filter(function (v) { return v.id === b.dataset.e; })[0]; if (!e) return; sel = e.id; paint(); sh.show(SVCal.card(Object.assign({}, e, { kc: 'ci', time: e.arr || '' }), { lang: 'fr', actions: actions(Object.assign({ kc: 'ci' }, e)) }), e.client); }
+      else if (b.dataset.e) { var e = ev.filter(function (v) { return v.id === b.dataset.e; })[0]; if (!e) return; sel = e.id; state = { id: '', txt: '', ko: false }; paint(); sh.show(card(e), e.client); }
+      else if (b.dataset.act === 'who' && sel) { var cur = ev.filter(function (v) { return v.id === sel; })[0]; if (cur) assign(cur, b.dataset.n, b.dataset.x, function (re) { var show = function () { var c = ev.filter(function (v) { return v.id === sel; })[0]; if (c && sh.on) sh.set(card(c), true); }; return re ? load().then(show) : show(); }); }
     });
     paint(); load(); return load;
   }
