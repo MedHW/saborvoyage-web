@@ -786,3 +786,5 @@ body.ui .cl-link input,body.ui code,body.ui textarea.mono{font-family:ui-monospa
 @media(max-width:640px){.sv-tm-g>header{flex-direction:row!important;align-items:center}.sv-tm-g>header>div{flex:1}}
 .sv-tm-g>header>div{align-content:start}.sv-tm-g h2,.sv-tm-g header p{margin:0!important;line-height:1.3}
 .sv-tm-g>header{min-height:0!important;height:auto!important}
+.sv-tm-g.empty{padding:8px 8px 8px 16px;margin-top:8px}.sv-tm-g.empty header p{display:none}.sv-tm-g.empty h2{font-size:15px}
+.sv-tm-c{min-height:76px}
