@@ -786,7 +786,7 @@ async function aux() {
   render();
 }
 function bankTab() { SVBank.setup({ lang: LANG, esc, api, rerender: () => { if (S.tab === 'bank') render(); } }); return SVBank.html(); }
-async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); } catch (e) {} }
+async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); const was = JSON.stringify(S.threads || []); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); else if (S.tab === 'team' && !S.map && !S.add && !typing() && was !== JSON.stringify(S.threads)) render(); /* sin esto la lista no enseñaba el último mensaje ni los «sin leer» hasta el siguiente cambio */ } catch (e) {} }
 const nearBottom = () => { const mb = $('#mainb'); return !mb || mb.scrollHeight - mb.scrollTop - mb.clientHeight < 120; };
 async function openThread(id, quiet, soft) {
   const d = S.data, x = d.drivers.find(v => v.id === id); if (!x) return;
