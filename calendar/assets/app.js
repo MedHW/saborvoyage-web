@@ -340,7 +340,7 @@ let watchId = null, lastPos = null, pingTimer = null;
 /* Application native : rien ne demande la position avant l'accord donné dans l'application. */
 const locKey = () => 'sv_loc_ok:' + (S.data ? S.data.me.id : 0);
 const locOk = () => !window.SV_NATIVE || localStorage.getItem(locKey()) === '1';
-function locAsk() { if (locS && !locS.on) locS.show(`<div class="locd"><p>${esc(T('loc_d'))}</p><button class="bt go" data-locyes>${esc(T('loc_yes'))}</button><button class="bt ghost" data-locno>${esc(T('loc_no'))}</button></div>`, T('loc_t')); }
+function locAsk() { if (locS && !locS.on) locS.show(`<div class="locd"><h2>${esc(T('loc_t'))}</h2><p>${esc(T('loc_d'))}</p><button class="bt go" data-locyes>${esc(T('loc_yes'))}</button><button class="bt ghost" data-locno>${esc(T('loc_no'))}</button></div>`, T('loc_t')); }
 const geoOnce = () => new Promise(res => { if (!locOk() || !navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }); });
 async function geoState() {
   try { if (navigator.permissions) { const r = await navigator.permissions.query({ name: 'geolocation' }); S.geo = r.state; r.onchange = () => { S.geo = r.state; if (S.data) render(); }; return; } } catch (e) {}
