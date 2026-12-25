@@ -336,7 +336,14 @@ ok(veh_faults($car2) === [] && veh_state($car2)['checks']['brakes'] === 0 && veh
 $od->go("$C/app/api/veh", ['_json' => true, 'phase' => 'check', 'car_id' => $car2, 'note' => 'Encore'] + $bad); ok(count(veh_faults($car2)) === 1, 'panne · un nouveau signalement la rouvre');
 foreach (['recep' => false, 'jefe' => true] as $as => $y) { $x = admin($as); $x->go("$A/vehicules", ['csrf' => $x->csrf("$A/vehicules"), 'do' => 'fix', 'id' => $car2, 'item' => 'brakes']); ok((veh_faults($car2) === []) === $y, "admin · régler · $as"); }
 
-/* la fiche : propriétaires seulement */
+/* chauffeur privé : les km de la réservation sont le maximum inclus, jamais un minimum à parcourir */
+$rH = $mk('chauf', ['date' => $day, 'time' => '23:50', 'hours' => 4, 'dur' => '4h', 'km_incl' => 100, 'pax' => 2, 'pick' => ['name' => 'Riad', 'city' => 'Marrakech', 'lat' => 31.6, 'lng' => -8.0]], 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rH-out", 'Otro', 'x', $now]); $ek = "$rH-out";
+$k = fn(string $act, array $x = []) => $do($od, $act, $x, $ek); $km0 = veh_floor($car) + 10;
+$k('start'); $k('manifest', ['img' => $jpg]); $k('odo_start', ['km' => (string)$km0, 'img' => $jpg, 'car' => $car]); $k('car', ['checks' => array_fill_keys(VEH_CHECKS, 0)]); $k('arrive');
+ok((task_get($ek)['kind'] ?? '') === 'chauf' && $k('odo_end', ['km' => (string)($km0 - 1), 'img' => $jpg])[0] !== 200 && $k('odo_end', ['km' => (string)($km0 + 3), 'img' => $jpg])[0] === 200 && !in_array('km_short', task_view(task_get($ek), 'full')['flags'], true), 'km · chauffeur privé : moins que les km inclus passe sans avis, moins qu\'au départ non');
+q('DELETE FROM bookings WHERE ref=?', [$rH]);   // ne pas peser sur la recherche, plus bas
+
+
 foreach (['jefe' => true, 'recep' => false, 'lector' => false] as $as => $y) { [$c, $t] = admin($as)->go("$A/vehicules"); ok(($c === 200 && str_contains($t, 'Corriger le kilométrage') && str_contains($t, 'refusé')) === $y, "admin · fiche voiture · $as → $c"); }
 $j2 = admin('jefe'); $j2->go("$A/vehicules", ['csrf' => $j2->csrf("$A/vehicules"), 'do' => 'km', 'id' => $car, 'km' => '54 100', 'why' => 'x']); ok(veh_floor($car) === 54100, 'admin · correction enregistrée');
 $rx = admin('recep'); $rx->go("$A/vehicules", ['csrf' => 'x', 'do' => 'km', 'id' => $car, 'km' => '1']); ok(veh_floor($car) === 54100, 'admin · recepción no corrige');
