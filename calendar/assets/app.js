@@ -69,6 +69,8 @@ const D = {
   bad: ['Identifiant ou mot de passe incorrect.', 'Wrong username or password.', 'Usuario o contraseña incorrectos.', 'اسم المستخدم أو كلمة المرور غير صحيحة.'],
   adm_open: ['Ouvrir l\'administration', 'Open administration', 'Abrir la administración', 'فتح الإدارة'],
   adm_hint: ['Elle s\'ouvre à part, avec sa propre connexion.', 'It opens separately, with its own sign-in.', 'Se abre aparte, con su propio acceso.', 'تُفتح على حدة، بتسجيل دخول خاص بها.'],
+  bg_t: ['Service en cours', 'Service in progress', 'Servicio en curso', 'خدمة جارية'],
+  bg_m: ['Votre position est partagée avec la direction.', 'Your location is shared with management.', 'Tu ubicación se comparte con la dirección.', 'يُشارَك موقعك مع الإدارة.'],
   unsupported: ['Ce navigateur ne gère pas les notifications. Utilisez Chrome.', 'This browser does not support notifications. Use Chrome.', 'Este navegador no admite notificaciones. Usa Chrome.', 'هذا المتصفح لا يدعم الإشعارات. استخدم Chrome.'],
   next: ['Prochain service', 'Next service', 'Próximo servicio', 'الخدمة التالية'],
   alerts: ['À traiter', 'Needs attention', 'Requiere atención', 'يتطلب انتباهًا'],
@@ -212,8 +214,19 @@ S.focus = new URLSearchParams(location.search).get('ev');
 /* Aucune donnée d'une personne ne doit rester dans le navigateur quand une autre se connecte ou que la session se termine. */
 function wipeCache() { Object.assign(S, fresh()); if (cal) { cal.destroy(); cal = null; } if (cardS) cardS.hide(true); if (pickS) pickS.hide(true); stopFleet(); stopGeo(); try { Object.keys(localStorage).filter(k => k.startsWith('sv_day_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 let cal = null, cardS = null, pickS = null;
+const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+/* Sans réseau : un envoi qui porte un `cid` est gardé dans l'appareil (app-outbox.js) et part dès que le réseau revient. La réponse est alors { queued: true }. */
+let flushing = false;
+async function flushOutbox() {
+  const me = S.data && S.data.me; if (!window.SVOutbox || !me || flushing || S.offline) return;
+  flushing = true;
+  try { const n = await SVOutbox.flush(me.id, async it => (await rawApi(it.path, it.body)).status); if (n) load(); } catch (e) {}
+  flushing = false;
+}
 async function api(path, body) {
-  const r = await fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+  let r;
+  try { r = await rawApi(path, body); }
+  catch (e) { const me = S.data && S.data.me; if (body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
   if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; throw e; }
@@ -287,22 +300,42 @@ async function geoState() {
 }
 async function askGeo() { const p = await geoOnce(); S.geo = p ? 'granted' : (await geoState(), S.geo); if (p) lastPos = p; render(); trackSync(); }
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
+/* Application native : pendant un service (en cours ou imminent), la position continue d'arriver écran éteint,
+   avec un avis permanent d'Android. Elle s'arrête dès qu'il n'y a plus de service. */
+const BG = () => (window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) || null;
+let bgId = null, bgLast = 0;
+async function bgSync(on) {
+  const P = BG(); if (!P) return;
+  if (on && bgId === null) {
+    bgId = '';
+    try {
+      bgId = await P.addWatcher({ backgroundTitle: T('bg_t'), backgroundMessage: T('bg_m'), requestPermissions: true, stale: false, distanceFilter: 20 }, (loc, err) => {
+        if (err || !loc) return;
+        lastPos = { lat: loc.latitude, lng: loc.longitude, acc: Math.round(loc.accuracy || 0) };
+        if (Date.now() - bgLast > 25000) { bgLast = Date.now(); geoTick(); }
+      }) || null;
+    } catch (e) { bgId = null; }
+  }
+  if (!on && bgId) { const id = bgId; bgId = null; try { await P.removeWatcher({ id }); } catch (e) {} }
+}
+async function geoTick() {
+  sendLoc();   // la direction voit la position tant que l'application est ouverte (ou, en natif, pendant un service)
+  const cur = (S.data?.day === S.data?.today ? S.data?.services || [] : []).filter(pingable); if (!cur.length || !lastPos) return;
+  for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
+}
 function trackSync() {
   const d = S.data; if (!d || d.role !== 'driver') return;
+  bgSync(d.day === d.today && d.services.some(pingable));
   const need = S.geo === 'granted' || (d.day === d.today && d.services.some(pingable));
   if (need && watchId === null && navigator.geolocation) {
     let first = true;
     watchId = navigator.geolocation.watchPosition(p => { lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }; if (first) { first = false; sendLoc(); } }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
-    pingTimer = setInterval(async () => {
-      sendLoc();   // la direction voit la position tant que l'application est ouverte
-      const cur = (S.data?.day === S.data?.today ? S.data?.services || [] : []).filter(pingable); if (!cur.length || !lastPos) return;
-      for (const s of cur) { try { const r = await api('ping', { ev: s.id, lat: lastPos.lat, lng: lastPos.lng }); if (r.done) { toast(T('done')); load(); } } catch (e) {} }
-    }, 30000);
+    pingTimer = setInterval(() => { if (!bgId) geoTick(); }, 30000);
   }
   if (!need && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; clearInterval(pingTimer); }
 }
-function stopGeo() { if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; lastPos = null; clearInterval(pingTimer); }
-async function sendLoc() { if (document.hidden || !lastPos) return; try { await api('loc', { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc || 0 }); } catch (e) {} }
+function stopGeo() { bgSync(false); if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId); watchId = null; lastPos = null; clearInterval(pingTimer); }
+async function sendLoc() { if ((document.hidden && !bgId) || !lastPos) return; try { await api('loc', { lat: lastPos.lat, lng: lastPos.lng, acc: lastPos.acc || 0 }); } catch (e) {} }
 
 /* ---------- Carte en direct (direction) ---------- */
 let fleetMap = null, fleetTimer = null, fleetMk = {}, fleetFit = false;
@@ -802,6 +835,7 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.
 })();
 async function boot() {
   setDir();
+  window.addEventListener('online', flushOutbox); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); }); setInterval(flushOutbox, 30000);
   if (!window.SV_BASE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');

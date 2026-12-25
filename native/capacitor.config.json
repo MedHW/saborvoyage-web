@@ -3,9 +3,16 @@
   "appName": "Sabor Voyage Équipe",
   "webDir": "www",
   "backgroundColor": "#1C1B18",
-  "android": { "allowMixedContent": false },
+  "android": {
+    "allowMixedContent": false,
+    "useLegacyBridge": true
+  },
   "plugins": {
-    "CapacitorHttp": { "enabled": true },
-    "CapacitorCookies": { "enabled": true }
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "CapacitorCookies": {
+      "enabled": true
+    }
   }
 }
