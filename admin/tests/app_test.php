@@ -96,8 +96,10 @@ q('UPDATE app_svc SET started_at=? WHERE ev=?', [gmdate('Y-m-d H:i:s', time() - 
 $s = app_find($rPre . '-out');
 ok(app_ping($s, $hz, 31.9, -8.5) === false, 'posición lejana: sigue en curso');
 $s = app_find($rPre . '-out'); ok(app_ping($s, $hz, 31.6301, -8.0001) === false, 'primer relevo cerca del destino: aún no termina (anti-rebote)');
-$s = app_find($rPre . '-out'); ok(app_ping($s, $hz, 31.6301, -8.0001) === true, 'segundo relevo cerca: termina por posición');
-$s = app_find($rPre . '-out'); ok($s['state'] === 'done' && $s['end_how'] === 'geo', 'estado Terminado (por posición)');
+$s = app_find($rPre . '-out'); ok(app_ping($s, $hz, 31.6301, -8.0001) === false, 'segundo relevo cerca: tampoco termina solo');
+$s = app_find($rPre . '-out'); ok($s['state'] === 'doing' && (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='end' AND user_id=?", [$hz['id']])->fetch()['c'] === 1, 'sigue en curso y el chófer recibe un único recordatorio de terminar (falta el cuentakilómetros)');
+app_ping($s, $hz, 31.6301, -8.0001); ok((int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='end'")->fetch()['c'] === 1, 'el recordatorio no se repite');
+ok(app_action('finish', $hz, app_find($rPre . '-out'), null) !== null && app_find($rPre . '-out')['state'] === 'doing', 'el chófer no puede terminar saltándose las etapas'); app_set_state($s, 'done', 'mohamed');
 $s = app_find($rLate . '-out'); app_set_state($s, 'doing', 'hamza'); app_set_state(app_find($rLate . '-out'), 'done', 'hamza', null, 'manual');
 ok(app_find($rLate . '-out')['state'] === 'done' && app_find($rLate . '-out')['end_how'] === 'manual', 'TERMINAR manual');
 ok(app_dist_m(31.63, -8.0, 31.63, -8.0) < 1 && abs(app_dist_m(31.63, -8.0, 31.64, -8.0) - 1111) < 15, 'distancia haversine');
@@ -251,7 +253,7 @@ ok(str_contains(implode('|', array_map(fn($r) => $r[0] . '=' . $r[1], voucher_li
 /* excursiones en el calendario del chófer: solo las suyas */
 db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role) VALUES ('exd','Chofer Exc','x','','view','" . gmdate('Y-m-d H:i:s') . "','driver')");
 $exd = q("SELECT * FROM cal_users WHERE username='exd'")->fetch(); $boss9 = q("SELECT * FROM cal_users WHERE role='boss' AND level='edit' LIMIT 1")->fetch();
-ok(tc_user_cals($exd) === ['tr', 'ex'], 'el chófer tiene calendario de trayectos y de excursiones');
+ok(tc_user_cals($exd) === ['tr', 'ex', 'ac'], 'el chófer tiene calendario de trayectos, excursiones y check-in / check-out (solo los suyos)');
 ok(count(tc_events('ex', $day9, $day9, $exd)) === 0, 'sin asignar, el chófer no ve la excursión');
 tc_assign($boss9, $rExc, 'Chofer Exc');
 $mine9 = tc_events('ex', $day9, $day9, $exd); ok(count($mine9) === 1 && $mine9[0]['ref'] === $rExc, 'asignada, la excursión sale en SU calendario');
@@ -296,7 +298,7 @@ $mx = tm_role_matrix();
 ok(in_array('Équipe', $mx['admin'][2], true) && in_array('Journal d\'activité', $mx['admin'][2], true) && in_array('Codes promo et ambassadeurs', $mx['admin'][2], true), 'matriz: el administrador lo ve todo (también Équipe y Journal)');
 ok(!in_array('Équipe', $mx['manager'][2], true) && !in_array('Journal d\'activité', $mx['manager'][2], true) && in_array('Réservations et clients', $mx['manager'][2], true), 'matriz: el gestor admin no ve Équipe ni Journal');
 ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_array('Factures', $mx['reception'][2], true) && !in_array('Réservations et clients', $mx['reception'][2], true) && count(array_filter($mx['reception'][2], fn($x) => str_starts_with($x, 'Logements'))) === 1 && in_array('Chauffeurs (créer, modifier, retirer)', $mx['reception'][2], true), 'matriz: recepción solo logements y chóferes');
-ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
+ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions', 'Logements'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
 ok($mx['driver'][2] === [] && $mx['stays'][2] === [] && $mx['boss'][2] === [], 'matriz: las cuentas del calendario no tienen acceso al admin');
 foreach (['owner' => '/users', 'manager' => '/users'] as $rl => $pth) ok(($rl === 'owner') === (tm_probe_admin(['role' => $rl]) !== [] && in_array('Équipe', tm_probe_admin(['role' => $rl]), true)), "Équipe solo para el propietario ($rl)");
 /* --- DCR: reservas externas (no vienen de la web) --- */

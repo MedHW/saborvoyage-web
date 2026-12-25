@@ -26,6 +26,7 @@ require __DIR__ . '/src/notify.php';
 require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
+require __DIR__ . '/src/suivi.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
@@ -524,6 +525,7 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 
 if ($path === '/clients') clients_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
 

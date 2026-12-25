@@ -7,6 +7,7 @@ declare(strict_types=1);
    Avis : Web Push SANS contenu (seul le VAPID est nécessaire) ; le service worker lit ensuite la boîte de réception du serveur.
    Le cron (/cron/app, toutes les 5 min) envoie les avis 1 h avant et les alertes de retard ; l'app ouverte déclenche aussi le même contrôle. */
 
+require_once __DIR__ . '/task.php';
 const APP_GRACE_MIN = 5;     // minutes après l'heure avant l'alerte « pas commencé »
 const APP_ESCALATE_MIN = 20; // deuxième alerte si toujours pas commencé
 const APP_PRE_MIN = 60;      // avis au chauffeur avant l'heure
@@ -70,6 +71,10 @@ const APP_TX = [
     'msg'    => ['fr' => 'Message de %s', 'en' => 'Message from %s', 'es' => 'Mensaje de %s', 'ar' => 'رسالة من %s'],
     'issue'  => ['fr' => 'Problème : %s', 'en' => 'Problem: %s', 'es' => 'Problema: %s', 'ar' => 'مشكلة: %s'],
     'cancel' => ['fr' => 'Service ANNULÉ : %s', 'en' => 'Service CANCELLED: %s', 'es' => 'Servicio ANULADO: %s', 'ar' => 'أُلغيت الخدمة: %s'],
+    'review' => ['fr' => 'Service à valider : %s', 'en' => 'Service to approve: %s', 'es' => 'Servicio por validar: %s', 'ar' => 'خدمة للموافقة: %s'],
+    'approved' => ['fr' => 'Service validé : %s', 'en' => 'Service approved: %s', 'es' => 'Servicio validado: %s', 'ar' => 'تمت الموافقة على الخدمة: %s'],
+    'returned' => ['fr' => 'À compléter : %s', 'en' => 'To complete: %s', 'es' => 'Por completar: %s', 'ar' => 'يجب إكمال: %s'],
+    'end' => ['fr' => 'Arrivé ? Terminez le service : %s', 'en' => 'Arrived? Finish the service: %s', 'es' => '¿Has llegado? Termina el servicio: %s', 'ar' => 'وصلت؟ أنهِ الخدمة: %s'],
     'delay'  => ['fr' => '%d min de retard', 'en' => '%d min late', 'es' => '%d min de retraso', 'ar' => 'متأخر %d دقيقة'],
 ];
 function app_t(string $k, string $lang, $a = null): string {
@@ -187,10 +192,11 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
     $out = []; $in = fn($d) => $d >= $from && $d <= $to;
     foreach ($viewer ? tc_user_cals($viewer) : ['tr', 'ex', 'ac'] as $cal) {
         foreach (tc_events($cal, $from, $to, $viewer) as $e) {
-            if ($who !== null && ($e['who'] ?? '') !== $who) continue;
+            if ($who !== null && ($e['who'] ?? '') !== $who && ($cal !== 'ac' || ($e['who_co'] ?? '') !== $who)) continue;
             if ($cal === 'ac') {   // logement : l'arrivée (check-in) et le départ (check-out), deux cartes distinctes
-                if ($in($e['date'] ?? '')) $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $e['date']] + $e;
-                if ($in($e['end'] ?? '')) { $c = $e; $c['id'] = $e['id'] . '-co'; $c['kc'] = 'co'; $c['arr'] = ''; $c['time'] = (string)($e['out'] ?? '11:00'); $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $e['end']] + $c; }
+                $co = (string)($e['who_co'] ?? ''); $mi = $who === null || ($e['who'] ?? '') === $who; $mo = $who === null || $co === $who; unset($e['who_co']);
+                if ($mi && $in($e['date'] ?? '')) $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $e['date']] + $e;
+                if ($mo && $in($e['end'] ?? '')) { $c = $e; $c['who'] = $co; $c['id'] = $e['id'] . '-co'; $c['kc'] = 'co'; $c['arr'] = ''; $c['time'] = (string)($e['out'] ?? '11:00'); $out[] = ['cal' => $cal, 'type' => 'acc', 'day' => $e['end']] + $c; }
                 continue;
             }
             if ($in($e['date'] ?? '')) $out[] = ['cal' => $cal, 'type' => app_type_of($e, $cal), 'day' => $e['date']] + $e;
@@ -258,13 +264,14 @@ function app_set_state(array $s, string $state, string $by, ?array $pos = null, 
 function app_action(string $act, array $u, array $s, ?array $pos): ?string {
     $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($u);
     if (!$mine && app_role($u) !== 'admin') return 'Ce service n\'est pas attribué à votre compte.';
+    if (app_role($u) === 'driver') return 'Ouvrez l\'application : chaque service se fait étape par étape.';   // manifeste, compteur, photos : voir task.php
     if ($s['cal'] === 'ac') return 'Un logement ne se démarre pas.';
     if ($act === 'start') { if ($s['state'] !== 'todo') return 'Déjà commencé.'; app_set_state($s, 'doing', $u['username'], $pos); return null; }
     if ($s['state'] !== 'doing') return $s['state'] === 'done' ? 'Déjà terminé.' : 'Pas encore commencé.';
     app_set_state($s, 'done', $u['username'], $pos, 'manual'); return null;
 }
 const APP_ISSUES = ['noshow' => ['fr' => 'client absent', 'en' => 'client not there', 'es' => 'cliente ausente', 'ar' => 'العميل غائب'], 'clientlate' => ['fr' => 'client en retard', 'en' => 'client late', 'es' => 'cliente con retraso', 'ar' => 'العميل متأخر'],
-    'breakdown' => ['fr' => 'panne / accident', 'en' => 'breakdown / accident', 'es' => 'avería / accidente', 'ar' => 'عطل / حادث'], 'other' => ['fr' => 'autre', 'en' => 'other', 'es' => 'otro', 'ar' => 'أخرى']];
+    'breakdown' => ['fr' => 'panne / accident', 'en' => 'breakdown / accident', 'es' => 'avería / accidente', 'ar' => 'عطل / حادث'], 'car' => ['fr' => 'voiture à vérifier', 'en' => 'car needs checking', 'es' => 'coche por revisar', 'ar' => 'السيارة تحتاج فحصًا'], 'other' => ['fr' => 'autre', 'en' => 'other', 'es' => 'otro', 'ar' => 'أخرى']];
 /** Un chauffeur signale un problème sur un service : alerte à la direction (application + Telegram privé) et au tema du groupe. */
 function app_report(array $u, array $s, string $kind, string $text): void {
     if (!isset(APP_ISSUES[$kind])) $kind = 'other';
@@ -278,7 +285,7 @@ function app_booking_closed(array $b): void {
     try {
         ensure_app_schema(); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
         $when = trim((string)($d['date'] ?? $b['starts_on']) . ' ' . (string)($d['time'] ?? ''));
-        foreach (['', '-out', '-back'] as $sfx) {
+        foreach (['', '-out', '-back', '-co'] as $sfx) {
             $ev = $b['ref'] . $sfx; $a = q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch(); if (!$a) continue;
             $sum = trim($when . ' · ' . ($b['item_label'] ?? '') . ' · ' . ($b['customer_name'] ?? ''), ' ·');
             if ($dv = app_driver_user((string)$a['who'])) app_notify((int)$dv['id'], 'cancel', app_t('cancel', app_lang_of($dv), $sum), '', '', 'cx:' . $ev . ':' . $dv['id']);
@@ -292,7 +299,7 @@ function app_dist_m(float $a, float $b, float $c, float $d): float {
     $x = sin($dp / 2) ** 2 + cos($p1) * cos($p2) * sin($dl / 2) ** 2;
     return 2 * $r * asin(min(1, sqrt($x)));
 }
-/** Position envoyée par l'app d'un chauffeur pendant un service. Fin automatique après deux relevés consécutifs près de la destination. Retourne true si le service vient de se terminer. */
+/** Position envoyée par l'app d'un chauffeur pendant un service. Après deux relevés consécutifs près de la destination, on lui rappelle de terminer : la fin exige le compteur, elle n'est jamais automatique. */
 function app_ping(array $s, array $u, float $lat, float $lng): bool {
     if (!in_array($s['state'], ['todo', 'doing'], true) || $lat < 20 || $lat > 37 || $lng < -18 || $lng > 0) return false;
     $now = gmdate('Y-m-d H:i:s');
@@ -311,7 +318,7 @@ function app_ping(array $s, array $u, float $lat, float $lng): bool {
     $cur = (int)(q('SELECT near FROM app_svc WHERE ev=?', [$s['id']])->fetch()['near'] ?? 0);
     $n = $near ? $cur + 1 : 0;
     q('UPDATE app_svc SET lat=?, lng=?, pos_at=?, near=? WHERE ev=?', [$lat, $lng, $now, $n, $s['id']]);
-    if ($n >= 2) { app_set_state($s, 'done', $u['username'], ['lat' => $lat, 'lng' => $lng], 'geo'); return true; }
+    if ($n === 2) app_notify((int)$u['id'], 'end', app_t('end', app_lang_of($u), app_summary($s)), '', $s['id'], 'end:' . $s['id'] . ':' . $u['id']);
     return false;
 }
 
@@ -379,11 +386,12 @@ function app_tick(bool $force = false): array {
     $sv = app_services($day); $n = ['pre' => 0, 'late' => 0, 'nodrv' => 0, 'day' => 0];
     $bosses = app_bosses();
     foreach ($sv as $s) {
-        if ($s['cal'] === 'ac' || $s['state'] !== 'todo' || $s['time'] === '' || $s['mins'] === null) continue; // la remise des clés n'a ni « commencer » ni retard
+        if ($s['state'] !== 'todo' || $s['time'] === '' || $s['mins'] === null) continue;
         $m = $s['mins']; $sum = app_summary($s); $drv = app_driver_user((string)$s['who']);
         if ($drv) {
             if ($m <= APP_PRE_MIN && $m > -APP_GRACE_MIN && app_notify((int)$drv['id'], 'pre', app_t('pre', app_lang_of($drv), $s['time'] . ' ' . ($s['type'] === 'exc' ? ($s['label'] ?? '') : ($s['from'] ?? ''))), $sum, $s['id'], 'pre:' . $s['id'] . ':' . $drv['id'])) $n['pre']++;
         }
+        if ($s['cal'] === 'ac') continue;   // la remise des clés suit l'arrivée du client : rappel au chauffeur, jamais d'alerte de retard
         if ($m <= -APP_GRACE_MIN) {
             foreach ([['late', APP_GRACE_MIN], ['late2', APP_ESCALATE_MIN]] as [$k, $thr]) {
                 if ($m > -$thr) continue;
@@ -477,16 +485,19 @@ function app_range_payload(array $u, string $from, string $to): array {
     $role = app_role($u); $admin = $role === 'admin'; $money = tc_sees_money($u);
     $sv = app_only_mine($u, app_services_range($from, $to, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
     $col = tc_colors(array_values(array_unique(array_filter(array_column($sv, 'who')))));
-    return ['events' => array_map(fn($s) => ['date' => $s['day'], 'whoc' => $col[$s['who'] ?? ''] ?? ''] + app_public($s, $admin, $money, $role === 'driver'), $sv), 'today' => today_ma()];
+    $mk = app_task_marks($u, $sv);
+    return ['events' => array_map(fn($s) => ['date' => $s['day'], 'whoc' => $col[$s['who'] ?? ''] ?? ''] + app_public($s, $admin, $money, $role === 'driver') + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []), $sv), 'today' => today_ma()];
 }
+/** Étape et état du dossier de chaque service déjà commencé : chauffeur (les siens) et direction ; rien pour les gestionnaires en lecture. */
+function app_task_marks(array $u, array $sv): array { return app_role($u) === 'viewer' || !$sv ? [] : task_marks(array_column($sv, 'id')); }
 function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
     $sv = app_only_mine($u, app_services($day, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
-    $drivers = [];
+    $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
     return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
-        'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver'), $sv), 'drivers' => $drivers, 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
+        'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver') + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
