@@ -1,0 +1,4 @@
+# Réseau de rues : son adresse porte une version (?v=), le navigateur peut donc le garder un an
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>

@@ -22,6 +22,19 @@ ok(geo_parse('https://maps.google.com/?q=31.63,-7.99')['lng'] === -7.99, 'enlace
 ok(geo_parse('https://www.google.com/maps?q=48.85,2.35') === null, 'París no vale : solo Marruecos');
 ok(geo_parse('rien') === null, 'texto sin posición : null');
 
+/* posiciones dadas por la agencia : solo si la ficha no tiene, una sola vez */
+doc_put('acc', 'majorelle', ['name' => 'Anas', 'units' => []], 't');
+doc_put('acc', 'villa', ['name' => 'Villa', 'units' => [], 'geo' => ['lat' => 31.65, 'lng' => -8.06, 'url' => '']], 't');
+doc_all();
+$g = doc_get('acc', 'majorelle')['geo'] ?? null;
+ok($g && abs($g['lat'] - 31.637111) < 1e-6 && abs($g['lng'] + 8.002804) < 1e-6 && str_starts_with($g['url'], 'https://www.google.com/maps/'), 'migración : Anas Majorelle recibe su posición y un enlace de Google Maps');
+ok(doc_get('acc', 'villa')['geo']['lat'] === 31.65, 'migración : una posición ya puesta en el admin no se pisa');
+ok(!q('SELECT 1 FROM meta WHERE k=?', ['geo_seed_cycas'])->fetch(), 'migración : ficha que aún no existe, se reintenta más tarde');
+$d = doc_get('acc', 'majorelle'); unset($d['geo']); doc_put('acc', 'majorelle', $d, 't');
+(function () { doc_all(); })();
+ok(!isset(doc_get('acc', 'majorelle')['geo']), 'migración : si el admin borra la posición, no vuelve sola');
+foreach (['docs', 'meta'] as $t) { try { db()->exec("DELETE FROM $t"); } catch (Throwable $e) {} }
+
 /* limpieza del documento recibido */
 ok(geo_clean(['lat' => '31.64', 'lng' => -8.0, 'url' => 'https://maps.app.goo.gl/abc'])['url'] === 'https://maps.app.goo.gl/abc', 'url de Google conservada');
 ok(geo_clean(['lat' => 31.64, 'lng' => -8.0, 'url' => 'https://evil.example/x'])['url'] === '', 'url de otro sitio : descartada');
