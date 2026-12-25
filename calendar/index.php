@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'tgdrv', 'bank'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file($A . '/config.local.php')) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -87,7 +87,7 @@ if ($path === '/app' || $path === '/app/') {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
-       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"><link rel="stylesheet" href="/assets/svtask.css?v=' . sc_av('svtask.css') . '"><link rel="stylesheet" href="/assets/app-trip.css?v=' . app_av('app-trip.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/svtask.js?v=' . sc_av('svtask.js') . '"></script><script src="/assets/app-trip.js?v=' . app_av('app-trip.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
+       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"><link rel="stylesheet" href="/assets/svtask.css?v=' . sc_av('svtask.css') . '"><link rel="stylesheet" href="/assets/app-trip.css?v=' . app_av('app-trip.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/svtask.js?v=' . sc_av('svtask.js') . '"></script><script src="/assets/app-trip.js?v=' . app_av('app-trip.js') . '"></script><script src="/assets/bank.js?v=' . app_av('bank.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
     exit;
 }
 if (str_starts_with($path, '/app/api/')) {
@@ -124,6 +124,15 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
     if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet($au), 'now' => gmdate('c')]); }
+    if ($api === 'bank' || $api === 'bank/collab') {   // gains : seulement le chauffeur connecté, et seulement ses lignes validées
+        if (app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
+        if ($api === 'bank/collab') {
+            if ($method !== 'POST') json_out(['error' => 'method'], 405);
+            [$okc, $errc] = bank_collab_declare($au, (string)($in['ev'] ?? ''), (string)($in['concept'] ?? ''), (int)round(((float)str_replace(',', '.', (string)($in['amount'] ?? '0'))) * 100));
+            if (!$okc) json_out(['error' => $errc], 400);
+        }
+        json_out(bank_driver_payload($au));
+    }
     if ($api === 'vapid') json_out(['key' => app_vapid_pub()]);
     if ($api === 'push' && $method === 'POST') {
         $ep = (string)($in['endpoint'] ?? '');
