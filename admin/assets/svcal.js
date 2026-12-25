@@ -137,8 +137,8 @@
   }
 
   function mount(el, opt) {
-    var o = Object.assign({ lang: 'fr', view: null, views: ['month', 'week', 'day'] }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
-    var S = { date: o.date || maNow().d, view: o.view || (el.clientWidth >= 720 ? 'week' : 'month'), ev: [], cache: {}, only: {}, open: null, sig: '', err: false, seq: 0, dead: false };
+    var o = Object.assign({ lang: 'fr', view: null, views: ['day', 'week', 'month'] }, opt), id = 'svc' + Math.random().toString(36).slice(2, 7);
+    var S = { date: o.date || maNow().d, view: o.view || 'day', ev: [], cache: {}, only: {}, open: null, sig: '', err: false, seq: 0, dead: false };
     if (o.views.indexOf(S.view) < 0) S.view = o.views[0];
     var T = function (k) { return tr(k, o.lang); };
     el.classList.add('svc'); el.setAttribute('dir', o.lang === 'ar' ? 'rtl' : 'ltr');
@@ -156,8 +156,8 @@
     function put(node, html) { if (node._h !== html) { node.innerHTML = html; node._h = html; return true; } return false; }
     function pass(e) { return !o.filter || o.filter(e); }
     function vis() {
-      var on = Object.keys(S.only).filter(function (k) { return k !== 'ext'; });
-      return S.ev.filter(function (e) { return pass(e) && (!on.length || S.only[kc(e)]) && (!S.only.ext || e.ext); });
+      var f = S.view === 'day' ? {} : S.only, on = Object.keys(f).filter(function (k) { return k !== 'ext'; });
+      return S.ev.filter(function (e) { return pass(e) && (!on.length || f[kc(e)]) && (!f.ext || e.ext); });
     }
     /* une demande de changement en attente apparaît aussi à la date demandée */
     function onDay(list, d) {
@@ -184,8 +184,9 @@
     function paintLeg() {
       var c = {}, x = 0, s = span(); S.ev.forEach(function (e) { if (!pass(e) || e.date < s[0] || e.date > s[1]) return; c[kc(e)] = (c[kc(e)] || 0) + 1; if (e.ext) x++; });
       var ks = (o.kinds || ORDER).filter(function (k) { return ORDER.indexOf(k) >= 0; });
-      put(leg, ks.map(function (k) { return '<button type="button" data-k="' + k + '" class="' + (c[k] ? '' : 'nil') + '" aria-pressed="' + !!S.only[k] + '" style="--k:' + KINDS[k] + '"><i></i>' + esc(T(k)) + (c[k] ? '<em>' + c[k] + '</em>' : '') + '</button>'; }).join('')
-        + '<button type="button" data-k="ext" class="xt' + (x ? '' : ' nil') + '" aria-pressed="' + !!S.only.ext + '"><i></i>' + esc(T('ext')) + (x ? '<em>' + x + '</em>' : '') + '</button>');
+      var day = S.view === 'day'; leg.classList.toggle('info', day);
+      put(leg, ks.map(function (k) { return '<button type="button" data-k="' + k + '"' + (day ? ' tabindex="-1" aria-disabled="true"' : '') + ' class="' + (c[k] ? '' : 'nil') + '" aria-pressed="' + (!day && !!S.only[k]) + '" style="--k:' + KINDS[k] + '"><i></i>' + esc(T(k)) + (c[k] ? '<em>' + c[k] + '</em>' : '') + '</button>'; }).join('')
+        + '<button type="button" data-k="ext"' + (day ? ' tabindex="-1" aria-disabled="true"' : '') + ' class="xt' + (x ? '' : ' nil') + '" aria-pressed="' + (!day && !!S.only.ext) + '"><i></i>' + esc(T('ext')) + (x ? '<em>' + x + '</em>' : '') + '</button>');
     }
 
     /* ---------- vues ---------- */
@@ -293,7 +294,7 @@
     function close() { if (sh) sh.hide(); else { S.open = null; mark(); } }
 
     /* ---------- événements ---------- */
-    function go(d, v, dir) { S.date = d; if (v && o.views.indexOf(v) >= 0) S.view = v; if (o.onNav) o.onNav(S.date, S.view); load(dir === undefined ? 0 : dir); }
+    function go(d, v, dir) { S.date = d; if (v && o.views.indexOf(v) >= 0) S.view = v; if (S.view === 'day') S.only = {}; if (o.onNav) o.onNav(S.date, S.view); load(dir === undefined ? 0 : dir); }
     function step(n) {
       if (S.view === 'day') return go(add(S.date, n), null, n);
       if (S.view === 'week') return go(add(S.date, 7 * n), null, n);
@@ -307,7 +308,7 @@
       if (a === 'p') step(-1); else if (a === 'n') step(1); else if (a === 'r') load(0);
       else if (a === 't') { var n = maNow().d; go(n, null, n > S.date ? 1 : n < S.date ? -1 : 0); }
       else if (b.dataset.view) { if (b.dataset.view !== S.view) go(S.date, b.dataset.view, 0); }
-      else if (b.dataset.k) { if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); }
+      else if (b.dataset.k) { if (S.view === 'day') return; if (S.only[b.dataset.k]) delete S.only[b.dataset.k]; else S.only[b.dataset.k] = 1; paint(); }
       else if (b.dataset.ev) open(b.dataset.ev, b);
       else if (b.dataset.dn && (wide() || S.view !== 'month')) go(b.dataset.dn, 'day', 0);
       else { var d = b.dataset.dn || b.dataset.d; if (d && !wide() && S.view === 'month') { if (d.slice(0, 7) !== S.date.slice(0, 7)) go(d, null, d > S.date ? 1 : -1); else if (d !== S.date) { S.date = d; paint(); if (o.onNav) o.onNav(d, S.view); var ag = main.querySelector('.svc-ag'); if (ag && ag.animate && !calm()) ag.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' }); } } }

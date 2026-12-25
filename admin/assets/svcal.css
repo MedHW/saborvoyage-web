@@ -119,3 +119,6 @@
 .svc-acts{margin-top:16px;display:grid;gap:10px;border:0;padding:0;background:none}
 @media (prefers-reduced-motion:reduce){.svc *{transition:none!important;animation:none!important}}
 @media print{.svc-nav,.svc-seg,.svc-ov{display:none!important}.svc-main{overflow:visible}}
+
+/* Jour : la légende informe seulement ; le filtre n'agit qu'en Semaine et Mois */
+.svc .svc-leg.info button{cursor:default;pointer-events:none}
