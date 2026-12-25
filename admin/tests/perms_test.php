@@ -167,7 +167,6 @@ $post(['do' => 'setpw', 'password' => 'otra-clave-22']); $r = $alive(); ok($r[0]
 app('recep', null, 'otra-clave-22'); ok($code === 200, 'clave nueva válida en la app'); web('recep', null, 'otra-clave-22'); ok($code === 302, 'clave nueva válida en el calendario'); app('recep'); ok($code !== 200, 'clave antigua rechazada');
 $b = app('chofer'); $jefe->go("$A/users/c/$ch", ['do' => 'toggle', 'csrf' => $jefe->csrf("$A/users/c/$ch")]); ok($b->go("$C/app/api/day?d=$day")[0] === 401, 'chófer desactivado: fuera al instante');
 
-$wipe();   // la base se comparte con las demás pruebas
 $vz = q("SELECT * FROM cal_users WHERE username='vehdrv'")->fetch();
 /* --- vehículo: solo añadir, solo el chófer sobre sí mismo --- */
 ok(veh_log($vz, '', 'check', ['km' => 1000, 'oil' => 0])[0] === true && veh_log($boss, '', 'check', ['km' => 1])[0] === false, 'vehículo: solo un chófer declara');
@@ -178,4 +177,5 @@ ok(veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '../x'])[0] === false 
 ok(count(veh_history((int)$vz["id"])) >= 3 && veh_fleet_view($vz) === [] && veh_set_fleet($vz, (int)$vz['id'], true)[0] === false, 'vehículo: historial acumulado; sin jefe no hay vista de flota ni autonombramiento');
 ok(veh_set_fleet($boss, (int)$vz['id'], true)[0] === true && app_is_fleet(q('SELECT * FROM cal_users WHERE id=?', [$vz['id']])->fetch()) && !app_is_fleet($boss), 'jefe: lo nombra la dirección y solo un chófer puede serlo');
 veh_set_fleet($boss, (int)$vz['id'], false);
+$wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
