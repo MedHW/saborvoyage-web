@@ -12,6 +12,7 @@ let M=['card'],sel='card';
 /* Apple Pay solo se ofrece donde el aparato puede usarlo (Safari en iPhone, iPad o Mac con Apple Pay); en el resto no sale, para no dar una opcion que falla. */
 function canApple(){try{return !!(window.ApplePaySession&&ApplePaySession.canMakePayments())}catch(e){return false}}
 fetch(API()+'/api/pay/methods',{credentials:'omit'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(j&&Array.isArray(j.methods)&&j.methods.some(m=>m.id==='apple'))document.querySelectorAll('[data-apple]').forEach(e=>e.hidden=false);
   if(j&&Array.isArray(j.methods)&&j.methods.length){M=j.methods.map(m=>m.id).filter(id=>LBL[id]&&(id!=='apple'||canApple()));if(!M.includes(sel))sel=M[0]||'card'}}).catch(()=>{});
 function methodsHtml(){
   if(M.length<2)return '';

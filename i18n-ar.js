@@ -344,7 +344,7 @@ addAr({
 "Paiement":"الدفع",
 "Combien payer maintenant":"كم تدفع الآن",
 "Tout payer maintenant":"ادفع كل المبلغ الآن",
-"Moyen de paiement":"وسيلة الدفع","Sur la page de paiement qui s'ouvre, touchez le bouton Apple Pay.":"في صفحة الدفع التي تفتح، اضغطوا على زر Apple Pay.","Carte bancaire":"بطاقة بنكية","Visa, Mastercard, carte marocaine":"فيزا، ماستركارد، بطاقة مغربية","Ce moyen de paiement n'est pas disponible. Choisissez la carte bancaire.":"وسيلة الدفع هذه غير متاحة. اختاروا البطاقة البنكية.",
+"Moyen de paiement":"وسيلة الدفع","Carte bancaire ou Apple Pay":"بطاقة بنكية أو Apple Pay","Sur la page de paiement qui s'ouvre, touchez le bouton Apple Pay.":"في صفحة الدفع التي تفتح، اضغطوا على زر Apple Pay.","Carte bancaire":"بطاقة بنكية","Visa, Mastercard, carte marocaine":"فيزا، ماستركارد، بطاقة مغربية","Ce moyen de paiement n'est pas disponible. Choisissez la carte bancaire.":"وسيلة الدفع هذه غير متاحة. اختاروا البطاقة البنكية.",
 "Acompte de 30 %":"عربون 30 %",
 "Page sécurisée Payzone":"صفحة Payzone الآمنة",
 "vous saisissez votre carte sur la page de paiement Payzone, pas sur notre site":"تُدخل بطاقتك في صفحة الدفع الخاصة بـ Payzone، وليس في موقعنا",
