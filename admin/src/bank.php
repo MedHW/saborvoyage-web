@@ -154,14 +154,14 @@ function bank_task_approved(array $task, array $by): void {
 /* ---------- Commission du code promo du chauffeur (ambassadeur) ---------- */
 function bank_amb_campaigns(array $drv): array {
     promo_ensure();
-    return q("SELECT * FROM promo_campaigns WHERE partner=? AND unlimited=1 AND comm_bp>0 ORDER BY id", [tc_label($drv)])->fetchAll();
+    return array_values(array_filter(promo_comm_camps('unlimited=1 AND comm_bp>0'), fn($c) => $c['partner'] === tc_label($drv)));
 }
 /** Réservations réelles, payées, déjà passées, portant son code, qui n'ont pas encore été validées. */
 function bank_pending_amb(): array {
     bank_ensure(); promo_ensure(); $out = [];
     foreach (bank_drivers() as $drv) {
         foreach (bank_amb_campaigns($drv) as $c) {
-            foreach (q("SELECT b.* FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.starts_on<=? AND b.promo_code IN (SELECT code FROM promo_codes WHERE campaign_id=?) ORDER BY b.starts_on", [today_ma(), $c['id']])->fetchAll() as $b) {
+            foreach (q("SELECT b.* FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.starts_on<=? AND b.promo_code IN (" . PROMO_CODES_OF_SQL . ") ORDER BY b.starts_on", [today_ma(), $c['id'], $c['id']])->fetchAll() as $b) {
                 if (q('SELECT 1 FROM bank_lines WHERE ukey=?', ['amb:' . $b['ref'] . ':' . $drv['id']])->fetch()) continue;
                 $got = amb_got($b); $comm = intdiv($got * (int)$c['comm_bp'] + 5000, 10000);
                 $out[] = ['driver' => $drv, 'ref' => (string)$b['ref'], 'client' => (string)$b['customer_name'], 'label' => (string)$b['item_label'], 'day' => (string)$b['starts_on'], 'got_c' => $got, 'bp' => (int)$c['comm_bp'], 'comm_c' => $comm];

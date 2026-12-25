@@ -237,5 +237,35 @@ ok(veh_log($vz, '', 'check', ['km' => 1200, 'km_photo' => '../x'])[0] === false 
 ok(count(veh_history((int)$vz["id"])) >= 3 && veh_fleet_view($vz) === [] && veh_set_fleet($vz, (int)$vz['id'], true)[0] === false, 'vehículo: historial acumulado; sin jefe no hay vista de flota ni autonombramiento');
 ok(veh_set_fleet($boss, (int)$vz['id'], true)[0] === true && app_is_fleet(q('SELECT * FROM cal_users WHERE id=?', [$vz['id']])->fetch()) && !app_is_fleet($boss), 'jefe: lo nombra la dirección y solo un chófer puede serlo');
 veh_set_fleet($boss, (int)$vz['id'], false);
+
+/* ---------- Campañas promo: papelera y borrado definitivo, solo dirección, comprobado en el servidor ---------- */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,active,unlimited,partner,comm_bp,created_at) VALUES ('Camp Papelera',0,'pct',10,'transfer',1,1,'Zoe',1000,'2026-12-01')");
+$cid = (int)q("SELECT id FROM promo_campaigns WHERE name='Camp Papelera'")->fetch()['id'];
+q("INSERT INTO promo_codes (campaign_id,code,created_at) VALUES (?,?,?)", [$cid, 'PAPELERA2345', '2026-12-01']);
+q("UPDATE bookings SET promo_code='PAPELERA2345', promo_c=1000 WHERE ref=?", [$rT2]);
+$tr = fn() => q('SELECT trashed_at FROM promo_campaigns WHERE id=?', [$cid])->fetch()['trashed_at'];
+[$rep0] = amb_report(); $zoe0 = array_values(array_filter($rep0, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
+foreach (['recep', 'lector', 'soloresa', 'nada'] as $as) {
+    $nv = admin($as); $tok = $nv->csrf("$A/promos/c/$cid");
+    foreach (['trash', 'purge', 'restore'] as $do) $nv->go("$A/promos/c/$cid", ['do' => $do, 'confirm' => 'SUPPRIMER', 'csrf' => $tok]);
+    ok($tr() === null && (int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, "campaña · $as no puede borrar (servidor)");
+    [, $pg] = $nv->go("$A/promos/c/$cid"); ok(!str_contains($pg, 'value="trash"'), "campaña · $as no ve el botón");
+}
+$jb = admin('gestor'); $tok = $jb->csrf("$A/promos/c/$cid");
+$jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
+ok($tr() !== null, 'campaña · gestor la manda a la papelera');
+ok(promo_find('PAPELERA2345') === null, 'papelera: el código deja de valer');
+[, $pg] = $jb->go("$A/promos/corbeille"); ok(str_contains($pg, 'Camp Papelera'), 'la papelera la lista');
+[, $pg] = $jb->go("$A/promos"); ok(!str_contains($pg, 'Camp Papelera'), 'ya no sale entre las campañas');
+$jb->go("$A/promos/c/$cid", ['do' => 'restore', 'csrf' => $tok]); ok($tr() === null && promo_find('PAPELERA2345') !== null, 'restaurar: el código vuelve a valer');
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'SUPPRIMER', 'csrf' => $tok]); ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, 'no se borra del todo sin pasar por la papelera');
+$jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'x', 'csrf' => $tok]); ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, 'sin escribir SUPPRIMER no se borra');
+$jb->go("$A/promos/c/$cid", ['do' => 'purge', 'confirm' => 'SUPPRIMER', 'csrf' => $tok]);
+ok((int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM promo_codes WHERE campaign_id=?', [$cid])->fetch()['c'] === 0, 'borrado definitivo: campaña y códigos fuera');
+ok(promo_find('PAPELERA2345') === null && promo_custom_error('PAPELERA2345') !== '', 'el código no vale ni se puede reutilizar');
+[$rep1] = amb_report(); $zoe1 = array_values(array_filter($rep1, fn($r) => $r['name'] === 'Zoe'))[0] ?? null;
+ok($zoe0 !== null && $zoe1 !== null && $zoe0['n'] === $zoe1['n'] && $zoe0['comm_c'] === $zoe1['comm_c'] && $zoe0['saved_c'] === $zoe1['saved_c'], 'ambassadeurs: importes y comisión idénticos tras borrar');
+ok((int)q('SELECT COUNT(*) c FROM bookings WHERE ref=? AND promo_c=1000', [$rT2])->fetch()['c'] === 1, 'la reserva conserva su descuento');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

@@ -82,12 +82,30 @@ function pr_form(string $action, string $inner, string $confirm = ''): string {
     return '<form method="post" action="' . h($action) . '" class="inl"' . ($confirm !== '' ? ' data-c="' . h($confirm) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '">' . $inner . '</form>';
 }
 
+/** Mover a la papelera, restaurar o borrar del todo : solo propietario y gestores (la recepcion puede editar, pero no suprimir). */
+function pr_boss(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function pr_trash_count(): int { return (int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE trashed_at IS NOT NULL')->fetch()['c']; }
+
+/** Papelera de campañas. */
+function promo_trash(array $u): never {
+    $rows = '';
+    foreach (q('SELECT * FROM promo_campaigns WHERE trashed_at IS NOT NULL ORDER BY trashed_at DESC, id DESC')->fetchAll() as $c) {
+        $n = pr_counts((int)$c['id']);
+        $rows .= '<li class="pr-c"><a href="/promos/c/' . $c['id'] . '"><div class="pr-top"><b>' . h($c['name']) . '</b><span class="pr-off">−' . h(pr_offer($c)) . '</span></div>'
+          . '<small>' . h(pr_scope($c['scope'])) . ' · supprimée le ' . h(rs_d(substr((string)$c['trashed_at'], 0, 10))) . '</small>'
+          . '<div class="pr-n"><span><b>' . $n['all'] . '</b> codes</span><span><b>' . $n['redeemed'] . '</b> utilisés</span></div></a></li>';
+    }
+    shell($u, 'promos', 'Corbeille', '<div class="rs"><p class="pr-back"><a href="/promos">← Codes promo</a></p><header class="rs-h"><h1>Corbeille</h1><p>Les codes de ces campagnes ne fonctionnent plus. Ouvrez une campagne pour la restaurer ou la supprimer définitivement.</p></header>'
+      . pr_flash_html() . ($rows ? '<ul class="pr-l">' . $rows . '</ul>' : '<div class="rs-empty"><b>La corbeille est vide</b><span>Les campagnes supprimées arrivent ici.</span></div>') . '</div>');
+}
+
 function promo_route(array $u, string $path, string $method): never {
     promo_ensure();
     $edit = can_edit($u);
     if ($method === 'POST' && (!$edit || !pr_csrf_ok())) pr_redirect($path, null, $edit ? 'Session expirée : rechargez la page et recommencez.' : 'Votre rôle ne permet pas de modifier.');
     if (preg_match('#^/promos/c/(\d+)(\.csv)?$#', $path, $m)) promo_campaign($u, (int)$m[1], !empty($m[2]), $method);
     if ($path === '/promos/codes') promo_all($u);
+    if ($path === '/promos/corbeille') promo_trash($u);
     if (preg_match('#^/promos/l/(\d+)$#', $path, $m)) promo_list($u, (int)$m[1], $method);
     if ($path !== '/promos') { http_response_code(404); shell($u, 'promos', 'Introuvable', '<h1>Page introuvable</h1>'); }
     if ($method === 'POST') promo_home_post($u);
@@ -147,7 +165,7 @@ function promo_home(array $u): never {
     $edit = can_edit($u);
     $camps = ''; $groups = []; $cat = (string)($_GET['cat'] ?? '');
     if ($cat !== '' && !isset(PROMO_SCOPES[$cat])) $cat = '';
-    foreach (q('SELECT * FROM promo_campaigns ORDER BY id DESC')->fetchAll() as $c) {
+    foreach (q('SELECT * FROM promo_campaigns WHERE trashed_at IS NULL ORDER BY id DESC')->fetchAll() as $c) {
         $n = pr_counts((int)$c['id']);
         $over = $c['expires_on'] !== '' && $c['expires_on'] < today_ma();
         $sk = array_values(array_intersect(array_keys(PROMO_SCOPES), explode(',', (string)$c['scope'])));
@@ -162,7 +180,8 @@ function promo_home(array $u): never {
     /* une section par combinaison de services : « Tous », puis chaque service seul, puis les mélanges */
     uksort($groups, function ($a, $b) { $ca = count(explode(',', $a)); $cb = count(explode(',', $b)); $fa = $ca === count(PROMO_SCOPES) ? 0 : ($ca === 1 ? 1 : 2); $fb = $cb === count(PROMO_SCOPES) ? 0 : ($cb === 1 ? 1 : 2); return [$fa, $a] <=> [$fb, $b]; });
     foreach ($groups as $gk => $li) $camps .= '<h3 class="pr-g">' . h(pr_scope($gk)) . '</h3><ul class="pr-l">' . $li . '</ul>';
-    $chips = '<nav class="pr-f" aria-label="Filtrer par service"><a href="/promos"' . ($cat === '' ? ' class="on"' : '') . '>Tous</a>' . implode('', array_map(fn($k, $v) => '<a href="/promos?cat=' . $k . '"' . ($cat === $k ? ' class="on"' : '') . '>' . h($v) . '</a>', array_keys(PROMO_SCOPES), PROMO_SCOPES)) . '</nav>';
+    $tn = pr_trash_count();
+    $chips = '<nav class="pr-f" aria-label="Filtrer par service"><a href="/promos"' . ($cat === '' ? ' class="on"' : '') . '>Tous</a>' . implode('', array_map(fn($k, $v) => '<a href="/promos?cat=' . $k . '"' . ($cat === $k ? ' class="on"' : '') . '>' . h($v) . '</a>', array_keys(PROMO_SCOPES), PROMO_SCOPES)) . ($edit && $tn ? '<a href="/promos/corbeille">Corbeille (' . $tn . ')</a>' : '') . '</nav>';
     $lists = '';
     foreach (q('SELECT * FROM promo_lists ORDER BY id DESC')->fetchAll() as $l) {
         $cnt = count(promo_members($l));
@@ -207,6 +226,8 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
     $camp = q('SELECT * FROM promo_campaigns WHERE id=?', [$id])->fetch();
     if (!$camp) { http_response_code(404); shell($u, 'promos', 'Introuvable', '<h1>Campagne introuvable</h1><p><a href="/promos">Retour</a></p>'); }
     $self = '/promos/c/' . $id; $edit = can_edit($u);
+    $trashed = $camp['trashed_at'] !== null && $camp['trashed_at'] !== '';
+    if ($trashed) $edit = false;   // a la papelera : solo se ve, se restaura o se borra
     if ($csv) {
         if (!$edit) { http_response_code(403); shell($u, 'promos', 'Accès refusé', '<h1>Accès refusé</h1><p>L\'export contient les codes et les e-mails : réservé au propriétaire et aux gestionnaires.</p>'); }
         if (isset($_GET['r'])) {
@@ -231,6 +252,29 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
     if ($method === 'POST') {
         $a = (string)($_POST['do'] ?? ''); $cid = (int)($_POST['cid'] ?? 0);
         $row = $cid ? q('SELECT * FROM promo_codes WHERE id=? AND campaign_id=?', [$cid, $id])->fetch() : null;
+        if (in_array($a, ['trash', 'restore', 'purge'], true)) {
+            // servidor : solo direccion (propietario o gestor), nunca solo ocultando el boton
+            if (!pr_boss($u)) { audit('acces_refuse', $u, 'promo', (string)$id, 'Tentative de suppression de campagne sans droit'); pr_redirect($self, null, 'Seule la direction peut supprimer une campagne.'); }
+            if ($a === 'trash' && !$trashed) {
+                q('UPDATE promo_campaigns SET trashed_at=? WHERE id=?', [now_utc(), $id]);
+                audit('promo_campagne_corbeille', $u, 'promo', (string)$id, 'Campagne « ' . $camp['name'] . ' » mise à la corbeille : ses codes ne fonctionnent plus');
+                pr_redirect('/promos/corbeille', 'Campagne mise à la corbeille. Ses codes ne fonctionnent plus.');
+            }
+            if ($a === 'restore' && $trashed) {
+                q('UPDATE promo_campaigns SET trashed_at=NULL WHERE id=?', [$id]);
+                audit('promo_campagne_restauree', $u, 'promo', (string)$id, 'Campagne « ' . $camp['name'] . ' » restaurée');
+                pr_redirect($self, 'Campagne restaurée.');
+            }
+            if ($a === 'purge' && $trashed) {
+                if (trim((string)($_POST['confirm'] ?? '')) !== 'SUPPRIMER') pr_redirect($self, null, 'Tapez SUPPRIMER pour confirmer.');
+                $sm = promo_purge_summary($id);
+                promo_purge($id, (string)$u['username']);
+                audit('promo_campagne_supprimee', $u, 'promo', (string)$id, 'Campagne « ' . $camp['name'] . ' » supprimée définitivement (' . $sm['codes'] . ' code(s) ; ' . $sm['n'] . ' réservation(s) payée(s) conservée(s))');
+                pr_redirect('/promos/corbeille', 'Campagne supprimée définitivement. Les réservations, factures et commissions restent inchangées.');
+            }
+            pr_redirect($self);
+        }
+        if ($trashed) pr_redirect($self, null, 'Cette campagne est à la corbeille : restaurez-la pour la modifier.');
         if ($a === 'toggle') {
             q('UPDATE promo_campaigns SET active=? WHERE id=?', [(int)$camp['active'] ? 0 : 1, $id]);
             audit('promo_campagne_etat', $u, 'promo', (string)$id, (int)$camp['active'] ? 'Campagne arrêtée : plus aucun code ne fonctionne' : 'Campagne réactivée');
@@ -327,6 +371,22 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
         $act .= pr_form($self, '<input type="hidden" name="do" value="add_custom"><input name="newcode" maxlength="20" required autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="SABOR20" aria-label="Code personnalisé"><button class="sv-btn ghost">Ajouter ce code</button>');
         $act .= pr_form($self, '<input type="hidden" name="do" value="toggle"><button class="sv-btn ghost' . ((int)$camp['active'] ? ' danger-o' : '') . '">' . ((int)$camp['active'] ? 'Arrêter la campagne' : 'Réactiver') . '</button>', (int)$camp['active'] ? 'Arrêter la campagne ? Aucun de ses codes ne fonctionnera plus.' : '');
     }
+    if ($trashed) $act = '';
+    $boss = pr_boss($u) && can_edit($u);
+    $tbox = '';
+    if ($boss && !$trashed) $tbox = pr_form($self, '<input type="hidden" name="do" value="trash"><button class="sv-btn ghost danger-o">Supprimer la campagne</button>', 'Mettre cette campagne à la corbeille ? Ses codes cesseront de fonctionner. Vous pourrez la restaurer.');
+    if ($boss && $trashed) {
+        $sm = promo_purge_summary($id);
+        $tbox = '<div class="sv-card flat"><h2>Campagne à la corbeille</h2><p class="hint">Ses codes ne fonctionnent plus. Vous pouvez la restaurer, ou la supprimer pour toujours.</p>'
+          . pr_form($self, '<input type="hidden" name="do" value="restore"><button class="sv-btn">Restaurer la campagne</button>')
+          . '<details class="pr-ren"><summary class="sv-btn ghost danger-o">Supprimer définitivement</summary>'
+          . '<p><b>Sera supprimé :</b> la campagne et ses ' . $sm['codes'] . ' code' . ($sm['codes'] > 1 ? 's' : '') . ' (dont ' . $sm['used'] . ' utilisé' . ($sm['used'] > 1 ? 's' : '') . ').</p>'
+          . '<p><b>Reste inchangé :</b> les ' . $sm['n'] . ' réservation' . ($sm['n'] > 1 ? 's' : '') . ' payée' . ($sm['n'] > 1 ? 's' : '') . ' avec ces codes (' . h(rs_mad($sm['paid_c'])) . ', remises ' . h(rs_mad($sm['disc_c'])) . '), leurs factures'
+          . ((int)$camp['comm_bp'] ? ', et la commission de ' . h(rs_mad($sm['comm_c'])) . ' (déjà versée ou à verser) dans « Ambassadeurs » et « Chauffeurs »' : '') . '.</p>'
+          . '<p class="hint">Cette action est définitive : la campagne ne pourra plus être restaurée.</p>'
+          . pr_form($self, '<input type="hidden" name="do" value="purge"><input name="confirm" required autocomplete="off" placeholder="SUPPRIMER" aria-label="Tapez SUPPRIMER"><button class="sv-btn danger-o">Supprimer pour toujours</button>')
+          . '</details></div>';
+    }
     $edform = $edit ? '<details class="sv-card flat pr-new"><summary class="sv-btn ghost">Modifier la campagne</summary><form method="post" action="' . $self . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="edit">'
       . field('Nom (pour vous)', 'name', 'text', 'required maxlength="100"', $camp['name'])
       . field($camp['type'] === 'pct' ? 'Remise en %' : 'Remise en MAD', 'value', 'text', 'required inputmode="decimal"', $camp['type'] === 'pct' ? (string)(int)$camp['value'] : (string)((int)$camp['value'] / 100))
@@ -350,10 +410,10 @@ function promo_campaign(array $u, int $id, bool $csv, string $method): never {
           . ($rl ? '<ul class="pr-codes">' . $rl . '</ul>' : '<div class="rs-empty"><b>Aucune réservation pour le moment</b><span>Elles apparaîtront ici dès qu\'un client paie avec ce code.</span></div>');
     }
     shell($u, 'promos', $camp['name'], '<div class="rs"><p class="pr-back"><a href="/promos">← Codes promo</a></p><header class="rs-h"><h1>' . h($camp['name']) . '</h1><p><b>−' . h(pr_offer($camp)) . '</b> sur ' . h(mb_strtolower(pr_scope($camp['scope']))) . ($camp['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($camp['expires_on'])) : ' · sans date de fin') . '</p><p>' . pr_usage_html($camp) . '</p></header>'
-      . pr_flash_html() . (!(int)$camp['active'] ? '<p class="rs-note warn">Cette campagne est arrêtée : ses codes ne fonctionnent plus.</p>' : '')
+      . pr_flash_html() . (!(int)$camp['active'] ? '<p class="rs-note warn">Cette campagne est arrêtée : ses codes ne fonctionnent plus.</p>' : '') . ($trashed ? '<p class="rs-note warn">Cette campagne est à la corbeille : ses codes ne fonctionnent plus.</p>' : '')
       . '<div class="rs-kp"><div><small>Codes</small><b>' . $n['all'] . '</b></div><div><small>Disponibles</small><b>' . ($n['issued'] + $n['held']) . '</b></div><div><small>Utilisés</small><b>' . $n['redeemed'] . '</b></div></div>'
       . $edform . $report
-      . '<div class="pr-act">' . $act . '</div><nav class="rs-tabs">' . $tabs . '</nav>'
+      . $tbox . '<div class="pr-act">' . $act . '</div><nav class="rs-tabs">' . $tabs . '</nav>'
       . '<form class="rs-flt" method="get"><input type="hidden" name="s" value="' . h($st) . '"><input class="q" type="search" name="q" placeholder="Rechercher : code, nom, e-mail, réservation" value="' . h($q) . '"><button class="sv-btn">Chercher</button></form>'
       . ($rows ? '<ul class="pr-codes">' . $rows . '</ul>' : '<div class="rs-empty"><b>Aucun code</b><span>Rien ne correspond à ce filtre.</span></div>') . '</div>' . rs_js());
 }
@@ -430,7 +490,7 @@ function promo_all(array $u): never {
     $W = str_replace(["status=", "status IN"], ["c.status=", "c.status IN"], $W);
     $tot = (int)q("SELECT COUNT(*) n FROM promo_codes c WHERE 1=1$W", $p)->fetch()['n'];
     $rows = ''; $camps = [];
-    foreach (q("SELECT c.*, k.name camp_name FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE 1=1$W ORDER BY COALESCE(c.redeemed_at, c.created_at) DESC, c.id DESC LIMIT 200", $p)->fetchAll() as $c) {
+    foreach (q("SELECT c.*, k.name camp_name FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE k.trashed_at IS NULL$W ORDER BY COALESCE(c.redeemed_at, c.created_at) DESC, c.id DESC LIMIT 200", $p)->fetchAll() as $c) {
         $camps[$c['campaign_id']] ??= q('SELECT * FROM promo_campaigns WHERE id=?', [$c['campaign_id']])->fetch();
         $rows .= pr_row($c, $camps[$c['campaign_id']], false, '/promos/c/' . $c['campaign_id']);
     }
