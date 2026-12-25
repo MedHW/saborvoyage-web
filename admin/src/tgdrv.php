@@ -35,7 +35,7 @@ function tgd_kb_finish(string $ev): array { return [[['text' => '✔ ' . tgd_t('
 function tgd_mirror(int $uid, string $kind, string $title, string $body, string $ev): void {
     $u = q('SELECT * FROM cal_users WHERE id=? AND tg_chat<>?', [$uid, ''])->fetch();
     if (!$u) return;
-    $ic = ['pre' => '⏰', 'late' => '⚠️', 'late2' => '🚨', 'nodrv' => '🚫', 'assign' => '🆕', 'unassign' => '↩️', 'msg' => '✉️', 'day' => '📅', 'issue' => '❗', 'review' => '📋', 'approved' => '✅', 'returned' => '✏️', 'end' => '🏁', 'cancel' => '❌'][$kind] ?? '•';
+    $ic = ['pre' => '⏰', 'late' => '⚠️', 'late2' => '🚨', 'nodrv' => '🚫', 'assign' => '🆕', 'unassign' => '↩️', 'msg' => '✉️', 'day' => '📅', 'issue' => '❗', 'review' => '📋', 'approved' => '✅', 'returned' => '✏️', 'unpaid' => '💸', 'end' => '🏁', 'cancel' => '❌'][$kind] ?? '•';
     $kb = in_array($kind, ['pre', 'assign', 'returned', 'end'], true) && $ev !== '' && app_role($u) === 'driver' ? tgd_kb_start($ev) : null;
     tgd_private($u, $ic . ' <b>' . tg_h($title) . '</b>' . ($body !== '' ? "\n" . tg_h($body) : ''), $kb);
 }

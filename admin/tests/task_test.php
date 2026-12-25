@@ -65,7 +65,7 @@ ok(err(fn() => $do($T, 'comment', ['text' => 'tarde'])) === 'locked' && err(fn()
 ok($as($T, 'Omar T')[0] === false && $as($T, '')[0] === false, 'un servicio hecho no cambia de chófer');
 ok((int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='review' AND user_id=?", [$boss['id']])->fetch()['c'] === 1 && (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='review' AND user_id=?", [$co['id']])->fetch()['c'] === 0, 'solo la dirección recibe «por validar»');
 /* ---------- Quién ve qué ---------- */
-$t = task_get($T); $v = task_view($t, 'full'); $fl = $v['flags']; sort($fl); ok($fl === ['dup', 'far', 'km_long', 'noticket'], 'avisos a dirección: foto repetida, lejos del destino, muchos km, sin ticket → ' . implode(',', $fl));
+$t = task_get($T); $v = task_view($t, 'full'); $fl = $v['flags']; sort($fl); ok($fl === ['dup', 'far', 'km_long', 'noticket', 'paymiss'], 'avisos (paymiss = app antigua sin paso de pago) a dirección: foto repetida, lejos del destino, muchos km, sin ticket → ' . implode(',', $fl));
 ok(task_level($ali, $t) === 'own' && task_level($omar, $t) === '' && task_level($boss, $t) === 'full' && task_level($co, $t) === 'stage', 'nivel por persona');
 ok(!isset(task_view($t, 'stage')['recs']) && !isset(task_view($t, 'stage')['km_start']), 'coordinación: solo en qué etapa va');
 $car = task_view($t, 'car'); ok(!array_intersect(array_column($car['recs'], 'kind'), ['tip', 'exp', 'manifest', 'rate', 'photo', 'comment']) && in_array('odo_end', array_column($car['recs'], 'kind'), true), 'jefe de conductores: cuentakilómetros y coche, ni importes ni manifiesto');
@@ -96,6 +96,49 @@ ok($do($A, 'start')['stage'] === 'manifest' && err(fn() => $do($A, 'odo_start', 
 $do($A, 'manifest', ['img' => $img(17)]); $do($A, 'arrive'); ok($do($A, 'send')['status'] === 'sent', 'check-in completo');
 ok($do("$A-co", 'start', [], $omar)['stage'] === 'road' && err(fn() => $do("$A-co", 'manifest', ['img' => $img(18)], $omar)) === 'order', 'check-out: sin manifiesto');
 ok($do($X, 'start')['stage'] === 'manifest' && task_flow('exc') === TASK_CAR, 'excursión: recorrido completo');
+/* ---------- Último control: el pago ---------- */
+$bk = function (int $total, int $paid, string $kind = 'transfer') use ($mk, $P, $as) { $r = $mk($kind, $P); q('UPDATE bookings SET total_c=?, paid_c=? WHERE ref=?', [$total, $paid, $r]); $e = $r . '-out'; $as($e, 'Ali T'); return $e; };
+$sd = 100; $toClose = function (string $e) use ($do, $img, $chk, &$sd) { $do($e, 'start'); $do($e, 'manifest', ['img' => $img($sd += 7)]); $do($e, 'odo_start', ['km' => '1000', 'img' => $img($sd += 7)]); $do($e, 'car', ['checks' => $chk]); $do($e, 'arrive', [], null, ['lat' => 31.63, 'lng' => -8.0]); $do($e, 'odo_end', ['km' => '1010', 'img' => $img($sd += 7)]); };
+$rec = fn(string $e) => q("SELECT * FROM app_rec WHERE ev=? AND kind='pay'", [$e])->fetchAll();
+$fl = function (string $e) { $f = task_view(task_get($e), 'full')['flags']; sort($f); return $f; };
+$boss_n = fn(string $k) => (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind=? AND user_id=?", [$k, $boss['id']])->fetch()['c'];
+/* a) reserva con anticipo: quedan 336 MAD por cobrar */
+$E1 = $bk(48000, 14400); $toClose($E1);
+$sv = array_column(app_services($day, 'Ali T'), null, 'id')[$E1]; $pub = app_public($sv, false, false, true);
+ok($pub['pay'] === ['known' => true, 'full' => false, 'due' => 33600, 'cur' => 'MAD'] && !isset($pub['total']) && !isset($pub['paid']), 'el chófer ve cuánto debe cobrar y si está pagado, nunca el total ni lo pagado online');
+ok(!isset(app_public($sv, true, false, false)['pay']) && !isset(app_public($sv, false, false, false)['pay']), 'recepción y coordinación no reciben el estado de cobro');
+ok(err(fn() => $do($E1, 'send', ['pay' => 'online'])) === 'pay_online' && err(fn() => $do($E1, 'send', ['pay' => 'none'])) === 'pay_none' && err(fn() => $do($E1, 'send', ['pay' => 'bitcoin'])) === 'pay', 'con saldo pendiente no se puede decir «ya pagado online» ni «nada que cobrar», ni inventar una forma');
+ok(err(fn() => $do($E1, 'send', ['pay' => 'cash', 'pay_amount' => '400'])) === 'pay_over' && err(fn() => $do($E1, 'send', ['pay' => 'card', 'pay_amount' => 'abc'])) === 'amount' && err(fn() => $do($E1, 'send', ['pay' => 'unpaid'])) === 'pay_text', 'no se cobra de más, el importe debe ser válido, y «no pagó» se explica');
+ok(task_get($E1)['status'] === 'run' && !$rec($E1) && !q("SELECT 1 FROM app_rec WHERE ev=? AND kind IN ('sent','tip')", [$E1])->fetch(), 'un envío rechazado no deja nada a medias');
+$t = $do($E1, 'send', ['pay' => 'cash', 'pay_amount' => '', 'stars' => 5]); $r = $rec($E1);
+ok($t['status'] === 'sent' && count($r) === 1 && $r[0]['cat'] === 'cash' && (int)$r[0]['amount'] === 33600 && !$fl($E1) && !array_diff($fl($E1), []), 'efectivo sin escribir importe = lo que faltaba (336 MAD); sin avisos');
+ok(task_pay_state(substr($E1, 0, 10))['due'] === 0 && task_pay_state(substr($E1, 0, 10))['full'] === false, 'lo cobrado queda descontado de lo que falta');
+$own = task_view(task_get($E1), 'own', (int)$ali['id']); ok(in_array('pay', array_column($own['recs'], 'kind'), true) && !isset($own['flags']), 'el chófer ve lo que cobró en mano');
+$car = task_view(task_get($E1), 'car'); $st = task_view(task_get($E1), 'stage'); ok(!in_array('pay', array_column($car['recs'], 'kind'), true) && !isset($st['recs']), 'jefe de conductores y coordinación no ven nada del cobro');
+/* b) todo pagado online: un toque, y el servidor lo comprueba */
+$E2 = $bk(48000, 48000); $toClose($E2); $pub = app_public(array_column(app_services($day, 'Ali T'), null, 'id')[$E2], false, false, true);
+ok($pub['pay']['full'] && $pub['pay']['due'] === 0 && $pub['rest'] === '', 'pagado del todo: la app lo sabe');
+ok(err(fn() => $do($E2, 'send', ['pay' => 'cash', 'pay_amount' => '10'])) === 'pay_paid' && err(fn() => $do($E2, 'send', ['pay' => 'unpaid', 'pay_text' => 'x'])) === 'pay_paid' && err(fn() => $do($E2, 'send', ['pay' => 'none'])) === 'pay_none', 'pagado del todo: no se inventa un cobro');
+$do($E2, 'send', ['pay' => 'online']); $r = $rec($E2); ok(count($r) === 1 && $r[0]['cat'] === 'online' && $r[0]['amount'] === null && !$fl($E2), 'pagado online confirmado: sin importes en el registro y sin avisos');
+/* c) cobro parcial y cliente que no paga: el chófer no se queda bloqueado, dirección se entera */
+$E3 = $bk(48000, 14400); $toClose($E3); $a0 = $boss_n('unpaid'); $do($E3, 'send', ['pay' => 'card', 'pay_amount' => '100']);
+ok($fl($E3) === ['payshort'] && $boss_n('unpaid') === $a0 + 1 && task_get($E3)['status'] === 'sent', 'cobro parcial: se envía, queda marcado y dirección recibe aviso');
+$E4 = $bk(48000, 14400); $toClose($E4); $do($E4, 'send', ['pay' => 'unpaid', 'pay_text' => 'El cliente no tenía efectivo']);
+ok($fl($E4) === ['unpaid'] && $boss_n('unpaid') === $a0 + 2 && $rec($E4)[0]['body'] === 'El cliente no tenía efectivo' && $rec($E4)[0]['amount'] === null, '«no pagó»: se envía con su explicación, marcado y avisado');
+/* d) importe desconocido (reserva externa o sin total) */
+$E5 = $bk(0, 0); $toClose($E5); $pub = app_public(array_column(app_services($day, 'Ali T'), null, 'id')[$E5], false, false, true);
+ok($pub['pay']['known'] === false && err(fn() => $do($E5, 'send', ['pay' => 'online'])) === 'pay_online' && err(fn() => $do($E5, 'send', ['pay' => 'cash'])) === 'pay_amount', 'importe desconocido: «online» no se puede comprobar y el efectivo exige importe');
+$do($E5, 'send', ['pay' => 'none', 'stars' => 3]); ok($rec($E5)[0]['cat'] === 'none' && !$fl($E5), 'importe desconocido: «nada que cobrar» es una salida válida');
+/* e) check-in cobra, check-out ya no tiene nada que cobrar (lo cobrado en la app cuenta) */
+$A2 = $mk('acc', ['guests' => 2, 'arr' => '15:00'], $day); q('UPDATE bookings SET total_c=48000, paid_c=0 WHERE ref=?', [$A2]); $as($A2, 'Ali T'); $as("$A2-co", 'Omar T');
+$do($A2, 'start'); $do($A2, 'manifest', ['img' => $img(26)]); $do($A2, 'arrive', [], null, ['lat' => 31.6, 'lng' => -8.0]); $do($A2, 'send', ['pay' => 'cash', 'pay_amount' => '480']);
+$do("$A2-co", 'start', [], $omar); $do("$A2-co", 'arrive', [], $omar, ['lat' => 31.6, 'lng' => -8.0]);
+ok(err(fn() => $do("$A2-co", 'send', ['pay' => 'cash', 'pay_amount' => '10'], $omar)) === 'pay_paid', 'check-out: lo cobrado en el check-in ya no se vuelve a cobrar');
+$do("$A2-co", 'send', ['pay' => 'online'], $omar); ok($rec("$A2-co")[0]['cat'] === 'prior', 'check-out: queda anotado como ya cobrado antes, no como pago online');
+/* f) servicio devuelto: completar y reenviar no vuelve a pedir el pago */
+$by2 = ['id' => null, 'name' => 'Jefa T', 'username' => 'cal:tkboss']; task_review($by2, $E1, 'back', 'Falta una foto'); $do($E1, 'photo', ['img' => $img(25)]);
+ok($do($E1, 'send')['status'] === 'sent' && count($rec($E1)) === 1, 'reenviar tras una devolución no repite ni duplica el pago');
+ok(task_get($E1) && (int)q("SELECT COUNT(*) c FROM app_rec WHERE kind='pay' AND ev=?", [$E1])->fetch()['c'] === 1, 'el registro de cobro es único e inmutable');
 /* ---------- Nada se borra ---------- */
 $src = ''; foreach (glob("$root/src/*.php") as $f) $src .= file_get_contents($f); $src .= file_get_contents(dirname($root) . '/calendar/index.php');
 ok(!preg_match('/(DELETE\s+FROM|UPDATE|TRUNCATE(\s+TABLE)?|DROP\s+TABLE(\s+IF\s+EXISTS)?)\s+(app_rec|app_file)\b/i', $src) && !preg_match('/DELETE\s+FROM\s+(app_task|app_chat|app_svc)\b/i', $src), 'el código no contiene ningún borrado de registros, fotos, dossiers ni mensajes');
