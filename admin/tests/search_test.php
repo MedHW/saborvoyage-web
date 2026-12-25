@@ -6,7 +6,7 @@ $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : config.local.php existe.\n"); exit(2); }
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => 'sqlite:' . sys_get_temp_dir() . '/sv_search_' . getmypid() . '.db', 'secret' => 't', 'payments' => ['gateway' => 'sandbox']], true) . ';');
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'support', 'clients', 'search'] as $f) if (is_file("$root/src/$f.php")) require_once "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'support', 'clients', 'resa_views', 'search'] as $f) if (is_file("$root/src/$f.php")) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }

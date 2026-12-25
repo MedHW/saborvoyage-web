@@ -329,7 +329,7 @@ foreach ($res as $u => $canResa) {
     ok(leaks($b) === '' || $canResa, "recherche $u : aucune fuite montant/mail");
 }
 foreach ([['recep', 'statist', '/stats'], ['recep', 'factures', '/bureaucratie'], ['nada', 'villa', '/contenu'], ['gestor', 'utilisateurs', '/users'], ['lector', 'logs', '/log'], ['jefe', 'statist', '/stats']] as [$u, $w, $h]) {
-    [$c, $b] = admin($u)->go("$A/recherche?q=" . rawurlencode($w)); $row = str_contains($b, 'class="rs-row" href="' . $h . '"');
+    [$c, $b] = admin($u)->go("$A/recherche?q=" . rawurlencode($w)); $row = str_contains($b, 'class="sr-r" href="' . $h . '"');
     ok($row === ($u === 'jefe'), "recherche $u « $w » : page $h " . ($u === 'jefe' ? 'proposée' : 'absente'));
 }
 /* coches: sección del admin y muñequito, solo dirección */
