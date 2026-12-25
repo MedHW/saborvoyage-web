@@ -20,14 +20,19 @@ Hace falta el SDK de Android (plataforma 37) y Java 21. Para firmar la publicaci
 (fuera de Git) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Antes de cada subida a Play hay que
 aumentar `versionCode` en `android/app/build.gradle`.
 
-## App de pruebas (SV ESSAI)
+## Apps de pruebas
 
-Se instala al lado de la real (identificador `com.saborvoyage.equipe.essai`, icono y banda amarillos) y solo habla con
-el entorno de pruebas; el script se niega a apuntar a producción.
+Se instalan al lado de la real y solo hablan con el entorno de pruebas (el script se niega a apuntar a producción).
+El modo es solo un rótulo y un color: lo que ve cada cuenta lo decide el servidor.
 
-    SV_ESSAI=1 SV_BASE=https://<entorno-de-pruebas> node build-www.js && npx cap copy android
-    cd android && ./gradlew assembleRelease -Pessai
-    cd .. && node build-www.js && npx cap copy android     # dejar de nuevo la app real
+| Modo | Identificador | Nombre | Color |
+|---|---|---|---|
+| `driver` | `com.saborvoyage.equipe.essai` | DRIVER TEST | amarillo |
+| `admin` | `com.saborvoyage.equipe.essaiadmin` | ADMIN TEST | naranja |
+
+    SV_ESSAI=driver SV_BASE=https://<entorno-de-pruebas> node build-www.js && npx cap copy android
+    cd android && ./gradlew clean assembleRelease -Pessai=driver      # o admin en los dos sitios
+    cd .. && node build-www.js && npx cap copy android               # dejar de nuevo la app real
 
 ## Qué hace de nativo
 

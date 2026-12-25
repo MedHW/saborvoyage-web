@@ -3,12 +3,15 @@
    a la app web entra solo en la nativa. Solo cambia la base de la API: window.SV_BASE. */
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = path.join(__dirname, 'www');
-/* SV_ESSAI=1 : paquet d'essai, relié au seul environnement de test (SV_BASE obligatoire), avec un bandeau qui le distingue. */
-const ESSAI = process.env.SV_ESSAI === '1';
+/* SV_ESSAI=driver|admin : paquet d'essai, relié au seul environnement de test (SV_BASE obligatoire). Le mode n'est qu'un bandeau
+   et une couleur : ce que chacun voit est décidé par le serveur selon le compte. */
+const MODES = { driver: { label: 'ESSAI · MODE DRIVER TEST', color: '#F2B705' }, admin: { label: 'ESSAI · MODE ADMIN TEST', color: '#FF6A00' } };
+const ESSAI = process.env.SV_ESSAI || '';
+if (ESSAI && !MODES[ESSAI]) throw new Error('SV_ESSAI : driver ou admin');
 const PROD = 'https://calendar.saborvoyage.com';
 const BASE = process.env.SV_BASE || (ESSAI ? '' : PROD);
 if (ESSAI && (!/^https:\/\//.test(BASE) || new URL(BASE).host === new URL(PROD).host)) throw new Error('Essai : donnez SV_BASE=https://… d\'un environnement de test, jamais la production');
-const badge = ESSAI ? `<style>body::before{content:"ESSAI · MODE TEST";position:fixed;z-index:2147483647;left:0;right:0;top:0;padding:env(safe-area-inset-top) 0 0;height:22px;line-height:22px;text-align:center;font:700 12px/22px system-ui,sans-serif;letter-spacing:.14em;color:#1C1B18;background:#F2B705;pointer-events:none}#root{top:calc(env(safe-area-inset-top) + 22px);height:calc(var(--appH,100dvh) - 22px - env(safe-area-inset-top))}</style>` : '';
+const badge = ESSAI ? `<style>body::before{content:"${MODES[ESSAI].label}";position:fixed;z-index:2147483647;left:0;right:0;top:0;padding:env(safe-area-inset-top) 0 0;height:22px;line-height:22px;text-align:center;font:700 12px/22px system-ui,sans-serif;letter-spacing:.1em;color:#1C1B18;background:${MODES[ESSAI].color};pointer-events:none}#root{top:calc(env(safe-area-inset-top) + 22px);height:calc(var(--appH,100dvh) - 22px - env(safe-area-inset-top))}</style>` : '';
 const php = fs.readFileSync(path.join(root, 'calendar/index.php'), 'utf8');
 const i = php.indexOf("if ($path === '/app' || $path === '/app/')"); if (i < 0) throw new Error('No encuentro la página /app en calendar/index.php');
 const page = php.slice(i, php.indexOf('exit;', i));
