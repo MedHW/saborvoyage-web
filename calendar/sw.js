@@ -6,7 +6,7 @@ self.addEventListener('activate', e => { e.waitUntil(Promise.all([self.clients.c
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
-  if (!(u.pathname === '/app' || u.pathname.startsWith('/assets/app') || u.pathname.startsWith('/assets/svcal') || u.pathname === '/assets/logo-v2.png' || u.pathname === '/app/manifest.webmanifest')) return;
+  if (!(u.pathname === '/app' || u.pathname.startsWith('/assets/app') || u.pathname.startsWith('/assets/svcal') || u.pathname.startsWith('/assets/svtask') || u.pathname === '/assets/logo-v2.png' || u.pathname === '/app/manifest.webmanifest')) return;
   e.respondWith(fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(SHELL).then(ch => ch.put(r, c)); } return res; }).catch(() => caches.match(r, { ignoreSearch: u.pathname.startsWith('/assets/') })));
 });
 self.addEventListener('push', e => {

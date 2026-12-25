@@ -14,7 +14,7 @@ const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture s
 const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 const TC_ROLE_CAL = ['driver' => 'tr', 'stays' => 'ac', 'tours' => 'ex'];
 /** Un chauffeur voit aussi, dans son calendrier, les excursions qui lui sont attribuées. */
-const TC_DRIVER_CALS = ['tr', 'ex'];
+const TC_DRIVER_CALS = ['tr', 'ex', 'ac'];   // check-in et check-out compris : toujours et seulement ceux qui lui sont attribués
 
 function ensure_tc_schema(): void {
     static $done = false; if ($done) return; $done = true;
@@ -177,8 +177,8 @@ function tc_events(string $cal, string $from, string $to, ?array $viewer = null)
                 'nights' => (int)($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on'])), 'kc' => 'ci', 'out' => (string)($d['checkout'] ?? '11:00')];
         }
     }
-    $as = tc_assignments(array_column($out, 'id')); $lg = bk_log_get(array_column($out, 'ref'));
-    foreach ($out as &$e) { $e['who'] = $as[$e['id']] ?? ''; $e['log'] = $lg[$e['ref']] ?? []; }
+    $ids = array_column($out, 'id'); $as = tc_assignments($cal === 'ac' ? array_merge($ids, array_map(fn($i) => $i . '-co', $ids)) : $ids); $lg = bk_log_get(array_column($out, 'ref'));
+    foreach ($out as &$e) { $e['who'] = $as[$e['id']] ?? ''; if ($cal === 'ac') $e['who_co'] = $as[$e['id'] . '-co'] ?? $e['who']; $e['log'] = $lg[$e['ref']] ?? []; }
     unset($e);
     if (!$viewer) return $out;
     $out = tc_filter($viewer, $out, $cal);
@@ -203,6 +203,7 @@ function tc_filter(array $u, array $events, string $cal): array {
 /** Une ligne par appartement (même vide) pour le calendrier des logements. */
 function tc_rows(?array $viewer = null): array {
     $o = [];
+    if ($viewer && tc_role($viewer) === 'driver') return $o;   // l'occupation des logements ne regarde pas les chauffeurs
     foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $u) if (!$viewer || tc_role($viewer) !== 'stays' || in_array('*', tc_scope($viewer), true) || in_array((string)$r['id'], tc_scope($viewer), true)) $o[] = ['key' => $r['id'] . '--' . ($u['id'] ?? ''), 'label' => (string)$r['name'], 'unit' => (string)($u['n'] ?? '')];
     return $o;
 }
@@ -317,10 +318,12 @@ function tc_tasks_do(array $u, string $act, array $in): array {
 /** Attribue (ou retire, who vide) un événement. L'identifiant doit correspondre à une réservation payée réelle. */
 function tc_assign(array $u, string $ev, string $who): array {
     ensure_tc_schema(); ensure_booking_schema();
-    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
+    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $b = booking_get($m[1]);
     if (!$b || $b['status'] !== 'paid' || (b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false)) return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
     if (!tc_can_edit($u)) return [false, 'Lecture seule : vous ne pouvez pas attribuer.'];
+    $co = ($m[2] ?? '') === '-co'; if ($co && $b['kind'] !== 'acc') return [false, 'Événement inconnu.'];
+    if (function_exists('task_get') && ($tk = task_get($ev)) && $tk['status'] !== 'run') return [false, 'Service déjà réalisé : le chauffeur ne change plus.'];
     $who = trim(preg_replace('/\s+/u', ' ', strip_tags($who)));
     $who = mb_substr($who, 0, 60);
     $cur = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
@@ -328,7 +331,7 @@ function tc_assign(array $u, string $ev, string $who): array {
     if ($cur !== '' && $cur !== $who && function_exists('app_driver_user')) {   // le service n'est plus à lui : ses anciens avis (client, adresse) disparaissent
         try { ensure_app_schema(); if ($od = app_driver_user($cur)) q('DELETE FROM app_msg WHERE user_id=? AND ev=?', [$od['id'], $ev]); } catch (Throwable $e) {}
     }
-    if ($who === '') q('DELETE FROM cal_assign WHERE ev=?', [$ev]);
+    if ($who === '' && !$co) q('DELETE FROM cal_assign WHERE ev=?', [$ev]);   // un check-out sans ligne suit le check-in : vide, il garde donc la sienne
     elseif (q('SELECT 1 FROM cal_assign WHERE ev=?', [$ev])->fetch()) q('UPDATE cal_assign SET who=?, by_user=?, updated_at=? WHERE ev=?', [$who, $u['username'], gmdate('Y-m-d H:i:s'), $ev]);
     else q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, $who, $u['username'], gmdate('Y-m-d H:i:s')]);
     audit('cal_attribution', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', (string)$b['ref'], ($who === '' ? 'Attribution retirée' : 'Attribué à ' . $who) . ' (' . $ev . ')');

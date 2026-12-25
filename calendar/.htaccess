@@ -26,5 +26,5 @@ RewriteRule ^ index.php [L,QSA]
 
 # La app de chóferes usa la posición (Sur place, ruta en vivo): sustituye la política de la raíz, que la prohíbe
 <IfModule mod_headers.c>
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=()"
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(self), payment=()"
 </IfModule>

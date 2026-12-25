@@ -28,14 +28,15 @@ function tgd_private(array $u, string $html, ?array $kb = null): bool {
     try { tg_call('sendMessage', $p); return true; }
     catch (Throwable $e) { if (stripos($e->getMessage(), 'blocked') !== false || stripos($e->getMessage(), 'chat not found') !== false) q('UPDATE cal_users SET tg_chat=? WHERE id=?', ['', $u['id']]); return false; }
 }
-function tgd_kb_start(string $ev): array { return [[['text' => '▶ ' . tgd_t('Start service', 'Commencer', 'Comenzar'), 'callback_data' => 'st:' . $ev]]]; }
+/** Le service se fait étape par étape dans l'application (photos, compteur) : Telegram y mène, il ne démarre ni ne termine rien. */
+function tgd_kb_start(string $ev): array { return [[['text' => '▶ ' . tgd_t('Open the service', 'Ouvrir le service', 'Abrir el servicio'), 'url' => tc_base() . '/app?ev=' . rawurlencode($ev)]]]; }
 function tgd_kb_finish(string $ev): array { return [[['text' => '✔ ' . tgd_t('Finish service', 'Terminer', 'Terminar'), 'callback_data' => 'fi:' . $ev]]]; }
 /** Copia por Telegram de un aviso de la app. */
 function tgd_mirror(int $uid, string $kind, string $title, string $body, string $ev): void {
     $u = q('SELECT * FROM cal_users WHERE id=? AND tg_chat<>?', [$uid, ''])->fetch();
     if (!$u) return;
-    $ic = ['pre' => '⏰', 'late' => '⚠️', 'late2' => '🚨', 'nodrv' => '🚫', 'assign' => '🆕', 'unassign' => '↩️', 'msg' => '✉️', 'day' => '📅', 'issue' => '❗', 'cancel' => '❌'][$kind] ?? '•';
-    $kb = in_array($kind, ['pre', 'assign'], true) && $ev !== '' && app_role($u) === 'driver' ? tgd_kb_start($ev) : null;
+    $ic = ['pre' => '⏰', 'late' => '⚠️', 'late2' => '🚨', 'nodrv' => '🚫', 'assign' => '🆕', 'unassign' => '↩️', 'msg' => '✉️', 'day' => '📅', 'issue' => '❗', 'review' => '📋', 'approved' => '✅', 'returned' => '✏️', 'end' => '🏁', 'cancel' => '❌'][$kind] ?? '•';
+    $kb = in_array($kind, ['pre', 'assign', 'returned', 'end'], true) && $ev !== '' && app_role($u) === 'driver' ? tgd_kb_start($ev) : null;
     tgd_private($u, $ic . ' <b>' . tg_h($title) . '</b>' . ($body !== '' ? "\n" . tg_h($body) : ''), $kb);
 }
 /** Cada cambio de estado, en el tema del grupo. */
@@ -69,14 +70,14 @@ function tgd_reply(string $chat, string $html, ?array $kb = null): void {
     try { tg_call('sendMessage', $p); } catch (Throwable $e) {}
 }
 function tgd_today_for(array $u): array {   // [texto, teclado]
-    $adm = app_role($u) === 'admin'; $sv = array_values(array_filter(app_only_mine($adm ? $u : null, app_services(today_ma(), $adm ? null : tc_label($u))), fn($s) => $s['cal'] !== 'ac'));
+    $adm = app_role($u) === 'admin'; $sv = array_values(array_filter(app_only_mine($adm ? $u : null, app_services(today_ma(), $adm ? null : tc_label($u))), fn($s) => !$adm || $s['cal'] !== 'ac'));
     if (!$sv) return ['📅 ' . tgd_t('No services today.', 'Aucun service aujourd\'hui.', 'Ningún servicio hoy.'), null];
     $L = []; $kb = [];
     foreach ($sv as $s) {
         $st = $s['state'] === 'done' ? '✅' : ($s['state'] === 'doing' ? '▶️' : ($s['late'] ? '⚠️' : '⏳'));
         $L[] = $st . ' ' . tg_h(app_summary($s)) . ($adm && ($s['who'] ?? '') !== '' ? ' · <b>' . tg_h($s['who']) . '</b>' : '');
-        if (!$adm && $s['state'] === 'todo') $kb[] = [['text' => '▶ ' . ($s['time'] ?: '--:--') . ' ' . mb_substr((string)($s['from'] ?? $s['label'] ?? ''), 0, 24), 'callback_data' => 'st:' . $s['id']]];
-        if (!$adm && $s['state'] === 'doing') $kb[] = [['text' => '✔ ' . ($s['time'] ?: '--:--') . ' ' . tgd_t('Finish', 'Terminer', 'Terminar'), 'callback_data' => 'fi:' . $s['id']]];
+        if (!$adm && $s['state'] === 'todo') $kb[] = [['text' => '▶ ' . ($s['time'] ?: '--:--') . ' ' . mb_substr((string)($s['from'] ?? $s['label'] ?? ''), 0, 24), 'url' => tgd_kb_start($s['id'])[0][0]['url']]];
+        if (!$adm && $s['state'] === 'doing') $kb[] = [['text' => '✔ ' . ($s['time'] ?: '--:--') . ' ' . tgd_t('Continue', 'Continuer', 'Continuar'), 'url' => tgd_kb_start($s['id'])[0][0]['url']]];
     }
     return ['📅 <b>' . tgd_t('Today', 'Aujourd\'hui', 'Hoy') . '</b>' . "\n" . implode("\n", $L), $kb ?: null];
 }

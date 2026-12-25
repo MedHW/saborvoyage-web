@@ -46,7 +46,7 @@ ok(q('SELECT tg_chat FROM cal_users WHERE id=?', [$hz['id']])->fetch()['tg_chat'
 
 /* --- avisos privados + tema --- */
 $t = app_tick(true);
-ok(has('sendMessage', 'st:' . $r1 . '-out', 555), 'aviso 1 h: mensaje privado con botón Commencer');
+ok(has('sendMessage', '/app?ev=' . $r1 . '-out', 555), 'aviso 1 h: mensaje privado con botón que abre el servicio en la app');
 ok(has('sendMessage', 'Today', -1001) || has('sendMessage', '📅', -1001), 'programa del día en el grupo');
 ok(!has('sendMessage', $r2 . '-out', 555), 'el servicio lejano aún no avisa');
 foreach (calls('sendMessage') as $c) if (($c['b']['chat_id'] ?? '') === '-1001') { ok(($c['b']['message_thread_id'] ?? 0) === 9, 'el grupo recibe en el tema «Statut des trajets»'); break; }
@@ -55,10 +55,11 @@ foreach (calls('sendMessage') as $c) if (($c['b']['chat_id'] ?? '') === '-1001')
 tgd_handle(['callback_query' => ['id' => 'c1', 'from' => ['id' => 999], 'data' => 'st:' . $r1 . '-out', 'message' => ['chat' => ['id' => 999], 'message_id' => 3]]]);
 ok(app_find($r1 . '-out')['state'] === 'todo', 'un usuario sin vincular no puede pulsar');
 tgd_handle(['callback_query' => ['id' => 'c2', 'from' => ['id' => 555], 'data' => 'st:' . $r1 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 3]]]);
-ok(app_find($r1 . '-out')['state'] === 'doing', 'Commencer desde Telegram → En curso');
-ok(has('sendMessage', 'Started', -1001) && has('editMessageReplyMarkup', 'fi:' . $r1 . '-out'), 'el tema anuncia «Started» y el botón pasa a Terminer');
+ok(app_find($r1 . '-out')['state'] === 'todo' && has('answerCallbackQuery', 'application'), 'un botón antiguo «Commencer» ya no se salta las etapas: remite a la app');
+app_set_state(app_find($r1 . '-out'), 'doing', 'hamza'); ok(has('sendMessage', 'Started', -1001), 'el tema anuncia «Started»');
 tgd_handle(['callback_query' => ['id' => 'c3', 'from' => ['id' => 555], 'data' => 'fi:' . $r1 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 3]]]);
-ok(app_find($r1 . '-out')['state'] === 'done' && has('sendMessage', 'Finished', -1001), 'Terminer desde Telegram → Terminado y anuncio');
+ok(app_find($r1 . '-out')['state'] === 'doing', 'tampoco se termina desde Telegram sin cuentakilómetros');
+app_set_state(app_find($r1 . '-out'), 'done', 'hamza'); ok(has('sendMessage', 'Finished', -1001), 'el tema anuncia «Finished»');
 tgd_handle(['callback_query' => ['id' => 'c4', 'from' => ['id' => 555], 'data' => 'st:' . $r2 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 4]]]);
 q('UPDATE cal_assign SET who=? WHERE ev=?', ['Otro', $r2 . '-out']);
 tgd_handle(['callback_query' => ['id' => 'c5', 'from' => ['id' => 555], 'data' => 'fi:' . $r2 . '-out', 'message' => ['chat' => ['id' => 555], 'message_id' => 5]]]);

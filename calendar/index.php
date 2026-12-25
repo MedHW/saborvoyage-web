@@ -53,7 +53,7 @@ function tc_t(string $k): string {
 }
 
 if ($path === '/assets/logo-v2.png') { header('Content-Type: image/png'); header('Cache-Control: public, max-age=86400'); readfile($A . '/assets/logo-v2.png'); exit; }
-if (preg_match('#^/assets/(svcal\.(js|css))$#', $path, $pm)) { header('Content-Type: ' . ($pm[2] === 'js' ? 'text/javascript' : 'text/css') . '; charset=utf-8'); header('Cache-Control: public, max-age=604800'); readfile($A . '/assets/' . $pm[1]); exit; }   // calendrier commun à l'administration, au calendrier et à l'application
+if (preg_match('#^/assets/((?:svcal|svtask)\.(js|css))$#', $path, $pm)) { header('Content-Type: ' . ($pm[2] === 'js' ? 'text/javascript' : 'text/css') . '; charset=utf-8'); header('Cache-Control: public, max-age=604800'); readfile($A . '/assets/' . $pm[1]); exit; }   // calendrier commun à l'administration, au calendrier et à l'application
 if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($A . '/uploads/' . $pm[1] . '.jpg')) { header('Content-Type: image/jpeg'); header('Cache-Control: public, max-age=604800'); readfile($A . '/uploads/' . $pm[1] . '.jpg'); exit; }
 /* ---------- Application Android (PWA) : /app ---------- */
 function app_av(string $f): string { return (string)(@filemtime(__DIR__ . '/assets/' . $f) ?: 1); }
@@ -97,7 +97,7 @@ if (str_starts_with($path, '/app/api/')) {
     $in = [];
     if ($method === 'POST') {
         if (($_SERVER['HTTP_X_SV_APP'] ?? '') !== '1') json_out(['error' => 'csrf'], 403); // en-tête personnalisé : un autre site ne peut pas l'envoyer
-        $raw = file_get_contents('php://input'); $in = strlen($raw) < 20000 ? json_decode($raw, true) : null;
+        $raw = file_get_contents('php://input'); $in = strlen($raw) < ($api === 'task' ? TASK_IMG_B64 + 20000 : 20000) ? json_decode($raw, true) : null;   // seules les étapes d'un service portent une photo
         if (!is_array($in)) json_out(['error' => 'json'], 400);
     }
     if ($api === 'login' && $method === 'POST') {
@@ -179,6 +179,26 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(['ok' => true]);
     }
     if ($api === 'read' && $method === 'POST') { q('UPDATE app_msg SET read_at=? WHERE user_id=? AND read_at IS NULL', [gmdate('Y-m-d H:i:s'), $au['id']]); json_out(['ok' => true]); }
+    /* --- dossier d'un service : étapes, photos, validation (toutes les règles sont dans task.php) --- */
+    if ($api === 'file' && $method === 'GET') { $f = app_file_get((int)($_GET['id'] ?? 0)); if ($f && !app_file_can($au, $f)) json_out(['error' => 'forbidden'], 403); app_file_send($f); }
+    if ($api === 'task') {
+        $ev = (string)($method === 'POST' ? ($in['ev'] ?? '') : ($_GET['ev'] ?? ''));
+        try {
+            if ($method === 'POST') {
+                $n = fn($k, $a, $b) => isset($in[$k]) && is_numeric($in[$k]) && $in[$k] > $a && $in[$k] < $b ? (float)$in[$k] : null;
+                $la = $n('lat', 20, 37); $lo = $n('lng', -18, 0); $act = (string)($in['act'] ?? '');
+                if ($act === 'ok' || $act === 'back') {
+                    if (!tc_sees_money($au) || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+                    $t = task_review(['id' => null, 'name' => tc_label($au), 'username' => 'cal:' . $au['username']], $ev, $act, (string)($in['text'] ?? ''), (array)($in['f'] ?? []));
+                } else $t = task_do($au, $ev, $act, $in, $la !== null && $lo !== null ? ['lat' => $la, 'lng' => $lo] : null);
+            } else {
+                $t = task_get($ev); if (!$t) json_out(['error' => 'none'], 404);
+            }
+            $lv = task_level($au, $t); if ($lv === '') json_out(['error' => 'forbidden'], 403);
+            json_out(['task' => task_view($t, $lv, (int)$au['id']) + ($lv === 'full' && $t['status'] === 'sent' && function_exists('bank_task_field') ? ['field' => bank_task_field($t)] : [])]);
+        } catch (TaskError $e) { json_out(['error' => $e->getMessage()], $e->http); }
+    }
+    if ($api === 'reviews' && $method === 'GET') { if (!tc_sees_money($au)) json_out(['error' => 'forbidden'], 403); json_out(['tasks' => task_list('sent')]); }
     /* --- actions sur un service --- */
     if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');
@@ -289,12 +309,13 @@ if ($path === '/password') {
 }
 
 $mine = tc_user_cals($u);
+$occOk = in_array('ac', $mine, true) && tc_role($u) !== 'driver';   // un chauffeur voit ses check-in dans son calendrier, jamais l'occupation des logements
 $slug = ['trajets' => 'tr', 'excursions' => 'ex', 'logements' => 'ac'];
 
 if ($path === '/api/events') {
     $c = (string)($_GET['c'] ?? ''); $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
     $ok = fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
-    if (!in_array($c, $mine, true)) json_out(['error' => 'forbidden'], 403);
+    if (!in_array($c, $mine, true) || ($c === 'ac' && !$occOk)) json_out(['error' => 'forbidden'], 403);
     if (!$ok($a) || !$ok($b) || $b < $a || nights_between($a, $b) > 14) json_out(['error' => 'dates'], 400);
     $ev = tc_events($c, $a, $b, $u);
     $names = array_values(array_unique(array_filter(array_column($ev, 'who'))));
@@ -337,8 +358,8 @@ if ($path === '/api/tasks') {
 $hasTasks = tc_can_tasks($u);
 $home = $mine ? 'calendrier' : ($hasTasks ? 'taches' : '');
 if (!$mine && !$hasTasks) tc_page('Calendrier', '<main class="lg"><div class="lg-c"><h1>Aucun calendrier</h1><p>Votre compte n\'a accès à aucun calendrier. Demandez au propriétaire de vous en donner un.</p><a class="bt" href="/logout">Se déconnecter</a></div></main>');
-$tabs = function (string $on) use ($mine, $hasTasks): string {
-    $t = ''; foreach (($mine ? ['all' => ['calendrier', 'Calendrier']] : []) + (in_array('ac', $mine, true) ? ['ac' => ['logements', 'Occupation']] : []) as $k => [$s, $n]) $t .= '<a href="/' . $s . '"' . ($k === $on ? ' class="on" aria-current="page"' : '') . '>' . $n . '</a>';
+$tabs = function (string $on) use ($mine, $hasTasks, $occOk): string {
+    $t = ''; foreach (($mine ? ['all' => ['calendrier', 'Calendrier']] : []) + ($occOk ? ['ac' => ['logements', 'Occupation']] : []) as $k => [$s, $n]) $t .= '<a href="/' . $s . '"' . ($k === $on ? ' class="on" aria-current="page"' : '') . '>' . $n . '</a>';
     if ($hasTasks) $t .= '<a href="/taches"' . ($on === 'tk' ? ' class="on" aria-current="page"' : '') . '>Tâches</a>';
     return $t;
 };
@@ -351,7 +372,7 @@ if (trim($path, '/') === 'taches') {
 }
 $pg = trim($path, '/');
 if ($pg !== 'calendrier' && $pg !== 'logements') { header('Location: /' . $home, true, 302); exit; }   // /trajets et /excursions vivent désormais dans le calendrier unique
-if (!$mine || ($pg === 'logements' && !in_array('ac', $mine, true))) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
+if (!$mine || ($pg === 'logements' && !$occOk)) { http_response_code(403); tc_page('Accès refusé', '<main class="lg"><div class="lg-c"><h1>Accès refusé</h1><p>Ce calendrier n\'est pas autorisé pour votre compte.</p><a class="bt" href="/">Retour</a></div></main>'); }
 $occ = $pg === 'logements'; $tl = $occ ? 'Occupation' : 'Calendrier';
 $kinds = array_merge(in_array('tr', $mine, true) ? ['ville', 'depart', 'arrive', 'chauf'] : [], in_array('ex', $mine, true) ? ['exc'] : [], in_array('ac', $mine, true) ? ['ci', 'co'] : []);
 $boot = '<script>window.TC=' . json_encode(['mode' => $occ ? 'ac' : 'cal', 'kinds' => $kinds, 'edit' => tc_can_edit($u), 'driver' => tc_role($u) === 'driver', 'csrf' => csrf(), 'today' => today_ma()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/tc.js?v=' . tc_av('tc.js') . '"></script>';
