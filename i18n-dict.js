@@ -228,7 +228,7 @@ add({
 "Appartements et villas":["Apartments and villas","Apartamentos y villas"],
 "dès":["from","desde"],
 "à partir de":["from","desde"],
-"À partir de · par personne":["From · per person","Desde · por persona"],
+"À partir de, par personne":["From, per person","Desde, por persona"],
 "/ nuit":["/ night","/ noche"],
 "/ personne":["/ person","/ persona"],
 "Excursions au Maroc":["Excursions in Morocco","Excursiones en Marruecos"],
