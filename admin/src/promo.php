@@ -71,10 +71,61 @@ function promo_extra_cols(): void {
     if ($done) return;
     $done = true;
     promo_scope_migrate();
-    foreach (['unlimited TINYINT NOT NULL DEFAULT 0', 'full_only TINYINT NOT NULL DEFAULT 0', "partner VARCHAR(80) NOT NULL DEFAULT ''", 'comm_bp INT NOT NULL DEFAULT 0', "partner_email VARCHAR(160) NOT NULL DEFAULT ''"] as $def) {
+    foreach (['unlimited TINYINT NOT NULL DEFAULT 0', 'full_only TINYINT NOT NULL DEFAULT 0', "partner VARCHAR(80) NOT NULL DEFAULT ''", 'comm_bp INT NOT NULL DEFAULT 0', "partner_email VARCHAR(160) NOT NULL DEFAULT ''", 'trashed_at VARCHAR(19) NULL'] as $def) {
         $col = strtok($def, ' ');
         try { db()->query("SELECT $col FROM promo_campaigns LIMIT 1"); } catch (Throwable $e) { try { db()->exec("ALTER TABLE promo_campaigns ADD COLUMN $def"); } catch (Throwable $e2) {} }
     }
+    // Archivo de las campañas borradas del todo : solo lo que hace falta para que las reservas ya hechas
+    // conserven su atribución (comisiones de embajadores y de chóferes). No sirve para canjear nada.
+    $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS promo_arch (id INT NOT NULL PRIMARY KEY, name VARCHAR(100) NOT NULL, partner VARCHAR(80) NOT NULL DEFAULT '', partner_email VARCHAR(160) NOT NULL DEFAULT '', comm_bp INT NOT NULL DEFAULT 0, unlimited TINYINT NOT NULL DEFAULT 0, deleted_at VARCHAR(19) NOT NULL, deleted_by VARCHAR(40) NOT NULL DEFAULT '')$eng");
+        db()->exec("CREATE TABLE IF NOT EXISTS promo_arch_codes (id $ai, campaign_id INT NOT NULL, code VARCHAR(16) NOT NULL UNIQUE)$eng");
+    } catch (Throwable $e) {}
+}
+
+/** Campañas «con comisión» para los informes : las vivas (también las de la papelera) y las ya borradas del todo. Cada una con id, name, partner, partner_email, comm_bp. */
+function promo_comm_camps(string $where = '1=1'): array {
+    promo_ensure();
+    $live = q("SELECT id, name, partner, partner_email, comm_bp, unlimited FROM promo_campaigns WHERE $where")->fetchAll();
+    $arch = q("SELECT id, name, partner, partner_email, comm_bp, unlimited FROM promo_arch WHERE $where")->fetchAll();
+    $all = array_merge($live, $arch); usort($all, fn($a, $b) => (int)$a['id'] <=> (int)$b['id']);
+    return $all;
+}
+/** Fragmento SQL «codigo de la campaña ?» (vivo o archivado) : pide DOS veces el id de la campaña. */
+const PROMO_CODES_OF_SQL = 'SELECT code FROM promo_codes WHERE campaign_id=? UNION SELECT code FROM promo_arch_codes WHERE campaign_id=?';
+function promo_codes_of(int $campId): array {
+    return array_column(q(PROMO_CODES_OF_SQL, [$campId, $campId])->fetchAll(), 'code');
+}
+
+/** Resumen de lo que se conserva y de lo que desaparece al borrar del todo una campaña. */
+function promo_purge_summary(int $id): array {
+    $codes = promo_codes_of($id);
+    $s = ['codes' => count($codes), 'used' => (int)q("SELECT COUNT(*) c FROM promo_codes WHERE campaign_id=? AND status='redeemed'", [$id])->fetch()['c'], 'n' => 0, 'paid_c' => 0, 'disc_c' => 0, 'comm_c' => 0];
+    $camp = q('SELECT comm_bp FROM promo_campaigns WHERE id=?', [$id])->fetch();
+    foreach (q("SELECT b.total_c, b.paid_c, b.refunded_c, b.promo_c FROM bookings b WHERE b.status='paid' AND " . sql_real('b') . " AND b.promo_code IN (" . PROMO_CODES_OF_SQL . ")", [$id, $id])->fetchAll() as $b) {
+        $s['n']++; $s['paid_c'] += max(0, (int)$b['total_c'] - (int)$b['refunded_c']); $s['disc_c'] += (int)$b['promo_c'];
+        $s['comm_c'] += intdiv(max(0, (int)$b['total_c'] - (int)$b['refunded_c']) * (int)($camp['comm_bp'] ?? 0) + 5000, 10000);
+    }
+    $s['booked'] = (int)q('SELECT COUNT(*) c FROM bookings WHERE promo_code IN (' . PROMO_CODES_OF_SQL . ')', [$id, $id])->fetch()['c'];
+    return $s;
+}
+/** Borrado definitivo : la campaña y sus códigos desaparecen ; los códigos usados por reservas se archivan (sin canje posible) para no tocar comisiones ni informes. */
+function promo_purge(int $id, string $by): bool {
+    promo_ensure();
+    $c = q('SELECT * FROM promo_campaigns WHERE id=? AND trashed_at IS NOT NULL', [$id])->fetch();
+    if (!$c) return false;
+    $p = db(); $p->beginTransaction();
+    try {
+        q('INSERT INTO promo_arch (id,name,partner,partner_email,comm_bp,unlimited,deleted_at,deleted_by) VALUES (?,?,?,?,?,?,?,?)', [$id, $c['name'], $c['partner'], $c['partner_email'], (int)$c['comm_bp'], (int)$c['unlimited'], now_utc(), substr($by, 0, 40)]);
+        // todo codigo que alguna reserva (pagada o no) haya llevado queda archivado : su atribucion no cambia
+        q('INSERT INTO promo_arch_codes (campaign_id, code) SELECT campaign_id, code FROM promo_codes WHERE campaign_id=? AND code IN (SELECT promo_code FROM bookings WHERE promo_code<>\'\')', [$id]);
+        q('DELETE FROM promo_codes WHERE campaign_id=?', [$id]);
+        q('DELETE FROM promo_campaigns WHERE id=?', [$id]);
+        $p->commit();
+    } catch (Throwable $e) { if ($p->inTransaction()) $p->rollBack(); throw $e; }
+    return true;
 }
 
 /* ---------- Codigos ---------- */
@@ -87,6 +138,7 @@ function promo_custom_error(string $c, int $selfId = 0): string {
     if (strlen($c) < PROMO_MIN_LEN || strlen($c) > 16) return 'Le code doit faire entre ' . PROMO_MIN_LEN . ' et 16 caractères (lettres et chiffres, sans espaces).';
     $x = q('SELECT id FROM promo_codes WHERE code=?', [$c])->fetch();
     if ($x && (int)$x['id'] !== $selfId) return 'Ce code existe déjà. Choisissez-en un autre.';
+    if (q('SELECT 1 FROM promo_arch_codes WHERE code=?', [$c])->fetch()) return 'Ce code a déjà servi dans une campagne supprimée. Choisissez-en un autre.';
     return '';
 }
 function promo_show(string $c): string { return $c; }   // sin guiones: se muestra tal cual esta guardado
@@ -126,7 +178,7 @@ function promo_free_sql(string $ref = ''): array {
 function promo_find(string $code, string $ref = ''): ?array {
     if (strlen($code) < PROMO_MIN_LEN) return null;
     [$free, $fp] = promo_free_sql($ref);
-    $r = q("SELECT c.*, k.type, k.value, k.scope, k.expires_on, k.active, k.bind, k.unlimited, k.full_only, k.partner, k.comm_bp, k.name camp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=? AND $free", array_merge([$code], $fp))->fetch();
+    $r = q("SELECT c.*, k.type, k.value, k.scope, k.expires_on, k.active, k.bind, k.unlimited, k.full_only, k.partner, k.comm_bp, k.name camp FROM promo_codes c JOIN promo_campaigns k ON k.id=c.campaign_id WHERE c.code=? AND k.trashed_at IS NULL AND $free", array_merge([$code], $fp))->fetch();
     return $r ?: null;
 }
 function promo_discount_c(array $row, int $totalC): int {
