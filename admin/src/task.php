@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 /* Service par étapes du chauffeur, du départ à la validation par la direction.
-   Commencer → manifeste (photo) → compteur (photo + chiffre) → état de la voiture → en route (photos, notes, frais) → compteur d'arrivée → pourboire, note du client, envoi → la direction valide ou renvoie.
+   Commencer → manifeste (photo) → compteur (photo + chiffre) → en route (photos, notes, frais) → compteur d'arrivée → état de la voiture → paiement, pourboire, note du client, envoi → la direction valide ou renvoie.
    Règles tenues ICI, jamais dans l'interface : l'ordre des étapes, ce qui est obligatoire, qui voit quoi.
    Rien ne s'efface : app_rec et app_file ne reçoivent que des INSERT. Une correction est une nouvelle ligne.
    Un envoi répété après une coupure de réseau (même cid) ne crée rien en double. */
 
-const TASK_CAR = ['manifest', 'odo_start', 'car', 'road', 'odo_end', 'close'];
+/* État de la voiture : avant-dernière étape, juste avant le paiement (Mohamed, 26-dic). */
+const TASK_CAR = ['manifest', 'odo_start', 'road', 'odo_end', 'car', 'close'];
 /** Étapes par type de service. Check-in : pas de voiture, manifeste obligatoire. Check-out : sans manifeste (décision de Mohamed). */
 const TASK_FLOW = ['ci' => ['manifest', 'docs', 'road', 'close'], 'co' => ['road', 'close']];
 const TASK_DOC_MAX = 20;           // personnes par réservation
@@ -125,11 +126,18 @@ function task_cal(string $kind): string { return $kind === 'exc' ? 'ex' : ($kind
 /** Voitures de l'agence [{id,plate,label}] : vide tant que le module des voitures n'est pas là ou n'en a aucune. */
 function task_cars(): array { return function_exists('veh_cars') ? array_map(fn($c) => ['id' => (int)$c['id'], 'plate' => (string)$c['plate'], 'label' => (string)$c['label'], 'emoji' => (string)($c['emoji'] ?? '')], veh_cars()) : []; }
 function task_flow(string $kind): array { return TASK_FLOW[$kind] ?? TASK_CAR; }
-function task_get(string $ev): ?array { ensure_task_schema(); return q('SELECT * FROM app_task WHERE ev=?', [$ev])->fetch() ?: null; }
+function task_get(string $ev): ?array {
+    ensure_task_schema(); $t = q('SELECT * FROM app_task WHERE ev=?', [$ev])->fetch() ?: null;
+    if ($t && $t['stage'] === 'car' && $t['km_end'] === null) {   // service commencé avec l'ancien ordre (voiture avant la route) : il part, la voiture viendra à l'arrivée
+        q("UPDATE app_task SET stage='road' WHERE ev=? AND stage='car' AND km_end IS NULL", [$ev]); $t['stage'] = 'road';
+    }
+    return $t;
+}
+function task_car_done(string $ev): bool { return (bool)q("SELECT 1 FROM app_rec WHERE ev=? AND kind='car' LIMIT 1", [$ev])->fetch(); }
 /** [ev => ['stage','status']] pour la liste du jour ou le calendrier. */
 function task_marks(array $evs): array {
     ensure_task_schema(); $o = [];
-    foreach (array_chunk(array_values(array_unique($evs)), 400) as $ch) foreach (q('SELECT ev,stage,status FROM app_task WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $o[$r['ev']] = ['stage' => $r['stage'], 'status' => $r['status']];
+    foreach (array_chunk(array_values(array_unique($evs)), 400) as $ch) foreach (q('SELECT ev,CASE WHEN stage=\'car\' AND km_end IS NULL THEN \'road\' ELSE stage END AS stage,status FROM app_task WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $o[$r['ev']] = ['stage' => $r['stage'], 'status' => $r['status']];
     return $o;
 }
 /** Le service, même plusieurs jours après son départ ; s'il a été annulé entre-temps, ce que l'on savait en commençant. */
@@ -309,10 +317,11 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
     $dv = (int)($in['dv'] ?? 0) >= 2;   // l'application connaît l'étape « documents »
     $lskip = !$dv && TASK_DOCS_LEGACY_OK && $act === 'arrive' && $stage === 'docs' && !$back;   // vieille application : elle ne peut pas la faire ; passe, signalé
     if ($lskip) $stage = 'road';
+    $cold = $act === 'car' && (int)($in['dv'] ?? 0) < 3 && $t && $stage === 'road' && $t['km_end'] === null && !$back && in_array('car', $flow, true) && !task_car_done($ev);   // application d'avant : elle envoie l'état de la voiture avant la route ; gardé, sans changer d'étape
     $need = function (string $st) use ($stage, $back, $flow) { if (!in_array($st, $flow, true)) throw new TaskError('order', 409); if ($stage !== $st && !$back) throw new TaskError('order', 409); };
-    $next = fn(string $st) => $flow[array_search($st, $flow, true) + 1];
+    $next = fn(string $st) => $st === 'odo_end' && task_car_done($ev) ? 'close' : $flow[array_search($st, $flow, true) + 1];
     $img = (string)($in['img'] ?? ''); $photo = function (string $k, bool $must = true) use ($u, $ev, $img) { if ($img === '') { if ($must) throw new TaskError('img_none'); return null; } return app_file_put($u, $k, $ev, $img); };
-    if (in_array($act, ['manifest', 'odo_start', 'car', 'odo_end'], true)) $need($act);   // l'ordre d'abord : une étape hors de son tour répond « order », quel que soit ce qui manque
+    if (in_array($act, ['manifest', 'odo_start', 'car', 'odo_end'], true) && !$cold) $need($act);   // l'ordre d'abord : une étape hors de son tour répond « order », quel que soit ce qui manque
     $car = null;
     if ($act === 'odo_start' && ($cars = task_cars())) { $car = (int)($in['car'] ?? 0); if (!in_array($car, array_column($cars, 'id'), true)) throw new TaskError('car_pick'); }   // fiche des voitures : le compteur appartient à UNE voiture
     /* contrôles des champs avant d'écrire quoi que ce soit */
@@ -363,16 +372,21 @@ function task_do(array $u, string $ev, string $act, array $in, ?array $pos): arr
                 $need('manifest'); task_rec($u, $ev, 'manifest', $cid, ['file' => $photo('manifest'), 'pos' => $pos]); $move('manifest'); break;
             case 'odo_start': case 'odo_end':
                 $f = $photo('odo'); task_rec($u, $ev, $act, $cid, ['num' => $km, 'file' => $f, 'pos' => $pos] + ($mark ? ['data' => $mark] : [])); $move($act, $act === 'odo_start' ? ['km_start' => $km, 'car_id' => $car] : ['km_end' => $km]);
-                if ($act === 'odo_end' && function_exists('veh_log')) veh_log($u, $ev, 'end', ['km' => $km, 'km_photo' => $f, 'car_id' => $t['car_id'] === null ? null : (int)$t['car_id']]);
+                if ($act === 'odo_end' && task_car_done($ev) && function_exists('veh_log')) veh_log($u, $ev, 'end', ['km' => $km, 'km_photo' => $f, 'car_id' => $t['car_id'] === null ? null : (int)$t['car_id']]);
                 break;
             case 'car':
-                $need('car'); $c = [];
+                if (!$cold) $need('car'); $c = [];
                 foreach (TASK_CHECKS as $k) { $v = $in['checks'][$k] ?? null; if (!in_array($v, [0, 1, 2], true)) throw new TaskError('checks'); $c[$k] = $v; }
                 $txt = task_text($in['text'] ?? ''); if (in_array(2, $c, true) && $txt === '') throw new TaskError('car_note');
                 $vc = $car ?? ($t['car_id'] === null ? null : (int)$t['car_id']); $was = $vc && function_exists('veh_state') ? (veh_state($vc)['checks'] ?? []) : [];
-                $f = $photo('veh', false); task_rec($u, $ev, 'car', $cid, ['data' => $c, 'body' => $txt, 'file' => $f, 'pos' => $pos]); $move('car', $car ? ['car_id' => $car] : []);
+                $f = $photo('veh', false); task_rec($u, $ev, 'car', $cid, ['data' => $c, 'body' => $txt, 'file' => $f, 'pos' => $pos]);
+                if (!$cold) $move('car', $car ? ['car_id' => $car] : []); elseif ($car) q('UPDATE app_task SET car_id=? WHERE ev=?', [$car, $ev]);
                 if ($mark) task_rec($u, $ev, 'km_mark', $cid . ':m', ['data' => $mark]);
-                if (function_exists('veh_log')) { $o = q("SELECT file FROM app_rec WHERE ev=? AND kind='odo_start' ORDER BY id DESC LIMIT 1", [$ev])->fetch(); veh_log($u, $ev, 'start', ['km' => (int)$t['km_start'], 'km_photo' => (int)($o['file'] ?? 0), 'note' => $txt, 'car_id' => $vc] + $c); }
+                if (function_exists('veh_log')) {   // départ puis arrivée, avec la voiture confirmée ici : le dernier relevé de la fiche reste celui de l'arrivée
+                    $od = fn(string $k) => (int)(q('SELECT file FROM app_rec WHERE ev=? AND kind=? ORDER BY id DESC LIMIT 1', [$ev, $k])->fetch()['file'] ?? 0);
+                    veh_log($u, $ev, 'start', ['km' => (int)$t['km_start'], 'km_photo' => $od('odo_start'), 'note' => $txt, 'car_id' => $vc] + $c);
+                    if ($t['km_end'] !== null) veh_log($u, $ev, 'end', ['km' => (int)$t['km_end'], 'km_photo' => $od('odo_end'), 'car_id' => $vc]);
+                }
                 if (array_filter(TASK_CHECKS, fn($k) => $c[$k] === 2 && ($was[$k] ?? 0) !== 2)) $after[] = fn() => app_report($u, $s, 'car', $txt);   // une panne déjà connue et seulement confirmée ne réalerte pas
                 break;
             case 'photo': task_rec($u, $ev, 'photo', $cid, ['file' => $photo('trip'), 'body' => task_text($in['text'] ?? ''), 'pos' => $pos]); break;
