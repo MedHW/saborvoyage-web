@@ -77,4 +77,9 @@ ok(str_contains($html, '<a href="https://www.google.com/maps/search/?api=1&amp;q
 $bad = mail_table([['L', 't', 'javascript:alert(1)']]);
 ok(!str_contains($bad, 'href='), 'correo : un enlace que no es https no se pinta como enlace');
 
+/* posición por apartamento : la suya si la tiene, si no la de la residencia */
+doc_put('acc', 'pres', ['name' => 'Pres', 'geo' => ['lat' => 31.6, 'lng' => -8.0, 'url' => ''], 'units' => [['id' => 'u1', 'n' => 'A', 'geo' => ['lat' => 31.61, 'lng' => -8.01, 'url' => '']], ['id' => 'u2', 'n' => 'B']]], 't');
+ok(str_contains((string)acc_map_url(['kind' => 'acc', 'item_id' => 'pres', 'unit_id' => 'u1']), 'query=31.61,-8.01'), 'apartamento con posición propia : se usa la suya');
+ok(str_contains((string)acc_map_url(['kind' => 'acc', 'item_id' => 'pres', 'unit_id' => 'u2']), 'query=31.6,-8'), 'apartamento sin posición : la de la residencia');
+
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n"; exit($fail ? 1 : 0);
