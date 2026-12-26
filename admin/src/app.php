@@ -530,7 +530,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver' || task_proxy_ok($u)) + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
@@ -662,6 +662,24 @@ function app_acct_protected(array $c): bool {
     $base = str_ends_with($un, '.app') ? substr($un, 0, -4) : $un;
     foreach ([$un, $base] as $n) { $r = q('SELECT role FROM users WHERE username=?', [$n])->fetch(); if ($r && $r['role'] === 'owner') return true; }
     return false;
+}
+/** Change le nom d'utilisateur d'un chauffeur : seul un propriétaire de l'administration. Le compte, son mot de passe, ses sessions et son historique restent les mêmes. [ok, message]. */
+function app_driver_rename(array $by, array $c, string $new): array {
+    ensure_app_schema(); $un = mb_strtolower(trim($new)); $old = (string)$c['username'];
+    if (($by['role'] ?? '') !== 'owner' || !isset($by['totp_ok'])) return [false, 'Réservé aux propriétaires.'];   // compte de la table users, jamais un compte de l'application
+    if (($c['role'] ?? '') !== 'driver' || app_acct_protected($c) || (string)($c['removed_at'] ?? '') !== '') return [false, 'Ce compte ne peut pas changer d\'utilisateur ici.'];
+    if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) return [false, 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).'];
+    if ($un === $old) return [true, 'Aucun changement.'];
+    if (str_ends_with($un, '.app') || app_acct_protected(['username' => $un])) return [false, 'Cet utilisateur est réservé.'];
+    foreach (['users', 'cal_users'] as $t) if (q("SELECT 1 FROM $t WHERE LOWER(username)=? OR LOWER(username)=?", [$un, $un . '.app'])->fetch()) return [false, 'Cet utilisateur existe déjà.'];
+    $p = db(); $p->beginTransaction();
+    try {
+        q('UPDATE cal_users SET username=? WHERE id=?', [$un, (int)$c['id']]);
+        q('UPDATE app_svc SET by_user=? WHERE by_user=?', [$un, $old]);   // les services faits restent liés au chauffeur (gains)
+        $p->commit();
+    } catch (Throwable $e) { $p->rollBack(); return [false, 'Cet utilisateur existe déjà.']; }
+    audit('cal_user_identifiant', $by, 'user', 'cal:' . $un, $old . ' → ' . $un); app_rev_bump();
+    return [true, 'Utilisateur changé : ' . $un . '.'];
 }
 /** Le compte sur lequel une direction peut agir : existant, non retiré, ni propriétaire ni elle-même. */
 function app_acct_target(array $by, int $id): ?array {

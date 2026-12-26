@@ -53,6 +53,7 @@ const D = {
   messages: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   no_msgs: ['Aucun message.', 'No messages.', 'Sin mensajes.', 'لا توجد رسائل.'],
   none: ['Aucun service ce jour.', 'No services this day.', 'Ningún servicio este día.', 'لا توجد خدمات في هذا اليوم.'],
+  ver: ['Version', 'Version', 'Versión', 'الإصدار'],
   logout: ['Se déconnecter', 'Sign out', 'Cerrar sesión', 'تسجيل الخروج'],
   offline: ['Hors ligne : dernière liste enregistrée.', 'Offline: showing the last saved list.', 'Sin conexión: última lista guardada.', 'بدون اتصال: آخر قائمة محفوظة.'],
   loc_note: ['La position n\'est suivie que lorsque l\'application est ouverte.', 'Location is only tracked while the app is open.', 'La ubicación solo se sigue con la app abierta.', 'يُتتبَّع الموقع فقط أثناء فتح التطبيق.'],
@@ -272,6 +273,8 @@ function wipeCache() { pics.forEach(p => p.then(u => u && URL.revokeObjectURL(u)
 let cal = null, cardS = null, pickS = null, locS = null, srS = null;
 /* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
 const pics = new Map();
+/* En haut à droite : prénom et photo cerclée de la couleur de la personne ; l'initiale reste dessous si la photo manque ou ne charge pas. */
+const meChip = m => { const n = m.first || ''; return `<button class="who" data-tab="acc" aria-label="${esc(T('n_acc'))}${n ? ' : ' + esc(n) : ''}">${n ? `<span>${esc(n)}</span>` : ''}<i style="--c:${esc(m.color || '#5C6B73')}">${esc((n || m.name || '?').slice(0, 1).toUpperCase())}${m.photo ? `<img src="${esc((window.SV_BASE || '') + m.photo)}" alt="" width="30" height="30">` : ''}</i></button>`; };
 const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
 const picFill = n => { (n.querySelectorAll ? n.querySelectorAll('img[data-fid]:not([src])') : []).forEach(i => picUrl(+i.dataset.fid).then(u => { if (u) i.src = u; })); };
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('img[data-fid]:not([src])')) picFill(n.parentNode); else picFill(n); } }))).observe(document.body, { childList: true, subtree: true });
@@ -368,6 +371,8 @@ async function askGeo() { if (!locOk()) return locAsk(); const p = await geoOnce
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
 /* Application native : pendant un service (en cours ou imminent), la position continue d'arriver écran éteint,
    avec un avis permanent d'Android. Elle s'arrête dès qu'il n'y a plus de service. */
+/* Version réellement installée : lue dans le paquet Android, jamais écrite à la main. Sur le web il n'y en a pas. */
+(async () => { try { const A = window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A) { S.appv = (await A.getInfo()).version; if (S.data && S.tab === 'acc') render(); } } catch (e) {} })();
 const BG = () => (window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) || null;
 let bgId = null, bgLast = 0;
 async function bgSync(on) {
@@ -771,7 +776,7 @@ function accTab(d) {
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}</span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}${S.geo === 'denied' ? `<div class="mt">${esc(T('geo_blocked'))}</div>` : ''}</span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}</div>
     ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_t'))}</span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
-    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
+    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn" style="text-align:center">${esc(T('ver'))} ${esc(S.appv)}</p>` : ''}`;
 }
 function profForm(d, edit) {
   const same = S.ob.same, v = S.ob;
@@ -821,7 +826,7 @@ function render(dir) {
     if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   }
   const isCal = S.tab === 'cal', mb = $('#mainb'), cw = $('.calw'), pin = $('.pin'), bar = $('.dbar'), isToday = d.day === d.today;
-  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><div class="dt">${esc(d.me.name)}</div><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}`);
+  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}${meChip(d.me)}`);
   bar.hidden = S.tab !== 'day';
   put(bar, `<button class="dpr" data-day="-1" aria-label="‹">${I('prev')}</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">${I('next')}</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button>`);
   mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');

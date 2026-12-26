@@ -214,6 +214,7 @@ function team_route(array $u, string $path, string $method): never {
                 if ($type === 'a' && $r['role'] === 'reception' && ($ca = q('SELECT id FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
                 if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr($r['username'], 0, -4)])->fetch())) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
+            if ($do === 'login') { if ($type !== 'c') tm_back($path, 'err', 'Action inconnue.'); [$okl, $ml] = app_driver_rename($u, $r, (string)($_POST['username'] ?? '')); tm_back($path, $okl ? 'ok' : 'err', $ml); }
             if ($do === 'rank') {   // propriétaire : change le rang de n'importe qui (sauf le sien) vers Direction, Coordination ou Chauffeur ; sessions coupées, plus aucun droit de l'ancien rang
                 $new = (string)($_POST['rank'] ?? ''); ensure_app_schema();
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rang.');
@@ -280,6 +281,7 @@ function team_route(array $u, string $path, string $method): never {
         $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
         $login = $type === 'c' && $r['pass_hash'] === '';
         $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"><small class="hint">Clé de 10 caractères générée pour vous : notez-la et transmettez-la. Elle ne sera plus affichée. Actualisez la page pour une autre.</small></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        if ($g === 'driver' && !$login && ($u['role'] ?? '') === 'owner') $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('login') . '<label class="sv-f"><span>Utilisateur</span><input name="username" value="' . h($r['username']) . '" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]+"></label><button class="sv-btn">Changer l\'utilisateur</button></form>' . $pw;
         $acts = '<div class="acts">';
         if ($type === 'a') {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';

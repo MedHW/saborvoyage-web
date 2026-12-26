@@ -43,9 +43,10 @@ ok(err(fn() => $do($T, 'send')) === 'order' && err(fn() => $do($T, 'arrive')) ==
 $t = $do($T, 'manifest', ['img' => 'data:image/jpeg;base64,' . $img(4)]); ok($t['stage'] === 'odo_start', 'manifiesto → cuentakilómetros');
 ok(err(fn() => $do($T, 'odo_start', ['img' => $img(5)])) === 'km' && err(fn() => $do($T, 'odo_start', ['km' => 'abc', 'img' => $img(5)])) === 'km' && err(fn() => $do($T, 'odo_start', ['km' => '45 120'])) === 'img_none', 'cuentakilómetros: foto Y número');
 ok((int)q("SELECT COUNT(*) c FROM app_rec WHERE ev=? AND kind='odo_start'", [$T])->fetch()['c'] === 0, 'un intento incompleto no deja rastro a medias');
-$t = $do($T, 'odo_start', ['km' => '45 120', 'img' => $img(6)]); ok($t['stage'] === 'car' && (int)$t['km_start'] === 45120, 'cuentakilómetros guardado (45 120)');
+$t = $do($T, 'odo_start', ['km' => '45 120', 'img' => $img(6)]); ok($t['stage'] === 'road' && (int)$t['km_start'] === 45120, 'cuentakilómetros guardado (45 120) → en ruta');
+/* este recorrido es el de una app instalada antes del 26-dic: manda el coche antes de la ruta; se guarda y no se vuelve a pedir */
 ok(err(fn() => $do($T, 'car', ['checks' => ['oil' => 0]])) === 'checks' && err(fn() => $do($T, 'car', ['checks' => ['oil' => 2] + $chk])) === 'car_note', 'estado del coche completo, y un problema se explica');
-$t = $do($T, 'car', ['checks' => ['oil' => 1] + $chk]); ok($t['stage'] === 'road', 'coche → en ruta');
+$t = $do($T, 'car', ['checks' => ['oil' => 1] + $chk]); ok($t['stage'] === 'road', 'app antigua: el coche se guarda y sigue en ruta');
 ok(count($HOOK['veh']) === 1 && $HOOK['veh'][0][1] === 'start' && $HOOK['veh'][0][2]['km'] === 45120 && $HOOK['veh'][0][2]['oil'] === 1 && $HOOK['veh'][0][2]['km_photo'] > 0, 'la ficha del coche recibe km, foto y estado');
 /* ---------- En ruta ---------- */
 $do($T, 'photo', ['img' => $img(7), 'text' => 'Vista']); $do($T, 'comment', ['text' => '<b>Parada</b> en ruta']);
@@ -124,6 +125,19 @@ q("UPDATE app_file SET created_at='2020-01-01 00:00:00' WHERE kind IN ('idc','we
 ok(task_docs_purge(30, true) === 5 && is_file($pf) && task_docs_purge(30, false) === 5 && !is_file($pf) && app_file_get((int)$fo[0]['id']), 'el plazo (30 d) cuenta en seco y, si se activa, borra el fichero y conserva la fila');
 ok($do("$A-co", 'start', [], $omar)['stage'] === 'road' && err(fn() => $do("$A-co", 'manifest', ['img' => $img(18)], $omar)) === 'order', 'check-out: sin manifiesto');
 ok($do($X, 'start')['stage'] === 'manifest' && task_flow('exc') === TASK_CAR, 'excursión: recorrido completo');
+/* ---------- Orden nuevo: el coche, penúltimo, justo antes del pago ---------- */
+$n0 = count($HOOK['veh']); $V = $mk('transfer', $P) . '-out'; $as($V, 'Ali T'); $d3 = ['dv' => 3];
+ok(TASK_CAR === ['manifest', 'odo_start', 'road', 'odo_end', 'car', 'close'], 'orden: manifiesto, km, ruta, km final, coche, cierre');
+$do($V, 'start', $d3); $do($V, 'manifest', ['img' => $img(201, 652)] + $d3); $t = $do($V, 'odo_start', ['km' => '2000', 'img' => $img(202, 652)] + $d3); ok($t['stage'] === 'road', 'km iniciales → en ruta');
+ok(err(fn() => $do($V, 'car', ['checks' => $chk] + $d3)) === 'order', 'el coche no se adelanta');
+$do($V, 'arrive', $d3, null, ['lat' => 31.63, 'lng' => -8.0]); ok(err(fn() => $do($V, 'car', ['checks' => $chk] + $d3)) === 'order', 'ni antes de los km finales');
+$t = $do($V, 'odo_end', ['km' => '2015', 'img' => $img(203, 652)] + $d3); ok($t['stage'] === 'car' && count($HOOK['veh']) === $n0, 'km finales → coche');
+ok(err(fn() => $do($V, 'send', ['pay' => 'online'] + $d3)) === 'order', 'sin el control del coche no se llega al pago');
+$t = $do($V, 'car', ['checks' => ['oil' => 1] + $chk] + $d3); $hv = array_slice($HOOK['veh'], $n0); ok($t['stage'] === 'close' && count($hv) === 2 && $hv[0][1] === 'start' && $hv[0][2]['km'] === 2000 && $hv[0][2]['oil'] === 1 && $hv[1][1] === 'end' && $hv[1][2]['km'] === 2015 && $hv[1][2]['km_photo'] > 0, 'coche → cierre; la ficha recibe salida, estado y llegada');
+ok(err(fn() => $do($V, 'car', ['checks' => $chk] + $d3)) === 'order' && err(fn() => $do($V, 'car', ['checks' => $chk])) === 'order', 'no se repite');
+ok($do($V, 'send', ['pay' => 'online'] + $d3)['status'] === 'sent', 'y se envía con el pago');
+$W = $mk('transfer', $P) . '-out'; $as($W, 'Ali T'); $do($W, 'start', $d3); $do($W, 'manifest', ['img' => $img(204, 652)] + $d3); $do($W, 'odo_start', ['km' => '2100', 'img' => $img(205, 652)] + $d3);
+q("UPDATE app_task SET stage='car' WHERE ev=?", [$W]); ok(task_marks([$W])[$W]['stage'] === 'road' && task_get($W)['stage'] === 'road' && $do($W, 'arrive', $d3)['stage'] === 'odo_end', 'servicio empezado con el orden antiguo: no se queda atascado');
 /* ---------- Último control: el pago ---------- */
 $bk = function (int $total, int $paid, string $kind = 'transfer') use ($mk, $P, $as) { $r = $mk($kind, $P); q('UPDATE bookings SET total_c=?, paid_c=? WHERE ref=?', [$total, $paid, $r]); $e = $r . '-out'; $as($e, 'Ali T'); return $e; };
 $sd = 100; $toClose = function (string $e) use ($do, $img, $chk, &$sd) { $do($e, 'start'); $do($e, 'manifest', ['img' => $img($sd += 7)]); $do($e, 'odo_start', ['km' => '1000', 'img' => $img($sd += 7)]); $do($e, 'car', ['checks' => $chk]); $do($e, 'arrive', [], null, ['lat' => 31.63, 'lng' => -8.0]); $do($e, 'odo_end', ['km' => '1020', 'img' => $img($sd += 7)]); };

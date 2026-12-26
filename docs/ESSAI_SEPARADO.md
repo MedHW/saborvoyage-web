@@ -31,4 +31,4 @@ Ya no hace falta que la huella esté en el repositorio: si existe `~/sabor-priva
 6. **Si algo de la prueba pasa**: Mohamed quita a Badr de Settings > Collaborators (efecto inmediato) y se revisa el historial de `main`; no se le deja trabajar hasta corregir la regla.
 7. Solo si todo ha sido rechazado, Badr empieza.
 
-Editar un workflow en su rama no le da acceso a `main`: la regla de `main` se aplica también al token de las acciones, y el repositorio no tiene secretos.
+Editar un workflow en su rama no le da acceso a `main`: la regla de `main` se aplica también al token de las acciones, y el repositorio no tiene secretos propios: la clave de firma de la app vive en el entorno `google-play`, limitado a `main` (ver PLAY_AUTOMATICO.md).

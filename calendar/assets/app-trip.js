@@ -4,7 +4,7 @@
    Sans réseau, le chauffeur continue : chaque envoi attend dans une file (IndexedDB) et part seul, dans l'ordre, dès le retour du réseau. */
 (() => {
 'use strict';
-const L4 = ['fr', 'en', 'es', 'ar'], CAR = ['manifest', 'odo_start', 'car', 'road', 'odo_end', 'close'], FLOW = { ci: ['manifest', 'docs', 'road', 'close'], co: ['road', 'close'] };
+const L4 = ['fr', 'en', 'es', 'ar'], CAR = ['manifest', 'odo_start', 'road', 'odo_end', 'car', 'close'], FLOW = { ci: ['manifest', 'docs', 'road', 'close'], co: ['road', 'close'] };
 const CHECKS = ['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], EXP = ['fuel', 'parking', 'toll', 'wash', 'other'], CUR = ['MAD', 'EUR', 'USD', 'GBP'];
 const X = {
   slide_go: ['Glissez pour commencer', 'Slide to start', 'Desliza para comenzar', 'اسحب للبدء'], slide_end: ['Glissez pour terminer', 'Slide to finish', 'Desliza para finalizar', 'اسحب للإنهاء'], resume: ['Continuer', 'Continue', 'Continuar', 'متابعة'],
@@ -71,7 +71,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     const v = base ? { ...base, recs: [...(base.recs || [])] } : { ev, kind: s ? s.kc : 'ville', stage: k0 ? k0.stage : 'start', status: k0 ? k0.status : 'run', flow: flow(s && s.kc), recs: [], snap: s || {}, km_start: null, km_end: null };
     try { if (base && base.cars) localStorage.setItem('sv_cars', JSON.stringify(base.cars)); else if (!base) v.cars = JSON.parse(localStorage.getItem('sv_cars') || '[]'); } catch (e) {}
     for (const q of Q) {
-      if (q.ev !== ev) continue; const b = q.body, fl = v.flow, adv = k => { if (v.stage === k) v.stage = fl[fl.indexOf(k) + 1]; }, now = new Date(q.at).toISOString().slice(0, 19).replace('T', ' ');
+      if (q.ev !== ev) continue; const b = q.body, fl = v.flow, adv = k => { if (v.stage === k) v.stage = fl[fl.indexOf(k) + (k === 'odo_end' && v.recs.some(r => r.kind === 'car') ? 2 : 1)]; }, now = new Date(q.at).toISOString().slice(0, 19).replace('T', ' ');
       const kind = { expense: 'exp', send: 'sent', docs_done: 'docs' }[q.act] || q.act;
       v.recs.push({ id: 0, kind, at: now, wait: true, body: b.text || '', num: b.km ? +String(b.km).replace(/\D/g, '') : b.pax ? +b.pax : null, amount: b.amount ? Math.round(parseFloat(String(b.amount).replace(/\s/g, '').replace(',', '.')) * 100) : null, cur: 'MAD', cat: b.cat || '', data: b.checks || null, img: b.img || '' });
       if (q.act === 'start') { v.stage = fl[0]; v.started_at = now; } else if (q.act === 'docs_done') adv('docs'); else if (q.act === 'manifest' || q.act === 'odo_start' || q.act === 'car' || q.act === 'odo_end') adv(q.act); else if (q.act === 'arrive') adv('road');
@@ -89,7 +89,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
     while (Q.length && me === gen) {
       const q = Q[0];
       try {
-        const r = await o.api('task', { ev: q.ev, act: q.act, cid: q.cid, ago: Math.round((Date.now() - q.at) / 1000), dv: 2, ...q.body });
+        const r = await o.api('task', { ev: q.ev, act: q.act, cid: q.cid, ago: Math.round((Date.now() - q.at) / 1000), dv: 3, ...q.body });
         if (me !== gen) return; net = true; Q.shift(); await save(); if (q.ev === ev) t = r.task; if (!Q.length) o.changed();
       } catch (e) {
         if (me !== gen) return; if (e.message === 'auth') { busy = false; return; }
@@ -101,7 +101,7 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
   }
   addEventListener('online', () => { net = true; flush(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
-  async function pull() { try { const me = gen, r = await o.api('task?dv=2&ev=' + encodeURIComponent(ev)); if (me !== gen) return; if (r.task.ev === ev) t = r.task; net = true; } catch (e) { if (e.http === 404 || e.http === 403) t = null; else if (!e.http && e.message !== 'auth') net = false; } }
+  async function pull() { try { const me = gen, r = await o.api('task?dv=3&ev=' + encodeURIComponent(ev)); if (me !== gen) return; if (r.task.ev === ev) t = r.task; net = true; } catch (e) { if (e.http === 404 || e.http === 403) t = null; else if (!e.http && e.message !== 'auth') net = false; } }
 
   /* ---------- Curseur « glissez pour… » ---------- */
   const slider = (id, label, cls) => `<div class="sl ${cls || ''}" data-sl="${id}"><span class="sl-f"></span><span class="sl-l">${esc(label)}</span><button type="button" class="sl-k" aria-label="${esc(label)}">${I('chev')}</button></div>`;
@@ -264,10 +264,10 @@ window.SVTrip = function (o) {   // o : { api, lang(), uid(), geo(), svc(ev), ch
       await push('docs_done', { pax: String(pax), couple: D.cq && f.couple === '1', text: short ? f.text.trim() : '' });
     } else if (st === 'odo_start' || st === 'odo_end') {
       if (st === 'odo_start' && (v.cars || []).length && !f.car) return fail('e_car_pick'); if (!f.img) return fail('e_img_none'); if (!kmN(f)) return fail('e_km'); if (st === 'odo_end' && v.km_start != null && kmN(f) < v.km_start) return fail('e_km_less');
-      await push(st, { km: String(kmN(f)), img: f.img, ...(f.car ? { car: +f.car } : {}) });
+      if (st === 'odo_start') goodbye(); await push(st, { km: String(kmN(f)), img: f.img, ...(f.car ? { car: +f.car } : {}) });
     } else if (st === 'car') {
       if (!CHECKS.every(k => [0, 1, 2].includes((f.checks || {})[k]))) return fail('e_checks'); if (CHECKS.some(k => f.checks[k] === 2) && !(f.text || '').trim()) return fail('e_car_note');
-      goodbye(); await push('car', { checks: f.checks, text: f.text || '', ...(f.img ? { img: f.img } : {}), ...(f.car ? { car: +f.car } : {}) });
+      await push('car', { checks: f.checks, text: f.text || '', ...(f.img ? { img: f.img } : {}), ...(f.car ? { car: +f.car } : {}) });
     }
     delete F[ev + '|' + st];
   }

@@ -69,6 +69,13 @@ function ui_body(string $extra = ''): string { return trim(($extra === '' ? 'sv-
 function nav_todo(): int {
     try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
 }
+/** Personne connectée, en haut à droite : prénom (jamais l'identifiant) et photo cerclée de sa couleur. */
+function who_chip(array $u, string $cls): string {
+    if (!function_exists('tc_first')) return '';   // page rendue sans le module de l'équipe
+    $n = tc_first($u); $p = photo_url((string)($u['photo'] ?? ''));
+    return '<a class="sv-who ' . $cls . '" href="/account" aria-label="Mon compte' . ($n !== '' ? ' : ' . h($n) : '') . '">' . ($n !== '' ? '<span>' . h($n) . '</span>' : '')
+      . '<i style="--c:' . h(tc_color_of($u)) . '">' . h(mb_strtoupper(mb_substr($n !== '' ? $n : (string)$u['username'], 0, 1))) . ($p ? '<img src="' . h($p) . '" alt="" width="30" height="30">' : '') . '</i></a>';
+}
 function topbar(array $u, string $cur = ''): string {
     $ic = [
         'home' => '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>', 'resa' => '<path d="M4 6h16M4 12h16M4 18h10"/>', 'stats' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -114,11 +121,11 @@ function topbar(array $u, string $cur = ''): string {
       . '<div class="g">' . $l('/account', 'Mon compte', 'account') . '<a class="out" href="/logout">' . $nsv('out') . '<span>Se déconnecter</span></a><button type="button" class="sb-t">‹ Réduire le menu</button></div>';
     $tab = fn($href, $t, $k, $ik, $extra = '') => !sup_allows($u, sup_section_of($href)) || !rcp_page($u, $href) ? '' : '<a href="' . $href . '"' . ($cur === $k ? ' class="on"' : '') . '>' . $svg($ik) . '<span>' . $t . '</span>' . $extra . '</a>';
     return '<header class="sv-top"><a class="brand" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><span>Administration</span></a>'
-      . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>'
+      . '<button class="nv-t" type="button" aria-expanded="false" aria-controls="nv">Menu</button>' . who_chip($u, 'm')
       . '<nav id="nv" class="nv" aria-label="Navigation principale">'
       . '<form class="nv-s" action="/recherche" role="search"><input type="search" name="q" placeholder="Rechercher…" aria-label="Rechercher dans l\'administration" autocomplete="off"><kbd>/</kbd></form>'
       . $nav
-      . '</nav></header>'
+      . '</nav></header>' . who_chip($u, 'd')
       . '<nav class="tabbar" aria-label="Raccourcis">' . $tab('/', 'Accueil', 'home', 'home') . $tab('/reservations', 'Réservations', 'resa', 'resa', $badge) . $tab('/stats', 'Stats', 'stats', 'stats') . $tab('/contenu', 'Contenu', 'panel', 'panel') . '<button type="button" class="nv-t2">' . $svg('more') . '<span>Plus</span></button></nav>'
       . '<script>(function(){var b=document.body,E=self!==top;if(E)b.classList.add("emb");try{if(!E&&localStorage.getItem("sb")==="min")b.classList.add("sb-min")}catch(e){}var f=document.createElement("button");f.type="button";f.className="sb-fab";f.setAttribute("aria-label","Menu");f.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>";var sc=document.createElement("div");sc.className="sb-scrim";b.appendChild(f);b.appendChild(sc);f.onclick=function(){if(b.classList.contains("sb-min")){b.classList.remove("sb-min");b.classList.remove("sb-show");try{localStorage.setItem("sb","open")}catch(e){}}else b.classList.toggle("sb-show")};sc.onclick=function(){b.classList.remove("sb-show")};var c=document.querySelector(".sb-t");if(c)c.onclick=function(){b.classList.add("sb-min");b.classList.remove("sb-show");try{localStorage.setItem("sb","min")}catch(e){}};})();["pagereveal","pageswap"].forEach(function(n){addEventListener(n,function(e){var t=e.viewTransition;if(t){[t.ready,t.finished,t.updateCallbackDone].forEach(function(q){q&&q.catch(function(){})})}})});(function(){var m=document.querySelector(".sv-top"),k="sb-y";try{m.scrollTop=+sessionStorage.getItem(k)||0}catch(e){}var a=m.querySelector(".nv a.on");if(a&&m.scrollHeight>m.clientHeight){var r=a.getBoundingClientRect(),h=m.getBoundingClientRect();if(r.top<h.top+8||r.bottom>h.bottom-8)m.scrollTop+=r.top-h.top-h.height/2}addEventListener("pagehide",function(){try{sessionStorage.setItem(k,m.scrollTop)}catch(e){}})})();(function(){var b=document.body,t=document.querySelector(".nv-t"),t2=document.querySelector(".nv-t2");function o(v){b.classList.toggle("nv-open",v);document.documentElement.style.overflow=v?"hidden":"";t.setAttribute("aria-expanded",v)}t.onclick=function(){o(!b.classList.contains("nv-open"))};t2.onclick=t.onclick;document.addEventListener("keydown",function(e){if(e.key==="Escape")o(false);var a=document.activeElement,f=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(e.key==="/"&&!f&&!a.isContentEditable){e.preventDefault();var s=document.querySelector(".nv-s input");if(s){o(true);s.focus()}}})})()</script>';
 }

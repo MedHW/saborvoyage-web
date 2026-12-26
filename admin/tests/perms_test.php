@@ -250,12 +250,12 @@ ok($do($dr, 'manifest')[0] === 400, 'dossier · pas de manifeste sans photo');
 ok($do($dr, 'manifest', ['img' => $jpg])[0] === 200, 'dossier · manifeste');
 ok($do($dr, 'car', ['checks' => array_fill_keys(['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], 0)])[0] === 409, 'dossier · pas de voiture avant le compteur');
 ok($do($dr, 'odo_start', ['km' => '45000', 'img' => $jpg])[0] === 200, 'dossier · compteur');
-ok($do($dr, 'arrive')[0] === 409, 'dossier · pas d\'arrivée avant l\'état de la voiture');
-ok($do($dr, 'car', ['checks' => array_fill_keys(['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], 0)])[0] === 200, 'dossier · voiture');
+$ck0 = ['dv' => 3, 'checks' => array_fill_keys(['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], 0)]; ok($do($dr, 'car', $ck0)[0] === 409, 'dossier · la voiture vient après la route');
 ok($do($dr, 'expense', ['cat' => 'fuel', 'amount' => '61,50', 'img' => $jpg, 'text' => 'Plein Dupont'])[0] === 200, 'dossier · dépense');
 ok($do($dr, 'send', ['tip' => '33'])[0] === 409, 'dossier · pas d\'envoi avant la fin');
 ok($do($dr, 'arrive')[0] === 200 && $do($dr, 'odo_end', ['km' => '44000', 'img' => $jpg])[0] === 400, 'dossier · compteur final inférieur refusé');
-ok($do($dr, 'odo_end', ['km' => '45040', 'img' => $jpg])[0] === 200 && $do($dr, 'send', ['tip' => '33', 'cur' => 'EUR', 'stars' => 4])[0] === 200, 'dossier · envoyé');
+ok($do($dr, 'odo_end', ['km' => '45040', 'img' => $jpg])[0] === 200 && $do($dr, 'send', ['tip' => '33'])[0] === 409 && $do($ot, 'car', $ck0)[0] === 403 && $do($dr, 'car', $ck0)[0] === 200, 'dossier · voiture, juste avant le paiement');
+ok($do($dr, 'send', ['tip' => '33', 'cur' => 'EUR', 'stars' => 4])[0] === 200, 'dossier · envoyé');
 ok($do($dr, 'comment', ['text' => 'après'])[0] === 409, 'dossier · plus rien après l\'envoi');
 $fid = (int)q("SELECT file FROM app_rec WHERE ev=? AND kind='manifest'", [$ev])->fetch()['file']; ok($fid > 0 && q('SELECT COUNT(*) c FROM app_rec WHERE ev=?', [$ev])->fetch()['c'] >= 9, 'dossier · tout est enregistré');
 $see = ['mohamed' => [200, 'full', 200, 200], 'recep' => [200, 'stage', 403, 403], 'coordi' => [200, 'stage', 403, 403], 'chofer' => [200, 'own', 200, 403], 'otro' => [403, '', 403, 403]];
@@ -593,6 +593,26 @@ foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'na
     } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
 }
 doc_put('acc', 'majorelle', $base, 'test');
+
+/* ---------- Nombre de usuario de un chófer: solo lo cambian los propietarios (26-dic) ---------- */
+$cu('viejo', 'driver'); $vid = $uid('cal_users', 'viejo'); $vu = "$A/users/c/$vid"; $un = fn() => (string)q('SELECT username FROM cal_users WHERE id=?', [$vid])->fetch()['username'];
+q("INSERT INTO app_svc (ev,state,by_user) VALUES ('sv-viejo','done','viejo')");
+foreach (['gestor', 'lector', 'soloresa', 'recep'] as $w) { $x = admin($w); [$cx] = $x->go($vu, ['do' => 'login', 'username' => 'robado', 'csrf' => $x->csrf("$A/account")]); ok($un() === 'viejo' && $cx !== 200, "usuario · $w no lo cambia ($cx)"); }
+foreach (['chofer', 'mohamed', 'khad', 'recep.app'] as $w) { $x = app($w); $x->go($vu, ['do' => 'login', 'username' => 'robado', 'csrf' => 'x']); ok($un() === 'viejo', "usuario · cuenta de la app $w no lo cambia"); }
+$x = new Nav; $x->go($vu, ['do' => 'login', 'username' => 'robado']); ok($un() === 'viejo', 'usuario · sin sesión no se cambia');
+$xj = admin('jefe'); $xj->go($vu, ['do' => 'login', 'username' => 'robado', 'csrf' => 'malo']); ok($un() === 'viejo', 'usuario · sin csrf no se cambia');
+$ren = fn(string $n, string $p = '') => $xj->go($p ?: $vu, ['do' => 'login', 'username' => $n, 'csrf' => $xj->csrf($vu)]);
+foreach (['jefe' => 'propietario del admin', 'badr' => 'propietario de la app', 'chofer' => 'otro chófer', 'recep' => 'recepción', 'algo.app' => 'sufijo .app', 'ab' => 'corto', 'con espacio' => 'espacios', 'x<b>y' => 'etiquetas'] as $nu => $lbl) { $ren($nu); ok($un() === 'viejo', "usuario · rechazado: $lbl"); }
+foreach (['mohamed', 'recep.app', 'dir2'] as $w) { $i2 = $uid('cal_users', $w); $ren('cambiado', "$A/users/c/$i2"); ok(q('SELECT username FROM cal_users WHERE id=?', [$i2])->fetch()['username'] === $w, "usuario · $w (no es chófer) no se toca"); }
+$va = app('viejo'); $ren('Apellido.Viejo'); ok($un() === 'apellido.viejo', 'usuario · el propietario lo cambia, en minúsculas');
+ok($va->go("$C/app/api/day?d=$day")[0] === 200, 'usuario · su sesión sigue abierta');
+app('viejo'); ok($code !== 200, 'usuario · el antiguo ya no entra'); $va = app('apellido.viejo'); ok($code === 200, 'usuario · el nuevo entra con la misma clave');
+ok(q("SELECT by_user FROM app_svc WHERE ev='sv-viejo'")->fetch()['by_user'] === 'apellido.viejo', 'usuario · sus servicios siguen siendo suyos');
+q("DELETE FROM app_svc WHERE ev='sv-viejo'");
+/* nombre de pila, foto y color arriba a la derecha: cada uno recibe solo lo suyo y nunca su identificador */
+q("UPDATE cal_users SET name='Karim Mohamed', photo='ph-0123456789abcdef' WHERE id=?", [$vid]); $md = $va->go("$C/app/api/day?d=$day")[2]['me'] ?? [];
+ok(($md['first'] ?? '') === 'Karim' && ($md['photo'] ?? '') === '/assets/ph/ph-0123456789abcdef.jpg' && preg_match('/^#[0-9A-Fa-f]{6}$/', $md['color'] ?? ''), 'cabecera · nombre de pila, foto y color');
+q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<a class="sv-who d".*?</a>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

@@ -3,7 +3,6 @@
 :root{--r:12px;--s1:4px;--s2:8px;--s3:12px;--s4:16px}
 /* en-tête et barre du bas, plus légers */
 .hd{min-height:52px;padding-block:calc(var(--s2) + env(safe-area-inset-top)) var(--s2);gap:var(--s3)}
-.hd .dt{font-size:14px;font-weight:500;color:#CFC8B8}
 .bell{width:40px;height:40px}
 .nav{padding:var(--s1) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom))}
 .nav button{font-size:11.5px;font-weight:600;padding:var(--s2) 0 var(--s1);gap:var(--s1)}

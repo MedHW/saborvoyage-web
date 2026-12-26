@@ -18,7 +18,7 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
 
 Hace falta el SDK de Android (plataforma 37) y Java 21. Para firmar la publicación, `android/keystore.properties`
 (fuera de Git) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. Antes de cada subida a Play hay que
-aumentar `versionCode` en `android/app/build.gradle`.
+aumentar `vc` en `version.json`. El nombre visible sale solo: 9.1, 9.2… Para una versión grande, `major: 10` y `base` = el `vc` de ese paquete: se llamará «10» y las siguientes 10.1, 10.2…
 
 ## App de pruebas
 
