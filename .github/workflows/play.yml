@@ -1,0 +1,125 @@
+# Publica la app del equipo en la prueba interna de Google Play cuando main cambia algo de la app y las pruebas están en verde.
+# Las claves viven en el entorno «google-play», limitado a main. El trabajo que compila (npm y Gradle) no las recibe nunca.
+# Apagado hasta crear la variable PLAY_PUBLISH=on. Puesta en marcha: docs/PLAY_AUTOMATICO.md
+name: play
+on:
+  workflow_run:
+    workflows: ['Prueba MariaDB']
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths: ['native/**', '.github/workflows/play.yml']
+permissions:
+  contents: read
+concurrency:
+  group: play-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+env:
+  SHA: ${{ github.event_name == 'pull_request' && github.sha || github.event.workflow_run.head_sha }}
+jobs:
+  check:
+    # Solo un push a main de este repositorio (nunca una PR ni un fork con una rama llamada main), con las pruebas en verde.
+    if: >-
+      github.event_name == 'workflow_run' && vars.PLAY_PUBLISH == 'on' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: google-play
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+      vc: ${{ steps.c.outputs.vc }}
+      hash: ${{ steps.c.outputs.hash }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: ¿Hay algo nuevo en la app?
+        id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GCP_PROVIDER: ${{ vars.GCP_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: node native/play.mjs check
+
+  build:
+    needs: check
+    if: always() && (github.event_name == 'pull_request' || needs.check.outputs.go == 'yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Compilar el paquete, sin firmar
+        env:
+          VC: ${{ needs.check.outputs.vc || '1' }}
+        run: |
+          cd native
+          node --test play.test.mjs
+          npm ci
+          node build-www.js
+          npx cap sync android
+          cd android && ./gradlew bundleRelease -q -Pvc="$VC"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: native/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    needs: [check, build]
+    if: ${{ !cancelled() && needs.check.outputs.go == 'yes' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: google-play
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: ${{ runner.temp }}/app
+      - name: Firmar
+        env:
+          UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
+          AAB: ${{ runner.temp }}/app/app-release.aab
+        run: node native/play.mjs sign "$AAB"
+      - name: Publicar en la prueba interna
+        env:
+          GCP_PROVIDER: ${{ vars.GCP_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          AAB: ${{ runner.temp }}/app/app-release.aab
+          VC: ${{ needs.check.outputs.vc }}
+          HASH: ${{ needs.check.outputs.hash }}
+        run: node native/play.mjs publish "$AAB"
