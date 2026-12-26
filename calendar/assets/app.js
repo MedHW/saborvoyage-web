@@ -240,7 +240,8 @@ const S = Object.assign(fresh(), { geo: undefined, push: 'default', installEv: n
 S.focus = new URLSearchParams(location.search).get('ev'); S.trip = new URLSearchParams(location.search).get('trip');
 
 /* Chauffeur : le service étape par étape (app-trip.js). Direction : le dossier à valider (svtask.js). */
-const trip = SVTrip({ api: (p, b) => api(p, b, true), lang: () => LANG, uid: () => S.data ? S.data.me.id : 0, svc: ev => (S.data && S.data.services.find(s => s.id === ev)) || null, geo: async () => lastPos || geoOnce(), toast: m => toast(m), maps: s => mapsUrl({ ...s, state: 'doing' }), changed: local => { if (!S.data) return; if (local) render(); else load(undefined, true); } });
+const isProxy = () => !!(S.data && S.data.role === 'admin' && S.data.add);   // dirección: puede rellenar el servicio en lugar del chófer asignado (el servidor lo comprueba)
+const trip = SVTrip({ proxy: isProxy, api: (p, b) => api(p, b, true), lang: () => LANG, uid: () => S.data ? S.data.me.id : 0, svc: ev => (S.data && S.data.services.find(s => s.id === ev)) || null, geo: async () => lastPos || geoOnce(), toast: m => toast(m), maps: s => mapsUrl({ ...s, state: 'doing' }), changed: local => { if (!S.data) return; if (local) render(); else load(undefined, true); } });
 let revS = null;
 const tsk = s => S.data && S.data.role === 'driver' ? trip.stageOf(s) : s.task || null;
 /* l'état affiché suit le dossier : un service envoyé est terminé pour le chauffeur, même hors ligne */
@@ -324,7 +325,7 @@ async function load(day, quiet) {
     const c = localStorage.getItem('sv_day_' + (day || new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Casablanca' })));   // réouverture sans réseau : le jour même
     if (c) { S.data = JSON.parse(c); S.offline = true; S.day = S.data.day; } else return;
   }
-  const dir = S.dir || 0; S.dir = 0; render(dir); trackSync(); aux(); if (S.data.role === 'driver') trip.refresh();
+  const dir = S.dir || 0; S.dir = 0; render(dir); trackSync(); aux(); if (S.data.role === 'driver' || isProxy()) trip.refresh();
 }
 async function loadMsgs() { try { S.msgs = (await api('inbox')).msgs; } catch (e) {} }
 async function act(path, body, ok) {
@@ -605,6 +606,7 @@ function adminActions(s, d) {
   let h = '';
   if (s.state !== 'done' && d.edit && (!s.task || s.task.status === 'run')) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
+  if (isProxy() && s.who && ((!s.task && s.state !== 'done') || (s.task && ['run', 'back'].includes(s.task.status)))) h += `<button class="bt s ghost full" data-trip="${esc(s.id)}">${esc(trip.T('proxy_btn', s.who))}</button>`;
   if (s.task && d.review !== null) h += `<button class="bt s ghost full" data-rev="${esc(s.id)}">${esc(T('tk_open'))} · ${esc(SVTask.T(s.task.status, LANG))}</button>`;
   h += '<div class="act">';
   if (drvo && drvo.phone) h += capLink('phone', T('call_s'), T('call_drv'), 'tel:' + tel(drvo.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + drvo.name, 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
@@ -1002,7 +1004,7 @@ async function boot() {
   const dd = new URLSearchParams(location.search).get('d');
   try { await load(dd || undefined); } catch (e) { console.error(e); }
   if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
-  if (S.data.role === 'driver') { await trip.boot(); render(); }
+  if (S.data.role === 'driver' || isProxy()) { await trip.boot(); render(); }
   if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
 }
 window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')?.value) boot(); });
