@@ -561,6 +561,19 @@ $kw = admin('khad'); ok($kw->go("$A/contenu")[0] !== 200 && $kw->go("$A/users")[
 $ka = app('khad'); ok($code === 200, 'Khadija entra por la app con el mismo usuario'); [, , $kd] = $ka->go("$C/app/api/day?d=$day");
 ok(($kd['role'] ?? '') !== 'driver' && $ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 403 && $ka->go("$C/app/api/driver/create", ['_json' => true, 'name' => 'Xx Yy', 'username' => 'xxyy', 'password' => 'clave-larga-ok-1'])[0] === 403 && empty($kd['accts']) && empty($kd['admin_url']), 'Khadija coordinación: sin enlace al admin, sin gestión de cuentas');
 foreach (['/contenu', '/reservations', '/users'] as $pg) ok(admin('khad')->go($A . $pg)[0] !== 200, "Khadija coordinación: $pg cerrado");
+/* Khadija (coordinación): calendarios de trayectos, logements y excursiones, asignar y confirmar check-in/out; nada más (27-dic) */
+$kh = q("SELECT * FROM cal_users WHERE username='khad'")->fetch(); ok($kh && $kh['role'] === 'coord' && (int)$kh['cico'] === 1 && $kh['cals'] === 'tr,ex,ac' && $kh['level'] === 'edit', 'Khadija: coordinación con los tres calendarios, asignar y confirmar check-in/out');
+$ka = app('khad'); [, $kt, $kd] = $ka->go("$C/app/api/day?d=$day"); $kref = implode(' ', array_column($kd['services'] ?? [], 'id'));
+ok(!empty($kd['cico']) && str_contains($kref, $rA) && str_contains($kref, $rT) && str_contains($kref, $rE) && leaks($kt) === '', 'Khadija: ve trayectos, logements y excursiones, sin importes ni correos');
+ok($j($ka, 'assign', ['ev' => "$rT2-out", 'd' => $day, 'who' => 'Chofer'])[0] === 200, 'Khadija: asigna chóferes');
+ok($j($ka, 'cico', ['ev' => "$rT-out", 'd' => $day])[0] === 409 && $j($ka, 'cico', ['ev' => $rE, 'd' => $day])[0] === 409, 'Khadija: «confirmar» no vale para trayectos ni excursiones');
+ok($j($ka, 'cico', ['ev' => $rA, 'd' => $day])[0] === 200, 'Khadija confirma un check-in');
+$sv = q('SELECT * FROM app_svc WHERE ev=?', [$rA])->fetch(); ok($sv && $sv['state'] === 'done' && $sv['end_how'] === 'cico' && $sv['by_user'] === 'khad' && $sv['ended_at'] !== null, 'check-in confirmado: guarda su nombre y la hora');
+ok($j($ka, 'cico', ['ev' => $rA, 'd' => $day])[0] === 409, 'ya confirmado: no se repite');
+ok(q("SELECT 1 FROM audit WHERE action='app_cico'")->fetch() !== false, 'confirmación en el registro de actividad');
+foreach (['coordi' => 'coordinación sin permiso', 'chofer' => 'chófer', 'dir2' => 'dirección (no es su tarea)'] as $w => $lbl) { $x = app($w); ok(in_array($j($x, 'cico', ['ev' => $rA . '-co', 'd' => gmdate('Y-m-d', strtotime($day) + 86400)])[0], [403, 404], true), "$lbl no confirma check-in/out"); }
+ok(!q("SELECT 1 FROM app_svc WHERE ev=?", [$rA . '-co'])->fetch(), 'nadie sin permiso dejó marca de check-out');
+$tid = $uid('cal_users', 'khad'); ok($j($ka, 'team/pw', ['id' => $tid, 'password' => 'otra-clave-99'])[0] === 403 && $j($ka, 'driver/create', ['name' => 'Aa Bb', 'username' => 'aabb', 'password' => 'clave-larga-ok-1'])[0] === 403 && $ka->go("$C/app/api/reviews")[0] === 403, 'Khadija: sin cuentas, sin validar el trabajo de chóferes');
 /* ---------- Ficha de un apartamento: info propia (descripción, repère, posición) ---------- */
 $accDoc = fn() => doc_get('acc', 'majorelle');
 $base = $accDoc(); $u0 = $base['units'][0]; $ph0 = $u0['ph']; $p0 = $u0['p'];
