@@ -191,7 +191,7 @@ ok(rcp_locked_cal(['username' => 'rcptest.app']) && !rcp_locked_cal(['username' 
 ok(strlen(sso_key('asso:', 'x')) <= 40 && strlen(sso_key('sso:', 'x')) <= 40, 'clave del jeton SSO cabe en meta.k (VARCHAR 40)');
 nt_meta_set(sso_key('sso:', 'abc'), '7|9999999999'); ok(nt_meta_get(sso_key('sso:', 'abc')) === '7|9999999999', 'el jeton SSO se guarda y se encuentra');
 ok(can_edit($rc) && rcp_page($rc, '/trajets'), 'recepción puede editar lo permitido y entrar en trayectos');
-ok(rcp_page($rc, '/users') && rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: chóferes sí, reservas/stats apagadas por defecto');
+ok(!rcp_page($rc, '/users') && !rcp_page($rc, '/users/new') && !rcp_page($rc, '/reservations') && !rcp_page($rc, '/stats'), 'recepción: ni Équipe ni reservas/stats (cuentas solo propietario y dirección)');
 $rcf = ['role' => 'reception', 'scope' => 'resa,stats,bad'];
 ok(rcp_features($rcf) === ['resa', 'stats'], 'opciones válidas de recepción');
 ok(rcp_page($rcf, '/reservations') && rcp_feature_ok($rcf, '/reservations/SV-ABCDEFG') && rcp_feature_ok($rcf, '/stats') && rcp_feature_ok($rcf, '/clients'), 'opciones encendidas: lectura');
@@ -299,7 +299,7 @@ db()->exec("DELETE FROM cal_users WHERE username='exd'"); db()->exec('DELETE FRO
 $mx = tm_role_matrix();
 ok(in_array('Équipe', $mx['admin'][2], true) && in_array('Journal d\'activité', $mx['admin'][2], true) && in_array('Codes promo et ambassadeurs', $mx['admin'][2], true), 'matriz: el administrador lo ve todo (también Équipe y Journal)');
 ok(!in_array('Équipe', $mx['manager'][2], true) && !in_array('Journal d\'activité', $mx['manager'][2], true) && in_array('Réservations et clients', $mx['manager'][2], true), 'matriz: el gestor admin no ve Équipe ni Journal');
-ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_array('Factures', $mx['reception'][2], true) && !in_array('Réservations et clients', $mx['reception'][2], true) && count(array_filter($mx['reception'][2], fn($x) => str_starts_with($x, 'Logements'))) === 1 && in_array('Chauffeurs (créer, modifier, retirer)', $mx['reception'][2], true), 'matriz: recepción solo logements y chóferes');
+ok(!in_array('Codes promo et ambassadeurs', $mx['reception'][2], true) && !in_array('Factures', $mx['reception'][2], true) && !in_array('Réservations et clients', $mx['reception'][2], true) && count(array_filter($mx['reception'][2], fn($x) => str_starts_with($x, 'Logements'))) === 1 && !in_array('Chauffeurs (créer, modifier, retirer)', $mx['reception'][2], true), 'matriz: recepción solo logements, sin gestionar cuentas');
 ok($mx['driver'][3] === ['Jour', 'Calendrier', 'Véhicule', 'Gains', 'Messages', 'Compte'] && $mx['driver'][4] === ['Trajets', 'Excursions', 'Logements'] && $mx['stays'][3] === ['Jour', 'Calendrier', 'Compte'] && $mx['stays'][4] === ['Logements'], 'matriz: pestañas y calendarios de chófer y gestor');
 ok($mx['fleet'][3] === ['Jour', 'Flotte', 'Véhicule', 'Gains', 'Messages', 'Compte'] && $mx['fleet'][2] === [] && $mx['fleet'][4] === $mx['driver'][4] && !in_array('Flotte', $mx['driver'][3], true), 'matriz: fila propia del jefe de conductores, con Flotte y sin admin');
 ok($mx['driver'][2] === [] && $mx['stays'][2] === [] && $mx['boss'][2] === [], 'matriz: las cuentas del calendario no tienen acceso al admin');
