@@ -43,7 +43,6 @@ function rcp_home(array $u): never {
     $c = fn($href, $t, $d) => '<a class="sv-tm-role-card" href="' . $href . '"><b>' . h($t) . '</b><span>' . h($d) . '</span></a>';
     shell($u, 'home', 'Accueil', '<h1>Bonjour ' . h(trim((string)$u['name']) !== '' ? (string)$u['name'] : (string)$u['username']) . '</h1><div class="sv-tm-roles">'
         . $c('/trajets', 'Trajets et alertes', 'Calendrier des trajets, attribuer les chauffeurs, voir les retards et les prochains départs.')
-        . $c('/users', 'Chauffeurs', 'Créer, modifier ou retirer un chauffeur.')
         . $c('/contenu', 'Logements', 'Ajouter ou modifier un logement : textes, prix, photos, calendriers.') . '</div>');
 }
 /** Entrée dans l'application (calendrier, attribution, alertes, position des chauffeurs) sans second mot de passe : accès <utilisateur>.app lié à ce compte. */
@@ -69,7 +68,7 @@ function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
 }
 function rcp_page(array $u, string $path): bool {
     if (($u['role'] ?? '') !== 'reception') return true;
-    return in_array($path, ['/', '/contenu', '/account', '/logout', '/users', '/trajets', '/reservations-externes', '/recherche'], true) || str_starts_with($path, '/users/') || rcp_feature_ok($u, $path);
+    return in_array($path, ['/', '/contenu', '/account', '/logout', '/trajets', '/reservations-externes', '/recherche'], true) || rcp_feature_ok($u, $path);
 }
 function rcp_api_ok(string $path, string $method): bool {
     if (preg_match('#^/api/doc/(acc|cal|px)/(?!x-)[a-z0-9_-]{1,64}$#i', $path, $m)) return !($method === 'DELETE' && strtolower($m[1]) === 'acc');

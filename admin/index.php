@@ -559,7 +559,7 @@ if ($path === '/a-venir') { pend_page($u); }
 if ($path === '/taches') { ensure_tc_schema(); admin_tasks_page($u); }
 
 /* ---------- Solo propietario ---------- */
-if (!in_array($u['role'], ['owner', 'reception'], true) || ($u['role'] === 'reception' && $path !== '/users' && !str_starts_with($path, '/users/'))) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }
+if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée au propriétaire.</p>'); }
 
 if ($path === '/users' || str_starts_with($path, '/users/')) team_route($u, $path, $method);
 
