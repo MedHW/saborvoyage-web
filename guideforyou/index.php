@@ -2,6 +2,9 @@
 /* Guide protegido por contraseña. La contraseña no esta en el repositorio: solo su huella (bcrypt).
    Para cambiarla: php -r 'echo password_hash("NUEVA", PASSWORD_BCRYPT, ["cost"=>12]);' y sustituir HASH. */
 declare(strict_types=1);
+/* La clave real vive fuera del repositorio: ~/sabor-private/guide-pw.txt (una línea, junto a public_html). Si no existe, vale la huella de abajo. */
+$GP = dirname(__DIR__, 2) . '/sabor-private/guide-pw.txt';
+$GP = is_file($GP) ? trim((string)@file_get_contents($GP)) : '';
 const HASH = '$2y$12$E1IoCR8g3ixlSm2yrzBP2uqMGBjqNzlhtf79sLD/W4v.woYrGdGOG';
 session_name('svguide');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/guideforyou', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
@@ -16,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $t = is_file($tf) ? (array)json_decode((string)@file_get_contents($tf), true) : [];
     $t = array_values(array_filter($t, fn($x) => is_int($x) && $x > time() - 900));
     if (count($t) >= 8) { $err = 'Trop d\'essais. Réessayez dans 15 minutes. / Demasiados intentos. Prueba en 15 minutos.'; }
-    elseif (password_verify((string)($_POST['pw'] ?? ''), HASH)) { session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['tries'] = []; @unlink($tf); header('Location: ./'); exit; }
+    elseif (($GP !== '' ? hash_equals($GP, (string)($_POST['pw'] ?? '')) : password_verify((string)($_POST['pw'] ?? ''), HASH))) { session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['tries'] = []; @unlink($tf); header('Location: ./'); exit; }
     else { $t[] = time(); $_SESSION['tries'] = $t; @file_put_contents($tf, json_encode($t), LOCK_EX); usleep(700000); $err = 'Mot de passe incorrect. / Contraseña incorrecta.'; }
 }
 if (!empty($_SESSION['ok'])) { header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/guide.html'); exit; }
