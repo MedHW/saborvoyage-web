@@ -9,7 +9,7 @@ declare(strict_types=1);
    Réservé au propriétaire. */
 
 const TM_GROUPS = [
-    'admin'   => ['Administrateurs', 'Accès complet : réservations, contenu, prix, équipe.'],
+    'admin'   => ['Propriétaires', 'Accès complet, comptes compris. Seul un propriétaire peut en créer un.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
     'reception' => ['Réception', 'Gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
@@ -18,7 +18,7 @@ const TM_GROUPS = [
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Administrateur', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
