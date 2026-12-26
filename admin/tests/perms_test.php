@@ -62,6 +62,10 @@ final class Nav {   // un navegador: conserva sus cookies
         if ($body === null) curl_setopt($this->ch, CURLOPT_HTTPGET, true); else curl_setopt_array($this->ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $j ? json_encode($body ?: new stdClass) : http_build_query($body)]);
         $b = (string)curl_exec($this->ch); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
     }
+    function put(string $url, array $body, string $csrf): array {
+        curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF: ' . $csrf]]);
+        $b = (string)curl_exec($this->ch); curl_setopt($this->ch, CURLOPT_CUSTOMREQUEST, null); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
+    }
     function csrf(string $url): string { return preg_match('/name="csrf" value="([^"]+)"/', $this->go($url)[1], $m) ? $m[1] : ''; }
 }
 function admin(string $as): Nav { global $A; $n = new Nav; $n->go("$A/__in?as=$as"); return $n; }
@@ -540,6 +544,25 @@ $kw = admin('khad'); ok($kw->go("$A/contenu")[0] !== 200 && $kw->go("$A/users")[
 $ka = app('khad'); ok($code === 200, 'Khadija entra por la app con el mismo usuario'); [, , $kd] = $ka->go("$C/app/api/day?d=$day");
 ok(($kd['role'] ?? '') !== 'driver' && $ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 403 && $ka->go("$C/app/api/driver/create", ['_json' => true, 'name' => 'Xx Yy', 'username' => 'xxyy', 'password' => 'clave-larga-ok-1'])[0] === 403 && empty($kd['accts']) && empty($kd['admin_url']), 'Khadija coordinación: sin enlace al admin, sin gestión de cuentas');
 foreach (['/contenu', '/reservations', '/users'] as $pg) ok(admin('khad')->go($A . $pg)[0] !== 200, "Khadija coordinación: $pg cerrado");
+/* ---------- Ficha de un apartamento: info propia (descripción, repère, posición) ---------- */
+$accDoc = fn() => doc_get('acc', 'majorelle');
+$base = $accDoc(); $u0 = $base['units'][0]; $ph0 = $u0['ph']; $p0 = $u0['p'];
+$edit = $base; $edit['units'][0]['about'] = str_repeat('é', 300); $edit['units'][0]['loc'] = ' Corail 27 '; $edit['units'][0]['geo'] = ['lat' => 31.6, 'lng' => -8.0, 'url' => 'https://evil.test/x'];
+$edit['units'][1]['geo'] = ['lat' => 48.8, 'lng' => 2.3, 'url' => ''];   // fuera de Marruecos
+foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) {
+    $b = admin($as); preg_match('/"csrf":"([^"]+)"/', $b->go("$A/logements")[1] . $b->go("$A/contenu")[1], $m);
+    $payload = $edit; $payload['units'][0]['n'] = "U-$as";
+    [$c] = $b->put("$A/api/doc/acc/majorelle", $payload, $m[1] ?? '');
+    ok($c === $want, "ficha de apartamento · $as guarda con $want (recibe $c)");
+    $d = $accDoc(); $u = $d['units'][0];
+    if ($want === 200) {
+        ok($u['n'] === "U-$as" && $u['ph'] === $ph0 && $u['p'] === $p0, "ficha de apartamento · $as: fotos y precio intactos");
+        ok(mb_strlen($u['about']) === 220 && $u['loc'] === 'Corail 27', "ficha de apartamento · $as: descripción y repère limpiados");
+        ok(($u['geo']['lat'] ?? 0) == 31.6 && $u['geo']['url'] === '', "ficha de apartamento · $as: posición con URL ajena descartada");
+        ok(!isset($d['units'][1]['geo']), "ficha de apartamento · $as: posición fuera de Marruecos descartada");
+    } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
+}
+doc_put('acc', 'majorelle', $base, 'test');
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
