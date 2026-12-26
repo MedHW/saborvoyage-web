@@ -561,6 +561,19 @@ $kw = admin('khad'); ok($kw->go("$A/contenu")[0] !== 200 && $kw->go("$A/users")[
 $ka = app('khad'); ok($code === 200, 'Khadija entra por la app con el mismo usuario'); [, , $kd] = $ka->go("$C/app/api/day?d=$day");
 ok(($kd['role'] ?? '') !== 'driver' && $ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 403 && $ka->go("$C/app/api/driver/create", ['_json' => true, 'name' => 'Xx Yy', 'username' => 'xxyy', 'password' => 'clave-larga-ok-1'])[0] === 403 && empty($kd['accts']) && empty($kd['admin_url']), 'Khadija coordinación: sin enlace al admin, sin gestión de cuentas');
 foreach (['/contenu', '/reservations', '/users'] as $pg) ok(admin('khad')->go($A . $pg)[0] !== 200, "Khadija coordinación: $pg cerrado");
+/* Khadija (coordinación): calendarios de trayectos, logements y excursiones, asignar y confirmar check-in/out; nada más (27-dic) */
+$kh = q("SELECT * FROM cal_users WHERE username='khad'")->fetch(); ok($kh && $kh['role'] === 'coord' && (int)$kh['cico'] === 1 && $kh['cals'] === 'tr,ex,ac' && $kh['level'] === 'edit', 'Khadija: coordinación con los tres calendarios, asignar y confirmar check-in/out');
+$ka = app('khad'); [, $kt, $kd] = $ka->go("$C/app/api/day?d=$day"); $kref = implode(' ', array_column($kd['services'] ?? [], 'id'));
+ok(!empty($kd['cico']) && str_contains($kref, $rA) && str_contains($kref, $rT) && str_contains($kref, $rE) && leaks($kt) === '', 'Khadija: ve trayectos, logements y excursiones, sin importes ni correos');
+ok($j($ka, 'assign', ['ev' => "$rT2-out", 'd' => $day, 'who' => 'Chofer'])[0] === 200, 'Khadija: asigna chóferes');
+ok($j($ka, 'cico', ['ev' => "$rT-out", 'd' => $day])[0] === 409 && $j($ka, 'cico', ['ev' => $rE, 'd' => $day])[0] === 409, 'Khadija: «confirmar» no vale para trayectos ni excursiones');
+ok($j($ka, 'cico', ['ev' => $rA, 'd' => $day])[0] === 200, 'Khadija confirma un check-in');
+$sv = q('SELECT * FROM app_svc WHERE ev=?', [$rA])->fetch(); ok($sv && $sv['state'] === 'done' && $sv['end_how'] === 'cico' && $sv['by_user'] === 'khad' && $sv['ended_at'] !== null, 'check-in confirmado: guarda su nombre y la hora');
+ok($j($ka, 'cico', ['ev' => $rA, 'd' => $day])[0] === 409, 'ya confirmado: no se repite');
+ok(q("SELECT 1 FROM audit WHERE action='app_cico'")->fetch() !== false, 'confirmación en el registro de actividad');
+foreach (['coordi' => 'coordinación sin permiso', 'chofer' => 'chófer', 'dir2' => 'dirección (no es su tarea)'] as $w => $lbl) { $x = app($w); ok(in_array($j($x, 'cico', ['ev' => $rA . '-co', 'd' => gmdate('Y-m-d', strtotime($day) + 86400)])[0], [403, 404], true), "$lbl no confirma check-in/out"); }
+ok(!q("SELECT 1 FROM app_svc WHERE ev=?", [$rA . '-co'])->fetch(), 'nadie sin permiso dejó marca de check-out');
+$tid = $uid('cal_users', 'khad'); ok($j($ka, 'team/pw', ['id' => $tid, 'password' => 'otra-clave-99'])[0] === 403 && $j($ka, 'driver/create', ['name' => 'Aa Bb', 'username' => 'aabb', 'password' => 'clave-larga-ok-1'])[0] === 403 && $ka->go("$C/app/api/reviews")[0] === 403, 'Khadija: sin cuentas, sin validar el trabajo de chóferes');
 /* ---------- Ficha de un apartamento: info propia (descripción, repère, posición) ---------- */
 $accDoc = fn() => doc_get('acc', 'majorelle');
 $base = $accDoc(); $u0 = $base['units'][0]; $ph0 = $u0['ph']; $p0 = $u0['p'];
@@ -580,6 +593,26 @@ foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'na
     } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
 }
 doc_put('acc', 'majorelle', $base, 'test');
+
+/* ---------- Nombre de usuario de un chófer: solo lo cambian los propietarios (26-dic) ---------- */
+$cu('viejo', 'driver'); $vid = $uid('cal_users', 'viejo'); $vu = "$A/users/c/$vid"; $un = fn() => (string)q('SELECT username FROM cal_users WHERE id=?', [$vid])->fetch()['username'];
+q("INSERT INTO app_svc (ev,state,by_user) VALUES ('sv-viejo','done','viejo')");
+foreach (['gestor', 'lector', 'soloresa', 'recep'] as $w) { $x = admin($w); [$cx] = $x->go($vu, ['do' => 'login', 'username' => 'robado', 'csrf' => $x->csrf("$A/account")]); ok($un() === 'viejo' && $cx !== 200, "usuario · $w no lo cambia ($cx)"); }
+foreach (['chofer', 'mohamed', 'khad', 'recep.app'] as $w) { $x = app($w); $x->go($vu, ['do' => 'login', 'username' => 'robado', 'csrf' => 'x']); ok($un() === 'viejo', "usuario · cuenta de la app $w no lo cambia"); }
+$x = new Nav; $x->go($vu, ['do' => 'login', 'username' => 'robado']); ok($un() === 'viejo', 'usuario · sin sesión no se cambia');
+$xj = admin('jefe'); $xj->go($vu, ['do' => 'login', 'username' => 'robado', 'csrf' => 'malo']); ok($un() === 'viejo', 'usuario · sin csrf no se cambia');
+$ren = fn(string $n, string $p = '') => $xj->go($p ?: $vu, ['do' => 'login', 'username' => $n, 'csrf' => $xj->csrf($vu)]);
+foreach (['jefe' => 'propietario del admin', 'badr' => 'propietario de la app', 'chofer' => 'otro chófer', 'recep' => 'recepción', 'algo.app' => 'sufijo .app', 'ab' => 'corto', 'con espacio' => 'espacios', 'x<b>y' => 'etiquetas'] as $nu => $lbl) { $ren($nu); ok($un() === 'viejo', "usuario · rechazado: $lbl"); }
+foreach (['mohamed', 'recep.app', 'dir2'] as $w) { $i2 = $uid('cal_users', $w); $ren('cambiado', "$A/users/c/$i2"); ok(q('SELECT username FROM cal_users WHERE id=?', [$i2])->fetch()['username'] === $w, "usuario · $w (no es chófer) no se toca"); }
+$va = app('viejo'); $ren('Apellido.Viejo'); ok($un() === 'apellido.viejo', 'usuario · el propietario lo cambia, en minúsculas');
+ok($va->go("$C/app/api/day?d=$day")[0] === 200, 'usuario · su sesión sigue abierta');
+app('viejo'); ok($code !== 200, 'usuario · el antiguo ya no entra'); $va = app('apellido.viejo'); ok($code === 200, 'usuario · el nuevo entra con la misma clave');
+ok(q("SELECT by_user FROM app_svc WHERE ev='sv-viejo'")->fetch()['by_user'] === 'apellido.viejo', 'usuario · sus servicios siguen siendo suyos');
+q("DELETE FROM app_svc WHERE ev='sv-viejo'");
+/* nombre de pila, foto y color arriba a la derecha: cada uno recibe solo lo suyo y nunca su identificador */
+q("UPDATE cal_users SET name='Karim Mohamed', photo='ph-0123456789abcdef' WHERE id=?", [$vid]); $md = $va->go("$C/app/api/day?d=$day")[2]['me'] ?? [];
+ok(($md['first'] ?? '') === 'Karim' && ($md['photo'] ?? '') === '/assets/ph/ph-0123456789abcdef.jpg' && preg_match('/^#[0-9A-Fa-f]{6}$/', $md['color'] ?? ''), 'cabecera · nombre de pila, foto y color');
+q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<a class="sv-who d".*?</a>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
