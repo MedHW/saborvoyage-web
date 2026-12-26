@@ -35,7 +35,7 @@ function ensure_app_schema(): void {
     $p->exec("CREATE TABLE IF NOT EXISTS app_chat_read (user_id INT NOT NULL, driver_id INT NOT NULL, last_id INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, driver_id))$eng");
     /* comptes de départ de la direction (une seule fois : si l'un d'eux a été supprimé ou renommé, on ne le recrée pas) */
     try { $p->query('SELECT tg_chat FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN tg_chat VARCHAR(24) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
-    foreach (['wa' => "VARCHAR(30) NOT NULL DEFAULT ''", 'prof_done' => 'TINYINT NOT NULL DEFAULT 0'] as $c => $def) {
+    foreach (['wa' => "VARCHAR(30) NOT NULL DEFAULT ''", 'prof_done' => 'TINYINT NOT NULL DEFAULT 0', 'pw_req' => "VARCHAR(19) NOT NULL DEFAULT ''"] as $c => $def) {
         try { $p->query("SELECT $c FROM cal_users LIMIT 1"); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN $c $def"); } catch (Throwable $e2) {} }
     }
     nt_meta_table();
@@ -60,6 +60,8 @@ function app_seed_bosses(): void {
 
 /* ---------- Textes des avis (langue de la personne qui les reçoit) ---------- */
 const APP_TX = [
+    'pwreq' => ['fr' => 'Nouveau mot de passe demandé : %s', 'en' => 'New password requested: %s', 'es' => 'Pide una contraseña nueva: %s', 'ar' => 'طلب كلمة مرور جديدة: %s'],
+    'pwreq_b' => ['fr' => 'À changer dans Administration › Équipe.', 'en' => 'Change it in Administration › Team.', 'es' => 'Cámbiala en Administración › Equipo.', 'ar' => 'غيّرها من الإدارة ‹ الفريق.'],
     'pre'    => ['fr' => 'Dans 1 h : %s', 'en' => 'In 1 h: %s', 'es' => 'En 1 h: %s', 'ar' => 'بعد ساعة: %s'],
     'late'   => ['fr' => 'Pas commencé : %s', 'en' => 'Not started: %s', 'es' => 'Sin empezar: %s', 'ar' => 'لم تبدأ: %s'],
     'late2'  => ['fr' => 'TOUJOURS pas commencé : %s', 'en' => 'STILL not started: %s', 'es' => 'SIGUE sin empezar: %s', 'ar' => 'ما زالت لم تبدأ: %s'],
@@ -526,9 +528,9 @@ function app_day_payload(array $u, string $day): array {
     $role = app_role($u); $admin = $role === 'admin';
     $sv = app_only_mine($u, app_services($day, $role === 'driver' ? tc_label($u) : null, $role === 'viewer' ? $u : null));
     $drivers = []; $mk = app_task_marks($u, $sv);
-    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0];
+    if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver') + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
@@ -635,6 +637,17 @@ function app_profile_save(array $u, array $in): ?string {
     if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return 'email';
     q('UPDATE cal_users SET phone=?, wa=?, email=?, prof_done=1 WHERE id=?', [$tel, $wa, $em, $u['id']]);
     return null;
+}
+/** Un chauffeur ne change jamais son mot de passe lui-même : il le demande, et la direction ou la réception en pose un nouveau dans Équipe. */
+function app_pw_ask(array $u): bool {
+    if (tc_role($u) !== 'driver') return false;
+    $now = gmdate('Y-m-d H:i:s');
+    /* une seule demande à la fois (relance possible après 24 h) ; la condition dans l'UPDATE évite les doublons */
+    if (!q("UPDATE cal_users SET pw_req=? WHERE id=? AND (pw_req='' OR pw_req<?)", [$now, $u['id'], gmdate('Y-m-d H:i:s', time() - 86400)])->rowCount()) return true;
+    audit('cal_user_mdp_demande', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
+    app_rev_bump();
+    foreach (app_bosses() as $b) { $l = app_lang_of($b); app_notify((int)$b['id'], 'pwreq', app_t('pwreq', $l, tc_label($u)), app_t('pwreq_b', $l), '', 'pwreq:' . $u['id'] . ':' . $now . ':' . $b['id'], tc_label($u)); }
+    return true;
 }
 /** Créer un chauffeur : direction et réception. La coordination attribue, elle ne crée pas de comptes. */
 function app_can_add(array $u): bool { return tc_role($u) === 'boss' && tc_can_edit($u); }

@@ -200,6 +200,10 @@ const D = {
   client_: ['Client', 'Client', 'Cliente', 'العميل'],
   report: ['Signaler', 'Report', 'Avisar', 'إبلاغ'],
   push_state: ['Prévenu 1 h avant, même app fermée', 'Alerts 1 h before, even when closed', 'Aviso 1 h antes, aun cerrada', 'تنبيه قبل ساعة حتى والتطبيق مغلق'],
+  pwa_t: ['Demander un nouveau mot de passe', 'Request a new password', 'Pedir una contraseña nueva', 'طلب كلمة مرور جديدة'],
+  pwa_d: ['L’administration le change et vous le transmet.', 'Administration changes it and sends it to you.', 'La administración la cambia y te la envía.', 'تغيّرها الإدارة وترسلها إليك.'],
+  pwa_b: ['Mot de passe demandé', 'Password requested', 'Pide contraseña nueva', 'طلب كلمة مرور جديدة'],
+  pwa_ok: ['Demande envoyée à l’administration.', 'Request sent to administration.', 'Petición enviada a la administración.', 'تم إرسال الطلب إلى الإدارة.'],
   keep_note: ['Connecté 90 jours sur cet appareil', 'Signed in 90 days on this device', 'Sesión de 90 días en este dispositivo', 'متصل 90 يومًا على هذا الجهاز'],
   back_trip: ['retour', 'return', 'regreso', 'عودة'],
   k_ville: ['Trajet en ville', 'City transfer', 'Traslado en ciudad', 'نقل داخل المدينة'],
@@ -632,6 +636,8 @@ function adminDay(d) {
   let h = `<div class="tiles">${tile('all', '')}${tile('todo', 't')}${tile('doing', 'd')}${tile('done', 'f')}</div>`;
   const nal = d.services.filter(s => s.late || s.nodrv).length + (d.review || 0);
   if (nal) h += `<button class="alert" data-tab="alerts">${I('warn')}<span>${nal} · ${esc(T('alerts'))}</span>${I('chev')}</button>`;
+  const pwr = d.drivers.filter(x => x.pwreq);
+  if (pwr.length) h += `<button class="alert" data-tab="team">${I('bell')}<span>${esc(T('pwa_b'))} · ${esc(pwr.map(x => x.name).join(', '))}</span>${I('chev')}</button>`;
   h += filterBar(d);
   const list = all.filter(s => S.f.st === 'all' || (s.type !== 'acc' && s.state === S.f.st));
   const doing = list.filter(s => s.state === 'doing' && s.type !== 'acc'), rest = list.filter(s => !(s.state === 'doing' && s.type !== 'acc') && s.state !== 'done'), done = list.filter(s => s.state === 'done');
@@ -693,7 +699,7 @@ function teamTab(d) {
   if (gh) h += `<div class="grp">${gh}</div>`;
   const th = S.threads || [];
   if (d.drivers.length) h += '<div class="grp">';
-  d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
+  d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b>${x.pwreq ? `<div class="mt strong">${esc(T('pwa_b'))}</div>` : ''}<div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
   if (d.drivers.length) h += '</div>';
   return h;
 }
@@ -752,6 +758,7 @@ function accTab(d) {
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' && locOk() ? T(window.SV_NATIVE ? 'loc_bg' : 'loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
     <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
+    ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T('pwa_t'))}<div class="mt">${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_d'))}</div></span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
     <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
 }
 function profForm(d, edit) {
@@ -868,7 +875,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -932,6 +939,7 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-readall')) { (S.msgs || []).forEach(m => m.read = true); render(); api('read', {}).catch(() => {}); }
   else if (b.hasAttribute('data-done')) { S.showDone = !S.showDone; render(); }
   else if (g('qr') !== undefined) { await sendChat(g('qr')); }
+  else if (b.hasAttribute('data-pwask')) { if (S.pwBusy) return; S.pwBusy = true; try { await api('pw/ask', {}); S.data.me.pwreq = true; toast(T('pwa_ok')); render(); } catch (x) { toast(T('err')); } S.pwBusy = false; }
   else if (b.hasAttribute('data-editprof')) { S.editProf = true; S.ob = { same: S.data.me.wa === S.data.me.phone || !S.data.me.wa, phone: S.data.me.phone, wa: S.data.me.wa, email: S.data.me.email }; render(); }
   else if (b.hasAttribute('data-same')) { const f = b.closest('form'); S.ob = { same: b.checked, phone: f.phone.value, wa: f.wa ? f.wa.value : '', email: f.email.value }; render(); }
 });
