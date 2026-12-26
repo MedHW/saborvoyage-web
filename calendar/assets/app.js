@@ -316,6 +316,7 @@ const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 
 /* ---------- Connexion ---------- */
 const standalone = () => !!window.SV_NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const verLine = () => S.appv ? `<p class="lver">${esc(T('ver'))} ${esc(S.appv)}</p>` : '';
 function renderLogin(err, user) {
   setDir();
   root.innerHTML = `<main class="login"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
@@ -324,7 +325,7 @@ function renderLogin(err, user) {
     <label class="ck"><input type="checkbox" name="k" checked> ${esc(T('keep'))}</label>
     ${err ? `<p class="er">${esc(err)}</p>` : ''}<button class="bt">${esc(T('enter'))}</button>
     <div class="lgs">${LANGS.map(l => `<button type="button" data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
-    ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form></main>`;
+    ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form>${verLine()}</main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
     try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); wipeCache(); boot(); }
@@ -372,7 +373,7 @@ const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== n
 /* Application native : pendant un service (en cours ou imminent), la position continue d'arriver écran éteint,
    avec un avis permanent d'Android. Elle s'arrête dès qu'il n'y a plus de service. */
 /* Version réellement installée : lue dans le paquet Android, jamais écrite à la main. Sur le web il n'y en a pas. */
-(async () => { try { const A = window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A) { S.appv = (await A.getInfo()).version; if (S.data && S.tab === 'acc') render(); } } catch (e) {} })();
+(async () => { try { const A = window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A) { S.appv = (await A.getInfo()).version; const lm = $('main.login'); if (lm && !lm.querySelector('.lver')) lm.insertAdjacentHTML('beforeend', verLine()); if (S.data && S.tab === 'acc') render(); } } catch (e) {} })();
 const BG = () => (window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) || null;
 let bgId = null, bgLast = 0;
 async function bgSync(on) {
@@ -1013,7 +1014,8 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.inst
 window.addEventListener('appinstalled', () => { S.installEv = null; if (!S.data) renderLogin(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.data) syncTick(); });
 /* Temps réel léger : toutes les 2 s une requête minuscule (version de l'état) ; la page ne se recharge que si quelque chose a changé. En arrière-plan : pause. */
-const typing = () => !!document.querySelector('input:focus,select:focus,textarea:focus');
+/* Le champ de la conversation vit dans sa propre zone, jamais réécrite : on reçoit donc les messages même en écrivant. */
+const typing = () => { const f = document.querySelector('input:focus,select:focus,textarea:focus'); return !!f && !f.closest('form[data-chat]'); };
 async function refreshNow() {
   if (cal) cal.refresh();
   if (S.tab === 'bank') { await load(undefined, true); SVBank.load(); } else if (S.tab === 'msg') { await load(undefined, true); await openChat(1); } else if (S.tab === 'team' && S.th) { await load(undefined, true); await openThread(S.th.id, true, 1); } else await load(undefined, true);
@@ -1027,7 +1029,7 @@ async function syncTick() {
     const changed = r.v !== S.ver || r.chat !== S.chatId, stale = Date.now() - lastFull > 30000;
     if (changed || stale) {
       if (typing()) { S.pend = true; }
-      else { S.ver = r.v; S.chatId = r.chat; lastFull = Date.now(); S.pend = false; await refreshNow(); }
+      else { S.ver = r.v; S.chatId = r.chat; lastFull = Date.now(); S.pend = false; await refreshNow(); if (S.offline) S.ver = null; }
     }
   } catch (e) {} finally { syncBusy = false; }
 }

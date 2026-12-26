@@ -108,6 +108,9 @@ foreach (['jefe' => 200, 'lector' => 200, 'recep' => 403, 'soloresa' => 403, 'na
 [, , $v1] = admin('jefe')->go("$A/calendriers/ver.json"); q('UPDATE bookings SET updated_at=? WHERE ref=?', [gmdate('Y-m-d H:i:s', time() + 5), $rT]); [, , $v2] = admin('jefe')->go("$A/calendriers/ver.json"); ok($v1['v'] !== $v2['v'], 'calendrier · la huella cambia cuando cambia una reserva');
 ok((new Nav)->go("$A/calendriers/ver.json")[0] !== 200, 'calendrier · huella sin sesión no');
 [$c, $raw] = (new Nav)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok($c !== 200 && !str_contains($raw, 'Dupont'), 'calendrier · sin sesión no hay datos');
+foreach (['jefe', 'gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { [$c, $raw, $js] = admin($as)->go("$A/live.json"); ok($c === 200 && is_array($js) && array_keys($js) === ['v'] && preg_match('/^[a-f0-9]{12}$/', $js['v']) === 1, "live · $as recibe solo una huella opaca ($c)"); }
+[$c, $raw] = (new Nav)->go("$A/live.json"); ok($c !== 200 && !str_contains($raw, '"v"'), 'live · sin sesión no hay huella');
+[, , $v1] = admin('jefe')->go("$A/live.json"); [, , $w1] = admin('jefe')->go("$A/calendriers/ver.json"); app_rev_bump(); [, , $v2] = admin('jefe')->go("$A/live.json"); [, , $w2] = admin('jefe')->go("$A/calendriers/ver.json"); ok($v1['v'] !== $v2['v'] && $w1['v'] !== $w2['v'], 'live · un cambio de la app mueve la huella del admin y la del calendario');
 /* atribuir chófer desde el calendario del admin: solo dirección, con csrf, el servidor valida la persona y avisa al chófer */
 $cdn = ['jefe' => admin('jefe'), 'gestor' => admin('gestor')]; $cdc = function (string $as) use ($cdn, $A): string { return preg_match('/"csrf":"([^"]+)"/', $cdn[$as]->go("$A/calendriers")[1] ?? '', $m) ? $m[1] : ''; };
 [, , $cj] = admin('jefe')->go("$A/calendriers/cal.json?from=$day&to=$day"); $tev = null; foreach ($cj['ev'] ?? [] as $e) { if (in_array($e['kc'], ['ville', 'depart', 'arrive'], true)) { $tev = $e; break; } }
