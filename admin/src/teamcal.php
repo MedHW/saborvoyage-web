@@ -243,6 +243,14 @@ function tc_colors(array $names): array {
     $o = []; foreach ($names as $n) if ($n !== '') $o[$n] = $have[$n] ?? TC_PALETTE[0];
     return $o;
 }
+/** Prénom affiché en haut à droite (jamais l'identifiant) : premier mot du nom ; vide si le compte n'a pas de nom. */
+function tc_first(array $u): string { return (string)(preg_split('/\s+/u', trim((string)($u['name'] ?? '')))[0] ?? ''); }
+/** Couleur d'une personne, en lecture seule : la sienne si elle en a une (chauffeurs), sinon une teinte fixe tirée de son nom. */
+function tc_color_of(array $u): string {
+    ensure_tc_schema(); $n = tc_label($u);
+    $c = (string)(q('SELECT color FROM cal_colors WHERE who=?', [$n])->fetch()['color'] ?? '');
+    return preg_match('/^#[0-9a-fA-F]{6}$/', $c) ? $c : TC_PALETTE[crc32($n) % count(TC_PALETTE)];
+}
 /** Photos de profil des personnes qui ont un compte calendrier (nom affiché → fichier). */
 function tc_photos(): array {
     ensure_tc_schema(); $o = [];

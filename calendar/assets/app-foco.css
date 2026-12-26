@@ -13,7 +13,7 @@ html,body,#root{background:var(--room);color:var(--on)}
 body{font-family:var(--font)}html[data-th=dark] body{color-scheme:dark}
 button,input,select,textarea{font-family:inherit}
 /* cabecera */
-.hd{background:var(--room);padding-bottom:4px}.hd .dt{color:var(--on3);font-size:15px;font-weight:550}
+.hd{background:var(--room);padding-bottom:4px}
 .bell{background:var(--well);color:var(--on)}.bell.on{background:var(--inv);color:var(--invt)}.bell em{box-shadow:0 0 0 2px var(--room)}
 .dbar{background:var(--room);padding:8px 16px 4px;gap:8px}
 .dpr{background:var(--well);border:0;color:var(--on)}.dpr:active{background:var(--slab)}
@@ -71,7 +71,7 @@ html[data-th=light] .nav{--nav:#f4f5f7}
 .nav em{box-shadow:0 0 0 2px var(--nav,var(--room))}
 /* Gains legible en las dos versiones hasta que el otro hilo lo rehaga */
 /* cabecera de marca: el logo dorado va siempre sobre negro (legible a pleno sol) */
-.hd{background:#0c0c0d;color:#fff}.hd .dt{color:#ffffffd6}.hd .bell{background:#2a2a2d;color:#fff}.hd .bell.on{background:#fff;color:#0d0d0f}.hd .bell em{box-shadow:0 0 0 2px #0c0c0d}
+.hd{background:#0c0c0d;color:#fff}.hd .bell{background:#2a2a2d;color:#fff}.hd .bell.on{background:#fff;color:#0d0d0f}.hd .bell em{box-shadow:0 0 0 2px #0c0c0d}
 /* calendario: fuera el crema del componente; neutros fríos, mismos colores por tipo de reserva */
 .calw .svc,.calw.svc,#lay .svc{--s-ink:#0a0a0b;--s-mute:#3d3f45;--s-line:#cdd0d6;--s-line2:#e4e6ea;--s-bg:#fff;--s-paper:#eef0f3;--s-clay:#0a0a0b}
 .svc-c.now{background-color:#eef0f3}
@@ -123,3 +123,11 @@ html[data-th=dark] .svc-sh .svt-f,html[data-th=dark] .svc-sh .svt-a,html[data-th
 html[data-th=dark] .svc-sh .svt-a .svt-b:not(.go):not(.red){background:#232326}
 html[data-th=dark] .svc-sh .svt-note{background:#3a2321}
 html[data-th=dark] .vone b{color:var(--on)}
+
+/* Personne connectée : prénom + photo cerclée de sa couleur (filet clair autour pour les couleurs sombres) */
+.hd [data-srch]{margin-inline-start:auto}
+.who{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;padding:0 3px 0 0;border:0;background:none;color:#ffffffe6;font-family:inherit;font-size:15px;font-weight:550;line-height:1.2;cursor:pointer}
+[dir=rtl] .who{padding:0 0 0 3px}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+.who i{position:relative;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-family:inherit;font-size:13px;font-weight:650;font-style:normal;line-height:1;box-shadow:0 0 0 3px var(--c),0 0 0 4px #ffffff73}
+.hd .who img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
