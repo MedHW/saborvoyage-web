@@ -746,7 +746,7 @@ function accTab(d) {
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}</span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}${S.geo === 'denied' ? `<div class="mt">${esc(T('geo_blocked'))}</div>` : ''}</span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}</div>
     ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_t'))}</span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
-    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn">${esc(T('ver'))} ${esc(S.appv)}</p>` : ''}`;
+    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn" style="text-align:center">${esc(T('ver'))} ${esc(S.appv)}</p>` : ''}`;
 }
 function profForm(d, edit) {
   const same = S.ob.same, v = S.ob;
