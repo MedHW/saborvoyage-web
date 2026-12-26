@@ -25,7 +25,7 @@ function tm_take_flash(): string {
     start_session(); $f = $_SESSION['tm_flash'] ?? null; unset($_SESSION['tm_flash']);
     return $f ? '<p class="' . ($f[0] === 'err' ? 'sv-err' : 'sv-ok') . ' sv-tm-fl" role="status">' . h($f[1]) . '</p>' : '';
 }
-function tm_back(string $to, string $kind, string $msg): never { tm_flash($kind, $msg); header('Location: ' . $to, true, 303); exit; }
+function tm_back(string $to, string $kind, string $msg): never { if ($kind === 'ok' && function_exists('app_rev_bump')) app_rev_bump(); tm_flash($kind, $msg); header('Location: ' . $to, true, 303); exit; }
 function tm_hidden(string $do, array $more = []): string {
     $h = '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . h($do) . '">';
     foreach ($more as $k => $v) $h .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';

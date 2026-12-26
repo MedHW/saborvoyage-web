@@ -104,10 +104,11 @@ function bank_plan_set(string $ev, string $raw, string $by): ?string {
     bank_ensure(); if (!bank_task_info($ev)) return 'Service introuvable.';
     $raw = trim($raw);
     if (q('SELECT 1 FROM bank_lines WHERE ukey=?', ['task:' . $ev])->fetch()) return 'Ce service est déjà validé.';
-    if ($raw === '') { q('DELETE FROM bank_vals WHERE ev=?', [$ev]); return null; }
+    if ($raw === '') { q('DELETE FROM bank_vals WHERE ev=?', [$ev]); app_rev_bump(); return null; }
     $a = bank_amount_in($raw); if ($a === null || $a < 0) return 'Montant invalide.';
     q('DELETE FROM bank_vals WHERE ev=?', [$ev]);
     q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$ev, $a, mb_substr($by, 0, 40), now_utc()]);
+    app_rev_bump();
     return null;
 }
 
@@ -256,6 +257,7 @@ function bank_collab_decide(int $id, bool $approve, string $by, ?int $receivedC 
         $info = $c['ev'] !== '' ? bank_task_info((string)$c['ev']) : null;
         bank_post((int)$c['driver_id'], 'collab', 'collab:' . $id, (string)$c['ev'], (string)($info['ref'] ?? ''), $c['concept'] . ' (' . (int)$c['pct'] . ' % de ' . money($recv) . ')', $info['day'] ?? today_ma(), $share, $by);
     }
+    app_rev_bump();
     return null;
 }
 
@@ -287,6 +289,7 @@ function bank_pay(int $driverId, string $upTo, string $by, string $note = ''): ?
         if ($amb > 0) q('INSERT INTO amb_payouts (partner, amount_c, paid_on, note, created_by, created_at) VALUES (?,?,?,?,?,?)', [tc_label($drv), $amb, today_ma(), 'Versé avec les gains du chauffeur', $by, now_utc()]);
         $p->commit();
     } catch (Throwable $e) { if ($p->inTransaction()) $p->rollBack(); return 'Erreur : versement non enregistré.'; }
+    app_rev_bump();
     audit('gains_verse', ['id' => null, 'username' => $by], 'chauffeur', (string)$driverId, money($sum) . ' versés à ' . tc_label($drv));
     return null;
 }

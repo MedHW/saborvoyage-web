@@ -345,6 +345,13 @@ if (!$u) {
     header('Location: /login'); exit;
 }
 
+/* Empreinte de l'état pour Accueil et Réservations : un code opaque, aucune donnée ; toute personne connectée peut la lire */
+if ($path === '/live.json') {
+    ensure_booking_schema(); header('Cache-Control: no-store');
+    $r = q("SELECT (SELECT COUNT(*) FROM bookings) n, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) t, (SELECT COUNT(*) FROM bookings WHERE status='paid') p")->fetch();
+    json_out(['v' => substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev')), 0, 12)]);
+}
+
 team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);

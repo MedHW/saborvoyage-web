@@ -228,7 +228,7 @@ function tc_color_set(string $who, string $color): array {
     tc_colors([$who]);
     $by = q('SELECT who FROM cal_colors WHERE color=? AND who<>? LIMIT 1', [$color, $who])->fetch();
     if ($by) return [false, 'Cette couleur est déjà prise par ' . $by['who'] . '.'];
-    q('UPDATE cal_colors SET color=? WHERE who=?', [$color, $who]);
+    q('UPDATE cal_colors SET color=? WHERE who=?', [$color, $who]); if (function_exists('app_rev_bump')) app_rev_bump();
     return [true, ''];
 }
 /** Couleur de chaque nom : fixe et unique tant qu'il reste des teintes libres (16). Un nouveau nom reçoit la première teinte inutilisée. */
@@ -347,6 +347,7 @@ function tc_assign(array $u, string $ev, string $who): array {
     elseif (q('SELECT 1 FROM cal_assign WHERE ev=?', [$ev])->fetch()) q('UPDATE cal_assign SET who=?, by_user=?, updated_at=? WHERE ev=?', [$who, $u['username'], gmdate('Y-m-d H:i:s'), $ev]);
     else q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, $who, $u['username'], gmdate('Y-m-d H:i:s')]);
     audit('cal_attribution', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', (string)$b['ref'], ($who === '' ? 'Attribution retirée' : 'Attribué à ' . $who) . ' (' . $ev . ')');
+    if ($who !== $cur && function_exists('app_rev_bump')) app_rev_bump();
     return [true, $who];
 }
 

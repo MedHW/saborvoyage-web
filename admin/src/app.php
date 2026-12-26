@@ -484,7 +484,7 @@ function app_fleet(?array $viewer = null): array {
 function app_sync_ver(array $u): string {
     ensure_app_schema(); $uid = (int)$u['id'];
     $r = q("SELECT (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COUNT(*) FROM app_svc) s1, (SELECT COALESCE(MAX(started_at),'') FROM app_svc) s2, (SELECT COALESCE(MAX(ended_at),'') FROM app_svc) s3, (SELECT COALESCE(MAX(pos_at),'') FROM app_svc) s4,
-        (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b1, (SELECT COUNT(*) FROM bookings) b2, (SELECT COALESCE(MAX(id),0) FROM app_msg WHERE user_id=?) m1, (SELECT COUNT(*) FROM app_msg WHERE user_id=? AND read_at IS NULL) m2,
+        (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b1, (SELECT COUNT(*) FROM bookings) b2, (SELECT COUNT(*) FROM bookings WHERE status='paid') b3, (SELECT COALESCE(MAX(id),0) FROM app_msg WHERE user_id=?) m1, (SELECT COUNT(*) FROM app_msg WHERE user_id=? AND read_at IS NULL) m2,
         (SELECT COALESCE(MAX(id),0) FROM app_chat WHERE staff_id=? OR driver_id=?) c1, (SELECT COALESCE(SUM(last_id),0) FROM app_chat_read WHERE user_id=?) c2, (SELECT COUNT(*) FROM cal_users WHERE active=1) u1, (SELECT COALESCE(MAX(id),0) FROM app_veh) v1", [$uid, $uid, $uid, $uid, $uid])->fetch();
     return substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev') . '|' . app_role($u)), 0, 12);
 }

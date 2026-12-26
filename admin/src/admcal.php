@@ -49,8 +49,8 @@ function admcal_route(array $u, string $path): never {
     }
     if ($path === '/calendriers/ver.json') {   // empreinte de l'état (aucune donnée) : la page se recharge seule dès qu'une réservation, une attribution ou une modification change
         header('Cache-Control: no-store');
-        $r = q("SELECT (SELECT COUNT(*) FROM bookings) b1, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b2, (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COALESCE(MAX(id),0) FROM mods) m1, (SELECT COUNT(*) FROM mods WHERE status='pending') m2, (SELECT COALESCE(MAX(id),0) FROM bk_log) l1")->fetch();
-        json_out(['v' => substr(md5(json_encode(array_values($r ?: []))), 0, 12)]);
+        $r = q("SELECT (SELECT COUNT(*) FROM bookings) b1, (SELECT COUNT(*) FROM bookings WHERE status='paid') b3, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b2, (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COALESCE(MAX(id),0) FROM mods) m1, (SELECT COUNT(*) FROM mods WHERE status='pending') m2, (SELECT COALESCE(MAX(id),0) FROM bk_log) l1")->fetch();
+        json_out(['v' => substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev')), 0, 12)]);   // app_rev : attributions, services, arrivées confirmées, noms et couleurs
     }
     if ($path === '/calendriers/assign') { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(['error' => 'méthode'], 405); admcal_assign_api($u); }
     if ($path === '/calendriers/next.json') {   // jour de la réservation payée la plus proche d'une date : un jour vide ne doit pas ressembler à une panne
