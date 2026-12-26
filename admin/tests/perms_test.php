@@ -392,8 +392,33 @@ $w4 = new Nav; $r = $w4->go("$C/login", ['csrf' => $w4->csrf("$C/login"), 'usern
 ok(str_contains($r[1], 'trop courte') && $w4->go("$C/api/events?c=tr&from=$day&to=$day")[0] === 401, 'clave corta: la web tampoco abre sesión y avisa');
 q("UPDATE cal_users SET pass_hash=? WHERE username='corta'", [pw_hash('clave-larga-ok-1')]);
 $w5 = new Nav; $r = $w5->go("$C/app/api/login", ['_json' => true, 'username' => 'corta', 'password' => 'clave-larga-ok-1', 'keep' => true]); ok($r[0] === 200 && $w5->go("$C/app/api/day")[0] === 200, 'clave de 10 o más: entra');
-$r = $w5->go("$C/password", ['csrf' => $w5->csrf("$C/password"), 'cur' => 'clave-larga-ok-1', 'new' => 'corta2', 'rep' => 'corta2']); ok(!str_contains($r[1], 'class="ok"'), 'la web rechaza una clave nueva de menos de 10');
 q("DELETE FROM cal_users WHERE username='corta'");
+$w5 = web('coordi'); $r = $w5->go("$C/password", ['csrf' => $w5->csrf("$C/password"), 'cur' => PW, 'new' => 'corta2', 'rep' => 'corta2']); ok(str_contains($r[1], 'class="er"') && !str_contains($r[1], 'class="ok"'), 'la web rechaza una clave nueva de menos de 10');
+
+/* ---------- Un chófer no cambia su contraseña: la pide a la administración ---------- */
+$cu('pide', 'driver'); $cu('jefa', 'driver'); q("UPDATE cal_users SET fleet=1 WHERE username='jefa'");
+$row = fn(string $u) => q('SELECT * FROM cal_users WHERE username=?', [$u])->fetch(); $av = fn() => (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='pwreq'")->fetch()['c'];
+foreach (['pide', 'jefa'] as $w) {
+    $h0 = $row($w)['pass_hash']; $b = web($w); [, $t] = $b->go("$C/password"); $tk = $b->csrf("$C/password");
+    ok(!str_contains($t, 'type="password"') && !str_contains($t, 'name="new"'), "contraseña · $w: la web no ofrece cambiarla");
+    $b->go("$C/password", ['csrf' => 'malo', 'cur' => PW, 'new' => 'otra-clave-larga-9', 'rep' => 'otra-clave-larga-9']); ok($row($w)['pw_req'] === '', "contraseña · $w: sin csrf no se pide");
+    $b->go("$C/password", ['csrf' => $tk, 'cur' => PW, 'new' => 'otra-clave-larga-9', 'rep' => 'otra-clave-larga-9']);
+    ok($row($w)['pass_hash'] === $h0, "contraseña · $w: el envío directo no la cambia"); ok($row($w)['pw_req'] !== '', "contraseña · $w: petición registrada desde la web");
+}
+q("UPDATE cal_users SET pw_req='' WHERE username IN ('pide','jefa')"); q("DELETE FROM app_msg WHERE kind='pwreq'");
+foreach (['mohamed', 'recep', 'coordi'] as $w) ok(app($w, null, $w === 'recep' ? 'otra-clave-22' : PW)->go("$C/app/api/pw/ask", ['_json' => true])[0] === 403, "contraseña · $w no usa la petición de chófer");
+ok((new Nav)->go("$C/app/api/pw/ask", ['_json' => true])[0] === 401 && $av() === 0, 'contraseña · sin sesión no se pide');
+$b = app('pide'); [, , $d] = $b->go("$C/app/api/day?d=$day"); ok(($d['me']['pwreq'] ?? null) === false, 'contraseña · la app parte sin petición');
+ok($b->go("$C/app/api/pw/ask", ['_json' => true, 'id' => (int)$row('jefa')['id']])[0] === 200 && $row('pide')['pw_req'] !== '' && $row('jefa')['pw_req'] === '', 'contraseña · cada chófer pide solo la suya');
+$n1 = $av(); $b->go("$C/app/api/pw/ask", ['_json' => true]); ok($n1 > 0 && $av() === $n1, "contraseña · dirección avisada una sola vez ($n1)");
+ok(!q("SELECT 1 FROM app_msg m JOIN cal_users c ON c.id=m.user_id WHERE m.kind='pwreq' AND c.role<>'boss'")->fetch(), 'contraseña · el aviso solo llega a dirección');
+[, , $d] = $b->go("$C/app/api/day?d=$day"); ok(($d['me']['pwreq'] ?? null) === true, 'contraseña · la app muestra la petición enviada');
+foreach (['mohamed' => true, 'coordi' => null, 'pide' => null] as $w => $y) { [, , $d] = ($w === 'pide' ? $b : app($w))->go("$C/app/api/day?d=$day"); $p = null; foreach ($d['drivers'] ?? [] as $x) if ((int)$x['id'] === (int)$row('pide')['id']) $p = $x['pwreq'] ?? null; ok($p === $y, "contraseña · $w " . ($y ? 've' : 'no recibe') . ' la petición en la app'); }
+$pid = (int)$row('pide')['id']; $j = admin('jefe'); [, $t] = $j->go("$A/users/c/$pid"); ok(str_contains($t, 'Demande un nouveau mot de passe'), 'contraseña · la ficha en Équipe lo señala');
+$np = 'nueva-clave-del-jefe-7'; $j->go("$A/users/c/$pid", ['do' => 'setpw', 'csrf' => $j->csrf("$A/users/c/$pid"), 'password' => $np]);
+ok($row('pide')['pw_req'] === '' && $b->go("$C/app/api/day?d=$day")[0] === 401, 'contraseña · al cambiarla dirección, petición cerrada y sesiones fuera');
+app('pide'); ok($code !== 200, 'contraseña · la antigua ya no entra'); app('pide', null, $np); ok($code === 200, 'contraseña · la nueva entra');
+q("DELETE FROM cal_users WHERE username IN ('pide','jefa')");
 
 /* ---------- Campañas promo: papelera y borrado definitivo, solo dirección, comprobado en el servidor ---------- */
 q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,active,unlimited,partner,comm_bp,created_at) VALUES ('Camp Papelera',0,'pct',10,'transfer',1,1,'Zoe',1000,'2026-12-01')");

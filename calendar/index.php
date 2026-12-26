@@ -46,6 +46,10 @@ function tc_t(string $k): string {
         'short' => ['fr' => 'Le nouveau mot de passe doit contenir au moins 10 caractères.', 'en' => 'The new password must have at least 10 characters.', 'es' => 'La nueva contraseña debe tener al menos 10 caracteres.', 'ar' => 'يجب أن تحتوي كلمة المرور الجديدة على 10 أحرف على الأقل.'],
         'diff' => ['fr' => 'Les deux mots de passe ne sont pas identiques.', 'en' => 'The two passwords do not match.', 'es' => 'Las dos contraseñas no coinciden.', 'ar' => 'كلمتا المرور غير متطابقتين.'],
         'same' => ['fr' => 'Choisissez un mot de passe différent de l\'actuel.', 'en' => 'Choose a password different from the current one.', 'es' => 'Elige una contraseña distinta de la actual.', 'ar' => 'اختر كلمة مرور مختلفة عن الحالية.'],
+        'ask_t' => ['fr' => 'Demander un nouveau mot de passe', 'en' => 'Request a new password', 'es' => 'Pedir una contraseña nueva', 'ar' => 'طلب كلمة مرور جديدة'],
+        'ask_d' => ['fr' => 'L\'administration le change et vous le transmet.', 'en' => 'Administration changes it and sends it to you.', 'es' => 'La administración la cambia y te la envía.', 'ar' => 'تغيّرها الإدارة وترسلها إليك.'],
+        'ask_go' => ['fr' => 'Envoyer la demande', 'en' => 'Send the request', 'es' => 'Enviar la petición', 'ar' => 'إرسال الطلب'],
+        'ask_ok' => ['fr' => 'Demande envoyée à l\'administration.', 'en' => 'Request sent to administration.', 'es' => 'Petición enviada a la administración.', 'ar' => 'تم إرسال الطلب إلى الإدارة.'],
         'csrf' => ['fr' => 'Session expirée : réessayez.', 'en' => 'Session expired: try again.', 'es' => 'Sesión caducada: inténtalo de nuevo.', 'ar' => 'انتهت الجلسة: حاول مرة أخرى.'],
         'wait' => ['fr' => 'Trop d\'essais. Patientez un quart d\'heure.', 'en' => 'Too many attempts. Wait fifteen minutes.', 'es' => 'Demasiados intentos. Espera un cuarto de hora.', 'ar' => 'محاولات كثيرة. انتظر ربع ساعة.'],
     ];
@@ -171,6 +175,7 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(['msgs' => array_map(fn($r) => ['id' => (int)$r['id'], 'kind' => $r['kind'], 'title' => $r['title'], 'body' => $r['body'], 'ev' => $r['ev'], 'from' => $r['from_name'], 'at' => $r['created_at'], 'read' => $r['read_at'] !== null], $rows)]);
     }
     if ($api === 'profile' && $method === 'POST') { $e = app_profile_save($au, $in); $e ? json_out(['error' => $e], 400) : json_out(['ok' => true]); }
+    if ($api === 'pw/ask' && $method === 'POST') { app_pw_ask($au) ? json_out(['ok' => true]) : json_out(['error' => 'forbidden'], 403); }
     if ($api === 'driver/create' && $method === 'POST') {
         if (!app_can_add($au)) json_out(['error' => 'forbidden'], 403);
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''));
@@ -310,6 +315,13 @@ team_cookie();
 if ($path === '/password') {
     $msg = ''; $okm = false;
     if (rcp_locked_cal($u)) { header('Location: /', true, 302); exit; }   // le mot de passe de la réception est géré par le propriétaire
+    if (tc_role($u) === 'driver') {   // un chauffeur ne change pas son mot de passe : il le demande (vérifié ici, pas seulement masqué)
+        ensure_app_schema(); $L = tc_lang();
+        if ($method === 'POST') { if (!csrf_ok($_POST['csrf'] ?? null)) $msg = tc_t('csrf'); else app_pw_ask($u); }
+        $sent = (string)(q('SELECT pw_req FROM cal_users WHERE id=?', [$u['id']])->fetch()['pw_req'] ?? '') !== '';
+        tc_page(tc_t('ask_t'), '<main class="lg"' . ($L === 'ar' ? ' dir="rtl"' : '') . '><form class="lg-c" method="post" action="/password"><h1>' . tc_t('ask_t') . '</h1><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="l" value="' . $L . '"><p>' . h(tc_t('ask_d')) . '</p>'
+          . ($msg ? '<p class="er">' . h($msg) . '</p>' : '') . ($sent ? '<p class="ok">' . h(tc_t('ask_ok')) . '</p>' : '<button class="bt">' . tc_t('ask_go') . '</button> ') . '<a href="/">' . tc_t('back') . '</a></form></main>');
+    }
     if ($method === 'POST') {
         $cur = (string)($_POST['cur'] ?? ''); $new = (string)($_POST['new'] ?? ''); $rep = (string)($_POST['rep'] ?? '');
         $key = mb_substr('tcpw:' . $u['username'], 0, 40);
