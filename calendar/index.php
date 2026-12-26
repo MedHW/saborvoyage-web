@@ -243,7 +243,7 @@ if (str_starts_with($path, '/app/api/')) {
     }
     if ($api === 'reviews' && $method === 'GET') { if (!tc_sees_money($au)) json_out(['error' => 'forbidden'], 403); json_out(['tasks' => task_list('sent')]); }
     /* --- actions sur un service --- */
-    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note'], true) && $method === 'POST') {
+    if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note', 'cico'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');
         $s = app_find($ev, $isAdmin && !in_array($api, ['start', 'finish', 'ping', 'issue'], true) ? (string)($in['d'] ?? '') : null);
         if ($s && $isAdmin && !app_only_mine($au, [$s])) $s = null;   // calendrier non autorisé pour cette coordination
@@ -251,6 +251,7 @@ if (str_starts_with($path, '/app/api/')) {
         $mine = ($s['who'] ?? '') !== '' && $s['who'] === tc_label($au);
         $lat = isset($in['lat']) && is_numeric($in['lat']) ? (float)$in['lat'] : null; $lng = isset($in['lng']) && is_numeric($in['lng']) ? (float)$in['lng'] : null;
         $pos = ($lat !== null && $lng !== null && $lat > 20 && $lat < 37 && $lng > -18 && $lng < 0) ? ['lat' => $lat, 'lng' => $lng] : null;
+        if ($api === 'cico') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); $e = app_cico_mark($au, $s); $e === 'forbidden' ? json_out(['error' => 'forbidden'], 403) : ($e ? json_out(['error' => $e], 409) : json_out(['ok' => true])); }
         if ($api === 'start' || $api === 'finish') {
             $e = app_action($api, $au, $s, $pos);
             $e ? json_out(['error' => $e], str_starts_with($e, 'Ce service') ? 403 : 409) : json_out(['ok' => true]);

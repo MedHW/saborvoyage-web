@@ -228,7 +228,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
         $time = $tset !== '' ? $tset : (string)($e['time'] ?? ($e['arr'] ?? ''));
         $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
-        $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
+        $e['cb'] = ($r['end_how'] ?? '') === 'cico' ? (string)($r['by_user'] ?? '') : ''; $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
         $e['city'] = app_city($e);
         $e['at_pickup'] = false;
@@ -440,7 +440,7 @@ function app_cron_url(): string { return tc_base() . '/cron/app?t=' . ical_token
 
 /* ---------- Réponses JSON pour l'application ---------- */
 function app_public(array $s, bool $admin, bool $money = true, bool $cash = false): array {
-    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'ext', 'src', 'log', 'slot', 'mode'];
+    $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'cb', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
     if ($cash && ($s['who'] ?? '') !== '') { $o['rest'] = $s['rest'] ?? ''; if (!empty($s['ref'])) { $o['pay'] = task_pay_state((string)$s['ref']); if ($o['pay']['known'] && $o['pay']['due'] === 0) $o['rest'] = ''; } }   // ce qu'il reste à encaisser et si tout est déjà payé en ligne, jamais le total ni le payé   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
@@ -530,7 +530,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver') + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
@@ -722,11 +722,24 @@ function app_acct_rank_apply(array $by, array $c, string $new): array {
         }
     }
     [$cals, $lv, $tk] = $new === 'boss' ? ['tr,ex,ac', 'edit', 1] : ($new === 'coord' ? ['tr', 'view', 0] : ['', 'view', 0]);
-    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='' WHERE id=?", [$new, $cals, $lv, $tk, $id]);
+    $cico = 0; if ($old === 'reception' && $new === 'coord') { $cals = 'tr,ex,ac'; $lv = 'edit'; $cico = 1; }   // la réceptionniste devenue coordination garde ce qu'elle faisait côté calendriers : trajets, logements, excursions, attribuer, confirmer check-in/out
+    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
     if ($new === 'driver') tc_colors([$name]);
     app_revoke_all($id); q('DELETE FROM app_push WHERE user_id=?', [$id]); app_rev_bump();
     audit('cal_user_rang', ['id' => $by['id'] ?? null, 'username' => ($by['username'] ?? 'admin')], 'user', 'cal:' . $un, $old . ' → ' . $new);
     return [true, ''];
+}
+/** Coordination avec le droit « confirmer check-in / check-out » : marque qu'une arrivée ou un départ de logement est fait (nom et heure gardés). Rien d'autre : ni montants, ni documents, ni validation des chauffeurs. */
+function app_cico_ok(array $u): bool { return tc_role($u) === 'coord' && !empty($u['cico']) && (int)($u['active'] ?? 1) === 1 && tc_can_edit($u); }
+function app_cico_mark(array $u, array $s): ?string {
+    if (!app_cico_ok($u)) return 'forbidden';
+    if (($s['cal'] ?? '') !== 'ac' || !in_array($s['kc'] ?? 'ci', ['ci', 'co'], true)) return 'Seuls un check-in ou un check-out se confirment ici.';
+    if (($s['state'] ?? '') === 'done') return 'Déjà confirmé.';
+    $now = gmdate('Y-m-d H:i:s'); $ev = (string)$s['id'];
+    if (!q('SELECT 1 FROM app_svc WHERE ev=?', [$ev])->fetch()) q('INSERT INTO app_svc (ev,state) VALUES (?,?)', [$ev, 'todo']);
+    q("UPDATE app_svc SET state='done', started_at=?, ended_at=?, end_how='cico', by_user=? WHERE ev=?", [$now, $now, $u['username'], $ev]);
+    app_rev_bump(); audit('app_cico', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', substr($ev, 0, 10), $ev . ' · ' . tc_label($u));
+    return null;
 }
 /** Direction : peut changer le rang d'un compte de rang inférieur au sien, vers un rang inférieur au sien (donc jamais direction ni propriétaire). */
 function app_acct_rank(array $by, int $id, string $new): array {

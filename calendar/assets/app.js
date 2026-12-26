@@ -183,6 +183,9 @@ const D = {
   create: ['Créer le profil', 'Create profile', 'Crear perfil', 'إنشاء الملف'],
   cancel: ['Annuler', 'Cancel', 'Cancelar', 'إلغاء'],
   drv_note: ['Il complétera son téléphone et son WhatsApp à sa première connexion.', 'They will add phone and WhatsApp at first sign-in.', 'Completará teléfono y WhatsApp en su primer acceso.', 'سيُكمل هاتفه وواتساب عند أول دخول.'],
+  cico_in: ['Confirmer le check-in', 'Confirm check-in', 'Confirmar check-in', 'تأكيد تسجيل الوصول'],
+  cico_out: ['Confirmer le check-out', 'Confirm check-out', 'Confirmar check-out', 'تأكيد المغادرة'],
+  cico_by: ['Confirmé par', 'Confirmed by', 'Confirmado por', 'أكده'],
   acc_rk: ['Rang', 'Rank', 'Rango', 'الرتبة'],
   r_reception: ['Réception', 'Reception', 'Recepción', 'الاستقبال'],
   acc_ranked: ['Rang modifié', 'Rank changed', 'Rango cambiado', 'تم تغيير الرتبة'],
@@ -627,6 +630,8 @@ function adminActions(s, d) {
   if (drvo && drvo.phone) h += capLink('phone', T('call_s'), T('call_drv'), 'tel:' + tel(drvo.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + drvo.name, 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
   if (drvo) h += `<button class="ib cap" data-thread="${drvo.id}">${I('msg')}<span>${esc(T('msg'))}</span></button>`;
   if (s.pos) { const m = Math.max(0, Math.round((Date.now() - Date.parse(s.pos.at + 'Z')) / 60000)); h += `<a class="bt s ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${s.pos.lat},${s.pos.lng}">${I('map')} ${esc(T('ago', m))}</a>`; }
+  if (d.cico && s.type === 'acc' && s.state !== 'done') h += `<button class="bt s go full" data-cico="${esc(s.id)}" data-d="${esc(s.day || d.day)}">${esc(T(s.kc === 'co' ? 'cico_out' : 'cico_in'))}</button>`;
+  if (s.type === 'acc' && s.state === 'done' && s.cb) h += `<p class="mt">${esc(T('cico_by'))} ${esc(s.cb)} · ${esc(fmtAt ? fmtAt(s.ended_at) : '')}</p>`;
   if (s.state === 'doing') h += `<button class="bt s ghost" data-finish="${esc(s.id)}" data-force="1">${esc(T('force_done'))}</button>`;
   return h + '</div>';
 }
@@ -880,7 +885,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-accto],[data-accpw],[data-accdel],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-accto],[data-cico],[data-accpw],[data-accdel],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -937,6 +942,7 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-map')) { S.map = true; render(); }
   else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
   else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
+  else if (b.hasAttribute('data-cico')) { try { await api('cico', { ev: b.dataset.cico, d: b.dataset.d }); await load(undefined, true); } catch (x) { toast(T('err')); } }
   else if (b.hasAttribute('data-accrank')) { /* géré par l'événement change */ }
   else if (b.hasAttribute('data-accto')) { S.accOpen = !S.accOpen; render(); }
   else if (b.hasAttribute('data-accpw')) { const id = +b.dataset.accpw; S.accPw = S.accPw === id ? null : id; S.err = ''; render(); }

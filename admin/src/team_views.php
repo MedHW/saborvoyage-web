@@ -106,12 +106,13 @@ function tm_role_fields(string $g, ?array $r): string {
         $sc = $r ? (sup_scope($r) ?? array_keys(SUP_SECTIONS)) : [];
         $o .= tm_field('Ce que cette personne peut lire', tm_checks('sections', SUP_SECTIONS, $sc), 'Lecture seule : elle ne peut rien modifier.');
     } elseif ($g === 'reception') {
-        $o .= tm_field('Fonctions supplémentaires (éteintes par défaut)', tm_checks('rcp', RCP_FEATURES, $r ? rcp_features($r) : []), 'Toujours actifs : logements, calendriers, prix, chauffeurs.');
+        $o .= tm_field('Fonctions supplémentaires (éteintes par défaut)', tm_checks('rcp', RCP_FEATURES, $r ? rcp_features($r) : []), 'Toujours actifs : logements, calendriers, prix.');
     } elseif ($g === 'coord') {
         $mine = $r ? tc_user_cals($r) : array_keys(TC_CALS);
         $lv = ''; foreach (TC_LEVELS as $k => $v) $lv .= '<option value="' . $k . '"' . (($r['level'] ?? 'edit') === $k ? ' selected' : '') . '>' . h($v) . '</option>';
         $o .= tm_field('Calendriers visibles', tm_checks('cals', TC_CALS, $mine)) . '<label class="sv-f"><span>Niveau</span><select name="level">' . $lv . '</select></label>'
-            . '<label class="ck"><input type="checkbox" name="tasks" value="1"' . (!empty($r['tasks']) ? ' checked' : '') . '> Accès aux tâches</label>';
+            . '<label class="ck"><input type="checkbox" name="tasks" value="1"' . (!empty($r['tasks']) ? ' checked' : '') . '> Accès aux tâches</label>'
+            . '<label class="ck"><input type="checkbox" name="cico" value="1"' . (!empty($r['cico']) ? ' checked' : '') . '> Peut confirmer les check-in et check-out (son nom et l\'heure sont gardés ; aucun montant, document ni validation de chauffeur)</label>';
     } elseif ($g === 'driver' || $g === 'boss') {
         $o .= '<label class="sv-f"><span>Téléphone (appels et WhatsApp)</span><input name="phone" type="tel" maxlength="30" autocomplete="off" placeholder="+212 6…" value="' . h((string)($r['phone'] ?? '')) . '"></label>'
             . '<label class="sv-f"><span>E-mail</span><input name="email" type="email" maxlength="120" autocomplete="off" value="' . h((string)($r['email'] ?? '')) . '"></label>';
@@ -265,7 +266,7 @@ function team_route(array $u, string $path, string $method): never {
                     $cs = tc_cals_clean($_POST['cals'] ?? []); $tk = !empty($_POST['tasks']) ? 1 : 0;
                     if ($cs === '' && !$tk) tm_back($path, 'err', 'Cochez au moins un calendrier ou les tâches.');
                     $lv = isset(TC_LEVELS[$_POST['level'] ?? '']) ? $_POST['level'] : 'view';
-                    q('UPDATE cal_users SET name=?, cals=?, level=?, tasks=? WHERE id=?', [$nn, $cs, $lv, $tk, $id]);
+                    q('UPDATE cal_users SET name=?, cals=?, level=?, tasks=?, cico=? WHERE id=?', [$nn, $cs, $lv, $tk, !empty($_POST['cico']) ? 1 : 0, $id]);
                 } else q('UPDATE cal_users SET name=?, scope=? WHERE id=?', [$nn, $scope, $id]);
                 audit('cal_user_modifie', $u, 'user', 'cal:' . $r['username'], $g . ($scope ? ' : ' . $scope : ''));
                 tm_back($path, 'ok', 'Enregistré.');
