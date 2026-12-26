@@ -34,7 +34,7 @@ $chk = array_fill_keys(TASK_CHECKS, 0);
 
 /* ---------- Orden de las etapas ---------- */
 ok(err(fn() => $do($T, 'manifest', ['img' => $img(1)])) === 'notstarted', 'sin comenzar no se envía nada');
-ok(err(fn() => $do($T, 'start', [], $omar)) === 'notmine' && err(fn() => $do($T, 'start', [], $boss)) === 'forbidden', 'solo el chófer asignado comienza');
+ok(err(fn() => $do($T, 'start', [], $omar)) === 'notmine' && err(fn() => $do($T, 'start', [], $co)) === 'forbidden', 'solo el chófer asignado comienza');
 $t = $do($T, 'start', [], null, ['lat' => 31.6, 'lng' => -8.03]); ok($t['stage'] === 'manifest' && $t['status'] === 'run' && app_find($T)['state'] === 'doing', 'comenzar → manifiesto, servicio en curso');
 ok(err(fn() => $do($T, 'odo_start', ['km' => '1000', 'img' => $img(2)])) === 'order', 'no se salta el manifiesto');
 ok(err(fn() => $do($T, 'manifest')) === 'img_none' && task_get($T)['stage'] === 'manifest', 'sin foto del manifiesto no se avanza');
@@ -167,6 +167,25 @@ $do("$A2-co", 'send', ['pay' => 'online'], $omar); ok($rec("$A2-co")[0]['cat'] =
 $by2 = ['id' => null, 'name' => 'Jefa T', 'username' => 'cal:tkboss']; task_review($by2, $E1, 'back', 'Falta una foto'); $do($E1, 'photo', ['img' => $img(25)]);
 ok($do($E1, 'send')['status'] === 'sent' && count($rec($E1)) === 1, 'reenviar tras una devolución no repite ni duplica el pago');
 ok(task_get($E1) && (int)q("SELECT COUNT(*) c FROM app_rec WHERE kind='pay' AND ev=?", [$E1])->fetch()['c'] === 1, 'el registro de cobro es único e inmutable');
+/* ---------- Dirección rellena en lugar del chófer ---------- */
+$T3 = $mk('transfer', $P) . '-out'; $as($T3, 'Ali T');
+$boss2 = $mkU('tkboss2', 'Jefe B', 'boss', 'tr,ex,ac', 'edit'); $bossv = $mkU('tkbossv', 'Jefe V', 'boss', 'tr,ex,ac', 'view'); $by3 = ['id' => null, 'name' => 'Jefe B', 'username' => 'cal:tkboss2'];
+ok(err(fn() => $do($T3, 'start', [], $co)) === 'forbidden' && err(fn() => $do($T3, 'start', [], $bossv)) === 'forbidden' && err(fn() => $do($T3, 'start', [], $omar)) === 'notmine', 'solo dirección con permiso de edición actúa por el chófer; coordinación, lectura u otro chófer no');
+$U1 = $mk('transfer', $P) . '-out'; ok(err(fn() => $do($U1, 'start', [], $boss)) === 'nodriver', 'sin chófer asignado, dirección no puede rellenar');
+$t = $do($T3, 'start', [], $boss, ['lat' => 10, 'lng' => 10]); ok($t['stage'] === 'manifest' && $t['who'] === 'Ali T' && (int)$t['uid'] === (int)$ali['id'] && app_find($T3)['state'] === 'doing', 'dirección comienza: el servicio sigue a nombre del chófer asignado');
+ok(err(fn() => $do($T3, 'manifest', ['img' => $img(31)], $ali)) === '' && task_get($T3)['stage'] === 'odo_start', 'el chófer también puede seguir la misma tarea');
+ok(err(fn() => $do($T3, 'manifest', ['img' => $img(32)], $boss)) === 'order' && (int)q("SELECT COUNT(*) c FROM app_rec WHERE ev=? AND kind='manifest'", [$T3])->fetch()['c'] === 1, 'dos a la vez: gana el primero, el segundo recibe «order» y nada se pisa');
+$do($T3, 'odo_start', ['km' => '1000', 'img' => $img(33)], $boss); $do($T3, 'car', ['checks' => $chk], $boss); $do($T3, 'photo', ['img' => $img(34), 'text' => 'dir'], $boss, ['lat' => 10, 'lng' => 10]); $do($T3, 'arrive', [], $boss, ['lat' => 10, 'lng' => 10]); $do($T3, 'odo_end', ['km' => '1015', 'img' => $img(35)], $boss);
+$t = $do($T3, 'send', ['pay' => 'online', 'tip' => '20', 'stars' => 5], $boss);
+ok($t['status'] === 'sent' && $t['who'] === 'Ali T' && (int)$t['uid'] === (int)$ali['id'], 'enviado por dirección: queda a nombre del chófer (ganancias, avisos)');
+$rs = q("SELECT * FROM app_rec WHERE ev=? AND kind IN ('manifest','photo','odo_end','sent','tip') ORDER BY id", [$T3])->fetchAll();
+$dirs = array_filter($rs, fn($r) => str_contains((string)$r['data'], '"dir":"tkboss"')); $mine = array_filter($rs, fn($r) => $r['kind'] === 'manifest' && $r['by_name'] === 'Ali T');
+ok(count($dirs) === count($rs) - 1 && count($mine) === 1 && array_reduce($dirs, fn($a, $r) => $a && $r['by_name'] === 'Direction · Jefa T' && $r['lat'] === null && $r['created_at'] !== '', true), 'cada línea de dirección lleva su nombre y hora, sin posición; lo del chófer queda intacto');
+$fl = task_view(task_get($T3), 'full')['flags']; ok(in_array('by_dir', $fl, true) && !in_array('nopos', $fl, true), 'la dirección ve el aviso «rellenado por dirección»');
+ok(err(fn() => $do($T3, 'photo', ['img' => $img(36)], $ali)) === 'locked' && err(fn() => $do($T3, 'photo', ['img' => $img(37)], $boss)) === 'locked', 'enviado: ni chófer ni dirección añaden más');
+$HOOK['bank'] = []; $t = task_review($by, $T3, 'ok', 'ok'); ok($t['status'] === 'ok' && $HOOK['bank'] === [[$T3, (int)$ali['id'], 'ok']] && in_array('same_dir', task_view($t, 'full')['flags'], true), 'la misma persona puede validar: el banco paga al chófer asignado y el dossier lo señala');
+ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='service_direction'")->fetch()['c'] === 7, 'cada acción de dirección queda en el registro de auditoría');
+ok(task_level($boss, task_get($T3)) === 'full' && task_level($co, task_get($T3)) === 'stage' && task_level($omar, task_get($T3)) === '', 'los niveles de lectura no cambian');
 /* ---------- Nada se borra ---------- */
 $src = ''; foreach (glob("$root/src/*.php") as $f) $src .= file_get_contents($f); $src .= file_get_contents(dirname($root) . '/calendar/index.php');
 ok(!preg_match('/(DELETE\s+FROM|UPDATE|TRUNCATE(\s+TABLE)?|DROP\s+TABLE(\s+IF\s+EXISTS)?)\s+(app_rec|app_file)\b/i', $src) && !preg_match('/DELETE\s+FROM\s+(app_task|app_chat|app_svc)\b/i', $src), 'el código no contiene ningún borrado de registros, fotos, dossiers ni mensajes');

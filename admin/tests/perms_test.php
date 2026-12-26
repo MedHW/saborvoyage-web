@@ -292,6 +292,23 @@ ok($do($dr, 'photo', ['img' => $jpg])[0] === 200 && $do($dr, 'send')[0] === 200,
 ok($j->go("$A/suivi/api", ['_json' => true, 'ev' => $ev, 'act' => 'back', 'text' => 'x', 'csrf' => $m[1] ?? ''])[0] === 409, 'dossier · validé : définitif');
 ok(app('chofer')->go("$C/app/api/start", ['_json' => true, 'ev' => "$rT-out"])[0] !== 200, 'ancien bouton « commencer » fermé aux chauffeurs');
 
+/* ---------- 3b. Dirección rellena en lugar del chófer: solo dirección con edición, nunca otro rol ---------- */
+$cu('direct2', 'boss', 'tr,ex,ac', 'edit'); $cu('dirlect', 'boss', 'tr,ex,ac', 'view');
+$rT4 = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rT4-out", 'Chofer', 'x', $now]); $e4 = "$rT4-out"; $chk0 = array_fill_keys(['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], 0);
+foreach (['recep' => 403, 'coordi' => 403, 'dirlect' => 403, 'otro' => 403, 'lidercoch' => 403] as $w => $c2) ok($do(app($w), 'start', [], $e4)[0] === $c2, "dirección por el chófer · $w no puede actuar → $c2");
+ok(!q('SELECT 1 FROM app_task WHERE ev=?', [$e4])->fetch(), 'dirección por el chófer · los intentos ajenos no dejan nada');
+$dm = app('mohamed'); ok($do($dm, 'start', [], $e4)[0] === 200 && q('SELECT who FROM app_task WHERE ev=?', [$e4])->fetch()['who'] === 'Chofer', 'dirección por el chófer · dirección empieza, a nombre del chófer asignado');
+ok($do($dm, 'manifest', ['img' => $jpg], $e4)[0] === 200 && $do($dr, 'manifest', ['img' => $jpg], $e4)[0] === 409, 'dirección por el chófer · el chófer llega tarde a la misma etapa: 409, sin pisar');
+ok($do($dm, 'odo_start', ['km' => '45100', 'img' => $jpg], $e4)[0] === 200 && $do($dm, 'car', ['checks' => $chk0], $e4)[0] === 200 && $do($dm, 'arrive', [], $e4)[0] === 200 && $do($dm, 'odo_end', ['km' => '45120', 'img' => $jpg], $e4)[0] === 200, 'dirección por el chófer · etapas hechas por dirección');
+ok($do($dm, 'send', [], $e4)[0] === 200 && q('SELECT status,who FROM app_task WHERE ev=?', [$e4])->fetch()['status'] === 'sent', 'dirección por el chófer · enviado');
+$lg = (string)q("SELECT GROUP_CONCAT(by_name) g FROM app_rec WHERE ev=? AND kind='manifest'", [$e4])->fetch()['g']; ok(str_contains($lg, 'Direction · Mohamed') && !str_contains($lg, 'Chofer'), 'dirección por el chófer · queda con el nombre de dirección');
+ok($do(app('direct2'), 'ok', [], $e4)[0] === 200 && q('SELECT status FROM app_task WHERE ev=?', [$e4])->fetch()['status'] === 'ok', 'dirección por el chófer · valida otra persona de dirección');
+$rT5 = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rT5-out", 'Chofer', 'x', $now]); $e5 = "$rT5-out";
+q("UPDATE bookings SET customer_name='Autre Martin' WHERE ref IN (?,?)", [$rT4, $rT5]);   // la recherche de plus bas cuente «Dupont»
+foreach (['start', 'manifest'] as $a5) $do($dm, $a5, $a5 === 'manifest' ? ['img' => $jpg] : [], $e5); foreach (['odo_start' => ['km' => '45130', 'img' => $jpg], 'car' => ['checks' => $chk0], 'arrive' => [], 'odo_end' => ['km' => '45140', 'img' => $jpg], 'send' => []] as $a5 => $x5) $do($dm, $a5, $x5, $e5);
+foreach (['recep', 'coordi', 'otro'] as $w) ok(in_array($do(app($w), 'ok', [], $e5)[0], [403], true), "dirección por el chófer · $w no valida");
+ok($do($dm, 'ok', [], $e5)[0] === 200 && q('SELECT status FROM app_task WHERE ev=?', [$e5])->fetch()['status'] === 'ok' && q("SELECT 1 FROM app_rec WHERE ev=? AND kind='ok' AND data LIKE '%same%'", [$e5])->fetch(), 'dirección por el chófer · quien lo rellenó puede validar y queda señalado');
+
 /* ---------- 3c. Kilométrage : jamais le chiffre attendu au chauffeur ---------- */
 $car = veh_cars()[0]['id']; veh_km_fix(['id' => null, 'username' => 'test'], $car, '54000', 'relevé');
 $rK = $mk('transfer', $P + ['km' => 20], 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rK-out", 'Otro', 'x', $now]); $ek = "$rK-out";
