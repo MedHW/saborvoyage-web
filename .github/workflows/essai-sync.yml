@@ -1,0 +1,38 @@
+# Tras cada fusión en main, la rama «essai» (la que se publica en el entorno de pruebas) recibe main.
+# Fusiona (no reescribe): los cambios de Badr aún sin aprobar se quedan. Si hay choque, no toca nada y abre un aviso.
+name: essai-sync
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: essai-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fusionar main en essai
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git config user.name "essai-sync"
+          git config user.email "essai-sync@users.noreply.github.com"
+          if ! git ls-remote --exit-code --heads origin essai >/dev/null 2>&1; then
+            echo "No existe la rama essai: nada que sincronizar."; exit 0
+          fi
+          git checkout -B essai origin/essai
+          if git merge --no-edit origin/main -m "essai: recibe main ($(git rev-parse --short origin/main))"; then
+            git push origin essai
+          else
+            git merge --abort
+            gh issue create --title "essai no se pudo actualizar con main ($(git rev-parse --short origin/main))" \
+              --body "Un cambio pendiente en la rama essai choca con main. No se ha tocado nada. Hay que resolverlo a mano: fusionar main en essai desde un PR y arreglar los conflictos."
+            echo "Conflicto: aviso abierto."; exit 1
+          fi
