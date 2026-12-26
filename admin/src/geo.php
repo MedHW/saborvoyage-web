@@ -63,7 +63,11 @@ function acc_geo(string $itemId): ?array {
 }
 function acc_map_url(array $b): ?string {
     if (($b['kind'] ?? '') !== 'acc') return null;
-    $g = acc_geo((string)($b['item_id'] ?? ''));
+    $g = null;
+    foreach (doc_all()['acc'] as $r) if (($r['id'] ?? '') === ($b['item_id'] ?? '')) {   // el apartamento puede tener su propia posición; si no, la de la residencia
+        foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === ($b['unit_id'] ?? null)) $g = geo_clean($u['geo'] ?? null);
+        $g = $g ?: geo_clean($r['geo'] ?? null);
+    }
     return $g ? 'https://www.google.com/maps/search/?api=1&query=' . $g['lat'] . ',' . $g['lng'] : null;
 }
 /** Fila [etiqueta, texto del enlace, URL] para el bono, el recordatorio y el panel. null si el alojamiento no tiene posición. */

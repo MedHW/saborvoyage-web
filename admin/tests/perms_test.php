@@ -62,6 +62,10 @@ final class Nav {   // un navegador: conserva sus cookies
         if ($body === null) curl_setopt($this->ch, CURLOPT_HTTPGET, true); else curl_setopt_array($this->ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $j ? json_encode($body ?: new stdClass) : http_build_query($body)]);
         $b = (string)curl_exec($this->ch); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
     }
+    function put(string $url, array $body, string $csrf): array {
+        curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF: ' . $csrf]]);
+        $b = (string)curl_exec($this->ch); curl_setopt($this->ch, CURLOPT_CUSTOMREQUEST, null); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
+    }
     function csrf(string $url): string { return preg_match('/name="csrf" value="([^"]+)"/', $this->go($url)[1], $m) ? $m[1] : ''; }
 }
 function admin(string $as): Nav { global $A; $n = new Nav; $n->go("$A/__in?as=$as"); return $n; }
@@ -73,16 +77,16 @@ function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00
 $pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
-    'recep' => ['/contenu', '/users', '/reservations-externes'],
+    'recep' => ['/contenu', '/reservations-externes'],
     'soloresa' => ['/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
     'nada' => [],
 ];
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
 $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200 && !str_contains($t, 'Dupont'), "admin · sin sesión · $p → $c"); }
-$b = admin('recep'); [, $t] = $b->go("$A/users"); ok(!str_contains($t, 'Jefe') && str_contains($t, 'Chofer'), 'recepción solo ve a los chóferes en Équipe');
+$b = admin('recep'); [$cu0, $t] = $b->go("$A/users"); ok($cu0 === 403 && !str_contains($t, 'Chofer') && !str_contains($t, 'Jefe'), 'recepción: Équipe cerrada (solo propietario y dirección gestionan cuentas)');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
-ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'coordi'))[0] === 403, 'recepción no abre la ficha de dirección ni de coordinación');
+ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'coordi'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'chofer'))[0] === 403 && $b->go("$A/users/new")[0] === 403, 'recepción no abre ninguna ficha ni el alta de cuentas');
 /* Calendrier de l'administration : TOUTES les réservations, mais montants et correos solo para quien toca (decidido en el servidor) */
 foreach (['jefe' => [true, true], 'gestor' => [true, false], 'lector' => [false, false]] as $as => [$money, $mail]) {
     $cb = admin($as); [$c, $raw, $js] = $cb->go("$A/calendriers/cal.json?from=$day&to=" . gmdate('Y-m-d', strtotime($day) + 86400));
@@ -167,7 +171,7 @@ foreach (['chofer', 'coordi', 'mohamed'] as $w) { $x = app($w); [$c] = $x->go("$
 
 
 /* ---------- 2. App: cada uno solo lo suyo ---------- */
-$want = ['mohamed' => ['admin', true, true, true], 'recep' => ['admin', true, false, true], 'coordi' => ['admin', false, false, false], 'chofer' => ['driver', false, false, false]];
+$want = ['mohamed' => ['admin', true, true, true], 'recep' => ['admin', true, false, false], 'coordi' => ['admin', false, false, false], 'chofer' => ['driver', false, false, false]];
 foreach ($want as $w => [$role, $all, $money, $link]) {
     $b = app($w); ok($code === 200, "app · $w entra ($code)"); [, $t, $d] = $b->go("$C/app/api/day?d=$day"); $sv = $d['services'] ?? [];
     ok(($d['role'] ?? '') === $role, "app · $w rol {$role}"); $refs = implode(' ', array_column($sv, 'id'));
@@ -287,6 +291,23 @@ ok($do($dr, 'photo', ['img' => $jpg])[0] === 200 && $do($dr, 'send')[0] === 200,
 [$c] = app('mohamed')->go("$C/app/api/task", ['_json' => true, 'ev' => $ev, 'act' => 'ok']); ok($c === 200 && q('SELECT status FROM app_task WHERE ev=?', [$ev])->fetch()['status'] === 'ok', "dossier · la direction valide ($c)");
 ok($j->go("$A/suivi/api", ['_json' => true, 'ev' => $ev, 'act' => 'back', 'text' => 'x', 'csrf' => $m[1] ?? ''])[0] === 409, 'dossier · validé : définitif');
 ok(app('chofer')->go("$C/app/api/start", ['_json' => true, 'ev' => "$rT-out"])[0] !== 200, 'ancien bouton « commencer » fermé aux chauffeurs');
+
+/* ---------- 3b. Dirección rellena en lugar del chófer: solo dirección con edición, nunca otro rol ---------- */
+$cu('direct2', 'boss', 'tr,ex,ac', 'edit'); $cu('dirlect', 'boss', 'tr,ex,ac', 'view');
+$rT4 = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rT4-out", 'Chofer', 'x', $now]); $e4 = "$rT4-out"; $chk0 = array_fill_keys(['oil', 'battery', 'brakes', 'adblue', 'washer', 'tyres', 'lights'], 0);
+foreach (['recep' => 403, 'coordi' => 403, 'dirlect' => 403, 'otro' => 403, 'lidercoch' => 403] as $w => $c2) ok($do(app($w), 'start', [], $e4)[0] === $c2, "dirección por el chófer · $w no puede actuar → $c2");
+ok(!q('SELECT 1 FROM app_task WHERE ev=?', [$e4])->fetch(), 'dirección por el chófer · los intentos ajenos no dejan nada');
+$dm = app('mohamed'); ok($do($dm, 'start', [], $e4)[0] === 200 && q('SELECT who FROM app_task WHERE ev=?', [$e4])->fetch()['who'] === 'Chofer', 'dirección por el chófer · dirección empieza, a nombre del chófer asignado');
+ok($do($dm, 'manifest', ['img' => $jpg], $e4)[0] === 200 && $do($dr, 'manifest', ['img' => $jpg], $e4)[0] === 409, 'dirección por el chófer · el chófer llega tarde a la misma etapa: 409, sin pisar');
+ok($do($dm, 'odo_start', ['km' => '45100', 'img' => $jpg], $e4)[0] === 200 && $do($dm, 'car', ['checks' => $chk0], $e4)[0] === 200 && $do($dm, 'arrive', [], $e4)[0] === 200 && $do($dm, 'odo_end', ['km' => '45120', 'img' => $jpg], $e4)[0] === 200, 'dirección por el chófer · etapas hechas por dirección');
+ok($do($dm, 'send', [], $e4)[0] === 200 && q('SELECT status,who FROM app_task WHERE ev=?', [$e4])->fetch()['status'] === 'sent', 'dirección por el chófer · enviado');
+$lg = (string)q("SELECT GROUP_CONCAT(by_name) g FROM app_rec WHERE ev=? AND kind='manifest'", [$e4])->fetch()['g']; ok(str_contains($lg, 'Direction · Mohamed') && !str_contains($lg, 'Chofer'), 'dirección por el chófer · queda con el nombre de dirección');
+ok($do(app('direct2'), 'ok', [], $e4)[0] === 200 && q('SELECT status FROM app_task WHERE ev=?', [$e4])->fetch()['status'] === 'ok', 'dirección por el chófer · valida otra persona de dirección');
+$rT5 = $mk('transfer', $P, 'x'); q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', ["$rT5-out", 'Chofer', 'x', $now]); $e5 = "$rT5-out";
+q("UPDATE bookings SET customer_name='Autre Martin' WHERE ref IN (?,?)", [$rT4, $rT5]);   // la recherche de plus bas cuente «Dupont»
+foreach (['start', 'manifest'] as $a5) $do($dm, $a5, $a5 === 'manifest' ? ['img' => $jpg] : [], $e5); foreach (['odo_start' => ['km' => '45130', 'img' => $jpg], 'car' => ['checks' => $chk0], 'arrive' => [], 'odo_end' => ['km' => '45140', 'img' => $jpg], 'send' => []] as $a5 => $x5) $do($dm, $a5, $x5, $e5);
+foreach (['recep', 'coordi', 'otro'] as $w) ok(in_array($do(app($w), 'ok', [], $e5)[0], [403], true), "dirección por el chófer · $w no valida");
+ok($do($dm, 'ok', [], $e5)[0] === 200 && q('SELECT status FROM app_task WHERE ev=?', [$e5])->fetch()['status'] === 'ok' && q("SELECT 1 FROM app_rec WHERE ev=? AND kind='ok' AND data LIKE '%same%'", [$e5])->fetch(), 'dirección por el chófer · quien lo rellenó puede validar y queda señalado');
 
 /* ---------- 3c. Kilométrage : jamais le chiffre attendu au chauffeur ---------- */
 $car = veh_cars()[0]['id']; veh_km_fix(['id' => null, 'username' => 'test'], $car, '54000', 'relevé');
@@ -480,6 +501,85 @@ $b->go("$A/vehicules", ['do' => 'save', 'id' => $zid, 'csrf' => $tk, 'plate' => 
 foreach (['mohamed' => true, 'recep.app' => false, 'coordi' => false, 'chofer' => false, 'lidercoch' => false] as $w => $y) { $x = app($w); ok(($x->go("$C/app/api/car/emoji", ['_json' => true, 'id' => $zid, 'emoji' => '🦁'])[0] === 200) === $y, "app · $w cambiar muñequito"); }
 [, , $d] = app('lidercoch')->go("$C/app/api/cars"); ok(in_array('🦁', array_column($d['cars'] ?? [], 'emoji'), true), 'app · el jefe ve el muñequito');
 $b = admin('jefe'); $b->go("$A/vehicules", ['do' => 'off', 'id' => $zid, 'csrf' => $b->csrf("$A/vehicules")]); ok((int)$car()['active'] === 0, 'admin · retirar desactiva, no borra');
+
+/* ---------- Cuentas: propietario todo; dirección crea, cambia clave y retira a todos menos propietarios; el resto nada (26-dic) ---------- */
+foreach (['chofer', 'recep.app'] as $un0) q("UPDATE cal_users SET pass_hash=?, active=1 WHERE username=?", [pw_hash(PW), $un0]);
+$cu('dir2', 'boss', 'tr,ex,ac', 'edit'); $cu('coord2', 'coord', 'tr', 'edit'); $cu('victima', 'driver'); $cu('badr', 'boss', 'tr,ex,ac', 'edit');
+$vid = $uid('cal_users', 'victima'); $pwOf = fn(string $un) => (string)q('SELECT pass_hash FROM cal_users WHERE username=?', [$un])->fetch()['pass_hash'];
+$j = fn(Nav $n, string $ep, array $x) => $n->go("$C/app/api/$ep", ['_json' => true] + $x);
+$d2 = app('dir2'); $moh = $uid('cal_users', 'mohamed'); $badr = $uid('cal_users', 'badr'); $dir2 = $uid('cal_users', 'dir2');
+[, , $dy] = $d2->go("$C/app/api/day?d=$day"); $names = array_column($dy['accts'] ?? [], 'username');
+ok(in_array('victima', $names, true) && in_array('chofer', $names, true) && !in_array('mohamed', $names, true) && !in_array('badr', $names, true) && !in_array('dir2', $names, true), 'dirección: ve las cuentas, pero no la propiedad ni la suya');
+$h0 = $pwOf('mohamed'); foreach ([$moh, $badr, $dir2, $uid('cal_users', 'recep.app') * 0 + 999999] as $tid) { ok($j($d2, 'team/pw', ['id' => $tid, 'password' => 'otra-clave-99'])[0] === 403, "dirección: clave de #$tid denegada"); ok($j($d2, 'team/del', ['id' => $tid])[0] === 403, "dirección: retirar #$tid denegado"); }
+ok($pwOf('mohamed') === $h0 && (int)q('SELECT active FROM cal_users WHERE username=?', ['badr'])->fetch()['active'] === 1, 'dirección: la propiedad queda intacta');
+ok($j($d2, 'team/pw', ['id' => $vid, 'password' => 'abc'])[0] === 400, 'dirección: clave corta rechazada');
+$cv = app('victima'); ok($code === 200, 'víctima entra con su clave'); [$c1] = $cv->go("$C/app/api/day?d=$day"); ok($c1 === 200, 'víctima con sesión');
+ok($j($d2, 'team/pw', ['id' => $vid, 'password' => 'clave-nueva-777'])[0] === 200 && $cv->go("$C/app/api/day?d=$day")[0] === 401, 'dirección cambia una clave: se cierran sus sesiones');
+app('victima'); ok($code !== 200, 'la clave vieja ya no entra'); app('victima', null, 'clave-nueva-777'); ok($code === 200, 'la clave nueva entra');
+ok($j($d2, 'driver/create', ['name' => 'Nuevo Chofer', 'username' => 'nuevochofer', 'password' => 'clave-larga-ok-1', 'role' => 'driver'])[0] === 200 && q("SELECT role FROM cal_users WHERE username='nuevochofer'")->fetch()['role'] === 'driver', 'dirección crea un chófer');
+ok($j($d2, 'driver/create', ['name' => 'Nueva Dir', 'username' => 'nuevadir', 'password' => 'clave-larga-ok-1', 'role' => 'boss'])[0] === 200 && q("SELECT role FROM cal_users WHERE username='nuevadir'")->fetch()['role'] === 'driver', 'dirección pide crear «dirección»: solo se crea un rango inferior (chófer)');
+ok($j($d2, 'driver/create', ['name' => 'Nueva Coord', 'username' => 'nuevacoord', 'password' => 'clave-larga-ok-1', 'role' => 'coord'])[0] === 200 && q("SELECT role FROM cal_users WHERE username='nuevacoord'")->fetch()['role'] === 'coord', 'dirección crea coordinación');
+ok(!q("SELECT 1 FROM users WHERE username IN ('nuevochofer','nuevadir')")->fetch(), 'dirección no crea cuentas de la administración');
+$hist = (int)q('SELECT COUNT(*) c FROM cal_assign')->fetch()['c'];
+ok($j($d2, 'team/del', ['id' => $vid])[0] === 200, 'dirección retira un chófer'); $vr = q('SELECT * FROM cal_users WHERE id=?', [$vid])->fetch();
+ok($vr && (int)$vr['active'] === 0 && $vr['removed_at'] !== '' && (int)q('SELECT COUNT(*) c FROM cal_assign')->fetch()['c'] === $hist, 'retirar conserva la fila y el historial (solo desactiva)');
+app('victima', null, 'clave-nueva-777'); ok($code !== 200, 'retirada: ya no entra');
+$xs = $d2->go("$C/app/api/day?d=$day")[2]['accts'] ?? []; ok(!in_array('victima', array_column($xs, 'username'), true), 'retirada: desaparece de la lista');
+ok($j($d2, 'team/del', ['id' => $dir2])[0] === 403, 'dirección no se retira a sí misma');
+foreach (['coord2' => 'coordinación', 'chofer' => 'chófer', 'recep.app' => 'recepción'] as $w => $lbl) { $n2 = app($w);
+    ok($j($n2, 'team/pw', ['id' => $uid('cal_users', 'otro'), 'password' => 'otra-clave-99'])[0] === 403 && $j($n2, 'team/del', ['id' => $uid('cal_users', 'otro')])[0] === 403 && $j($n2, 'driver/create', ['name' => 'X Y', 'username' => 'xyz.' . $w, 'password' => 'clave-larga-ok-1'])[0] === 403, "$lbl: sin poder sobre cuentas (403)"); }
+foreach (['chofer', 'coord2', 'recep.app'] as $w) { [$c0, , $d0] = app($w)->go("$C/app/api/day?d=$day"); ok($c0 === 200 && empty($d0['accts']) && empty($d0['add']), "$w: la lista de cuentas no llega al navegador"); }
+/* administración: solo propietario en Équipe; ni dirección ni gestor ni recepción */
+foreach (['gestor', 'lector', 'recep'] as $as) { $nb = admin($as); ok($nb->go("$A/users")[0] === 403 && $nb->go("$A/users/new")[0] === 403, "admin · $as no abre Équipe"); }
+$ob = admin('jefe'); ok($ob->go("$A/users")[0] === 200, 'admin · propietario abre Équipe');
+$ob->go("$A/users/c/" . $uid('cal_users', 'otro'), ['do' => 'del', 'csrf' => $ob->csrf("$A/users/c/" . $uid('cal_users', 'otro'))]);
+$orow = q("SELECT * FROM cal_users WHERE username='otro'")->fetch(); ok($orow && (int)$orow['active'] === 0 && $orow['removed_at'] !== '', 'admin · «retirar» del propietario también conserva la fila');
+q("UPDATE cal_users SET active=1, removed_at='' WHERE username='otro'");
+
+/* ---------- Rangos: propietario todos; dirección solo hacia abajo; nadie se asciende (26-dic) ---------- */
+$cu('bajo', 'driver'); $cu('dir3', 'boss', 'tr,ex,ac', 'edit'); $d2 = app('dir2'); $bajo = $uid('cal_users', 'bajo'); $dir3 = $uid('cal_users', 'dir3'); $coord2 = $uid('cal_users', 'coord2');
+$kindOf = fn(string $un) => (string)q('SELECT role FROM cal_users WHERE username=?', [$un])->fetch()['role'];
+$cb = app('bajo'); ok($cb->go("$C/app/api/day?d=$day")[0] === 200, 'rango: el chófer entra');
+ok($j($d2, 'team/rank', ['id' => $bajo, 'rank' => 'boss'])[0] === 403 && $kindOf('bajo') === 'driver', 'dirección no asciende a nadie a dirección');
+ok($j($d2, 'team/rank', ['id' => $bajo, 'rank' => 'owner'])[0] !== 200 && $kindOf('bajo') === 'driver', 'dirección no crea propietarios');
+foreach ([$dir3 => 'dirección igual', $moh => 'propiedad', $badr => 'propiedad (Badr)', $dir2 => 'ella misma'] as $tid => $lbl) ok($j($d2, 'team/rank', ['id' => $tid, 'rank' => 'driver'])[0] === 403, "dirección no cambia el rango de: $lbl");
+ok($kindOf('dir3') === 'boss' && $kindOf('mohamed') === 'boss' && $kindOf('dir2') === 'boss', 'rangos superiores intactos');
+ok($j($d2, 'team/rank', ['id' => $bajo, 'rank' => 'coord'])[0] === 200 && $kindOf('bajo') === 'coord', 'dirección baja/cambia un rango inferior (chófer → coordinación)');
+ok($cb->go("$C/app/api/day?d=$day")[0] === 401, 'cambio de rango: se cierran sus sesiones');
+ok($j($d2, 'team/rank', ['id' => $coord2, 'rank' => 'driver'])[0] === 200 && $kindOf('coord2') === 'driver', 'dirección: coordinación → chófer');
+foreach (['coord2' => 'chófer', 'bajo' => 'coordinación'] as $w => $lbl) { $n2 = app($w); ok($j($n2, 'team/rank', ['id' => $uid('cal_users', 'otro'), 'rank' => 'coord'])[0] === 403, "$lbl no cambia rangos"); }
+ok(!isset(array_flip(array_column($d2->go("$C/app/api/day?d=$day")[2]['accts'] ?? [], 'rk'))[4]), 'la lista no muestra propietarios');
+/* recepción → coordinación (Khadija): mismo usuario e historial, ningún permiso de recepción, sesiones cortadas */
+$adm('khad', 'reception'); $cu('khad.app', 'boss', 'tr,ex,ac', 'edit'); q("UPDATE users SET pass_hash=? WHERE username='khad'", [pw_hash(PW)]);
+$kw = admin('khad'); $ka = app('khad'); ok($code === 200 && $ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 200 && $kw->go("$A/contenu")[0] === 200, 'recepción previa: entra en admin y app');
+$kid = $uid('users', 'khad'); $gb = admin('gestor'); [$cg] = $gb->go("$A/users/a/$kid", ['do' => 'rank', 'rank' => 'coord', 'csrf' => 'x']); ok($cg === 403 && $kindOf('khad.app') === 'boss', 'gestor no cambia rangos');
+$ob = admin('jefe'); $ob->go("$A/users/a/$kid", ['do' => 'rank', 'rank' => 'coord', 'csrf' => $ob->csrf("$A/users/a/$kid")]);
+ok(q("SELECT 1 FROM cal_users WHERE username='khad' AND role='coord'")->fetch() && !q("SELECT 1 FROM cal_users WHERE username='khad.app'")->fetch(), 'Khadija: la cuenta pasa a coordinación conservando el usuario');
+ok($kw->go("$A/contenu")[0] !== 200 && $ka->go("$C/app/api/day?d=$day")[0] === 401, 'Khadija: sesiones de admin y app cortadas');
+ok(!q("SELECT 1 FROM users WHERE username='khad' AND active=1")->fetch() && !q("SELECT 1 FROM users WHERE role='reception' AND username LIKE 'khad%' AND active=1")->fetch(), 'Khadija: sin cuenta de recepción activa');
+$kw = admin('khad'); ok($kw->go("$A/contenu")[0] !== 200 && $kw->go("$A/users")[0] !== 200, 'Khadija: no entra al admin');
+$ka = app('khad'); ok($code === 200, 'Khadija entra por la app con el mismo usuario'); [, , $kd] = $ka->go("$C/app/api/day?d=$day");
+ok(($kd['role'] ?? '') !== 'driver' && $ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 403 && $ka->go("$C/app/api/driver/create", ['_json' => true, 'name' => 'Xx Yy', 'username' => 'xxyy', 'password' => 'clave-larga-ok-1'])[0] === 403 && empty($kd['accts']) && empty($kd['admin_url']), 'Khadija coordinación: sin enlace al admin, sin gestión de cuentas');
+foreach (['/contenu', '/reservations', '/users'] as $pg) ok(admin('khad')->go($A . $pg)[0] !== 200, "Khadija coordinación: $pg cerrado");
+/* ---------- Ficha de un apartamento: info propia (descripción, repère, posición) ---------- */
+$accDoc = fn() => doc_get('acc', 'majorelle');
+$base = $accDoc(); $u0 = $base['units'][0]; $ph0 = $u0['ph']; $p0 = $u0['p'];
+$edit = $base; $edit['units'][0]['about'] = str_repeat('é', 300); $edit['units'][0]['loc'] = ' Corail 27 '; $edit['units'][0]['geo'] = ['lat' => 31.6, 'lng' => -8.0, 'url' => 'https://evil.test/x'];
+$edit['units'][1]['geo'] = ['lat' => 48.8, 'lng' => 2.3, 'url' => ''];   // fuera de Marruecos
+foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) {
+    $b = admin($as); preg_match('/"csrf":"([^"]+)"/', $b->go("$A/logements")[1] . $b->go("$A/contenu")[1], $m);
+    $payload = $edit; $payload['units'][0]['n'] = "U-$as";
+    [$c] = $b->put("$A/api/doc/acc/majorelle", $payload, $m[1] ?? '');
+    ok($c === $want, "ficha de apartamento · $as guarda con $want (recibe $c)");
+    $d = $accDoc(); $u = $d['units'][0];
+    if ($want === 200) {
+        ok($u['n'] === "U-$as" && $u['ph'] === $ph0 && $u['p'] === $p0, "ficha de apartamento · $as: fotos y precio intactos");
+        ok(mb_strlen($u['about']) === 220 && $u['loc'] === 'Corail 27', "ficha de apartamento · $as: descripción y repère limpiados");
+        ok(($u['geo']['lat'] ?? 0) == 31.6 && $u['geo']['url'] === '', "ficha de apartamento · $as: posición con URL ajena descartada");
+        ok(!isset($d['units'][1]['geo']), "ficha de apartamento · $as: posición fuera de Marruecos descartada");
+    } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
+}
+doc_put('acc', 'majorelle', $base, 'test');
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

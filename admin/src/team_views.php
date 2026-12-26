@@ -9,7 +9,7 @@ declare(strict_types=1);
    Réservé au propriétaire. */
 
 const TM_GROUPS = [
-    'admin'   => ['Administrateurs', 'Accès complet : réservations, contenu, prix, équipe.'],
+    'admin'   => ['Propriétaires', 'Accès complet, comptes compris. Seul un propriétaire peut en créer un.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
     'reception' => ['Réception', 'Gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
@@ -18,7 +18,7 @@ const TM_GROUPS = [
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Administrateur', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
@@ -135,7 +135,6 @@ function tm_probe_admin(array $u): array {
         if ($k === 'contenu' && ($u['role'] ?? '') === 'reception') $label = 'Logements (textes, prix, photos, calendriers)';
         if ($ok) $o[] = $label;
     }
-    if (($u['role'] ?? '') === 'reception') array_unshift($o, 'Chauffeurs (créer, modifier, retirer)');
     return $o;
 }
 /** [clé => [titre, description, admin[], app[], calendriers[], notes]] : une ligne par catégorie, avec ce que le serveur laisse réellement voir. */
@@ -214,17 +213,26 @@ function team_route(array $u, string $path, string $method): never {
                 if ($type === 'a' && $r['role'] === 'reception' && ($ca = q('SELECT id FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
                 if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr($r['username'], 0, -4)])->fetch())) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
+            if ($do === 'rank') {   // propriétaire : change le rang de n'importe qui (sauf le sien) vers Direction, Coordination ou Chauffeur ; sessions coupées, plus aucun droit de l'ancien rang
+                $new = (string)($_POST['rank'] ?? ''); ensure_app_schema();
+                if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rang.');
+                $cal = $type === 'c' ? $r : (($r['role'] ?? '') === 'reception' ? q('SELECT * FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch() : null);
+                if (!$cal) tm_back($path, 'err', 'Ce compte n\'a pas d\'accès application : changez son rôle avec le sélecteur.');
+                if (app_acct_protected($cal)) tm_back($path, 'err', 'Les comptes propriétaire se gèrent dans l\'administration (rôle), jamais par ce sélecteur.');
+                [$okr, $er] = app_acct_rank_apply($u, $cal, $new);
+                tm_back($type === 'a' ? '/users' : $path, $okr ? 'ok' : 'err', $okr ? 'Rang modifié : sessions fermées.' : ($er === 'dupname' ? 'Un chauffeur porte déjà ce nom.' : 'Rang impossible.'));
+            }
             if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); pk_forget($id, true); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
             if ($type === 'a' && $do === 'role' && isset(ROLES[$_POST['role'] ?? ''])) {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rôle.');
+                if ($r['role'] === 'owner' && $_POST['role'] !== 'owner' && (int)q("SELECT COUNT(*) c FROM users WHERE role='owner' AND active=1 AND id<>?", [$id])->fetch()['c'] < 1) tm_back($path, 'err', 'Il doit rester au moins un propriétaire.');
                 $sc = $_POST['role'] === $r['role'] ? $r['scope'] : ($_POST['role'] === 'viewer' ? '-' : null);   // nouveau rôle : aucune option héritée ; un support technique commence sans aucune section
                 q('UPDATE users SET role=?, scope=? WHERE id=?', [$_POST['role'], $sc, $id]); pk_forget($id, false); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
             }
             if ($type === 'c' && $do === 'tg_unlink') { q('UPDATE cal_users SET tg_chat=? WHERE id=?', ['', $id]); audit('telegram_delie', $u, 'user', 'cal:' . $r['username']); tm_back($path, 'ok', 'Telegram délié.'); }
             if ($type === 'c' && $do === 'del') {
-                tm_clear_photo('cal_users', $id); q('DELETE FROM cal_users WHERE id=?', [$id]);
-                if ($g === 'driver' && !(int)q('SELECT COUNT(*) c FROM cal_assign WHERE who=?', [$name])->fetch()['c']) q('DELETE FROM cal_colors WHERE who=?', [$name]);
-                audit('cal_user_supprime', $u, 'user', 'cal:' . $r['username']); tm_back('/users', 'ok', 'Personne retirée de l\'équipe.');
+                /* retirer = désactiver et masquer : trajets, photos, chats et gains de cette personne restent dans l'historique */
+                if (function_exists('app_acct_remove')) { ensure_app_schema(); app_acct_remove($u, $r); } tm_back('/users', 'ok', 'Personne retirée de l\'équipe.');
             }
             if ($do === 'save') {
                 $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80);
@@ -276,6 +284,11 @@ function team_route(array $u, string $path, string $method): never {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
             $acts .= '<form method="post" class="inl">' . tm_hidden('role') . '<select name="role" onchange="this.form.submit()" aria-label="Rôle"' . ($self ? ' disabled' : '') . '>' . $opts . '</select></form>'
                   . '<form method="post" class="inl">' . tm_hidden('reset2fa') . '<button class="sv-txt">Réinit. 2FA</button></form>';
+        }
+        $kindNow = $type === 'c' ? app_acct_kind($r) : ($r['role'] === 'reception' ? 'reception' : '');
+        if (!$self && $kindNow !== '' && $kindNow !== 'owner') {
+            $ro = ''; foreach (['boss' => 'Direction', 'coord' => 'Coordination', 'driver' => 'Chauffeur'] as $k => $v) $ro .= '<option value="' . $k . '"' . ($kindNow === $k ? ' selected' : '') . '>' . h($v) . '</option>';
+            $acts .= '<form method="post" class="inl" onsubmit="return confirm(\'Changer le rang ? Ses sessions seront fermées.\')">' . tm_hidden('rank') . '<select name="rank" aria-label="Rang" onchange="this.form.requestSubmit()">' . ($kindNow === 'reception' ? '<option value="reception" selected>Réception</option>' : '') . ($kindNow === 'stays' || $kindNow === 'tours' ? '<option value="' . $kindNow . '" selected>' . h(TM_NEW[$kindNow]) . '</option>' : '') . $ro . '</select></form>';
         }
         if (!$self) $acts .= '<form method="post" class="inl">' . tm_hidden('toggle') . '<button class="' . ($r['active'] ? 'sv-txt x' : 'sv-txt') . '">' . ($r['active'] ? 'Désactiver' : 'Réactiver') . '</button></form>';
         if ($type === 'c') $acts .= '<form method="post" class="inl" onsubmit="return confirm(\'Retirer cette personne de l\\\'équipe ?\')">' . tm_hidden('del') . '<button class="sv-txt x">Retirer de l\'équipe</button></form>';
@@ -370,7 +383,7 @@ function team_route(array $u, string $path, string $method): never {
     if ($path !== '/users') { http_response_code(404); shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>'); }
     $buckets = array_fill_keys(array_keys(TM_GROUPS), []);
     foreach (q('SELECT * FROM users ORDER BY id')->fetchAll() as $r) $buckets[tm_group('a', $r)][] = ['a', $r];
-    foreach (q('SELECT * FROM cal_users ORDER BY name, id')->fetchAll() as $r) $buckets[tm_group('c', $r)][] = ['c', $r];
+    foreach (q("SELECT * FROM cal_users WHERE removed_at='' ORDER BY name, id")->fetchAll() as $r) $buckets[tm_group('c', $r)][] = ['c', $r];
     ensure_app_schema();
     $push = []; foreach (q('SELECT user_id, COUNT(*) c FROM app_push GROUP BY user_id')->fetchAll() as $pr) $push[(int)$pr['user_id']] = (int)$pr['c'];
     $drv = tc_drivers(); $dcol = array_column($drv, 'color', 'name');

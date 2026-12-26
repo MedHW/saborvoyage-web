@@ -813,3 +813,12 @@ body.ui .sv-btn.sm,.sv-btn.small{min-height:36px}
 /* Prix & saisons : les classes génériques .st (page de stats) et .tg (pastille) ne doivent pas toucher la ligne de saison ni l'étiquette du calendrier */
 .px-srow .st{max-width:none;padding:0;margin:0;min-width:0}
 .px-d .tg{background:none;border:0;padding:0;border-radius:0}
+
+/* fiche d'un appartement : trois blocs nets (info, emplacement, photos) ; le repère de la résidence est dans « La résidence » */
+.un-s{display:flex;flex-direction:column;gap:12px;padding:18px 0;border-top:1px solid var(--line,#D9D4CA)}
+.un-s:first-child{border-top:0;padding-top:4px}
+.un-s>h4{margin:0;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#6F655C}
+.sv-sec>.sv-gpin{max-width:none;margin:6px 0 0}
+.sv-gpin.un{max-width:none;margin:0;flex:none;background:transparent}
+.sv-gpin.un .sv-gpin-i{width:40px;height:40px}
+.sv-gpin.un .sv-gpin-i svg{width:22px;height:22px}

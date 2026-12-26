@@ -23,6 +23,7 @@ function ensure_tc_schema(): void {
     $p = db();
     $p->exec("CREATE TABLE IF NOT EXISTS cal_users (id $ai, username VARCHAR(40) NOT NULL UNIQUE, name VARCHAR(80) NOT NULL DEFAULT '', pass_hash VARCHAR(255) NOT NULL, cals VARCHAR(20) NOT NULL DEFAULT 'tr,ex,ac', level VARCHAR(8) NOT NULL DEFAULT 'edit', active TINYINT NOT NULL DEFAULT 1, created_at VARCHAR(19) NOT NULL, last_login VARCHAR(19) NULL)$eng");
     try { $p->query('SELECT photo FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
+    try { $p->query('SELECT removed_at FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN removed_at VARCHAR(19) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT tasks FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN tasks TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT photo FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT role FROM cal_users LIMIT 1'); } catch (Throwable $e) {
