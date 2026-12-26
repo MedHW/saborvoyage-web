@@ -68,11 +68,14 @@ function geoParse(t){
   let u=t;try{u=decodeURIComponent(t)}catch(e){}
   m=u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||u.match(/[?&](?:q|query|ll|destination|center)=(-?\d+\.\d+)[, +](-?\d+\.\d+)/);
   return m?{lat:+m[1],lng:+m[2]}:null}
-function pinCard(d){
-  const g=d.geo&&isFinite(d.geo.lat)&&isFinite(d.geo.lng)&&(+d.geo.lat||+d.geo.lng)?d.geo:null;
-  return '<div class="sv-gpin'+(g?' ok':'')+'"><span class="sv-gpin-i">'+GPIN+'</span><div class="sv-gpin-b"><b>Position sur Google Maps</b>'+
-   '<div class="sv-gpin-r"><input data-geo type="text" inputmode="url" autocomplete="off" placeholder="Collez le lien Google Maps de la résidence" value="'+esc(g&&d.geo.url||'')+'" aria-label="Lien Google Maps"><button type="button" class="sv-btn" data-act="geo-go">'+(g?'Remplacer':'Placer le repère')+'</button></div>'+
-   '<small>'+(g?'Repère enregistré : '+(+g.lat).toFixed(5)+', '+(+g.lng).toFixed(5)+' · <a href="'+esc(mapsUrl(g))+'" target="_blank" rel="noopener">Voir sur Google Maps</a> · <button type="button" class="sv-txt x" data-act="geo-del">Retirer</button>':'Dans Google Maps : Partager, puis Copier le lien. Le repère apparaît sur la carte du site et le lien part dans l\'e-mail de confirmation.')+'</small></div></div>'}
+function pinCard(d,ui){
+  const u=ui!=null,o=u?d.units[ui]:d,fb=u?d.geo:null;
+  const ok=x=>x&&isFinite(x.lat)&&isFinite(x.lng)&&(+x.lat||+x.lng)?x:null,g=ok(o.geo),k=u?String(ui):'R';
+  const who=u?'de cet appartement':'de la résidence';
+  return '<div class="sv-gpin'+(u?' un':'')+(g?' ok':'')+'"><span class="sv-gpin-i">'+GPIN+'</span><div class="sv-gpin-b"><b>'+(u?'Position précise (facultatif)':'Position sur Google Maps')+'</b>'+
+   '<div class="sv-gpin-r"><input data-geo="'+k+'" type="text" inputmode="url" autocomplete="off" placeholder="Collez le lien Google Maps '+who+'" value="'+esc(g&&o.geo.url||'')+'" aria-label="Lien Google Maps"><button type="button" class="sv-btn" data-act="geo-go" data-gu="'+k+'">'+(g?'Remplacer':'Placer le repère')+'</button></div>'+
+   '<small>'+(g?'Repère enregistré : '+(+g.lat).toFixed(5)+', '+(+g.lng).toFixed(5)+' · <a href="'+esc(mapsUrl(g))+'" target="_blank" rel="noopener">Voir sur Google Maps</a> · <button type="button" class="sv-txt x" data-act="geo-del" data-gu="'+k+'">Retirer</button>':
+    u?(ok(fb)?'Sans lien ici, le site utilise la position de la résidence. Utile quand chaque appartement a son numéro ou son entrée.':'Dans Google Maps : Partager, puis Copier le lien.'):'Dans Google Maps : Partager, puis Copier le lien. Le repère apparaît sur la carte du site et le lien part dans l\'e-mail de confirmation.')+'</small></div></div>'}
 
 /* ---------- views ---------- */
 function login(){
@@ -261,18 +264,21 @@ const leave=()=>dirty()?ask('Quitter sans enregistrer les changements ?','Quitte
 function editor(){
   const e=A.ed,d=e.d;e.lists=[];let h='';
   const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':e.id==='conf'?(e.only==='special'?'Trajets spéciaux':'Distance et longs trajets'):'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
-  h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2>'+(e.kind==='acc'?pinCard(d):'')+'</div>';
+  h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
   else if(e.kind==='acc'){
     h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,max:320,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
-      '<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
+      pinCard(d)+'<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
     if(!e.open)e.open=new Set(d.units.length===1?[d.units[0].id]:[]);
     h+='<div class="ed-lab"><h3>Appartements</h3><span>'+d.units.length+'</span></div>';
     d.units.forEach((u,i)=>{
       h+='<details class="un" data-unit="'+esc(u.id)+'"'+(e.open.has(u.id)?' open':'')+'><summary>'+(u.ph[0]?'<img class="it-ph" src="'+img(u.ph[0])+'" alt="">':'<span class="it-ph no">'+tsvg('photo')+'</span>')+
        '<span class="tr-w"><b>'+(esc(u.n)||'Nouvel appartement')+'</b><small>'+(u.ph.length?u.ph.length+(u.ph.length>1?' photos':' photo'):'sans photo')+'</small></span><span class="it-p">'+(+u.p?'<b>'+money(+u.p)+'</b><small>la nuit</small>':'<small>Prix à fixer</small>')+'</span>'+tsvg('down','tr-ch')+'</summary>'+
-       '<div class="un-b"><div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (MAD)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2})+
-       '<div class="sv-lab">Photos</div>'+grid(u.ph,{cover:true})+'<button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Retirer cet appartement</button></div></details>';
+       '<div class="un-b"><div class="un-s"><h4>Info de l\'appartement</h4><div class="sv-2">'+fld('Nom','units.'+i+'.n',u.n)+fld('Prix par nuit (MAD)','units.'+i+'.p',u.p||'',{num:1})+'</div>'+
+       fld('Description','units.'+i+'.about',u.about||'',{area:3,max:220,hint:'Une ou deux phrases : l\'ambiance, la vue, ce qui le rend différent. Affichée sur la fiche, sous le nom.'})+
+       fld('Couchages et équipement','units.'+i+'.b',u.b,{area:2,hint:'Une ligne par pièce, par exemple « Chambre 1 : lit double ».'})+'</div>'+
+       '<div class="un-s"><h4>Emplacement</h4>'+fld('Repère à afficher','units.'+i+'.loc',u.loc||'',{max:90,ph:'Résidence Prestigia, Corail 27',hint:'Laissé vide, le site affiche le quartier de la résidence.'})+pinCard(d,i)+'</div>'+
+       '<div class="un-s"><h4>Photos</h4>'+grid(u.ph,{cover:true})+'</div><button type="button" class="sv-txt x" data-act="unit-del" data-i="'+i+'">Retirer cet appartement</button></div></details>';
     });
     h+='<button type="button" class="sv-btn ghost wide" data-act="unit-add">+ Ajouter un appartement</button>'+binBtn(e,'cette résidence');
   }else if(e.kind==='exc'){
@@ -456,7 +462,7 @@ async function save(){
     if(String(d.about||'').trim().length>320){toast('La présentation est trop longue : 320 caractères au maximum. Deux phrases suffisent.');return}
     if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
     const all=d.units.flatMap(u=>u.ph);
-    data={o,name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),ph:u.ph}))};
+    data={o,name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),ph:u.ph}))};
     if(d.geo&&inMA(+d.geo.lat,+d.geo.lng))data.geo={lat:+(+d.geo.lat).toFixed(6),lng:+(+d.geo.lng).toFixed(6),url:String(d.geo.url||'').slice(0,300)};
     id=id||freeId('acc',d.name);
   }else if(e.kind==='exc'){
@@ -604,8 +610,8 @@ root.addEventListener('click',async e=>{
   else if(act==='logo-reset'){A.ed.d.logo='';draw()}
   else if(act==='greet-reset'){A.ed.d.greet='';A.ed.d.greetPos=null;draw()}
   else if(act==='geo-go'){
-    const inp=root.querySelector('[data-geo]'),v=(inp&&inp.value||'').trim();
-    if(!v){toast('Collez d\'abord le lien Google Maps de la résidence.');return}
+    const gk=b.dataset.gu||'R',tg=gk==='R'?A.ed.d:A.ed.d.units[+gk],inp=root.querySelector('[data-geo="'+gk+'"]'),v=(inp&&inp.value||'').trim();
+    if(!v){toast('Collez d\'abord le lien Google Maps.');return}
     b.disabled=true;
     try{
       let g=geoParse(v),url=/^https?:\/\//i.test(v)?v:'';
@@ -613,10 +619,10 @@ root.addEventListener('click',async e=>{
         if(!url){toast('Lien non reconnu. Collez le lien Google Maps, ou « latitude, longitude ».');return}
         const r=await S.api('POST','/api/geo/resolve',{url});g=r&&isFinite(r.lat)?{lat:+r.lat,lng:+r.lng}:null;if(r&&r.url)url=r.url}
       if(!g||!inMA(g.lat,g.lng)){toast(g?'Cette position n\'est pas au Maroc : vérifiez le lien.':'Aucune position trouvée dans ce lien.');return}
-      A.ed.d.geo={lat:+g.lat.toFixed(6),lng:+g.lng.toFixed(6),url:url.slice(0,300)};draw();toast('Repère placé. N\'oubliez pas d\'enregistrer la résidence.')
+      tg.geo={lat:+g.lat.toFixed(6),lng:+g.lng.toFixed(6),url:url.slice(0,300)};draw();toast('Repère placé. N\'oubliez pas d\'enregistrer.')
     }catch(er){toast('Impossible de lire ce lien. Collez plutôt « latitude, longitude » (clic droit sur la carte, puis le premier nombre).')}
     finally{b.disabled=false}}
-  else if(act==='geo-del'){delete A.ed.d.geo;draw()}
+  else if(act==='geo-del'){const gk=b.dataset.gu||'R';delete (gk==='R'?A.ed.d:A.ed.d.units[+gk]).geo;draw()}
   else if(act==='unit-add'){const nid='u'+Date.now().toString(36);A.ed.d.units.push({id:nid,n:'',p:'',b:'',ph:[]});A.ed.open.add(nid);draw();const n=root.querySelector('[data-unit="'+nid+'"]');n.scrollIntoView({block:'start',behavior:'smooth'});n.querySelector('input').focus({preventScroll:true})}
   else if(act==='unit-del'){if(await ask('Retirer cet appartement ? Il disparaît à l\'enregistrement ; l\'ancienne version de la fiche reste dans « Corbeille » (historique).','Retirer')){A.ed.d.units.splice(i,1);draw()}}
   else if(act==='prog-add'){A.ed.d.prog.push(['','']);draw()}
