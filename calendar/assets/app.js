@@ -99,7 +99,6 @@ const D = {
   f_free: ['Libre', 'Free', 'Libre', 'متاح'],
   f_now: ['à l\'instant', 'just now', 'ahora', 'الآن'],
   f_onsite: ['Sur place', 'On site', 'En el sitio', 'في المكان'],
-  loc_share: ['Votre position est partagée avec la direction tant que l\'application est ouverte.', 'Your position is shared with management while the app is open.', 'Tu posición se comparte con la dirección mientras la app esté abierta.', 'موقعك مشترك مع الإدارة ما دام التطبيق مفتوحاً.'],
   n_adm: ['Admin', 'Admin', 'Admin', 'الإدارة'],
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
@@ -114,7 +113,6 @@ const D = {
   n_crew: ['Flotte', 'Fleet', 'Flota', 'الأسطول'], n_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'المركبة'], n_vehs: ['Véhicules', 'Vehicles', 'Vehículos', 'السيارات'],
   c_fixed: ['Réglée', 'Fixed', 'Resuelta', 'تم الإصلاح'], c_sure: ['Confirmer ?', 'Confirm?', '¿Confirmar?', 'تأكيد؟'], c_fixby: ['réglée par', 'fixed by', 'resuelta por', 'أصلحها'], c_fine: ['Rien à signaler', 'Nothing to report', 'Sin avisos', 'لا ملاحظات'], v_mine: ['Déclarer l\'état', 'Report a condition', 'Declarar estado', 'تصريح بالحالة'],
   cat_fleet: ['Chef des chauffeurs', 'Head of drivers', 'Jefe de conductores', 'رئيس السائقين'],
-  cd_fleet: ['Vos services, plus la position, les tâches et les véhicules des autres chauffeurs.', 'Your services, plus the position, tasks and vehicles of the other drivers.', 'Tus servicios, más la ubicación, tareas y vehículos de los demás conductores.', 'خدماتك، إضافة إلى موقع ومهام ومركبات بقية السائقين.'],
   v_title: ['État du véhicule', 'Vehicle status', 'Estado del vehículo', 'حالة المركبة'],
   v_km: ['Kilométrage', 'Mileage', 'Kilometraje', 'عداد الكيلومترات'], v_note: ['Remarque', 'Note', 'Observación', 'ملاحظة'], v_save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
   v_saved: ['Enregistré. Rien ne peut être modifié ni supprimé.', 'Saved. Nothing can be edited or deleted.', 'Guardado. Nada se puede editar ni borrar.', 'تم الحفظ. لا يمكن التعديل أو الحذف.'],
@@ -129,7 +127,6 @@ const D = {
   v_emo: ['Mascotte de la voiture', 'Car mascot', 'Muñequito del coche', 'تميمة السيارة'],
   v_car: ['Véhicule', 'Car', 'Coche', 'السيارة'], v_addcar: ['Ajouter un véhicule', 'Add a car', 'Añadir un coche', 'إضافة سيارة'], v_plate: ['Immatriculation', 'Plate', 'Matrícula', 'رقم اللوحة'], v_cars: ['Véhicules', 'Cars', 'Coches', 'السيارات'], v_nocar: ['Aucun véhicule enregistré.', 'No car registered.', 'Ningún coche registrado.', 'لا توجد سيارات.'],
   v_check: ['Contrôle', 'Check', 'Revisión', 'فحص'], v_start: ['Départ', 'Start', 'Salida', 'انطلاق'], v_end: ['Arrivée', 'End', 'Llegada', 'وصول'],
-  v_sub: ['Kilométrage et contrôle hors service', 'Mileage and a check outside a service', 'Kilometraje y revisión fuera de un servicio', 'العداد والفحص خارج الخدمة'],
   v_none: ['Aucune déclaration.', 'No entries yet.', 'Sin registros.', 'لا توجد سجلات.'],
   v_chief_on: ['Nommer chef des chauffeurs', 'Make head of drivers', 'Nombrar jefe de conductores', 'تعيين رئيسًا للسائقين'], v_chief_off: ['Retirer le rôle de chef', 'Remove head role', 'Quitar el rol de jefe', 'إزالة دور الرئيس'],
   c_tasks: ['Aujourd\'hui', 'Today', 'Hoy', 'اليوم'], c_nothing: ['Rien de prévu.', 'Nothing planned.', 'Nada previsto.', 'لا شيء مخطط.'], c_nokm: ['Pas de relevé', 'No reading', 'Sin lectura', 'لا قراءة'],
@@ -148,7 +145,6 @@ const D = {
   loc_d: ['Sabor Voyage Team transmet votre position à la direction, à la réception et au chef des chauffeurs tant que l’application est ouverte et, pendant un service en cours ou prévu dans les 90 minutes, même écran éteint.', 'Sabor Voyage Team sends your location to management, reception and the head driver while the app is open and, during a service in progress or due within 90 minutes, even with the screen off.', 'Sabor Voyage Team envía tu ubicación a dirección, recepción y al jefe de conductores mientras la app está abierta y, durante un servicio en curso o previsto en 90 minutos, también con la pantalla apagada.', 'يرسل Sabor Voyage Team موقعك إلى الإدارة والاستقبال ورئيس السائقين ما دام التطبيق مفتوحًا، وأثناء خدمة جارية أو خلال 90 دقيقة حتى والشاشة مطفأة.'],
   loc_yes: ['J’accepte', 'I agree', 'Acepto', 'أوافق'],
   loc_no: ['Plus tard', 'Not now', 'Más tarde', 'لاحقًا'],
-  loc_bg: ['Votre position est partagée application ouverte, et écran éteint pendant un service.', 'Your location is shared while the app is open, and with the screen off during a service.', 'Tu ubicación se comparte con la app abierta, y con la pantalla apagada durante un servicio.', 'يُشارَك موقعك والتطبيق مفتوح، وكذلك والشاشة مطفأة أثناء الخدمة.'],
   geo_blocked: ['Position bloquée : autorisez-la dans les réglages du téléphone.', 'Location blocked: allow it in phone settings.', 'Ubicación bloqueada: permítela en los ajustes.', 'الموقع محظور: اسمح به من الإعدادات.'],
   geo_on: ['Position activée', 'Location on', 'Ubicación activada', 'الموقع مفعّل'],
   at_pickup: ['Sur place', 'On site', 'En el lugar', 'في المكان'],
@@ -192,19 +188,16 @@ const D = {
   nothing: ['Rien aujourd\'hui.', 'Nothing today.', 'Nada hoy.', 'لا شيء اليوم.'],
   all_ok: ['Tout est en ordre.', 'All clear.', 'Todo en orden.', 'كل شيء على ما يرام.'],
   tap_svc: ['Touchez un service pour le détail.', 'Tap a service for details.', 'Toca un servicio para ver el detalle.', 'المس خدمة لعرض التفاصيل.'],
-  th_: ['Affichage', 'Appearance', 'Apariencia', 'المظهر'], th_n: ['Clair se lit mieux au soleil.', 'Light reads better in the sun.', 'El claro se lee mejor al sol.', 'الفاتح أوضح تحت الشمس.'], th_light: ['Clair', 'Light', 'Claro', 'فاتح'], th_dark: ['Sombre', 'Dark', 'Oscuro', 'داكن'], th_auto: ['Auto', 'Auto', 'Auto', 'تلقائي'],
+  th_: ['Affichage', 'Appearance', 'Apariencia', 'المظهر'], th_light: ['Clair', 'Light', 'Claro', 'فاتح'], th_dark: ['Sombre', 'Dark', 'Oscuro', 'داكن'], th_auto: ['Auto', 'Auto', 'Auto', 'تلقائي'],
   lang_: ['Langue', 'Language', 'Idioma', 'اللغة'],
   contact: ['Contact', 'Contact', 'Contacto', 'الاتصال'],
   edit: ['Modifier', 'Edit', 'Editar', 'تعديل'],
   last_pos: ['position', 'position', 'posición', 'الموقع'],
   client_: ['Client', 'Client', 'Cliente', 'العميل'],
   report: ['Signaler', 'Report', 'Avisar', 'إبلاغ'],
-  push_state: ['Prévenu 1 h avant, même app fermée', 'Alerts 1 h before, even when closed', 'Aviso 1 h antes, aun cerrada', 'تنبيه قبل ساعة حتى والتطبيق مغلق'],
   pwa_t: ['Demander un nouveau mot de passe', 'Request a new password', 'Pedir una contraseña nueva', 'طلب كلمة مرور جديدة'],
-  pwa_d: ['L’administration le change et vous le transmet.', 'Administration changes it and sends it to you.', 'La administración la cambia y te la envía.', 'تغيّرها الإدارة وترسلها إليك.'],
   pwa_b: ['Mot de passe demandé', 'Password requested', 'Pide contraseña nueva', 'طلب كلمة مرور جديدة'],
   pwa_ok: ['Demande envoyée à l’administration.', 'Request sent to administration.', 'Petición enviada a la administración.', 'تم إرسال الطلب إلى الإدارة.'],
-  keep_note: ['Connecté 90 jours sur cet appareil', 'Signed in 90 days on this device', 'Sesión de 90 días en este dispositivo', 'متصل 90 يومًا على هذا الجهاز'],
   back_trip: ['retour', 'return', 'regreso', 'عودة'],
   k_ville: ['Trajet en ville', 'City transfer', 'Traslado en ciudad', 'نقل داخل المدينة'],
   k_depart: ['Départ vers l\'aéroport', 'Departure to airport', 'Salida al aeropuerto', 'مغادرة إلى المطار'],
@@ -216,14 +209,6 @@ const D = {
   from_l: ['Départ', 'From', 'Origen', 'من'], to_l: ['Arrivée', 'To', 'Destino', 'إلى'], pax_l: ['Personnes', 'People', 'Personas', 'الأشخاص'], flight_l: ['Vol', 'Flight', 'Vuelo', 'الرحلة'], email_l: ['E-mail', 'Email', 'Correo', 'البريد'], note_l: ['Note', 'Note', 'Nota', 'ملاحظة'],
   f_stay: ['Logement', 'Stay', 'Alojamiento', 'الإقامة'], f_dur: ['Durée', 'Length', 'Duración', 'المدة'],
   cat_owner: ['Propriétaire', 'Owner', 'Propietario', 'المالك'], cat_reception: ['Réception', 'Reception', 'Recepción', 'الاستقبال'], cat_boss: ['Direction', 'Management', 'Dirección', 'الإدارة'], cat_coord: ['Coordination', 'Coordination', 'Coordinación', 'التنسيق'], cat_coordv: ['Coordination (lecture)', 'Coordination (read only)', 'Coordinación (lectura)', 'التنسيق (قراءة)'], cat_driver: ['Chauffeur', 'Driver', 'Chófer', 'سائق'], cat_stays: ['Gestionnaire de logements', 'Stays manager', 'Gestor de alojamientos', 'مدير الإقامات'], cat_tours: ['Gestionnaire d\'excursions', 'Tours manager', 'Gestor de excursiones', 'مدير الرحلات'],
-  cd_owner: ['Tout : services, équipe, chauffeurs, administration.', 'Everything: services, team, drivers, administration.', 'Todo: servicios, equipo, chóferes, administración.', 'كل شيء: الخدمات والفريق والسائقون والإدارة.'],
-  cd_reception: ['Trajets et alertes, chauffeurs, logements. Rien d\'autre.', 'Trips and alerts, drivers, stays. Nothing else.', 'Trayectos y alertas, chóferes, alojamientos. Nada más.', 'الرحلات والتنبيهات والسائقون والإقامات فقط.'],
-  cd_boss: ['Tous les services, les alertes et les chauffeurs.', 'All services, alerts and drivers.', 'Todos los servicios, alertas y chóferes.', 'كل الخدمات والتنبيهات والسائقين.'],
-  cd_coord: ['Les calendriers qui vous sont confiés ; vous attribuez les chauffeurs.', 'The calendars entrusted to you; you assign drivers.', 'Los calendarios que se te confían; asignas chóferes.', 'التقاويم المسندة إليك؛ تعيّن السائقين.'],
-  cd_coordv: ['Les calendriers qui vous sont confiés, en lecture seule.', 'The calendars entrusted to you, read only.', 'Los calendarios que se te confían, solo lectura.', 'التقاويم المسندة إليك للقراءة فقط.'],
-  cd_driver: ['Vos propres services (trajets et excursions) et vos messages.', 'Your own services (trips and excursions) and your messages.', 'Tus propios servicios (trayectos y excursiones) y tus mensajes.', 'خدماتك (الرحلات والجولات) ورسائلك.'],
-  cd_stays: ['Les réservations de vos logements, en lecture seule.', 'Bookings of your stays, read only.', 'Las reservas de tus alojamientos, solo lectura.', 'حجوزات إقاماتك للقراءة فقط.'],
-  cd_tours: ['Les réservations de vos excursions, en lecture seule.', 'Bookings of your excursions, read only.', 'Las reservas de tus excursiones, solo lectura.', 'حجوزات رحلاتك للقراءة فقط.'],
   my_role: ['Votre rôle', 'Your role', 'Tu rol', 'دورك'], my_see: ['Vous voyez', 'You can see', 'Puedes ver', 'يمكنك رؤية'], my_items: ['Vos éléments', 'Your items', 'Tus elementos', 'عناصرك'], all_items: ['Tous', 'All', 'Todos', 'الكل'],
   ext_b: ['Réservation externe · saisie à la main', 'External booking · added by hand', 'Reserva externa · añadida a mano', 'حجز خارجي · أُضيف يدويًا'],
   legend: ['Couleurs', 'Colours', 'Colores', 'الألوان'],
@@ -750,15 +735,14 @@ function accTab(d) {
   const drv = d.role === 'driver';
   const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('cat_' + d.cat))}</div></span></div></div>`;
   const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', bank: 'n_bank', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
-  const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><span>${esc(T('cd_' + d.cat))}</span><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
-  const vehRow = (d.tabs || []).includes('veh') ? `<div class="set"><div class="clk" data-tab="veh">${I('car')}<span class="gr"><b>${esc(T('v_title'))}</b><div class="mt">${esc(T('v_sub'))}</div></span>${I('chev')}</div></div>` : '';
+  const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
+  const vehRow = (d.tabs || []).includes('veh') ? `<div class="set"><div class="clk" data-tab="veh">${I('car')}<span class="gr"><b>${esc(T('v_title'))}</b></span>${I('chev')}</div></div>` : '';
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${vehRow}${prof}${role}<div class="set">
     <div><span>${esc(T('lang_'))}</span><span class="lgs">${LANGS.map(l => `<button data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>
-    ${`<div><span>${esc(T('th_'))}<div class="mt">${esc(T('th_n'))}</div></span><span class="lgs">${['light', 'dark', 'auto'].map(k => `<button data-th="${k}" aria-pressed="${k === TH.get()}" class="${k === TH.get() ? 'on' : ''}">${esc(T('th_' + k))}</button>`).join('')}</span></div>`}
-    <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}<div class="mt">${esc(S.push === 'granted' ? T('notif_ok') : T('push_state'))}</div></span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
-    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}<div class="mt">${esc(S.geo === 'granted' && locOk() ? T(window.SV_NATIVE ? 'loc_bg' : 'loc_share') : S.geo === 'denied' ? T('geo_blocked') : T('geo_why'))}</div></span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}
-    <div><span>${esc(T('keep'))}<div class="mt">${esc(T('keep_note'))}</div></span></div></div>
-    ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T('pwa_t'))}<div class="mt">${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_d'))}</div></span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
+    ${`<div><span>${esc(T('th_'))}</span><span class="lgs">${['light', 'dark', 'auto'].map(k => `<button data-th="${k}" aria-pressed="${k === TH.get()}" class="${k === TH.get() ? 'on' : ''}">${esc(T('th_' + k))}</button>`).join('')}</span></div>`}
+    <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}</span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
+    ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}${S.geo === 'denied' ? `<div class="mt">${esc(T('geo_blocked'))}</div>` : ''}</span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}</div>
+    ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_t'))}</span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
     <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
 }
 function profForm(d, edit) {
