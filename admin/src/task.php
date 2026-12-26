@@ -177,6 +177,7 @@ function task_flags(array $t, array $recs): array {
     foreach ($recs as $r) {
         if (in_array($r['kind'], ['odo_start', 'odo_end', 'km_mark'], true)) foreach (array_keys(json_decode((string)$r['data'], true) ?: []) as $k) $f[] = 'km_' . $k;
         if ($r['kind'] === 'arrive' && $r['num'] !== null && (int)$r['num'] > TASK_FAR_M) $f[] = 'far';
+        if ($r['kind'] === 'ok' && strpos((string)$r['data'], '"same"') !== false) $f[] = 'same_dir';
         if ($r['kind'] === 'sent' && strpos((string)$r['data'], '"dir"') !== false) $f[] = 'by_dir';
         if ($r['kind'] === 'arrive' && $r['lat'] === null && strpos((string)$r['data'], '"dir"') === false) $f[] = 'nopos';
         if ($r['kind'] === 'car' && in_array(2, (json_decode((string)$r['data'], true) ?: []), true)) $f[] = 'car';
@@ -435,16 +436,16 @@ function task_review(array $by, string $ev, string $do, string $note, array $in 
     $note = task_text($note, 500); if (!in_array($do, ['ok', 'back'], true)) throw new TaskError('unknown', 404);
     if ($do === 'back' && $note === '') throw new TaskError('text');
     $me = (string)preg_replace('/^cal:/', '', (string)($by['username'] ?? ''));
-    if ($do === 'ok' && $me !== '' && q('SELECT 1 FROM app_rec WHERE ev=? AND data LIKE ?', [$ev, '%"dir":' . json_encode($me) . '%'])->fetch()) throw new TaskError('self_review', 403);   // qui a rempli à la place du chauffeur ne valide pas son propre travail
+    $same = $do === 'ok' && $me !== '' && q('SELECT 1 FROM app_rec WHERE ev=? AND data LIKE ?', [$ev, '%"dir":' . json_encode($me) . '%'])->fetch();   // la même personne a rempli à la place du chauffeur puis valide : permis, mais écrit dans le dossier
     $now = gmdate('Y-m-d H:i:s'); $p = db(); $p->beginTransaction();
     try {
         if (q('UPDATE app_task SET status=?, note=?, ok_at=?, ok_by=? WHERE ev=? AND status=?', [$do, $note, $do === 'ok' ? $now : null, $do === 'ok' ? mb_substr($by['name'], 0, 80) : '', $ev, 'sent'])->rowCount() !== 1) throw new TaskError('locked', 409);
         if ($do === 'ok' && function_exists('bank_task_value') && ($e = bank_task_value($ev, $in, $by))) throw new TaskError($e);
-        task_rec(['id' => 0, 'name' => $by['name'], 'username' => $by['username']], $ev, $do, 'rv:' . bin2hex(random_bytes(12)), ['body' => $note]);
+        task_rec(['id' => 0, 'name' => $by['name'], 'username' => $by['username']], $ev, $do, 'rv:' . bin2hex(random_bytes(12)), ['body' => $note] + ($same ? ['data' => ['same' => $me]] : []));
         if ($do === 'ok' && function_exists('bank_task_approved')) bank_task_approved(task_get($ev), $by);
         $p->commit();
     } catch (Throwable $e) { if ($p->inTransaction()) $p->rollBack(); throw $e; }
-    audit($do === 'ok' ? 'service_valide' : 'service_renvoye', ['id' => $by['id'] ?? null, 'username' => $by['username']], 'booking', substr($ev, 0, 10), $ev . ($note !== '' ? ' : ' . $note : ''));
+    audit($do === 'ok' ? 'service_valide' : 'service_renvoye', ['id' => $by['id'] ?? null, 'username' => $by['username']], 'booking', substr($ev, 0, 10), $ev . ($same ? ' · rempli et validé par la même personne' : '') . ($note !== '' ? ' : ' . $note : ''));
     $s = json_decode((string)$t['snap'], true) ?: []; $d = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$t['uid']])->fetch();
     if ($d) app_notify((int)$d['id'], $do === 'ok' ? 'approved' : 'returned', app_t($do === 'ok' ? 'approved' : 'returned', app_lang_of($d), trim(($s['time'] ?? '') . ' ' . ($s['from'] ?? $s['label'] ?? ''))), $note, $ev, 'rvd:' . $ev . ':' . bin2hex(random_bytes(3)), $by['name']);
     app_rev_bump();

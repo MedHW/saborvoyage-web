@@ -183,8 +183,7 @@ $dirs = array_filter($rs, fn($r) => str_contains((string)$r['data'], '"dir":"tkb
 ok(count($dirs) === count($rs) - 1 && count($mine) === 1 && array_reduce($dirs, fn($a, $r) => $a && $r['by_name'] === 'Direction · Jefa T' && $r['lat'] === null && $r['created_at'] !== '', true), 'cada línea de dirección lleva su nombre y hora, sin posición; lo del chófer queda intacto');
 $fl = task_view(task_get($T3), 'full')['flags']; ok(in_array('by_dir', $fl, true) && !in_array('nopos', $fl, true), 'la dirección ve el aviso «rellenado por dirección»');
 ok(err(fn() => $do($T3, 'photo', ['img' => $img(36)], $ali)) === 'locked' && err(fn() => $do($T3, 'photo', ['img' => $img(37)], $boss)) === 'locked', 'enviado: ni chófer ni dirección añaden más');
-ok(err(fn() => task_review($by, $T3, 'ok', '')) === 'self_review' && task_get($T3)['status'] === 'sent', 'quien rellenó no valida su propio trabajo');
-$HOOK['bank'] = []; $t = task_review($by3, $T3, 'ok', 'ok'); ok($t['status'] === 'ok' && $HOOK['bank'] === [[$T3, (int)$ali['id'], 'ok']], 'otra persona de dirección valida: el banco paga al chófer asignado');
+$HOOK['bank'] = []; $t = task_review($by, $T3, 'ok', 'ok'); ok($t['status'] === 'ok' && $HOOK['bank'] === [[$T3, (int)$ali['id'], 'ok']] && in_array('same_dir', task_view($t, 'full')['flags'], true), 'la misma persona puede validar: el banco paga al chófer asignado y el dossier lo señala');
 ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='service_direction'")->fetch()['c'] === 7, 'cada acción de dirección queda en el registro de auditoría');
 ok(task_level($boss, task_get($T3)) === 'full' && task_level($co, task_get($T3)) === 'stage' && task_level($omar, task_get($T3)) === '', 'los niveles de lectura no cambian');
 /* ---------- Nada se borra ---------- */
