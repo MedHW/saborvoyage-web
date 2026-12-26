@@ -70,7 +70,7 @@ jobs:
           java-version: 21
       - name: Compilar el paquete, sin firmar
         env:
-          VC: ${{ needs.check.outputs.vc || '1' }}
+          VC: ${{ needs.check.outputs.vc || '9999' }}
         run: |
           cd native
           node --test play.test.mjs

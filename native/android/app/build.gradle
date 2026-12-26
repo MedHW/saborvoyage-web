@@ -7,14 +7,21 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Numéro interne (Google) : l'action GitHub passe -Pvc=<suivant> ; à la main, celui de version.json.
+// Nom visible : version.json → « major.n », n = vc - base (9.1, 9.2…) ; « 10 » tout court quand vc = base.
+def ver = new groovy.json.JsonSlurper().parse(rootProject.file('../version.json'))
+def vc = (project.findProperty('vc') ?: ver.vc) as int
+if (vc < ver.base) throw new GradleException("vc $vc < base ${ver.base} (native/version.json)")
+def vnom = vc == ver.base ? "${ver.major}".toString() : "${ver.major}.${vc - ver.base}".toString()
+
 android {
     namespace = "com.saborvoyage.equipe"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.saborvoyage.equipe"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode((project.findProperty('vc') ?: '15') as int)   // l'action GitHub passe -Pvc=<suivant> ; 15 sert aux paquets faits à la main
-        versionName "1.0"
+        versionCode vc
+        versionName vnom
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

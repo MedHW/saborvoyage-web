@@ -55,7 +55,12 @@ export function appHash(root = ROOT) {
   for (const f of execFileSync('git', ['ls-files', '-z', 'native'], { cwd: root, encoding: 'utf8' }).split('\0').filter(f => f && !skip.test(f)).sort()) add(f, path.join(root, f));
   return h.digest('hex').slice(0, 12);
 }
-export const relName = (hash, vc) => `1.0 · ${vc} · ${hash}`;
+/** Nombre visible, la misma cuenta que android/app/build.gradle : 9.1, 9.2… y «10» a secas al cambiar de versión grande. */
+export function verName(vc, v = JSON.parse(readFileSync(path.join(NATIVE, 'version.json'), 'utf8'))) {
+  if (vc < v.base) throw new Error(`El número ${vc} es menor que la base ${v.base} de version.json.`);
+  return Number(vc) === v.base ? `${v.major}` : `${v.major}.${vc - v.base}`;
+}
+export const relName = (hash, vc) => `${verName(vc)} · ${hash}`;
 /** De las pistas y paquetes que ya tiene Play: siguiente número y si la huella ya está en la prueba interna. */
 export function plan(tracks, bundles, hash) {
   const it = tracks.find(t => t.track === 'internal' || t.track === 'qa');
@@ -76,7 +81,7 @@ async function check() {
   const hash = appHash(), H = await token(), id = await openEdit(H);
   const p = plan(...await state(H, id), hash);
   await http(`${API}${APP}/${id}`, { method: 'DELETE', headers: H });
-  console.log(p.same ? `La app no ha cambiado (${hash}): nada que publicar.` : `La app ha cambiado (${hash}): versión ${p.vc}.`);
+  console.log(p.same ? `La app no ha cambiado (${hash}): nada que publicar.` : `La app ha cambiado (${hash}): versión ${verName(p.vc)} (${p.vc}).`);
   out(p.same ? { go: 'no' } : { go: 'yes', vc: p.vc, hash });
 }
 
@@ -102,7 +107,7 @@ async function publish(aab) {
   if (Number(b.versionCode) !== Number(VC)) throw new Error(`El paquete lleva el número ${b.versionCode}, esperaba ${VC}.`);
   const put = status => http(`${API}${APP}/${id}/tracks/${p.track}`, { ...post({ track: p.track, releases: [{ name: relName(HASH, VC), versionCodes: [String(VC)], status }] }, H), method: 'PUT' });
   const commit = () => http(`${API}${APP}/${id}:commit`, { method: 'POST', headers: H });
-  try { await put('completed'); await commit(); console.log(`Versión ${VC} disponible en la prueba interna.`); }
+  try { await put('completed'); await commit(); console.log(`Versión ${verName(VC)} (${VC}) disponible en la prueba interna.`); }
   catch (e) {
     if (!/draft app/i.test(e.message)) throw e;
     /* mientras Google considere la app un borrador, su API solo admite versiones en borrador */

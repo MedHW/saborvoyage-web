@@ -53,6 +53,7 @@ const D = {
   messages: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   no_msgs: ['Aucun message.', 'No messages.', 'Sin mensajes.', 'لا توجد رسائل.'],
   none: ['Aucun service ce jour.', 'No services this day.', 'Ningún servicio este día.', 'لا توجد خدمات في هذا اليوم.'],
+  ver: ['Version', 'Version', 'Versión', 'الإصدار'],
   logout: ['Se déconnecter', 'Sign out', 'Cerrar sesión', 'تسجيل الخروج'],
   offline: ['Hors ligne : dernière liste enregistrée.', 'Offline: showing the last saved list.', 'Sin conexión: última lista guardada.', 'بدون اتصال: آخر قائمة محفوظة.'],
   loc_note: ['La position n\'est suivie que lorsque l\'application est ouverte.', 'Location is only tracked while the app is open.', 'La ubicación solo se sigue con la app abierta.', 'يُتتبَّع الموقع فقط أثناء فتح التطبيق.'],
@@ -347,6 +348,8 @@ async function askGeo() { if (!locOk()) return locAsk(); const p = await geoOnce
 const pingable = s => s.state === 'doing' || (s.state === 'todo' && s.mins !== null && s.mins <= 90 && s.mins > -240);
 /* Application native : pendant un service (en cours ou imminent), la position continue d'arriver écran éteint,
    avec un avis permanent d'Android. Elle s'arrête dès qu'il n'y a plus de service. */
+/* Version réellement installée : lue dans le paquet Android, jamais écrite à la main. Sur le web il n'y en a pas. */
+(async () => { try { const A = window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A) { S.appv = (await A.getInfo()).version; if (S.data && S.tab === 'acc') render(); } } catch (e) {} })();
 const BG = () => (window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) || null;
 let bgId = null, bgLast = 0;
 async function bgSync(on) {
@@ -743,7 +746,7 @@ function accTab(d) {
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}</span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}${S.geo === 'denied' ? `<div class="mt">${esc(T('geo_blocked'))}</div>` : ''}</span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}</div>
     ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_t'))}</span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
-    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>`;
+    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn">${esc(T('ver'))} ${esc(S.appv)}</p>` : ''}`;
 }
 function profForm(d, edit) {
   const same = S.ob.same, v = S.ob;

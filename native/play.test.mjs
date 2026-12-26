@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { guard, plan, relName } from './play.mjs';
+import { guard, plan, relName, verName } from './play.mjs';
 
 const RULES = ['pull_request', 'required_status_checks', 'non_fast_forward', 'deletion'].map(type => ({ type })), ENV = { deployment_branch_policy: { custom_branch_policies: true } }, MAIN = [{ name: 'main', type: 'branch' }];
 const script = fileURLToPath(new URL('./play.mjs', import.meta.url));
@@ -21,9 +21,14 @@ test('solo publica con main protegido y el entorno limitado a main', () => {
 test('número siguiente y misma app', () => {
   const t = [{ track: 'internal', releases: [{ name: '1.0', versionCodes: ['15'] }] }, { track: 'production' }];
   assert.deepEqual(plan(t, [{ versionCode: 14 }, { versionCode: 17 }], 'abc'), { track: 'internal', vc: 18, same: false });
-  t[0].releases[0].name = relName('abc', 15); assert.equal(plan(t, [], 'abc').same, true);
+  t[0].releases[0].name = relName('abc', 16); assert.equal(plan(t, [], 'abc').same, true);
   assert.throws(() => plan([], [], 'abc'));
   assert.ok(relName('a'.repeat(12), 99999).length <= 50);
+});
+
+test('nombre visible: 9.1, 9.2… y 10 al cambiar de versión grande', () => {
+  const v = { major: 9, base: 15 }; assert.deepEqual([16, 17, '25'].map(n => verName(n, v)), ['9.1', '9.2', '9.10']);
+  assert.deepEqual([30, 31].map(n => verName(n, { major: 10, base: 30 })), ['10', '10.1']); assert.throws(() => verName(14, v));
 });
 
 async function run(cmd, { draft = false, rules = RULES, sha = 'S', vc = 16, name = '1.0' } = {}) {
@@ -58,7 +63,7 @@ async function run(cmd, { draft = false, rules = RULES, sha = 'S', vc = 16, name
 test('check: app nueva → versión 16; misma huella → nada', async () => {
   const a = await run('check'); assert.equal(a.code, 0, a.txt); assert.match(a.out, /go=yes\nvc=16\nhash=[0-9a-f]{12}/);
   assert.ok(!a.log.some(x => x.endsWith(':commit')), 'consultar no publica');
-  const b = await run('check', { name: relName(a.out.match(/hash=(\w+)/)[1], 15) }); assert.equal(b.out, 'go=no\n');
+  const b = await run('check', { name: relName(a.out.match(/hash=(\w+)/)[1], 16) }); assert.equal(b.out, 'go=no\n');
 });
 test('check: main sin proteger → se niega sin llegar a Google; commit viejo → nada', async () => {
   const a = await run('check', { rules: [] }); assert.equal(a.code, 1); assert.match(a.txt, /No publico/); assert.ok(!a.log.includes('POST /v1/token'));

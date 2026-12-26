@@ -1,6 +1,6 @@
 # Publicar la app en Google Play sin subir archivos
 
-Cuando `main` cambia algo que va dentro de la app y las pruebas quedan en verde, `.github/workflows/play.yml` compila el paquete, le da el número siguiente al último de Play, lo firma y lo publica en la **prueba interna**. Si la app no cambia, no hace nada. Nunca toca otras pistas ni la producción.
+Cuando `main` cambia algo que va dentro de la app y las pruebas quedan en verde, `.github/workflows/play.yml` compila el paquete, le da el número siguiente al último de Play, lo firma y lo publica en la **prueba interna**. Si la app no cambia, no hace nada. Nunca toca otras pistas ni la producción. El nombre visible sigue la cuenta de `native/version.json`: 9.1, 9.2… y «10» para un cambio grande.
 
 ## Dónde están las claves
 - **Google**: no hay clave. La acción se identifica ante Google (Workload Identity Federation) y solo se acepta si viene de este repositorio, de `main` y del entorno `google-play`.
