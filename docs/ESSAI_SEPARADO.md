@@ -22,10 +22,13 @@ Despliegue: Git de hPanel de la cuenta de essai, rama `essai`. Config propia `ad
 ## Contraseña de la guía
 Ya no hace falta que la huella esté en el repositorio: si existe `~/sabor-private/guide-pw.txt` (una línea), la guía la usa. Se crea desde el Administrador de archivos de hPanel.
 
-## Orden obligatorio antes de invitar a Badr con escritura
-1. Settings > Actions > General: «Workflow permissions» en **Read repository contents** y «Allow GitHub Actions to create and approve pull requests» **desactivado**. Así una acción (la nuestra o una que Badr edite) no puede aprobar ni empujar a `main`.
+## Orden obligatorio para dar acceso a Badr
+1. Settings > Actions > General: «Workflow permissions» en **Read repository contents** y «Allow GitHub Actions to create and approve pull requests» **desactivado**. La acción essai-sync declara sus permisos (`contents: write`, `issues: write`) en el propio archivo, así que sigue funcionando con el valor por defecto en solo lectura.
 2. Ruleset «Proteger main» **activo**: PR obligatorio, 1 aprobación, «Require approval of the most recent reviewable push», `db-smoke` obligatorio, sin force-push ni borrado. Bypass solo **Repository admin, solo para PR**. No añadir `github-actions` ni a Badr al bypass.
 3. Ruleset para `essai`: sin force-push ni borrado.
-4. Comprobar con una cuenta sin admin (o con Badr tras invitarle, antes de darle nada más) que `git push origin main` es rechazado y que no puede fusionar un PR suyo.
-5. Solo entonces, invitar a Badr con rol **Write**.
+4. Invitar a Badr con rol **Write**. **Que no empiece a trabajar todavía.**
+5. Prueba con Badr, ya con escritura: `git push origin main` debe ser rechazado, y no debe poder fusionar un PR suyo ni aprobarlo él mismo.
+6. **Si algo de la prueba pasa**: Mohamed quita a Badr de Settings > Collaborators (efecto inmediato) y se revisa el historial de `main`; no se le deja trabajar hasta corregir la regla.
+7. Solo si todo ha sido rechazado, Badr empieza.
+
 Editar un workflow en su rama no le da acceso a `main`: la regla de `main` se aplica también al token de las acciones, y el repositorio no tiene secretos.
