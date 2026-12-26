@@ -146,7 +146,7 @@ function task_km_gate(array $u, string $ev, string $cid, string $act, int $km, a
         if (!$late) task_km_confirm($u, $ev, $cid, $act, $km, $car, 'km_check');
         return ['high' => 1];
     }
-    $exp = (int)((json_decode((string)$t['snap'], true) ?: [])['km'] ?? 0);   // distance de la réservation (transferts)
+    $exp = $t['kind'] === 'chauf' ? 0 : (int)((json_decode((string)$t['snap'], true) ?: [])['km'] ?? 0);   // distance du transfert ; en chauffeur privé, « km » est le maximum inclus, pas un trajet
     if (!$exp || $km - (int)$t['km_start'] >= $exp) return [];
     if (!$late) task_km_confirm($u, $ev, $cid, $act, $km, (int)$t['car_id'], 'km_short');
     return ['short' => 1];
