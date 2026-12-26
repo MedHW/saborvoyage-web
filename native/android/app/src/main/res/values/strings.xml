@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">SV Équipe</string>
-    <string name="title_activity_main">Sabor Voyage Équipe</string>
+    <string name="app_name">Sabor Voyage Team</string>
+    <string name="title_activity_main">Sabor Voyage Team</string>
     <string name="package_name">com.saborvoyage.equipe</string>
     <string name="custom_url_scheme">com.saborvoyage.equipe</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Service en cours</string>
