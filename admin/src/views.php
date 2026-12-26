@@ -71,6 +71,7 @@ function nav_todo(): int {
 }
 /** Personne connectée, en haut à droite : prénom (jamais l'identifiant) et photo cerclée de sa couleur. */
 function who_chip(array $u, string $cls): string {
+    if (!function_exists('tc_first')) return '';   // page rendue sans le module de l'équipe
     $n = tc_first($u); $p = photo_url((string)($u['photo'] ?? ''));
     return '<a class="sv-who ' . $cls . '" href="/account" aria-label="Mon compte' . ($n !== '' ? ' : ' . h($n) : '') . '">' . ($n !== '' ? '<span>' . h($n) . '</span>' : '')
       . '<i style="--c:' . h(tc_color_of($u)) . '">' . h(mb_strtoupper(mb_substr($n !== '' ? $n : (string)$u['username'], 0, 1))) . ($p ? '<img src="' . h($p) . '" alt="" width="30" height="30">' : '') . '</i></a>';
