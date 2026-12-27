@@ -667,6 +667,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     if (gw_is_test()) q('UPDATE bookings SET is_test=1 WHERE ref=?', [$ref]);   // claves de TEST de Payzone: nace marcada como prueba
     } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
     stats_link_booking($ref, $in);
+    if (function_exists('ads_tag_booking')) ads_tag_booking($ref, $in);   // campagne publicitaire d'où vient la visite (code connu uniquement)
     $b = booking_get($ref);
     try { ensure_bureau_schema(); booking_code_assign($b); } catch (Throwable $e) {}
     audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name . ($promo ? ' · code ' . promo_show($pcode) . ' −' . money($disc) : ''));

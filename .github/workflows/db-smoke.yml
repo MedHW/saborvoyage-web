@@ -151,6 +151,8 @@ jobs:
         run: php admin/tests/exc_px_test.php
       - name: Logements (hausses automatiques été et fêtes, parité px.js)
         run: php admin/tests/surge_test.php
+      - name: Publicité (fichier de la plateforme, lien campagne, direction uniquement)
+        run: php admin/tests/ads_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest
