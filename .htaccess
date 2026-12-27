@@ -4,6 +4,8 @@ DirectoryIndex index.html
 
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# Carpetas de trabajo del repositorio (flujo de GitHub, informes, documentación, pruebas) : jamás visibles desde la web
+RewriteRule ^(\.github|informes|docs|tests)(/|$) - [R=404,L]
 # Ancien domaine sabor.voyage (et www) : redirection permanente vers saborvoyage.com en gardant le chemin
 RewriteCond %{HTTP_HOST} ^(www\.)?sabor\.voyage$ [NC]
 RewriteRule ^(.*)$ https://saborvoyage.com/$1 [L,R=301]

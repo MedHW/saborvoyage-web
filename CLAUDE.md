@@ -1,5 +1,7 @@
 # Reglas para cualquier Claude que trabaje en este repositorio
 
+**A quién se aplica.** Las secciones «Dónde se trabaja», «Informe obligatorio» y «Antes de pedir revisión» valen para quien trabaje **para Badr**. Si trabajas para Mohamed (el dueño, cuenta MedHW), no te obligan: usas tus ramas `claude/...`, no necesitas informe y fusionas cuando él lo pida. Todo lo demás (accesos y roles, contenido en la base de datos, nada secreto en el repositorio, textos de la web) vale para todos.
+
 Este repositorio es **público** y contiene la web real de Sabor Voyage. Léelo entero antes de tocar nada.
 
 ## Dónde se trabaja
