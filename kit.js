@@ -262,7 +262,7 @@ function exBase(x,m,d){
   const g=+x.g||0,p=+x.p||0,def=m==='grp'&&g?g:m==='priv'?p:(g?Math.min(p,g):p);
   if(x.t!=='att'||!window.PX||!window.SV||!SV.px)return def;
   const ks=m==='grp'&&g?['grp']:(m==='priv'||!g)?['priv']:['grp','priv'];
-  const night=(k,dd)=>{const b=k==='grp'?g:p,doc=SV.px['x-'+x.id+(k==='grp'?'-g':'')+'--u'];return doc?PX.night(doc,b,dd).p:b};
+  const night=(k,dd)=>{const b=k==='grp'?g:p,doc=SV.px['x-'+x.id+(k==='grp'?'-g':'')+'--u'];return doc?PX.night(doc,b,dd,false).p:b};
   const one=dd=>Math.min(...ks.map(k=>night(k,dd)));
   if(d)return one(d)||def;
   let b=Infinity;for(let i=0;i<366;i++){const v=one(iso(addDays(today,i)));if(v>0&&v<b)b=v}

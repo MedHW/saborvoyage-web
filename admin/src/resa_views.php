@@ -280,6 +280,7 @@ function resa_detail(array $u, string $ref): never {
         $svc[] = ['Trajet retenu', (int)($d['km'] ?? 0) . ' km · ' . (($d['tkind'] ?? '') === 'city' ? 'tarif ville' : 'tarif aéroport') . (!empty($d['map']) && str_starts_with((string)$d['map'], 'http') ? ' · <a href="' . h($d['map']) . '" target="_blank" rel="noopener">voir la carte</a>' : '')
           . '<small>Départ : ' . h(($d['from']['name'] ?? '') . ' (' . ($d['from']['city'] ?? '') . ', ' . ($d['from']['src'] ?? '') . ')') . '<br>Arrivée : ' . h(($d['to']['name'] ?? '') . ' (' . ($d['to']['city'] ?? '') . ', ' . ($d['to']['src'] ?? '') . ')') . '</small>'];
     }
+    if ($b['kind'] === 'acc' && !empty($d['surge'])) { $sg = ''; foreach ($d['surge'] as $w) $sg .= '<small>+' . (int)$w['pct'] . ' % · ' . h((string)$w['n']) . ' · ' . (int)$w['nights'] . ' nuit' . ((int)$w['nights'] > 1 ? 's' : '') . '</small>'; $svc[] = ['Prix majoré', 'Hausse automatique sur une partie du séjour' . $sg]; }   // motif de la hausse : admin seulement, jamais au client
     foreach ($d['notes'] ?? [] as $nt) $svc[] = ['Remarque', h((string)$nt)];
     $cli = [['Nom', h($b['customer_name'])], ['E-mail', '<a href="mailto:' . h($b['email']) . '">' . h($b['email']) . '</a>'], ['Téléphone', '<a href="tel:' . h(preg_replace('/[^+\d]/', '', $b['phone'])) . '">' . h($b['phone']) . '</a>'], ['Langue', h(strtoupper((string)$b['lang']))]];
     $pct = (int)$b['total_c'] > 0 ? (int)max(0, min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c']))) : 0;

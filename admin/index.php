@@ -407,6 +407,7 @@ if (str_starts_with($path, '/api/')) {
                 audit('modification', $u, 'cal', $id, 'Liens iCal');
                 json_out(['ok' => true, 'doc' => $doc]);
             }
+            if ($kind === 'sg') { if ($id !== 'main') json_out(['error' => 'key'], 400); $d = sg_clean($d); }
             if ($kind === 'px') { if (!preg_match('/^[a-z0-9_-]{1,64}--u[0-9a-z]*$/i', $id)) json_out(['error' => 'key'], 400); $d = px_clean($d); }
             if (!in_array($kind, ['site', 'cal'], true) && !is_string($d['n'] ?? $d['name'] ?? null)) { /* tarif/loc admiten otras formas */ }
             if ($old !== null && $kind !== 'px' && $old != $d) rev_save($kind, $id, 'modification', $old, $u['username']);   // historial

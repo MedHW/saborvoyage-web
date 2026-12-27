@@ -136,6 +136,7 @@ function panel_page(array $u): never {
     $data = doc_all();
     $rcp = $u['role'] === 'reception';
     if ($rcp) $data = array_intersect_key($data, array_flip(['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // la réception ne reçoit ni les tarifs, ni les réglages
+    if ($rcp) $data['sg'] = ['rules' => sg_public((array)(doc_all()['sg']['rules'] ?? []))];   // la réception voit les prix majorés, pas le motif des hausses
     if ($rcp && is_array($data['px'] ?? null)) $data['px'] = array_filter($data['px'], fn($k) => !str_starts_with((string)$k, 'x-'), ARRAY_FILTER_USE_KEY) ?: new stdClass();   // ni les prix des attractions
     $tk = [];
     foreach ($data['acc'] as $r) foreach ($r['units'] ?? [] as $un) { $k = $r['id'] . '--' . ($un['id'] ?? ''); $tk[$k] = ical_token($k); }

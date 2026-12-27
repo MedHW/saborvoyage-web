@@ -244,7 +244,7 @@ function dgm_check(array $b, array $new, string $lang): array {
 }
 function dgm_acc_total(array $b, string $a, string $z): int {
     foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $b['unit_id'])
-        return (int)px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $a, $z)['total_c'];
+        return (int)px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $a, $z, sg_rules())['total_c'];
     return 0;
 }
 function dgm_acc_delta(array $b, string $a, string $z): int {
@@ -284,8 +284,8 @@ function dgm_apply_changes(array $b, array $changes, int $delta = 0, string $by 
     if ($moved && $b['kind'] === 'chauf') $d['map'] = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((string)$d['pick']['name']);
     if ($b['kind'] === 'acc' && $dateChanged) {
         $d['nights'] = nights_between($start, $end);
-        $s = null; foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $b['unit_id']) $s = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $start, $end);
-        if ($s) { $d['nightly'] = array_map(fn($c) => $c / 100, $s['nights_c']); $d['unit_price'] = round($s['total_c'] / 100 / max(1, $d['nights']), 2); }
+        $s = null; foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $b['unit_id']) $s = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $start, $end, sg_rules());
+        if ($s) { $d['nightly'] = array_map(fn($c) => $c / 100, $s['nights_c']); $d['surge'] = $s['why']; $d['unit_price'] = round($s['total_c'] / 100 / max(1, $d['nights']), 2); }
         unblock_calendar($b);
     }
     $total = max(0, $total + $delta);
