@@ -6,7 +6,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const SEASON_COLORS=['#F2C94C','#E58E5A','#6FB7A3','#7FA6D9','#B58AD6','#D97F9C'];
 const SRCN={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel:'Bloqué à la main',site:'Réservé sur le site'};
-const P={key:'',m:'',a:'',b:'',picking:false,price:'',weekend:false,targets:new Set(),season:null,sn:'',yr:false,base:''};
+const P={key:'',m:'',a:'',b:'',picking:false,price:'',weekend:false,targets:new Set(),season:null,sn:'',yr:false,base:'',sg:null};
 const today=()=>iso(new Date());
 const fd=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
 const fdy=s=>new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
@@ -23,6 +23,10 @@ const isAtt=()=>{const c=cur();return !!(c&&c.att)};
 const NN=(n)=>isAtt()?(n>1?' jours':' jour'):(n>1?' nuits':' nuit');
 function cur(){const L=units();return L.find(x=>x.key===P.key)||L[0]||null}
 function docOf(key){const d=(SV().px||{})[key]||{};return {days:{...(d.days||{})},seasons:(d.seasons||[]).map(s=>({...s})),hist:(d.hist||[]).slice()}}
+/* prix d'une nuit ; les logements reçoivent les hausses automatiques, les attractions non */
+const RCPV=((window.SVBOOT||{}).role)==='reception';   // la réception voit les prix, pas le motif
+const sgRules=()=>((SV().sg||{}).rules||[]);
+const ntu=(u,doc,d)=>PX.night(doc,u.u.p,d,u.att?false:undefined);
 function blocksOf(key){return ((SV().cal||{})[key]||{}).blocks||[]}
 function busy(key,d){return blocksOf(key).find(k=>k.a<=d&&d<k.b)}
 function range(a,b){const o=[];for(let d=a,i=0;d<=b&&i<400;d=PX.addD(d,1),i++)o.push(d);return o}
@@ -35,14 +39,14 @@ function monthGrid(u,doc){
   const [y,m]=P.m.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7,t=today(),sl=sel();
   let h='<div class="px-wd">'+['lun','mar','mer','jeu','ven','sam','dim'].map(x=>'<i>'+x+'</i>').join('')+'</div><div class="px-grid">'+'<span class="px-e"></span>'.repeat(off);
   for(let d=1;d<=n;d++){
-    const s=P.m+'-'+String(d).padStart(2,'0'),nt=PX.night(doc,u.u.p,s),bk=busy(P.key,s),past=s<t;
+    const s=P.m+'-'+String(d).padStart(2,'0'),nt=ntu(u,doc,s),bk=busy(P.key,s),past=s<t;
     const inR=sl&&s>=sl.a&&s<=sl.b,edge=sl&&(s===sl.a||s===sl.b);
     const sc=nt.k==='season'?colorOf(nt.s,doc):'';
-    h+='<button type="button" class="px-d'+(past?' past':'')+(inR?' in':'')+(edge?' edge':'')+(s===t?' today':'')+(nt.k==='day'?' perso':'')+(bk?' busy':'')+'" data-px="day" data-d="'+s+'"'+(past?' disabled':'')+
+    h+='<button type="button" class="px-d'+(past?' past':'')+(inR?' in':'')+(edge?' edge':'')+(s===t?' today':'')+(nt.k==='day'?' perso':'')+(nt.k==='surge'?' hike':'')+(bk?' busy':'')+'" data-px="day" data-d="'+s+'"'+(past?' disabled':'')+
        (sc?' style="--sc:'+sc+'"':'')+' aria-label="'+esc(fdy(s)+' : '+eur0(nt.p)+(bk?', occupé':''))+'"'+(inR?' aria-pressed="true"':'')+'>'+
       '<span class="n">'+d+'</span>'+
       '<b class="p">'+(nt.p?nm(nt.p).toLocaleString('fr-FR',{maximumFractionDigits:2}):'—')+'</b>'+
-      (nt.k==='season'?'<em class="tg" style="color:'+sc+'">'+esc(nt.s.n||'Saison')+'</em>':nt.k==='day'?'<em class="tg own">Prix modifié</em>':'')+
+      (nt.k==='season'?'<em class="tg" style="color:'+sc+'">'+esc(nt.s.n||'Saison')+'</em>':nt.k==='day'?'<em class="tg own">Prix modifié</em>':nt.k==='surge'?'<em class="tg hike" title="'+esc(nt.n||'Hausse')+'">+'+nt.pct+' %'+(nt.n&&!RCPV?' · '+esc(nt.n):'')+'</em>':'')+
       (bk?'<span class="bk b-'+esc(bk.src)+'" title="'+esc(SRCN[bk.src]||bk.src)+'">'+esc(SRCN[bk.src]||'Occupé')+'</span>':'')+
       '</button>';
   }
@@ -51,7 +55,7 @@ function monthGrid(u,doc){
 function stats(u,doc){
   if(u.att)return {occ:0,n:0,avg:0,rev:0};
   const [y,m]=P.m.split('-').map(Number),n=new Date(y,m,0).getDate();let occ=0,sum=0,rev=0;
-  for(let d=1;d<=n;d++){const s=P.m+'-'+String(d).padStart(2,'0'),p=PX.night(doc,u.u.p,s).p;sum+=p;if(busy(P.key,s)){occ++;rev+=p}}
+  for(let d=1;d<=n;d++){const s=P.m+'-'+String(d).padStart(2,'0'),p=ntu(u,doc,s).p;sum+=p;if(busy(P.key,s)){occ++;rev+=p}}
   return {occ,n,avg:sum/n,rev};
 }
 
@@ -71,7 +75,25 @@ function overviewPanel(u,doc){
     '<section class="px-card"><div class="px-h"><h3>Saisons</h3><button type="button" class="px-lk" data-px="season-new">+ Nouvelle saison</button></div>'+
     (ss?'<ul class="px-seasons">'+ss+'</ul>':'<p class="px-mute">Aucune saison. Choisissez des dates dans le calendrier, puis « Enregistrer ces dates comme saison ».</p>')+'</section>'+
     (u.att?'':'<section class="px-card"><h3 class="cap">'+mt+' '+P.m.slice(0,4)+'</h3><div class="px-kp"><div><small>Nuits occupées</small><b>'+st.occ+' / '+st.n+'</b></div><div><small>Revenu des nuits occupées</small><b>'+eur0(Math.round(st.rev))+'</b></div></div></section>')+
+    (u.att||RCPV?'':sgCard())+
     histBox(doc);
+}
+function sgDates(r){return r.yr?'Chaque année · '+fd(r.a)+' → '+fd(r.b):fdy(r.a)+' → '+fdy(r.b)}
+function sgForm(){
+  const g=P.sg,r=g==='new'?{n:'',a:'',b:'',pct:30,yr:false,est:false,k:'ferie'}:sgRules().find(x=>x.id===g);if(!r)return '';
+  return '<div class="px-sgf"><label class="px-lab" for="px-gn">Motif (visible ici seulement)</label><input class="px-in" id="px-gn" maxlength="80" value="'+esc(r.n)+'" placeholder="Ex. Vacances scolaires France, Aïd al-Adha">'+
+    '<div class="px-sgd"><label>Du<input type="date" id="px-ga" value="'+esc(r.a)+'"></label><label>Au (nuit incluse)<input type="date" id="px-gb" value="'+esc(r.b)+'"></label></div>'+
+    '<label class="px-lab" for="px-gp">Hausse sur le prix de base</label><div class="px-step"><input id="px-gp" inputmode="numeric" value="'+esc(r.pct)+'"><span>%</span></div>'+
+    '<label class="px-chk"><input type="checkbox" id="px-gy"'+(r.yr?' checked':'')+'><span>Chaque année à ces dates</span></label>'+
+    '<label class="px-chk"><input type="checkbox" id="px-ge"'+(r.est?' checked':'')+'><span>Dates estimées, à confirmer</span></label>'+
+    '<div class="px-acts"><button type="button" class="sv-btn" data-px="sg-save"'+(S.canEdit?'':' disabled')+'>Enregistrer</button>'+(g!=='new'?'<button type="button" class="sv-btn ghost danger-t" data-px="sg-del">Supprimer</button>':'')+'<button type="button" class="sv-btn ghost" data-px="sg-x">Annuler</button></div></div>';
+}
+function sgCard(){
+  const R=sgRules().slice().sort((a,b)=>(a.yr?'2000'+a.a.slice(4):a.a)<(b.yr?'2000'+b.a.slice(4):b.a)?-1:1);
+  const rows=R.map(r=>'<li><button type="button" class="px-srow" data-px="sg-edit" data-id="'+esc(r.id)+'"><span class="sw sg-'+esc(r.k||'ferie')+'"></span><span class="st"><b>'+esc(r.n||'Hausse')+'</b><span>'+sgDates(r)+(r.est?' · estimée':'')+'</span></span><strong>+'+r.pct+' %</strong></button></li>').join('');
+  return '<section class="px-card"><details class="px-more"'+(P.sg?' open':'')+'><summary>Hausses automatiques ('+R.length+')</summary>'+
+    '<p class="px-mute">Chaque période majore le prix de base. Le plus fort pourcentage l\'emporte, sans cumul. Un prix modifié ou une saison passe avant. Les réservations déjà faites ne changent pas. Le site n\'affiche que le prix final.</p>'+
+    (P.sg?sgForm():'<button type="button" class="px-lk" data-px="sg-new">+ Nouvelle hausse</button><ul class="px-seasons">'+rows+'</ul>')+'</details></section>';
 }
 function targetsHtml(){
   const L=units().filter(x=>!!x.att===isAtt()&&(!x.att||x.mode===cur().mode));if(L.length<2)return '';
@@ -79,13 +101,15 @@ function targetsHtml(){
 }
 function selPanel(u,doc){
   const s=sel(),ds=range(s.a,s.b),N=ds.length,one=ds.length===1;
-  const nts=ds.map(d=>PX.night(doc,u.u.p,d)),ps=nts.map(x=>x.p),mn=Math.min(...ps),mx=Math.max(...ps),uni=mn===mx;
+  const nts=ds.map(d=>ntu(u,doc,d)),ps=nts.map(x=>x.p),mn=Math.min(...ps),mx=Math.max(...ps),uni=mn===mx;
   const nb=ds.filter(d=>busy(P.key,d)).length;
   const ed=P.season&&P.season!=='new'?doc.seasons.find(x=>x.id===P.season):null,isS=!!P.season;
   const price=P.price!==''?P.price:(uni&&mn?String(mn):'');
   const head='<div class="px-sh"><div><small>'+(isS?(ed?'Modifier la saison':'Nouvelle saison'):(one?'Jour choisi':'Période choisie'))+'</small><h3>'+(one?fdy(s.a):fd(s.a)+' → '+fdy(s.b))+'</h3><span class="px-mute">'+N+NN(N)+(P.picking?' · cliquez le dernier jour':'')+'</span></div><button type="button" class="px-x" data-px="clear" aria-label="Fermer">✕</button></div>';
   const cur0='<p class="px-mute" style="margin:0">Prix actuel : <b>'+(uni?eur0(mn):eur0(mn)+' à '+eur0(mx))+'</b> '+(isAtt()?'par personne':'par nuit')+'</p>';
-  const dem=cur0+(nb&&!isAtt()?'<p class="px-warn">'+nb+(nb>1?' nuits sont déjà occupées':' nuit est déjà occupée')+' sur ces dates. Les réservations existantes ne changent pas.</p>':'');
+  const hk=[...new Map(nts.filter(x=>x.k==='surge').map(x=>['+'+x.pct+(x.n&&!RCPV?' · '+x.n:''),x])).keys()];
+  const hkp=hk.length?'<p class="px-mute" style="margin:0">Hausse automatique : <b>'+hk.map(x=>esc(x.replace(/^\+(\d+)/,'+$1 %'))).join(' ; ')+'</b>'+(nts.every(x=>x.k==='surge')?'':' <span>(sur une partie des nuits)</span>')+'. Un prix modifié à la main passe avant.</p>':'';
+  const dem=cur0+hkp+(nb&&!isAtt()?'<p class="px-warn">'+nb+(nb>1?' nuits sont déjà occupées':' nuit est déjà occupée')+' sur ces dates. Les réservations existantes ne changent pas.</p>':'');
   const inp='<label class="px-lab" for="px-price">'+(isS?'Prix de la saison':(isAtt()?'Nouveau prix par personne':'Nouveau prix par nuit'))+'</label><div class="px-step"><button type="button" data-px="step" data-n="-50" aria-label="Moins 50 dirhams">−</button><input id="px-price" inputmode="decimal" value="'+esc(price)+'" placeholder="0"><span>MAD</span><button type="button" data-px="step" data-n="50" aria-label="Plus 50 dirhams">+</button></div>'+
     '<div class="px-chips">'+[-20,-10,10,20,30].map(p=>'<button type="button" data-px="pct" data-n="'+p+'">'+(p>0?'+':'')+p+' %</button>').join('')+'</div>'+
     '<p class="px-mute" id="px-tot"></p>';
@@ -111,7 +135,7 @@ function view(){
   if(!P.m)P.m=today().slice(0,7);
   const u=cur(),doc=docOf(P.key),[y,m]=P.m.split('-').map(Number);
   const attO=L.filter(x=>x.att),opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('')+(attO.length?'<optgroup label="Attractions">'+attO.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===P.key?' selected':'')+'>'+esc(x.r.name+(x.x.g>0?' · '+x.u.n:''))+'</option>').join('')+'</optgroup>':'');
-  const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix par personne, en MAD':'Prix par nuit, en MAD')+'</span></div>';
+  const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'':'<span><i class="l-hike"></i>Hausse automatique</span>')+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix par personne, en MAD':'Prix par nuit, en MAD')+'</span></div>';
   return '<div class="px"><div class="px-main">'+
     '<div class="sv-head"><h2>Prix & saisons</h2></div>'+
     '<div class="px-bar-t"><label class="px-sel"><span class="sr">Appartement ou attraction</span><select data-px="unit" aria-label="Appartement ou attraction">'+opts+'</select></label>'+
@@ -142,11 +166,11 @@ async function apply(reset){
   if(!ds.length){toast('Aucune nuit ne correspond (vendredi ou samedi).');return}
   let ok=true;
   for(const key of targets()){
-    const u=units().find(x=>x.key===key);if(!u)continue;const doc=docOf(key),before=ds.reduce((t,d)=>t+PX.night(doc,u.u.p,d).p,0)/ds.length;
+    const u=units().find(x=>x.key===key);if(!u)continue;const doc=docOf(key),before=ds.reduce((t,d)=>t+ntu(u,doc,d).p,0)/ds.length;
     ds.forEach(d=>{if(reset){delete doc.days[d];return}
-      const un=clone(doc);delete un.days[d];if(nm(PX.night(un,u.u.p,d).p)===nm(p))delete doc.days[d];else doc.days[d]=p});
+      const un=clone(doc);delete un.days[d];if(nm(ntu(u,un,d).p)===nm(p))delete doc.days[d];else doc.days[d]=p});
     const t=reset?'Prix habituel rétabli · '+ds.length+(ds.length>1?' nuits':' nuit'):(p+' MAD · '+ds.length+(ds.length>1?' nuits':' nuit')+(targets().length>1?' · '+(u.u.n||''):''));
-    hist(doc,t,ds[0],ds[ds.length-1],nm(before),reset?nm(PX.night(doc,u.u.p,ds[0]).p):p);
+    hist(doc,t,ds[0],ds[ds.length-1],nm(before),reset?nm(ntu(u,doc,ds[0]).p):p);
     ok=(await put(key,doc))&&ok;
   }
   toast(ok?(reset?'Prix habituel rétabli. Le site est à jour.':'Prix enregistré. Le site est à jour.'):'Échec de l\'enregistrement. Rechargez la page et réessayez.');
@@ -179,7 +203,7 @@ root.addEventListener('click',async e=>{
   else if(a==='prev'||a==='next'){const [y,m]=P.m.split('-').map(Number),d=new Date(y,m-1+(a==='next'?1:-1),1);P.m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');paint()}
   else if(a==='today'){P.m=today().slice(0,7);paint()}
   else if(a==='clear'){P.a=P.b='';P.picking=false;P.season=null;P.price='';P.targets=new Set();paint()}
-  else if(a==='step'||a==='pct'){const i=root.querySelector('#px-price'),c=num(i.value)||(()=>{const u=cur(),s=sel(),doc=docOf(P.key);return s?PX.night(doc,u.u.p,s.a).p:0})();
+  else if(a==='step'||a==='pct'){const i=root.querySelector('#px-price'),c=num(i.value)||(()=>{const u=cur(),s=sel(),doc=docOf(P.key);return s?ntu(u,doc,s.a).p:0})();
     const v=a==='step'?c+ +t.dataset.n:Math.round(c*(1+ +t.dataset.n/100));i.value=String(Math.max(0,nm(v)));P.price=i.value;tot()}
   else if(a==='apply')apply(false);
   else if(a==='reset')apply(true);
@@ -187,6 +211,22 @@ root.addEventListener('click',async e=>{
   else if(a==='season-new'){P.season='new';P.sn='';P.yr=false;P.price='';const s=today();P.a=s;P.b=PX.addD(s,6);P.picking=false;paint()}
   else if(a==='season-edit'){const doc=docOf(P.key),s=doc.seasons.find(x=>x.id===t.dataset.id);if(!s)return;P.season=s.id;P.sn=s.n;P.yr=!!s.yr;P.price=String(s.p);P.a=s.a;P.b=s.b;P.picking=false;P.m=s.a.slice(0,7);paint()}
   else if(a==='season-save')saveSeason();
+  else if(a==='sg-new'){P.sg='new';paint()}
+  else if(a==='sg-edit'){P.sg=t.dataset.id;paint()}
+  else if(a==='sg-x'){P.sg=null;paint()}
+  else if(a==='sg-save'||a==='sg-del'){
+    const L=sgRules().map(x=>({...x}));let ok;
+    if(a==='sg-del')L.splice(L.findIndex(x=>x.id===P.sg),1);
+    else{
+      const r={id:P.sg==='new'?'h'+Math.random().toString(36).slice(2,8):P.sg,n:root.querySelector('#px-gn').value.trim(),a:root.querySelector('#px-ga').value,b:root.querySelector('#px-gb').value,pct:Math.round(num(root.querySelector('#px-gp').value)),yr:root.querySelector('#px-gy').checked,est:root.querySelector('#px-ge').checked,k:'ferie',from:''};
+      if(!r.n){toast('Indiquez le motif de la hausse.');return}
+      if(!r.a||!r.b||(!r.yr&&r.b<r.a)){toast('Vérifiez les dates.');return}
+      if(!(r.pct>=1&&r.pct<=300)){toast('Indiquez un pourcentage entre 1 et 300.');return}
+      const i=L.findIndex(x=>x.id===r.id);if(i>=0){r.k=L[i].k||'ferie';r.from=L[i].from||''}
+      i>=0?L[i]=r:L.push(r);
+    }
+    ok=await S.save('sg','main',{rules:L});toast(ok?(a==='sg-del'?'Hausse supprimée. Le site est à jour.':'Hausse enregistrée. Le site est à jour.'):'Échec de l\'enregistrement. Rechargez la page et réessayez.');
+    if(ok)P.sg=null;paint()}
   else if(a==='season-del'){
     const d=root.querySelector('.sv-dlg');
     const yes=await new Promise(res=>{d.innerHTML='<div class="sv-dlg-box" role="alertdialog" aria-modal="true"><p>Supprimer cette saison ? Les nuits reviennent au prix de base (ou à leur prix du jour).</p><div class="sv-row"><button class="sv-btn ghost" data-no>Annuler</button><button class="sv-btn danger" data-yes>Supprimer</button></div></div>';d.hidden=false;

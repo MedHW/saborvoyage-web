@@ -149,6 +149,8 @@ jobs:
         run: php admin/tests/promo_att_test.php
       - name: Attractions (calendrier de prix, réception exclue)
         run: php admin/tests/exc_px_test.php
+      - name: Logements (hausses automatiques été et fêtes, parité px.js)
+        run: php admin/tests/surge_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

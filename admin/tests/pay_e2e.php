@@ -30,6 +30,7 @@ create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure()
 $seed = json_decode(file_get_contents("$root/src/seed.json"), true);
 foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) foreach ($seed[$k] ?? [] as $i => $d) { $id = $d['id']; unset($d['id']); $d['o'] = $i; doc_put($k, $id, $d, 'install'); }
 doc_put('site', 'main', $seed['site'] ?? [], 'install'); mad_mark();
+doc_put('sg', 'main', ['rules' => []], 'install');   // sans hausses : montants indépendants de la date du jour (surge_test.php les couvre)
 
 $srv = proc_open([PHP_BINARY, '-d', 'sendmail_path=/bin/true', '-S', "127.0.0.1:$port", "$root/index.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, $root, ['PHP_CLI_SERVER_WORKERS' => '8', 'PATH' => getenv('PATH')]);
 for ($i = 0; $i < 50; $i++) { if (@fsockopen('127.0.0.1', $port)) break; usleep(100000); }

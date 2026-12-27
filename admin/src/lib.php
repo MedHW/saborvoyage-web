@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -657,7 +657,7 @@ function doc_all(): array {
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
         if (!is_array($d)) continue;
-        if ($r['kind'] === 'site' || $r['kind'] === 'txt') { $o[$r['kind']] = $d; continue; }
+        if ($r['kind'] === 'site' || $r['kind'] === 'txt' || $r['kind'] === 'sg') { $o[$r['kind']] = $d; continue; }
         if ($r['kind'] === 'cal' || $r['kind'] === 'px') { $o[$r['kind']][$r['id']] = $d; continue; }
         $d['id'] = $r['id']; $d['o'] = (int)$r['ord'];
         $o[$r['kind']][] = $d;
@@ -666,6 +666,7 @@ function doc_all(): array {
     if (!$o['txt']) $o['txt'] = new stdClass();
     if (!$o['cal']) $o['cal'] = new stdClass();
     if (!$o['px']) $o['px'] = new stdClass();
+    if (!$o['sg']) $o['sg'] = ['rules' => sg_defaults()];   // hausses automatiques : tant que personne ne les a modifiées, ce sont celles du code
     return $o;
 }
 function doc_get(string $k, string $id): ?array {
@@ -690,6 +691,7 @@ function catalogue(): array {
     $px = [];
     foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? []]; // sin historial
     $d['px'] = $px ?: new stdClass();
+    $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
     $d['rev'] = array_values(array_filter(array_map(function ($r) {
         $it = array_values(array_filter($r['items'] ?? [], fn($x) => !empty($x['show'])));
@@ -698,6 +700,61 @@ function catalogue(): array {
             'items' => array_map(fn($x) => array_diff_key($x, ['neg' => 1, 'room' => 1, 'src' => 1, 'show' => 1]), $it)];
     }, $d['rev'] ?? [])));
     return $d;
+}
+
+/* ---------- Hausses automatiques des logements (doc 'sg'/'main') ----------
+   Un prix modifié à la main (jour ou saison) passe toujours avant. Sinon, si la nuit tombe dans une période de hausse, le prix de base est majoré :
+   le plus fort pourcentage l'emporte, jamais de cumul. Le motif n'est visible que dans l'admin. */
+function sg_rule(string $id, string $n, string $a, string $b, int $pct, bool $yr, string $k, bool $est = false): array {
+    return ['id' => $id, 'n' => $n, 'a' => $a, 'b' => $b, 'pct' => $pct, 'yr' => $yr, 'k' => $k, 'est' => $est, 'from' => '2027-01-01'];
+}
+/** Hausses prévues dès 2027. Fermes : été, fêtes fixes du Maroc, vacances scolaires publiées par le Maroc (2027) et la France (jusqu'à l'été 2028).
+ *  Estimées : fêtes religieuses (lune). Absentes : vacances françaises d'automne 2028 et 2029, pas encore publiées. */
+function sg_defaults(): array {
+    $R = [sg_rule('ete', 'Été', '2027-07-01', '2027-08-31', 70, true, 'ete')];
+    foreach ([['nan', 'Nouvel An', '12-31', '01-01'], ['man', "Manifeste de l'indépendance", '01-10', '01-11'], ['ama', 'Nouvel An amazigh', '01-13', '01-14'],
+              ['tra', 'Fête du travail', '04-30', '05-01'], ['uni', "Fête de l'unité", '10-30', '10-31'], ['mar', 'Marche verte', '11-05', '11-06'], ['ind', "Fête de l'indépendance", '11-17', '11-18']] as [$i, $n, $a, $b])
+        $R[] = sg_rule($i, 'Fête nationale du Maroc · ' . $n, '2027-' . $a, '2027-' . $b, 30, true, 'ferie');
+    $R[1]['a'] = '2026-12-31'; $R[1]['b'] = '2027-01-01';
+    /* fêtes religieuses : dates estimées (lune), fenêtre élargie ; à corriger quand le Maroc les annonce */
+    foreach ([['fi27', "Aïd al-Fitr", '2027-03-09', '2027-03-13'], ['fi28', "Aïd al-Fitr", '2028-02-26', '2028-03-01'], ['fi29', "Aïd al-Fitr", '2029-02-14', '2029-02-18'],
+              ['ad27', "Aïd al-Adha", '2027-05-15', '2027-05-20'], ['ad28', "Aïd al-Adha", '2028-05-03', '2028-05-08'], ['ad29', "Aïd al-Adha", '2029-04-22', '2029-04-27'],
+              ['hi27', "Nouvel An de l'hégire", '2027-06-05', '2027-06-07'], ['hi28', "Nouvel An de l'hégire", '2028-05-25', '2028-05-27'], ['hi29', "Nouvel An de l'hégire", '2029-05-13', '2029-05-15']] as [$i, $n, $a, $b])
+        $R[] = sg_rule($i, 'Fête religieuse du Maroc · ' . $n . ' (dates estimées)', $a, $b, 30, false, 'ferie', true);
+    foreach ([['ma1', '2027-01-24', '2027-01-31'], ['ma2', '2027-03-21', '2027-03-28'], ['ma3', '2027-05-09', '2027-05-16']] as [$i, $a, $b])
+        $R[] = sg_rule($i, 'Vacances scolaires Maroc', $a, $b, 30, false, 'vac');
+    /* France, calendrier officiel du ministère : début = premier jour de vacances, fin = veille de la reprise */
+    foreach ([['fr1', 'Noël', '2026-12-19', '2027-01-03', ''],
+              ['fa1', 'hiver', '2027-02-13', '2027-02-28', 'A'], ['fb1', 'hiver', '2027-02-20', '2027-03-07', 'B'], ['fc1', 'hiver', '2027-02-06', '2027-02-21', 'C'],
+              ['fa2', 'printemps', '2027-04-10', '2027-04-25', 'A'], ['fb2', 'printemps', '2027-04-17', '2027-05-02', 'B'], ['fc2', 'printemps', '2027-04-03', '2027-04-18', 'C'],
+              ['fr3', 'Toussaint', '2027-10-23', '2027-11-07', ''], ['fr4', 'Noël', '2027-12-18', '2028-01-02', ''],
+              ['fa3', 'hiver', '2028-02-19', '2028-03-05', 'A'], ['fb3', 'hiver', '2028-02-05', '2028-02-20', 'B'], ['fc3', 'hiver', '2028-02-12', '2028-02-27', 'C'],
+              ['fa4', 'printemps', '2028-04-22', '2028-05-08', 'A'], ['fb4', 'printemps', '2028-04-08', '2028-04-23', 'B'], ['fc4', 'printemps', '2028-04-15', '2028-05-01', 'C']] as [$i, $n, $a, $b, $z])
+        $R[] = sg_rule($i, 'Vacances scolaires France · ' . $n . ($z ? ' (zone ' . $z . ')' : ''), $a, $b, 30, false, 'vac');
+    return $R;
+}
+/** Nettoie les règles reçues du navigateur : dates valides, pourcentage entre 1 et 300. */
+function sg_clean(array $d): array {
+    $dt = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
+    $o = [];
+    foreach (array_slice((array)($d['rules'] ?? []), 0, 200) as $r) {
+        if (!is_array($r) || !$dt($r['a'] ?? null) || !$dt($r['b'] ?? null) || !is_numeric($r['pct'] ?? null)) continue;
+        $pct = (int)round((float)$r['pct']); if ($pct < 1 || $pct > 300) continue;
+        if (empty($r['yr']) && $r['b'] < $r['a']) continue;
+        $o[] = ['id' => preg_replace('/[^a-z0-9]/i', '', (string)($r['id'] ?? '')) ?: dechex(random_int(1, 0xffffff)), 'n' => mb_substr(trim(strip_tags((string)($r['n'] ?? ''))), 0, 80),
+                'a' => $r['a'], 'b' => $r['b'], 'pct' => $pct, 'yr' => !empty($r['yr']), 'k' => in_array($r['k'] ?? '', ['ete', 'ferie', 'vac'], true) ? $r['k'] : 'ferie',
+                'est' => !empty($r['est']), 'from' => $dt($r['from'] ?? null) ? $r['from'] : ''];
+    }
+    return ['rules' => $o];
+}
+/** Règles actuelles (celles de l'admin, ou celles du code tant qu'aucune n'a été enregistrée). */
+function sg_rules(): array {
+    $d = doc_get('sg', 'main');
+    return is_array($d) && isset($d['rules']) ? (array)$d['rules'] : sg_defaults();
+}
+/** Version publique : dates et pourcentage, sans motif. */
+function sg_public(array $rules): array {
+    return array_values(array_map(fn($r) => ['a' => $r['a'], 'b' => $r['b'], 'pct' => (int)$r['pct'], 'yr' => !empty($r['yr']), 'from' => (string)($r['from'] ?? '')], array_filter($rules, 'is_array')));
 }
 
 /** Doc 'px' (prix des nuits d'un appartement) : on ne garde que des dates et des prix valides. */

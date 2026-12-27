@@ -451,18 +451,35 @@ function px_on(array $s, string $d): bool {
     if (!empty($s['yr'])) { $m = substr($d, 5); $am = substr($a, 5); $bm = substr($b, 5); return $am <= $bm ? ($m >= $am && $m <= $bm) : ($m >= $am || $m <= $bm); }
     return $d >= $a && $d <= $b;
 }
-function px_night(?array $doc, float $base, string $d): float {
-    $o = (float)($doc['days'][$d] ?? 0);
-    if ($o > 0) return $o;
-    $ss = $doc['seasons'] ?? [];
-    for ($i = count($ss) - 1; $i >= 0; $i--) if (is_array($ss[$i]) && px_on($ss[$i], $d) && (float)($ss[$i]['p'] ?? 0) > 0) return (float)$ss[$i]['p'];
-    return $base;
+/** Hausse qui s'applique à la nuit d (le plus fort pourcentage, sans cumul) : ['pct' => 70, 'n' => 'Été'] ou null. */
+function px_surge(array $rules, string $d): ?array {
+    $best = 0; $names = [];
+    foreach ($rules as $r) {
+        if (!is_array($r) || (int)($r['pct'] ?? 0) <= 0 || ($f = (string)($r['from'] ?? '')) !== '' && $d < $f || !px_on($r, $d)) continue;
+        $p = (int)$r['pct'];
+        if ($p > $best) { $best = $p; $names = []; }
+        if ($p === $best) $names[(string)($r['n'] ?? '')] = 1;
+    }
+    return $best > 0 ? ['pct' => $best, 'n' => implode(' · ', array_keys($names))] : null;
 }
-/** Total en centimes d'un séjour (arrivée incluse, départ exclu) et prix de chaque nuit. */
-function px_stay(?array $doc, float $base, string $a, string $b): array {
-    $c = 0; $L = [];
-    for ($d = $a, $i = 0; $d < $b && $i < 400; $d = ics_add_days($d, 1), $i++) { $p = (int)round(px_night($doc, $base, $d) * 100); $c += $p; $L[] = $p; }
-    return ['total_c' => $c, 'nights_c' => $L];
+/** Prix d'une nuit et sa nature : ['p' => 918.0, 'k' => 'day'|'season'|'surge'|'base', 'pct' => 70, 'n' => motif]. $sg = règles de hausse (logements seulement). */
+function px_night_info(?array $doc, float $base, string $d, ?array $sg = null): array {
+    $o = (float)($doc['days'][$d] ?? 0);
+    if ($o > 0) return ['p' => $o, 'k' => 'day'];
+    $ss = $doc['seasons'] ?? [];
+    for ($i = count($ss) - 1; $i >= 0; $i--) if (is_array($ss[$i]) && px_on($ss[$i], $d) && (float)($ss[$i]['p'] ?? 0) > 0) return ['p' => (float)$ss[$i]['p'], 'k' => 'season'];
+    if ($sg && $base > 0 && ($s = px_surge($sg, $d))) return ['p' => (float)round($base * (100 + $s['pct']) / 100), 'k' => 'surge', 'pct' => $s['pct'], 'n' => $s['n']];
+    return ['p' => $base, 'k' => 'base'];
+}
+function px_night(?array $doc, float $base, string $d, ?array $sg = null): float { return px_night_info($doc, $base, $d, $sg)['p']; }
+/** Total en centimes d'un séjour (arrivée incluse, départ exclu) et prix de chaque nuit ; 'why' = motifs des nuits majorées (admin seulement). */
+function px_stay(?array $doc, float $base, string $a, string $b, ?array $sg = null): array {
+    $c = 0; $L = []; $why = [];
+    for ($d = $a, $i = 0; $d < $b && $i < 400; $d = ics_add_days($d, 1), $i++) {
+        $x = px_night_info($doc, $base, $d, $sg); $p = (int)round($x['p'] * 100); $c += $p; $L[] = $p;
+        if ($x['k'] === 'surge') { $key = $x['pct'] . '|' . $x['n']; $why[$key] = ['pct' => $x['pct'], 'n' => $x['n'], 'nights' => ($why[$key]['nights'] ?? 0) + 1]; }
+    }
+    return ['total_c' => $c, 'nights_c' => $L, 'why' => array_values($why)];
 }
 
 /** Garde-fous sur un trajet : distance et prix doivent être compatibles avec la ligne droite entre les deux points.
@@ -500,9 +517,9 @@ function price_booking(array $in): array {
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         $arr = (string)($in['arr'] ?? '15:00'); if (!preg_match('/^(1[5-9]|2[0-3]):[0-5]\d$|^00:00$/', $arr)) $arr = '15:00';
-        $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b);
+        $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b, sg_rules());
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
-                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
+                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;

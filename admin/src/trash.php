@@ -25,7 +25,7 @@ function rev_save(string $kind, string $id, string $action, array $data, string 
 function doc_title(string $kind, array $d, string $id): string {
     return (string)($d['name'] ?? $d['n'] ?? ($kind === 'site' ? 'Réglages du site' : ($kind === 'txt' ? 'Textes modifiés' : ($kind === 'cal' ? 'Calendrier ' . $id : ($kind === 'px' ? 'Prix ' . $id : ($kind === 'rev' ? 'Avis ' . str_replace('--', ' / ', $id) : $id))))));
 }
-const KIND_LABEL = ['acc' => 'Logement', 'exc' => 'Excursion', 'fleet' => 'Véhicule', 'loc' => 'Lieu', 'tarif' => 'Tarifs transfert', 'cal' => 'Calendrier', 'px' => 'Prix des nuits', 'site' => 'Réglages', 'txt' => 'Textes', 'rev' => 'Avis'];
+const KIND_LABEL = ['acc' => 'Logement', 'exc' => 'Excursion', 'fleet' => 'Véhicule', 'loc' => 'Lieu', 'tarif' => 'Tarifs transfert', 'cal' => 'Calendrier', 'px' => 'Prix des nuits', 'site' => 'Réglages', 'txt' => 'Textes', 'rev' => 'Avis', 'sg' => 'Hausses automatiques'];
 
 /** Borrados que siguen en la corbeille: ultima suppression de cada ficha que ya no existe. */
 function trash_items(): array {

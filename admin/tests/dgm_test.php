@@ -76,6 +76,7 @@ $b = mk('acc', ['arr' => '15:00', 'nights' => 2], plus('+13 days'), plus('+15 da
 $b = mk('chauf', ['date' => plus('+6 days'), 'time' => '09:00'], plus('+6 days'), plus('+6 days')); ok(dgm_cancel_full($b), 'chófer a 6 días: íntegro (5 días sin cambios)');
 $b = mk('chauf', ['date' => plus('+4 days'), 'time' => '09:00'], plus('+4 days'), plus('+4 days')); ok(!dgm_cancel_full($b), 'chófer a 4 días: se conserva');
 /* 6. Alojamiento: fechas y calendario */
+doc_put('sg', 'main', ['rules' => []], 't');   // sans hausses : ces montants ne dépendent pas de la date du jour
 doc_put('acc', 'villa', ['id' => 'villa', 'name' => 'Villa', 'units' => [['id' => 'u1', 'n' => 'Apto', 'p' => 500]]], 'test');
 $a1 = plus('+30 days'); $a2 = plus('+33 days');
 $b = mk('acc', ['arr' => '15:00', 'nights' => 3], $a1, $a2, 150000, 150000, 'es', ['item' => 'villa', 'unit' => 'u1']);

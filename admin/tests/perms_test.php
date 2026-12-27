@@ -171,6 +171,23 @@ $tok = preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] :
 [$c, $t] = $sso->go("$A/contenu"); ok($c === 200 && !str_contains($t, '77777') && !str_contains($t, 'x-att-px'), 'app · pestaña Admin de recepción: Contenu sin precios de atracciones');
 [$c] = $sso->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "app · pestaña Admin de recepción: API de precios de atracciones denegada ($c)");
 foreach (['chofer', 'coordi', 'mohamed'] as $w) { $x = app($w); [$c] = $x->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "app · $w no obtiene enlace a la administración ($c)"); }
+/* hausses automatiques des logements (doc sg) : el motivo solo lo ve y lo edita dirección; la web pública y recepción solo reciben fechas y porcentaje */
+doc_put('sg', 'main', ['rules' => [['id' => 'zz1', 'n' => 'MOTIVOSECRETO', 'a' => '2099-07-01', 'b' => '2099-08-31', 'pct' => 70, 'yr' => false, 'k' => 'ete', 'est' => false, 'from' => '']]], 'install');
+[$c, $raw] = (new Nav)->go("$A/api/catalogue"); ok($c === 200 && !str_contains($raw, 'MOTIVOSECRETO') && str_contains($raw, '"pct":70'), 'hausses · API pública: porcentaje sí, motivo no');
+foreach (['jefe', 'gestor', 'lector'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(str_contains($t, 'MOTIVOSECRETO'), "hausses · $as ve el motivo en Contenu"); }
+foreach (['recep', 'soloresa', 'nada'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(!str_contains($t, 'MOTIVOSECRETO'), "hausses · $as no ve el motivo en Contenu"); }
+[, $t] = admin('recep')->go("$A/contenu"); ok(str_contains($t, '"pct":70'), 'hausses · recepción ve los precios ya majorados (porcentaje, sin motivo)');
+foreach (['recep', 'soloresa', 'nada', 'lector'] as $as) { [$c, $raw] = admin($as)->go("$A/api/doc/sg/main"); ok($c !== 200 || !str_contains($raw, 'MOTIVOSECRETO'), "hausses · $as no lee el doc ($c)"); }
+foreach (['jefe' => 200, 'gestor' => 200, 'recep' => 403, 'lector' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) {
+    $b = admin($as); preg_match('/"csrf":"([^"]+)"/', $b->go("$A/contenu")[1] . $b->go("$A/")[1], $m);
+    [$c] = $b->put("$A/api/doc/sg/main", ['rules' => [['n' => "Edit-$as", 'a' => '2099-01-01', 'b' => '2099-01-02', 'pct' => 11, 'yr' => false]]], $m[1] ?? '');
+    ok($c === $want || ($want === 403 && in_array($c, [302, 401, 403], true)), "hausses · $as guarda con $want (recibe $c)");
+    $d = doc_get('sg', 'main'); ok($want === 200 ? ($d['rules'][0]['n'] ?? '') === "Edit-$as" : ($d['rules'][0]['n'] ?? '') !== "Edit-$as", "hausses · $as: el doc " . ($want === 200 ? 'cambia' : 'no cambia'));
+}
+doc_put('sg', 'main', ['rules' => [['id' => 'zz1', 'n' => 'MOTIVOSECRETO', 'a' => '2099-07-01', 'b' => '2099-08-31', 'pct' => 70, 'yr' => false, 'k' => 'ete', 'est' => false, 'from' => '']]], 'install');
+[$c] = $sso->go("$A/api/doc/sg/main"); ok($c === 403, "hausses · app, pestaña Admin de recepción: API denegada ($c)");
+[, $t] = $sso->go("$A/contenu"); ok(!str_contains($t, 'MOTIVOSECRETO'), 'hausses · app, pestaña Admin de recepción: sin motivo');
+foreach (['chofer', 'coordi'] as $w) { [$c, $raw] = app($w)->go("$C/app/api/admin/link", ['_json' => true]); ok(!str_contains($raw, 'MOTIVOSECRETO'), "hausses · app · $w sin motivo"); }
 
 
 /* ---------- 2. App: cada uno solo lo suyo ---------- */
