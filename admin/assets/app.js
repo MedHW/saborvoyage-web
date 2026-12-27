@@ -269,6 +269,7 @@ function editor(){
   else if(e.kind==='acc'){
     h+='<section class="sv-sec"><h3>La résidence</h3>'+fld('Nom','name',d.name)+fld('Quartier, ville','loc',d.loc,{ph:'Marrakech, Guéliz'})+fld('Présentation','about',d.about,{area:4,max:320,hint:'Deux phrases suffisent : où se trouve la résidence, et son caractère. Pas de liste d\'équipements ni de distances (maximum 320 caractères).'})+
       pinCard(d)+'<p class="sv-hint">Le prix « à partir de » se calcule tout seul avec le prix le plus bas des appartements. L\'étoile ★ sur une photo en fait la photo de couverture.</p></section>';
+    h+='<section class="sv-sec"><h3>Codes promo</h3>'+sel('Exclure des codes promo','nocode',d.nocode?'1':'',[['','Non'],['1','Oui : aucun code promo ne s\'applique ici']])+'</section>';
     if(!e.open)e.open=new Set(d.units.length===1?[d.units[0].id]:[]);
     h+='<div class="ed-lab"><h3>Appartements</h3><span>'+d.units.length+'</span></div>';
     d.units.forEach((u,i)=>{
@@ -293,6 +294,7 @@ function editor(){
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
       fld('Horaires proposés','slots',slotTxt(d.slots),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
       fld('Présentation courte','s',d.s,{area:2,max:150,hint:'Une ou deux phrases, affichées sur la carte et en haut de la fiche.'})+fld('Description','more',d.more,{area:4,max:420,hint:'Facultatif. Un court paragraphe de plus, visible seulement dans la fiche.'})+'<div class="sv-2" style="align-items:start">'+fld('Compris dans le prix','inc',d.inc,{area:5,hint:'Un élément par ligne, par exemple « Transport aller-retour ».'})+fld('Non compris dans le prix','ninc',d.ninc,{area:5,hint:'Un élément par ligne, par exemple « Déjeuner et boissons ». Vide : la rubrique n\'apparaît pas.'})+'</div></section>'+
+      '<section class="sv-sec"><h3>Codes promo</h3>'+sel('Exclure des codes promo','nocode',(d.nocode===undefined?d.t==='att':d.nocode)?'1':'',[['','Non'],['1','Oui : aucun code promo ne s\'applique ici']])+'<p class="sv-hint">Les attractions n\'acceptent pas les codes tant que vous ne l\'avez pas décidé ici.</p></section>'+
       '<section class="sv-sec"><h3>Promotion fixe</h3><p class="sv-hint">Pour tous les clients, sans code. Le site affiche le prix barré et l\'étiquette ; le paiement suit le prix réduit.</p>'+
       sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
       '<div class="sv-2">'+fld('Réduction (%)','promo.pct',(d.promo&&d.promo.pct)||'',{num:1,ph:'60'})+fld('Étiquette','promo.label',d.promo&&d.promo.label,{ph:'Offre de lancement'})+'</div>'+
@@ -462,7 +464,7 @@ async function save(){
     if(String(d.about||'').trim().length>320){toast('La présentation est trop longue : 320 caractères au maximum. Deux phrases suffisent.');return}
     if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
     const all=d.units.flatMap(u=>u.ph);
-    data={o,name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),ph:u.ph}))};
+    data={o,...(d.nocode?{nocode:true}:{}),name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),ph:u.ph}))};
     if(d.geo&&inMA(+d.geo.lat,+d.geo.lng))data.geo={lat:+(+d.geo.lat).toFixed(6),lng:+(+d.geo.lng).toFixed(6),url:String(d.geo.url||'').slice(0,300)};
     id=id||freeId('acc',d.name);
   }else if(e.kind==='exc'){
@@ -479,7 +481,7 @@ async function save(){
     const so=d.soldout?{soldout:true}:{};
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
     const sl=slotTxt(d.slots).split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
-    data={o,t:d.t==='att'?'att':'exc',...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
+    data={o,t:d.t==='att'?'att':'exc',nocode:d.nocode===undefined?d.t==='att':!!d.nocode,...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);

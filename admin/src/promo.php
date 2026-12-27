@@ -188,11 +188,16 @@ function promo_discount_c(array $row, int $totalC): int {
 /** Valida un codigo para una reserva. Devuelve [fila, descuento en centimos] o lanza BookingError generico. */
 /** Una «atraccion» es una ficha de excursiones con t=att. Ningun codigo promocional vale en ellas (decision de Mohamed, 25-dic). */
 function promo_is_att(string $kind, string $itemId): bool {
-    if ($kind !== 'exc' || $itemId === '') return false;
-    try { foreach (doc_all()['exc'] ?? [] as $x) if (($x['id'] ?? '') === $itemId) return ($x['t'] ?? 'exc') === 'att'; } catch (Throwable $e) {}
+    if (($kind !== 'exc' && $kind !== 'acc') || $itemId === '') return false;
+    try {
+        foreach (doc_all()[$kind] ?? [] as $x) if (($x['id'] ?? '') === $itemId) {
+            if (array_key_exists('nocode', $x)) return !empty($x['nocode']);      // decision explicita de la ficha (interruptor «Exclure des codes promo»)
+            return $kind === 'exc' && ($x['t'] ?? 'exc') === 'att';            // sin decision: las atracciones siguen excluidas
+        }
+    } catch (Throwable $e) {}
     return false;
 }
-function promo_att_fail(): never { throw new BookingError('Les codes promo ne s\'appliquent pas aux attractions.', 422, ['code' => 'promo_att']); }
+function promo_att_fail(): never { throw new BookingError('Les codes promo ne s\'appliquent pas à cette fiche.', 422, ['code' => 'promo_att']); }
 function promo_validate(string $code, string $kind, string $email, int $totalC, string $ref = '', string $mode = '', string $itemId = ''): array {
     promo_ensure();
     if (promo_is_att($kind, $itemId)) promo_att_fail();
