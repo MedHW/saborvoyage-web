@@ -243,6 +243,26 @@ html.anim .hero .in1{animation:up .7s var(--ease) both}
 html.anim .hero .in2{animation:up .7s var(--ease) .08s both}
 html.anim .hero .in3{animation:up .7s var(--ease) .16s both}
 html.anim .hero .in4{animation:up .8s var(--ease) .26s both}
+/* carrousel de la ficha excursion */
+.rail-sec{overflow:hidden}.rl{position:relative}
+.rl-t{display:grid;grid-auto-flow:column;grid-auto-columns:min(74%,300px);gap:16px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:max(16px,calc((100% - 1160px)/2 + 16px));padding:4px max(16px,calc((100% - 1160px)/2 + 16px)) 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch;outline:0}
+.rl-t::-webkit-scrollbar{display:none}.rl-t>*{scroll-snap-align:start;min-width:0}
+.rl-t:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
+.rl-t.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}.rl-t.drag a{pointer-events:none}
+.rl::before,.rl::after{content:"";position:absolute;top:0;bottom:14px;width:28px;z-index:2;pointer-events:none;transition:opacity .25s}
+.rl::before{inset-inline-start:0;background:linear-gradient(to right,var(--sand,#F4EDE2),transparent)}.rl::after{inset-inline-end:0;background:linear-gradient(to left,var(--sand,#F4EDE2),transparent)}
+html[dir=rtl] .rl::before,html.rtl .rl::before{background:linear-gradient(to left,var(--sand,#F4EDE2),transparent)}html[dir=rtl] .rl::after,html.rtl .rl::after{background:linear-gradient(to right,var(--sand,#F4EDE2),transparent)}
+.rl.at-s::before,.rl.at-e::after{opacity:0}
+.rl-b{display:none}
+@media(hover:hover) and (pointer:fine){
+ .rl-t{grid-auto-columns:300px;cursor:grab;scroll-snap-type:x proximity}
+ .rl-b{display:grid;place-items:center;position:absolute;top:calc(50% - 30px);z-index:3;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.12);cursor:pointer;transition:opacity .2s,transform .2s}
+ .rl-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+ .rl-p{inset-inline-start:12px}.rl-n{inset-inline-end:12px}
+ html[dir=rtl] .rl-b svg,html.rtl .rl-b svg{transform:scaleX(-1)}
+ .rl-b:hover{transform:scale(1.06)}.rl-b:disabled{opacity:0;pointer-events:none}
+}
+@media(prefers-reduced-motion:reduce){.rl-b{transition:none}}
 #exc-grid [hidden]{display:none!important}
 .duo{display:grid;gap:12px;margin:6px 0 4px}.duo>div{display:grid;gap:2px;padding-bottom:12px;border-bottom:1px solid var(--line)}.duo>div:last-child{border:0;padding:0}.duo span{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}.duo b{font-size:28px;font-weight:600}.duo small{font-size:13px;color:var(--mut);line-height:1.4}
 html.anim .rv{opacity:0;transform:translate3d(0,26px,0);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
@@ -601,6 +621,25 @@ function acc(r){
   <div class="bar"><span>dès <b>${money(fi.p)}</b> / nuit</span><button class="btn" data-book="acc:${r.id}" data-avail>Voir la disponibilité</button></div>
   <section class="band"><div class="wrap"><div class="head"><h2>Autres logements</h2></div><div class="row">${SV.acc.filter(x=>x!==r).slice(0,4).map(accCard).join('')}</div></div></section>`;
 }
+/* carrousel «Autres excursions et attractions» : toutes les autres, en rangée horizontale */
+const railSec=x=>{const all=SV.exc,i=all.indexOf(x),o=all.slice(i+1).concat(all.slice(0,i));if(!o.length)return '';
+  const ar=d=>`<button type="button" class="rl-b rl-${d}" aria-label="${d==='p'?'Précédentes':'Suivantes'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d==='p'?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}"/></svg></button>`;
+  return `<section class="band sand rail-sec"><div class="wrap"><div class="head"><h2>Autres excursions et attractions</h2></div></div><div class="rl" data-rl><div class="rl-t" tabindex="0" role="region" aria-label="Autres excursions et attractions">${o.map(excCard).join('')}</div>${ar('p')}${ar('n')}</div></section>`};
+function railInit(){const rl=document.querySelector('[data-rl]');if(!rl)return;const t=rl.querySelector('.rl-t'),P=rl.querySelector('.rl-p'),N=rl.querySelector('.rl-n');
+  const rtl=()=>getComputedStyle(t).direction==='rtl';
+  const upd=()=>{const m=t.scrollWidth-t.clientWidth,a=Math.abs(t.scrollLeft),st=a<=4,en=a>=m-4;rl.classList.toggle('at-s',st);rl.classList.toggle('at-e',en||m<=4);P.disabled=st;N.disabled=en||m<=4};
+  const go=d=>t.scrollBy({left:d*(rtl()?-1:1)*Math.max(t.clientWidth*.8,200),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  P.onclick=()=>go(-1);N.onclick=()=>go(1);
+  t.addEventListener('scroll',()=>requestAnimationFrame(upd),{passive:true});addEventListener('resize',upd);
+  t.addEventListener('keydown',e=>{const k=e.key;if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();go((k==='ArrowRight'?1:-1)*(rtl()?-1:1))}});
+  /* glisser à la souris (le tactile reste natif) */
+  let d=null,mv=0;
+  t.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button)return;d={x:e.clientX,l:t.scrollLeft};mv=0});
+  addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x;if(Math.abs(dx)>5&&!mv){mv=1;t.classList.add('drag')}if(mv)t.scrollLeft=d.l-dx});
+  addEventListener('pointerup',()=>{if(!d)return;d=null;t.classList.remove('drag');setTimeout(()=>mv=0,0)});
+  t.addEventListener('click',e=>{if(mv){e.preventDefault();e.stopPropagation()}},true);
+  t.addEventListener('dragstart',e=>e.preventDefault());
+  upd();setTimeout(upd,300);t.querySelectorAll('img').forEach(i=>i.addEventListener('load',upd,{once:true}))}
 function exc(x){
   const e=K.eprice(x),sp=!!x.special,mx=+x.max||0,mr=moreTxt(x);
   const to=x.promo&&x.promo.to&&e.pct?x.promo.to.split('-').reverse().join('/'):'';
@@ -614,8 +653,9 @@ function exc(x){
    ${incBlk(x)}${x.cr?`<p class="note" style="margin-top:18px">${esc(x.cr)}</p>`:''}</div>
   <aside class="aside${sp?' gold':''}">${priceBlk}${mx?`<p class="note">${+x.min>1?'De '+x.min+' à '+mx+' personnes.':'Jusqu\'à '+mx+' personnes.'}</p>`:''}${x.slots&&x.slots.length?`<p class="note"><span>Horaires</span> : ${x.slots.map(q=>'<span>'+esc(q[1])+'</span>').join(' · ')}</p>`:''}<p class="note">Payez tout en ligne ou un acompte de 30 %.</p>${x.soldout?`<button class="btn" style="width:100%" disabled>Complet</button><p class="note">Temporairement complet. De nouvelles places arrivent bientôt.</p>`:`<button class="btn" style="width:100%" data-book="exc:${x.id}">${x.t==='att'?'Réserver cette attraction':'Réserver cette excursion'}</button>`}</aside></div></div>
   <div class="bar"><span>${x.t==='att'||+x.g?'à partir de ':''}<b>${money(e.price)}</b> / personne</span>${x.soldout?`<button class="btn" disabled>Complet</button>`:`<button class="btn" data-book="exc:${x.id}">Réserver</button>`}</div>
-  <section class="band sand"><div class="wrap"><div class="head"><h2>Autres excursions et attractions</h2></div><div class="row three">${SV.exc.filter(y=>y!==x).slice(0,3).map(excCard).join('')}</div></div></section>`;
+  ${railSec(x)}`;
   document.querySelector('.mos').classList.toggle('two',x.ph.length>1);
+  railInit();
 }
 /* logo: el que se sube en Admin > Réglages, si no el original */
 const LOGO=()=>SV.site&&SV.site.logo?K.img(SV.site.logo):'img/logo-v2.png?v=20261227d';
