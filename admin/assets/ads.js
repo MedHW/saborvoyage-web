@@ -109,13 +109,13 @@ function paintStudy() {
   const o = document.getElementById('ad-out'); if (!o) return;
   const D = S.data, s = S.study, r = calc(s), lo = calc(s, { conv: .5, cpc: 1.25 }), hi = calc(s, { conv: 1.5, cpc: .85 }), cu = s.cur || D.platforms[S.p].cur, c = D.camps.find(x => x.id === s.camp);
   const good = r.net >= 0, mx = Math.max(r.cost, r.keep, 1);
-  const mini = document.getElementById('ad-mini'); if (mini) { mini.className = 'ad-mini ' + (good ? 'good' : 'bad'); mini.replaceChildren(el('span', {}, good ? 'Vous gagneriez' : 'Vous perdriez'), el('b', { translate: 'no' }, mad(Math.abs(r.net)))); }
+  const mini = document.getElementById('ad-mini'); if (mini) { mini.className = 'ad-mini ' + (good ? 'good' : 'bad'); mini.replaceChildren(el('span', {}, el('span', {}, good ? 'Vous gagneriez en' : 'Vous perdriez en'), ' ', el('b', { translate: 'no' }, String(s.days)), ' ', el('span', {}, 'jours')), el('b', { translate: 'no' }, mad(Math.abs(r.net)))); }
   const step = (l, v, sub) => el('li', {}, el('span', {}, l), el('b', { translate: 'no' }, v), sub ? el('small', { translate: 'no' }, sub) : null);
   const bar = (l, v, cls) => el('div', { cls: 'ad-cmp-r' }, el('span', {}, l), el('div', { cls: 'ad-cmp-t' }, el('i', { cls, style: 'width:' + Math.max(1, 100 * v / mx) + '%' })), el('b', { translate: 'no' }, mad(v)));
   const sc = (l, x, cls) => el('div', { cls: 'ad-sc ' + cls }, el('span', {}, l), el('b', { translate: 'no' }, (x.net >= 0 ? '+' : '−') + mad(Math.abs(x.net))), el('small', {}, el('span', { translate: 'no' }, nf(x.book, x.book < 10 ? 1 : 0) + ' '), 'réservations'));
   o.replaceChildren(
     el('section', { cls: 'ad-hero ' + (good ? 'good' : 'bad') },
-      el('span', {}, good ? 'Sur la période, vous gagneriez' : 'Sur la période, vous perdriez'),
+      el('span', {}, el('span', {}, good ? 'Vous gagneriez en' : 'Vous perdriez en'), ' ', el('b', { translate: 'no' }, String(s.days)), ' ', el('span', {}, 'jours')),
       el('strong', { translate: 'no' }, mad(Math.abs(r.net))),
       el('p', {}, 'Pour 100 MAD de publicité, il reviendrait ', el('b', { translate: 'no' }, mad(r.per100)), ' après vos frais.')),
     el('section', { cls: 'ad-card' }, el('h2', {}, 'Le chemin de l\'argent'),
