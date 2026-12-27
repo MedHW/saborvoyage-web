@@ -567,6 +567,14 @@ function app_chat_unread(array $u): int {
         return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.staff_id=? AND c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.driver_id),0)", [$uid, $uid])->fetch()['n'];
     return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.staff_id),0)", [$uid, $uid])->fetch()['n'];
 }
+/** Personnes de la direction avec qui un chauffeur peut échanger (identifiants de compte). Par défaut : Badr seulement.
+ *  Pour élargir : meta `chat_contacts` = liste séparée par des virgules (ex. « badr,mohamed,khadija.app »). Les conversations existantes ne sont jamais effacées, seulement masquées. */
+function app_chat_allowed_users(): array {
+    $v = nt_meta_get('chat_contacts');
+    $l = array_filter(array_map(fn($x) => strtolower(trim($x)), explode(',', $v !== null && trim($v) !== '' ? $v : 'badr')));
+    return array_values($l);
+}
+function app_chat_allowed(array $staff): bool { return in_array(strtolower((string)($staff['username'] ?? '')), app_chat_allowed_users(), true); }
 /** $to = le chauffeur (si $from est de la direction) ou la personne de la direction (si $from est un chauffeur). */
 function app_chat_send(array $from, array $to, string $text, string $ev = ''): bool {
     $text = trim(mb_substr(strip_tags($text), 0, 500));
@@ -574,6 +582,7 @@ function app_chat_send(array $from, array $to, string $text, string $ev = ''): b
     $isDrv = app_role($from) === 'driver';
     if ($isDrv === (app_role($to) === 'driver')) return false;   // il faut un chauffeur et une personne de la direction
     $drv = $isDrv ? $from : $to; $staff = $isDrv ? $to : $from;
+    if (!app_chat_allowed($staff)) return false;   // contrôle côté serveur : seuls les contacts autorisés
     q('INSERT INTO app_chat (driver_id,staff_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?,?)', [$drv['id'], $staff['id'], $from['id'], tc_label($from), $isDrv ? 'driver' : 'boss', $text, mb_substr($ev, 0, 64), gmdate('Y-m-d H:i:s')]);
     $id = (int)db()->lastInsertId();
     app_chat_mark((int)$from['id'], (int)$drv['id'], (int)$staff['id']);
@@ -602,7 +611,7 @@ function app_chat_threads(array $u): array {
 function app_chat_contacts(array $u): array {
     $out = [];
     foreach (q("SELECT * FROM cal_users WHERE active=1 AND pass_hash<>'' ORDER BY name")->fetchAll() as $s) {
-        if ((int)$s['id'] === (int)$u['id'] || app_role($s) !== 'admin') continue;
+        if ((int)$s['id'] === (int)$u['id'] || app_role($s) !== 'admin' || !app_chat_allowed($s)) continue;
         $last = q('SELECT * FROM app_chat WHERE driver_id=? AND staff_id=? ORDER BY id DESC LIMIT 1', [$u['id'], $s['id']])->fetch();
         $un = (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.staff_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$u['id'], $s['id'], $u['id'], $s['id']])->fetch()['n'];
         $out[] = ['id' => (int)$s['id'], 'name' => tc_label($s), 'last' => $last ? $last['body'] : '', 'at' => $last ? $last['created_at'] : '', 'unread' => $un];
