@@ -175,7 +175,8 @@ function promo_home(array $u): never {
           . '<small>' . h(pr_scope($c['scope'])) . ($c['expires_on'] !== '' ? ' · jusqu\'au ' . h(rs_d($c['expires_on'])) : ' · sans date de fin') . '</small>'
           . ((int)$c['unlimited'] || $c['partner'] !== '' ? '<small>' . h(implode(' · ', array_filter([(int)$c['unlimited'] ? 'Code illimité' : '', $c['partner'], (int)$c['comm_bp'] ? 'commission ' . promo_comm_text((int)$c['comm_bp']) : '']))) . '</small>' : '')
           . '<div class="pr-n"><span><b>' . $n['issued'] . '</b> disponibles</span><span><b>' . $n['held'] . '</b> en cours</span><span><b>' . $n['redeemed'] . '</b> utilisés</span></div>'
-          . (!(int)$c['active'] ? '<span class="bd bd-cancelled">Arrêtée</span>' : ($over ? '<span class="bd bd-expired">Terminée</span>' : '')) . '</a></li>';
+          . (!(int)$c['active'] ? '<span class="bd bd-cancelled">Arrêtée</span>' : ($over ? '<span class="bd bd-expired">Terminée</span>' : '')) . '</a>'
+          . (pr_boss($u) && $edit ? '<div class="acts">' . pr_form('/promos/c/' . (int)$c['id'], '<input type="hidden" name="do" value="trash"><button class="sv-txt x">Supprimer</button>', 'Mettre « ' . $c['name'] . ' » à la corbeille ? Ses codes cesseront de fonctionner. Vous pourrez la restaurer.') . '</div>' : '') . '</li>';
     }
     /* une section par combinaison de services : « Tous », puis chaque service seul, puis les mélanges */
     uksort($groups, function ($a, $b) { $ca = count(explode(',', $a)); $cb = count(explode(',', $b)); $fa = $ca === count(PROMO_SCOPES) ? 0 : ($ca === 1 ? 1 : 2); $fb = $cb === count(PROMO_SCOPES) ? 0 : ($cb === 1 ? 1 : 2); return [$fa, $a] <=> [$fb, $b]; });

@@ -457,6 +457,8 @@ foreach (['recep', 'lector', 'soloresa', 'nada'] as $as) {
     ok($tr() === null && (int)q('SELECT COUNT(*) c FROM promo_campaigns WHERE id=?', [$cid])->fetch()['c'] === 1, "campaña · $as no puede borrar (servidor)");
     [, $pg] = $nv->go("$A/promos/c/$cid"); ok(!str_contains($pg, 'value="trash"'), "campaña · $as no ve el botón");
 }
+[, $pg] = admin('recep')->go("$A/promos"); ok(!str_contains($pg, 'value="trash"'), 'lista de campañas · recepción sin botón Supprimer');
+[, $pg] = admin('gestor')->go("$A/promos"); ok(str_contains($pg, 'value="trash"'), 'lista de campañas · gestor con botón Supprimer');
 $jb = admin('gestor'); $tok = $jb->csrf("$A/promos/c/$cid");
 $jb->go("$A/promos/c/$cid", ['do' => 'trash', 'csrf' => $tok]);
 ok($tr() !== null, 'campaña · gestor la manda a la papelera');
