@@ -114,6 +114,10 @@ if (str_starts_with($path, '/app/api/')) {
     team_cookie();
     $isAdmin = app_role($au) === 'admin';
     $okDay = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
+    if ($api === 'poli/role' && $method === 'POST') {   // solo essai + usuario «poli»; el servidor decide, el selector solo lo pide
+        if (!poli_active($au) || !poli_set_role($au, (string)($in['role'] ?? ''))) json_out(['error' => 'forbidden'], 403);
+        json_out(['ok' => true]);
+    }
     if ($api === 'logout' && $method === 'POST') { app_logout(); unset($_SESSION['tc_uid']); json_out(['ok' => true]); }
     if ($api === 'day') {
         $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);

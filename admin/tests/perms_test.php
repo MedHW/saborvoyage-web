@@ -650,5 +650,20 @@ $xp = ['p' => 100, 'promo' => ['on' => true, 'pct' => 50]];
 ok(exc_price($xp, '2026-12-27')['pct'] == 50, 'promoción fija activa sin interruptor');
 ok(exc_price($xp + ['nocode' => true], '2026-12-27')['pct'] == 0, 'Promotions desactivado: tampoco promoción fija');
 ok(exc_price($xp + ['nocode' => false], '2026-12-27')['pct'] == 50, 'Promotions activado: promoción fija normal');
+
+/* ---------- «poli»: persona de prueba que salta de rol, SOLO en essai (aquí essai_env = true; en lo real lo cubre essai_test con SV_ES_PROD=1) ---------- */
+ok(poli_create('short') !== null && q("SELECT 1 FROM cal_users WHERE username='poli'")->fetch() === false, 'poli: clave corta rechazada');
+ok(poli_create('clave-de-poli-1') === null, 'poli: creado');
+foreach (['chofer', 'mohamed', 'recep.app', 'coordi'] as $w) { $b = app($w); [$c] = $b->go("$C/app/api/poli/role", ['_json' => true, 'role' => 'boss']); ok($c === 403 && q('SELECT role FROM cal_users WHERE username=?', [$w])->fetch()['role'] !== 'poli', "poli · $w no puede usar el salto de rol ($c)"); }
+$pb = app('poli', null, 'clave-de-poli-1'); ok($code === 200, 'poli entra');
+[, , $d0] = $pb->go("$C/app/api/day?d=$day"); ok(($d0['me']['poli']['role'] ?? '') === 'driver' && isset($d0['me']['poli']['opts']['stays']), 'poli ve el selector, empieza de chófer');
+[$c] = $pb->go("$C/app/api/poli/role", ['_json' => true, 'role' => 'owner']); ok($c === 403, 'poli: un rol fuera de la lista se rechaza');
+foreach (['driver' => [false, 'driver'], 'stays' => [false, 'viewer'], 'tours' => [false, 'viewer'], 'coord' => [true, 'admin'], 'boss' => [true, 'admin']] as $r => [$fleetOk, $app]) {
+    [$c] = $pb->go("$C/app/api/poli/role", ['_json' => true, 'role' => $r]); ok($c === 200, "poli → $r");
+    [, , $dd] = $pb->go("$C/app/api/day?d=$day"); ok(($dd['role'] ?? '') === $app && ($dd['me']['poli']['role'] ?? '') === $r, "poli como $r: la app lo ve como $app");
+    [$cf] = $pb->go("$C/app/api/fleet"); ok(($cf === 200) === ($r === 'boss' || $r === 'coord'), "poli como $r: mapa de dirección según rol ($cf)");
+}
+[$c] = $pb->go("$C/app/api/poli/role", ['_json' => true, 'role' => 'driver']);
+[, , $dd] = $pb->go("$C/app/api/day?d=$day"); ok(!in_array('adm', $dd['tabs'] ?? [], true) && ($dd['me']['poli']['role'] ?? '') === 'driver', 'poli vuelve a chófer: sin pestaña Admin');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
