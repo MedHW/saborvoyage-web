@@ -629,5 +629,9 @@ $e['t'] = 'att'; unset($e['nocode']); doc_put('exc', $eid, $e, 't'); ok(promo_is
 $e['nocode'] = false; doc_put('exc', $eid, $e, 't'); ok(!promo_is_att('exc', $eid), 'atracción con códigos permitidos explícitamente');
 unset($a['nocode']); doc_put('acc', $accId, $a, 't'); ok(!promo_is_att('acc', $accId), 'logement sin interruptor: acepta códigos');
 $a['nocode'] = true; doc_put('acc', $accId, $a, 't'); ok(promo_is_att('acc', $accId), 'logement con interruptor: sin códigos');
+$xp = ['p' => 100, 'promo' => ['on' => true, 'pct' => 50]];
+ok(exc_price($xp, '2026-12-27')['pct'] == 50, 'promoción fija activa sin interruptor');
+ok(exc_price($xp + ['nocode' => true], '2026-12-27')['pct'] == 0, 'Promotions desactivado: tampoco promoción fija');
+ok(exc_price($xp + ['nocode' => false], '2026-12-27')['pct'] == 50, 'Promotions activado: promoción fija normal');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

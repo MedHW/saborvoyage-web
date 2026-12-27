@@ -269,7 +269,7 @@ function exBase(x,m,d){
   return isFinite(b)?b:def;
 }
 function eprice(x,m,d){
-  const base=exBase(x,m,d),pr=x.promo||{},t=iso(new Date()),v=+pr.pct;
+  const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct;
   const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to);
   return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
 }

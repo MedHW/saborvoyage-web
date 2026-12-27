@@ -56,7 +56,7 @@ function exc_day_base(array $x, string $mode, string $date = ''): float {
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
 function exc_price(array $x, string $today, string $mode = '', string $date = ''): array {
     $base = (int)round(exc_day_base($x, $mode, $date) * 100);
-    $pr = $x['promo'] ?? [];
+    $pr = ($x['nocode'] ?? null) === true ? [] : ($x['promo'] ?? []);   // interruptor «Promotions» désactivé : pas de promotion fixe non plus
     $pct = 0;
     if (!empty($pr['on'])) {
         $v = (float)($pr['pct'] ?? 0);
