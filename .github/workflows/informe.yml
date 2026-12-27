@@ -1,0 +1,41 @@
+# Todo PR que no sea de Mohamed necesita un informe claro en informes/. Un push a «essai» sin informe abre un aviso.
+name: informe
+on:
+  pull_request:
+    branches: [main, essai]
+  push:
+    branches: [essai]
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: PR de otra persona
+        if: github.event_name == 'pull_request'
+        env:
+          AUTOR: ${{ github.event.pull_request.user.login }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$AUTOR" = "MedHW" ]; then echo "PR de Mohamed: sin informe obligatorio."; exit 0; fi
+          F=$(git diff --name-only --diff-filter=AM "$BASE"...HEAD -- 'informes/20*.md')
+          python3 .github/scripts/check_informe.py $F
+      - name: Push a essai
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$ACTOR" in MedHW|github-actions*) echo "Sin informe obligatorio."; exit 0;; esac
+          R="$BEFORE..HEAD"; git cat-file -e "$BEFORE" 2>/dev/null || R="HEAD~1..HEAD"
+          F=$(git diff --name-only --diff-filter=AM $R -- 'informes/20*.md')
+          if python3 .github/scripts/check_informe.py $F; then exit 0; fi
+          gh issue create --title "Falta el informe de un cambio en essai ($(git rev-parse --short HEAD))" \
+            --body "Un push a la rama essai de $ACTOR no trae un informe válido en informes/. Hay que añadirlo (plantilla en informes/PLANTILLA.md)." || true
+          exit 1

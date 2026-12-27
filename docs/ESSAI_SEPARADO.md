@@ -24,7 +24,7 @@ Ya no hace falta que la huella esté en el repositorio: si existe `~/sabor-priva
 
 ## Orden obligatorio para dar acceso a Badr
 1. Settings > Actions > General: «Workflow permissions» en **Read repository contents** y «Allow GitHub Actions to create and approve pull requests» **desactivado**. La acción essai-sync declara sus permisos (`contents: write`, `issues: write`) en el propio archivo, así que sigue funcionando con el valor por defecto en solo lectura.
-2. Ruleset «Proteger main» **activo**: PR obligatorio, 1 aprobación, «Require approval of the most recent reviewable push», `db-smoke` obligatorio, sin force-push ni borrado. Bypass solo **Repository admin, solo para PR**. No añadir `github-actions` ni a Badr al bypass.
+2. Ruleset «Proteger main» **activo**: PR obligatorio, 1 aprobación, «Require approval of the most recent reviewable push», `db-smoke` e `informe` obligatorios, sin force-push ni borrado. Bypass solo **Repository admin, solo para PR**. No añadir `github-actions` ni a Badr al bypass.
 3. Ruleset para `essai`: sin force-push ni borrado.
 4. Invitar a Badr con rol **Write**. **Que no empiece a trabajar todavía.**
 5. Prueba con Badr, ya con escritura: `git push origin main` debe ser rechazado, y no debe poder fusionar un PR suyo ni aprobarlo él mismo.
@@ -32,3 +32,10 @@ Ya no hace falta que la huella esté en el repositorio: si existe `~/sabor-priva
 7. Solo si todo ha sido rechazado, Badr empieza.
 
 Editar un workflow en su rama no le da acceso a `main`: la regla de `main` se aplica también al token de las acciones, y el repositorio no tiene secretos propios: la clave de firma de la app vive en el entorno `google-play`, limitado a `main` (ver PLAY_AUTOMATICO.md).
+
+## Informes obligatorios
+Todo lo que haga Badr (o su Claude) deja un informe en `informes/AAAA-MM-DD-tema.md`, con la plantilla `informes/PLANTILLA.md`, para que Mohamed pueda leerlo y tomar el relevo. Las reglas para su Claude están en `CLAUDE.md`, en la raíz.
+- **PR de otra persona a `main` o `essai`:** la comprobación `informe` falla si no hay un informe nuevo con todos los apartados, o si parece llevar claves, huellas, correos, teléfonos o referencias de reserva. Al ser obligatoria en el ruleset, no se puede fusionar sin informe. Los PR de Mohamed no la necesitan.
+- **Push directo a `essai`:** no se puede bloquear, pero si no trae informe se abre un aviso (Issue) con el commit.
+- **Contenido del admin** (fotos, textos, precios): vive en la base de datos, no en Git. El informe apunta pantalla, valor de antes y de después y entorno; con eso se deshace o se repite en la web real.
+- **Límite:** la comprobación no puede saber si el informe es completo y veraz; lo lee Mohamed. Los informes son públicos: nunca claves ni datos de clientes.
