@@ -297,7 +297,7 @@ function editor(){
       sel('Promotion active','promo.on',d.promo&&d.promo.on?'1':'',[['','Non'],['1','Oui']])+
       '<div class="sv-2">'+fld('Réduction (%)','promo.pct',(d.promo&&d.promo.pct)||'',{num:1,ph:'60'})+fld('Étiquette','promo.label',d.promo&&d.promo.label,{ph:'Offre de lancement'})+'</div>'+
       '<div class="sv-2">'+fld('Début (facultatif)','promo.from',d.promo&&d.promo.from,{type:'date'})+fld('Fin (facultatif)','promo.to',d.promo&&d.promo.to,{type:'date'})+'</div>'+
-      '<p class="sv-hint">Sans dates, la promotion dure tant qu\'elle est active.</p></section>'+
+      '<p class="sv-hint">Sans dates, la promotion dure tant qu\'elle est active.</p>'+(d.promo&&(d.promo.on||d.promo.pct)?'<button type="button" class="sv-btn ghost danger-o" data-act="promo-del">Supprimer la promotion</button><p class="sv-hint">Pensez à « Enregistrer » en bas de la page.</p>':'')+'</section>'+
       '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1],{max:90})+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>'+binBtn(e,'cette excursion');
@@ -606,6 +606,7 @@ root.addEventListener('click',async e=>{
   else if(act==='sp-type'){const r=A.ed.d.special[i],w=b.dataset.w;r[w+'t']=b.dataset.v;if(!String(r[w+'k']||'').startsWith(b.dataset.v+':'))r[w+'k']='';A.spQ[i+w]='';draw()}
   else if(act==='sp-pick'){const r=A.ed.d.special[i],w=b.dataset.w;r[w+'k']=b.dataset.v;A.spQ[i+w]='';draw()}
   else if(act==='pair-add'){A.ed.d.pairs.push({a:'',b:'',km:''});draw()}
+  else if(act==='promo-del'){delete A.ed.d.promo;draw();toast('Promotion supprimée. Touchez « Enregistrer » pour confirmer.')}
   else if(act==='pair-del'){A.ed.d.pairs.splice(i,1);draw()}
   else if(act==='logo-reset'){A.ed.d.logo='';draw()}
   else if(act==='greet-reset'){A.ed.d.greet='';A.ed.d.greetPos=null;draw()}
