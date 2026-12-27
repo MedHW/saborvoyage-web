@@ -702,7 +702,7 @@ function booking_retry(array $b): array {
         if ($r === null || empty($r['final'])) throw new BookingError("Un paiement est peut-être en cours. Patientez $wait minutes avant de réessayer, ou écrivez-nous : nous vérifions pour vous.", 409, ['code' => 'wait']);
     }
     if ($b['kind'] === 'acc' && acc_clash($b['item_id'], $b['unit_id'], $b['starts_on'], $b['ends_on'], $b['ref'])) throw new BookingError('Ces dates ne sont plus disponibles.', 409, ['code' => 'dates']);
-    if (!empty($b['promo_code']) && promo_is_att($b['kind'], (string)$b['item_id'])) throw new BookingError('Les codes promo ne s\'appliquent pas aux attractions. Faites une nouvelle réservation.', 409, ['code' => 'promo_att']);
+    if (!empty($b['promo_code']) && promo_is_att($b['kind'], (string)$b['item_id'])) throw new BookingError('Les codes promo ne s\'appliquent pas à cette fiche. Faites une nouvelle réservation.', 409, ['code' => 'promo_att']);
     if (!empty($b['promo_code'])) { // la remise reste liee a cette reserva : on retient de nouveau le code, ou on refuse si quelqu'un d'autre l'a pris entre-temps
         $pr = promo_find($b['promo_code'], $b['ref']);
         if (!$pr) throw new BookingError('Le code promotionnel de cette réservation n\'est plus disponible. Faites une nouvelle réservation.', 409, ['code' => 'promo']);

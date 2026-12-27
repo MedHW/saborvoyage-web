@@ -21,7 +21,7 @@ q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,created_at) VALUES
 $cid = (int)db()->lastInsertId();
 promo_issue($cid, '', '', 'fr', 'LAMYA20');
 $th = function (callable $f) { try { $f(); return null; } catch (BookingError $e) { return $e; } };
-$e = $th(fn() => promo_validate('LAMYA20', 'exc', 'a@b.co', 100000, '', 'full', 'att1')); ok($e && ($e->getMessage() !== '') && str_contains($e->getMessage(), 'attractions'), 'validate : refusé sur une attraction');
+$e = $th(fn() => promo_validate('LAMYA20', 'exc', 'a@b.co', 100000, '', 'full', 'att1')); ok($e && ($e->getMessage() !== '') && str_contains($e->getMessage(), 'fiche'), 'validate : refusé sur une attraction');
 $e = $th(fn() => promo_validate('LAMYA20', 'exc', 'a@b.co', 100000, '', 'full', 'exc1')); ok($e === null, 'validate : accepté sur une excursion');
 $e = $th(fn() => promo_api_check(['code' => 'LAMYA20', 'kind' => 'exc', 'item' => 'att1', 'email' => 'a@b.co'])); ok($e !== null, 'check : refusé sur une attraction');
 $e = $th(fn() => promo_api_check(['code' => 'LAMYA20', 'kind' => 'exc', 'item' => 'exc1', 'email' => 'a@b.co'])); ok($e === null, 'check : accepté sur une excursion');

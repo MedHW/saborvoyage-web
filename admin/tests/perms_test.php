@@ -619,5 +619,15 @@ q("UPDATE cal_users SET name='Karim Mohamed', photo='ph-0123456789abcdef' WHERE 
 ok(($md['first'] ?? '') === 'Karim' && ($md['photo'] ?? '') === '/assets/ph/ph-0123456789abcdef.jpg' && preg_match('/^#[0-9A-Fa-f]{6}$/', $md['color'] ?? ''), 'cabecera · nombre de pila, foto y color');
 q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<a class="sv-who d".*?</a>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
 
+
+/* ---------- Interruptor «Exclure des codes promo» por ficha ---------- */
+$accId = array_key_first(array_column($seed['acc'], null, 'id')); $accs = array_column($seed['acc'], null, 'id'); $a = $accs[$accId]; $excs = array_column($seed['exc'], null, 'id'); $eid = array_key_first($excs); $e = $excs[$eid];
+unset($a['id'], $e['id']);
+$e['t'] = 'exc'; unset($e['nocode']); doc_put('exc', $eid, $e, 't'); ok(!promo_is_att('exc', $eid), 'excursión sin interruptor: acepta códigos');
+$e['nocode'] = true; doc_put('exc', $eid, $e, 't'); ok(promo_is_att('exc', $eid), 'excursión con interruptor: sin códigos');
+$e['t'] = 'att'; unset($e['nocode']); doc_put('exc', $eid, $e, 't'); ok(promo_is_att('exc', $eid), 'atracción sin decisión: sigue excluida');
+$e['nocode'] = false; doc_put('exc', $eid, $e, 't'); ok(!promo_is_att('exc', $eid), 'atracción con códigos permitidos explícitamente');
+unset($a['nocode']); doc_put('acc', $accId, $a, 't'); ok(!promo_is_att('acc', $accId), 'logement sin interruptor: acepta códigos');
+$a['nocode'] = true; doc_put('acc', $accId, $a, 't'); ok(promo_is_att('acc', $accId), 'logement con interruptor: sin códigos');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

@@ -63,7 +63,8 @@ document.body.appendChild(bk);
 const body=bk.querySelector('.k-bk-body');
 let B={};
 /* Aucun code promo sur les attractions : le bloc n'apparaît pas et aucune remise n'est calculée (le serveur refuse aussi). */
-const PRM=()=>window.Promo&&!(B.kind==='exc'&&B.item&&B.item.t==='att')?window.Promo:null;
+const noCode=it=>!!it&&(it.nocode!==undefined?!!it.nocode:it.t==='att');
+const PRM=()=>window.Promo&&!(B.item&&noCode(B.item))?window.Promo:null;
 function closeBk(){bk.hidden=true;document.body.classList.remove('k-lock')}
 bk.querySelector('.k-bk-x').onclick=closeBk;bk.querySelector('.k-bk-bg').onclick=closeBk;
 document.addEventListener('keydown',e=>{
