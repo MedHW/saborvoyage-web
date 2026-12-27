@@ -564,7 +564,7 @@ function driverActions(s, hero) {
 /* Commencer se glisse ; ensuite un seul bouton ramène à l'étape en cours. */
 function primaryBtn(s, d) {
   const t = tsk(s), go = (k, cls) => `<button class="bt big ${cls}" data-trip="${esc(s.id)}">${esc(k)} · ${esc(s.time || '')}</button>`;
-  if (!t) return d.day === d.today && s.state !== 'done' ? trip.slider(s.id, trip.T('slide_go')) : '';
+  if (!t) return d.day >= d.today && s.state !== 'done' ? trip.slider(s.id, trip.T('slide_go')) : '';
   return t.status === 'back' ? go(trip.T('back_t'), 'ok') : t.status === 'run' ? go(trip.T('resume'), 'go') : `<button class="bt ghost full" data-trip="${esc(s.id)}">${esc(T('tk_open'))}</button>`;
 }
 function heroCard(s, label, d) {
@@ -595,7 +595,10 @@ function driverDay(d) {
     h += `<div class="sec2"><span>${esc(T('doing'))} · ${doing.length}</span><span>${esc(T('swipe'))}</span></div><div class="car">${doing.map(s => `<div class="vr big2" style="--c:var(--doing)"><button class="cdl" data-card="${esc(s.id)}"><span class="tm3">${esc(s.time)}</span>${kBadge(s)}<span class="rt">${routeTxt(s)}</span></button>${mini(s, false, d)}${driverActions(s)}${primaryBtn(s, d)}</div>`).join('')}</div>`;
   } else if (todo.length) { prim = todo[0]; h += heroCard(prim, T('next_s'), d); }
   h += geoStrip();
-  const rest = todo.filter(s => s !== prim);
+  /* Con un trayecto en curso, el siguiente se puede empezar igual: la hora no bloquea nunca. */
+  const nxt = doing.length && todo.length ? todo[0] : null;
+  if (nxt) h += `<div class="sec">${esc(T('next_s'))}</div><div class="svc lst">${lineCard(nxt, d)}</div>${primaryBtn(nxt, d)}`;
+  const rest = todo.filter(s => s !== prim && s !== nxt);
   if (rest.length) h += `<div class="sec">${esc(T('upcoming'))}</div>` + groupRows(rest, d);
   if (done.length) { h += `<button class="sec tog" data-done>${esc(T('finished'))} · ${done.length} ${S.showDone ? '▾' : '▸'}</button>`; if (S.showDone) h += groupRows(done, d); }
   if (!all.length) h += `<p class="no">${esc(T('none'))}</p>`;
