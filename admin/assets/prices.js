@@ -65,7 +65,7 @@ function stats(u,doc){
 /* ---------- side panel ---------- */
 function histHtml(doc){
   const L=doc.hist.slice(0,8);
-  if(!L.length)return '<p class="px-mute">Aucun changement enregistré pour '+(isAtt()?'cette attraction':'cet appartement')+'.</p>';
+  if(!L.length)return '<p class="px-mute">Aucun changement enregistré pour '+(isAtt()?'cette activité':'cet appartement')+'.</p>';
   return '<ul class="px-hist">'+L.map(e=>'<li><b>'+esc(e.t||'Changement de prix')+'</b><span>'+(e.from!=null&&e.to!=null?esc(eur0(e.from))+' → '+esc(eur0(e.to))+' · ':'')+esc(e.at?fdy(e.at.slice(0,10))+' '+e.at.slice(11,16):'')+(e.by?' · '+esc(e.by):'')+'</span></li>').join('')+'</ul>';
 }
 function histBox(doc){return '<details class="px-more"><summary>Historique des changements'+(doc.hist.length?' ('+Math.min(doc.hist.length,8)+')':'')+'</summary>'+histHtml(doc)+'</details>'}
@@ -100,7 +100,7 @@ function sgCard(){
 }
 function targetsHtml(){
   const L=units().filter(x=>!!x.att===isAtt()&&(!x.att||x.mode===cur().mode));if(L.length<2)return '';
-  return '<details class="px-more"><summary>Appliquer aussi à d\'autres '+(isAtt()?'attractions':'appartements')+'</summary><div class="px-tg">'+L.map(x=>'<label><input type="checkbox" data-px="tg" value="'+esc(x.key)+'"'+(P.targets.has(x.key)?' checked':'')+(x.key===P.key?' disabled':'')+'><span>'+esc(x.r.name)+(x.att?(x.x.g>0?' · '+esc(x.u.n):''):' · '+esc(x.u.n||'Appartement'))+'</span></label>').join('')+'</div></details>';
+  return '<details class="px-more"><summary>Appliquer aussi à d\'autres '+(isAtt()?'activités':'appartements')+'</summary><div class="px-tg">'+L.map(x=>'<label><input type="checkbox" data-px="tg" value="'+esc(x.key)+'"'+(P.targets.has(x.key)?' checked':'')+(x.key===P.key?' disabled':'')+'><span>'+esc(x.r.name)+(x.att?(x.x.g>0?' · '+esc(x.u.n):''):' · '+esc(x.u.n||'Appartement'))+'</span></label>').join('')+'</div></details>';
 }
 function selPanel(u,doc){
   const s=sel(),ds=range(s.a,s.b),N=ds.length,one=ds.length===1;
@@ -126,7 +126,7 @@ function selPanel(u,doc){
     const hasOwn=nts.some(x=>x.k==='day');
     body=dem+inp+(N>1?'<label class="px-chk"><input type="checkbox" id="px-we"'+(P.weekend?' checked':'')+'><span>'+(isAtt()?'Seulement les vendredis et samedis':'Seulement les nuits de vendredi et samedi')+'</span></label>':'')+targetsHtml()+
       '<div class="px-acts"><button type="button" class="sv-btn" data-px="apply"'+(S.canEdit?'':' disabled')+'>Appliquer ce prix</button>'+(hasOwn?'<button type="button" class="sv-btn ghost" data-px="reset">Revenir au prix habituel</button>':'')+'</div>'+
-      (isAtt()?'<div class="px-sep"></div>'+(ds.some(d=>closedOf(u)[d])?'<button type="button" class="sv-btn ghost" data-px="open"'+(S.canEdit?'':' disabled')+'>Rouvrir ces dates</button> ':'')+'<button type="button" class="sv-btn ghost" data-px="close"'+(S.canEdit?'':' disabled')+'>Fermer ces dates à la réservation</button><p class="px-mute">Un jour fermé ne peut plus être réservé sur le site. Les réservations existantes ne changent pas.</p>':'')+
+      (isAtt()?'<div class="px-sep"></div>'+(ds.some(d=>closedOf(u)[d])?'<button type="button" class="sv-btn ghost" data-px="open"'+(S.canEdit?'':' disabled')+'>Rouvrir ces dates</button> ':'')+(ds.every(d=>closedOf(u)[d])?'':'<button type="button" class="sv-btn ghost" data-px="close"'+(S.canEdit?'':' disabled')+'>Fermer ces dates à la réservation</button>')+'<p class="px-mute">Un jour fermé ne peut plus être réservé sur le site. Les réservations existantes ne changent pas.</p>':'')+
       '<div class="px-sep"></div><button type="button" class="px-lk big" data-px="season-from">Enregistrer ces dates comme saison →</button>'+
       histBox(doc);
   }
@@ -138,7 +138,7 @@ function view(){
   if(!P.key||!L.some(x=>x.key===P.key)){P.key=L[0].key}
   if(!P.m)P.m=today().slice(0,7);
   const u=cur(),doc=docOf(P.key),[y,m]=P.m.split('-').map(Number);
-  const attO=L.filter(x=>x.att),opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('')+(attO.length?'<optgroup label="Excursions et attractions">'+attO.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===P.key?' selected':'')+'>'+esc(x.r.name+(x.x.g>0?' · '+x.u.n:''))+'</option>').join('')+'</optgroup>':'');
+  const attO=L.filter(x=>x.att),opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('')+[['Excursions',x=>x.x.t!=='att'],['Attractions',x=>x.x.t==='att']].map(([t,f])=>{const G=attO.filter(f);return G.length?'<optgroup label="'+t+'">'+G.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===P.key?' selected':'')+'>'+esc(x.r.name+(x.x.g>0?' · '+x.u.n:''))+'</option>').join('')+'</optgroup>':''}).join('');
   const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'<span><i class="l-shut"></i>Fermé</span>':'')+(u.att?'':'<span><i class="l-hike"></i>Hausse automatique</span>')+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix par personne, en MAD':'Prix par nuit, en MAD')+'</span></div>';
   return '<div class="px"><div class="px-main">'+
     '<div class="sv-head"><h2>Prix & saisons</h2></div>'+
@@ -180,7 +180,7 @@ async function apply(reset){
     const u=units().find(x=>x.key===key);if(!u)continue;const doc=docOf(key),before=ds.reduce((t,d)=>t+ntu(u,doc,d).p,0)/ds.length;
     ds.forEach(d=>{if(reset){delete doc.days[d];return}
       const un=clone(doc);delete un.days[d];if(nm(ntu(u,un,d).p)===nm(p))delete doc.days[d];else doc.days[d]=p});
-    const t=reset?'Prix habituel rétabli · '+ds.length+(ds.length>1?' nuits':' nuit'):(p+' MAD · '+ds.length+(ds.length>1?' nuits':' nuit')+(targets().length>1?' · '+(u.u.n||''):''));
+    const t=reset?'Prix habituel rétabli · '+ds.length+NN(ds.length):(p+' MAD · '+ds.length+NN(ds.length)+(targets().length>1?' · '+(u.u.n||''):''));
     hist(doc,t,ds[0],ds[ds.length-1],nm(before),reset?nm(ntu(u,doc,ds[0]).p):p);
     ok=(await put(key,doc))&&ok;
   }

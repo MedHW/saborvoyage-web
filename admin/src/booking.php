@@ -45,7 +45,7 @@ function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://sa
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Clé du calendrier de prix d'une attraction (doc `px`) : une clé par formule. Le préfixe « x- » la sépare des logements. */
 function exc_px_key(string $id, string $mode): string { return 'x-' . $id . ($mode === 'grp' ? '-g' : '') . '--u'; }
-/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier (attractions seulement).
+/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier.
  *  Règle commune avec px.js : prix du jour > saison > prix par défaut. Sans date, c'est le prix par défaut. */
 function exc_day_base(array $x, string $mode, string $date = ''): float {
     $def = (float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0));

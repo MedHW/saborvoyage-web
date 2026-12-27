@@ -257,7 +257,7 @@ function allPhotos(r){return r.units.flatMap(u=>u.ph)}
 function findAcc(id){return SV.acc.find(r=>r.id===id)}
 /* Prix d'une excursion ou attraction : la promotion fixe (sans code) s'applique si elle est activée et dans sa période.
    Même règle que exc_price() côté serveur, qui est celle qui compte au paiement. */
-/* Attractions : prix par défaut de la fiche, ou prix du jour / de la saison du calendrier (docs px « x-… », comme exc_day_base() côté serveur).
+/* Excursions et attractions : prix par défaut de la fiche, ou prix du jour / de la saison du calendrier (docs px « x-… », comme exc_day_base() côté serveur).
    Avec une date : le prix de ce jour. Sans date : le plus bas des 12 prochains mois, c'est le « à partir de » des fiches. */
 function exBase(x,m,d){
   const g=+x.g||0,p=+x.p||0,def=m==='grp'&&g?g:m==='priv'?p:(g?Math.min(p,g):p);
@@ -266,7 +266,7 @@ function exBase(x,m,d){
   const night=(k,dd)=>{const b=k==='grp'?g:p,doc=SV.px['x-'+x.id+(k==='grp'?'-g':'')+'--u'];return doc?PX.night(doc,b,dd,false).p:b};
   const one=dd=>Math.min(...ks.map(k=>night(k,dd)));
   if(d)return one(d)||def;
-  let b=Infinity;for(let i=0;i<366;i++){const v=one(iso(addDays(today,i)));if(v>0&&v<b)b=v}
+  let b=Infinity;for(let i=0;i<366;i++){const dd=iso(addDays(today,i));if(exClosed(x,dd))continue;const v=one(dd);if(v>0&&v<b)b=v}   // un jour fermé ne donne pas le « à partir de »
   return isFinite(b)?b:def;
 }
 /* Jour fermé par l'équipe (doc px de la formule unique/privée, liste off) : le serveur le refuse aussi. */

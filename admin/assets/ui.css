@@ -842,3 +842,4 @@ body.ui.emb .sv-who.m,body.ui.emb .sv-who.d{display:none}
 .px-d.closed .p{text-decoration:line-through;opacity:.55}
 .px-d .tg.shut{color:var(--mute,#8a8178) !important}
 .l-shut{background:repeating-linear-gradient(135deg,#fff 0 3px,#ddd 3px 4px)}
+.px-d.closed.edge .p{opacity:.85}.px-d.closed.edge .tg.shut{color:#fff !important}

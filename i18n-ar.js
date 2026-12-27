@@ -5,6 +5,8 @@
 addAr({
 "Complet":"نفدت المقاعد",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"المقاعد مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":"هذه الرحلة غير متاحة في ذلك اليوم. اختاروا تاريخا آخر.",
+"Prix par personne en MAD, selon le jour.":"السعر للشخص الواحد بالدرهم، حسب اليوم.",
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"هذه الرحلة مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"المسوا علامة لرؤية السكن والمسارات نحو المطار ووسط المدينة والمحطات.",
