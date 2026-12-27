@@ -290,7 +290,7 @@ function editor(){
       sel('Disponibilité','soldout',d.soldout?'1':'',[['','Disponible : on peut réserver'],['1','Complet : affiché « Complet », réservation impossible (site et serveur)']])+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+'</section>'+
       '<section class="sv-sec"><h3>Prix et places</h3><div class="sv-2">'+fld('Privée, par personne (MAD)','p',d.p||'',{num:1})+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+
-      fld('Personnes minimum','min',d.min||'',{num:1,ph:'1'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
+      fld('Personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'En dessous, la réservation est refusée et le client voit une phrase d\'explication.'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
       '<section class="sv-sec"><h3>Réservation et fiche</h3>'+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
       fld('Horaires proposés','slots',slotTxt(d.slots),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
