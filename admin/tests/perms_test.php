@@ -650,5 +650,12 @@ $xp = ['p' => 100, 'promo' => ['on' => true, 'pct' => 50]];
 ok(exc_price($xp, '2026-12-27')['pct'] == 50, 'promoción fija activa sin interruptor');
 ok(exc_price($xp + ['nocode' => true], '2026-12-27')['pct'] == 0, 'Promotions desactivado: tampoco promoción fija');
 ok(exc_price($xp + ['nocode' => false], '2026-12-27')['pct'] == 50, 'Promotions activado: promoción fija normal');
+
+/* ---------- Équipe: enlace de descarga de la app (solo propietario, servidor) ---------- */
+$ob = admin('jefe'); [, $pgE] = $ob->go("$A/users"); ok(str_contains($pgE, 'Application de l\'équipe') && str_contains($pgE, 'play.google.com/apps/internaltest'), 'Équipe: el propietario ve el bloque de descarga con el enlace');
+$tkE = $ob->csrf("$A/users");
+foreach (['gestor', 'recep', 'lector'] as $as) { $nb = admin($as); [$cE, $tE] = $nb->go("$A/users"); ok(!str_contains($tE, 'Application de l\'équipe') && !str_contains($tE, 'internaltest'), "Équipe · $as no ve el bloque ($cE)"); $nb->go("$A/users", ['do' => 'applink', 'link' => 'https://evil.example/x', 'csrf' => $nb->csrf("$A/users") ?: 'x']); ok(nt_meta_get('app_dl_url') === null || nt_meta_get('app_dl_url') === '', "Équipe · $as no puede cambiar el enlace"); }
+$ob->go("$A/users", ['do' => 'applink', 'link' => 'javascript:alert(1)', 'csrf' => $tkE]); ok((nt_meta_get('app_dl_url') ?? '') === '', 'enlace no https rechazado');
+$ob->go("$A/users", ['do' => 'applink', 'link' => 'https://play.google.com/store/apps/details?id=x.y', 'csrf' => $tkE]); [, $pgE] = $ob->go("$A/users"); ok(str_contains($pgE, 'details?id=x.y') || str_contains($pgE, 'details?id=x.y'), 'el propietario cambia el enlace');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
