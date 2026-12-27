@@ -32,7 +32,7 @@ const ICO={
 
 /* ---- champs (HTML) ---- */
 function btn(kind,own,text,extra){return '<button type="button" class="cal-b'+(text?'':' emp')+'" data-cal="'+kind+'"'+(extra||'')+' aria-haspopup="dialog">'+(kind==='time'?ICO.clk:ICO.cal)+'<span class="cal-v">'+esc(text||T('pick'))+'</span></button>'}
-function date(attrs,value,o){o=o||{};return '<span class="cal-w">'+btn('date',0,fmt(value),' data-min="'+esc(o.min||'')+'" data-label="'+esc(o.label||'')+'" aria-label="'+esc((o.label||T('date'))+(value?' : '+fLong.format(parse(value)):''))+'"')+'<input type="hidden" '+attrs+' value="'+esc(value||'')+'"></span>'}
+function date(attrs,value,o){o=o||{};return '<span class="cal-w">'+btn('date',0,fmt(value),' data-min="'+esc(o.min||'')+'"'+(o.src?' data-src="'+esc(o.src)+'"':'')+' data-label="'+esc(o.label||'')+'" aria-label="'+esc((o.label||T('date'))+(value?' : '+fLong.format(parse(value)):''))+'"')+'<input type="hidden" '+attrs+' value="'+esc(value||'')+'"></span>'}
 function time(attrs,value,o){o=o||{};return '<span class="cal-w">'+btn('time',0,value,' data-label="'+esc(o.label||'')+'" aria-label="'+esc((o.label||T('time'))+(value?' : '+value:''))+'"')+'<input type="hidden" '+attrs+' value="'+esc(value||'')+'"></span>'}
 
 /* ---- fenêtre ---- */
@@ -125,6 +125,7 @@ function openCal(o){
         if(e&&e>sA&&d===e)c+=' sel b';
         if(sA&&e&&d>sA&&d<e)c+=' mid';
       }else if(d===sA)c+=' sel';
+      if(o.price&&!range){const pr=ok&&!occ?o.price(d):'';const k=pr?pr:'';if(b.dataset.p!==String(k)){b.dataset.p=k;b.innerHTML=(+d.slice(8))+(k?'<i class="cal-p">'+esc(k)+'</i>':'')}}
       b.className=c;b.setAttribute('aria-disabled',ok?'false':'true');
       b.setAttribute('aria-pressed',(d===sA||(range&&d===sB))?'true':'false');
       b.setAttribute('aria-label',fLong.format(parse(d))+(occ?', '+T('busy'):''));
@@ -132,7 +133,7 @@ function openCal(o){
     foot();
   }
   function foot(){
-    if(!range){ft.innerHTML=blocked&&o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'';return}
+    if(!range){ft.innerHTML=o.note?'<p class="cal-hint">'+esc(o.note)+'</p>':blocked&&o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'';return}
     const n=sA&&sB?Math.round((parse(sB)-parse(sA))/864e5):0;
     const msg=!sA?T('selA'):!sB?T('selB'):fmt(sA)+' → '+fmt(sB)+' · '+n+' '+(n>1?T('nn'):T('n1'));
     ft.innerHTML='<p class="cal-sum">'+esc(msg)+'</p>'+(o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'')+(mob?'<button type="button" class="cal-ok" '+(sA&&sB?'':'disabled')+'>'+esc(T('ok'))+'</button>':'');
@@ -211,7 +212,8 @@ document.addEventListener('click',e=>{
     bb.setAttribute('aria-label',(b.dataset.label||T(b.dataset.cal))+' : '+(b.dataset.cal==='time'?v:fLong.format(parse(v))));
   };
   if(b.dataset.cal==='time')openTime({anchor:b,title:b.dataset.label||T('time'),value:inp.value,back,onDone:set});
-  else openCal({mode:'one',anchor:b,title:b.dataset.label||T('date'),a:inp.value,min:b.dataset.min||'',back,onDone:set});
+  else{const sc=b.dataset.src&&window.CalSrc?window.CalSrc(b.dataset.src):null;
+    openCal({mode:'one',anchor:b,title:b.dataset.label||T('date'),a:inp.value,min:b.dataset.min||'',back,onDone:set,...(sc?{blocked:sc.closed,price:sc.price,note:sc.note}:{})})}
 });
 window.Cal={date,time,fmt,esc,range:o=>openCal(Object.assign({mode:'range'},o)),close,btnRange:(role,value,label)=>'<div class="k-f cal-k"><span>'+esc(label)+'</span>'+btn('range',0,fmt(value),' data-role="'+role+'" aria-label="'+esc(label+(value?' : '+fLong.format(parse(value)):''))+'"')+'</div>'};
 })();

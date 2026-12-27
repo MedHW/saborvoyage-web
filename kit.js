@@ -89,6 +89,7 @@ function openBooking(kind,item,unit,avail){
   B={kind,item,unit,mode:kind==='exc'&&+item.g?'grp':'',step:1,n:kind==='exc'?Math.max(+item.min||1,Math.min(2,+item.max||2)):2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
+  if(kind==='exc'){for(let i=0;i<400&&exClosed(item,B.d);i++)B.d=iso(addDays(new Date(B.d+'T12:00'),1))}   // premier jour ouvert
   if(avail&&kind==='acc'&&window.Avail)B.step=0;
   render();bk.hidden=false;document.body.classList.add('k-lock');
   window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
@@ -118,7 +119,7 @@ function render(){
       h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
       if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>'<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(eprice(it,m[0],B.d).price)+'</em><small>'+m[3]+'</small></button>').join('')+'</div></div>';
-      h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
+      h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today),src:'exc:'+it.id})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div></div></div>';
       if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
       else h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
@@ -132,7 +133,7 @@ function render(){
     const c=B.kind==='acc'&&B.unit?clash(it,B.unit,B.a,B.b):null;
     if(c&&window.Stats)Stats.err('Ce logement est déjà réservé',{x:B.a});
     if(c)h+='<p class="k-err">Ce logement est déjà réservé du '+frd(c.a)+' au '+frd(c.b)+'. Choisissez d\'autres dates ou un autre appartement.</p>';
-    h+=summary()+'<button class="k-go" data-go="2"'+(c?' disabled':'')+'>Continuer</button>';
+    h+=summary()+(B.kind==='exc'&&exClosed(it,B.d)?'<p class="k-err">Cette sortie n\'est pas proposée ce jour-là. Choisissez une autre date.</p>':'')+'<button class="k-go" data-go="2"'+(c||(B.kind==='exc'&&exClosed(it,B.d))?' disabled':'')+'>Continuer</button>';
   }else if(B.step===2){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
@@ -260,7 +261,7 @@ function findAcc(id){return SV.acc.find(r=>r.id===id)}
    Avec une date : le prix de ce jour. Sans date : le plus bas des 12 prochains mois, c'est le « à partir de » des fiches. */
 function exBase(x,m,d){
   const g=+x.g||0,p=+x.p||0,def=m==='grp'&&g?g:m==='priv'?p:(g?Math.min(p,g):p);
-  if(x.t!=='att'||!window.PX||!window.SV||!SV.px)return def;
+  if(!window.PX||!window.SV||!SV.px)return def;
   const ks=m==='grp'&&g?['grp']:(m==='priv'||!g)?['priv']:['grp','priv'];
   const night=(k,dd)=>{const b=k==='grp'?g:p,doc=SV.px['x-'+x.id+(k==='grp'?'-g':'')+'--u'];return doc?PX.night(doc,b,dd,false).p:b};
   const one=dd=>Math.min(...ks.map(k=>night(k,dd)));
@@ -268,6 +269,14 @@ function exBase(x,m,d){
   let b=Infinity;for(let i=0;i<366;i++){const v=one(iso(addDays(today,i)));if(v>0&&v<b)b=v}
   return isFinite(b)?b:def;
 }
+/* Jour fermé par l'équipe (doc px de la formule unique/privée, liste off) : le serveur le refuse aussi. */
+function exClosed(x,d){const doc=window.SV&&SV.px&&SV.px['x-'+x.id+'--u'];return !!(doc&&doc.off&&doc.off[d])}
+/* Source du calendrier de date d'une excursion : jours fermés grisés, prix du jour sous le chiffre. */
+window.CalSrc=function(s){
+  const m=/^exc:(.+)$/.exec(s||'');if(!m)return null;const x=findExc(m[1]);if(!x)return null;
+  const mode=()=>B.mode||'';
+  return {closed:d=>exClosed(x,d),price:d=>{const p=eprice(x,mode()||(+x.g?'grp':'priv'),d).price;return p?String(Math.round(p)):''},note:'Prix par personne en MAD, selon le jour.'};
+};
 function eprice(x,m,d){
   const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct;
   const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to);

@@ -689,7 +689,7 @@ function catalogue(): array {
     foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => array_map(fn($b) => ['a' => $b['a'], 'b' => $b['b']], $c['blocks'] ?? [])]; // sin notas ni origen: solo fechas
     $d['cal'] = $cal ?: new stdClass();
     $px = [];
-    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? []]; // sin historial
+    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
@@ -777,7 +777,10 @@ function px_clean(array $d): array {
         $h[] = ['at' => mb_substr((string)($e['at'] ?? ''), 0, 20), 'by' => mb_substr((string)($e['by'] ?? ''), 0, 40), 't' => mb_substr((string)($e['t'] ?? ''), 0, 160), 'a' => $dt($e['a'] ?? null) ? $e['a'] : '', 'b' => $dt($e['b'] ?? null) ? $e['b'] : '',
                 'from' => is_numeric($e['from'] ?? null) ? round((float)$e['from'], 2) : null, 'to' => is_numeric($e['to'] ?? null) ? round((float)$e['to'], 2) : null];
     }
-    return ['days' => (object)$days, 'seasons' => $ss, 'hist' => $h];
+    $off = [];   // jours fermés (excursions et attractions)
+    foreach ((array)($d['off'] ?? []) as $k => $v) if ($dt($k) && $k >= $old && !empty($v) && count($off) < 800) $off[$k] = 1;
+    ksort($off);
+    return ['days' => (object)$days, 'seasons' => $ss, 'off' => (object)$off, 'hist' => $h];
 }
 
 /** Limpia un documento de avis recibido del navegador (tipos, largos, enlace solo de booking.com). */
