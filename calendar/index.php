@@ -214,6 +214,7 @@ if (str_starts_with($path, '/app/api/')) {
         if (!isset($_GET['with'])) json_out($isAdmin ? ['threads' => app_chat_threads($au)] : ['contacts' => app_chat_contacts($au)]);
         $peer = $other((int)$_GET['with']);
         if (!$peer || (app_role($peer) === 'driver') === !$isAdmin) json_out(['thread' => []]);
+        if (!app_chat_allowed($isAdmin ? $au : $peer)) json_out(['thread' => []]);   // conversations anciennes conservées mais masquées
         json_out(['thread' => $isAdmin ? app_chat_thread((int)$peer['id'], (int)$au['id']) : app_chat_thread((int)$au['id'], (int)$peer['id'])]);
     }
     if ($api === 'chat/read' && $method === 'POST') {

@@ -137,6 +137,14 @@ $sFar = array_column(app_services($day), null, 'id')[$rNone . '-out']; ok($sFar[
 app_ping($sFar, $hz, 31.70, -8.10); $sFar = array_column(app_services($day), null, 'id')[$rNone . '-out']; ok($sFar['at_pickup'] === false, 'loin du départ : pas « sur place »');
 /* --- Messagerie de ida y vuelta --- */
 $boss = $bs[0]; $boss2 = $bs[1]; q("DELETE FROM app_msg WHERE kind IN ('msg','reply')");
+/* Por defecto solo Badr es contacto del chófer; el resto de la matriz se prueba con una lista ampliada. */
+$bad = q("SELECT * FROM cal_users WHERE username='badr'")->fetch(); $moh = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
+nt_meta_set('chat_contacts', ''); ok(app_chat_allowed_users() === ['badr'], 'contactos por defecto: solo badr');
+ok(app_chat_send($hz, $moh, 'x') === false && app_chat_send($moh, $hz, 'x') === false, 'chófer↔otra persona de dirección: rechazado en servidor');
+ok(array_column(app_chat_contacts($hz), 'id') === [(int)$bad['id']], 'el chófer solo ve a Badr en contactos');
+ok(app_chat_send($hz, $bad, 'Bonjour Badr') && app_chat_thread((int)$hz['id'], (int)$bad['id']) !== [], 'con Badr sí');
+q('DELETE FROM app_chat'); q('DELETE FROM app_chat_read'); q("DELETE FROM app_msg WHERE kind IN ('msg','reply')");
+nt_meta_set('chat_contacts', $boss['username'] . ',' . $boss2['username']);
 ok(app_chat_send($boss, $hz, 'Salut Hamza, vol à l\'heure') && !app_chat_send($boss, $hz, '   '), 'dirección escribe; un mensaje vacío se rechaza');
 ok(!app_chat_send($boss, $boss2, 'x') && !app_chat_send($hz, $hz, 'x'), 'solo chófer↔dirección');
 ok(app_chat_unread($hz) === 1 && app_chat_unread($boss) === 0 && app_chat_unread($boss2) === 0, 'el chófer ve 1 sin leer; dirección no');
