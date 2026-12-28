@@ -802,11 +802,34 @@ function block_calendar(array $b): bool {
     $doc = cal_update($key, function (array $d) use ($b, &$conflict) {
         foreach ($d['blocks'] as $k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site') return $d; // ya anotada
         foreach ($d['blocks'] as $k) if ($k['a'] < $b['ends_on'] && $b['starts_on'] < $k['b']) $conflict = true;
-        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']];
+        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']] + cal_ext_mark($b);
         return $d;
     }, 'reservation');
     if ($conflict) ical_alerts($key, $doc);
     return $conflict;
+}
+/** Marque « x » d'une date fermée par une réservation prise hors du site (origine : Airbnb, Téléphone…) : l'administration l'affiche comme « Réservation externe ».
+    Elle ne sort jamais vers le site public ni vers l'iCal (ils ne reçoivent que les dates). */
+function cal_ext_mark(array $b): array {
+    $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+    return empty($d['ext']) ? [] : ['x' => (string)($d['ext_src'] ?? '') !== '' ? mb_substr((string)$d['ext_src'], 0, 40) : 'Externe'];
+}
+/** Une seule fois (marqueur « cal_xtag ») : les réservations externes déjà saisies reçoivent la même marque. */
+function cal_ext_tag_once(): void {
+    try {
+        if (function_exists('nt_meta_table')) nt_meta_table();
+        if (q('SELECT 1 FROM meta WHERE k=?', ['cal_xtag'])->fetch()) return;
+        $n = 0;
+        foreach (q("SELECT * FROM bookings WHERE kind='acc' AND gateway='manual' AND status='paid'")->fetchAll() as $b) {
+            $m = cal_ext_mark($b); $key = $b['item_id'] . '--' . $b['unit_id'];
+            if (!$m || !doc_get('cal', $key)) continue;
+            cal_update($key, function (array $d) use ($b, $m, &$n) {
+                foreach ($d['blocks'] as &$k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site' && empty($k['x'])) { $k += $m; $n++; }
+                unset($k); return $d;
+            }, 'reservation');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['cal_xtag', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('cal_ext_tag_once: ' . $e->getMessage()); }
 }
 function unblock_calendar(array $b): void {
     if ($b['kind'] !== 'acc') return;
