@@ -19,7 +19,7 @@ Fotos, textos y precios del admin **no están en GitHub**. Si cambias alguno (en
 Claves, contraseñas, tokens, huellas de contraseña, datos de clientes (nombres, teléfonos, correos, referencias de reserva, documentos), correos personales. Todo repositorio público es leído por cualquiera. Las claves viven en `~/sabor-private` y en `admin/config.local.php`, fuera de Git.
 
 ## Textos de la web
-Breves, editoriales, elegantes y profesionales. Nunca listas largas ni aspecto de documento de texto o de IA. Todo texto nuevo se traduce a FR, EN, ES y AR (`i18n-dict.js`).
+Breves, editoriales, elegantes y profesionales. Nunca listas largas ni aspecto de documento de texto o de IA. Todo texto nuevo se traduce a FR, EN, ES y AR (`i18n-dict.js`, `i18n-ar.js`) y a alemán, ruso, chino, japonés y coreano (`i18n-de.js`, `i18n-ru.js`, `i18n-zh.js`, `i18n-ja.js`, `i18n-ko.js`); `node tests/lang.test.js` avisa si falta alguno.
 
 ## Antes de pedir revisión
 Ejecuta las pruebas de `admin/tests` y `tests`, y sube el `?v=` de `index.html` si cambias JS o CSS (el hosting cachea 7 días).

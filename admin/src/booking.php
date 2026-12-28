@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Reservas: esquema, precio calculado en el servidor, creacion, confirmacion de pago (idempotente),
    correos y bloqueo de calendario. El navegador nunca decide si una reserva esta pagada:
    solo la verificacion servidor-a-servidor con la pasarela (src/pay.php) cambia el estado. */
@@ -31,16 +32,16 @@ function admin_base(): string {
 }
 /** Idioma de la web que tenia el cliente al reservar: el que envia la pagina (ruta /en /es /ar); si falta o no vale, la ruta de la pagina de origen (Referer); si no, FR. */
 function booking_lang(array $in): string {
-    $ok = ['fr', 'en', 'es', 'ar'];
+    $ok = SITE_LANGS;
     $l = is_string($in['lang'] ?? null) ? strtolower(trim($in['lang'])) : '';
-    if (preg_match('/^(fr|en|es|ar)([-_]|$)/', $l, $m)) $l = $m[1];
+    if (preg_match('/^(fr|en|es|ar|de|ru|zh|ja|ko)([-_]|$)/', $l, $m)) $l = $m[1];
     if (in_array($l, $ok, true)) return $l;
     $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
-    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
+    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar|de|ru|zh|ja|ko)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
     return 'fr';
 }
 /** Prefijo de ruta de la web publica para un idioma ('' para FR). */
-function lang_prefix(string $lang): string { return in_array($lang, ['en', 'es', 'ar'], true) ? '/' . $lang : ''; }
+function lang_prefix(string $lang): string { return $lang !== 'fr' && in_array($lang, SITE_LANGS, true) ? '/' . $lang : ''; }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Clé du calendrier de prix d'une attraction (doc `px`) : une clé par formule. Le préfixe « x- » la sépare des logements. */
@@ -501,7 +502,7 @@ function transfer_sanity(array $from, array $to, int $km, int $price, float $rat
 function slot_text(array $d, string $l): string {
     $m = ['h1' => ['fr' => 'Au lever du soleil', 'en' => 'At sunrise', 'es' => 'Al amanecer', 'ar' => 'عند شروق الشمس'],
           'h2' => ['fr' => 'Deux heures après le lever du soleil', 'en' => 'Two hours after sunrise', 'es' => 'Dos horas después del amanecer', 'ar' => 'بعد شروق الشمس بساعتين']];
-    return $m[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
+    return $m[$d['slot'] ?? ''][$l] ?? langx('slot')[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
 }
 function price_booking(array $in): array {
     $kind = (string)($in['kind'] ?? '');
@@ -920,6 +921,7 @@ function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array
         'ar' => ['slot' => 'الموعد', 'pax_l' => 'الأشخاص', 'ref' => 'المرجع', 'service' => 'الخدمة', 'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'veh' => 'السيارة', 'pax' => 'راكب', 'seat' => 'مقعد أطفال', 'flight' => 'الرحلة الجوية', 'stay' => 'الإقامة', 'nights' => 'ليلة', 'arr' => 'ساعة الوصول', 'ci' => 'الوصول ابتداءً من 15:00 والمغادرة قبل 11:00',
                  'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة', 'chauf' => 'سائق خاص'], 'dur' => 'المدة', 'km' => 'كم مشمولة', 'sign' => 'لافتة الاستقبال', 'notes' => 'ملاحظات للسائق'],
     ];
+    $W += langx('voucher');
     $l = isset($W[$lang]) ? $lang : 'fr'; $w = $W[$l]; $d = $b['d'];
     $L = [[$w['ref'], $b['ref']], [$w['service'], mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label']]];
     if ($b['kind'] === 'transfer') {
