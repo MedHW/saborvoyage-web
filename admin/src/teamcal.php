@@ -49,6 +49,24 @@ function tc_cals_clean($v): string {
     $a = is_array($v) ? $v : explode(',', (string)$v);
     return implode(',', array_values(array_filter(array_keys(TC_CALS), fn($k) => in_array($k, $a, true))));
 }
+/** Usuario «poli» del entorno de pruebas (essai): una sola persona de prueba que cambia de rol. SOLO existe con essai_env(); en lo real todo esto responde «no». */
+const POLI_USER = 'poli';
+const POLI_ROLES = ['driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'coord' => 'Coordination', 'boss' => 'Direction'];
+function poli_active(?array $u): bool { return $u !== null && function_exists('essai_env') && essai_env() && strtolower((string)($u['username'] ?? '')) === POLI_USER; }
+function poli_set_role(array $u, string $role): bool {
+    if (!poli_active($u) || !isset(POLI_ROLES[$role])) return false;
+    q('UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope=? WHERE id=?', [$role, in_array($role, ['driver'], true) ? '' : 'tr,ex,ac', $role === 'boss' || $role === 'coord' ? 'edit' : 'view', $role === 'boss' ? 1 : 0, '', (int)$u['id']]);
+    return true;
+}
+function poli_create(string $pw): ?string {
+    if (!essai_env()) return 'Réservé au site de test.';
+    if ($e = pw_strong($pw)) return $e;
+    ensure_tc_schema();
+    if (q('SELECT 1 FROM cal_users WHERE username=?', [POLI_USER])->fetch()) { q('UPDATE cal_users SET pass_hash=?, active=1 WHERE username=?', [pw_hash($pw), POLI_USER]); return null; }
+    q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [POLI_USER, 'Poli', pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]);
+    try { q('UPDATE cal_users SET prof_done=1 WHERE username=?', [POLI_USER]); } catch (Throwable $e) {}
+    return null;
+}
 function tc_role(array $u): string { return isset(TC_ROLES[$u['role'] ?? '']) ? (string)$u['role'] : 'coord'; }
 function tc_user_cals(array $u): array {
     if (tc_role($u) === 'boss') return array_keys(TC_CALS);
