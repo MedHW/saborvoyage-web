@@ -15,6 +15,7 @@ create_schema();
 foreach (['docs', 'meta'] as $t) { try { db()->exec("DELETE FROM $t"); } catch (Throwable $e) {} }
 db()->exec('CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v TEXT NOT NULL)');
 q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', 'test']);
+q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_v1', 'test']);   // fiches de test : pas de passage automatique à 900 / 200
 $d = date('Y-m-d', strtotime('+10 days'));
 doc_put('exc', 'fixe', ['n' => 'Essaouira', 'p' => 900, 'pn' => 2, 'pe' => 200, 'g' => 350, 't' => 'exc'], 't');
 doc_put('exc', 'seule', ['n' => 'Kik', 'p' => 900, 'pn' => 2, 'pe' => 150, 'max' => 6, 't' => 'exc'], 't');
@@ -39,4 +40,15 @@ ok($tot($try('zero', 4)) === 90000, 'frais à 0 : même prix jusqu\'au maximum')
 doc_put('exc', 'vol', ['n' => 'Montgolfière', 'p' => 900, 'pn' => 2, 'pe' => 200, 't' => 'att'], 't');
 doc_put('px', exc_px_key('vol', 'priv'), px_clean(['days' => [$d => 1000]]), 't');
 ok($tot($try('vol', 3)) === 120000, 'prix du jour 1 000 : 3 personnes = 1 200 MAD');
+/* migration du 28-12 : les fiches avec privée + groupe passent à 900 pour 1 à 2, puis 200 ; les autres ne bougent pas ; une seule fois */
+doc_put('exc', 'ballon', ['n' => 'Montgolfière', 'p' => 1200, 'g' => 900, 't' => 'att'], 't');
+q('DELETE FROM meta WHERE k=?', ['exc_fix900_v1']);
+exc_fix900_migrate(true);
+$a = doc_get('exc', 'avant'); $bl = doc_get('exc', 'ballon'); $fx = doc_get('exc', 'fixe'); $se = doc_get('exc', 'seule');
+ok($a['p'] == 900 && $a['pn'] == 2 && $a['pe'] == 200 && $a['g'] == 290, 'migration : Ourika (400 par personne) passe à 900 / 2 / 200, groupe intact');
+ok($bl['p'] == 900 && $bl['pe'] == 200 && $bl['g'] == 900, 'migration : montgolfière aussi');
+ok($fx['pe'] == 200 && $se['pe'] == 150 && doc_get('exc', 'zero')['pe'] == 0, 'migration : fiches déjà réglées ou sans groupe non touchées');
+$bak = json_decode((string)q('SELECT v FROM meta WHERE k=?', ['bak_exc_fix900'])->fetch()['v'], true);
+ok(($bak['avant'] ?? 0) == 400 && ($bak['ballon'] ?? 0) == 1200 && !isset($bak['fixe'], $bak['seule']), 'migration : prix d\'avant gardés (Ourika 400, montgolfière 1 200)');
+ok($tot($try('avant', 4, 'priv')) === 130000 && $tot($try('avant', 2, 'grp')) === 58000, 'après migration : privée 4 personnes = 1 300, groupe inchangé');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);

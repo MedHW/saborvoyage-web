@@ -15,6 +15,7 @@ create_schema();
 foreach (['docs', 'meta'] as $t) { try { db()->exec("DELETE FROM $t"); } catch (Throwable $e) {} }
 db()->exec('CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v TEXT NOT NULL)');
 q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', 'test']);
+q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_v1', 'test']);   // fiches de test : prix privés par personne, sans passage à 900 / 200
 doc_put('exc', 'quad', ['n' => 'Quad', 'p' => 450, 't' => 'att'], 't');
 doc_put('exc', 'duo', ['n' => 'Duo', 'p' => 500, 'g' => 390, 't' => 'att'], 't');
 doc_put('exc', 'essa', ['n' => 'Essaouira', 'p' => 430, 't' => 'exc'], 't');
