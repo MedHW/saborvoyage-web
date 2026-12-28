@@ -9,7 +9,7 @@ const p=(...a)=>a[i];
 const ru=(n,a,b,c)=>{n=Math.abs(+n)%100;const d=n%10;return n>10&&n<20?c:d===1?a:d>=2&&d<=4?b:c};
 const de=(n,a,b)=>+n===1?a:b;
 const dot=m=>m[0].endsWith('.')?p('。','。','.','.','.'):'';
-const city=s=>s.replace(/Marrakech|Casablanca|Rabat|Fès|Tanger|Agadir|Essaouira|Ouarzazate/g,x=>t(x));
+const city=s=>s.replace(/Marrakech|Casablanca|Rabat|Fès|Tanger|Agadir|Essaouira|Ouarzazate|Tétouan|Meknès|Chefchaouen|Errachidia|Taghazout|Mohammedia/g,x=>t(x));
 const iata=x=>x?' ('+x+')':'';
 /* « 30 min », « 2 h » */
 const dur=x=>x.replace('min',p('分钟','分','분','мин','Min.')).replace(/\bh\b/,p('小时','時間','시간','ч','Std.'));

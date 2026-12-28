@@ -8,7 +8,7 @@
   var X = {
     all: ['Tout', 'All', 'Todo'], tr: ['Transferts', 'Transfers', 'Transfers'], ac: ['Logements', 'Stays', 'Alojamientos'], ex: ['Excursions', 'Excursions', 'Excursiones'],
     who: ['Toute l\'équipe', 'Whole team', 'Todo el equipo'], none: ['À attribuer', 'To assign', 'Por asignar'], dr: ['Chauffeurs', 'Drivers', 'Chóferes'], ms: ['Gestionnaires de logements', 'Stay managers', 'Gestores de alojamientos'], mt: ['Gestionnaires d\'excursions', 'Tour managers', 'Gestores de excursiones'],
-    q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Planning', 'Schedule', 'Plan'], list: ['Liste', 'List', 'Lista'],
+    q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Horaire', 'Timeline', 'Horario'], list: ['Liste', 'List', 'Lista'],
     byt: ['Par heure', 'By time', 'Por hora'], byp: ['Par personne', 'By person', 'Por persona'], on: ['Filtres actifs', 'Active filters', 'Filtros activos'], clear: ['Tout afficher', 'Show all', 'Mostrar todo'],
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
@@ -23,9 +23,6 @@
     kac: ['Logement', 'Stay', 'Alojamiento'], lg: ['Appartement', 'Apartment', 'Apartamento'], ci: ['Arrivée', 'Check-in', 'Entrada'], co: ['Départ', 'Check-out', 'Salida'], ha: ['Heure d\'arrivée', 'Arrival time', 'Hora de llegada'],
     og: ['Réservé par', 'Booked through', 'Reservado por'], acn: ['Ces nuits seront fermées sur le site, et sur Airbnb et Booking à leur prochaine lecture.', 'These nights will be closed on the website, and on Airbnb and Booking at their next sync.', 'Estas noches quedarán cerradas en la web, y en Airbnb y Booking en su próxima lectura.'],
     cob: ['Le départ doit être après l\'arrivée.', 'Check-out must be after check-in.', 'La salida debe ser posterior a la entrada.'], acnone: ['Aucun logement enregistré.', 'No stay registered.', 'No hay alojamientos.'],
-    oct: ['Occupation des logements', 'Stay occupancy', 'Ocupación de alojamientos'], ocf: ['Tous les logements sont libres sur cette période.', 'Every stay is free in this period.', 'Todos los alojamientos están libres en este periodo.'],
-    ocl: ['libres', 'free', 'libres'], ocn: ['nuits fermées', 'nights closed', 'noches cerradas'], ocfree: ['Libre', 'Free', 'Libre'], occf: ['Deux origines en même temps', 'Two sources at once', 'Dos orígenes a la vez'],
-    s_site: ['Réservé sur le site', 'Booked on the website', 'Reservado en la web'], s_ext: ['Réservation externe', 'External booking', 'Reserva externa'], s_manuel: ['Bloqué à la main', 'Blocked by hand', 'Bloqueado a mano'], s_airbnb: ['Airbnb', 'Airbnb', 'Airbnb'], s_booking: ['Booking.com', 'Booking.com', 'Booking.com'], s_autre: ['Autre plateforme', 'Other platform', 'Otra plataforma'],
     sv: ['Ajouter', 'Add', 'Añadir'], plc: ['Hôtel, riad, adresse ou aéroport', 'Hotel, riad, address or airport', 'Hotel, riad, dirección o aeropuerto'], gnote: ['Seul le propriétaire fixe le gain.', 'Only the owner sets the earnings.', 'Solo el propietario fija la ganancia.']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
@@ -123,48 +120,9 @@
     }).catch(function () {});
   }
   var loadedAny = false;
-  function refresh() { tools(); banner(); paintList(); hint(); occ(); }
+  function refresh() { tools(); banner(); paintList(); hint(); }
 
-  /* ---------- occupation des logements : toutes les nuits fermées, quelle que soit l'origine (même calendrier que le site et l'iCal) ---------- */
-  var ob = document.getElementById('cdr-occ'), oc = { key: '', data: null, stale: true, seq: 0 }, OS = ['site', 'ext', 'manuel', 'airbnb', 'booking', 'autre'];
   function addD(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
-  function occWin() {
-    if (!cal) return null; var s = span();
-    if (cal.view === 'month') { var f = cal.date.slice(0, 8) + '01'; return [f, new Date(Date.UTC(+f.slice(0, 4), +f.slice(5, 7), 0, 12)).toISOString().slice(0, 10)]; }
-    return [s[0], addD(s[0], 13)];
-  }
-  function occ() {
-    if (!ob) return; var w = occWin();
-    if (!w || F.g === 'tr' || F.g === 'ex') { ob.hidden = true; return; }
-    var key = w[0] + '|' + w[1];
-    if (oc.key === key && !oc.stale) { occPaint(w); return; }
-    oc.key = key; oc.stale = false; var my = ++oc.seq;
-    fetch('/calendriers/occ.json?from=' + w[0] + '&to=' + w[1], { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (j) { if (my !== oc.seq) return; oc.data = j; occPaint(w); }).catch(function () { if (my === oc.seq) { oc.stale = true; ob.hidden = true; } });
-  }
-  function occPaint(w) {
-    var j = oc.data; if (!j || !j.units) { ob.hidden = true; return; }
-    var days = [], d = w[0]; while (d <= w[1]) { days.push(d); d = addD(d, 1); }
-    var by = {}; j.blocks.forEach(function (b) { (by[b.k] = by[b.k] || []).push(b); });
-    var loc = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[L], fd = function (x) { return new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
-    var tip = function (b) { return T('s_' + b.s) + (b.o ? ' · ' + b.o : '') + (b.t ? ' · ' + b.t : '') + (b.ref ? ' · ' + b.ref : '') + ' · ' + fd(b.a) + ' → ' + fd(b.b); };
-    var busy = j.units.filter(function (x) { return by[x.k]; }), used = {};
-    var rows = busy.map(function (x) {
-      var n = 0, cells = days.map(function (s) {
-        var c = by[x.k].filter(function (b) { return b.a <= s && s < b.b; }); if (!c.length) return '<i data-d="' + s + '" title="' + esc(fd(s) + ' : ' + T('ocfree')) + '"></i>';
-        n++; var src = {}; c.forEach(function (b) { src[b.s] = 1; used[b.s] = 1; }); var conf = Object.keys(src).length > 1; if (conf) used.conf = 1;
-        var ref = B.resa && c[0].ref ? ' data-ref="' + esc(c[0].ref) + '"' : '';
-        return '<i class="' + (conf ? 'o-conf' : 'o-' + c[0].s) + (s === cal.date ? ' cur' : '') + '" data-d="' + s + '"' + ref + ' title="' + esc(fd(s) + ' : ' + c.map(tip).join(' + ')) + '"></i>';
-      }).join('');
-      return '<div class="cdr-or"><span class="cdr-on2" title="' + esc(x.n) + '">' + esc(x.n) + '</span><span class="cdr-os">' + cells + '</span><em>' + n + '</em></div>';
-    }).join('');
-    var head = '<div class="cdr-or cdr-oh"><span class="cdr-on2"></span><span class="cdr-os">' + days.map(function (s, i) { return '<i class="' + (s === cal.date ? 'cur' : '') + (s === B.today ? ' td' : '') + '">' + (days.length <= 16 || i % 2 === 0 || s === cal.date ? +s.slice(8) : '') + '</i>'; }).join('') + '</span><em></em></div>';
-    var leg = OS.filter(function (k) { return used[k]; }).map(function (k) { return '<span><i class="o-' + k + '"></i>' + esc(T('s_' + k)) + '</span>'; }).join('') + (used.conf ? '<span><i class="o-conf"></i>' + esc(T('occf')) + '</span>' : '');
-    var h = '<header><h2>' + esc(T('oct')) + '</h2><p>' + esc(fd(w[0]) + ' → ' + fd(w[1])) + ' · ' + (j.units.length - busy.length) + ' / ' + j.units.length + ' ' + esc(T('ocl')) + '</p></header>'
-      + (busy.length ? '<div class="cdr-og">' + head + rows + '</div><p class="cdr-ol">' + leg + '</p>' : '<p class="cdr-oe">' + esc(T('ocf')) + '</p>');
-    if (ob._h !== h) { ob.innerHTML = h; ob._h = h; } ob.hidden = false;
-  }
-  if (ob) ob.addEventListener('click', function (x) { var c = x.target.closest('i[data-d]'); if (!c) return; if (c.dataset.ref) { location.href = '/reservations/' + encodeURIComponent(c.dataset.ref); return; } cal.go(c.dataset.d, null, 0); });
 
   /* ---------- données ---------- */
   function load(from, to) {
@@ -172,7 +130,7 @@
       Object.keys(all).forEach(function (k) { if (all[k].date >= from && all[k].date <= to) delete all[k]; });
       (j.ev || []).forEach(function (e) { all[e.id] = e; });
       if (from === to) loadedDay = from; else if (cal && cal.view === 'day') loadedDay = cal.date;
-      loadedAny = true; nxKey = ''; oc.stale = true; setTimeout(refresh, 0); return j.ev || [];
+      loadedAny = true; nxKey = ''; setTimeout(refresh, 0); return j.ev || [];
     });
   }
   function isStay(e) { return e.kc === 'ci' || e.kc === 'co'; }
@@ -221,7 +179,7 @@
     var d = (adPre && adPre.d) || (cal ? cal.date : B.today); if (d < B.today) d = B.today; var pt = adPre && adPre.t || '';
     var tr = adKind === 'transfer', ac = adKind === 'acc', seg = function (k, l) { return '<button type="button" role="tab" aria-selected="' + (adKind === k) + '" data-ak="' + k + '">' + esc(T(l)) + '</button>'; };
     var h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist">' + seg('transfer', 'ktr') + seg('exc', 'kex') + seg('acc', 'kac') + '</div>';
-    if (ac) h += '<label class="sv-f full"><span>' + esc(T('lg')) + '</span><select name="acc" required><option value="">' + esc(B.accs.length ? T('drc') : T('acnone')) + '</option>' + B.accs.map(function (x) { return '<option value="' + esc(x.v) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
+    if (ac) h += '<label class="sv-f full"><span>' + esc(T('lg')) + '</span><select name="acc" required><option value="">' + esc(B.accs.length ? T('drc') : T('acnone')) + '</option>' + B.accs.map(function (x) { return '<option value="' + esc(x.v) + '"' + (adPre && adPre.acc === x.v.replace('|', '--') ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
       + fld(T('ci'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('co'), 'end', 'date', 'required min="' + B.today + '"', nextDay(d))
       + '<label class="sv-f"><span>' + esc(T('og')) + '</span><select name="origin" required><option value="">' + esc(T('drc')) + '</option>' + Object.keys(B.origins).map(function (k) { return '<option value="' + esc(k) + '">' + esc(B.origins[k]) + '</option>'; }).join('') + '</select></label>'
       + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"') + fld(T('px'), 'pax', 'number', 'min="1" max="20" required', '2') + fld(T('ha'), 'time', 'time', '', '15:00')
@@ -247,7 +205,7 @@
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (z) {
         f.classList.remove('wait'); if (!z[0] || !z[1].ok) { m.textContent = (z[1] && z[1].error) || T('bad'); return; }
-        ad.hide(); cal.go(z[1].date, null, 0); cal.refresh();
+        ad.hide(); cal.go(z[1].date, null, 0); cal.refresh(); if (plan) plan.reload();
       }).catch(function () { f.classList.remove('wait'); m.textContent = T('bad'); });
   }
   if (ad) {
@@ -297,12 +255,47 @@
   /* la vue Mois et Semaine rafraîchissent aussi le bandeau */
   root.addEventListener('click', function (x) { var p = x.target.closest('[data-pick]'); if (p && pk && pk.box.contains(p)) { pick(p.dataset.pick); return; } setTimeout(refresh, 60); });
   tools(); banner();
+  /* ---------- planning : une ligne par appartement, une colonne par jour (admplan.js). Mêmes données que le reste : occ.json pour les nuits, cal.json pour les services et les noms que ce compte voit déjà. ---------- */
+  var plEl = document.getElementById('cdr-plan'), wrap = root.closest('.cdr'), md = document.getElementById('cdr-mode'), plan = null, view = 'plan', pe = {}, pnm = {};
+  try { if (localStorage.getItem('cdr_view') === 'agenda') view = 'agenda'; } catch (x) {}
+  function get(u) { return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function jpost(u, body) {
+    return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': B.csrf }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(''); return j; }); });
+  }
+  function planMount() {
+    plan = window.AdmPlan.mount(plEl, {
+      today: B.today, lang: L, can: { block: !!B.block, add: !!(B.add && ad && B.accs && B.accs.length) },
+      fetchOcc: function (from, to) {
+        return Promise.all([get('/calendriers/occ.json?from=' + from + '&to=' + to), get('/calendriers/cal.json?from=' + addD(from, -30) + '&to=' + to).catch(function () { return { ev: [] }; })]).then(function (z) {
+          pe = {}; pnm = {};
+          (z[1].ev || []).forEach(function (e) { if (isStay(e)) { if (e.ref && e.client) pnm[e.ref] = e.client; } else if (e.date >= from) (pe[e.date] = pe[e.date] || []).push(e.kc); });
+          return z[0];
+        });
+      },
+      services: function (d) { return pe[d] || []; }, name: function (ref) { return pnm[ref] || ''; },
+      onDay: function (d) { setView('agenda', d); },
+      onAdd: function (k, d) { adKind = 'acc'; addForm({ d: d, acc: k }); },
+      onOpen: B.resa ? function (ref) { location.href = '/reservations/' + encodeURIComponent(ref); } : null,
+      block: function (k, a, b, t) { return jpost('/api/ical/block', { key: k, a: a, b: b, t: t }); },
+      unblock: function (k, a, b) { return jpost('/api/ical/unblock', { key: k, a: a, b: b, src: 'manuel' }); }
+    });
+  }
+  function setView(v, day) {
+    view = v; try { localStorage.setItem('cdr_view', v); } catch (x) {}
+    if (wrap) wrap.classList.toggle('cdr-pl', v === 'plan'); plEl.hidden = v !== 'plan';
+    if (md) Array.prototype.forEach.call(md.querySelectorAll('[data-mode]'), function (b) { b.setAttribute('aria-selected', String(b.dataset.mode === v)); });
+    if (v === 'plan') { if (!plan) planMount(); else plan.reload(); }
+    else { if (day) cal.go(day, 'day', 0); setTimeout(refresh, 0); }
+  }
+  if (plEl && window.AdmPlan) { if (md) md.addEventListener('click', function (x) { var b = x.target.closest('[data-mode]'); if (b && b.dataset.mode !== view) setView(b.dataset.mode); }); setView(view); }
+  else if (md) md.hidden = true;
   /* Temps réel léger : toutes les 3 s une empreinte minuscule ; le calendrier ne se recharge que si quelque chose a changé. Onglet en arrière-plan : pause. */
   var ver = null, busy = false;
   function tick() {
     if (document.hidden || busy) return; busy = true;
     fetch('/calendriers/ver.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && j.v) { if (ver !== null && j.v !== ver) cal.refresh(); ver = j.v; }
+      if (j && j.v) { if (ver !== null && j.v !== ver) { cal.refresh(); if (plan && view === 'plan') plan.reload(); } ver = j.v; }
     }).catch(function () {}).then(function () { busy = false; });
   }
   setInterval(tick, 3000); document.addEventListener('visibilitychange', tick); tick();
