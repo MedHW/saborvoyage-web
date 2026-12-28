@@ -241,6 +241,20 @@ function tarif_conf(): array {
         $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $pr = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
         if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
     }
+    /* Supplément « hôtels de luxe » (admin : Transferts > Hôtels de luxe) : un montant ajouté à chaque trajet dont le départ OU l'arrivée est l'un de ces lieux.
+       Chaque lieu = un point (lat, lng) et un rayon en mètres ; 'ref' = le même hôtel dans le catalogue du site (ses coordonnées comptent aussi). */
+    $lx = is_array($c['lux'] ?? null) ? $c['lux'] : [];
+    $lxp = (int)round((float)str_replace(',', '.', (string)($lx['price'] ?? 50)));
+    $lux = ['on' => !in_array($lx['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'price' => $lxp > 0 && $lxp < 100000 ? $lxp : 50, 'list' => []];
+    foreach (is_array($lx['list'] ?? null) ? array_slice($lx['list'], 0, 200) : [] as $r) {
+        if (!is_array($r)) continue;
+        $la = (float)($r['lat'] ?? 0); $ln = (float)($r['lng'] ?? 0); $nm = s_clean($r['n'] ?? '', 80);
+        if ($nm === '' || !($la > 20 && $la < 37 && $ln > -18 && $ln < 0)) continue;
+        $own = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
+        $lux['list'][] = ['n' => $nm, 'lat' => round($la, 6), 'lng' => round($ln, 6), 'r' => max(50, min(1000, (int)round((float)($r['r'] ?? 200)) ?: 200)),
+                          'price' => $own > 0 && $own < 100000 ? $own : null, 'ref' => preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($r['ref'] ?? ''))),
+                          'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
+    }
     /* coefficient par véhicule appliqué au prix au km (1 = le tarif de base) ; vide = calculé d'après les tranches fixes */
     $mult = [];
     foreach (is_array($c['mult'] ?? null) ? $c['mult'] : [] as $vid => $m) { $m = (float)str_replace(',', '.', (string)$m); if ($m > 0 && $m <= 20) $mult[(string)$vid] = $m; }
@@ -256,7 +270,7 @@ function tarif_conf(): array {
                         'lead_city' => $lc !== null && $lc >= 0 ? (int)min(10080, round($lc)) : null, 'lead_out' => $lo !== null && $lo >= 0 ? (int)min(10080, round($lo)) : null];
     }
     return ['cities' => $cities, 'lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
-            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs, 'special' => $special, 'mult' => $mult,
+            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs, 'special' => $special, 'lux' => $lux, 'mult' => $mult,
             /* trajet très court dans une même ville (hors aéroport) : prix fixe unique, tous véhicules */
             'short_on' => !in_array($c['short_on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'short_km' => max(1, min(50, (float)str_replace(',', '.', (string)($c['short_km'] ?? 5)) ?: 5)),
             'short_price' => (int)max(1, min(100000, round((float)str_replace(',', '.', (string)($c['short_price'] ?? 50)) ?: 50)))];
@@ -295,6 +309,28 @@ function special_fare(array $conf, float $la1, float $ln1, float $la2, float $ln
         if ($r['both'] && tarif_end_at($r['from'], $la2, $ln2, $c2) && tarif_end_at($r['to'], $la1, $ln1, $c1)) return $r['price'];
     }
     return null;
+}
+/** Distance à vol d'oiseau, en mètres. */
+function meters_between(float $la1, float $ln1, float $la2, float $ln2): float {
+    $r = fn($x) => $x * M_PI / 180; $h = sin($r($la2 - $la1) / 2) ** 2 + cos($r($la1)) * cos($r($la2)) * sin($r($ln2 - $ln1) / 2) ** 2;
+    return 2 * 6371000 * asin(min(1, sqrt($h)));
+}
+/** Supplément « hôtel de luxe » d'un trajet : ['c' => dirhams, 'n' => nom de l'hôtel] ou null. Compté UNE fois par trajet, même si les deux bouts sont dans la liste (le plus élevé des deux).
+ *  Décidé d'après les coordonnées que le serveur a vérifiées, jamais d'après le nom envoyé par le navigateur. */
+function lux_fare(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?array {
+    $lx = $conf['lux'] ?? null; if (!$lx || !$lx['on'] || !$lx['list']) return null;
+    $best = null; $base = null;
+    foreach ($lx['list'] as $h) {
+        if (!$h['on']) continue;
+        $pts = [[$h['lat'], $h['lng']]];
+        if ($h['ref'] !== '') { $base ??= loc_base(); if (isset($base[$h['ref']])) $pts[] = [$base[$h['ref']]['lat'], $base[$h['ref']]['lng']]; }
+        $hit = false;
+        foreach ($pts as $p) foreach ([[$la1, $ln1], [$la2, $ln2]] as $e) if (meters_between($p[0], $p[1], $e[0], $e[1]) <= $h['r']) { $hit = true; break 2; }
+        if (!$hit) continue;
+        $c = $h['price'] ?? $lx['price'];
+        if ($best === null || $c > $best['c']) $best = ['c' => $c, 'n' => $h['n']];
+    }
+    return $best;
 }
 function near_rak_airport(float $la, float $ln): bool { $r = loc_base()['rak'] ?? null; return $r && haversine_km([$la, $ln], [$r['lat'], $r['lng']]) / 1.3 <= 3; }
 /** Kilomètres par la route. Ordre : tarif entre deux villes fixé dans l'admin, cache, Google/openrouteservice (clés), OSRM public, estimation sur la carte. Retourne [km, minutes, source]. */
@@ -355,7 +391,9 @@ function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air']
           : ($inter || $km >= $conf['out_km'] ? ($own['lead_out'] ?? $conf['lead_out']) : ($own['lead_city'] ?? $conf['lead_city']));
     $sp = special_fare($conf, $la1, $ln1, $la2, $ln2);
-    return ['rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
+    $lux = lux_fare($conf, $la1, $ln1, $la2, $ln2);
+    return ['lux' => $lux ? $lux['c'] : 0, 'lux_n' => $lux ? $lux['n'] : '',   /* supplément hôtel de luxe, par trajet, en plus de n'importe quel tarif */
+            'rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
             'special' => $sp !== null,   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
             'short' => $sp ?? short_fare($conf, $c1, $inter, $km, near_airport($la1, $ln1) || near_airport($la2, $ln2))];
 }
@@ -609,12 +647,13 @@ function price_booking(array $in): array {
         $san = $ti['special'] ? ['reject' => null, 'alerts' => []] : transfer_sanity($from, $to, $km, $p, $ti['rate'], $vm, (string)$ti['src']);   /* prix fixé à la main dans l'admin : pas de contrôle au km */
         if ($san['reject']) throw new BookingError($san['reject'], 400, ['code' => 'place']);
         $from['alert'] = array_merge($from['alert'], $san['alerts']);
-        $one = (int)round($p * 100); $back = (int)round($pb * 100);
+        $lux = (int)$ti['lux'];   /* supplément hôtel de luxe : ajouté après les contrôles de prix, une fois par trajet (donc deux fois pour un aller-retour) */
+        $one = (int)round(($p + $lux) * 100); $back = (int)round(($pb + $lux) * 100);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one + ($ret ? $back : 0),
                 'details' => ['tkind' => $tk, 'from' => ['name' => $from['name'], 'city' => $from['city'], 'lat' => $from['lat'], 'lng' => $from['lng'], 'src' => $from['src']], 'to' => ['name' => $to['name'], 'city' => $to['city'], 'lat' => $to['lat'], 'lng' => $to['lng'], 'src' => $to['src']], 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
                               'alerts' => array_merge($from['alert'], $to['alert']), 'notes' => array_merge($from['note'], $to['note']), 'map' => map_link($from, $to),
-                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back]];
+                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back] + ($lux > 0 ? ['lux_c' => $lux * 100, 'lux_n' => (string)$ti['lux_n']] : [])];
     }
     throw new BookingError('Type de réservation inconnu.');
 }
