@@ -127,6 +127,11 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
     $a = q("SELECT * FROM users WHERE username=? AND active=1 AND role='owner'", [$an])->fetch();
     return $a ?: null;
 }
+/** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
+ *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+function app_guesser_ok(?array $u): bool {
+    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+}
 function app_role(?array $u): ?string {
     if (!$u) return null;
     $r = tc_role($u);
@@ -149,7 +154,7 @@ function app_driver_tabs(bool $fleet): array { return $fleet ? ['day', 'crew', '
 function app_tabs(array $u): array {
     switch (app_role($u)) {
         case 'driver': return app_driver_tabs(app_is_fleet($u));
-        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
+        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
     return [];
