@@ -765,12 +765,46 @@ app('mohamed', $sh); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => tru
 app('recep', $sh); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'limited' && $sh->go("$A/reservations")[0] !== 200 && $sh->go("$A/stats")[0] !== 200, 'compartido · vuelve recepción al mismo navegador: solo lo suyo, nada del propietario');
 app('chofer', $sh); ok($sh->go("$C/app/api/admin/link", ['_json' => true])[0] === 403, 'compartido · entra un chófer en ese navegador: sin enlace al admin');
 
+/* ---------- Propietarios: una sola contraseña (la del admin vale en la app). Solo ellos, cada uno la SUYA ---------- */
+$setA = function (string $an, string $pw) { q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash($pw), $an]); };
+$who = function (Nav $b) use ($C, $day): string { $j = json_decode((string)$b->go("$C/app/api/day?d=$day")[1], true); return (string)($j['me']['name'] ?? ''); };
+$N1 = 'nueva-clave-admin2'; $N2 = 'nueva-clave-admin1';
+$old = app('mohamed'); ok($code === 200, 'una clave · mohamed entra con su clave de la app');
+$setA('admin2', $N1); $setA('admin', $N2);
+$b1 = app('mohamed', null, $N1); ok($code === 200 && $who($b1) === 'Mohamed', "una clave · la clave nueva del admin abre la app de mohamed ($code)");
+ok($old->go("$C/app/api/day?d=$day")[0] === 401, 'una clave · al cambiar, los aparatos abiertos con la clave antigua se cierran');
+app('mohamed'); ok($code === 401, 'una clave · la clave antigua de la app ya no vale');
+$b2 = app('admin2', null, $N1); ok($code === 200 && $who($b2) === 'Mohamed', "una clave · escribir «admin2» abre la app de mohamed ($code)");
+$b3 = app('admin', null, $N2); ok($code === 200 && $who($b3) === 'Badr', "una clave · escribir «admin» abre la app de badr, no la de mohamed ($code)");
+app('badr', null, $N1); ok($code === 401, 'una clave · la clave de admin2 no abre la app de badr');
+app('mohamed', null, $N2); ok($code === 401, 'una clave · la clave de admin no abre la app de mohamed');
+app('admin2', null, 'otra-clave-mala'); ok($code === 401, 'una clave · una clave equivocada no entra');
+foreach (['chofer', 'coordi', 'recep', 'otro', 'mohamed2'] as $w) { db()->exec('DELETE FROM attempts'); app($w, null, $N1); ok($code === 401, "una clave · la clave del propietario no abre la cuenta de $w"); app($w); ok($code === 200, "una clave · $w sigue entrando con la suya"); }
+app('jefe'); ok($code === 401, 'una clave · otro propietario del admin, no ligado a la app, no entra en la app');
+app('gestor'); ok($code === 401, 'una clave · un gestor del admin no entra en la app');
+/* la cuenta de administración manda: desactivada o sin rango de propietario, su clave no abre la app */
+db()->exec('DELETE FROM attempts'); $N3 = 'tercera-clave-admin2'; $setA('admin2', $N3);
+q("UPDATE users SET active=0 WHERE username='admin2'"); app('mohamed', null, $N3); ok($code === 401, 'una clave · admin desactivado: su clave no abre la app'); q("UPDATE users SET active=1 WHERE username='admin2'");
+q("UPDATE users SET role='manager' WHERE username='admin2'"); app('admin2', null, $N3); ok($code === 401, 'una clave · admin sin rango de propietario: su clave no abre la app'); q("UPDATE users SET role='owner' WHERE username='admin2'");
+q("UPDATE cal_users SET active=0 WHERE username='mohamed'"); app('admin2', null, $N3); ok($code === 401, 'una clave · acceso de la app desactivado: la clave del admin no lo reabre'); q("UPDATE cal_users SET active=1 WHERE username='mohamed'");
+db()->exec('DELETE FROM attempts'); $b4 = app('mohamed', null, $N3); ok($code === 200 && $who($b4) === 'Mohamed', 'una clave · con todo en regla, vuelve a entrar');
+$setA('admin2', PW); $setA('admin', PW); q("UPDATE cal_users SET pass_hash=? WHERE username IN ('mohamed','badr')", [pw_hash(PW)]); db()->exec("DELETE FROM attempts");
+
 /* la app instalada puede enseñar el admin dentro; nadie más */
 require_once "$root/src/views.php";
 ok(app_native_origin('https://calendar.saborvoyage.com') === 'https://app.saborvoyage.com' && app_native_origin('https://calendar-essai.saborvoyage.com') === 'https://app.saborvoyage.com', 'marco · la app instalada tiene una sola dirección interna');
 ok(app_native_origin('http://calendar.saborvoyage.com') === '' && app_native_origin('https://calendar.saborvoyage.com.evil.test/x') === '' && app_native_origin('https://evil.test') === '' && app_native_origin($C) === '', 'marco · ninguna otra dirección gana el derecho');
 $ch = curl_init("$A/login"); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_PROXY => '']); $lh = (string)curl_exec($ch);
 ok(preg_match("/frame-ancestors 'self' " . preg_quote($C, '/') . ";/", $lh) === 1, 'marco · el admin solo se deja enmarcar por el calendario (y la app instalada en el dominio real)');
+
+/* ---------- Pantallas de la app instalada (se actualiza sola): públicas, iguales para todos y sin nada privado ---------- */
+[$uc, $ub, $uj] = (new Nav)->go("$C/app/www.json");
+ok($uc === 200 && preg_match('/^[a-f0-9]{16}$/', (string)($uj['id'] ?? '')) === 1 && $uj['min'] >= 19, 'app instalada · el servidor dice cuál es la versión sin pedir sesión');
+[$zc, $zb] = (new Nav)->go("$C/app/www/{$uj['id']}.zip"); ok($zc === 200 && hash('sha256', $zb) === $uj['sha256'], 'app instalada · la descarga coincide con su huella');
+$zf = "$tmp/www.zip"; file_put_contents($zf, $zb); $z = new ZipArchive(); $z->open($zf); $zn = []; for ($i = 0; $i < $z->numFiles; $i++) $zn[] = $z->getNameIndex($i);
+ok(in_array('assets/app.js', $zn, true) && !preg_grep('/\.php|config|storage|uploads|\.\./i', $zn), 'app instalada · dentro solo hay pantallas, ningún código del servidor ni archivo subido');
+foreach (['0000000000000000.zip', '..%2f..%2fconfig.local.php', $uj['id'] . '.zip/x', ''] as $bad) { [$c, $b] = (new Nav)->go("$C/app/www/$bad"); ok(!str_starts_with($b, 'PK') && !str_contains($b, 'test-secret') && !str_contains($b, '<?php'), "app instalada · «/app/www/{$bad}» no entrega nada ($c)"); }
+foreach (['mohamed', 'hamza'] as $w) { $a = app($w); ok($a->go("$C/app/www.json")[1] === $ub, "app instalada · $w recibe la misma versión que cualquiera"); }
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
