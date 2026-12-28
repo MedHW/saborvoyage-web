@@ -244,6 +244,15 @@ if (str_starts_with($path, '/app/api/')) {
         } catch (TaskError $e) { json_out(['error' => $e->getMessage()], $e->http); }
     }
     if ($api === 'reviews' && $method === 'GET') { if (!tc_sees_money($au)) json_out(['error' => 'forbidden'], 403); json_out(['tasks' => task_list('sent')]); }
+    /* --- solde encaissé sur place : direction seulement (ceux qui voient les montants), jamais réception, coordination ni chauffeur --- */
+    if ($api === 'collect') {
+        if ($method !== 'POST') json_out(['error' => 'method'], 405);
+        if (!tc_sees_money($au) || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        $ref = (string)($in['ref'] ?? ''); $b = preg_match('/^SV-[A-Z0-9]{7}$/', $ref) ? booking_get($ref) : null;
+        if (!$b) json_out(['error' => 'notfound'], 404);
+        $res = booking_collect($b, (string)($in['how'] ?? ''), ['id' => null, 'username' => 'cal:' . $au['username'], 'name' => tc_label($au)], 'depuis l\'application');
+        isset($res['ok']) ? json_out(['ok' => true]) : json_out(['error' => $res['err']], isset(B_COLLECT[(string)($in['how'] ?? '')]) ? 409 : 400);
+    }
     /* --- actions sur un service --- */
     if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note', 'cico'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');

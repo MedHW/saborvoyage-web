@@ -463,6 +463,7 @@ function task_review(array $by, string $ev, string $do, string $note, array $in 
     $s = json_decode((string)$t['snap'], true) ?: []; $d = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$t['uid']])->fetch();
     if ($d) app_notify((int)$d['id'], $do === 'ok' ? 'approved' : 'returned', app_t($do === 'ok' ? 'approved' : 'returned', app_lang_of($d), trim(($s['time'] ?? '') . ' ' . ($s['from'] ?? $s['label'] ?? ''))), $note, $ev, 'rvd:' . $ev . ':' . bin2hex(random_bytes(3)), $by['name']);
     app_rev_bump();
+    if ($do === 'ok' && function_exists('booking_collect_from_task')) { try { booking_collect_from_task((string)(($s['ref'] ?? '') ?: substr($ev, 0, 10)), ['id' => $by['id'] ?? null, 'username' => (string)$by['username'], 'name' => (string)$by['name']]); } catch (Throwable $e) {} }   // le chauffeur a tout encaissé : la réservation passe « solde encaissé »
     return task_get($ev);
 }
 
