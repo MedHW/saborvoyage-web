@@ -23,7 +23,7 @@ function tc_login_page(string $err = '', string $user = ''): never {
       . '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'
       . '<label class="f"><span>Utilisateur</span><input name="username" value="' . h($user) . '" autocomplete="username" autocapitalize="none" required autofocus></label>'
       . '<label class="f"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label>'
-      . '<label class="ck"><input type="checkbox" name="keep" value="1"> Rester connecté (90 jours sur cet appareil)</label>'
+      . '<label class="ck"><input type="checkbox" name="keep" value="1"> Rester connecté sur cet appareil</label>'
       . ($err ? '<p class="er">' . h($err) . '</p>' : '') . '<button class="bt">Entrer</button></form></main>');
 }
 
@@ -105,9 +105,10 @@ if (str_starts_with($path, '/app/api/')) {
         if (!is_array($in)) json_out(['error' => 'json'], 400);
     }
     if ($api === 'login' && $method === 'POST') {
-        [$au, $err] = app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), !empty($in['keep']));
+        $native = !empty($in['native']);   // application installée : toujours « rester connecté », et elle garde aussi le jeton de son côté
+        [$au, $err, $tk] = array_pad(app_login((string)($in['username'] ?? ''), (string)($in['password'] ?? ''), $native || !empty($in['keep'])), 3, '');
         if ($au) { session_regenerate_id(true); $_SESSION['tc_uid'] = (int)$au['id']; $_SESSION['tc_pv'] = pw_mark($au); $_SESSION['tc_seen'] = time(); } // y el calendario también queda abierto
-        $au ? json_out(['ok' => true]) : json_out(['error' => $err ?: 'auth'], 401);
+        $au ? json_out(['ok' => true] + ($native ? ['tok' => $tk] : [])) : json_out(['error' => $err ?: 'auth'], 401);
     }
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
@@ -218,6 +219,7 @@ if (str_starts_with($path, '/app/api/')) {
         if (!isset($_GET['with'])) json_out($isAdmin ? ['threads' => app_chat_threads($au)] : ['contacts' => app_chat_contacts($au)]);
         $peer = $other((int)$_GET['with']);
         if (!$peer || (app_role($peer) === 'driver') === !$isAdmin) json_out(['thread' => []]);
+        if (!app_chat_allowed($isAdmin ? $au : $peer)) json_out(['thread' => []]);   // conversations anciennes conservées mais masquées
         json_out(['thread' => $isAdmin ? app_chat_thread((int)$peer['id'], (int)$au['id']) : app_chat_thread((int)$au['id'], (int)$peer['id'])]);
     }
     if ($api === 'chat/read' && $method === 'POST') {
@@ -316,7 +318,7 @@ if ($path === '/login' && $method === 'POST') {
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
     ensure_app_schema(); app_logout();   // l'application restait ouverte au nom de la personne précédente sur un navigateur partagé
     $keep = !empty($_POST['keep']);
-    if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = 90 días
+    if (app_role($u) !== null || $keep) app_issue($u, $keep); // una sola entrada: la app (/app) queda abierta con el mismo usuario; «Rester connecté» = sin caducidad
     audit('cal_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', $u['username']);
     header('Location: /', true, 302); exit;
 }

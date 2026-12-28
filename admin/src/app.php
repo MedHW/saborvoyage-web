@@ -87,8 +87,24 @@ function app_t(string $k, string $lang, $a = null): string {
 }
 function app_lang_of(array $u): string { $l = (string)($u['alang'] ?? ''); return in_array($l, APP_LANGS, true) ? $l : 'fr'; }
 
-/* ---------- Session de l'app : jeton d'appareil (cookie), valable 90 jours d'inactivité ---------- */
+/* ---------- Session de l'app : jeton d'appareil ----------
+   « Rester connecté » (toujours, dans l'application installée) : la session ne se ferme JAMAIS toute seule (décision de Mohamed, 28-dic-2026).
+   Elle se ferme seulement par : « Se déconnecter », un changement de mot de passe, un compte désactivé ou changé de rang, ou « Déconnecter l'appareil » dans Équipe.
+   Pour remettre une limite d'inactivité un jour : APP_KEEP_DAYS (0 = sans limite). Sans « Rester connecté » (navigateur partagé) : 12 h. */
 const APP_COOKIE = 'svapp';
+const APP_KEEP_DAYS = 0;
+const APP_COOKIE_DAYS = 395;   // les navigateurs refusent plus de 400 jours : le cookie est renvoyé à chaque usage, il ne s'éteint donc jamais sur un appareil utilisé
+/** Jeton présenté par l'appareil : le cookie (web et application) ou, seulement si le cookie manque, l'en-tête que l'application installée garde de son côté.
+ *  Un autre site ne peut pas envoyer cet en-tête (pas de CORS), et c'est le même jeton : il n'ouvre rien de plus que le cookie. */
+function app_tok(): string {
+    $t = (string)($_COOKIE[APP_COOKIE] ?? '');
+    if ($t === '') $t = (string)($_SERVER['HTTP_X_SV_TOKEN'] ?? '');
+    return preg_match('/^[a-f0-9]{64}$/', $t) ? $t : '';
+}
+function app_cookie_set(string $tok, bool $keep): void {
+    if (headers_sent()) return;
+    setcookie(APP_COOKIE, $tok, ['expires' => $keep ? time() + APP_COOKIE_DAYS * 86400 : 0, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+}
 /** Pestaña «Admin» de la app : solo para la propiedad (Mohamed, Badr) y, por enlace de un solo uso, para la recepción. Nadie más, aunque tenga rol de dirección o de coordinación. */
 function app_admin_tab(?array $u): bool {
     if (!$u) return false;
@@ -130,23 +146,28 @@ function app_scope_names(array $u): array {
     foreach (doc_all()[$kind] as $d) if (in_array((string)$d['id'], $sc, true)) $o[] = (string)($kind === 'acc' ? ($d['name'] ?? $d['id']) : ($d['n'] ?? $d['id']));
     return $o;
 }
-/** Jeton de dispositivo. «Rester connecté» = 90 días de inactividad (se renueva al usarse; revocable en Équipe). Sin marcar = cookie de sesión y 12 h. */
-function app_issue(array $u, bool $keep = true): void {
+/** Jeton de dispositivo. «Rester connecté» = sin caducidad (revocable en Équipe). Sin marcar = cookie de sesión y 12 h. Devuelve el jeton (solo la app instalada lo recibe). */
+function app_issue(array $u, bool $keep = true): string {
     $tok = bin2hex(random_bytes(32)); $now = gmdate('Y-m-d H:i:s');
     q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120), $keep ? 1 : 0]);
-    setcookie(APP_COOKIE, $tok, ['expires' => $keep ? time() + 90 * 86400 : 0, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+    app_cookie_set($tok, $keep);
+    return $tok;
 }
 /** $any = true: sirve también a las cuentas que solo usan el calendario (gestores de alojamientos o de excursiones). */
 function app_me(bool $any = false): ?array {
-    $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
-    if (!preg_match('/^[a-f0-9]{64}$/', $tok)) return null;
+    $tok = app_tok();
+    if ($tok === '') return null;
     ensure_app_schema();
     $d = q('SELECT * FROM app_dev WHERE tok=?', [hash('sha256', $tok)])->fetch();
     if (!$d) return null;
-    if (strtotime($d['seen_at'] . ' UTC') < time() - ((int)$d['keep'] ? 90 * 86400 : 12 * 3600)) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
+    $max = (int)$d['keep'] ? APP_KEEP_DAYS * 86400 : 12 * 3600;   // 0 = sans limite
+    if ($max > 0 && strtotime($d['seen_at'] . ' UTC') < time() - $max) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
     if (!$u || $u['pass_hash'] === '' || rcp_pair_off($u) || (!$any && app_role($u) === null)) return null;
-    if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
+    if (strtotime($d['seen_at'] . ' UTC') < time() - 600) {
+        q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
+        if ((int)$d['keep'] && isset($_COOKIE[APP_COOKIE])) app_cookie_set($tok, true);   // la date de fin du cookie recule à chaque usage
+    }
     $u['_dev'] = (int)$d['id'];
     return $u;
 }
@@ -162,9 +183,9 @@ function app_dev_label(string $ua): string {
 function app_revoke_all(int $uid): int { ensure_app_schema(); return q('DELETE FROM app_dev WHERE user_id=?', [$uid])->rowCount(); }
 function app_device_count(int $uid): int { ensure_app_schema(); return (int)q('SELECT COUNT(*) c FROM app_dev WHERE user_id=?', [$uid])->fetch()['c']; }
 function app_logout(): void {
-    $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
-    if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
-    setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+    foreach (array_unique([(string)($_COOKIE[APP_COOKIE] ?? ''), (string)($_SERVER['HTTP_X_SV_TOKEN'] ?? '')]) as $tok)   // les deux, s'ils diffèrent : rien ne reste ouvert
+        if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
+    if (!headers_sent()) setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
 /** Un seul identifiant pour l'administration, l'application et le calendrier : « khadija » ouvre son accès « khadija.app ». */
 function app_login_name(string $un, string $pw): string {
@@ -187,9 +208,9 @@ function app_login(string $un, string $pw, bool $keep = true): array {
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];
     if (mb_strlen($pw) < PW_MIN) return [null, 'weak'];   // clave corta: no se abre nada; la dirección genera una nueva en Équipe   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
-    app_issue($u, $keep);
+    $tok = app_issue($u, $keep);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
-    return [$u, ''];
+    return [$u, '', $tok];
 }
 
 /* ---------- Services du jour ---------- */
@@ -567,6 +588,14 @@ function app_chat_unread(array $u): int {
         return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.staff_id=? AND c.from_role='driver' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.driver_id),0)", [$uid, $uid])->fetch()['n'];
     return (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=c.staff_id),0)", [$uid, $uid])->fetch()['n'];
 }
+/** Personnes de la direction avec qui un chauffeur peut échanger (identifiants de compte). Par défaut : Badr seulement.
+ *  Pour élargir : meta `chat_contacts` = liste séparée par des virgules (ex. « badr,mohamed,khadija.app »). Les conversations existantes ne sont jamais effacées, seulement masquées. */
+function app_chat_allowed_users(): array {
+    $v = nt_meta_get('chat_contacts');
+    $l = array_filter(array_map(fn($x) => strtolower(trim($x)), explode(',', $v !== null && trim($v) !== '' ? $v : 'badr')));
+    return array_values($l);
+}
+function app_chat_allowed(array $staff): bool { return in_array(strtolower((string)($staff['username'] ?? '')), app_chat_allowed_users(), true); }
 /** $to = le chauffeur (si $from est de la direction) ou la personne de la direction (si $from est un chauffeur). */
 function app_chat_send(array $from, array $to, string $text, string $ev = ''): bool {
     $text = trim(mb_substr(strip_tags($text), 0, 500));
@@ -574,6 +603,7 @@ function app_chat_send(array $from, array $to, string $text, string $ev = ''): b
     $isDrv = app_role($from) === 'driver';
     if ($isDrv === (app_role($to) === 'driver')) return false;   // il faut un chauffeur et une personne de la direction
     $drv = $isDrv ? $from : $to; $staff = $isDrv ? $to : $from;
+    if (!app_chat_allowed($staff)) return false;   // contrôle côté serveur : seuls les contacts autorisés
     q('INSERT INTO app_chat (driver_id,staff_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?,?)', [$drv['id'], $staff['id'], $from['id'], tc_label($from), $isDrv ? 'driver' : 'boss', $text, mb_substr($ev, 0, 64), gmdate('Y-m-d H:i:s')]);
     $id = (int)db()->lastInsertId();
     app_chat_mark((int)$from['id'], (int)$drv['id'], (int)$staff['id']);
@@ -602,7 +632,7 @@ function app_chat_threads(array $u): array {
 function app_chat_contacts(array $u): array {
     $out = [];
     foreach (q("SELECT * FROM cal_users WHERE active=1 AND pass_hash<>'' ORDER BY name")->fetchAll() as $s) {
-        if ((int)$s['id'] === (int)$u['id'] || app_role($s) !== 'admin') continue;
+        if ((int)$s['id'] === (int)$u['id'] || app_role($s) !== 'admin' || !app_chat_allowed($s)) continue;
         $last = q('SELECT * FROM app_chat WHERE driver_id=? AND staff_id=? ORDER BY id DESC LIMIT 1', [$u['id'], $s['id']])->fetch();
         $un = (int)q("SELECT COUNT(*) n FROM app_chat c WHERE c.driver_id=? AND c.staff_id=? AND c.from_role='boss' AND c.id > COALESCE((SELECT r.last_id FROM app_chat_read r WHERE r.user_id=? AND r.driver_id=?),0)", [$u['id'], $s['id'], $u['id'], $s['id']])->fetch()['n'];
         $out[] = ['id' => (int)$s['id'], 'name' => tc_label($s), 'last' => $last ? $last['body'] : '', 'at' => $last ? $last['created_at'] : '', 'unread' => $un];

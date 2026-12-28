@@ -7,7 +7,10 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
 
 - `build-www.js` monta `www/` y fija `window.SV_BASE` y `window.SV_NATIVE`.
 - `make-icons.py` regenera iconos y pantalla de arranque desde `calendar/assets/app-*.png`.
-- La pestaña Admin no va en un marco: se abre en una pestaña del sistema, con su propio acceso y 2FA.
+- La pestaña Admin se abre en una pestaña del sistema, con su propio acceso y 2FA. (Preparado para verse dentro de la app: falta
+  `server.hostname` = `app.saborvoyage.com` y `allowNavigation` de las dos administraciones en `capacitor.config.json`, tras probarlo en un teléfono.)
+- La sesión de la app no caduca: el servidor la cierra solo por «Se déconnecter», cambio de clave, cuenta desactivada o corte del aparato en Équipe.
+  El paquete guarda además el jeton del aparato y lo envía en cada petición (`X-SV-Token`), por si Android vacía las cookies.
 - Permisos de Android: cámara y ubicación.
 
 ## Generar
