@@ -78,6 +78,12 @@ add({
 "Agadir":["Agadir","Agadir"],
 "Essaouira":["Essaouira","Essaouira"],
 "Ouarzazate":["Ouarzazate","Uarzazate"],
+"Tétouan":["Tetouan","Tetuán"],
+"Meknès":["Meknes","Mequinez"],
+"Chefchaouen":["Chefchaouen","Chefchaouen"],
+"Errachidia":["Errachidia","Errachidía"],
+"Taghazout":["Taghazout","Taghazout"],
+"Mohammedia":["Mohammedia","Mohammedia"],
 });
 rule(/^(\d+) km inclus$/,m=>[m[1]+' km included',m[1]+' km incluidos']);
 if(I18N.L==='ar'){
@@ -159,6 +165,12 @@ addAr({
 "Agadir":"أكادير",
 "Essaouira":"الصويرة",
 "Ouarzazate":"ورزازات",
+"Tétouan":"تطوان",
+"Meknès":"مكناس",
+"Chefchaouen":"شفشاون",
+"Errachidia":"الرشيدية",
+"Taghazout":"تغازوت",
+"Mohammedia":"المحمدية",
 });
 ruleAr(/^(\d+) km inclus$/,m=>m[1]+' كم مشمولة');
 }

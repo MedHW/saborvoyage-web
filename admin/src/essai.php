@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Réservations d'ESSAI (équipe) · pour répéter face à face avec les chauffeurs, la réception et la direction.
    Elles vivent dans la même table `bookings` et suivent exactement le même chemin qu'une réservation réelle (calendriers, attribution,
    avis au chauffeur, application, service par étapes), mais portent is_test=1 + details.test_demo=1 : jamais dans la comptabilité,
@@ -120,7 +121,7 @@ function essai_create(array $in, array $u): string {
     ensure_booking_schema();
     $k = (string)($in['kind'] ?? 'transfer'); if (!isset(DCR_KINDS[$k])) throw new BookingError('Type inconnu.');
     $mail = trim((string)($in['email'] ?? '')); if ($mail === '') $mail = manager_mail(); if ($mail === '') $mail = 'saborvoyage@gmail.com';
-    $w = ['kind' => $k, 'accepted' => true, 'method' => 'card', 'pay' => ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full', 'lang' => in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr',
+    $w = ['kind' => $k, 'accepted' => true, 'method' => 'card', 'pay' => ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full', 'lang' => site_lang(is_string($in['lang'] ?? null) ? $in['lang'] : ''),
           'customer' => ['name' => dcr_clean((string)($in['name'] ?? ''), 60) ?: 'Client', 'email' => $mail, 'phone' => (string)($in['phone'] ?? '') !== '' ? (string)$in['phone'] : '+212600000000']];
     $date = (string)($in['date'] ?? ''); $time = (string)($in['time'] ?? ''); $pax = (int)($in['pax'] ?? 2);
     if ($k === 'transfer') {

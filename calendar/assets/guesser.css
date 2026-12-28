@@ -24,6 +24,7 @@
 .gs-score i{font-style:normal;font-size:22px;font-weight:600;color:var(--mute)}
 .gs-read{font-size:17px;font-weight:600;margin:4px 0 0}
 .gs-why{font-size:15px;color:var(--mute);margin:2px 0 0}
+.gs-live{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}.gs-live span{padding:9px 13px;border-radius:14px;background:var(--well);font-size:14px;font-weight:500;color:var(--mute)}.gs-live b{font-weight:700;color:var(--ink);margin-right:7px}
 .gs-strip{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;align-items:end;height:92px;margin:22px 0 0;padding:14px 12px 10px;background:var(--well);border-radius:22px}
 .gs-strip div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%}
 .gs-strip u{display:block;width:100%;max-width:26px;border-radius:6px;background:var(--h3);text-decoration:none}
