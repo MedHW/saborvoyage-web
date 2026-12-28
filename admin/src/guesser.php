@@ -79,41 +79,33 @@ function gs_data(): array {
                           ['k' => 'flights', 'on' => false], ['k' => 'rail', 'on' => false], ['k' => 'weather', 'on' => false], ['k' => 'traffic', 'on' => false]]];
 }
 
+/** Ajoute un événement (dates valides, titre, poids 1 à 4). Renvoie null, ou le message d'erreur. $who : nom pour le journal. */
+function gs_event_add(array $in, array $who): ?string {
+    gs_ensure();
+    $ok = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
+    $a = $in['d1'] ?? ''; $b = ($in['d2'] ?? '') ?: $a; $t = mb_substr(trim(strip_tags((string)($in['title'] ?? ''))), 0, 80); $bo = max(1, min(4, (int)($in['boost'] ?? 2)));
+    if (!$ok($a) || !$ok($b) || $b < $a || $t === '' || (int)q('SELECT COUNT(*) c FROM gs_events')->fetch()['c'] >= 500) return 'Dates ou titre invalides.';
+    q('INSERT INTO gs_events (d1,d2,title,boost,created_by,created_at) VALUES (?,?,?,?,?,?)', [$a, $b, $t, $bo, mb_substr((string)$who['username'], 0, 40), gmdate('Y-m-d H:i:s')]);
+    audit('guesser_event_add', $who, 'guesser', '', "$t $a→$b +$bo");
+    return null;
+}
+function gs_event_del(int $id, array $who): void { gs_ensure(); q('DELETE FROM gs_events WHERE id=?', [$id]); audit('guesser_event_del', $who, 'guesser', (string)$id); }
+/** Ajout ou suppression demandés par l'écran (admin ou app) ; répond avec les données à jour. L'appelant a déjà vérifié le droit et le jeton. */
+function gs_event_api(array $in, array $who): never {
+    if (($in['do'] ?? '') === 'del') gs_event_del((int)($in['id'] ?? 0), $who);
+    elseif ($err = gs_event_add($in, $who)) json_out(['error' => $err], 400);
+    json_out(gs_data());
+}
+
 function gs_route(array $u, string $path, string $method): never {
     if (!gs_allowed($u)) { http_response_code(403); header('Content-Type: text/plain; charset=utf-8'); echo 'forbidden'; exit; }
     gs_ensure();
     if ($path === '/guesser/data') json_out(gs_data());
     if ($path === '/guesser/event' && $method === 'POST') {
-        if (!pr_csrf_ok()) pr_redirect('/guesser#evenements', null, 'Session expirée : rechargez la page.');
-        if (($_POST['do'] ?? '') === 'del') { q('DELETE FROM gs_events WHERE id=?', [(int)($_POST['id'] ?? 0)]); audit('guesser_event_del', $u, 'guesser', (string)(int)($_POST['id'] ?? 0)); pr_redirect('/guesser#evenements', 'Événement supprimé.'); }
-        $ok = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
-        $a = $_POST['d1'] ?? ''; $b = ($_POST['d2'] ?? '') ?: $a; $t = mb_substr(trim(strip_tags((string)($_POST['title'] ?? ''))), 0, 80); $bo = max(1, min(4, (int)($_POST['boost'] ?? 2)));
-        if (!$ok($a) || !$ok($b) || $b < $a || $t === '') pr_redirect('/guesser#evenements', null, 'Dates ou titre invalides.');
-        q('INSERT INTO gs_events (d1,d2,title,boost,created_by,created_at) VALUES (?,?,?,?,?,?)', [$a, $b, $t, $bo, $u['username'], gmdate('Y-m-d H:i:s')]);
-        audit('guesser_event_add', $u, 'guesser', '', "$t $a→$b +$bo");
-        pr_redirect('/guesser#evenements', 'Événement ajouté.');
+        if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
+        $in = json_decode((string)file_get_contents('php://input'), true);
+        gs_event_api(is_array($in) ? $in : [], $u);
     }
     if ($path !== '/guesser') { http_response_code(404); shell($u, 'guesser', 'Introuvable', '<h1>Page introuvable</h1>'); }
-    gs_page($u);
-}
-
-function gs_page(array $u): never {
-    $f = rs_flash_take(); $ev = ''; $fd = fn(string $d) => substr($d, 8, 2) . '/' . substr($d, 5, 2) . '/' . substr($d, 0, 4);
-    foreach (gs_events() as $e) $ev .= '<li><div><b>' . h($e['title']) . '</b><span>' . h($fd($e['d1']) . ($e['d2'] !== $e['d1'] ? ' → ' . $fd($e['d2']) : '')) . ' · poids ' . (int)$e['boost'] . '</span></div>'
-        . '<form method="post" action="/guesser/event"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="del"><input type="hidden" name="id" value="' . (int)$e['id'] . '"><button class="gs-x" aria-label="Supprimer">Supprimer</button></form></li>';
-    $inner = '<link rel="stylesheet" href="/assets/guesser.css?v=' . av('guesser.css') . '"><div class="gs" id="gs">'
-      . ($f['ok'] ? '<p class="gs-msg">' . h($f['ok']) . '</p>' : '') . ($f['err'] ? '<p class="gs-msg err">' . h($f['err']) . '</p>' : '')
-      . '<section data-v="home"><header class="gs-top"><h1>Guesser</h1><span>Marrakech</span></header><div id="gs-hero" class="gs-lit"></div><nav id="gs-tiles" class="gs-tiles"></nav></section>'
-      . '<section data-v="demain" hidden><a class="gs-back" href="#">Guesser</a><div id="gs-dm" class="gs-lit"></div></section>'
-      . '<section data-v="calendrier" hidden><a class="gs-back" href="#">Guesser</a><div class="gs-lit"><h2>Calendrier</h2><div id="gs-day" class="gs-day"></div><div id="gs-y" class="gs-y"></div></div></section>'
-      . '<section data-v="evenements" hidden><a class="gs-back" href="#">Guesser</a><div class="gs-lit"><h2>Événements</h2><p class="gs-sub">Marathon, festival, congrès, grève : ce que vous ajoutez ici pousse la note de ces jours.</p>'
-      . '<ul class="gs-ev">' . ($ev ?: '<li class="none">Aucun événement pour le moment.</li>') . '</ul>'
-      . '<form method="post" action="/guesser/event" class="gs-form"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
-      . '<label><span>Titre</span><input name="title" maxlength="80" required placeholder="Marathon de Marrakech"></label>'
-      . '<label><span>Du</span><input name="d1" type="date" required></label><label><span>Au</span><input name="d2" type="date"></label>'
-      . '<label><span>Poids</span><select name="boost"><option value="1">Léger</option><option value="2" selected>Moyen</option><option value="3">Fort</option><option value="4">Très fort</option></select></label>'
-      . '<button class="gs-btn">Ajouter</button></form></div></section>'
-      . '<section data-v="sources" hidden><a class="gs-back" href="#">Guesser</a><div class="gs-lit"><h2>Sources</h2><p class="gs-sub">Ce qui entre dans la note aujourd\'hui, et ce qui reste à brancher. Plus la date est lointaine, plus la note est une estimation.</p><ul id="gs-src" class="gs-src"></ul></div></section>'
-      . '</div><script src="/assets/guesser.js?v=' . av('guesser.js') . '"></script>';
-    shell($u, 'guesser', 'Guesser', $inner);
+    shell($u, 'guesser', 'Guesser', '<link rel="stylesheet" href="/assets/guesser.css?v=' . av('guesser.css') . '"><div class="gs" id="gs" data-csrf="' . h(csrf()) . '"></div><script src="/assets/guesser.js?v=' . av('guesser.js') . '"></script>');
 }
