@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Bureaucratie : datos fiscales, codigos de reserva tipo matricula, destinatarios de correos,
    envio de correos (mail() o SMTP) y plantilla. La emision de facturas esta en invoice.php. */
 
@@ -290,6 +291,7 @@ function mail_texts(string $lang, bool $defaults = false): array {
                  'closing' => 'هل لديكم سؤال؟ ما عليكم سوى الرد على هذه الرسالة أو مراسلتنا عبر واتساب. نحن معكم قبل الرحلة وأثناءها وبعدها.', 'footer_note' => 'Sabor Voyage · Keep travel simple',
                  'btn_policy' => 'الإلغاء والاسترداد', 'btn_invoice' => 'تحميل الفاتورة (PDF)', 'ref' => 'المرجع', 'hello' => 'مرحباً', 'balance' => 'المبلغ المتبقي للدفع في عين المكان', 'credit_title' => 'إشعار الدائن', 'credit_intro' => 'تم تسجيل استرداد مبلغكم. تجدون إشعار الدائن مرفقاً.'],
     ];
+    $D += langx('mail');
     $lang = isset($D[$lang]) ? $lang : 'fr';
     $edit = $defaults ? [] : (bureau_get('mail')[$lang] ?? []);
     $o = $D[$lang];
@@ -339,14 +341,15 @@ function ldate(string $ymd, string $lang = 'fr'): string {
     static $W = ['fr' => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], 'en' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
                  'es' => ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], 'ar' => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']];
     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $ymd, $m)) return $ymd;
+    if (in_array($lang, SITE_LANGS_X, true)) return langx_date($lang, (int)$m[1], (int)$m[2], (int)$m[3], (int)gmdate('w', gmmktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1])));
     $lang = isset($M[$lang]) ? $lang : 'fr';
     $ts = gmmktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]); $day = (int)$m[3]; $mon = $M[$lang][(int)$m[2] - 1]; $wd = $W[$lang][(int)gmdate('w', $ts)]; $y = $m[1];
     return match ($lang) { 'en' => "$wd, $mon $day, $y", 'es' => "$wd $day de $mon de $y", 'ar' => "$wd $day $mon $y", default => ($day === 1 ? "$wd 1er $mon $y" : "$wd $day $mon $y") };
 }
 /** Fecha + hora: «samedi 19 décembre 2026 à 15:15». */
 function ldatetime(string $ymd, string $hm, string $lang = 'fr'): string {
-    $at = ['fr' => 'à', 'en' => 'at', 'es' => 'a las', 'ar' => 'الساعة'][$lang] ?? 'à';
-    return ldate($ymd, $lang) . ($hm !== '' ? " $at $hm" : '');
+    $at = ['fr' => 'à', 'en' => 'at', 'es' => 'a las', 'ar' => 'الساعة'][$lang] ?? langx('at')[$lang] ?? 'à';
+    return ldate($ymd, $lang) . ($hm !== '' ? ($at !== '' ? " $at $hm" : " $hm") : '');
 }
 /** Boton de correo que funciona en Gmail y Outlook (tabla con relleno, no CSS moderno). */
 function mail_button(string $url, string $label, bool $primary = true): string {

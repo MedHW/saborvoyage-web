@@ -4,6 +4,8 @@
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
 "Voir sur Google Maps":["View on Google Maps", "Ver en Google Maps"],
+"Précédentes":["Previous", "Anteriores"],
+"Suivantes":["Next", "Siguientes"],
 "Complet":["Sold out", "Agotado"],
 "Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],

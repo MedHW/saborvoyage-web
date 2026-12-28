@@ -74,7 +74,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais'];
+$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
@@ -83,6 +83,25 @@ $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
 ];
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
+/* Guesser: solo propietario; dirección (gestor), lectura, recepción y chófer reciben 403 también en la API y no pueden crear eventos */
+foreach (['gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { $g = admin($as); [$c, $t] = $g->go("$A/guesser/data"); ok($c === 403 && !str_contains($t, 'days'), "guesser · $as → $c en /guesser/data"); [$c2] = $g->go("$A/guesser/event", ['csrf' => 'x', 'd1' => '2027-03-01', 'title' => 'x']); ok($c2 === 403, "guesser · $as no crea eventos ($c2)"); }
+/* Guesser en la app (botón propio): solo la propiedad (cuentas sembradas). Dirección sin ser propietaria, recepción, coordinación y chóferes: ni botón ni datos, tampoco escribiendo */
+foreach (['mohamed' => true, 'recep.app' => false, 'coordi' => false, 'chofer' => false, 'lidercoch' => false] as $un => $yes) {
+    $g = app($un); [, , $dj] = $g->go("$C/app/api/day"); [$c, $t, $gj] = $g->go("$C/app/api/guesser"); [$c2, $t2] = $g->go("$C/app/api/guesser/event", ['_json' => true, 'do' => 'add', 'title' => 'Intruso', 'd1' => '2027-03-01']);
+    ok(in_array('gs', $dj['tabs'] ?? [], true) === $yes, "guesser app · $un · botón " . ($yes ? 'sí' : 'NO'));
+    ok($yes ? ($c === 200 && count($gj['days'] ?? []) === 365) : ($c === 403 && !str_contains($t, 'days')), "guesser app · $un → $c en /app/api/guesser");
+    ok($yes ? ($c2 === 200 && str_contains($t2, 'Intruso')) : ($c2 === 403 && !str_contains($t2, 'days')), "guesser app · $un · alta de evento → $c2");
+}
+ok((new Nav)->go("$C/app/api/guesser")[0] === 401, 'guesser app · sin sesión → 401');
+ok((int)q("SELECT COUNT(*) c FROM gs_events WHERE title='Intruso'")->fetch()['c'] === 1, 'guesser app · solo la propiedad dejó su evento');
+$g = app('mohamed'); [, , $gj] = $g->go("$C/app/api/guesser"); $eid = (int)(array_values(array_filter($gj['events'], fn($e) => $e['title'] === 'Intruso'))[0]['id'] ?? 0);
+[$c, , $gj] = $g->go("$C/app/api/guesser/event", ['_json' => true, 'do' => 'del', 'id' => $eid]); ok($c === 200 && !array_filter($gj['events'], fn($e) => $e['title'] === 'Intruso'), 'guesser app · la propiedad borra su evento');
+[$c] = $g->go("$C/app/api/guesser/event", ['_json' => true, 'do' => 'add', 'title' => '', 'd1' => 'x']); ok($c === 400, "guesser app · evento inválido → $c");
+foreach (['guesser.js', 'guesser.css'] as $f) ok(md5_file("$root/assets/$f") === md5_file("$cal/assets/$f"), "guesser · $f idéntico en admin y calendar");
+/* admin: el alta exige el token de la sesión */
+$g = admin('jefe'); $tok = preg_match('/data-csrf="([^"]+)"/', $g->go("$A/guesser")[1], $mm) ? $mm[1] : '';
+[$c] = $g->put("$A/guesser/event", ['do' => 'add', 'title' => 'x', 'd1' => '2027-03-01'], 'malo'); ok($c !== 200, "guesser admin · sin token válido → $c");
+[$c, , $js] = admin('jefe')->go("$A/guesser/data"); ok($c === 200 && count($js['days'] ?? []) === 365 && min(array_column($js['days'], 's')) === 1 && max(array_column($js['days'], 's')) === 10 && count($js['hours']['air'] ?? []) === 24 && ($js['demo'] ?? null) === true, 'guesser · dirección recibe 365 días con nota 1–10 y 24 horas por lugar');
 $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200 && !str_contains($t, 'Dupont'), "admin · sin sesión · $p → $c"); }
 $b = admin('recep'); [$cu0, $t] = $b->go("$A/users"); ok($cu0 === 403 && !str_contains($t, 'Chofer') && !str_contains($t, 'Jefe'), 'recepción: Équipe cerrada (solo propietario y dirección gestionan cuentas)');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
@@ -676,5 +695,116 @@ $xp = ['p' => 100, 'promo' => ['on' => true, 'pct' => 50]];
 ok(exc_price($xp, '2026-12-27')['pct'] == 50, 'promoción fija activa sin interruptor');
 ok(exc_price($xp + ['nocode' => true], '2026-12-27')['pct'] == 0, 'Promotions desactivado: tampoco promoción fija');
 ok(exc_price($xp + ['nocode' => false], '2026-12-27')['pct'] == 50, 'Promotions activado: promoción fija normal');
+/* ---------- Sesión de la app: no caduca sola, y el jeton de la app instalada no abre nada de más (28-dic) ---------- */
+$hd = function (string $path, ?string $tok, $body = null, ?string $cookie = null) use ($C): array {   // un aparato sin cookies: solo la cabecera que se indique
+    $ch = curl_init($C . $path); $h = ['X-SV-App: 1', 'Content-Type: application/json']; if ($tok !== null) $h[] = 'X-SV-Token: ' . $tok; if ($cookie !== null) $h[] = 'Cookie: ' . APP_COOKIE . '=' . $cookie;
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_PROXY => '', CURLOPT_HEADER => true]); if ($body !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body ?: new stdClass)]);
+    $r = (string)curl_exec($ch); $hs = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE); return [(int)curl_getinfo($ch, CURLINFO_HTTP_CODE), json_decode(substr($r, $hs), true), substr($r, 0, $hs)];
+};
+$uidOf = fn(string $un) => (int)q('SELECT id FROM cal_users WHERE username=?', [$un])->fetch()['id'];
+$toks = [];
+foreach (['mohamed' => 'mohamed', 'recep' => 'recep.app', 'coordi' => 'coordi', 'chofer' => 'chofer', 'otro' => 'otro'] as $lg => $un) {
+    [$c, $j, $hh] = $hd('/app/api/login', null, ['username' => $lg, 'password' => PW, 'native' => true]); $tk = (string)($j['tok'] ?? ''); $toks[$lg] = $tk; $id = $uidOf($un);
+    ok($c === 200 && preg_match('/^[a-f0-9]{64}$/', $tk) === 1, "sesión · $lg · la app instalada recibe su jeton");
+    ok(preg_match('/svapp=[a-f0-9]{64}; expires=[^;]+; Max-Age=3[0-9]{7};/i', $hh) === 1 && stripos($hh, 'HttpOnly') !== false && stripos($hh, 'SameSite=Strict') !== false, "sesión · $lg · cookie de larga duración, ilegible por la página");
+    q('UPDATE app_dev SET seen_at=? WHERE tok=?', [gmdate('Y-m-d H:i:s', time() - 500 * 86400), hash('sha256', $tk)]);   // 500 días sin abrir la app
+    [$c, $j] = $hd("/app/api/day?d=$day", $tk); ok($c === 200 && (int)($j['me']['id'] ?? 0) === $id, "sesión · $lg · sigue dentro tras 500 días, y como él mismo");
+    [$c, $j, $hh] = $hd("/app/api/day?d=$day", null, null, $tk); ok($c === 200 && (int)($j['me']['id'] ?? 0) === $id, "sesión · $lg · con la cookie sola también");
+}
+/* cada rol, con el jeton en la cabecera, abre exactamente lo mismo que con la cookie */
+foreach (['mohamed' => [200, 403], 'recep' => [200, 200], 'coordi' => [200, 403], 'chofer' => [403, 403]] as $lg => [$fleet, $link]) {
+    ok($hd('/app/api/fleet', $toks[$lg])[0] === $fleet, "sesión · $lg · flota → $fleet");
+    ok($hd('/app/api/admin/link', $toks[$lg], [])[0] === $link, "sesión · $lg · enlace al admin → $link");
+    $strip = function ($x) { unset($x['now']); return json_encode($x); };
+    ok($strip($hd("/app/api/day?d=$day", $toks[$lg])[1]) === $strip($hd("/app/api/day?d=$day", null, null, $toks[$lg])[1]), "sesión · $lg · con el jeton ve exactamente lo mismo que con la cookie, nada más");
+    ok(in_array('adm', (array)($hd("/app/api/day?d=$day", $toks[$lg])[1]['tabs'] ?? []), true) === in_array($lg, ['mohamed', 'recep'], true), "sesión · $lg · pestaña Admin solo propietario y recepción");
+}
+ok($hd("/app/api/day?d=$day", str_repeat('0', 64))[0] === 401 && $hd("/app/api/day?d=$day", 'x')[0] === 401 && $hd("/app/api/day?d=$day", null)[0] === 401, 'sesión · jeton inventado, mal formado o ausente → 401');
+[$c, $j] = $hd("/app/api/day?d=$day", $toks['mohamed'], null, $toks['chofer']); ok($c === 200 && (int)$j['me']['id'] === $uidOf('chofer'), 'sesión · si hay cookie, manda la cookie: nunca se mezclan dos personas');
+[$c, $j] = $hd('/app/api/login', null, ['username' => 'chofer', 'password' => PW, 'keep' => true]); ok($c === 200 && !isset($j['tok']), 'sesión · en la web el jeton nunca llega a la página');
+[$c, $j, $hh] = $hd('/app/api/login', null, ['username' => 'chofer', 'password' => PW, 'keep' => false]); ok($c === 200 && preg_match('/svapp=[a-f0-9]{64}; path=/i', $hh) === 1, 'sesión · sin «Rester connecté» (navegador compartido): cookie que se borra al cerrar');
+preg_match('/svapp=([a-f0-9]{64})/', $hh, $mm); q('UPDATE app_dev SET seen_at=? WHERE tok=?', [gmdate('Y-m-d H:i:s', time() - 13 * 3600), hash('sha256', $mm[1])]);
+ok($hd("/app/api/day?d=$day", null, null, $mm[1])[0] === 401, 'sesión · sin «Rester connecté»: se cierra a las 12 h');
+/* lo que SÍ cierra una sesión sin caducidad */
+ok($hd('/app/api/logout', $toks['otro'], [])[0] === 200 && $hd("/app/api/day?d=$day", $toks['otro'])[0] === 401, 'sesión · «Se déconnecter» la cierra');
+app_revoke_all($uidOf('coordi')); ok($hd("/app/api/day?d=$day", $toks['coordi'])[0] === 401, 'sesión · cortar los aparatos en Équipe la cierra');
+q('UPDATE cal_users SET active=0 WHERE username=?', ['chofer']); ok($hd("/app/api/day?d=$day", $toks['chofer'])[0] === 401, 'sesión · cuenta desactivada: fuera aunque el jeton siga guardado'); q('UPDATE cal_users SET active=1 WHERE username=?', ['chofer']);
+q("UPDATE users SET active=0 WHERE username='recep'"); ok($hd("/app/api/day?d=$day", $toks['recep'])[0] === 401, 'sesión · recepción desactivada en el admin: su app se cierra'); q("UPDATE users SET active=1 WHERE username='recep'");
+/* ---------- Propietarios: Admin directo desde la app, sin clave ni código (28-dic). Solo ellos, cada uno a SU cuenta ---------- */
+foreach (['admin2', 'admin'] as $an) { if (!q('SELECT 1 FROM users WHERE username=?', [$an])->fetch()) $adm($an, 'owner'); q("UPDATE users SET role='owner', active=1 WHERE username=?", [$an]); }
+if (!q("SELECT 1 FROM cal_users WHERE username='badr'")->fetch()) $cu('badr', 'boss', 'tr,ex,ac', 'edit'); q("UPDATE cal_users SET pass_hash=?, role='boss', active=1 WHERE username='badr'", [pw_hash(PW)]);
+$sso = function (string $lg) use ($C, $A): array {   // [código del enlace, navegador que lo abre, usuario que queda dentro del admin]
+    $x = app($lg); [$c, , $j] = $x->go("$C/app/api/admin/link", ['_json' => true]); $nb = new Nav;
+    if ($c === 200) $nb->go((string)$j['url']);
+    return [$c, $nb, (string)($j['url'] ?? '')];
+};
+$inAs = function (Nav $b) use ($A): string { return $b->go("$A/users")[0] === 200 ? 'owner' : ($b->go("$A/contenu")[0] === 200 ? 'limited' : 'out'); };
+[$c, $nv, $url] = $sso('mohamed'); ok($c === 200 && $inAs($nv) === 'owner', 'propietario · mohamed abre el admin completo desde la app, sin clave ni código');
+ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='login' AND username='admin2' AND detail LIKE '%application%'")->fetch()['c'] >= 1, 'propietario · la entrada queda en el registro, a nombre de admin2');
+$again = new Nav; $again->go($url); ok($inAs($again) === 'out', 'propietario · el enlace vale una sola vez');
+[$c, $nv] = $sso('badr'); ok($c === 200 && $inAs($nv) === 'owner' && (int)q("SELECT COUNT(*) c FROM audit WHERE action='login' AND username='admin' AND detail LIKE '%application%'")->fetch()['c'] >= 1, 'propietario · badr entra en SU cuenta (admin), no en la de Mohamed');
+foreach (['coordi', 'chofer', 'otro'] as $w) { [$c, $nv] = $sso($w); ok($c === 403 && $inAs($nv) === 'out', "propietario · $w no obtiene enlace ni entra ($c)"); }
+[$c, $nv] = $sso('recep'); ok($c === 200 && $inAs($nv) === 'limited', 'propietario · recepción sigue entrando solo a su parte limitada');
+$dm = json_decode((string)app('mohamed')->go("$C/app/api/day?d=$day")[1], true); $dc = json_decode((string)app('coordi')->go("$C/app/api/day?d=$day")[1], true); $dr = json_decode((string)app('chofer')->go("$C/app/api/day?d=$day")[1], true);
+ok(!empty($dm['admin_sso']) && empty($dc['admin_sso']) && empty($dc['admin_url']) && empty($dr['admin_sso']) && empty($dr['admin_url']), 'propietario · solo a él le dice la app que el Admin entra directo');
+/* una dirección con poder de dirección pero que no es propietaria: nada */
+$cu('mohamed2', 'boss', 'tr,ex,ac', 'edit'); [$c, $nv] = $sso('mohamed2'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · otra cuenta de dirección no hereda la entrada directa');
+/* la cuenta de administración manda: desactivada o sin rango de propietario, no hay entrada */
+q("UPDATE users SET active=0 WHERE username='admin2'"); [$c, $nv] = $sso('mohamed'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · cuenta de administración desactivada: no entra'); q("UPDATE users SET active=1 WHERE username='admin2'");
+q("UPDATE users SET role='manager' WHERE username='admin2'"); [$c, $nv] = $sso('mohamed'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · si deja de ser propietario en el admin: no entra'); q("UPDATE users SET role='owner' WHERE username='admin2'");
+/* un enlace fabricado para otro propietario que no es de los dos, o caducado, no abre nada */
+$t1 = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t1), (int)q("SELECT id FROM users WHERE username='jefe'")->fetch()['id'] . '|' . (time() + 60)); $f1 = new Nav; $f1->go("$A/sso?t=$t1"); ok($inAs($f1) === 'out', 'propietario · un jeton para otro propietario (no ligado a la app) se rechaza a la llegada');
+$t2 = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t2), (int)q("SELECT id FROM users WHERE username='admin2'")->fetch()['id'] . '|' . (time() - 1)); $f2 = new Nav; $f2->go("$A/sso?t=$t2"); ok($inAs($f2) === 'out', 'propietario · un enlace caducado no abre nada');
+$f3 = new Nav; $f3->go("$A/sso?t=" . str_repeat('a', 48)); ok($inAs($f3) === 'out', 'propietario · un enlace inventado no abre nada');
+/* fuera del entorno de pruebas sigue apagado hasta que Mohamed lo diga */
+$um = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
+ok(APP_OWNER_SSO_REAL === false && app_owner_admin($um, false) === null && app_owner_admin($um, true) !== null && app_owner_admin(q("SELECT * FROM cal_users WHERE username='coordi'")->fetch(), true) === null && app_owner_admin(q("SELECT * FROM cal_users WHERE username='recep.app'")->fetch(), true) === null, 'propietario · en la web real está apagado; encendido, solo los dos propietarios');
+/* navegador compartido: recepción con su admin abierto; entra el propietario por la app → queda SOLO el propietario, y al revés */
+$sh = app('recep'); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'limited', 'compartido · recepción dentro de su admin');
+app('mohamed', $sh); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'owner', 'compartido · entra el propietario: admin completo');
+app('recep', $sh); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'limited' && $sh->go("$A/reservations")[0] !== 200 && $sh->go("$A/stats")[0] !== 200, 'compartido · vuelve recepción al mismo navegador: solo lo suyo, nada del propietario');
+app('chofer', $sh); ok($sh->go("$C/app/api/admin/link", ['_json' => true])[0] === 403, 'compartido · entra un chófer en ese navegador: sin enlace al admin');
+
+/* ---------- Propietarios: una sola contraseña (la del admin vale en la app). Solo ellos, cada uno la SUYA ---------- */
+$setA = function (string $an, string $pw) { q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash($pw), $an]); };
+$who = function (Nav $b) use ($C, $day): string { $j = json_decode((string)$b->go("$C/app/api/day?d=$day")[1], true); return (string)($j['me']['name'] ?? ''); };
+$N1 = 'nueva-clave-admin2'; $N2 = 'nueva-clave-admin1';
+$old = app('mohamed'); ok($code === 200, 'una clave · mohamed entra con su clave de la app');
+$setA('admin2', $N1); $setA('admin', $N2);
+$b1 = app('mohamed', null, $N1); ok($code === 200 && $who($b1) === 'Mohamed', "una clave · la clave nueva del admin abre la app de mohamed ($code)");
+ok($old->go("$C/app/api/day?d=$day")[0] === 401, 'una clave · al cambiar, los aparatos abiertos con la clave antigua se cierran');
+app('mohamed'); ok($code === 401, 'una clave · la clave antigua de la app ya no vale');
+$b2 = app('admin2', null, $N1); ok($code === 200 && $who($b2) === 'Mohamed', "una clave · escribir «admin2» abre la app de mohamed ($code)");
+$b3 = app('admin', null, $N2); ok($code === 200 && $who($b3) === 'Badr', "una clave · escribir «admin» abre la app de badr, no la de mohamed ($code)");
+app('badr', null, $N1); ok($code === 401, 'una clave · la clave de admin2 no abre la app de badr');
+app('mohamed', null, $N2); ok($code === 401, 'una clave · la clave de admin no abre la app de mohamed');
+app('admin2', null, 'otra-clave-mala'); ok($code === 401, 'una clave · una clave equivocada no entra');
+foreach (['chofer', 'coordi', 'recep', 'otro', 'mohamed2'] as $w) { db()->exec('DELETE FROM attempts'); app($w, null, $N1); ok($code === 401, "una clave · la clave del propietario no abre la cuenta de $w"); app($w); ok($code === 200, "una clave · $w sigue entrando con la suya"); }
+app('jefe'); ok($code === 401, 'una clave · otro propietario del admin, no ligado a la app, no entra en la app');
+app('gestor'); ok($code === 401, 'una clave · un gestor del admin no entra en la app');
+/* la cuenta de administración manda: desactivada o sin rango de propietario, su clave no abre la app */
+db()->exec('DELETE FROM attempts'); $N3 = 'tercera-clave-admin2'; $setA('admin2', $N3);
+q("UPDATE users SET active=0 WHERE username='admin2'"); app('mohamed', null, $N3); ok($code === 401, 'una clave · admin desactivado: su clave no abre la app'); q("UPDATE users SET active=1 WHERE username='admin2'");
+q("UPDATE users SET role='manager' WHERE username='admin2'"); app('admin2', null, $N3); ok($code === 401, 'una clave · admin sin rango de propietario: su clave no abre la app'); q("UPDATE users SET role='owner' WHERE username='admin2'");
+q("UPDATE cal_users SET active=0 WHERE username='mohamed'"); app('admin2', null, $N3); ok($code === 401, 'una clave · acceso de la app desactivado: la clave del admin no lo reabre'); q("UPDATE cal_users SET active=1 WHERE username='mohamed'");
+db()->exec('DELETE FROM attempts'); $b4 = app('mohamed', null, $N3); ok($code === 200 && $who($b4) === 'Mohamed', 'una clave · con todo en regla, vuelve a entrar');
+$setA('admin2', PW); $setA('admin', PW); q("UPDATE cal_users SET pass_hash=? WHERE username IN ('mohamed','badr')", [pw_hash(PW)]); db()->exec("DELETE FROM attempts");
+
+/* la app instalada puede enseñar el admin dentro; nadie más */
+require_once "$root/src/views.php";
+ok(app_native_origin('https://calendar.saborvoyage.com') === 'https://app.saborvoyage.com' && app_native_origin('https://calendar-essai.saborvoyage.com') === 'https://app.saborvoyage.com', 'marco · la app instalada tiene una sola dirección interna');
+ok(app_native_origin('http://calendar.saborvoyage.com') === '' && app_native_origin('https://calendar.saborvoyage.com.evil.test/x') === '' && app_native_origin('https://evil.test') === '' && app_native_origin($C) === '', 'marco · ninguna otra dirección gana el derecho');
+$ch = curl_init("$A/login"); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_PROXY => '']); $lh = (string)curl_exec($ch);
+ok(preg_match("/frame-ancestors 'self' " . preg_quote($C, '/') . ";/", $lh) === 1, 'marco · el admin solo se deja enmarcar por el calendario (y la app instalada en el dominio real)');
+
+/* ---------- Pantallas de la app instalada (se actualiza sola): públicas, iguales para todos y sin nada privado ---------- */
+[$uc, $ub, $uj] = (new Nav)->go("$C/app/www.json");
+ok($uc === 200 && preg_match('/^[a-f0-9]{16}$/', (string)($uj['id'] ?? '')) === 1 && $uj['min'] >= 19, 'app instalada · el servidor dice cuál es la versión sin pedir sesión');
+[$zc, $zb] = (new Nav)->go("$C/app/www/{$uj['id']}.zip"); ok($zc === 200 && hash('sha256', $zb) === $uj['sha256'], 'app instalada · la descarga coincide con su huella');
+$zf = "$tmp/www.zip"; file_put_contents($zf, $zb); $z = new ZipArchive(); $z->open($zf); $zn = []; for ($i = 0; $i < $z->numFiles; $i++) $zn[] = $z->getNameIndex($i);
+ok(in_array('assets/app.js', $zn, true) && !preg_grep('/\.php|config|storage|uploads|\.\./i', $zn), 'app instalada · dentro solo hay pantallas, ningún código del servidor ni archivo subido');
+foreach (['0000000000000000.zip', '..%2f..%2fconfig.local.php', $uj['id'] . '.zip/x', ''] as $bad) { [$c, $b] = (new Nav)->go("$C/app/www/$bad"); ok(!str_starts_with($b, 'PK') && !str_contains($b, 'test-secret') && !str_contains($b, '<?php'), "app instalada · «/app/www/{$bad}» no entrega nada ($c)"); }
+foreach (['mohamed', 'hamza'] as $w) { $a = app($w); ok($a->go("$C/app/www.json")[1] === $ub, "app instalada · $w recibe la misma versión que cualquiera"); }
+
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

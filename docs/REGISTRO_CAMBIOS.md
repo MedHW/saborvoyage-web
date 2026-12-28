@@ -129,3 +129,6 @@ Historial cronológico del repo `medhw/saborvoyage-web`, reconstruido de `git lo
 ## Notas sobre la reconstrucción
 - El PR #19 no figura en `main` (no se fusionó o se cerró). Las fechas son las del commit en `main` (UTC). La fuente de verdad es `git log`.
 - Los pendientes de Mohamed están en [MANIFIESTO.md §10](MANIFIESTO.md).
+
+## 28-dic-2026
+- #281 **Cinco idiomas nuevos en la web**: alemán, ruso, chino, japonés y coreano (`/de/`, `/ru/`, `/zh/`, `/ja/`, `/ko/`), con sus correos al cliente. Lo pidió Mohamed. Las condiciones completas y la factura PDF quedan en inglés para esos cinco; pendiente que un nativo repase las traducciones.
