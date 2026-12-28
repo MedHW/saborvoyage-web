@@ -551,7 +551,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver' || task_proxy_ok($u)) + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
@@ -711,30 +711,6 @@ function app_driver_rename(array $by, array $c, string $new): array {
     audit('cal_user_identifiant', $by, 'user', 'cal:' . $un, $old . ' → ' . $un); app_rev_bump();
     return [true, 'Utilisateur changé : ' . $un . '.'];
 }
-/** Le compte sur lequel une direction peut agir : existant, non retiré, ni propriétaire ni elle-même. */
-function app_acct_target(array $by, int $id): ?array {
-    if (!app_can_add($by) || $id <= 0 || $id === (int)$by['id']) return null;
-    $c = q('SELECT * FROM cal_users WHERE id=?', [$id])->fetch();
-    if (!$c || (string)($c['removed_at'] ?? '') !== '' || app_acct_protected($c)) return null;
-    return $c;
-}
-function app_acct_list(array $by): array {
-    if (!app_can_add($by)) return [];
-    $o = [];
-    foreach (q("SELECT * FROM cal_users WHERE removed_at='' ORDER BY name, id")->fetchAll() as $c) {
-        if ((int)$c['id'] === (int)$by['id'] || app_acct_protected($c)) continue;
-        $o[] = ['id' => (int)$c['id'], 'name' => tc_label($c), 'username' => (string)$c['username'], 'role' => app_acct_kind($c), 'rk' => ACCT_RANK[app_acct_kind($c)] ?? 0, 'on' => (int)$c['active'] === 1, 'pwreq' => (string)($c['pw_req'] ?? '') !== ''];
-    }
-    return $o;
-}
-function app_acct_pw(array $by, int $id, string $pw): array {
-    $c = app_acct_target($by, $id); if (!$c) return [false, 'forbidden'];
-    if (pw_strong($pw)) return [false, 'pw'];
-    q('UPDATE cal_users SET pass_hash=?, pw_req=? WHERE id=?', [pw_hash($pw), '', $id]); app_revoke_all($id); app_rev_bump();
-    if (str_ends_with((string)$c['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)])->fetch())) { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); pk_forget((int)$ua['id'], false); }
-    audit('cal_user_mdp', ['id' => $by['id'], 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $c['username'], 'direction');
-    return [true, ''];
-}
 /** Retire un compte sans toucher à l'historique : désactivé, sessions fermées, masqué des listes. */
 function app_acct_remove(array $by, array $c): void {
     q("UPDATE cal_users SET active=0, removed_at=?, pw_req='', tg_chat='' WHERE id=?", [gmdate('Y-m-d H:i:s'), (int)$c['id']]);
@@ -742,7 +718,6 @@ function app_acct_remove(array $by, array $c): void {
     if (str_ends_with((string)$c['username'], '.app')) q("UPDATE users SET active=0 WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)]);
     audit('cal_user_supprime', ['id' => $by['id'] ?? null, 'username' => 'cal:' . ($by['username'] ?? 'admin')], 'user', 'cal:' . $c['username'], 'retiré');
 }
-function app_acct_del(array $by, int $id): bool { $c = app_acct_target($by, $id); if (!$c) return false; app_acct_remove($by, $c); return true; }
 /* ---------- Rangs (26-dic) : propriétaire (4) > direction (3) > réception, coordination (2) > chauffeur, gestionnaires, soutien (1) ----------
    Le propriétaire change le rang de tous ; la direction seulement celui d'un rang STRICTEMENT inférieur au sien, et vers un rang inférieur au sien :
    personne ne se promeut ni ne promeut un autre à son propre niveau. Tout ce qui tient au rang précédent disparaît avec le changement. */
@@ -789,20 +764,13 @@ function app_cico_mark(array $u, array $s): ?string {
     app_rev_bump(); audit('app_cico', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', substr($ev, 0, 10), $ev . ' · ' . tc_label($u));
     return null;
 }
-/** Direction : peut changer le rang d'un compte de rang inférieur au sien, vers un rang inférieur au sien (donc jamais direction ni propriétaire). */
-function app_acct_rank(array $by, int $id, string $new): array {
-    $c = app_acct_target($by, $id); if (!$c) return [false, 'forbidden'];
-    $mine = ACCT_RANK['boss']; $cur = ACCT_RANK[app_acct_kind($c)] ?? 0;
-    if ($cur >= $mine || (ACCT_RANK[$new] ?? 99) >= $mine || !in_array($new, ACCT_CAL_TARGETS, true)) return [false, 'forbidden'];
-    return app_acct_rank_apply(['id' => $by['id'], 'username' => 'cal:' . $by['username']], $c, $new);
-}
 function app_driver_create(array $by, string $name, string $username, string $pw, string $role = 'driver'): array {
     if (!app_can_add($by)) return [false, 'forbidden'];
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
     if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];
     if (pw_strong($pw)) return [false, 'pw'];
     if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) return [false, 'dup'];
-    $role = in_array($role, ['coord', 'driver'], true) ? $role : 'driver';   // jamais un rang égal ou supérieur au sien
+    $role = 'driver';   // la direction ne crée que des chauffeurs
     foreach (q("SELECT * FROM cal_users WHERE role=?", [$role])->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'dupname'];
     if ($role === 'coord') q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), 'tr', 'view', 0, 'coord', '', gmdate('Y-m-d H:i:s')]);
     else { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]); tc_colors([$name]); }

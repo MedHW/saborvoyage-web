@@ -189,23 +189,6 @@ const D = {
   cico_in: ['Confirmer le check-in', 'Confirm check-in', 'Confirmar check-in', 'تأكيد تسجيل الوصول'],
   cico_out: ['Confirmer le check-out', 'Confirm check-out', 'Confirmar check-out', 'تأكيد المغادرة'],
   cico_by: ['Confirmé par', 'Confirmed by', 'Confirmado por', 'أكده'],
-  acc_rk: ['Rang', 'Rank', 'Rango', 'الرتبة'],
-  r_reception: ['Réception', 'Reception', 'Recepción', 'الاستقبال'],
-  acc_ranked: ['Rang modifié', 'Rank changed', 'Rango cambiado', 'تم تغيير الرتبة'],
-  acc_t: ['Comptes', 'Accounts', 'Cuentas', 'الحسابات'],
-  acc_pw: ['Mot de passe', 'Password', 'Contraseña', 'كلمة المرور'],
-  acc_del: ['Retirer', 'Remove', 'Retirar', 'إزالة'],
-  acc_sure: ['Confirmer', 'Confirm', 'Confirmar', 'تأكيد'],
-  acc_save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
-  acc_done: ['Mot de passe changé', 'Password changed', 'Contraseña cambiada', 'تم تغيير كلمة المرور'],
-  acc_gone: ['Compte retiré', 'Account removed', 'Cuenta retirada', 'تمت إزالة الحساب'],
-  acc_off: ['désactivé', 'inactive', 'desactivado', 'معطل'],
-  acc_note: ['Retirer ferme l\'accès ; l\'historique est conservé.', 'Removing closes access; history is kept.', 'Retirar cierra el acceso; el historial se conserva.', 'الإزالة تغلق الوصول ويبقى السجل.'],
-  r_driver: ['Chauffeur', 'Driver', 'Conductor', 'سائق'],
-  r_boss: ['Direction', 'Management', 'Dirección', 'الإدارة'],
-  r_coord: ['Coordination', 'Coordination', 'Coordinación', 'التنسيق'],
-  r_stays: ['Logements', 'Stays', 'Alojamientos', 'الإقامات'],
-  r_tours: ['Excursions', 'Tours', 'Excursiones', 'الرحلات'],
   drv_created: ['Chauffeur créé', 'Driver created', 'Conductor creado', 'تم إنشاء السائق'],
   unassigned_s: ['Libre ?', 'Free?', '¿Libre?', 'شاغر؟'],
   nothing: ['Rien aujourd\'hui.', 'Nothing today.', 'Nada hoy.', 'لا شيء اليوم.'],
@@ -716,7 +699,7 @@ function teamTab(d) {
     return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>${d.vman ? `<button class="bt s" data-vfleet="${x.id}" data-on="${x.chief ? 0 : 1}">${esc(T(x.chief ? 'v_chief_off' : 'v_chief_on'))}</button>` : ''}` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.add ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
-  if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('acc_t'))}<select name="r"><option value="driver"${(S.addv||{}).r==='boss'?'':' selected'}>${esc(T('r_driver'))}</option><option value="coord"${(S.addv||{}).r==='coord'?' selected':''}>${esc(T('r_coord'))}</option></select></label><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
   let gh = '';
   if (d.vman) {
     if (S.carsAt === undefined) { S.carsAt = 1; api('cars').then(r => { S.dcars = r.cars; S.emojis = r.emojis || []; render(); }).catch(() => {}); }
@@ -728,10 +711,6 @@ function teamTab(d) {
   const lv = (S.fleet || []).filter(x => x.live);
   gh += `<button class="fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
   if (gh) h += `<div class="grp">${gh}</div>`;
-  if (d.add && (d.accts || []).length) {
-    h += `<button class="fleetbtn" data-accto aria-expanded="${!!S.accOpen}">${I('user')}<span><b>${esc(T('acc_t'))}</b><small>${d.accts.length}${d.accts.some(a => a.pwreq) ? ' · ' + esc(T('pwa_b')) : ''}</small></span><i>${S.accOpen ? '⌄' : '›'}</i></button>`;
-    if (S.accOpen) h += `<div class="grp">${d.accts.map(a => `<div class="acr${a.on ? '' : ' off'}"><div class="m"><b>${esc(a.name)}</b><div class="mt">${esc(a.username)} · ${esc(T('r_' + a.role))}${a.on ? '' : ' · ' + esc(T('acc_off'))}${a.pwreq ? ' · ' + esc(T('pwa_b')) : ''}</div></div><div class="aca">${a.rk < 3 ? `<select class="bt s" data-accrank="${a.id}" aria-label="${esc(T('acc_rk'))}">${['coord', 'driver'].includes(a.role) ? '' : `<option selected disabled>${esc(T('r_' + a.role))}</option>`}${['coord', 'driver'].map(k => `<option value="${k}"${a.role === k ? ' selected' : ''}>${esc(T('r_' + k))}</option>`).join('')}</select>` : `<em class="mt">${esc(T('r_' + a.role))}</em>`}<button class="bt s" data-accpw="${a.id}">${esc(T('acc_pw'))}</button><button class="bt s ghost" data-accdel="${a.id}">${esc(T(S.accSure === a.id ? 'acc_sure' : 'acc_del'))}</button></div></div>${S.accPw === a.id ? `<form class="card addf" data-accf="${a.id}" novalidate><label>${esc(T('acc_pw'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<div class="act"><button class="bt go full">${esc(T('acc_save'))}</button></div></form>` : ''}`).join('')}<p class="mt">${esc(T('acc_note'))}</p></div>`;
-  }
   const th = S.threads || [];
   if (d.drivers.length) h += '<div class="grp">';
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b>${x.pwreq ? `<div class="mt strong">${esc(T('pwa_b'))}</div>` : ''}<div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
@@ -909,7 +888,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-accto],[data-cico],[data-accpw],[data-accdel],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -967,13 +946,6 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
   else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
   else if (b.hasAttribute('data-cico')) { try { await api('cico', { ev: b.dataset.cico, d: b.dataset.d }); await load(undefined, true); } catch (x) { toast(T('err')); } }
-  else if (b.hasAttribute('data-accrank')) { /* géré par l'événement change */ }
-  else if (b.hasAttribute('data-accto')) { S.accOpen = !S.accOpen; render(); }
-  else if (b.hasAttribute('data-accpw')) { const id = +b.dataset.accpw; S.accPw = S.accPw === id ? null : id; S.err = ''; render(); }
-  else if (b.hasAttribute('data-accdel')) {
-    const id = +b.dataset.accdel; if (S.accSure !== id) { S.accSure = id; render(); return; }
-    S.accSure = null; try { await api('team/del', { id }); toast(T('acc_gone')); await load(); } catch (x) { toast(T('err')); }
-  }
   else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }
   else if (b.hasAttribute('data-geo')) { await askGeo(); }
   else if (b.hasAttribute('data-locyes')) { localStorage.setItem(locKey(), '1'); locS.hide(true); await askGeo(); }
@@ -1011,18 +983,12 @@ root.addEventListener('submit', async e => {
     catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); S.ob = { same: f.same.checked, phone: f.phone.value, wa: f.wa ? f.wa.value : '', email: f.email.value }; render(); }
     return;
   }
-  if (f.hasAttribute('data-accf')) {
-    if (f.p.value.length < 4) { S.err = T('e_pw'); return render(); }
-    try { await api('team/pw', { id: +f.dataset.accf, password: f.p.value }); S.accPw = null; S.err = ''; toast(T('acc_done')); await load(); }
-    catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); render(); }
-    return;
-  }
   if (f.hasAttribute('data-addf')) {
-    const nm = f.n.value.trim(), un = f.u.value.trim(); S.addv = { n: nm, u: un, r: f.r ? f.r.value : 'driver' };
+    const nm = f.n.value.trim(), un = f.u.value.trim(); S.addv = { n: nm, u: un };
     if (!nm) { S.err = T('e_name'); return render(); }
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(un)) { S.err = T('e_user'); return render(); }
     if (f.p.value.length < 4) { S.err = T('e_pw'); return render(); }
-    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value, role: f.r ? f.r.value : 'driver' }); S.add = false; S.addv = null; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
+    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value }); S.add = false; S.addv = null; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
     catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); render(); }
   }
 });
@@ -1082,9 +1048,3 @@ window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.data && $('.lwait')) boot(); });
 boot();
 })();
-
-/* Direction : changer le rang (vers le bas seulement ; le serveur refuse tout le reste) */
-root.addEventListener('change', async e => {
-  const s = e.target.closest('[data-accrank]'); if (!s) return;
-  try { await api('team/rank', { id: +s.dataset.accrank, rank: s.value }); toast(T('acc_ranked')); await load(); } catch (x) { toast(T('err')); await load(); }
-});
