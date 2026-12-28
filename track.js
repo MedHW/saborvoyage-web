@@ -40,6 +40,17 @@ function source(){
   ss&&ss.setItem('sv_src',r);return r;
 }
 const src=source();
+/* Annonce d'où vient la visite : le lien de l'annonce porte ?ad=<code de campagne> (ou, à défaut, utm_campaign d'un lien payant).
+   Le code reste dans l'onglet, comme l'identifiant de visite : pas de cookie, rien pour la plateforme publicitaire, et il disparaît à la fermeture. */
+function adOf(){
+  let v=ss&&ss.getItem('sv_ad');if(v!=null)return v;
+  const ok=s=>/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(s)?s:'';
+  let c=ok((qs.get('ad')||'').toLowerCase());
+  if(!c&&src==='ads')c=ok((qs.get('utm_campaign')||'').toLowerCase());
+  v=c?c+'|'+(qs.get('adid')||'').replace(/[^a-z0-9_\-]/gi,'').slice(0,40):'';
+  ss&&ss.setItem('sv_ad',v);return v;
+}
+const AD=adOf().split('|');
 const lang=()=>(window.I18N&&I18N.L)||document.documentElement.lang||'fr';
 
 /* ---- envoi : file d'attente, lot toutes les 2 s, et à la fermeture de l'onglet ---- */
@@ -47,7 +58,7 @@ let Q=[],armed=false,timer=0,active=false;
 function send(final){
   clearTimeout(timer);timer=0;
   if(!armed||!Q.length)return;
-  const body=JSON.stringify({s:sid,d:dev,l:lang(),r:src,e:Q.splice(0,25)});
+  const body=JSON.stringify(Object.assign({s:sid,d:dev,l:lang(),r:src,e:Q.splice(0,25)},AD[0]?{a:AD[0],ai:AD[1]||''}:{}));
   try{
     if(final&&navigator.sendBeacon&&navigator.sendBeacon(API,new Blob([body],{type:'text/plain'}))){}
     else fetch(API,{method:'POST',body,headers:{'Content-Type':'text/plain'},keepalive:true,credentials:'omit',mode:'cors'}).catch(()=>{});
@@ -149,7 +160,7 @@ function search(T){push({t:'se',k:'tr',s:T.kind==='city'?'city':'air',v:+T.n||0,
 function stay(B){if(!B)return;const k=B.kind==='tr'?'tr':B.kind;if(k==='acc')push({t:'sy',k:'acc',i:B.item&&B.item.id||'',u:B.unit&&B.unit.id||'',v:+B.n||0,x:[B.a,B.b,+B.n||0].join('|')});
   else if(k==='exc')push({t:'sy',k:'exc',i:B.item&&B.item.id||'',v:+B.n||0,x:[B.d,'',+B.n||0].join('|')})}
 /* al crear la reserva el navegador entrega su identificador anónimo: el servidor une así el pago confirmado a la visita */
-function pay(p){p.sid=sid;p.sd=dev;p.sr=src;return p}
+function pay(p){p.sid=sid;p.sd=dev;p.sr=src;if(AD[0]){p.ad=AD[0];p.adid=AD[1]||''}return p}
 
 window.Stats={on:true,sid,stay,ev:(t,o)=>push(Object.assign({t},o||{})),err,step,search,pay,bo,view,optedOut,dnt,
   toggle(){try{if(optedOut())ls.removeItem(KEY);else ls.setItem(KEY,'1')}catch(e){}return !optedOut()},setCtx(c){ctx=c}};
