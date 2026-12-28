@@ -192,17 +192,6 @@ if (str_starts_with($path, '/app/api/')) {
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''), (string)($in['role'] ?? 'driver'));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
-    if ($api === 'team/pw' && $method === 'POST') {   // direction: nouveau mot de passe d'un compte, sauf propriétaire et soi-même (contrôlé dans app_acct_target)
-        [$ok, $err] = app_acct_pw($au, (int)($in['id'] ?? 0), (string)($in['password'] ?? ''));
-        $ok ? json_out(['ok' => true, 'accts' => app_acct_list($au)]) : json_out(['error' => $err], $err === 'forbidden' ? 403 : 400);
-    }
-    if ($api === 'team/rank' && $method === 'POST') {   // changement de rang : seulement vers le bas, vérifié dans app_acct_rank
-        [$ok, $err] = app_acct_rank($au, (int)($in['id'] ?? 0), (string)($in['rank'] ?? ''));
-        $ok ? json_out(['ok' => true, 'accts' => app_acct_list($au)]) : json_out(['error' => $err], $err === 'forbidden' ? 403 : 400);
-    }
-    if ($api === 'team/del' && $method === 'POST') {   // retirer = désactiver ; l'historique reste
-        app_acct_del($au, (int)($in['id'] ?? 0)) ? json_out(['ok' => true, 'accts' => app_acct_list($au)]) : json_out(['error' => 'forbidden'], 403);
-    }
     if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
