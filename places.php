@@ -109,17 +109,18 @@ $http = function (string $url, ?string $body, string $mask) use ($key): ?array {
     if (isset($j['error']) || $j === null) { $w = sv_why($j, $meta); out(['error' => 'google', 'why' => $w[0]], 502); }
     return $j; };
 $sess = preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['s'] ?? ''));
-/* Langue des résultats : celle de la page (fr, en, es, ar) */
-$lang = (string)($_GET['l'] ?? 'fr'); if (!in_array($lang, ['fr', 'en', 'es', 'ar'], true)) $lang = 'fr';
+/* Langue des résultats : celle de la page */
+const SV_LANGS = ['fr', 'en', 'es', 'ar', 'de', 'ru', 'zh', 'ja', 'ko'];
+$lang = (string)($_GET['l'] ?? 'fr'); if (!in_array($lang, SV_LANGS, true)) $lang = 'fr';
 /* Étiquette du type de lieu, dans la langue de la page (comme Uber : « Ville », « Gare », « Hôtel »…) */
 const SV_KIND = [
-    'city'  => ['fr' => 'Ville',       'en' => 'City',          'es' => 'Ciudad',        'ar' => 'مدينة'],
-    'zone'  => ['fr' => 'Quartier',    'en' => 'Neighbourhood', 'es' => 'Barrio',        'ar' => 'حي'],
-    'rail'  => ['fr' => 'Gare',        'en' => 'Station',       'es' => 'Estación',      'ar' => 'محطة'],
-    'port'  => ['fr' => 'Port',        'en' => 'Port',          'es' => 'Puerto',        'ar' => 'ميناء'],
-    'hotel' => ['fr' => 'Hôtel',       'en' => 'Hotel',         'es' => 'Hotel',         'ar' => 'فندق'],
-    'site'  => ['fr' => 'Site',        'en' => 'Place',         'es' => 'Lugar',         'ar' => 'موقع'],
-    'addr'  => ['fr' => 'Adresse',     'en' => 'Address',       'es' => 'Dirección',     'ar' => 'عنوان'],
+    'city'  => ['fr' => 'Ville',       'en' => 'City',          'es' => 'Ciudad',        'ar' => 'مدينة', 'de' => 'Stadt', 'ru' => 'Город', 'zh' => '城市', 'ja' => '都市', 'ko' => '도시'],
+    'zone'  => ['fr' => 'Quartier',    'en' => 'Neighbourhood', 'es' => 'Barrio',        'ar' => 'حي', 'de' => 'Viertel', 'ru' => 'Район', 'zh' => '街区', 'ja' => 'エリア', 'ko' => '지역'],
+    'rail'  => ['fr' => 'Gare',        'en' => 'Station',       'es' => 'Estación',      'ar' => 'محطة', 'de' => 'Bahnhof', 'ru' => 'Вокзал', 'zh' => '车站', 'ja' => '駅', 'ko' => '역'],
+    'port'  => ['fr' => 'Port',        'en' => 'Port',          'es' => 'Puerto',        'ar' => 'ميناء', 'de' => 'Hafen', 'ru' => 'Порт', 'zh' => '港口', 'ja' => '港', 'ko' => '항구'],
+    'hotel' => ['fr' => 'Hôtel',       'en' => 'Hotel',         'es' => 'Hotel',         'ar' => 'فندق', 'de' => 'Hotel', 'ru' => 'Отель', 'zh' => '酒店', 'ja' => 'ホテル', 'ko' => '호텔'],
+    'site'  => ['fr' => 'Site',        'en' => 'Place',         'es' => 'Lugar',         'ar' => 'موقع', 'de' => 'Ort', 'ru' => 'Место', 'zh' => '地点', 'ja' => 'スポット', 'ko' => '장소'],
+    'addr'  => ['fr' => 'Adresse',     'en' => 'Address',       'es' => 'Dirección',     'ar' => 'عنوان', 'de' => 'Adresse', 'ru' => 'Адрес', 'zh' => '地址', 'ja' => '住所', 'ko' => '주소'],
 ];
 /* Types Google → type du site. Un aéroport renvoie null : les aéroports viennent de notre liste, avec leur code. */
 function sv_type(array $t): ?string {
@@ -161,7 +162,7 @@ $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['id'] ?? ''));
 if ($id === '') out(['error' => 'id'], 400);
 if (($hit = $get('d2|' . $id . '|' . ($_GET['l'] ?? 'fr'), 30)) !== null) out($hit);
 $spend();
-$lang = (string)($_GET['l'] ?? 'fr'); if (!in_array($lang, ['fr', 'en', 'es', 'ar'], true)) $lang = 'fr';
+$lang = (string)($_GET['l'] ?? 'fr'); if (!in_array($lang, SV_LANGS, true)) $lang = 'fr';
 $j = $http(($cfg['places_base'] ?? 'https://places.googleapis.com') . '/v1/places/' . $id . '?languageCode=' . $lang . ($sess ? '&sessionToken=' . $sess : ''), null, 'location,addressComponents');
 $loc = $j['location'] ?? null;
 if (!$loc) out(['error' => 'google'], 502);

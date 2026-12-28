@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/langx.php';
 /* DCR · Département de Création de Réservations.
    Réservations prises en dehors du site (téléphone, WhatsApp, comptoir). Elles vont dans la même table `bookings`
    (details.ext = 1, passerelle « manual »), donc elles apparaissent dans les calendriers et dans l'application
@@ -42,7 +43,7 @@ function dcr_create(array $in, array $u): string {
     $phone = dcr_clean((string)($in['phone'] ?? ''), 30);
     $email = trim((string)($in['email'] ?? '')); if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new BookingError('Adresse e-mail invalide.');
     $total = (int)round(max(0, min(1000000, (float)str_replace(',', '.', (string)($in['price'] ?? '0')))) * 100);
-    $note = dcr_clean((string)($in['note'] ?? ''), 400); $lang = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr';
+    $note = dcr_clean((string)($in['note'] ?? ''), 400); $lang = site_lang(is_string($in['lang'] ?? null) ? $in['lang'] : '');
     if (ok_date($in['date'] ?? '') < today_ma()) throw new BookingError('Cette date est déjà passée.');
     $d = ['ext' => 1, 'ext_by' => (string)($u['username'] ?? ''), 'ext_src' => dcr_clean((string)($in['src'] ?? ''), 40)];
     $item = ''; $unit = ''; $label = '';

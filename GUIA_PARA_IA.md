@@ -58,13 +58,16 @@ Le guide se publie dans le dossier `guideforyou/` à la racine du site (saborvoy
 ## Caché del navegador
 Cada vez que cambies un .js o .css de la web pública, sube el número `?v=AAAAMMDD` en las etiquetas `<script>`/`<link>` de `index.html`. Si no, quien ya visitó la web puede quedarse con archivos viejos y ver la página vacía.
 
-## Idiomas (FR, EN, ES, AR)
+## Idiomas (FR, EN, ES, AR + DE, RU, ZH, JA, KO)
 - La web se escribe en francés. `/en/`, `/es/` y `/ar/` (árabe, de derecha a izquierda) son la misma página (`lang.php` cambia idioma, título y descripción para Google; `.htaccess` sirve los archivos desde la raíz).
 - `i18n.js` traduce en el navegador cada texto que aparece en pantalla usando `i18n-dict.js`: `"texto francés exacto": ["English", "Español"]`. Los textos con números o nombres (precios, fotos, fechas, «De X à Y») usan las reglas al final de ese archivo.
 - Si añades o cambias un texto en francés (en el código o desde el admin: nombres de alojamientos, descripciones, excursiones), añade su traducción en `i18n-dict.js`. Sin traducción, se ve en francés en /en/ y /es/.
 - Árabe: `i18n-ar.js` (`"texto francés exacto": "árabe"` + reglas con números/lugares al final) y `rtl.css` (espejado y tipografía; `lang.php` lo carga solo en /ar/). Al escribir CSS nuevo con `left/right/margin-left/padding-left`, añade su equivalente en `rtl.css`. Teléfonos y números van siempre de izquierda a derecha.
 - Condiciones generales y confidencialidad en inglés, español y árabe: `i18n-legal.js` (la versión francesa prevalece). Si cambias el texto francés en `legal.js`, cambia también las traducciones.
 - Para comprobar textos sin traducir: abre /en/, /es/ y /ar/ y busca palabras en francés.
+- Alemán, ruso, chino, japonés y coreano (`/de/`, `/ru/`, `/zh/`, `/ja/`, `/ko/`, desde el 28-dic-2026): un archivo por idioma (`i18n-de.js`, `i18n-ru.js`, `i18n-zh.js`, `i18n-ja.js`, `i18n-ko.js`, `"texto francés exacto": "traducción"`) y las reglas con números, precios y lugares en `i18n-x.js` (una sola lista para los cinco). Un texto que falte en esos archivos se ve en inglés, no en francés. `lang-x.css` pone las letras del sistema para esas escrituras. Las condiciones generales completas se muestran en inglés con un aviso en el idioma de la página.
+- Al añadir un texto francés nuevo: tradúcelo en `i18n-dict.js` (EN, ES), `i18n-ar.js` y los cinco archivos nuevos. `node tests/lang.test.js` falla si falta alguno.
+- Correos al cliente en esos cinco idiomas: `admin/src/langx.php` (bono, recordatorio, reseña, cambios y cancelaciones). La factura en PDF sale en inglés para ellos.
 
 ## Règles de fond (à respecter dans tout texte)
 - **Monnaie de base : le dirham (MAD)** pour les prix, réservations, paiements Payzone et factures. Le sélecteur de monnaie du site (cur.js, rates.php) ne fait qu'une conversion indicative.

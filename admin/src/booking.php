@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Reservas: esquema, precio calculado en el servidor, creacion, confirmacion de pago (idempotente),
    correos y bloqueo de calendario. El navegador nunca decide si una reserva esta pagada:
    solo la verificacion servidor-a-servidor con la pasarela (src/pay.php) cambia el estado. */
@@ -31,26 +32,31 @@ function admin_base(): string {
 }
 /** Idioma de la web que tenia el cliente al reservar: el que envia la pagina (ruta /en /es /ar); si falta o no vale, la ruta de la pagina de origen (Referer); si no, FR. */
 function booking_lang(array $in): string {
-    $ok = ['fr', 'en', 'es', 'ar'];
+    $ok = SITE_LANGS;
     $l = is_string($in['lang'] ?? null) ? strtolower(trim($in['lang'])) : '';
-    if (preg_match('/^(fr|en|es|ar)([-_]|$)/', $l, $m)) $l = $m[1];
+    if (preg_match('/^(fr|en|es|ar|de|ru|zh|ja|ko)([-_]|$)/', $l, $m)) $l = $m[1];
     if (in_array($l, $ok, true)) return $l;
     $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
-    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
+    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar|de|ru|zh|ja|ko)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
     return 'fr';
 }
 /** Prefijo de ruta de la web publica para un idioma ('' para FR). */
-function lang_prefix(string $lang): string { return in_array($lang, ['en', 'es', 'ar'], true) ? '/' . $lang : ''; }
+function lang_prefix(string $lang): string { return $lang !== 'fr' && in_array($lang, SITE_LANGS, true) ? '/' . $lang : ''; }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Clé du calendrier de prix d'une attraction (doc `px`) : une clé par formule. Le préfixe « x- » la sépare des logements. */
 function exc_px_key(string $id, string $mode): string { return 'x-' . $id . ($mode === 'grp' ? '-g' : '') . '--u'; }
-/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier (attractions seulement).
+/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier.
  *  Règle commune avec px.js : prix du jour > saison > prix par défaut. Sans date, c'est le prix par défaut. */
 function exc_day_base(array $x, string $mode, string $date = ''): float {
     $def = (float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0));
-    if ($date === '' || ($x['t'] ?? 'exc') !== 'att' || $def <= 0) return $def;
+    if ($date === '' || $def <= 0) return $def;
     try { return px_night(doc_get('px', exc_px_key((string)$x['id'], $mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? 'grp' : 'priv')), $def, $date); } catch (Throwable $e) { return $def; }
+}
+/** Jour fermé à la réservation (doc `px` de la formule privée/unique, liste `off`) : valable pour les deux formules. */
+function exc_closed(array $x, string $date): bool {
+    if ($date === '') return false;
+    try { $d = doc_get('px', exc_px_key((string)$x['id'], 'priv')); return !empty($d['off'][$date]); } catch (Throwable $e) { return false; }
 }
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
@@ -501,7 +507,7 @@ function transfer_sanity(array $from, array $to, int $km, int $price, float $rat
 function slot_text(array $d, string $l): string {
     $m = ['h1' => ['fr' => 'Au lever du soleil', 'en' => 'At sunrise', 'es' => 'Al amanecer', 'ar' => 'عند شروق الشمس'],
           'h2' => ['fr' => 'Deux heures après le lever du soleil', 'en' => 'Two hours after sunrise', 'es' => 'Dos horas después del amanecer', 'ar' => 'بعد شروق الشمس بساعتين']];
-    return $m[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
+    return $m[$d['slot'] ?? ''][$l] ?? langx('slot')[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
 }
 function price_booking(array $in): array {
     $kind = (string)($in['kind'] ?? '');
@@ -527,6 +533,7 @@ function price_booking(array $in): array {
         if (!empty($x['soldout'])) throw new BookingError('Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.', 409, ['code' => 'soldout']);
         $d = ok_date($in['d'] ?? ''); $n = (int)($in['n'] ?? 0);
         if ($d < $today) throw new BookingError('La date est passée.');
+        if (exc_closed($x, $d)) throw new BookingError('Cette sortie n\'est pas proposée ce jour-là. Choisissez une autre date.', 409, ['code' => 'closed']);
         $two = (float)($x['g'] ?? 0) > 0; // deux formules : en groupe (g) ou privée (p, 4 personnes au maximum)
         $mode = $two ? (($in['mode'] ?? '') === 'priv' ? 'priv' : 'grp') : '';
         $max = max(1, min(20, (int)($x['max'] ?? 20)));
@@ -667,6 +674,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     if (gw_is_test()) q('UPDATE bookings SET is_test=1 WHERE ref=?', [$ref]);   // claves de TEST de Payzone: nace marcada como prueba
     } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
     stats_link_booking($ref, $in);
+    if (function_exists('ads_tag_booking')) ads_tag_booking($ref, $in);   // campagne publicitaire d'où vient la visite (code connu uniquement)
     $b = booking_get($ref);
     try { ensure_bureau_schema(); booking_code_assign($b); } catch (Throwable $e) {}
     audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name . ($promo ? ' · code ' . promo_show($pcode) . ' −' . money($disc) : ''));
@@ -795,11 +803,34 @@ function block_calendar(array $b): bool {
     $doc = cal_update($key, function (array $d) use ($b, &$conflict) {
         foreach ($d['blocks'] as $k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site') return $d; // ya anotada
         foreach ($d['blocks'] as $k) if ($k['a'] < $b['ends_on'] && $b['starts_on'] < $k['b']) $conflict = true;
-        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']];
+        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']] + cal_ext_mark($b);
         return $d;
     }, 'reservation');
     if ($conflict) ical_alerts($key, $doc);
     return $conflict;
+}
+/** Marque « x » d'une date fermée par une réservation prise hors du site (origine : Airbnb, Téléphone…) : l'administration l'affiche comme « Réservation externe ».
+    Elle ne sort jamais vers le site public ni vers l'iCal (ils ne reçoivent que les dates). */
+function cal_ext_mark(array $b): array {
+    $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+    return empty($d['ext']) ? [] : ['x' => (string)($d['ext_src'] ?? '') !== '' ? mb_substr((string)$d['ext_src'], 0, 40) : 'Externe'];
+}
+/** Une seule fois (marqueur « cal_xtag ») : les réservations externes déjà saisies reçoivent la même marque. */
+function cal_ext_tag_once(): void {
+    try {
+        if (function_exists('nt_meta_table')) nt_meta_table();
+        if (q('SELECT 1 FROM meta WHERE k=?', ['cal_xtag'])->fetch()) return;
+        $n = 0;
+        foreach (q("SELECT * FROM bookings WHERE kind='acc' AND gateway='manual' AND status='paid'")->fetchAll() as $b) {
+            $m = cal_ext_mark($b); $key = $b['item_id'] . '--' . $b['unit_id'];
+            if (!$m || !doc_get('cal', $key)) continue;
+            cal_update($key, function (array $d) use ($b, $m, &$n) {
+                foreach ($d['blocks'] as &$k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site' && empty($k['x'])) { $k += $m; $n++; }
+                unset($k); return $d;
+            }, 'reservation');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['cal_xtag', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('cal_ext_tag_once: ' . $e->getMessage()); }
 }
 function unblock_calendar(array $b): void {
     if ($b['kind'] !== 'acc') return;
@@ -920,6 +951,7 @@ function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array
         'ar' => ['slot' => 'الموعد', 'pax_l' => 'الأشخاص', 'ref' => 'المرجع', 'service' => 'الخدمة', 'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'veh' => 'السيارة', 'pax' => 'راكب', 'seat' => 'مقعد أطفال', 'flight' => 'الرحلة الجوية', 'stay' => 'الإقامة', 'nights' => 'ليلة', 'arr' => 'ساعة الوصول', 'ci' => 'الوصول ابتداءً من 15:00 والمغادرة قبل 11:00',
                  'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة', 'chauf' => 'سائق خاص'], 'dur' => 'المدة', 'km' => 'كم مشمولة', 'sign' => 'لافتة الاستقبال', 'notes' => 'ملاحظات للسائق'],
     ];
+    $W += langx('voucher');
     $l = isset($W[$lang]) ? $lang : 'fr'; $w = $W[$l]; $d = $b['d'];
     $L = [[$w['ref'], $b['ref']], [$w['service'], mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label']]];
     if ($b['kind'] === 'transfer') {

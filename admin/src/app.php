@@ -219,6 +219,18 @@ function app_login_name(string $un, string $pw): string {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
         }
     }
+    /* propriétaires, là où l'entrée directe à l'administration est ouverte : un seul mot de passe. « admin » / « admin2 » ouvrent l'accès « badr » / « mohamed »,
+       et le mot de passe du compte d'administration lié vaut dans l'application (l'accès de l'application se met à jour seul). Jamais pour un autre compte. */
+    if ($ul !== '' && app_owner_sso_on()) {
+        $cn = isset(APP_OWNER_ADMIN[$ul]) ? $ul : (string)(array_search($ul, APP_OWNER_ADMIN, true) ?: '');
+        if ($cn !== '' && $cn !== $ul && q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch()) $cn = '';   // un accès qui porte déjà ce nom garde la priorité
+        if ($cn !== '' && ($ca = q("SELECT * FROM cal_users WHERE username=? AND role='boss' AND active=1", [$cn])->fetch())) {
+            if ($cn !== $ul) $un = $cn;
+            if ($pw !== '' && !throttled(mb_substr('tc:' . $cn, 0, 40)) && ($ra = app_owner_admin($ca)) && !password_verify($pw, (string)$ca['pass_hash']) && password_verify($pw, (string)$ra['pass_hash'])) {
+                q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+            }
+        }
+    }
     return $un;
 }
 /** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
