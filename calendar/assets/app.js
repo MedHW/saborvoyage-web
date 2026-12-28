@@ -103,6 +103,7 @@ const D = {
   f_now: ['à l\'instant', 'just now', 'ahora', 'الآن'],
   f_onsite: ['Sur place', 'On site', 'En el sitio', 'في المكان'],
   n_adm: ['Admin', 'Admin', 'Admin', 'الإدارة'],
+  n_gs: ['Guesser', 'Guesser', 'Guesser', 'Guesser'],
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
   n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
@@ -487,6 +488,7 @@ const IC = {
   day: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.6 3.5 5.5"/>',
+  pulse: '<path d="M3 17l5-6 4 3 5-8 4 5M3 21h18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -785,7 +787,7 @@ function crewTab(d) {
 function accTab(d) {
   const drv = d.role === 'driver';
   const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('cat_' + d.cat))}</div></span></div></div>`;
-  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', bank: 'n_bank', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
+  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', gs: 'n_gs', adm: 'n_adm', bank: 'n_bank', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
   const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
   const vehRow = (d.tabs || []).includes('veh') ? `<div class="set"><div class="clk" data-tab="veh">${I('car')}<span class="gr"><b>${esc(T('v_title'))}</b></span>${I('chev')}</div></div>` : '';
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${vehRow}${prof}${role}<div class="set">
@@ -829,7 +831,7 @@ function render(dir) {
   layout();
   const admin = d.role === 'admin', ro = d.role === 'viewer', all = d.tabs || ['day', 'cal', 'acc'];
   if (!all.includes(S.tab)) S.tab = 'day';
-  const chief = all.includes('crew'), tabs = all.filter(k => k !== 'alerts' && (k !== 'veh' || chief)), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'car' };
+  const chief = all.includes('crew'), tabs = all.filter(k => k !== 'alerts' && (k !== 'veh' || chief)), TI = { day: 'day', cal: 'cal', team: 'team', gs: 'pulse', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'car' };
   const fleetOn = S.tab === 'team' && S.map && !S.th; if (!fleetOn && (S.mapOn || fleetMap)) stopFleet();
   const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length + (d.review || 0) : 0;
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
@@ -837,6 +839,7 @@ function render(dir) {
   let main = '';
   if (S.tab === 'adm' && window.SV_NATIVE && !admInside) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
   else if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  else if (S.tab === 'gs') main = '<div id="gsx" class="gs"></div>';
   else if (S.tab !== 'cal') {
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
@@ -847,7 +850,7 @@ function render(dir) {
   put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}${d.me.poli ? poliSel(d.me.poli) : ''}${meChip(d.me)}`);
   bar.hidden = S.tab !== 'day';
   put(bar, `<button class="dpr" data-day="-1" aria-label="‹">${I('prev')}</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">${I('next')}</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button>`);
-  mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
+  mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'gs' ? ' gsb' : S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
   if (isCal) {
     put($('.calf'), (S.offline ? `<p class="bn off">${esc(T('offline'))}</p>` : '') + (admin ? filterBar(d, true) : ''));
     if (!cal) mountCal(); else if (S.calDirty) cal.set({}); S.calDirty = false;
@@ -857,6 +860,7 @@ function render(dir) {
   const shown = [S.tab, S.tab === 'day' ? d.day : '', S.th ? S.th.id : '', S.cw || '', S.map ? 1 : ''].join('|');
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
   if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
+  if (S.tab === 'gs') mountGs();
   if (fleetOn) initFleet();
   if (S.trip) { const f = S.trip; S.trip = null; if (d.role === 'driver') trip.open(f); else history.replaceState(null, '', '/app'); }
   if (S.focus) { const f = S.focus, s = d.services.find(v => v.id === f); S.focus = null; if (!trip.on) history.replaceState(null, '', '/app'); if (d.role === 'driver' && (!s || tsk(s))) trip.open(f); else if (s) openCard(f, d.day); else if (d.review !== null && d.role === 'admin') revS.open(f); }
@@ -869,6 +873,14 @@ async function aux() {
   else if (S.tab === 'team') loadThreads();
   if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }
   render();
+}
+/* Guesser (propriété seulement : le serveur ne met l'onglet « gs » dans d.tabs que pour elle, et /app/api/guesser répond 403 aux autres). */
+function mountGs() {
+  const host = $('#gsx'); if (!host || !window.SVGuesser) return;
+  const opt = { lang: () => LANG, scroller: $('#mainb'), event: (a, p) => api('guesser/event', Object.assign({ do: a }, p), true).then(d => (S.gs = d), e => { const x = new Error('gs'); x.gs = e.msg && e.msg.length > 12 ? e.msg : ''; throw x; }) };
+  const draw = d => { const h = $('#gsx'); if (h) SVGuesser.mount(h, d, opt); };
+  if (S.gs) draw(S.gs);
+  api('guesser', undefined, true).then(d => { const first = !S.gs; S.gs = d; if (first) draw(d); }).catch(() => { if (!S.gs && $('#gsx')) $('#gsx').textContent = T('err'); });
 }
 function bankTab() { SVBank.setup({ lang: LANG, esc, api, rerender: () => { if (S.tab === 'bank') render(); } }); return SVBank.html(); }
 async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); const was = JSON.stringify(S.threads || []); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); else if (S.tab === 'team' && !S.map && !S.add && !typing() && was !== JSON.stringify(S.threads)) render(); /* sin esto la lista no enseñaba el último mensaje ni los «sin leer» hasta el siguiente cambio */ } catch (e) {} }
@@ -1040,7 +1052,7 @@ async function refreshNow() {
 }
 let syncBusy = false, lastFull = 0;
 async function syncTick() {
-  if (document.hidden || !S.data || syncBusy || S.tab === 'adm') return;
+  if (document.hidden || !S.data || syncBusy || S.tab === 'adm' || S.tab === 'gs') return;
   syncBusy = true;
   try {
     const r = await api('sync');

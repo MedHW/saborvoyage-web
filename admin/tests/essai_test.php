@@ -34,6 +34,9 @@ foreach (['essai.saborvoyage.com' => true, 'admin-essai.saborvoyage.com' => true
 $_SERVER['HTTP_HOST'] = $h0; ok(!in_array(false, $hh, true), 'el entorno de pruebas se reconoce solo por su nombre de sitio (essai, admin-essai, calendar-essai)');
 $ov = essai_overrides(['payments' => ['gateway' => 'payzone', 'payzone' => ['paywall_secret' => 'x']], 'smtp' => ['host' => 'real'], 'telegram' => ['bot_token' => 't'], 'admin_url' => 'https://admin.saborvoyage.com']);
 ok($ov['payments']['gateway'] === 'sandbox' && $ov['payments']['payzone'] === [] && $ov['smtp'] === null && $ov['telegram'] === [] && $ov['mail_off'] && $ov['telegram_off'], 'las claves reales (Payzone, SMTP, Telegram) se anulan aunque estén en la configuración');
+/* Guesser como botón de la app: solo en el entorno de pruebas; en la app real, ni botón ni permiso (en los dos modos de esta prueba) */
+$mo = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
+ok($mo && app_guesser_ok($mo) === essai_env() && in_array('gs', app_tabs($mo), true) === essai_env(), 'Guesser en la app: ' . (essai_env() ? 'visible para la propiedad en pruebas' : 'ausente en la app real'));
 /* --- sitio REAL (sin entorno de pruebas): el código es un código cualquiera inexistente y la página no existe --- */
 if (getenv('SV_ES_PROD')) {
     ok(!essai_env() && cfg()['payments']['gateway'] === 'payzone', 'sitio real: no es entorno de pruebas');
