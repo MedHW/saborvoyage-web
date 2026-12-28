@@ -330,7 +330,8 @@ const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 const admInside = !window.SV_NATIVE || /\.saborvoyage\.com$/.test(location.hostname);
 /* ---------- Connexion ---------- */
 const standalone = () => !!window.SV_NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const verLine = () => S.appv ? `<p class="lver">${esc(T('ver'))} ${esc(S.appv)}</p>` : '';
+const verTxt = () => { const a = window.SVUp && SVUp.at(); return S.appv + (a ? ' · ' + a.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }).replace(',', '') : ''); };   // date des écrans reçus depuis l'installation
+const verLine = () => S.appv ? `<p class="lver">${esc(T('ver'))} <bdi>${esc(verTxt())}</bdi></p>` : '';
 function renderLogin(err, user) {
   setDir();
   root.innerHTML = `<main class="login"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
@@ -795,7 +796,7 @@ function accTab(d) {
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}</span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}${S.geo === 'denied' ? `<div class="mt">${esc(T('geo_blocked'))}</div>` : ''}</span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}</div>
     ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_t'))}</span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
-    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn" style="text-align:center">${esc(T('ver'))} ${esc(S.appv)}</p>` : ''}`;
+    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn" style="text-align:center">${esc(T('ver'))} <bdi>${esc(verTxt())}</bdi></p>` : ''}`;
 }
 function profForm(d, edit) {
   const same = S.ob.same, v = S.ob;
@@ -1094,7 +1095,17 @@ async function boot() {
 }
 window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')?.value) boot(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.data && $('.lwait')) boot(); });
-boot();
+/* Rien en cours : l'application peut prendre ses nouveaux écrans sans rien couper (app-up.js) */
+async function idleUp() {
+  const txt = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea')].some(i => i.value && i.value !== i.defaultValue);
+  if (txt || typing()) return false;
+  if (!S.data) return !!$('#lf');
+  if (S.offline || S.tab === 'adm' || bgId !== null || trip.on || trip.pending || flushing) return false;
+  if (S.data.role === 'driver' && (S.data.day !== S.data.today || S.data.services.some(s => stOf(s) === 'doing'))) return false;
+  try { return !(window.SVOutbox && await SVOutbox.count(S.data.me.id)); } catch (e) { return false; }
+}
+const booting = boot();
+if (window.SVUp) SVUp.start({ shown: () => !!root.firstElementChild, stuck: () => !!S.data, idle: async () => { await booting; return idleUp(); } });
 })();
 
 /* Direction : changer le rang (vers le bas seulement ; le serveur refuse tout le reste) */

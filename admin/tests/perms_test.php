@@ -772,5 +772,14 @@ ok(app_native_origin('http://calendar.saborvoyage.com') === '' && app_native_ori
 $ch = curl_init("$A/login"); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_PROXY => '']); $lh = (string)curl_exec($ch);
 ok(preg_match("/frame-ancestors 'self' " . preg_quote($C, '/') . ";/", $lh) === 1, 'marco · el admin solo se deja enmarcar por el calendario (y la app instalada en el dominio real)');
 
+/* ---------- Pantallas de la app instalada (se actualiza sola): públicas, iguales para todos y sin nada privado ---------- */
+[$uc, $ub, $uj] = (new Nav)->go("$C/app/www.json");
+ok($uc === 200 && preg_match('/^[a-f0-9]{16}$/', (string)($uj['id'] ?? '')) === 1 && $uj['min'] >= 19, 'app instalada · el servidor dice cuál es la versión sin pedir sesión');
+[$zc, $zb] = (new Nav)->go("$C/app/www/{$uj['id']}.zip"); ok($zc === 200 && hash('sha256', $zb) === $uj['sha256'], 'app instalada · la descarga coincide con su huella');
+$zf = "$tmp/www.zip"; file_put_contents($zf, $zb); $z = new ZipArchive(); $z->open($zf); $zn = []; for ($i = 0; $i < $z->numFiles; $i++) $zn[] = $z->getNameIndex($i);
+ok(in_array('assets/app.js', $zn, true) && !preg_grep('/\.php|config|storage|uploads|\.\./i', $zn), 'app instalada · dentro solo hay pantallas, ningún código del servidor ni archivo subido');
+foreach (['0000000000000000.zip', '..%2f..%2fconfig.local.php', $uj['id'] . '.zip/x', ''] as $bad) { [$c, $b] = (new Nav)->go("$C/app/www/$bad"); ok(!str_starts_with($b, 'PK') && !str_contains($b, 'test-secret') && !str_contains($b, '<?php'), "app instalada · «/app/www/{$bad}» no entrega nada ($c)"); }
+foreach (['mohamed', 'hamza'] as $w) { $a = app($w); ok($a->go("$C/app/www.json")[1] === $ub, "app instalada · $w recibe la misma versión que cualquiera"); }
+
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
