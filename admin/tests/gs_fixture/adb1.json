@@ -1,0 +1,1 @@
+{"arrivals": [{"number": "FR 4", "status": "Expected", "movement": {"scheduledTime": {"utc": "x", "local": "{D1} 14:20+01:00"}}}, {"number": "FR 4", "status": "Expected", "movement": {"scheduledTime": {"utc": "x", "local": "{D1} 14:20+01:00"}}}, {"number": "AT 5", "status": "Expected", "movement": {"scheduledTime": {"utc": "x", "local": "{D1} 22:15+01:00"}}}]}
