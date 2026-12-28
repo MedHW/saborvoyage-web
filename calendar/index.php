@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'bank'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'bank', 'guesser'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file(conf_file())) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -91,7 +91,7 @@ if ($path === '/app' || $path === '/app/') {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
-       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"><link rel="stylesheet" href="/assets/app-look.css?v=' . app_av('app-look.css') . '"><link rel="stylesheet" href="/assets/app-foco.css?v=' . app_av('app-foco.css') . '"><link rel="stylesheet" href="/assets/svtask.css?v=' . sc_av('svtask.css') . '"><link rel="stylesheet" href="/assets/app-trip.css?v=' . app_av('app-trip.css') . '"><link rel="stylesheet" href="/assets/bank.css?v=' . app_av('bank.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/svtask.js?v=' . sc_av('svtask.js') . '"></script><script src="/assets/app-trip.js?v=' . app_av('app-trip.js') . '"></script><script src="/assets/app-outbox.js?v=' . app_av('app-outbox.js') . '"></script><script src="/assets/bank.js?v=' . app_av('bank.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
+       . '<link rel="stylesheet" href="/assets/svcal.css?v=' . sc_av('svcal.css') . '"><link rel="stylesheet" href="/assets/app.css?v=' . app_av('app.css') . '"><link rel="stylesheet" href="/assets/app-look.css?v=' . app_av('app-look.css') . '"><link rel="stylesheet" href="/assets/app-foco.css?v=' . app_av('app-foco.css') . '"><link rel="stylesheet" href="/assets/svtask.css?v=' . sc_av('svtask.css') . '"><link rel="stylesheet" href="/assets/app-trip.css?v=' . app_av('app-trip.css') . '"><link rel="stylesheet" href="/assets/bank.css?v=' . app_av('bank.css') . '"><link rel="stylesheet" href="/assets/guesser.css?v=' . app_av('guesser.css') . '"></head><body><div id="root"></div><script src="/assets/pwtoggle.js?v=' . app_av('pwtoggle.js') . '"></script><script src="/assets/svcal.js?v=' . sc_av('svcal.js') . '"></script><script src="/assets/svtask.js?v=' . sc_av('svtask.js') . '"></script><script src="/assets/app-trip.js?v=' . app_av('app-trip.js') . '"></script><script src="/assets/app-outbox.js?v=' . app_av('app-outbox.js') . '"></script><script src="/assets/bank.js?v=' . app_av('bank.js') . '"></script><script src="/assets/guesser.js?v=' . app_av('guesser.js') . '"></script><script src="/assets/app.js?v=' . app_av('app.js') . '"></script></body></html>';
     exit;
 }
 if (str_starts_with($path, '/app/api/')) {
@@ -129,6 +129,11 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'search') json_out(app_search_payload($au, (string)($_GET['q'] ?? '')));
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }
+    if ($api === 'guesser' || $api === 'guesser/event') {   // Guesser : seulement la propriété ; tout autre compte reçoit 403 sans aucune donnée
+        if (!app_guesser_ok($au)) json_out(['error' => 'forbidden'], 403);
+        if ($api === 'guesser/event') { if ($method !== 'POST') json_out(['error' => 'method'], 405); gs_event_api($in, ['id' => null, 'username' => 'cal:' . $au['username']]); }
+        json_out(gs_data());
+    }
     if ($api === 'fleet') { if (!$isAdmin) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => app_fleet($au), 'now' => gmdate('c')]); }
     if ($api === 'bank' || $api === 'bank/collab') {   // gains : seulement le chauffeur connecté, et seulement ses lignes validées
         if (app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
@@ -185,6 +190,7 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
+        if (!$ur) $ur = app_owner_admin($au);   // propriétaire : son propre compte d'administration, sans mot de passe ni code (voir app_owner_admin)
         if (!$ur) json_out(['error' => 'forbidden'], 403);
         $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60));
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);

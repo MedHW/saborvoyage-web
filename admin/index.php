@@ -281,9 +281,11 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
     header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
     if ($v !== null) nt_meta_set($k, '');
     [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
-    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role='reception'", [(int)$uid])->fetch() : null;
+    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role IN ('reception','owner')", [(int)$uid])->fetch() : null;
+    /* propriétaire : seulement si l'entrée directe est ouverte ici et si ce compte est bien l'un des deux liés à l'application (revérifié à l'arrivée) */
+    if ($ur && $ur['role'] === 'owner' && !(app_owner_sso_on() && in_array($ur['username'], APP_OWNER_ADMIN, true))) $ur = null;
     if (!$ur) { header('Location: /login'); exit; }
-    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: /contenu'); exit;
+    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: ' . ($ur['role'] === 'owner' ? '/' : '/contenu')); exit;
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
