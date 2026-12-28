@@ -234,6 +234,18 @@ if ($tev) {
     [$c, , $r3] = $cdn['jefe']->post("$A/api/ical/unblock", ['key' => 'majorelle--u2', 'a' => $a1, 'b' => $a2, 'src' => 'site', 't' => $ref], $tk);
     ok(($r3['why'] ?? '') === 'resa' && $nights() === 1, 'ocupación · las noches de una reserva en curso no se quitan a mano');
     $cdn['jefe']->post("$A/api/ical/unblock", ['key' => 'majorelle--u1', 'a' => $a1, 'b' => $a2, 'src' => 'manuel'], $tk);
+    /* planning (admplan.js): la página dice a cada rol si puede bloquear, y el servidor lo decide de todos modos */
+    $boot = function (string $as) use ($A, $cdn): array { [$c, $t] = ($cdn[$as] ?? admin($as))->go("$A/calendriers"); return [$c, (string)$t, preg_match('/"block":(true|false)/', (string)$t, $m) ? $m[1] : '']; };
+    [$c, $t, $bk] = $boot('jefe'); ok($c === 200 && str_contains($t, 'id="cdr-plan"') && str_contains($t, '/assets/admplan.js') && $bk === 'true', 'planning · el propietario lo recibe y puede bloquear');
+    [, , $bk] = $boot('gestor'); ok($bk === 'true', 'planning · el gestor puede bloquear');
+    [$c, $t, $bk] = $boot('lector'); ok($c === 200 && $bk === 'false' && !str_contains($t, 'id="cdr-add"'), 'planning · lectura lo ve sin bloquear ni añadir');
+    foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $t] = $boot($as); ok($c !== 200 || !str_contains($t, 'id="cdr-plan"'), "planning · $as no lo recibe ($c)"); }
+    $gk = $cdc('gestor');
+    [$c] = $cdn['gestor']->post("$A/api/ical/block", ['key' => 'majorelle--u3', 'a' => $a1, 'b' => $a2, 't' => 'Planning'], $gk); ok($c === 200 && count(doc_get('cal', 'majorelle--u3')['blocks'] ?? []) === 1, "planning · el gestor bloquea desde el planning ($c)");
+    [$c] = $cdn['gestor']->post("$A/api/ical/block", ['key' => 'majorelle--u3', 'a' => $a1, 'b' => $a2], 'mal'); ok($c === 403, "planning · sin CSRF válido no se bloquea ($c)");
+    foreach (['lector', 'soloresa', 'nada'] as $as) { [$c] = admin($as)->post("$A/api/ical/unblock", ['key' => 'majorelle--u3', 'a' => $a1, 'b' => $a2, 'src' => 'manuel'], 'x'); ok($c !== 200 && count(doc_get('cal', 'majorelle--u3')['blocks'] ?? []) === 1, "planning · $as no quita un bloqueo ($c)"); }
+    [$c] = (new Nav)->post("$A/api/ical/unblock", ['key' => 'majorelle--u3', 'a' => $a1, 'b' => $a2, 'src' => 'manuel'], 'x'); ok($c !== 200 && count(doc_get('cal', 'majorelle--u3')['blocks'] ?? []) === 1, 'planning · sin sesión no se quita un bloqueo');
+    [$c] = $cdn['gestor']->post("$A/api/ical/unblock", ['key' => 'majorelle--u3', 'a' => $a1, 'b' => $a2, 'src' => 'manuel'], $gk); ok($c === 200 && !(doc_get('cal', 'majorelle--u3')['blocks'] ?? []), "planning · el gestor quita su bloqueo ($c)");
     ok(count(array_filter(doc_get('cal', 'majorelle--u1')['blocks'] ?? [], fn($k) => $k['a'] === $a1)) === 0, 'ocupación · el bloqueo a mano sí se quita');
     [, $pg] = $cdn['jefe']->go("$A/reservations-externes?k=acc"); preg_match('/name="csrf" value="([^"]+)"/', (string)$pg, $mm);
     [$c] = admin('lector')->go("$A/reservations-externes?k=acc", ['do' => 'cancel', 'ref' => $ref, 'csrf' => 'x']); ok($nights() === 1, 'alojamiento extra · lectura no puede quitarlo');
@@ -276,6 +288,8 @@ $ap = app('recep'); [, , $lk] = $ap->go("$C/app/api/admin/link", ['_json' => tru
 $tok = preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] : ''; $sso->go("$A/sso?t=$tok");
 [$c, $t] = $sso->go("$A/contenu"); ok($c === 200 && !str_contains($t, '77777') && !str_contains($t, 'x-att-px'), 'app · pestaña Admin de recepción: Contenu sin precios de atracciones');
 [$c] = $sso->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "app · pestaña Admin de recepción: API de precios de atracciones denegada ($c)");
+[$c, $t] = $sso->go("$A/calendriers"); ok($c !== 200 || !str_contains((string)$t, 'id="cdr-plan"'), "app · pestaña Admin de recepción: sin planning ($c)");
+[$c, $t] = $sso->go("$A/calendriers/occ.json"); ok($c !== 200 && !str_contains((string)$t, '"blocks"'), "app · pestaña Admin de recepción: sin ocupación ($c)");
 foreach (['chofer', 'coordi', 'mohamed'] as $w) { $x = app($w); [$c] = $x->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "app · $w no obtiene enlace a la administración ($c)"); }
 /* hausses automatiques des logements (doc sg) : el motivo solo lo ve y lo edita dirección; la web pública y recepción solo reciben fechas y porcentaje */
 doc_put('sg', 'main', ['rules' => [['id' => 'zz1', 'n' => 'MOTIVOSECRETO', 'a' => '2099-07-01', 'b' => '2099-08-31', 'pct' => 70, 'yr' => false, 'k' => 'ete', 'est' => false, 'from' => '']]], 'install');

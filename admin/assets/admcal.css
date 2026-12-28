@@ -74,19 +74,5 @@
 @media(max-width:640px){.cdr-add-f{grid-template-columns:minmax(0,1fr)}.cdr-add{padding:8px 12px;font-size:13px}}
 .cdr-fab{position:fixed;z-index:60;font:inherit;font-weight:600;font-size:14px;padding:10px 16px;border:0;border-radius:3px;background:#B3261E;color:#fff;cursor:pointer;box-shadow:none;outline:2px solid #fff;white-space:nowrap}.cdr-fab[hidden]{display:none}
 
-/* occupation des logements : une ligne par appartement occupé, une case par nuit */
-.cdr-occ{margin:0 0 14px;padding:12px 14px;background:#FFFEFB;border:1px solid #E6DFCF;border-radius:10px}
-.cdr-occ header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 8px}.cdr-occ h2{margin:0;font-size:15px;font-weight:600}.cdr-occ header p{margin:0;font-size:13px;color:#6F6A5E}
-.cdr-og{display:grid;gap:4px;max-height:264px;overflow-y:auto}
-.cdr-or{display:grid;grid-template-columns:minmax(120px,240px) minmax(0,1fr) 22px;gap:10px;align-items:center}
-.cdr-on2{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cdr-or em{font-style:normal;font-size:12px;color:#8b8577;text-align:right}
-.cdr-os{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
-.cdr-os i{display:block;height:18px;border-radius:3px;background:#F0EBE0;cursor:pointer}.cdr-os i.cur{outline:2px solid #1C1B18;outline-offset:-2px}
-.cdr-oh{position:sticky;top:0;background:#FFFEFB;z-index:1}.cdr-oh .cdr-os i{background:none;height:16px;font-style:normal;font-size:11px;color:#8b8577;text-align:center;cursor:default;outline:0}.cdr-oh .cdr-os i.cur{color:#1C1B18;font-weight:700}.cdr-oh .cdr-os i.td{color:#A8512D;font-weight:700}
-.cdr-occ .o-site{background:#1F6B4F}.cdr-occ .o-ext{background:#D9A300}.cdr-occ .o-manuel{background:#6B6F6C}.cdr-occ .o-airbnb{background:#E8505B}.cdr-occ .o-booking{background:#1D4FA3}.cdr-occ .o-autre{background:#8A5BB5}
-.cdr-occ .o-conf{background:repeating-linear-gradient(45deg,#C0392B 0 4px,#F2B8B0 4px 8px)}
-.cdr-ol{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:12px;color:#6F6A5E}.cdr-ol span{display:inline-flex;align-items:center;gap:6px}.cdr-ol i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.cdr-oe{margin:0;font-size:13px;color:#6F6A5E}
-@media(max-width:640px){.cdr-or{grid-template-columns:minmax(0,1fr) 22px;gap:2px 8px}.cdr-on2{grid-column:1/-1}.cdr-oh .cdr-on2{display:none}}
 .cdr-add-f .cdr-seg button{flex:1 0 auto}
 @media(max-width:640px){.cdr-add-f .cdr-seg button{padding:0 9px;font-size:13px}}
