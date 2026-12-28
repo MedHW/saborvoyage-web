@@ -66,6 +66,10 @@ final class Nav {   // un navegador: conserva sus cookies
         curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF: ' . $csrf]]);
         $b = (string)curl_exec($this->ch); curl_setopt($this->ch, CURLOPT_CUSTOMREQUEST, null); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
     }
+    function post(string $url, array $body, string $csrf): array {   // POST JSON con la cabecera X-CSRF, como el panel
+        curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF: ' . $csrf]]);
+        $b = (string)curl_exec($this->ch); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
+    }
     function csrf(string $url): string { return preg_match('/name="csrf" value="([^"]+)"/', $this->go($url)[1], $m) ? $m[1] : ''; }
 }
 function admin(string $as): Nav { global $A; $n = new Nav; $n->go("$A/__in?as=$as"); return $n; }
@@ -186,6 +190,56 @@ if ($tev) {
     $ot = app('otro'); [$c, $raw] = $ot->go("$C/app/api/day?d=$d2"); ok(!str_contains($raw, $ref), 'tarea extra · otro chófer no la ve');
     [$c, , $r] = $add('gestor', ['csrf' => $tg, 'gain' => ''] + $base); ok($c === 200 && (int)(q('SELECT COUNT(*) c FROM bank_vals WHERE ev=?', [($r['ref'] ?? '') . '-out'])->fetch()['c']) === 0, 'tarea extra · el gestor crea sin gain y no se guarda ninguno');
     if ($ex !== '') { [$c, , $r] = $add('jefe', ['csrf' => $tk, 'kind' => 'exc', 'item' => $ex, 'time' => '09:00', 'name' => 'Excursión extra PX'] + $base); ok($c === 200 && (int)(q('SELECT amount_c FROM bank_vals WHERE ev=?', [(string)($r['ref'] ?? '')])->fetch()['amount_c'] ?? -1) === 12000, "tarea extra · excursión con chófer y gain ($c)"); }
+}
+/* alojamiento desde el botón rojo (reserva hecha fuera de la web): solo dirección; sin chófer ni gain; cierra las noches en la web y en el iCal; al anularla se liberan */
+{
+    $tk = $cdc('jefe'); $tg = $cdc('gestor'); $a1 = gmdate('Y-m-d', strtotime($day) + 20 * 86400); $a2 = gmdate('Y-m-d', strtotime($day) + 23 * 86400);
+    $add = fn(string $as, array $b) => ($cdn[$as] ?? admin($as))->go("$A/calendriers/add", ['_json' => true] + $b);
+    $base = ['kind' => 'acc', 'acc' => 'majorelle|u2', 'name' => 'Estancia externa PX', 'date' => $a1, 'end' => $a2, 'pax' => 2, 'origin' => 'airbnb'];
+    $nights = fn() => count(array_filter(doc_get('cal', 'majorelle--u2')['blocks'] ?? [], fn($k) => $k['a'] === $a1 && $k['b'] === $a2));
+    foreach (['lector', 'recep', 'soloresa', 'nada'] as $as) { [$c] = $add($as, ['csrf' => 'x'] + $base); ok($c !== 200, "alojamiento extra · $as denegado ($c)"); }
+    [$c] = (new Nav)->go("$A/calendriers/add", ['_json' => true, 'csrf' => 'x'] + $base); ok($c !== 200, 'alojamiento extra · sin sesión no');
+    [$c] = $add('jefe', ['csrf' => 'mal'] + $base); ok($c === 403, 'alojamiento extra · csrf falso rechazado');
+    [$c] = $add('jefe', ['csrf' => $tk, 'acc' => 'inventado|u9'] + $base); ok($c === 400, 'alojamiento extra · apartamento inexistente no');
+    [$c] = $add('jefe', ['csrf' => $tk, 'origin' => 'texto libre'] + $base); ok($c === 400, 'alojamiento extra · origen fuera de la lista no');
+    [$c] = $add('jefe', ['csrf' => $tk, 'end' => $a1] + $base); ok($c === 400, 'alojamiento extra · salida el mismo día no');
+    ok((int)q("SELECT COUNT(*) c FROM bookings WHERE customer_name='Estancia externa PX'")->fetch()['c'] === 0 && $nights() === 0, 'alojamiento extra · ningún intento fallido deja reserva ni fechas cerradas');
+    [$c, , $r] = $add('gestor', ['csrf' => $tg] + $base); $ref = (string)($r['ref'] ?? '');
+    ok($c === 200 && ($r['ok'] ?? false) && $ref !== '', "alojamiento extra · el gestor lo crea sin chófer ni gain ($c)");
+    ok((int)q("SELECT COUNT(*) c FROM bookings WHERE ref=? AND kind='acc' AND gateway='manual' AND paid_c=0 AND total_c=0", [$ref])->fetch()['c'] === 1, 'alojamiento extra · reserva externa sin pago');
+    ok((int)q('SELECT COUNT(*) c FROM cal_assign WHERE ev LIKE ?', [$ref . '%'])->fetch()['c'] === 0 && (int)q('SELECT COUNT(*) c FROM bank_vals WHERE ev LIKE ?', [$ref . '%'])->fetch()['c'] === 0, 'alojamiento extra · sin chófer ni dinero');
+    ok($nights() === 1, 'alojamiento extra · noches cerradas en el calendario del apartamento');
+    [$c, , $av] = (new Nav)->go("$A/api/avail?acc=majorelle&unit=u2"); ok($c === 200 && in_array(['a' => $a1, 'b' => $a2], $av['blocks'] ?? [], false), 'alojamiento extra · la web pública ve esas noches ocupadas');
+    ok(!str_contains(json_encode($av), 'Estancia') && !str_contains(json_encode($av), 'Airbnb'), 'alojamiento extra · la web no recibe ni nombre ni origen');
+    $ics = ical_export('majorelle--u2', 'booking'); ok(str_contains($ics, 'DTSTART;VALUE=DATE:' . str_replace('-', '', $a1)) && str_contains($ics, 'DTEND;VALUE=DATE:' . str_replace('-', '', $a2)) && !str_contains($ics, 'Estancia'), 'alojamiento extra · sale en el iCal exportado, sin datos del cliente');
+    ok(count(array_filter(doc_get('cal', 'majorelle--u1')['blocks'] ?? [], fn($k) => $k['a'] === $a1)) === 0, 'alojamiento extra · los otros apartamentos siguen libres');
+    [$c, , $r2] = $add('jefe', ['csrf' => $tk, 'origin' => 'tel'] + $base); ok($c === 400 && str_contains((string)($r2['error'] ?? ''), 'occupé'), 'alojamiento extra · mismas fechas otra vez: avisa y no duplica');
+    [$c, , $ev] = $cdn['jefe']->go("$A/calendriers/cal.json?from=$a1&to=$a2"); ok(str_contains(json_encode($ev), $ref), 'alojamiento extra · aparece en el calendario del admin');
+    /* ocupación: una sola fuente (doc cal) para calendario del admin, Prix & saisons, web e iCal; origen correcto; sin nombres; permisos de /calendriers */
+    $blk = array_values(array_filter(doc_get('cal', 'majorelle--u2')['blocks'] ?? [], fn($k) => ($k['t'] ?? '') === $ref))[0] ?? [];
+    ok(($blk['src'] ?? '') === 'site' && ($blk['x'] ?? '') === 'Airbnb', 'ocupación · la fecha cerrada guarda que es externa y su origen');
+    [$c] = $cdn['jefe']->post("$A/api/ical/block", ['key' => 'majorelle--u1', 'a' => $a1, 'b' => $a2, 't' => 'Nota privada PX'], $tk); ok($c === 200, "ocupación · el propietario bloquea a mano ($c)");
+    [$c] = admin('lector')->post("$A/api/ical/block", ['key' => 'majorelle--u4', 'a' => $a1, 'b' => $a2], 'x'); ok($c !== 200 && !(doc_get('cal', 'majorelle--u4')['blocks'] ?? []), "ocupación · lectura no bloquea ($c)");
+    $occ = fn(string $as) => ($cdn[$as] ?? admin($as))->go("$A/calendriers/occ.json?from=$a1&to=$a2");
+    [$c, $raw, $oj] = $occ('jefe'); $ob = $oj['blocks'] ?? [];
+    $f1 = array_values(array_filter($ob, fn($b) => $b['k'] === 'majorelle--u2' && $b['a'] === $a1))[0] ?? [];
+    ok($c === 200 && ($f1['s'] ?? '') === 'ext' && ($f1['o'] ?? '') === 'Airbnb' && ($f1['ref'] ?? '') === $ref && ($f1['b'] ?? '') === $a2, 'ocupación · el calendario del admin recibe todas las noches de la reserva externa');
+    ok(count(array_filter($ob, fn($b) => $b['k'] === 'majorelle--u1' && $b['s'] === 'manuel')) === 1, 'ocupación · el bloqueo a mano también sale');
+    ok(!str_contains((string)$raw, 'Estancia externa') && !str_contains((string)$raw, 'leakmail') && !str_contains((string)$raw, '7771'), 'ocupación · sin nombre, correo ni importes');
+    ok(count($oj['units'] ?? []) >= 2, 'ocupación · lista de apartamentos');
+    foreach (['gestor' => 200, 'lector' => 200] as $as => $w) { [$c] = $occ($as); ok($c === $w, "ocupación · $as $c"); }
+    foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = $occ($as); ok($c !== 200 && !str_contains((string)$raw, '"blocks"'), "ocupación · $as denegado ($c)"); }
+    [$c, $raw] = (new Nav)->go("$A/calendriers/occ.json?from=$a1&to=$a2"); ok($c !== 200 && !str_contains((string)$raw, '"blocks"'), 'ocupación · sin sesión no');
+    [, $pg0] = $cdn['jefe']->go("$A/contenu"); ok(str_contains((string)$pg0, '"x":"Airbnb"'), 'ocupación · Prix & saisons y Calendriers reciben la misma fecha con su origen');
+    [$c, , $r3] = $cdn['jefe']->post("$A/api/ical/unblock", ['key' => 'majorelle--u2', 'a' => $a1, 'b' => $a2, 'src' => 'site', 't' => $ref], $tk);
+    ok(($r3['why'] ?? '') === 'resa' && $nights() === 1, 'ocupación · las noches de una reserva en curso no se quitan a mano');
+    $cdn['jefe']->post("$A/api/ical/unblock", ['key' => 'majorelle--u1', 'a' => $a1, 'b' => $a2, 'src' => 'manuel'], $tk);
+    ok(count(array_filter(doc_get('cal', 'majorelle--u1')['blocks'] ?? [], fn($k) => $k['a'] === $a1)) === 0, 'ocupación · el bloqueo a mano sí se quita');
+    [, $pg] = $cdn['jefe']->go("$A/reservations-externes?k=acc"); preg_match('/name="csrf" value="([^"]+)"/', (string)$pg, $mm);
+    [$c] = admin('lector')->go("$A/reservations-externes?k=acc", ['do' => 'cancel', 'ref' => $ref, 'csrf' => 'x']); ok($nights() === 1, 'alojamiento extra · lectura no puede quitarlo');
+    $cdn['jefe']->go("$A/reservations-externes?k=acc", ['do' => 'cancel', 'ref' => $ref, 'csrf' => $mm[1] ?? '']);
+    ok($nights() === 0 && (q('SELECT status FROM bookings WHERE ref=?', [$ref])->fetch()['status'] ?? '') === 'cancelled', 'alojamiento extra · al anularlo las noches se liberan');
+    [, , $av] = (new Nav)->go("$A/api/avail?acc=majorelle&unit=u2"); ok(!in_array(['a' => $a1, 'b' => $a2], $av['blocks'] ?? [], false), 'alojamiento extra · la web vuelve a ofrecer esas noches');
 }
 [$c, , $js] = admin('jefe')->go("$A/calendriers/next.json?after=" . gmdate('Y-m-d', strtotime($day) - 86400 * 30)); ok($c === 200 && ($js['next'] ?? '') === $day, 'calendrier · la prochaine réservation se retrouve (' . ($js['next'] ?? '—') . ')');
 foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/next.json"); ok($c !== 200 && !str_contains($raw, '"next"'), "calendrier · $as sin next.json ($c)"); }

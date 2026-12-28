@@ -47,7 +47,7 @@ function monthGrid(u,doc){
       '<span class="n">'+d+'</span>'+
       '<b class="p">'+(nt.p?nm(nt.p).toLocaleString('fr-FR',{maximumFractionDigits:2}):'—')+'</b>'+
       (nt.k==='season'?'<em class="tg" style="color:'+sc+'">'+esc(nt.s.n||'Saison')+'</em>':nt.k==='day'?'<em class="tg own">Prix modifié</em>':nt.k==='surge'?'<em class="tg hike" title="'+esc(nt.n||'Hausse')+'">+'+nt.pct+' %'+(nt.n&&!RCPV?' · '+esc(nt.n):'')+'</em>':'')+
-      (bk?'<span class="bk b-'+esc(bk.src)+'" title="'+esc(SRCN[bk.src]||bk.src)+'">'+esc(SRCN[bk.src]||'Occupé')+'</span>':'')+
+      (bk?'<span class="bk b-'+esc(bk.src)+(bk.x?' b-ext':'')+'" title="'+esc(bk.x?'Réservation externe · '+bk.x:(SRCN[bk.src]||bk.src))+'">'+esc(bk.x?'Externe':(SRCN[bk.src]||'Occupé'))+'</span>':'')+
       '</button>';
   }
   return h+'</div>';
