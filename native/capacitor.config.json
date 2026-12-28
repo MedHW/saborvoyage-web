@@ -14,13 +14,5 @@
     "CapacitorCookies": {
       "enabled": true
     }
-  },
-  "server": {
-    "hostname": "app.saborvoyage.com",
-    "androidScheme": "https",
-    "allowNavigation": [
-      "admin.saborvoyage.com",
-      "admin-essai.saborvoyage.com"
-    ]
   }
 }
