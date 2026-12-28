@@ -140,6 +140,7 @@ function shell(array $u, string $cur, string $title, string $inner): never {
     page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>' . ($cur === 'home' || $title === 'Réservations' ? '<script src="/assets/live.js?v=' . av('live.js') . '"></script>' : ''), 'pn-page');
 }
 function panel_page(array $u): never {
+    if (function_exists('cal_ext_tag_once')) cal_ext_tag_once();
     $data = doc_all();
     $rcp = $u['role'] === 'reception';
     if ($rcp) $data = array_intersect_key($data, array_flip(['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // la réception ne reçoit ni les tarifs, ni les réglages

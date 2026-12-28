@@ -8,7 +8,7 @@
   var X = {
     all: ['Tout', 'All', 'Todo'], tr: ['Transferts', 'Transfers', 'Transfers'], ac: ['Logements', 'Stays', 'Alojamientos'], ex: ['Excursions', 'Excursions', 'Excursiones'],
     who: ['Toute l\'équipe', 'Whole team', 'Todo el equipo'], none: ['À attribuer', 'To assign', 'Por asignar'], dr: ['Chauffeurs', 'Drivers', 'Chóferes'], ms: ['Gestionnaires de logements', 'Stay managers', 'Gestores de alojamientos'], mt: ['Gestionnaires d\'excursions', 'Tour managers', 'Gestores de excursiones'],
-    q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Planning', 'Schedule', 'Plan'], list: ['Liste', 'List', 'Lista'],
+    q: ['Rechercher…', 'Search…', 'Buscar…'], plan: ['Horaire', 'Timeline', 'Horario'], list: ['Liste', 'List', 'Lista'],
     byt: ['Par heure', 'By time', 'Por hora'], byp: ['Par personne', 'By person', 'Por persona'], on: ['Filtres actifs', 'Active filters', 'Filtros activos'], clear: ['Tout afficher', 'Show all', 'Mostrar todo'],
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
@@ -20,6 +20,9 @@
     nm: ['Client ou intitulé', 'Client or title', 'Cliente o título'], dt: ['Date', 'Date', 'Fecha'], tm: ['Heure', 'Time', 'Hora'], px: ['Personnes', 'People', 'Personas'], fr: ['Départ', 'From', 'Origen'], to: ['Arrivée', 'To', 'Destino'],
     ret: ['Ajouter un retour', 'Add a return', 'Añadir vuelta'], rdt: ['Date du retour', 'Return date', 'Fecha de vuelta'], rtm: ['Heure du retour', 'Return time', 'Hora de vuelta'], exs: ['Excursion ou attraction', 'Excursion or attraction', 'Excursión o atracción'], pk: ['Prise en charge (facultatif)', 'Pick-up (optional)', 'Recogida (opcional)'],
     drv: ['Chauffeur', 'Driver', 'Chófer'], drc: ['Choisir…', 'Choose…', 'Elegir…'], gn2: ['Gain du chauffeur (MAD) pour ce trajet', 'Driver earnings (MAD) for this job', 'Ganancia del chófer (MAD) por este servicio'], nt: ['Note pour l\'équipe', 'Note for the team', 'Nota para el equipo'],
+    kac: ['Logement', 'Stay', 'Alojamiento'], lg: ['Appartement', 'Apartment', 'Apartamento'], ci: ['Arrivée', 'Check-in', 'Entrada'], co: ['Départ', 'Check-out', 'Salida'], ha: ['Heure d\'arrivée', 'Arrival time', 'Hora de llegada'],
+    og: ['Réservé par', 'Booked through', 'Reservado por'], acn: ['Ces nuits seront fermées sur le site, et sur Airbnb et Booking à leur prochaine lecture.', 'These nights will be closed on the website, and on Airbnb and Booking at their next sync.', 'Estas noches quedarán cerradas en la web, y en Airbnb y Booking en su próxima lectura.'],
+    cob: ['Le départ doit être après l\'arrivée.', 'Check-out must be after check-in.', 'La salida debe ser posterior a la entrada.'], acnone: ['Aucun logement enregistré.', 'No stay registered.', 'No hay alojamientos.'],
     sv: ['Ajouter', 'Add', 'Añadir'], plc: ['Hôtel, riad, adresse ou aéroport', 'Hotel, riad, address or airport', 'Hotel, riad, dirección o aeropuerto'], gnote: ['Seul le propriétaire fixe le gain.', 'Only the owner sets the earnings.', 'Solo el propietario fija la ganancia.']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
@@ -119,6 +122,8 @@
   var loadedAny = false;
   function refresh() { tools(); banner(); paintList(); hint(); }
 
+  function addD(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+
   /* ---------- données ---------- */
   function load(from, to) {
     return fetch('/calendriers/cal.json?from=' + from + '&to=' + to, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
@@ -168,17 +173,24 @@
   function fld(l, n, t, x, v) { return '<label class="sv-f"><span>' + esc(l) + '</span><input name="' + n + '" type="' + t + '" ' + (x || '') + (v != null ? ' value="' + esc(v) + '"' : '') + '></label>'; }
   function plc(l, n, need) { return '<div class="sv-f dc-pl full"><label for="cdr-' + n + '"><span>' + esc(l) + '</span></label><input id="cdr-' + n + '" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cdl-' + n + '" autocomplete="off" placeholder="' + esc(T('plc')) + '"' + (need ? ' required' : '') + '><input type="hidden" name="' + n + '" value=""><ul id="cdl-' + n + '" role="listbox" hidden></ul></div>'; }
   var adPre = null;
+  function nextDay(d) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }
   function addForm(pre) {
     if (pre !== undefined) adPre = pre;
     var d = (adPre && adPre.d) || (cal ? cal.date : B.today); if (d < B.today) d = B.today; var pt = adPre && adPre.t || '';
-    var tr = adKind === 'transfer', h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist"><button type="button" role="tab" aria-selected="' + tr + '" data-ak="transfer">' + esc(T('ktr')) + '</button><button type="button" role="tab" aria-selected="' + !tr + '" data-ak="exc">' + esc(T('kex')) + '</button></div>'
-      + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"');
+    var tr = adKind === 'transfer', ac = adKind === 'acc', seg = function (k, l) { return '<button type="button" role="tab" aria-selected="' + (adKind === k) + '" data-ak="' + k + '">' + esc(T(l)) + '</button>'; };
+    var h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist">' + seg('transfer', 'ktr') + seg('exc', 'kex') + seg('acc', 'kac') + '</div>';
+    if (ac) h += '<label class="sv-f full"><span>' + esc(T('lg')) + '</span><select name="acc" required><option value="">' + esc(B.accs.length ? T('drc') : T('acnone')) + '</option>' + B.accs.map(function (x) { return '<option value="' + esc(x.v) + '"' + (adPre && adPre.acc === x.v.replace('|', '--') ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
+      + fld(T('ci'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('co'), 'end', 'date', 'required min="' + B.today + '"', nextDay(d))
+      + '<label class="sv-f"><span>' + esc(T('og')) + '</span><select name="origin" required><option value="">' + esc(T('drc')) + '</option>' + Object.keys(B.origins).map(function (k) { return '<option value="' + esc(k) + '">' + esc(B.origins[k]) + '</option>'; }).join('') + '</select></label>'
+      + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"') + fld(T('px'), 'pax', 'number', 'min="1" max="20" required', '2') + fld(T('ha'), 'time', 'time', '', '15:00')
+      + '<p class="cdr-gnote">' + esc(T('acn')) + '</p>';
+    else h += fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"');
     if (tr) h += plc(T('fr'), 'from', true) + plc(T('to'), 'to', true) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', 'required', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="30" required', '2')
       + '<details class="full dc-ret"><summary>' + esc(T('ret')) + '</summary><div class="dc-2">' + fld(T('rdt'), 'rdate', 'date', 'min="' + B.today + '"') + fld(T('rtm'), 'rtime', 'time') + '</div></details>';
-    else h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
+    else if (!ac) h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
       + plc(T('pk'), 'hotel', false) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', '', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="40" required', '2');
-    h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
-    h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
+    if (!ac) h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
+    if (!ac) h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
     h += '<label class="sv-f full"><span>' + esc(T('nt')) + '</span><textarea name="note" rows="2" maxlength="400"></textarea></label><p class="cdr-add-m" role="status"></p><button type="submit" class="sv-btn cdr-add-go">' + esc(T('sv')) + '</button></form>';
     ad.show(h, T('addt')); var f = ad.box.querySelector('form'); Array.prototype.forEach.call(f.querySelectorAll('.dc-pl'), function (b) { if (window.DcrPlaces) DcrPlaces.bind(b); });
   }
@@ -187,12 +199,13 @@
     for (i = 0; i < f.elements.length; i++) { e = f.elements[i]; if (e.name && e.type !== 'submit') o[e.name] = e.value; }
     if (!f.checkValidity()) { f.reportValidity(); return; }
     if (adKind === 'transfer' && (!o.from || !o.to)) { m.textContent = T('plc'); return; }
+    if (adKind === 'acc' && o.end <= o.date) { m.textContent = T('cob'); return; }
     f.classList.add('wait');
     fetch('/calendriers/add', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (z) {
         f.classList.remove('wait'); if (!z[0] || !z[1].ok) { m.textContent = (z[1] && z[1].error) || T('bad'); return; }
-        ad.hide(); cal.go(z[1].date, null, 0); cal.refresh();
+        ad.hide(); cal.go(z[1].date, null, 0); cal.refresh(); if (plan) plan.reload();
       }).catch(function () { f.classList.remove('wait'); m.textContent = T('bad'); });
   }
   if (ad) {
@@ -242,12 +255,47 @@
   /* la vue Mois et Semaine rafraîchissent aussi le bandeau */
   root.addEventListener('click', function (x) { var p = x.target.closest('[data-pick]'); if (p && pk && pk.box.contains(p)) { pick(p.dataset.pick); return; } setTimeout(refresh, 60); });
   tools(); banner();
+  /* ---------- planning : une ligne par appartement, une colonne par jour (admplan.js). Mêmes données que le reste : occ.json pour les nuits, cal.json pour les services et les noms que ce compte voit déjà. ---------- */
+  var plEl = document.getElementById('cdr-plan'), wrap = root.closest('.cdr'), md = document.getElementById('cdr-mode'), plan = null, view = 'plan', pe = {}, pnm = {};
+  try { if (localStorage.getItem('cdr_view') === 'agenda') view = 'agenda'; } catch (x) {}
+  function get(u) { return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function jpost(u, body) {
+    return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': B.csrf }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(''); return j; }); });
+  }
+  function planMount() {
+    plan = window.AdmPlan.mount(plEl, {
+      today: B.today, lang: L, can: { block: !!B.block, add: !!(B.add && ad && B.accs && B.accs.length) },
+      fetchOcc: function (from, to) {
+        return Promise.all([get('/calendriers/occ.json?from=' + from + '&to=' + to), get('/calendriers/cal.json?from=' + addD(from, -30) + '&to=' + to).catch(function () { return { ev: [] }; })]).then(function (z) {
+          pe = {}; pnm = {};
+          (z[1].ev || []).forEach(function (e) { if (isStay(e)) { if (e.ref && e.client) pnm[e.ref] = e.client; } else if (e.date >= from) (pe[e.date] = pe[e.date] || []).push(e.kc); });
+          return z[0];
+        });
+      },
+      services: function (d) { return pe[d] || []; }, name: function (ref) { return pnm[ref] || ''; },
+      onDay: function (d) { setView('agenda', d); },
+      onAdd: function (k, d) { adKind = 'acc'; addForm({ d: d, acc: k }); },
+      onOpen: B.resa ? function (ref) { location.href = '/reservations/' + encodeURIComponent(ref); } : null,
+      block: function (k, a, b, t) { return jpost('/api/ical/block', { key: k, a: a, b: b, t: t }); },
+      unblock: function (k, a, b) { return jpost('/api/ical/unblock', { key: k, a: a, b: b, src: 'manuel' }); }
+    });
+  }
+  function setView(v, day) {
+    view = v; try { localStorage.setItem('cdr_view', v); } catch (x) {}
+    if (wrap) wrap.classList.toggle('cdr-pl', v === 'plan'); plEl.hidden = v !== 'plan';
+    if (md) Array.prototype.forEach.call(md.querySelectorAll('[data-mode]'), function (b) { b.setAttribute('aria-selected', String(b.dataset.mode === v)); });
+    if (v === 'plan') { if (!plan) planMount(); else plan.reload(); }
+    else { if (day) cal.go(day, 'day', 0); setTimeout(refresh, 0); }
+  }
+  if (plEl && window.AdmPlan) { if (md) md.addEventListener('click', function (x) { var b = x.target.closest('[data-mode]'); if (b && b.dataset.mode !== view) setView(b.dataset.mode); }); setView(view); }
+  else if (md) md.hidden = true;
   /* Temps réel léger : toutes les 3 s une empreinte minuscule ; le calendrier ne se recharge que si quelque chose a changé. Onglet en arrière-plan : pause. */
   var ver = null, busy = false;
   function tick() {
     if (document.hidden || busy) return; busy = true;
     fetch('/calendriers/ver.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && j.v) { if (ver !== null && j.v !== ver) cal.refresh(); ver = j.v; }
+      if (j && j.v) { if (ver !== null && j.v !== ver) { cal.refresh(); if (plan && view === 'plan') plan.reload(); } ver = j.v; }
     }).catch(function () {}).then(function () { busy = false; });
   }
   setInterval(tick, 3000); document.addEventListener('visibilitychange', tick); tick();

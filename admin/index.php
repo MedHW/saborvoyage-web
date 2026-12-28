@@ -449,8 +449,10 @@ if (str_starts_with($path, '/api/')) {
             json_out(['ok' => true, 'doc' => $doc]);
         }
         if ($m[1] === 'unblock') { // solo bloqueos a mano o de la web; las fechas de plataformas se corrigen en la plataforma
+            if (($b['src'] ?? '') === 'site' && is_string($b['t'] ?? null) && $b['t'] !== '' && ($bk = booking_get($b['t'])) && $bk['status'] === 'paid')   // une réservation en cours garde ses nuits : elles se libèrent quand on l'annule
+                json_out(['ok' => false, 'why' => 'resa', 'doc' => doc_get('cal', $key)]);
             $doc = cal_update($key, function (array $c) use ($b) {
-                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
+                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && (($b['src'] ?? '') !== 'site' || !is_string($b['t'] ?? null) || ($k['t'] ?? '') === $b['t']) && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
                 return $c;
             }, $u['username']);
             audit('ical_retrait', $u, 'cal', $key, ($b['a'] ?? '') . ' → ' . ($b['b'] ?? ''));

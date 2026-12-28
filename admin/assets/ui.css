@@ -836,3 +836,10 @@ body.ui .sv-who{display:none;align-items:center;gap:12px;padding:0;border:0;bord
 @media(max-width:899px){body.ui .sv-top .sv-who.m{display:flex;min-width:0;min-height:44px;max-width:38vw;margin-left:10px;padding-right:5px;color:#fff}body.ui:not(.emb) .sv-top .brand{padding:0}body.ui:not(.emb) .sv-top>.adm-lang{margin-left:6px}body.ui:not(.emb) .adm-lang button{padding-inline:4px}}
 body.ui.emb .sv-who.m,body.ui.emb .sv-who.d{display:none}
 @media(max-width:380px){body.ui:not(.emb) .nv-t{display:none}body.ui:not(.emb) .sv-top .sv-who.m{margin-left:auto}}   /* téléphones étroits : « Plus », en bas, ouvre déjà le menu */
+
+/* Excursions : jours fermés à la réservation */
+.px-d.closed{background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(26,21,18,.07) 5px 6px);color:var(--mute,#8a8178)}
+.px-d.closed .p{text-decoration:line-through;opacity:.55}
+.px-d .tg.shut{color:var(--mute,#8a8178) !important}
+.l-shut{background:repeating-linear-gradient(135deg,#fff 0 3px,#ddd 3px 4px)}
+.px-d.closed.edge .p{opacity:.85}.px-d.closed.edge .tg.shut{color:#fff !important}
