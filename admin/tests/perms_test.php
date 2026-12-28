@@ -795,6 +795,12 @@ $jf->go("$A/reservations/$y2", ['csrf' => 'falso', 'do' => 'balance', 'how' => '
 $jf->go("$A/reservations/$y2", ['csrf' => $tok, 'do' => 'balance', 'how' => 'card']); ok($paidAt($y2)['balance_how'] === 'card' && !str_contains($jf->go("$A/reservations/$y2")[1], 'rs-col'), 'cobro · admin · propietario marca con datáfono y el bloque desaparece');
 $ge = admin('gestor'); $ge->go("$A/reservations/$y3", ['csrf' => $ge->csrf("$A/reservations/$y3"), 'do' => 'balance', 'how' => 'transfer']); ok($paidAt($y3)['balance_how'] === 'transfer', 'cobro · admin · gestor marca por transferencia');
 
+/* ---------- Équipe: enlace de descarga de la app (solo propietario, servidor) ---------- */
+$ob = admin('jefe'); [, $pgE] = $ob->go("$A/users"); ok(str_contains($pgE, 'Application de l\'équipe') && str_contains($pgE, 'play.google.com/apps/internaltest'), 'Équipe: el propietario ve el bloque de descarga con el enlace');
+$tkE = $ob->csrf("$A/users");
+foreach (['gestor', 'recep', 'lector'] as $as) { $nb = admin($as); [$cE, $tE] = $nb->go("$A/users"); ok(!str_contains($tE, 'Application de l\'équipe') && !str_contains($tE, 'internaltest'), "Équipe · $as no ve el bloque ($cE)"); $nb->go("$A/users", ['do' => 'applink', 'link' => 'https://evil.example/x', 'csrf' => $nb->csrf("$A/users") ?: 'x']); ok(nt_meta_get('app_dl_url') === null || nt_meta_get('app_dl_url') === '', "Équipe · $as no puede cambiar el enlace"); }
+$ob->go("$A/users", ['do' => 'applink', 'link' => 'javascript:alert(1)', 'csrf' => $tkE]); ok((nt_meta_get('app_dl_url') ?? '') === '', 'enlace no https rechazado');
+$ob->go("$A/users", ['do' => 'applink', 'link' => 'https://play.google.com/store/apps/details?id=x.y', 'csrf' => $tkE]); [, $pgE] = $ob->go("$A/users"); ok(str_contains($pgE, 'details?id=x.y') || str_contains($pgE, 'details?id=x.y'), 'el propietario cambia el enlace');
 /* ---------- «poli»: persona de prueba que salta de rol, SOLO en essai (aquí essai_env = true; en lo real lo cubre essai_test con SV_ES_PROD=1) ---------- */
 ok(poli_create('short') !== null && q("SELECT 1 FROM cal_users WHERE username='poli'")->fetch() === false, 'poli: clave corta rechazada');
 ok(poli_create('clave-de-poli-1') === null, 'poli: creado');
