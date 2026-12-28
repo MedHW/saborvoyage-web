@@ -51,6 +51,9 @@ if (getenv('SV_ES_PROD')) {
     $thr = false; try { essai_import_catalogue(['username' => 'x'], '{}'); } catch (BookingError $e) { $thr = true; }
     ok($thr, 'sitio real: la importación de catálogo está bloqueada');
     ok($webSoon() !== '', 'sitio real: el plazo mínimo sigue vigente para la web pública');
+    ensure_tc_schema(); q("INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES ('poli','Poli','x','','view',0,'driver','',?)", [gmdate('Y-m-d H:i:s')]);
+    $pu = q("SELECT * FROM cal_users WHERE username='poli'")->fetch();
+    ok(!poli_active($pu) && !poli_set_role($pu, 'boss') && poli_create('1234567890123') !== null && q("SELECT role FROM cal_users WHERE username='poli'")->fetch()['role'] === 'driver', 'sitio real: «poli» no cambia de rol ni se crea');
     /* un servicio TEST en lo real nunca genera ganancias */
     $tref = 'SV-TREAL02'; $nw = now_utc();
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tref,'exc','paid','full','MAD',100,100,'MAD',100,'TEST x','a@b.co','+2126','fr','x','','x',gmdate('Y-m-d'),gmdate('Y-m-d'),'{}','sandbox','','1.1.1.1',$nw,$nw,100,1]);

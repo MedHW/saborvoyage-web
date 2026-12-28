@@ -71,6 +71,22 @@ function exc_price(array $x, string $today, string $mode = '', string $date = ''
     }
     return ['base_c' => $base, 'pct' => $pct, 'price_c' => $pct ? (int)round($base * (100 - $pct) / 100) : $base];
 }
+/** Formule privée à prix fixe : `p` est alors le prix pour 1 à `pn` personnes et `pe` les frais par voyageur supplémentaire.
+ *  Sans `pe` dans la fiche, le prix privé reste par personne (fiches d'avant). Ne vaut jamais pour la formule en groupe. */
+function exc_fix(array $x, string $mode): ?array {
+    if ($mode === 'grp' && (float)($x['g'] ?? 0) > 0) return null;
+    if (!isset($x['pe']) || !is_numeric($x['pe']) || (float)$x['pe'] < 0) return null;
+    return ['incl' => max(1, min(20, (int)($x['pn'] ?? 1))), 'extra' => (float)$x['pe']];
+}
+/** Total d'une excursion pour $n personnes, en centimes : par personne, ou prix fixe + voyageurs supplémentaires (exc_fix).
+ *  La promotion fixe s'applique aux deux montants. Même règle que K.etotal (kit.js). */
+function exc_total(array $x, string $today, string $mode, string $date, int $n): array {
+    $e = exc_price($x, $today, $mode, $date); $f = exc_fix($x, $mode);
+    if (!$f) return $e + ['fix' => null, 'total_c' => $e['price_c'] * $n];
+    $ex = max(0, $n - $f['incl']); $eb = (int)round($f['extra'] * 100);
+    $ec = $e['pct'] ? (int)round($eb * (100 - $e['pct']) / 100) : $eb;
+    return $e + ['fix' => ['incl' => $f['incl'], 'extra_n' => $ex, 'extra_c' => $ec], 'total_c' => $e['price_c'] + $ex * $ec];
+}
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
 
@@ -579,8 +595,10 @@ function price_booking(array $in): array {
         $min = max(1, min($max, (int)($x['min'] ?? 1)));
         if ($n < $min) throw new BookingError('Cette sortie se réserve à partir de ' . $min . ' personnes.', 400, ['code' => 'min']);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
-        $e = exc_price($x, $today, $mode, $d);
+        $e = exc_total($x, $today, $mode, $d, $n);
         $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)];
+        /* prix fixe : `unit_price` est le prix pour les personnes incluses ; les voyageurs supplémentaires sont comptés à part */
+        if ($e['fix']) $det += ['fixed' => true, 'incl' => $e['fix']['incl'], 'extra_n' => $e['fix']['extra_n'], 'extra_price' => $e['fix']['extra_c'] / 100];
         /* horaires proposés par la fiche (ex. montgolfière : lever du soleil / deux heures après) */
         if (!empty($x['slots']) && is_array($x['slots'])) {
             $sl = null; foreach ($x['slots'] as $s) if (($s[0] ?? '') === (string)($in['slot'] ?? '')) $sl = $s;
@@ -595,7 +613,7 @@ function price_booking(array $in): array {
             $det['pickup'] = ['id' => $pl['id'], 'name' => $pl['name'], 'city' => $pl['city'], 'lat' => $pl['lat'], 'lng' => $pl['lng'], 'src' => $pl['src'], 'alert' => $pl['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pl['lat'] . ',' . $pl['lng']];
         }
         return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'] . ($mode === 'priv' ? ' · Privée' : ($mode === 'grp' ? ' · En groupe' : '')), 'starts' => $d, 'ends' => $d,
-                'total_c' => $e['price_c'] * $n, 'details' => $det];
+                'total_c' => $e['total_c'], 'details' => $det];
     }
     if ($kind === 'chauf') return chauf_price_booking($in);
     if ($kind === 'transfer') {
