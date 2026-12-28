@@ -856,7 +856,8 @@ body.ui.emb .sv-who.m,body.ui.emb .sv-who.d{display:none}
 .lx .tr-add{margin-top:10px}
 .lx-find{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:6px}
 .lx-q{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--surface)}
-.lx-q:focus-within{border-color:var(--clay)}
+.lx-q:focus-within{outline:2px solid var(--clay);outline-offset:2px}
+body.ui .lx-q input:focus-visible{outline:0 !important}
 .lx-q svg{width:20px;height:20px;color:var(--mute);flex:none}
 .lx-q input,.lx-q input:focus{flex:1;min-width:0;height:48px;border:0 !important;background:transparent !important;font-size:16px;outline:0 !important;box-shadow:none !important;padding:0}
 .lx-find .sp-res button{flex-direction:column;align-items:flex-start;gap:1px}.lx-find .sp-res button span{font-weight:600}.lx-find .sp-res small{font-size:13px}
