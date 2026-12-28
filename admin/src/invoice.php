@@ -74,7 +74,7 @@ function inv_build(array $b, string $stage): array {
     $d = $b['d'] ?? [];
     $qty = ($b['kind'] === 'acc') ? max(1, (int)($d['nights'] ?? 1)) : (($b['kind'] === 'exc') ? max(1, (int)($d['people'] ?? 1)) : 1);
     $full = $stage === 'pay' && $b['pay_mode'] === 'full' && $gross === $totalInv;
-    if (!$full) $qty = 1;
+    if (!$full || !empty($d['fixed'])) $qty = 1;   // sortie privée à prix fixe : une seule ligne, pas « personnes × prix »
     $meta = booking_item_meta($b);
     return [
         'v' => 1, 'type' => 'FA', 'stage' => $stage, 'lang' => $lang, 'currency' => $cur,

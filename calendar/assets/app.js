@@ -260,6 +260,7 @@ let cal = null, cardS = null, pickS = null, locS = null, srS = null;
 /* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
 const pics = new Map();
 /* En haut à droite : prénom et photo cerclée de la couleur de la personne ; l'initiale reste dessous si la photo manque ou ne charge pas. */
+const poliSel = p => `<select class="poli" data-poli aria-label="Rôle de test">${Object.keys(p.opts).map(k => `<option value="${k}"${k === p.role ? ' selected' : ''}>${esc(p.opts[k])}</option>`).join('')}</select>`;
 const meChip = m => { const n = m.first || ''; return `<button class="who" data-tab="acc" aria-label="${esc(T('n_acc'))}${n ? ' : ' + esc(n) : ''}">${n ? `<span>${esc(n)}</span>` : ''}<i style="--c:${esc(m.color || '#5C6B73')}">${esc((n || m.name || '?').slice(0, 1).toUpperCase())}${m.photo ? `<img src="${esc((window.SV_BASE || '') + m.photo)}" alt="" width="30" height="30">` : ''}</i></button>`; };
 /* Application installée : le jeton de l'appareil est aussi gardé par l'application et joint à chaque demande. Si Android vide les cookies, la session reste ouverte.
    Sur le web il n'existe pas : le navigateur ne connaît que le cookie, illisible par la page. */
@@ -828,7 +829,7 @@ function render(dir) {
     if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   }
   const isCal = S.tab === 'cal', mb = $('#mainb'), cw = $('.calw'), pin = $('.pin'), bar = $('.dbar'), isToday = d.day === d.today;
-  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}${meChip(d.me)}`);
+  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}${d.me.poli ? poliSel(d.me.poli) : ''}${meChip(d.me)}`);
   bar.hidden = S.tab !== 'day';
   put(bar, `<button class="dpr" data-day="-1" aria-label="‹">${I('prev')}</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">${I('next')}</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button>`);
   mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'gs' ? ' gsb' : S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
@@ -982,6 +983,7 @@ async function sendChat(text) {
   return true;
 }
 root.addEventListener('change', async e => {
+  if (e.target.matches('[data-poli]')) { try { await api('poli/role', { role: e.target.value }, true); location.reload(); } catch (x) { toast('Rôle refusé'); } return; }
   const t = e.target;
   if (t.dataset.vf !== undefined) { S.vf = S.vf || {}; S.vf[t.dataset.vf] = t.value; return; }
   if (t.dataset.time !== undefined) { const v = t.value; t.blur(); await act('time', { ev: t.dataset.time, time: v }); }
