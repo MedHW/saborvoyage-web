@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Adaptadores de pasarela.
    gw_create(reserva)  -> ['url' => a donde mandar al cliente, 'token' => ..., 'ctoken' => ...]
    gw_status(reserva)  -> null si no se puede saber, o ['final','ok','code','amount_c','currency','tx','raw']
@@ -132,7 +133,7 @@ function gw_payzone_create(array $b): array {
 /** Payload firmado para el paywall. */
 function gw_payzone_payload(array $b, string $chargeId): array {
     $c = gw_payzone_cfg();
-    $loc = ['fr' => 'fr_FR', 'en' => 'en_US', 'es' => 'es_ES', 'ar' => 'ar_EG'][$b['lang'] ?? 'fr'] ?? 'fr_FR';
+    $loc = ['fr' => 'fr_FR', 'en' => 'en_US', 'es' => 'es_ES', 'ar' => 'ar_EG'][$b['lang'] ?? 'fr'] ?? (in_array($b['lang'] ?? '', SITE_LANGS_X, true) ? 'en_US' : 'fr_FR');
     $p = [
         'merchantAccount' => $c['merchant_account'], 'timestamp' => time(), 'skin' => $c['skin'],
         'customerId' => 'c' . substr(hash('sha256', mb_strtolower((string)$b['email'])), 0, 24),

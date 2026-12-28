@@ -162,7 +162,7 @@ if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'dgmpost' : 'dgm', $method === 'POST' ? 30 : 120, 600); ensure_booking_schema(); header('Cache-Control: no-store');
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
-    $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
+    $lg = in_array($_GET['l'] ?? '', SITE_LANGS, true) ? (string)$_GET['l'] : dgm_lang($b);
     if ($method === 'POST') { $r = dgm_public_post($b, book_json_in() + ['l' => $lg]); json_out($r, (int)($r['http'] ?? 200)); }
     dgm_schema(); json_out(dgm_client_state($b, $lg));
 }
