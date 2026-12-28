@@ -7,6 +7,8 @@ add({
 "Précédentes":["Previous", "Anteriores"],
 "Suivantes":["Next", "Siguientes"],
 "Complet":["Sold out", "Agotado"],
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":["This outing is not available that day. Please choose another date.", "Esta salida no está disponible ese día. Elija otra fecha."],
+"Prix par personne en MAD, selon le jour.":["Price per person in MAD, by day.", "Precio por persona en MAD, según el día."],
 "Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],
 /* carte des logements */
@@ -75,6 +77,7 @@ add({
 "Privée":["Private", "Privada"],
 "Vous partagez la sortie avec d'autres voyageurs.":["You share the trip with other travellers.", "Compartes la salida con otros viajeros."],
 "Rien que pour vous, jusqu'à 4 personnes.":["Just for you, up to 4 people.", "Solo para ti, hasta 4 personas."],
+"Prix en MAD, selon le jour.":["Price in MAD, by day.","Precio en MAD, según el día."],
 "Frais pour les voyageurs supplémentaires":["Fee for additional travellers","Suplemento por viajeros adicionales"],
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":["Quad biking, a camel ride in the evening light, then dinner and a show at camp.", "Quad, dromedario con la luz de la tarde, y después cena y espectáculo en el campamento."],
 "Sortie guidée sur les pistes du désert":["A guided ride on the desert tracks", "Salida guiada por las pistas del desierto"],

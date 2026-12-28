@@ -20,6 +20,12 @@
     nm: ['Client ou intitulé', 'Client or title', 'Cliente o título'], dt: ['Date', 'Date', 'Fecha'], tm: ['Heure', 'Time', 'Hora'], px: ['Personnes', 'People', 'Personas'], fr: ['Départ', 'From', 'Origen'], to: ['Arrivée', 'To', 'Destino'],
     ret: ['Ajouter un retour', 'Add a return', 'Añadir vuelta'], rdt: ['Date du retour', 'Return date', 'Fecha de vuelta'], rtm: ['Heure du retour', 'Return time', 'Hora de vuelta'], exs: ['Excursion ou attraction', 'Excursion or attraction', 'Excursión o atracción'], pk: ['Prise en charge (facultatif)', 'Pick-up (optional)', 'Recogida (opcional)'],
     drv: ['Chauffeur', 'Driver', 'Chófer'], drc: ['Choisir…', 'Choose…', 'Elegir…'], gn2: ['Gain du chauffeur (MAD) pour ce trajet', 'Driver earnings (MAD) for this job', 'Ganancia del chófer (MAD) por este servicio'], nt: ['Note pour l\'équipe', 'Note for the team', 'Nota para el equipo'],
+    kac: ['Logement', 'Stay', 'Alojamiento'], lg: ['Appartement', 'Apartment', 'Apartamento'], ci: ['Arrivée', 'Check-in', 'Entrada'], co: ['Départ', 'Check-out', 'Salida'], ha: ['Heure d\'arrivée', 'Arrival time', 'Hora de llegada'],
+    og: ['Réservé par', 'Booked through', 'Reservado por'], acn: ['Ces nuits seront fermées sur le site, et sur Airbnb et Booking à leur prochaine lecture.', 'These nights will be closed on the website, and on Airbnb and Booking at their next sync.', 'Estas noches quedarán cerradas en la web, y en Airbnb y Booking en su próxima lectura.'],
+    cob: ['Le départ doit être après l\'arrivée.', 'Check-out must be after check-in.', 'La salida debe ser posterior a la entrada.'], acnone: ['Aucun logement enregistré.', 'No stay registered.', 'No hay alojamientos.'],
+    oct: ['Occupation des logements', 'Stay occupancy', 'Ocupación de alojamientos'], ocf: ['Tous les logements sont libres sur cette période.', 'Every stay is free in this period.', 'Todos los alojamientos están libres en este periodo.'],
+    ocl: ['libres', 'free', 'libres'], ocn: ['nuits fermées', 'nights closed', 'noches cerradas'], ocfree: ['Libre', 'Free', 'Libre'], occf: ['Deux origines en même temps', 'Two sources at once', 'Dos orígenes a la vez'],
+    s_site: ['Réservé sur le site', 'Booked on the website', 'Reservado en la web'], s_ext: ['Réservation externe', 'External booking', 'Reserva externa'], s_manuel: ['Bloqué à la main', 'Blocked by hand', 'Bloqueado a mano'], s_airbnb: ['Airbnb', 'Airbnb', 'Airbnb'], s_booking: ['Booking.com', 'Booking.com', 'Booking.com'], s_autre: ['Autre plateforme', 'Other platform', 'Otra plataforma'],
     sv: ['Ajouter', 'Add', 'Añadir'], plc: ['Hôtel, riad, adresse ou aéroport', 'Hotel, riad, address or airport', 'Hotel, riad, dirección o aeropuerto'], gnote: ['Seul le propriétaire fixe le gain.', 'Only the owner sets the earnings.', 'Solo el propietario fija la ganancia.']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
@@ -117,7 +123,48 @@
     }).catch(function () {});
   }
   var loadedAny = false;
-  function refresh() { tools(); banner(); paintList(); hint(); }
+  function refresh() { tools(); banner(); paintList(); hint(); occ(); }
+
+  /* ---------- occupation des logements : toutes les nuits fermées, quelle que soit l'origine (même calendrier que le site et l'iCal) ---------- */
+  var ob = document.getElementById('cdr-occ'), oc = { key: '', data: null, stale: true, seq: 0 }, OS = ['site', 'ext', 'manuel', 'airbnb', 'booking', 'autre'];
+  function addD(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function occWin() {
+    if (!cal) return null; var s = span();
+    if (cal.view === 'month') { var f = cal.date.slice(0, 8) + '01'; return [f, new Date(Date.UTC(+f.slice(0, 4), +f.slice(5, 7), 0, 12)).toISOString().slice(0, 10)]; }
+    return [s[0], addD(s[0], 13)];
+  }
+  function occ() {
+    if (!ob) return; var w = occWin();
+    if (!w || F.g === 'tr' || F.g === 'ex') { ob.hidden = true; return; }
+    var key = w[0] + '|' + w[1];
+    if (oc.key === key && !oc.stale) { occPaint(w); return; }
+    oc.key = key; oc.stale = false; var my = ++oc.seq;
+    fetch('/calendriers/occ.json?from=' + w[0] + '&to=' + w[1], { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (j) { if (my !== oc.seq) return; oc.data = j; occPaint(w); }).catch(function () { if (my === oc.seq) { oc.stale = true; ob.hidden = true; } });
+  }
+  function occPaint(w) {
+    var j = oc.data; if (!j || !j.units) { ob.hidden = true; return; }
+    var days = [], d = w[0]; while (d <= w[1]) { days.push(d); d = addD(d, 1); }
+    var by = {}; j.blocks.forEach(function (b) { (by[b.k] = by[b.k] || []).push(b); });
+    var loc = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[L], fd = function (x) { return new Date(x + 'T12:00:00Z').toLocaleDateString(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+    var tip = function (b) { return T('s_' + b.s) + (b.o ? ' · ' + b.o : '') + (b.t ? ' · ' + b.t : '') + (b.ref ? ' · ' + b.ref : '') + ' · ' + fd(b.a) + ' → ' + fd(b.b); };
+    var busy = j.units.filter(function (x) { return by[x.k]; }), used = {};
+    var rows = busy.map(function (x) {
+      var n = 0, cells = days.map(function (s) {
+        var c = by[x.k].filter(function (b) { return b.a <= s && s < b.b; }); if (!c.length) return '<i data-d="' + s + '" title="' + esc(fd(s) + ' : ' + T('ocfree')) + '"></i>';
+        n++; var src = {}; c.forEach(function (b) { src[b.s] = 1; used[b.s] = 1; }); var conf = Object.keys(src).length > 1; if (conf) used.conf = 1;
+        var ref = B.resa && c[0].ref ? ' data-ref="' + esc(c[0].ref) + '"' : '';
+        return '<i class="' + (conf ? 'o-conf' : 'o-' + c[0].s) + (s === cal.date ? ' cur' : '') + '" data-d="' + s + '"' + ref + ' title="' + esc(fd(s) + ' : ' + c.map(tip).join(' + ')) + '"></i>';
+      }).join('');
+      return '<div class="cdr-or"><span class="cdr-on2" title="' + esc(x.n) + '">' + esc(x.n) + '</span><span class="cdr-os">' + cells + '</span><em>' + n + '</em></div>';
+    }).join('');
+    var head = '<div class="cdr-or cdr-oh"><span class="cdr-on2"></span><span class="cdr-os">' + days.map(function (s, i) { return '<i class="' + (s === cal.date ? 'cur' : '') + (s === B.today ? ' td' : '') + '">' + (days.length <= 16 || i % 2 === 0 || s === cal.date ? +s.slice(8) : '') + '</i>'; }).join('') + '</span><em></em></div>';
+    var leg = OS.filter(function (k) { return used[k]; }).map(function (k) { return '<span><i class="o-' + k + '"></i>' + esc(T('s_' + k)) + '</span>'; }).join('') + (used.conf ? '<span><i class="o-conf"></i>' + esc(T('occf')) + '</span>' : '');
+    var h = '<header><h2>' + esc(T('oct')) + '</h2><p>' + esc(fd(w[0]) + ' → ' + fd(w[1])) + ' · ' + (j.units.length - busy.length) + ' / ' + j.units.length + ' ' + esc(T('ocl')) + '</p></header>'
+      + (busy.length ? '<div class="cdr-og">' + head + rows + '</div><p class="cdr-ol">' + leg + '</p>' : '<p class="cdr-oe">' + esc(T('ocf')) + '</p>');
+    if (ob._h !== h) { ob.innerHTML = h; ob._h = h; } ob.hidden = false;
+  }
+  if (ob) ob.addEventListener('click', function (x) { var c = x.target.closest('i[data-d]'); if (!c) return; if (c.dataset.ref) { location.href = '/reservations/' + encodeURIComponent(c.dataset.ref); return; } cal.go(c.dataset.d, null, 0); });
 
   /* ---------- données ---------- */
   function load(from, to) {
@@ -125,7 +172,7 @@
       Object.keys(all).forEach(function (k) { if (all[k].date >= from && all[k].date <= to) delete all[k]; });
       (j.ev || []).forEach(function (e) { all[e.id] = e; });
       if (from === to) loadedDay = from; else if (cal && cal.view === 'day') loadedDay = cal.date;
-      loadedAny = true; nxKey = ''; setTimeout(refresh, 0); return j.ev || [];
+      loadedAny = true; nxKey = ''; oc.stale = true; setTimeout(refresh, 0); return j.ev || [];
     });
   }
   function isStay(e) { return e.kc === 'ci' || e.kc === 'co'; }
@@ -168,17 +215,24 @@
   function fld(l, n, t, x, v) { return '<label class="sv-f"><span>' + esc(l) + '</span><input name="' + n + '" type="' + t + '" ' + (x || '') + (v != null ? ' value="' + esc(v) + '"' : '') + '></label>'; }
   function plc(l, n, need) { return '<div class="sv-f dc-pl full"><label for="cdr-' + n + '"><span>' + esc(l) + '</span></label><input id="cdr-' + n + '" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cdl-' + n + '" autocomplete="off" placeholder="' + esc(T('plc')) + '"' + (need ? ' required' : '') + '><input type="hidden" name="' + n + '" value=""><ul id="cdl-' + n + '" role="listbox" hidden></ul></div>'; }
   var adPre = null;
+  function nextDay(d) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }
   function addForm(pre) {
     if (pre !== undefined) adPre = pre;
     var d = (adPre && adPre.d) || (cal ? cal.date : B.today); if (d < B.today) d = B.today; var pt = adPre && adPre.t || '';
-    var tr = adKind === 'transfer', h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist"><button type="button" role="tab" aria-selected="' + tr + '" data-ak="transfer">' + esc(T('ktr')) + '</button><button type="button" role="tab" aria-selected="' + !tr + '" data-ak="exc">' + esc(T('kex')) + '</button></div>'
-      + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"');
+    var tr = adKind === 'transfer', ac = adKind === 'acc', seg = function (k, l) { return '<button type="button" role="tab" aria-selected="' + (adKind === k) + '" data-ak="' + k + '">' + esc(T(l)) + '</button>'; };
+    var h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist">' + seg('transfer', 'ktr') + seg('exc', 'kex') + seg('acc', 'kac') + '</div>';
+    if (ac) h += '<label class="sv-f full"><span>' + esc(T('lg')) + '</span><select name="acc" required><option value="">' + esc(B.accs.length ? T('drc') : T('acnone')) + '</option>' + B.accs.map(function (x) { return '<option value="' + esc(x.v) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
+      + fld(T('ci'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('co'), 'end', 'date', 'required min="' + B.today + '"', nextDay(d))
+      + '<label class="sv-f"><span>' + esc(T('og')) + '</span><select name="origin" required><option value="">' + esc(T('drc')) + '</option>' + Object.keys(B.origins).map(function (k) { return '<option value="' + esc(k) + '">' + esc(B.origins[k]) + '</option>'; }).join('') + '</select></label>'
+      + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"') + fld(T('px'), 'pax', 'number', 'min="1" max="20" required', '2') + fld(T('ha'), 'time', 'time', '', '15:00')
+      + '<p class="cdr-gnote">' + esc(T('acn')) + '</p>';
+    else h += fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"');
     if (tr) h += plc(T('fr'), 'from', true) + plc(T('to'), 'to', true) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', 'required', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="30" required', '2')
       + '<details class="full dc-ret"><summary>' + esc(T('ret')) + '</summary><div class="dc-2">' + fld(T('rdt'), 'rdate', 'date', 'min="' + B.today + '"') + fld(T('rtm'), 'rtime', 'time') + '</div></details>';
-    else h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
+    else if (!ac) h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
       + plc(T('pk'), 'hotel', false) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', '', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="40" required', '2');
-    h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
-    h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
+    if (!ac) h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
+    if (!ac) h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
     h += '<label class="sv-f full"><span>' + esc(T('nt')) + '</span><textarea name="note" rows="2" maxlength="400"></textarea></label><p class="cdr-add-m" role="status"></p><button type="submit" class="sv-btn cdr-add-go">' + esc(T('sv')) + '</button></form>';
     ad.show(h, T('addt')); var f = ad.box.querySelector('form'); Array.prototype.forEach.call(f.querySelectorAll('.dc-pl'), function (b) { if (window.DcrPlaces) DcrPlaces.bind(b); });
   }
@@ -187,6 +241,7 @@
     for (i = 0; i < f.elements.length; i++) { e = f.elements[i]; if (e.name && e.type !== 'submit') o[e.name] = e.value; }
     if (!f.checkValidity()) { f.reportValidity(); return; }
     if (adKind === 'transfer' && (!o.from || !o.to)) { m.textContent = T('plc'); return; }
+    if (adKind === 'acc' && o.end <= o.date) { m.textContent = T('cob'); return; }
     f.classList.add('wait');
     fetch('/calendriers/add', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
