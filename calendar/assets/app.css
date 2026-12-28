@@ -155,5 +155,8 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .aca .bt,.aca select{width:auto;min-height:34px;padding:6px 12px;font-size:13px;flex:0 0 auto}
 .aca em{font-style:normal;font-size:12.5px;opacity:.65;margin-right:auto}
 
+/* Solde encaissé sur place (fiche d'un service, direction) */
+.colb{border-left:4px solid var(--late);background:var(--soft,#F8EDE6);border-radius:14px;padding:12px 14px;margin:12px 0;display:grid;gap:8px}
+.colb p{margin:0;font-size:15px;font-weight:600}.colb .alt{background:transparent!important;border:1px solid currentColor!important;color:inherit!important;box-shadow:none!important}.colb [data-armed]{outline:2px solid var(--late);white-space:normal;height:auto;min-height:46px;padding-block:8px}
 .hd .poli{margin-left:auto;max-width:150px;min-height:34px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:#F2B705;color:#1C1B18;font:600 13px/1 inherit;padding:0 8px}
 .hd .poli+.who,.hd .bell~.poli{margin-left:8px}

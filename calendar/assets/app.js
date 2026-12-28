@@ -247,6 +247,8 @@ const D = {
   details: ['Voir la fiche', 'Open the card', 'Ver la ficha', 'عرض البطاقة'],
   loading: ['Chargement…', 'Loading…', 'Cargando…', 'جارٍ التحميل…'],
   tk_rev: ['Services à valider', 'Services to approve', 'Servicios por validar', 'خدمات للموافقة'], tk_open: ['Dossier du service', 'Service record', 'Expediente del servicio', 'ملف الخدمة'],
+  col_q: ['Le client a payé sur place ?', 'Did the client pay on site?', '¿El cliente ha pagado en mano?', 'هل دفع الزبون في عين المكان؟'], col_cash: ['Encaissé · Espèces', 'Collected · Cash', 'Cobrado · Efectivo', 'تم التحصيل · نقدًا'], col_card: ['Encaissé · Carte (TPE)', 'Collected · Card terminal', 'Cobrado · Datáfono', 'تم التحصيل · بطاقة'], col_transfer: ['Encaissé · Virement', 'Collected · Bank transfer', 'Cobrado · Transferencia', 'تم التحصيل · تحويل'],
+  col_sure: ['Confirmer : %s encaissés ? La facture de solde part au client.', 'Confirm: %s collected? The balance invoice goes to the client.', 'Confirmar: ¿%s cobrados? La factura del saldo se envía al cliente.', 'تأكيد: تم تحصيل %s؟ تُرسل فاتورة الرصيد إلى الزبون.'], col_ok: ['Solde marqué comme encaissé', 'Balance marked as collected', 'Saldo marcado como cobrado', 'تم تسجيل تحصيل الرصيد'], col_no: ['Déjà encaissé, ou action non autorisée', 'Already collected, or not allowed', 'Ya cobrado, o acción no permitida', 'تم التحصيل مسبقًا أو غير مسموح'],
   p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
   f_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'السيارة'], f_seats: ['Sièges enfant', 'Child seats', 'Sillas infantiles', 'مقاعد أطفال'], f_hotel: ['Prise en charge', 'Pick-up', 'Recogida', 'نقطة الانطلاق'], f_slot: ['Horaire', 'Time slot', 'Horario', 'الموعد'], f_sign: ['Pancarte', 'Name sign', 'Cartel', 'لافتة'], f_nights: ['%d nuit(s)', '%d night(s)', '%d noche(s)', '%d ليلة'], f_ref: ['Réf.', 'Ref.', 'Ref.', 'المرجع'],
 };
@@ -529,7 +531,7 @@ function cardHtml() {
   const d = S.data, c = S.card; if (!d || !c) return '';
   const s = d.day === c.day ? d.services.find(v => v.id === c.id) : null, e = s ? toEv(s, d) : c.ev; if (!e) return '';
   let a = '';
-  if (s && d.role === 'admin') a = adminActions(s, d) + (d.edit ? noteForm(s) : '');
+  if (s && d.role === 'admin') a = collectBox(s, d) + adminActions(s, d) + (d.edit ? noteForm(s) : '');
   else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
   else if (!s && d.role !== 'viewer') a = `<p class="mt">${esc(T('loading'))}</p>`;
   return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
@@ -646,6 +648,10 @@ function pickHtml() {
   return `<h3 class="ph3">${esc(T('drv_l'))}</h3><p class="mt">${esc([s.time, SVCal.title(toEv(s, d))].filter(Boolean).join(' · '))}</p>${gn}<div class="pos">` + d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, bs = busy(x.name);
     return `<button class="po ${on ? 'on' : ''}" data-assign="${esc(s.id)}" data-who="${esc(x.name)}" aria-pressed="${on}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><small class="${f.live ? 'lv' : ''}">${esc([f.live ? T('f_live') : '', bs.join(', ')].filter(Boolean).join(' · ') || T('f_free'))}</small></span>${on ? I('check') : ''}</button>`; }).join('')
     + (d.drivers.length ? '' : `<p class="no">${esc(T('none'))}</p>`) + (s.who ? `<button class="po rm" data-assign="${esc(s.id)}" data-who="">${esc(T('remove'))}</button>` : '') + '</div>';
+}
+/* Solde encaissé sur place : dans la fiche d'un service, pour la direction. Deux appuis : choisir le mode, puis confirmer. */
+function collectBox(s, d) {
+  return s.rest && s.total !== undefined && s.ref && d.edit ? `<div class="colb"><p>${esc(T('col_q'))}</p>${['cash', 'card', 'transfer'].map((k, i) => `<button class="bt s ${i ? 'alt' : 'go'} full" data-col="${k}" data-ref="${esc(s.ref)}" data-amt="${esc(s.rest)}">${esc(T('col_' + k))}</button>`).join('')}</div>` : '';   // seulement pour qui voit les montants ; le serveur revérifie
 }
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
@@ -925,7 +931,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-accto],[data-cico],[data-accpw],[data-accdel],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-accto],[data-cico],[data-col],[data-accpw],[data-accdel],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -982,6 +988,7 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-map')) { S.map = true; render(); }
   else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
   else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
+  else if (b.hasAttribute('data-col')) { if (b.dataset.armed !== '1') { document.querySelectorAll('[data-col][data-armed]').forEach(o => { o.removeAttribute('data-armed'); o.textContent = T('col_' + o.dataset.col); }); b.dataset.armed = '1'; b.textContent = T('col_sure', b.dataset.amt); return; } b.disabled = true; try { await api('collect', { ref: b.dataset.ref, how: b.dataset.col }); toast(T('col_ok')); } catch (x) { toast(x.http === 409 || x.http === 403 ? T('col_no') : T('err')); } await load(undefined, true); }
   else if (b.hasAttribute('data-cico')) { try { await api('cico', { ev: b.dataset.cico, d: b.dataset.d }); await load(undefined, true); } catch (x) { toast(T('err')); } }
   else if (b.hasAttribute('data-accrank')) { /* géré par l'événement change */ }
   else if (b.hasAttribute('data-accto')) { S.accOpen = !S.accOpen; render(); }

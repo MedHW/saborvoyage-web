@@ -181,6 +181,16 @@ $do("$A2-co", 'send', ['pay' => 'online'], $omar); ok($rec("$A2-co")[0]['cat'] =
 $by2 = ['id' => null, 'name' => 'Jefa T', 'username' => 'cal:tkboss']; task_review($by2, $E1, 'back', 'Falta una foto'); $do($E1, 'photo', ['img' => $img(25)]);
 ok($do($E1, 'send')['status'] === 'sent' && count($rec($E1)) === 1, 'reenviar tras una devolución no repite ni duplica el pago');
 ok(task_get($E1) && (int)q("SELECT COUNT(*) c FROM app_rec WHERE kind='pay' AND ev=?", [$E1])->fetch()['c'] === 1, 'el registro de cobro es único e inmutable');
+/* g) letra Y: al validar un servicio cobrado del todo en mano, la reserva queda «saldo cobrado»; cobro parcial o impago, no */
+$bal = fn(string $e) => q('SELECT balance_paid_at, balance_how, balance_by FROM bookings WHERE ref=?', [substr($e, 0, 10)])->fetch();
+ensure_collect_columns(); ok($bal($E1)['balance_paid_at'] === null, 'mientras dirección no valida, la reserva sigue con saldo pendiente');
+task_review($by2, $E1, 'ok', ''); $x = $bal($E1); ok($x['balance_paid_at'] !== null && $x['balance_how'] === 'cash' && $x['balance_by'] === 'Jefa T', 'validado y cobrado del todo en efectivo: la reserva queda cobrada, con forma de cobro y quién validó');
+ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='solde_encaisse' AND ref=?", [substr($E1, 0, 10)])->fetch()['c'] === 1, 'el cobro queda en el historial una sola vez');
+task_review($by2, $E3, 'ok', ''); task_review($by2, $E4, 'ok', ''); ok($bal($E3)['balance_paid_at'] === null && $bal($E4)['balance_paid_at'] === null, 'cobro parcial o «no pagó»: la reserva NO se marca sola');
+$b3 = booking_get(substr($E3, 0, 10)); $dir = ['id' => null, 'username' => 'cal:tkboss', 'name' => 'Jefa T'];
+ok(isset(booking_collect($b3, 'bitcoin', $dir)['err']) && isset(booking_collect($b3, '', $dir)['err']) && $bal($E3)['balance_paid_at'] === null, 'sin forma de cobro válida no se marca nada');
+ok(isset(booking_collect($b3, 'transfer', $dir)['ok']) && $bal($E3)['balance_how'] === 'transfer' && isset(booking_collect($b3, 'cash', $dir)['err']) && $bal($E3)['balance_how'] === 'transfer', 'a mano: se marca una vez; el segundo intento se rechaza y no cambia nada');
+$b2 = booking_get(substr($E2, 0, 10)); ok(isset(booking_collect($b2, 'cash', $dir)['err']), 'pagada del todo online: no hay nada que cobrar');
 /* ---------- Dirección rellena en lugar del chófer ---------- */
 $T3 = $mk('transfer', $P) . '-out'; $as($T3, 'Ali T');
 $boss2 = $mkU('tkboss2', 'Jefe B', 'boss', 'tr,ex,ac', 'edit'); $bossv = $mkU('tkbossv', 'Jefe V', 'boss', 'tr,ex,ac', 'view'); $by3 = ['id' => null, 'name' => 'Jefe B', 'username' => 'cal:tkboss2'];

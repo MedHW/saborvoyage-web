@@ -775,6 +775,25 @@ $xp = ['p' => 100, 'promo' => ['on' => true, 'pct' => 50]];
 ok(exc_price($xp, '2026-12-27')['pct'] == 50, 'promoción fija activa sin interruptor');
 ok(exc_price($xp + ['nocode' => true], '2026-12-27')['pct'] == 0, 'Promotions desactivado: tampoco promoción fija');
 ok(exc_price($xp + ['nocode' => false], '2026-12-27')['pct'] == 50, 'Promotions activado: promoción fija normal');
+/* ---------- Letra Y: marcar el saldo como cobrado en mano. Solo dirección, decidido en el servidor ---------- */
+ensure_collect_columns();
+$yb = function () use ($mk, $P) { $r = $mk('transfer', $P, 'x'); q('UPDATE bookings SET paid_c=222200 WHERE ref=?', [$r]); return $r; };
+$paidAt = fn(string $r) => q('SELECT balance_paid_at, balance_how FROM bookings WHERE ref=?', [$r])->fetch();
+$y1 = $yb();
+ok((new Nav)->go("$C/app/api/collect", ['_json' => true, 'ref' => $y1, 'how' => 'cash'])[0] === 401, 'cobro · app sin sesión → 401');
+foreach (['chofer', 'otro', 'coordi', 'recep.app', 'lidercoch'] as $who) { [$c, $t] = app($who)->go("$C/app/api/collect", ['_json' => true, 'ref' => $y1, 'how' => 'cash']); ok($c === 403 && leaks($t) === '' && $paidAt($y1)['balance_paid_at'] === null, "cobro · app · $who no puede marcar ($c)"); }
+$mo = app('mohamed');
+ok($mo->go("$C/app/api/collect?ref=$y1&how=cash")[0] === 405 && $mo->go("$C/app/api/collect", ['_json' => true, 'ref' => $y1, 'how' => 'bitcoin'])[0] === 400 && $mo->go("$C/app/api/collect", ['_json' => true, 'ref' => 'SV-XXXXXXX', 'how' => 'cash'])[0] === 404 && $paidAt($y1)['balance_paid_at'] === null, 'cobro · app · dirección: ni por GET, ni forma inventada, ni reserva inexistente');
+[$c] = $mo->go("$C/app/api/collect", ['_json' => true, 'ref' => $y1, 'how' => 'cash']); ok($c === 200 && $paidAt($y1)['balance_how'] === 'cash', "cobro · app · dirección marca en efectivo ($c)");
+ok($mo->go("$C/app/api/collect", ['_json' => true, 'ref' => $y1, 'how' => 'card'])[0] === 409 && $paidAt($y1)['balance_how'] === 'cash', 'cobro · app · no se cobra dos veces');
+$y2 = $yb(); $y3 = $yb(); $jf = admin('jefe'); $tok = $jf->csrf("$A/reservations/$y2");
+foreach (['lector', 'soloresa', 'recep', 'nada'] as $who) { $b = admin($who); $k = $b->csrf("$A/reservations/$y2") ?: $tok; [$c, $t] = $b->go("$A/reservations/$y2", ['csrf' => $k, 'do' => 'balance', 'how' => 'cash']); if ($c === 303) $t = $b->go("$A/reservations/$y2")[1];
+    ok($paidAt($y2)['balance_paid_at'] === null && !str_contains($t, 'rs-col'), "cobro · admin · $who no puede marcar ni ve el botón ($c)"); }
+ok(str_contains($jf->go("$A/reservations/$y2")[1], 'rs-col'), 'cobro · admin · dirección ve el bloque de cobro');
+$jf->go("$A/reservations/$y2", ['csrf' => $tok, 'do' => 'balance']); ok($paidAt($y2)['balance_paid_at'] === null, 'cobro · admin · sin forma de cobro no se marca');
+$jf->go("$A/reservations/$y2", ['csrf' => 'falso', 'do' => 'balance', 'how' => 'card']); ok($paidAt($y2)['balance_paid_at'] === null, 'cobro · admin · sin el testigo de sesión no se marca');
+$jf->go("$A/reservations/$y2", ['csrf' => $tok, 'do' => 'balance', 'how' => 'card']); ok($paidAt($y2)['balance_how'] === 'card' && !str_contains($jf->go("$A/reservations/$y2")[1], 'rs-col'), 'cobro · admin · propietario marca con datáfono y el bloque desaparece');
+$ge = admin('gestor'); $ge->go("$A/reservations/$y3", ['csrf' => $ge->csrf("$A/reservations/$y3"), 'do' => 'balance', 'how' => 'transfer']); ok($paidAt($y3)['balance_how'] === 'transfer', 'cobro · admin · gestor marca por transferencia');
 
 /* ---------- Équipe: enlace de descarga de la app (solo propietario, servidor) ---------- */
 $ob = admin('jefe'); [, $pgE] = $ob->go("$A/users"); ok(str_contains($pgE, 'Application de l\'équipe') && str_contains($pgE, 'play.google.com/apps/internaltest'), 'Équipe: el propietario ve el bloque de descarga con el enlace');
