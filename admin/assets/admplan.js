@@ -10,6 +10,7 @@
     add: ['Ajouter une réservation', 'Add a booking', 'Añadir reserva'], block: ['Bloquer ces dates', 'Block these dates', 'Bloquear estas fechas'], unblock: ['Retirer le blocage', 'Remove the block', 'Quitar el bloqueo'], open: ['Ouvrir la réservation', 'Open the booking', 'Abrir la reserva'], close: ['Fermer', 'Close', 'Cerrar'],
     until: ["Bloqué jusqu'au matin du", 'Blocked until the morning of', 'Bloqueado hasta la mañana del'], note: ['Note (facultatif)', 'Note (optional)', 'Nota (opcional)'], sync: ['Cette date vient de la plateforme : elle se retire là-bas.', 'This date comes from the platform: remove it there.', 'Esta fecha viene de la plataforma: se quita allí.'],
     bad: ["Impossible d'enregistrer. Réessayez.", 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], none: ['Aucun appartement à afficher.', 'No apartment to show.', 'Ningún apartamento que mostrar.'], load: ['Chargement…', 'Loading…', 'Cargando…'], err: ['Le planning ne se charge pas. Réessayez.', 'The planning will not load. Try again.', 'El planning no se carga. Inténtalo de nuevo.'], retry: ['Réessayer', 'Try again', 'Reintentar'],
+    conf: ['Deux origines en même temps sur ces dates', 'Two sources at once on these dates', 'Dos orígenes a la vez en estas fechas'],
     past: ['Jour passé', 'Past day', 'Día pasado'], seeDay: ['Voir la journée', 'See the day', 'Ver el día']
   };
   var KC = { ville: '#2F6FB0', depart: '#2E8B57', arrive: '#C0392B', chauf: '#4A4A4A', exc: '#7A4FA3' }, LOC = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' };
@@ -21,7 +22,7 @@
 
   function mount(root, o) {
     var li = { fr: 0, en: 1, es: 2 }[o.lang] || 0, T = function (k) { return X[k][li]; }, loc = LOC[o.lang] || 'fr-FR', can = o.can || {};
-    var N = 42, from = plus(o.today, -1), data = null, state = 'load', CW = 46, sx = null, seq = 0;
+    var N = 42, from = plus(o.today, -1), data = null, state = 'load', CW = 46, NW = 124, sx = null, seq = 0;
     var fmt = function (s, opt) { opt.timeZone = 'UTC'; return new Intl.DateTimeFormat(loc, opt).format(D(s)); };
     var ov = document.createElement('div'); ov.className = 'apl-ov'; ov.hidden = true; ov.innerHTML = '<div class="apl-pn" role="dialog" aria-modal="true"></div>'; document.body.appendChild(ov);
     var pn = ov.firstChild, back = null;
@@ -34,7 +35,7 @@
     function occN(d) { var n = 0; data.units.forEach(function (u) { if (at(u.k, d)) n++; }); return n; }
     function split(n) { var p = String(n).split(' · '); return p.length > 1 ? [p[0], p.slice(1).join(' · ')] : [n, '']; }
 
-    function size() { var w = root.clientWidth || 360; CW = Math.max(44, Math.min(64, Math.floor((w - 112) / 21))); }
+    function size() { var w = root.clientWidth || 360; NW = w < 720 ? 124 : 210; CW = Math.max(44, Math.min(64, Math.floor((w - NW) / 21))); }
     function paint() {
       var keep = root.querySelector('.apl-sc'); if (keep) sx = keep.scrollLeft;
       size();
@@ -45,8 +46,8 @@
       if (!data.units.length) { root.innerHTML = h + '<p class="apl-msg">' + T('none') + '</p>'; return; }
       var W = N * CW, days = [], i, tIdx = diff(from, o.today);
       for (i = 0; i < N; i++) days.push(plus(from, i));
-      h += '<div class="apl-sc' + (state === 'load' ? ' busy' : '') + '" style="--cw:' + CW + 'px"><div class="apl-in">';
-      if (tIdx >= 0 && tIdx < N) h += '<div class="apl-now" style="left:' + (104 + tIdx * CW) + 'px"></div>';
+      h += '<div class="apl-sc' + (state === 'load' ? ' busy' : '') + '" style="--cw:' + CW + 'px;--nw:' + NW + 'px"><div class="apl-in">';
+      if (tIdx >= 0 && tIdx < N) h += '<div class="apl-now" style="left:' + (NW + tIdx * CW) + 'px"></div>';
       h += '<div class="apl-r h"><div class="apl-n"></div><div class="apl-t" style="width:' + W + 'px">';
       days.forEach(function (d, j) { var w = D(d).getUTCDay(), m1 = d.slice(8) === '01' || j === 0; h += '<span class="apl-d' + (w === 0 || w === 6 ? ' we' : '') + (d === o.today ? ' now' : '') + '" style="left:' + j * CW + 'px"><small>' + esc(m1 ? fmt(d, { month: 'short' }) : fmt(d, { weekday: 'short' })).replace('.', '') + '</small>' + (+d.slice(8)) + '</span>'; });
       h += '</div></div><div class="apl-r"><div class="apl-n">' + esc(T('svc')) + '</div><div class="apl-t" style="width:' + W + 'px">';
@@ -58,14 +59,15 @@
       h += '</div></div>';
       var g = null;
       data.units.forEach(function (u, ui) {
-        var nm = split(u.n), cur = at(u.k, o.today);
+        var nm = split(u.n);
         if (nm[0] !== g) { g = nm[0]; h += '<div class="apl-r g"><div class="apl-n">' + esc(g) + '</div></div>'; }
-        h += '<div class="apl-r"><div class="apl-n" title="' + esc(u.n) + '">' + esc(nm[1] || nm[0]) + '<small class="' + (cur ? '' : 'f') + '">' + esc(cur ? label(cur) : T('free')) + '</small></div><div class="apl-t" style="width:' + W + 'px">';
+        h += '<div class="apl-r"><div class="apl-n" title="' + esc(u.n) + '"><span>' + esc(nm[1] || nm[0]) + '</span></div><div class="apl-t" style="width:' + W + 'px">';
         days.forEach(function (d, j) { if (!at(u.k, d)) h += '<button type="button" class="apl-c' + (d < o.today ? ' p' : '') + '" data-free="' + ui + ',' + d + '" style="left:' + j * CW + 'px" aria-label="' + esc(u.n + ' · ' + fmt(d, { day: 'numeric', month: 'long' }) + ' · ' + T('free')) + '"></button>'; });
         data.blocks.forEach(function (b, bi) {
           if (b.k !== u.k) return;
           var x0 = Math.max(0, diff(from, b.a) * CW + CW / 2 + 1), x1 = Math.min(W, diff(from, b.b) * CW + CW / 2 - 1); if (x1 - x0 < 6) return;
-          h += '<button type="button" class="apl-b s-' + esc(b.s) + (isExt(b) ? ' ext' : '') + '" data-b="' + bi + '" style="left:' + x0 + 'px;width:' + (x1 - x0) + 'px">' + esc(label(b)) + '</button>';
+          var cf = data.blocks.some(function (c) { return c !== b && c.k === b.k && c.a < b.b && b.a < c.b; });
+          h += '<button type="button" class="apl-b s-' + esc(b.s) + (isExt(b) ? ' ext' : '') + (cf ? ' cf' : '') + '"' + (cf ? ' title="' + esc(T('conf')) + '"' : '') + ' data-b="' + bi + '" style="left:' + x0 + 'px;width:' + (x1 - x0) + 'px">' + esc(label(b)) + '</button>';
         });
         h += '</div></div>';
       });
@@ -87,6 +89,7 @@
       if (man && can.block) acts += '<button type="button" class="apl-btn dk" data-unb="' + data.blocks.indexOf(b) + '">' + T('unblock') + '</button>';
       openP('<span class="apl-tag' + (isExt(b) ? ' ext' : '') + (man ? ' x' : '') + '">' + esc(srcLabel(b)) + '</span><h3>' + esc(nm || (man ? (b.t || T('blocked')) : srcLabel(b))) + '</h3><p>' + esc(unitName(b.k)) + '</p>'
         + dl([[T('inn'), sd(b.a)], [T('out'), sd(b.b)], [T('nights'), String(diff(b.a, b.b))], [T('origin'), srcLabel(b)]])
+        + (data.blocks.some(function (c) { return c !== b && c.k === b.k && c.a < b.b && b.a < c.b; }) ? '<p class="apl-e">' + T('conf') + '.</p>' : '')
         + (!man && !b.ref && (b.s === 'airbnb' || b.s === 'booking' || b.s === 'autre') ? '<p class="apl-hint">' + T('sync') + '</p>' : '')
         + '<p class="apl-e" role="alert"></p><div class="apl-acts">' + acts + '<button type="button" class="apl-btn" data-x>' + T('close') + '</button></div>');
     }
