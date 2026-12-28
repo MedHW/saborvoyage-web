@@ -12,7 +12,7 @@ $root = dirname(__DIR__); $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_es_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
-file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'essai_env' => !getenv('SV_ES_PROD'),
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'gs_fixture' => "$root/tests/gs_fixture", 'essai_env' => !getenv('SV_ES_PROD'),
     'payments' => ['gateway' => 'payzone', 'min_form_ms' => 0, 'ip_hourly' => 999, 'ip_pending_acc' => 999], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com', 'public_url' => 'https://saborvoyage.test/'], true) . ';');
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify', 'reminder', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'task', 'bank', 'dcr'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
@@ -37,6 +37,8 @@ ok($ov['payments']['gateway'] === 'sandbox' && $ov['payments']['payzone'] === []
 /* Guesser como botón de la app: solo en el entorno de pruebas; en la app real, ni botón ni permiso (en los dos modos de esta prueba) */
 $mo = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
 ok($mo && app_guesser_ok($mo) === essai_env() && in_array('gs', app_tabs($mo), true) === essai_env(), 'Guesser en la app: ' . (essai_env() ? 'visible para la propiedad en pruebas' : 'ausente en la app real'));
+require_once "$root/src/guesser.php"; $gd = gs_data(); $gon = array_column($gd['sources'], 'on', 'k');
+ok($gon['rail'] === essai_env() && ($gd['units']['rail'] === 'tn') === essai_env() && (essai_env() || (!$gon['flights'] && !$gon['weather'] && !$gon['traffic'] && nt_meta_get('gs:wx') === null)), 'Guesser, fuentes externas: ' . (essai_env() ? 'encendidas en pruebas' : 'ninguna llamada en lo real'));
 /* --- sitio REAL (sin entorno de pruebas): el código es un código cualquiera inexistente y la página no existe --- */
 if (getenv('SV_ES_PROD')) {
     ok(!essai_env() && cfg()['payments']['gateway'] === 'payzone', 'sitio real: no es entorno de pruebas');

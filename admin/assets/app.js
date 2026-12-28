@@ -370,12 +370,13 @@ function editor(){
 
 /* ---------- calendars ---------- */
 const SRCS=['airbnb','booking','autre','manuel','site'];
+const srcN=b=>b.src==='site'&&b.x?'Réservation externe':(SRC[b.src]||b.src);
 function calKey(){return A.cal.acc+'--'+A.cal.unit}
 function calOf(k){const c=SV().cal[k]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice(),sync:c.sync||{}}}
 function calDoc(){return calOf(calKey())}
 const cover=(blocks,s)=>blocks.filter(k=>k.a<=s&&s<k.b);
 const cellCls=(blocks,s)=>{const c=cover(blocks,s);if(!c.length)return '';const src=new Set(c.map(x=>x.src));return src.size>1?' class="c-conf"':' class="b-'+esc(c[0].src)+'"'};
-const cellTip=(blocks,s)=>cover(blocks,s).map(x=>SRC[x.src]||x.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
+const cellTip=(blocks,s)=>cover(blocks,s).map(srcN).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
 function conflictsOf(blocks,from){const o=[];blocks.forEach((x,i)=>blocks.slice(i+1).forEach(y=>{if(x.src===y.src)return;const a=x.a>y.a?x.a:y.a,b=x.b<y.b?x.b:y.b;if(a<b&&b>from)o.push({a,b,x:x.src,y:y.src})}));return o}
 function ago(at){if(!at)return '';const m=Math.max(0,Math.round((Date.now()-Date.parse(at.replace(' ','T')+'Z'))/60000));return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
 const PLAT={airbnb:{n:'Airbnb',c:'#E8505B',g:'A',ph:'https://www.airbnb.fr/calendar/ical/…'},booking:{n:'Booking.com',c:'#1D4FA3',g:'B',ph:'https://ical.booking.com/v1/export?t=…'},autre:{n:'Autre plateforme',c:'#8A5BB5',g:'+',ph:'https://… (Abritel, Vrbo, Google Agenda…)'}};
@@ -447,7 +448,7 @@ function calView(){
    '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+legend()+'</section>'+
   '<section class="sv-sec"><h3>Bloquer des dates à la main</h3><div class="sv-3"><label class="sv-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="sv-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="sv-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
    '<button type="button" class="sv-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
-  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
+  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(srcN(b))+(b.x?' · '+esc(b.x):'')+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
   overview()+
   (cron?'<section class="sv-sec"><h3>Lecture automatique (technique)</h3><p class="sv-hint">Pour une lecture garantie toutes les 15 minutes même sans visite, ajoutez dans Hostinger (Avancé › Tâches Cron, toutes les 15 minutes) cette commande :</p><label class="sv-f"><input readonly value="'+esc('wget -q -O /dev/null "'+cron+'"')+'" onfocus="this.select()"></label></section>':'');
 }
@@ -721,7 +722,7 @@ root.addEventListener('click',async e=>{
   else if(act==='cal-add'){const a=root.querySelector('#cb-a').value,bb=root.querySelector('#cb-b').value,t=root.querySelector('#cb-t').value.trim();
     if(!a||!bb||bb<=a){toast('Choisissez une arrivée et un départ après l\'arrivée.');return}
     A.cal.m=a.slice(0,7);const r=await calApi('block',{a,b:bb,t});if(r)toast('Dates bloquées. Airbnb et Booking les recevront à leur prochaine lecture.')}
-  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k)await calApi('unblock',{a:k.a,b:k.b,src:k.src})}
+  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k){const r=await calApi('unblock',{a:k.a,b:k.b,src:k.src,t:k.t||''});if(r&&r.why==='resa')toast('Ces dates viennent d\'une réservation en cours : annulez la réservation et elles se libèrent seules.')}}
 });
 })();
 window.Admin.open();

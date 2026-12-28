@@ -864,3 +864,9 @@ body.ui .lx-q input:focus-visible{outline:0 !important}
 .lx-find>.tr-lk{justify-self:end}
 .lx-off .lx-row,.lx-off .tr-add{opacity:.5}
 @media (max-width:520px){.lx-top .tr-w{flex-basis:calc(100% - 50px)}.lx-top .lx-pr{margin-left:50px}.lx-top .sp-sw{margin-left:auto}.lx-own{flex-direction:column;align-items:flex-start}}
+/* Excursions : jours fermés à la réservation */
+.px-d.closed{background:repeating-linear-gradient(135deg,transparent 0 5px,rgba(26,21,18,.07) 5px 6px);color:var(--mute,#8a8178)}
+.px-d.closed .p{text-decoration:line-through;opacity:.55}
+.px-d .tg.shut{color:var(--mute,#8a8178) !important}
+.l-shut{background:repeating-linear-gradient(135deg,#fff 0 3px,#ddd 3px 4px)}
+.px-d.closed.edge .p{opacity:.85}.px-d.closed.edge .tg.shut{color:#fff !important}

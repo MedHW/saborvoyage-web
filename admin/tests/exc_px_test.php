@@ -29,7 +29,16 @@ doc_put('px', exc_px_key('duo', 'grp'), px_clean(['days' => [$d1 => 350]]), 't')
 ok($tot('duo', $d1, 1, 'grp') === 35000, 'formule en groupe : prix du jour 350');
 ok($tot('duo', $d1, 1, 'priv') === 50000, 'formule privée : intacte, 500');
 doc_put('px', exc_px_key('essa', 'priv'), px_clean(['days' => [$d1 => 100]]), 't');
-ok($tot('essa', $d1, 1) === 43000, 'excursion (pas attraction) : le calendrier est ignoré');
+ok($tot('essa', $d1, 1) === 10000, 'excursion : le calendrier de prix s\'applique aussi (prix du jour 100)');
+ok($tot('essa', $d2, 1) === 43000, 'excursion : jour sans prix spécial = prix de la fiche (aucun prix changé)');
+/* jours fermés */
+doc_put('px', exc_px_key('essa', 'priv'), px_clean(['days' => [$d1 => 100], 'off' => [$d2 => 1]]), 't');
+ok($tot('essa', $d2, 1) === -1, 'jour fermé : réservation refusée par le serveur');
+ok($tot('essa', $d1, 1) === 10000 && $tot('essa', $d3, 1) === 43000, 'jours ouverts : toujours réservables');
+ok(!empty(px_clean(['off' => [$d2 => 1, 'zzz' => 1]])['off']->$d2) && count((array)px_clean(['off' => ['zzz' => 1]])['off']) === 0, 'px_clean garde les jours fermés valides seulement');
+require_once "$root/src/dgm.php";
+$bk = ['kind' => 'exc', 'status' => 'paid', 'item_id' => 'essa', 'lang' => 'fr', 'starts_on' => $d3, 'ends_on' => $d3];
+ok(exc_closed(['id' => $bk['item_id']], $d2) && !exc_closed(['id' => $bk['item_id']], $d3), 'changement de date : jour fermé reconnu à partir de la réservation');
 /* promo fixe : s'applique sur le prix du jour */
 doc_put('exc', 'quad', ['n' => 'Quad', 'p' => 450, 't' => 'att', 'promo' => ['on' => true, 'pct' => 10, 'from' => '', 'to' => '']], 't');
 ok($tot('quad', $d1, 1) === 54000, 'promo 10 % sur le prix du jour : 600 → 540');

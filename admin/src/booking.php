@@ -46,12 +46,17 @@ function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://sa
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Clé du calendrier de prix d'une attraction (doc `px`) : une clé par formule. Le préfixe « x- » la sépare des logements. */
 function exc_px_key(string $id, string $mode): string { return 'x-' . $id . ($mode === 'grp' ? '-g' : '') . '--u'; }
-/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier (attractions seulement).
+/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier.
  *  Règle commune avec px.js : prix du jour > saison > prix par défaut. Sans date, c'est le prix par défaut. */
 function exc_day_base(array $x, string $mode, string $date = ''): float {
     $def = (float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0));
-    if ($date === '' || ($x['t'] ?? 'exc') !== 'att' || $def <= 0) return $def;
+    if ($date === '' || $def <= 0) return $def;
     try { return px_night(doc_get('px', exc_px_key((string)$x['id'], $mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? 'grp' : 'priv')), $def, $date); } catch (Throwable $e) { return $def; }
+}
+/** Jour fermé à la réservation (doc `px` de la formule privée/unique, liste `off`) : valable pour les deux formules. */
+function exc_closed(array $x, string $date): bool {
+    if ($date === '') return false;
+    try { $d = doc_get('px', exc_px_key((string)$x['id'], 'priv')); return !empty($d['off'][$date]); } catch (Throwable $e) { return false; }
 }
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
@@ -566,6 +571,7 @@ function price_booking(array $in): array {
         if (!empty($x['soldout'])) throw new BookingError('Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.', 409, ['code' => 'soldout']);
         $d = ok_date($in['d'] ?? ''); $n = (int)($in['n'] ?? 0);
         if ($d < $today) throw new BookingError('La date est passée.');
+        if (exc_closed($x, $d)) throw new BookingError('Cette sortie n\'est pas proposée ce jour-là. Choisissez une autre date.', 409, ['code' => 'closed']);
         $two = (float)($x['g'] ?? 0) > 0; // deux formules : en groupe (g) ou privée (p, 4 personnes au maximum)
         $mode = $two ? (($in['mode'] ?? '') === 'priv' ? 'priv' : 'grp') : '';
         $max = max(1, min(20, (int)($x['max'] ?? 20)));
@@ -835,11 +841,34 @@ function block_calendar(array $b): bool {
     $doc = cal_update($key, function (array $d) use ($b, &$conflict) {
         foreach ($d['blocks'] as $k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site') return $d; // ya anotada
         foreach ($d['blocks'] as $k) if ($k['a'] < $b['ends_on'] && $b['starts_on'] < $k['b']) $conflict = true;
-        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']];
+        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']] + cal_ext_mark($b);
         return $d;
     }, 'reservation');
     if ($conflict) ical_alerts($key, $doc);
     return $conflict;
+}
+/** Marque « x » d'une date fermée par une réservation prise hors du site (origine : Airbnb, Téléphone…) : l'administration l'affiche comme « Réservation externe ».
+    Elle ne sort jamais vers le site public ni vers l'iCal (ils ne reçoivent que les dates). */
+function cal_ext_mark(array $b): array {
+    $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+    return empty($d['ext']) ? [] : ['x' => (string)($d['ext_src'] ?? '') !== '' ? mb_substr((string)$d['ext_src'], 0, 40) : 'Externe'];
+}
+/** Une seule fois (marqueur « cal_xtag ») : les réservations externes déjà saisies reçoivent la même marque. */
+function cal_ext_tag_once(): void {
+    try {
+        if (function_exists('nt_meta_table')) nt_meta_table();
+        if (q('SELECT 1 FROM meta WHERE k=?', ['cal_xtag'])->fetch()) return;
+        $n = 0;
+        foreach (q("SELECT * FROM bookings WHERE kind='acc' AND gateway='manual' AND status='paid'")->fetchAll() as $b) {
+            $m = cal_ext_mark($b); $key = $b['item_id'] . '--' . $b['unit_id'];
+            if (!$m || !doc_get('cal', $key)) continue;
+            cal_update($key, function (array $d) use ($b, $m, &$n) {
+                foreach ($d['blocks'] as &$k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site' && empty($k['x'])) { $k += $m; $n++; }
+                unset($k); return $d;
+            }, 'reservation');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['cal_xtag', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('cal_ext_tag_once: ' . $e->getMessage()); }
 }
 function unblock_calendar(array $b): void {
     if ($b['kind'] !== 'acc') return;
