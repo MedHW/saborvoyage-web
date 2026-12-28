@@ -701,6 +701,41 @@ function booking_get(string $ref): ?array {
     $b['d'] = json_decode((string)$b['details'], true) ?: [];
     return $b;
 }
+/* ---------- Solde encaissé sur place (espèces, TPE, virement) ----------
+   Une seule porte pour l'administration, l'application et la validation d'un service : la règle est ici, sur le serveur. */
+const B_COLLECT = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement'];
+function ensure_collect_columns(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    try { db()->query('SELECT balance_how FROM bookings LIMIT 1'); } catch (Throwable $e) {
+        foreach (['balance_how VARCHAR(10) NULL', 'balance_by VARCHAR(80) NULL'] as $c) { try { db()->exec('ALTER TABLE bookings ADD COLUMN ' . $c); } catch (Throwable $e2) {} }
+    }
+}
+/** Marque le reste d'une réservation comme encaissé sur place. $by : ['id','username','name'] de la personne de la direction. $note : précision pour l'historique.
+    Retourne ['ok' => message] ou ['err' => message]. N'encaisse jamais deux fois (UPDATE conditionnel). */
+function booking_collect(array $b, string $how, array $by, string $note = ''): array {
+    if (!isset(B_COLLECT[$how])) return ['err' => 'Choisissez le mode d\'encaissement.'];
+    ensure_collect_columns(); $now = now_utc(); $rest = max(0, (int)$b['total_c'] - (int)$b['paid_c']);
+    $who = mb_substr((string)(($by['name'] ?? '') ?: ($by['username'] ?? '')), 0, 80);
+    $n = q("UPDATE bookings SET balance_paid_at=?, balance_how=?, balance_by=?, updated_at=? WHERE id=? AND status='paid' AND balance_paid_at IS NULL AND paid_c<total_c", [$now, $how, $who, $now, $b['id']])->rowCount();
+    if (!$n) return ['err' => 'Rien à encaisser : le solde est déjà marqué comme encaissé.'];
+    audit('solde_encaisse', ['id' => $by['id'] ?? null, 'username' => (string)($by['username'] ?? '')], 'booking', (string)$b['ref'], money($rest, (string)($b['currency'] ?: 'MAD')) . ' encaissés sur place · ' . B_COLLECT[$how] . ($note !== '' ? ' · ' . $note : ''));
+    $ok = 'Solde marqué comme encaissé.';
+    try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
+    if (function_exists('app_rev_bump')) app_rev_bump();
+    return ['ok' => $ok];
+}
+/** À la validation d'un service par la direction : si le chauffeur a déclaré avoir encaissé tout le reste (espèces ou TPE), la réservation passe « solde encaissé » sans second geste. */
+function booking_collect_from_task(string $ref, array $by): void {
+    if (!preg_match('/^SV-[A-Z0-9]{7}$/', $ref)) return;
+    $b = booking_get($ref); if (!$b || $b['status'] !== 'paid' || !empty($b['balance_paid_at'])) return;
+    $rest = (int)$b['total_c'] - (int)$b['paid_c']; if ($rest <= 0) return;
+    $rows = q("SELECT r.cat, r.amount, r.by_name FROM app_rec r JOIN app_task t ON t.ev=r.ev WHERE r.kind='pay' AND r.cat IN ('cash','card') AND t.status='ok' AND (r.ev=? OR r.ev LIKE ?) ORDER BY r.id", [$ref, $ref . '-%'])->fetchAll();
+    $got = 0; $how = ''; $drv = '';
+    foreach ($rows as $r) { $got += (int)$r['amount']; $how = (string)$r['cat']; $drv = (string)$r['by_name']; }
+    if ($got < $rest) return;   // encaissement partiel ou « n'a pas payé » : la direction tranche à la main
+    booking_collect($b, $how, $by, 'déclaré par ' . ($drv !== '' ? $drv : 'le chauffeur') . ', validé au suivi');
+}
+
 function booking_view_status(array $b): string {
     if ($b['status'] === 'pending' && strtotime($b['created_at'] . ' UTC') < time() - 60 * (int)pay_cfg()['expire_minutes']) return 'expired';
     return $b['status'];
