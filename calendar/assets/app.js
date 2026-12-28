@@ -840,6 +840,8 @@ function render(dir) {
   else if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
   else if (S.tab === 'gs') main = '<div id="gsx" class="gs"></div>';
   else if (S.tab !== 'cal') {
+    /* Admin : plus dans la barre du bas. Grand bouton en haut de Jour, pour ceux à qui le serveur donne l'onglet (d.tabs) ; l'accès lui-même reste vérifié par l'administration. */
+    if (S.tab === 'day' && all.includes('adm')) main += `<button type="button" class="admgo" data-tab="adm">${I('gear')}<b>${esc(T('n_adm'))}</b>${I('chev')}</button>`;
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
     main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'crew' ? crewTab(d) : S.tab === 'veh' ? vehTab(d) : S.tab === 'msg' ? msgTab(d) : S.tab === 'bank' ? bankTab() : accTab(d);
@@ -855,7 +857,7 @@ function render(dir) {
     if (!cal) mountCal(); else if (S.calDirty) cal.set({}); S.calDirty = false;
   } else { if (cal) { cal.destroy(); cal = null; } put(mb, main); }
   pin.hidden = !S.pin; put(pin, S.pin);
-  put($('.nav'), tabs.map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh' && !chief) ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T(k === 'veh' && chief ? 'n_vehs' : 'n_' + k))}${badge(k)}</button>`).join(''));
+  put($('.nav'), tabs.filter(k => k !== 'adm').map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh' && !chief) || (k === 'day' && S.tab === 'adm') ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T(k === 'veh' && chief ? 'n_vehs' : 'n_' + k))}${badge(k)}</button>`).join(''));
   const shown = [S.tab, S.tab === 'day' ? d.day : '', S.th ? S.th.id : '', S.cw || '', S.map ? 1 : ''].join('|');
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
   if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
