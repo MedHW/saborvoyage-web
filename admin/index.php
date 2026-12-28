@@ -89,6 +89,7 @@ if ($path === '/api/distance') {
     if (!$a || !$b) json_out(['error' => 'coords'], 400);
     require_once __DIR__ . '/src/booking.php';
     $ti = transfer_info($a[0], $a[1], $b[0], $b[1]);
+    unset($ti['lux_n']);   /* le nom de l'hôtel majoré ne sert qu'à l'administration */
     header('Cache-Control: no-store');
     json_out($ti);
 }

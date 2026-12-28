@@ -279,6 +279,7 @@ function resa_detail(array $u, string $ref): never {
     if ($b['kind'] === 'transfer' && !empty($d['from'])) {
         $svc[] = ['Trajet retenu', (int)($d['km'] ?? 0) . ' km · ' . (($d['tkind'] ?? '') === 'city' ? 'tarif ville' : 'tarif aéroport') . (!empty($d['map']) && str_starts_with((string)$d['map'], 'http') ? ' · <a href="' . h($d['map']) . '" target="_blank" rel="noopener">voir la carte</a>' : '')
           . '<small>Départ : ' . h(($d['from']['name'] ?? '') . ' (' . ($d['from']['city'] ?? '') . ', ' . ($d['from']['src'] ?? '') . ')') . '<br>Arrivée : ' . h(($d['to']['name'] ?? '') . ' (' . ($d['to']['city'] ?? '') . ', ' . ($d['to']['src'] ?? '') . ')') . '</small>'];
+        if (!empty($d['lux_c'])) $svc[] = ['Supplément hôtel de luxe', h((string)($d['lux_n'] ?? '')) . ' · + ' . (int)round($d['lux_c'] / 100) . ' MAD par trajet (compris dans le total)'];
     }
     if ($b['kind'] === 'acc' && !empty($d['surge'])) { $sg = ''; foreach ($d['surge'] as $w) $sg .= '<small>+' . (int)$w['pct'] . ' % · ' . h((string)$w['n']) . ' · ' . (int)$w['nights'] . ' nuit' . ((int)$w['nights'] > 1 ? 's' : '') . '</small>'; $svc[] = ['Prix majoré', 'Hausse automatique sur une partie du séjour' . $sg]; }   // motif de la hausse : admin seulement, jamais au client
     foreach ($d['notes'] ?? [] as $nt) $svc[] = ['Remarque', h((string)$nt)];
