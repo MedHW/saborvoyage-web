@@ -9,8 +9,7 @@ const ESSAI = process.env.SV_ESSAI === '1';
 const PROD = 'https://calendar.saborvoyage.com';
 const BASE = process.env.SV_BASE || (ESSAI ? '' : PROD);
 if (ESSAI && (!/^https:\/\//.test(BASE) || new URL(BASE).host === new URL(PROD).host)) throw new Error('Essai : donnez SV_BASE=https://… d\'un environnement de test, jamais la production');
-/* Bandeau fin (14 px). La zone de l'heure et de la batterie est comptée une seule fois, par le bandeau : l'en-tête ne la rajoute plus (elle comptait deux fois). */
-const badge = ESSAI ? `<style>body::before{content:"ESSAI · MODE TEST";position:fixed;z-index:2147483647;left:0;right:0;top:0;padding:env(safe-area-inset-top) 0 0;height:14px;text-align:center;font:700 9.5px/14px system-ui,sans-serif;letter-spacing:.12em;color:#1C1B18;background:#F2B705;pointer-events:none}#root{top:calc(env(safe-area-inset-top) + 14px);height:calc(var(--appH,100dvh) - 14px - env(safe-area-inset-top))}#root .hd{min-height:44px;padding-block:4px}#root .hd img{height:26px}#root .hd .bell{width:36px;height:36px}#root .hd .who{min-height:36px}</style>` : '';
+const badge = ESSAI ? `<style>body::before{content:"ESSAI · MODE TEST";position:fixed;z-index:2147483647;left:0;right:0;top:0;padding:env(safe-area-inset-top) 0 0;height:22px;line-height:22px;text-align:center;font:700 12px/22px system-ui,sans-serif;letter-spacing:.1em;color:#1C1B18;background:#F2B705;pointer-events:none}#root{top:calc(env(safe-area-inset-top) + 22px);height:calc(var(--appH,100dvh) - 22px - env(safe-area-inset-top))}</style>` : '';
 const php = fs.readFileSync(path.join(root, 'calendar/index.php'), 'utf8');
 const i = php.indexOf("if ($path === '/app' || $path === '/app/')"); if (i < 0) throw new Error('No encuentro la página /app en calendar/index.php');
 const page = php.slice(i, php.indexOf('exit;', i));
