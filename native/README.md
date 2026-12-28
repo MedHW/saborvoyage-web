@@ -7,8 +7,10 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
 
 - `build-www.js` monta `www/` y fija `window.SV_BASE` y `window.SV_NATIVE`.
 - `make-icons.py` regenera iconos y pantalla de arranque desde `calendar/assets/app-*.png`.
-- La pestaña Admin se abre en una pestaña del sistema, con su propio acceso y 2FA. (Preparado para verse dentro de la app: falta
-  `server.hostname` = `app.saborvoyage.com` y `allowNavigation` de las dos administraciones en `capacitor.config.json`, tras probarlo en un teléfono.)
+- La pestaña Admin se ve **dentro de la app**, igual que en la web. Para eso el paquete se sirve a sí mismo con el nombre interno
+  `app.saborvoyage.com` (`capacitor.config.json`, `server.hostname`): no existe en ningún servidor, solo dentro del teléfono, y al ser del
+  mismo dominio que la administración su sesión se conserva. La administración sigue pidiendo su propio acceso y 2FA.
+  `allowNavigation` lista las dos administraciones (real y de pruebas) para que sus enlaces no salten al navegador del teléfono.
 - La sesión de la app no caduca: el servidor la cierra solo por «Se déconnecter», cambio de clave, cuenta desactivada o corte del aparato en Équipe.
   El paquete guarda además el jeton del aparato y lo envía en cada petición (`X-SV-Token`), por si Android vacía las cookies.
 - Permisos de Android: cámara y ubicación.
@@ -39,7 +41,7 @@ pruebas (el script se niega a apuntar a producción). Sirve para cualquier cuent
 - **Cola sin cobertura** (`calendar/assets/app-outbox.js`): un envío con `cid` que falla por falta de red se guarda en
   el teléfono y sale en orden al volver la red; `api()` devuelve entonces `{ queued: true }`. Nada se borra hasta que
   el servidor lo acepta, y cada envío queda ligado a la cuenta que lo creó.
-- La pestaña Admin se abre en una pestaña del sistema, con su propio acceso y 2FA.
+- La pestaña Admin se ve dentro de la app (ver arriba).
 
 ## Pendiente
 
