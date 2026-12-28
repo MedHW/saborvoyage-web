@@ -172,6 +172,7 @@ function tm_roles_page(array $u): never {
     }
     tm_page($u, 'Qui voit quoi', $o . '</div>', '1');
 }
+const APP_PLAY_URL = 'https://play.google.com/apps/internaltest/4701604305569634258';   // prueba interna de Play (solo la ven los probadores); se puede cambiar en Équipe
 function team_route(array $u, string $path, string $method): never {
     ensure_tc_schema();
     $post = $method === 'POST';
@@ -186,6 +187,13 @@ function team_route(array $u, string $path, string $method): never {
         } elseif ($path !== '/users') { http_response_code(404); tm_page($u, 'Introuvable', '<p><a href="/users">Retour</a></p>'); }
     }
     $do = (string)($_POST['do'] ?? '');
+    if ($post && $path === '/users' && $do === 'applink') {   // lien de téléchargement de l'application : propriétaire seulement, vérifié ici
+        if (($u['role'] ?? '') !== 'owner') tm_back('/users', 'err', 'Réservé au propriétaire.');
+        $l = trim((string)($_POST['link'] ?? ''));
+        if ($l !== '' && (!preg_match('#^https://[^\s<>"\']{4,300}$#i', $l))) tm_back('/users', 'err', 'Collez un lien qui commence par https://.');
+        nt_meta_set('app_dl_url', $l); audit('app_lien_telechargement', $u, 'users', '', $l === '' ? 'Lien par défaut rétabli' : 'Lien de téléchargement modifié');
+        tm_back('/users', 'ok', 'Lien enregistré.');
+    }
 
     /* ===== Fiche d'une personne ===== */
     if (preg_match('#^/users/([ac])/(\d+)$#', $path, $m)) {
@@ -414,7 +422,9 @@ function team_route(array $u, string $path, string $method): never {
     }
     if ($rcp) tm_page($u, 'Chauffeurs', '<p class="hint">Créez, modifiez ou retirez les chauffeurs. Leur position en direct se voit dans l\'application (onglet Chauffeurs).</p>' . $out);
     $tick = (int)(nt_meta_get('app_tick') ?? 0);
-    $appBox = '<section class="sv-tm-app"><div class="sv-tm-qr">' . qr_svg(tc_base() . '/app', 132) . '<div><h2>Application Android</h2><p>Installez-la depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez le lien (ou scannez le code) avant de vous connecter, puis « Installer l\'application ».</p><p><a class="sv-tm-pill" href="' . h(tc_base()) . '/app">Ouvrir le lien</a></p></div></div>'
+    $dl = (string)(nt_meta_get('app_dl_url') ?? ''); $dl = $dl !== '' ? $dl : APP_PLAY_URL;
+    $appBox = '<section class="sv-tm-app"><div class="sv-tm-qr">' . qr_svg($dl, 132) . '<div><h2>Application de l\'équipe</h2><p>Chaque personne l\'installe depuis Google Play avec son compte Google, une fois son e-mail ajouté comme testeur dans Play Console. Il lui faut aussi son compte Équipe.</p><p><b style="word-break:break-all">' . h($dl) . '</b></p><p><a class="sv-tm-pill pri" href="' . h($dl) . '" target="_blank" rel="noopener">Ouvrir le lien</a> <button type="button" class="sv-tm-pill" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.u).then(()=>{this.textContent=\'Copié\'})" data-u="' . h($dl) . '">Copier le lien</button></p></div></div>'
+      . '<details class="sv-tm-cron"><summary>Changer le lien</summary><form method="post" action="/users"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="applink"><p><input name="link" type="url" inputmode="url" maxlength="300" placeholder="https://play.google.com/…" value="' . h($dl === APP_PLAY_URL ? '' : $dl) . '" style="width:100%;max-width:520px"></p><p><button class="sv-tm-pill pri">Enregistrer</button> <small>Vide : le lien de la prueba interne.</small></p></form></details>'
       . '<details class="sv-tm-cron"><summary>Alertes même application fermée</summary><p>Pour les avis 1 h avant et les alertes de retard, créez UNE fois ce Cron dans Hostinger (hPanel > Avancé > Tâches Cron), toutes les 5 minutes : <code>wget -q -O /dev/null "' . h(app_cron_url()) . '"</code></p><p>Dernier passage : <b>' . ($tick ? h(gmdate('Y-m-d H:i', $tick)) . ' UTC' : 'jamais') . '</b></p></details></section>';
     tm_page($u, 'Équipe', '<div class="sv-tm-top"><p>Chaque personne a un rôle ; le serveur fait respecter ce qu\'elle voit.</p><span><a class="sv-tm-pill" href="/users/roles">Qui voit quoi</a><a class="sv-tm-pill pri" href="/users/new">+ Ajouter une personne</a></span></div>' . $out . $appBox);
 }
