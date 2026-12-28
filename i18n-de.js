@@ -72,6 +72,8 @@ I18N.addX({
 "Privée":"Privat",
 "Vous partagez la sortie avec d'autres voyageurs.":"Sie teilen den Ausflug mit anderen Reisenden.",
 "Rien que pour vous, jusqu'à 4 personnes.":"Nur für Sie, bis zu 4 Personen.",
+"Prix en MAD, selon le jour.":"Preis in MAD, je nach Tag.",
+"Frais pour les voyageurs supplémentaires":"Aufpreis für weitere Reisende",
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":"Quad, Kamelritt im Abendlicht, danach Abendessen und Show im Camp.",
 "Sortie guidée sur les pistes du désert":"Eine geführte Fahrt über die Wüstenpisten",
 "Balade à la tombée du jour":"Ein Ritt in der Dämmerung",

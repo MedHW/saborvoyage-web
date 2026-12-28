@@ -72,6 +72,8 @@ I18N.addX({
 "Privée":"プライベート",
 "Vous partagez la sortie avec d'autres voyageurs.":"ほかのお客様とご一緒のツアーです。",
 "Rien que pour vous, jusqu'à 4 personnes.":"お客様だけの貸切、最大4名まで。",
+"Prix en MAD, selon le jour.":"料金（MAD）、日によって異なります。",
+"Frais pour les voyageurs supplémentaires":"追加人数分の料金",
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":"バギー、夕暮れのラクダ乗り、そしてキャンプでディナーとショー。",
 "Sortie guidée sur les pistes du désert":"ガイドと走る砂漠の道",
 "Balade à la tombée du jour":"夕暮れの散策",
