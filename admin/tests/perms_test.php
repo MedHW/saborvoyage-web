@@ -74,7 +74,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/ads', '/ads/data'];
+$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
@@ -83,6 +83,9 @@ $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
 ];
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
+/* Guesser: solo propietario; dirección (gestor), lectura, recepción y chófer reciben 403 también en la API y no pueden crear eventos */
+foreach (['gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { $g = admin($as); [$c, $t] = $g->go("$A/guesser/data"); ok($c === 403 && !str_contains($t, 'days'), "guesser · $as → $c en /guesser/data"); [$c2] = $g->go("$A/guesser/event", ['csrf' => 'x', 'd1' => '2027-03-01', 'title' => 'x']); ok($c2 === 403, "guesser · $as no crea eventos ($c2)"); }
+[$c, , $js] = admin('jefe')->go("$A/guesser/data"); ok($c === 200 && count($js['days'] ?? []) === 365 && min(array_column($js['days'], 's')) === 1 && max(array_column($js['days'], 's')) === 10 && count($js['hours']['air'] ?? []) === 24 && ($js['demo'] ?? null) === true, 'guesser · dirección recibe 365 días con nota 1–10 y 24 horas por lugar');
 $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200 && !str_contains($t, 'Dupont'), "admin · sin sesión · $p → $c"); }
 $b = admin('recep'); [$cu0, $t] = $b->go("$A/users"); ok($cu0 === 403 && !str_contains($t, 'Chofer') && !str_contains($t, 'Jefe'), 'recepción: Équipe cerrada (solo propietario y dirección gestionan cuentas)');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
@@ -134,6 +137,32 @@ if ($tev) {
     [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => 'abc']); ok($c === 400 && $gv() === null, 'gain · importe inválido rechazado');
     [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => '65']); ok($c === 200 && $gv() === 6500, 'gain · el propietario fija 65 MAD al asignar');
     foreach (['jefe' => true, 'gestor' => false, 'lector' => false, 'recep' => false] as $as => $sees) { [, $raw] = admin($as)->go("$A/calendriers/cal.json?from=$day&to=$day"); ok(str_contains($raw, '"gain"') === $sees, "gain · $as " . ($sees ? 've' : 'NO ve') . ' el importe en el calendario'); }
+}
+/* tarea extra desde el calendario (trayecto o excursión): solo dirección; chófer obligatorio; ubicaciones del catálogo; gain solo del propietario; el chófer la recibe */
+{
+    $lb = array_values(loc_base()); $pl = fn($i) => ['id' => $lb[$i]['id'], 'name' => $lb[$i]['name']]; $tk = $cdc('jefe'); $tg = $cdc('gestor'); $ex = (string)(doc_all()['exc'][0]['id'] ?? '');
+    $d2 = gmdate('Y-m-d', strtotime($day) + 3 * 86400);
+    $add = fn(string $as, array $b) => ($cdn[$as] ?? admin($as))->go("$A/calendriers/add", ['_json' => true] + $b);
+    $base = ['kind' => 'transfer', 'name' => 'Tarea extra PX', 'date' => $d2, 'time' => '10:30', 'pax' => 2, 'from' => $pl(0), 'to' => $pl(1), 'who' => 'Chofer', 'gain' => '120'];
+    foreach (['lector', 'recep', 'soloresa', 'nada'] as $as) { [$c] = $add($as, ['csrf' => 'x'] + $base); ok($c !== 200, "tarea extra · $as denegado ($c)"); }
+    [$c] = (new Nav)->go("$A/calendriers/add", ['_json' => true, 'csrf' => 'x'] + $base); ok($c !== 200, 'tarea extra · sin sesión no');
+    [$c] = $add('jefe', ['csrf' => 'mal'] + $base); ok($c === 403, 'tarea extra · csrf falso rechazado');
+    [$c] = $add('jefe', ['csrf' => $tk, 'who' => ''] + $base); ok($c === 400, 'tarea extra · sin chófer no');
+    [$c] = $add('jefe', ['csrf' => $tk, 'who' => 'Inventado'] + $base); ok($c === 400, 'tarea extra · chófer inexistente no');
+    [$c] = $add('jefe', ['csrf' => $tk, 'from' => ['id' => 'inventado', 'name' => 'Texto libre']] + $base); ok($c === 400, 'tarea extra · ubicación fuera del catálogo no');
+    [$c] = $add('jefe', ['csrf' => $tk, 'gain' => ''] + $base); ok($c === 400, 'tarea extra · el propietario debe poner el gain');
+    [$c] = $add('jefe', ['csrf' => $tk, 'gain' => 'abc'] + $base); ok($c === 400, 'tarea extra · gain inválido no');
+    ok((int)q("SELECT COUNT(*) c FROM bookings WHERE customer_name='Tarea extra PX'")->fetch()['c'] === 0, 'tarea extra · ningún intento fallido deja reserva');
+    [$c] = $add('gestor', ['csrf' => $tg] + $base); ok($c === 403, 'tarea extra · el gestor no puede fijar el gain');
+    [$c, , $r] = $add('jefe', ['csrf' => $tk] + $base); $ref = (string)($r['ref'] ?? '');
+    ok($c === 200 && ($r['ok'] ?? false) && $ref !== '', "tarea extra · el propietario crea el trayecto ($c)");
+    ok((q('SELECT who FROM cal_assign WHERE ev=?', ["$ref-out"])->fetch()['who'] ?? '') === 'Chofer', 'tarea extra · queda asignada al chófer');
+    ok((int)(q('SELECT amount_c FROM bank_vals WHERE ev=?', ["$ref-out"])->fetch()['amount_c'] ?? -1) === 12000, 'tarea extra · gain de 120 MAD en el banco del chófer');
+    ok((int)q("SELECT COUNT(*) c FROM bookings WHERE ref=? AND gateway='manual' AND paid_c=0", [$ref])->fetch()['c'] === 1, 'tarea extra · reserva externa sin pago ni factura');
+    $ch = app('chofer'); [$c, , $js] = $ch->go("$C/app/api/day?d=$d2"); ok(str_contains(json_encode($js), $ref), 'tarea extra · la app del chófer asignado la recibe');
+    $ot = app('otro'); [$c, $raw] = $ot->go("$C/app/api/day?d=$d2"); ok(!str_contains($raw, $ref), 'tarea extra · otro chófer no la ve');
+    [$c, , $r] = $add('gestor', ['csrf' => $tg, 'gain' => ''] + $base); ok($c === 200 && (int)(q('SELECT COUNT(*) c FROM bank_vals WHERE ev=?', [($r['ref'] ?? '') . '-out'])->fetch()['c']) === 0, 'tarea extra · el gestor crea sin gain y no se guarda ninguno');
+    if ($ex !== '') { [$c, , $r] = $add('jefe', ['csrf' => $tk, 'kind' => 'exc', 'item' => $ex, 'time' => '09:00', 'name' => 'Excursión extra PX'] + $base); ok($c === 200 && (int)(q('SELECT amount_c FROM bank_vals WHERE ev=?', [(string)($r['ref'] ?? '')])->fetch()['amount_c'] ?? -1) === 12000, "tarea extra · excursión con chófer y gain ($c)"); }
 }
 [$c, , $js] = admin('jefe')->go("$A/calendriers/next.json?after=" . gmdate('Y-m-d', strtotime($day) - 86400 * 30)); ok($c === 200 && ($js['next'] ?? '') === $day, 'calendrier · la prochaine réservation se retrouve (' . ($js['next'] ?? '—') . ')');
 foreach (['recep', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/calendriers/next.json"); ok($c !== 200 && !str_contains($raw, '"next"'), "calendrier · $as sin next.json ($c)"); }

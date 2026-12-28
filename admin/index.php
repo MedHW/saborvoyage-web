@@ -17,6 +17,7 @@ require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
 require_once __DIR__ . '/src/ads.php';
 require __DIR__ . '/src/avis.php';
+require __DIR__ . '/src/guesser.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
 require_once __DIR__ . '/src/ambassadors.php';
@@ -535,6 +536,7 @@ if ($path === '/account') {
 }
 
 /* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */
+if ($path === '/guesser' || str_starts_with($path, '/guesser/')) { ensure_booking_schema(); gs_route($u, $path, $method); }
 if ($path === '/stats') stats_page($u);
 if ($path === '/stats/team') stats_team($u, $method);
 if ($path === '/stats/data') json_out(stats_data());

@@ -15,7 +15,12 @@
     asg: ['Attribuer un chauffeur', 'Assign a driver', 'Asignar chófer'], chg: ['Changer de chauffeur', 'Change driver', 'Cambiar chófer'], asm: ['Attribuer un gestionnaire', 'Assign a manager', 'Asignar gestor'], chm: ['Changer de gestionnaire', 'Change manager', 'Cambiar gestor'],
     gain: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)'], gainp: ['À fixer à la validation', 'Set at approval', 'Se fija al validar'],
     pkd: ['Choisir un chauffeur', 'Choose a driver', 'Elegir chófer'], pkm: ['Choisir un gestionnaire ou un chauffeur', 'Choose a manager or a driver', 'Elegir gestor o chófer'], rm: ['Retirer l\'attribution', 'Remove assignment', 'Quitar asignación'], cur: ['Actuel', 'Current', 'Actual'], saved: ['Enregistré', 'Saved', 'Guardado'], bad: ['Impossible d\'enregistrer. Réessayez.', 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], sm: ['Gestionnaires', 'Managers', 'Gestores'], dr1: ['Chauffeurs', 'Drivers', 'Chóferes'],
-    load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar']
+    load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar'],
+    addb: ['+ Ajouter une tâche', '+ Add a task', '+ Añadir tarea'], addt: ['Ajouter une tâche', 'Add a task', 'Añadir tarea'], ktr: ['Trajet', 'Transfer', 'Trayecto'], kex: ['Excursion ou attraction', 'Excursion or attraction', 'Excursión o atracción'],
+    nm: ['Client ou intitulé', 'Client or title', 'Cliente o título'], dt: ['Date', 'Date', 'Fecha'], tm: ['Heure', 'Time', 'Hora'], px: ['Personnes', 'People', 'Personas'], fr: ['Départ', 'From', 'Origen'], to: ['Arrivée', 'To', 'Destino'],
+    ret: ['Ajouter un retour', 'Add a return', 'Añadir vuelta'], rdt: ['Date du retour', 'Return date', 'Fecha de vuelta'], rtm: ['Heure du retour', 'Return time', 'Hora de vuelta'], exs: ['Excursion ou attraction', 'Excursion or attraction', 'Excursión o atracción'], pk: ['Prise en charge (facultatif)', 'Pick-up (optional)', 'Recogida (opcional)'],
+    drv: ['Chauffeur', 'Driver', 'Chófer'], drc: ['Choisir…', 'Choose…', 'Elegir…'], gn2: ['Gain du chauffeur (MAD) pour ce trajet', 'Driver earnings (MAD) for this job', 'Ganancia del chófer (MAD) por este servicio'], nt: ['Note pour l\'équipe', 'Note for the team', 'Nota para el equipo'],
+    sv: ['Ajouter', 'Add', 'Añadir'], plc: ['Hôtel, riad, adresse ou aéroport', 'Hotel, riad, address or airport', 'Hotel, riad, dirección o aeropuerto'], gnote: ['Seul le propriétaire fixe le gain.', 'Only the owner sets the earnings.', 'Solo el propietario fija la ganancia.']
   };
   var li = { fr: 0, en: 1, es: 2 }[L], T = function (k) { return X[k][li]; };
   var GROUP = { tr: ['ville', 'depart', 'arrive', 'chauf'], ac: ['ci', 'co'], ex: ['exc'] };
@@ -156,6 +161,70 @@
         pk.box.classList.remove('busy'); if (!z[0] || !z[1].ok) { if (m) m.textContent = (z[1] && z[1].error) || T('bad'); return; }
         var cur = all[e.id]; if (cur) { cur.who = z[1].who; cur.whoc = z[1].whoc; } pk.hide(); pkEv = null; cal.repaint(true); refresh(); cal.refresh();
       }).catch(function () { pk.box.classList.remove('busy'); if (m) m.textContent = T('bad'); });
+  }
+
+  /* ---------- ajouter une tâche : trajet ou excursion, chauffeur et gain ---------- */
+  var ad = B.add ? SVCal.sheet(root, { lang: L, cls: 'up', top: true }) : null, adKind = 'transfer';
+  function fld(l, n, t, x, v) { return '<label class="sv-f"><span>' + esc(l) + '</span><input name="' + n + '" type="' + t + '" ' + (x || '') + (v != null ? ' value="' + esc(v) + '"' : '') + '></label>'; }
+  function plc(l, n, need) { return '<div class="sv-f dc-pl full"><label for="cdr-' + n + '"><span>' + esc(l) + '</span></label><input id="cdr-' + n + '" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cdl-' + n + '" autocomplete="off" placeholder="' + esc(T('plc')) + '"' + (need ? ' required' : '') + '><input type="hidden" name="' + n + '" value=""><ul id="cdl-' + n + '" role="listbox" hidden></ul></div>'; }
+  var adPre = null;
+  function addForm(pre) {
+    if (pre !== undefined) adPre = pre;
+    var d = (adPre && adPre.d) || (cal ? cal.date : B.today); if (d < B.today) d = B.today; var pt = adPre && adPre.t || '';
+    var tr = adKind === 'transfer', h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist"><button type="button" role="tab" aria-selected="' + tr + '" data-ak="transfer">' + esc(T('ktr')) + '</button><button type="button" role="tab" aria-selected="' + !tr + '" data-ak="exc">' + esc(T('kex')) + '</button></div>'
+      + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"');
+    if (tr) h += plc(T('fr'), 'from', true) + plc(T('to'), 'to', true) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', 'required', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="30" required', '2')
+      + '<details class="full dc-ret"><summary>' + esc(T('ret')) + '</summary><div class="dc-2">' + fld(T('rdt'), 'rdate', 'date', 'min="' + B.today + '"') + fld(T('rtm'), 'rtime', 'time') + '</div></details>';
+    else h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
+      + plc(T('pk'), 'hotel', false) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', '', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="40" required', '2');
+    h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
+    h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
+    h += '<label class="sv-f full"><span>' + esc(T('nt')) + '</span><textarea name="note" rows="2" maxlength="400"></textarea></label><p class="cdr-add-m" role="status"></p><button type="submit" class="sv-btn cdr-add-go">' + esc(T('sv')) + '</button></form>';
+    ad.show(h, T('addt')); var f = ad.box.querySelector('form'); Array.prototype.forEach.call(f.querySelectorAll('.dc-pl'), function (b) { if (window.DcrPlaces) DcrPlaces.bind(b); });
+  }
+  function addSend(f) {
+    var m = f.querySelector('.cdr-add-m'), o = { csrf: B.csrf, kind: adKind }, i, e;
+    for (i = 0; i < f.elements.length; i++) { e = f.elements[i]; if (e.name && e.type !== 'submit') o[e.name] = e.value; }
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    if (adKind === 'transfer' && (!o.from || !o.to)) { m.textContent = T('plc'); return; }
+    f.classList.add('wait');
+    fetch('/calendriers/add', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+      .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
+      .then(function (z) {
+        f.classList.remove('wait'); if (!z[0] || !z[1].ok) { m.textContent = (z[1] && z[1].error) || T('bad'); return; }
+        ad.hide(); cal.go(z[1].date, null, 0); cal.refresh();
+      }).catch(function () { f.classList.remove('wait'); m.textContent = T('bad'); });
+  }
+  if (ad) {
+    var ab = document.getElementById('cdr-add'); if (ab) ab.addEventListener('click', function () { adKind = 'transfer'; addForm(null); });
+
+    /* clic sur le calendrier : un bouton rouge apparaît à l'endroit cliqué, avec le jour (et l'heure) déjà choisis */
+    var fab = document.createElement('button'), fabT = 0; fab.type = 'button'; fab.className = 'cdr-fab'; fab.hidden = true; document.body.appendChild(fab);
+    function fabHide() { fab.hidden = true; clearTimeout(fabT); }
+    function spot(x) {
+      var t = x.target, d = cal.date, tm = '', c = t.closest('.svc-c'), dd = t.closest('.svc-d[data-d]');
+      if (dd) d = dd.dataset.d;
+      else if (c) {
+        var cs = Array.prototype.slice.call(c.parentNode.querySelectorAll(':scope > .svc-c')), hs = root.querySelectorAll('.svc-gh [data-dn]');
+        if (cal.view === 'week' && hs.length === cs.length) d = hs[cs.indexOf(c)].dataset.dn;
+        var g = c.closest('.svc-g'), r = c.getBoundingClientRect(), mn = Math.floor(((x.clientY - r.top) / 52 * 60 + (+g.dataset.lo || 0)) / 30) * 30;
+        if (mn >= 0 && mn < 1440) tm = ('0' + Math.floor(mn / 60)).slice(-2) + ':' + ('0' + mn % 60).slice(-2);
+      }
+      return { d: d, t: tm };
+    }
+    root.addEventListener('click', function (x) {
+      if (x.target.closest('.svc-ov, .svc-e, .svc-mo, .svc-pill, a, button, input, select, label, .cdr-lb, .cdr-lt') && !x.target.closest('.svc-d[data-d]')) return;
+      if (x.target.closest('.svc-e, .svc-dn, .svc-mo, .svc-pill, [data-ev]')) return;
+      if (!x.target.closest('.svc-d[data-d], .svc-c, .svc-ag, .svc-g')) return;
+      var pre = spot(x); if (pre.d < B.today) { fabHide(); return; } fab.textContent = T('addb') + ' · ' + new Date(pre.d + 'T12:00:00Z').toLocaleDateString({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[L], { day: 'numeric', month: 'short', timeZone: 'UTC' }) + (pre.t ? ' ' + pre.t : '');
+      fab._pre = pre; fab.hidden = false; var w = fab.offsetWidth; fab.style.left = Math.max(8, Math.min(innerWidth - w - 8, x.clientX - w / 2)) + 'px'; fab.style.top = Math.max(8, Math.min(innerHeight - 56, x.clientY + 10)) + 'px';
+      clearTimeout(fabT); fabT = setTimeout(fabHide, 7000);
+    });
+    document.addEventListener('click', function (x) { if (!fab.hidden && !x.target.closest('.cdr-fab') && !root.contains(x.target)) fabHide(); });
+    document.addEventListener('keydown', function (x) { if (x.key === 'Escape') fabHide(); });
+    fab.addEventListener('click', function () { var pre = fab._pre; fabHide(); adKind = 'transfer'; addForm(pre); });
+    ad.box.addEventListener('click', function (x) { var k = x.target.closest('[data-ak]'); if (k) { adKind = k.dataset.ak; addForm(); } });
+    ad.box.addEventListener('submit', function (x) { x.preventDefault(); addSend(x.target); });
   }
   function apply() { cal.set({ filter: pass }); refresh(); }
   bar.addEventListener('click', function (x) { var td = x.target.closest('[data-todo]'); if (td) { F.p = F.p === '@none' ? '' : '@none'; bar._built = null; apply(); return; } var b = x.target.closest('[data-g]'); if (!b) return; F.g = b.dataset.g; apply(); });
