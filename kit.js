@@ -80,7 +80,7 @@ function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return
 function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
 function total(){
   if(B.kind==='acc')return PX.stay(pxDoc(),B.unit.p,B.a,B.b).total;
-  if(B.kind==='exc')return eprice(B.item,B.mode,B.d).price*B.n;
+  if(B.kind==='exc')return etotal(B.item,B.mode,B.d,B.n).total;
   return null;
 }
 const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
@@ -100,7 +100,9 @@ function summary(){
   const dd0=PRM()?Promo.disc(t,B.kind,B.pay):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode,B.d).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
-  return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
+  const ex=B.kind==='exc'?etotal(B.item,B.mode,B.d,B.n):null,fx=ex&&ex.fix;
+  const rows=fx?(fx.n?'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+money(ex.price)+'</b></div><div class="k-row"><span><span>Frais pour les voyageurs supplémentaires</span><small>'+fx.n+' × '+money(fx.extra)+'</small></span><b>'+money(fx.n*fx.extra)+'</b></div><div class="k-row"><span>Total</span><b>'+payAmt(t)+'</b></div>':'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+payAmt(t)+'</b></div>'):'<div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>';
+  return '<div class="k-sum">'+rows+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+splitTxt(dep,t-dep,'sur place')+'</span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
@@ -117,7 +119,7 @@ function render(){
       h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
       h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
-      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>'<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(eprice(it,m[0],B.d).price)+'</em><small>'+m[3]+'</small></button>').join('')+'</div></div>';
+      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>{const e=eprice(it,m[0],B.d),pf=eprice(it,'priv',B.d).fix;return '<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(e.price)+'</em>'+(e.fix?'<small>'+fixNote(e.fix)+'</small>':pf?'<small>Par personne</small>':'')+'<small>'+m[3]+'</small></button>'}).join('')+'</div></div>';
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div>'+(B.kind==='exc'&&+it.min>1?'<p class="k-note">Cette sortie se réserve à partir de '+(+it.min)+' personnes.</p>':'')+'</div></div>';
       if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
@@ -268,13 +270,28 @@ function exBase(x,m,d){
   let b=Infinity;for(let i=0;i<366;i++){const v=one(iso(addDays(today,i)));if(v>0&&v<b)b=v}
   return isFinite(b)?b:def;
 }
-function eprice(x,m,d){
-  const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct;
-  const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to);
-  return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
+/* Formule privée à prix fixe : `p` vaut pour 1 à `pn` personnes, `pe` par voyageur supplémentaire (exc_fix() côté serveur).
+   Sans `pe` dans la fiche, le prix reste par personne. Jamais pour la formule en groupe ni pour le « à partir de » de deux formules. */
+function exFix(x,m){
+  if(+x.g>0&&m!=='priv')return null;
+  if(x.pe==null||x.pe===''||!(+x.pe>=0))return null;
+  return {incl:Math.max(1,Math.min(20,Math.round(+x.pn)||1)),extra:+x.pe};
 }
+function eprice(x,m,d){
+  const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct,f=exFix(x,m);
+  const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to),cut=n=>on?Math.round(n*(100-v)/100):n;
+  return {base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra)}:null};
+}
+/* Total pour n personnes : par personne, ou prix fixe + voyageurs supplémentaires. Même règle que exc_total() côté serveur. */
+function etotal(x,m,d,n){
+  const e=eprice(x,m,d);if(!e.fix)return {...e,total:e.price*n};
+  const k=Math.max(0,n-e.fix.incl);return {...e,fix:{...e.fix,n:k},total:e.price+k*e.fix.extra};
+}
+/* « Prix pour 1 à 2 personnes » et « 200 MAD par voyageur supplémentaire » : deux textes courts, traduits par règle. */
+function fixTxt(f,cap){return (cap?'Prix pour ':'pour ')+(f.incl>1?'1 à '+f.incl+' personnes':'1 personne')}
+function fixNote(f){return '<span>'+fixTxt(f,1)+'</span> · <span>'+money(f.extra)+' par voyageur supplémentaire</span>'}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={eprice,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={eprice,etotal,fixTxt,fixNote,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');

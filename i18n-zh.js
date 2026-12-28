@@ -70,6 +70,7 @@ I18N.addX({
 "Privée":"私人",
 "Vous partagez la sortie avec d'autres voyageurs.":"与其他旅客同行。",
 "Rien que pour vous, jusqu'à 4 personnes.":"专属于您，最多 4 人。",
+"Frais pour les voyageurs supplémentaires":"额外旅客费用",
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":"四轮摩托、暮色中骑骆驼，随后在营地享用晚餐、观看表演。",
 "Sortie guidée sur les pistes du désert":"向导带领的沙漠小道骑行",
 "Balade à la tombée du jour":"黄昏漫步",

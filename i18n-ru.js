@@ -70,6 +70,7 @@ I18N.addX({
 "Privée":"Индивидуально",
 "Vous partagez la sortie avec d'autres voyageurs.":"Вы едете вместе с другими путешественниками.",
 "Rien que pour vous, jusqu'à 4 personnes.":"Только для вас, до 4 человек.",
+"Frais pour les voyageurs supplémentaires":"Доплата за дополнительных путешественников",
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":"Квадроцикл, прогулка на верблюде в вечернем свете, затем ужин и шоу в лагере.",
 "Sortie guidée sur les pistes du désert":"Поездка с гидом по пустынным тропам",
 "Balade à la tombée du jour":"Прогулка в сумерках",
