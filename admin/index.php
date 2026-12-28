@@ -17,6 +17,7 @@ require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
 require_once __DIR__ . '/src/ads.php';
 require __DIR__ . '/src/avis.php';
+require __DIR__ . '/src/cv.php';
 require __DIR__ . '/src/guesser.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
@@ -110,6 +111,17 @@ if ($path === '/api/avis/import') {
 
 /* ---------- Estadisticas anonimas: la web publica envia eventos aqui (sin cookies ni datos personales) ---------- */
 if ($path === '/api/stat') stats_ingest();
+
+/* ---------- Opiniones de clientes (publico): el enlace del correo es secreto y de un solo uso ---------- */
+if ($path === '/api/rv/public') {
+    public_cors('GET, OPTIONS'); rate_limit('cvpub', 240, 600); header('Cache-Control: public, max-age=60');
+    json_out(cv_public_list((string)($_GET['k'] ?? ''), (string)($_GET['i'] ?? '')));
+}
+if (preg_match('#^/api/rv/([a-f0-9]{32})$#', $path, $m)) {
+    public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'cvpost' : 'cvget', $method === 'POST' ? 20 : 60, 600); header('Cache-Control: no-store');
+    if ($method === 'POST') { $r = cv_submit($m[1], book_json_in()); json_out($r, (int)($r['http'] ?? 200)); }
+    json_out(cv_public_state($m[1]));
+}
 
 /* ---------- Reservas y pago (publico; el navegador solo inicia y consulta, la pasarela confirma) ---------- */
 function public_cors(string $methods = 'GET, POST, OPTIONS'): void {
@@ -262,7 +274,8 @@ if ($path === '/cron/rappels') {
     if (!hash_equals(ical_token('cron-rem'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     [$n, $ko, $list, $ran] = rem_run(isset($_GET['force']), isset($_GET['dry']));
-    echo $ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"; exit;
+    try { [$cn, $cko, $cl, $con] = cv_run(isset($_GET['dry'])); } catch (Throwable $e) { $cn = $cko = 0; $cl = []; $con = false; }   // opiniones: un fallo aqui nunca frena los recordatorios
+    echo ($con ? 'avis ' . (isset($_GET['dry']) ? 'dry ' . count($cl) : "$cn envoye(s), $cko echec(s)") . "\n" : '') . ($ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"); exit;
 }
 /* Calendarios de reservas confirmadas (equipo): URL secreta con token, ver src/notify.php */
 if (preg_match('#^/cal/([a-z]+)\.ics$#', $path, $m)) cal_serve($m[1]);
@@ -563,6 +576,7 @@ if ($path === '/reservations-externes') dcr_page($u);
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
+if ($path === '/avis-clients') cv_page($u, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
 

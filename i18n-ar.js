@@ -3,6 +3,11 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+"Avis de nos clients":"آراء عملائنا",
+"Réservation vérifiée":"حجز مؤكد",
+"Client vérifié":"عميل مؤكد",
+"Réponse de Sabor Voyage":"رد من Sabor Voyage",
+"avis vérifiés":"تقييمات مؤكدة",
 "Complet":"نفدت المقاعد",
 "Précédentes":"السابقة",
 "Suivantes":"التالية",
