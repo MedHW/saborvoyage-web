@@ -16,7 +16,7 @@ $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_lg_' . getmypid
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret',
     'payments' => ['gateway' => 'sandbox', 'min_form_ms' => 0, 'ip_hourly' => 999, 'ip_pending_acc' => 999], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com', 'public_url' => 'https://saborvoyage.test/'], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify', 'reminder'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify', 'reminder', 'review_mail'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0; function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
 create_schema(); ensure_booking_schema(); ensure_bureau_schema(); promo_ensure();
@@ -50,10 +50,11 @@ $mkIn = [
     'exc' => fn() => $in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $day(30), 'n' => 2, 'hotel' => 'Riad Test']),
 ];
 // alojamiento y excursión pasan por el servidor entero; la prueba exige que lang llegue a la BD y a los correos
+$LG = SITE_LANGS;   // fr, en, es, ar + de, ru, zh, ja, ko (28-dic-2026)
 $title = fn(string $l, string $k) => mail_texts($l)[$k];
 $refs = [];
-foreach (['fr', 'en', 'es', 'ar'] as $lg) foreach ($mkIn as $kind => $f) {
-    $p = $f(); $p['lang'] = $lg; if ($kind === 'acc') { $n = array_search($lg, ['fr', 'en', 'es', 'ar']); $p['a'] = $day(40 + 10 * $n); $p['b'] = $day(43 + 10 * $n); }
+foreach ($LG as $lg) foreach ($mkIn as $kind => $f) {
+    $p = $f(); $p['lang'] = $lg; if ($kind === 'acc') { $n = array_search($lg, $LG); $p['a'] = $day(40 + 10 * $n); $p['b'] = $day(43 + 10 * $n); }
     try { $r = booking_create($p); } catch (Throwable $e) { ok(false, "crear $kind/$lg: " . $e->getMessage()); continue; }
     $b = booking_get($r['ref']); $refs[$kind][$lg] = $b['ref'];
     ok($b['lang'] === $lg, "$kind: idioma guardado = $lg");
@@ -76,21 +77,35 @@ if (count($refs['acc'] ?? []) < 4 || count($refs['exc'] ?? []) < 4) { echo "\nRe
 $all = array_merge(array_values($refs['acc']), array_values($refs['exc']));
 foreach ($all as $ref) { $b = booking_get($ref); q("UPDATE bookings SET status='paid', paid_c=total_c, paid_at=? WHERE ref=?", [gmdate('Y-m-d H:i:s', time() - 86400), $ref]); }
 new_mails();
-foreach (['acc', 'exc'] as $kind) foreach (['fr', 'en', 'es', 'ar'] as $lg) {
+foreach (['acc', 'exc'] as $kind) foreach ($LG as $lg) {
     $b = booking_get($refs[$kind][$lg]); new_mails();
     $sent = send_voucher($b); $m = new_mails(); $m = $m[0] ?? ['', '', ''];
     ok($sent && $m[1] !== '', "$kind/$lg: bono enviado");
     ok(str_contains($m[1], '<html lang="' . $lg . '"') && str_contains($m[0], $title($lg, 'voucher_title') === '' ? '' : mail_fill_text($title($lg, 'voucher_title'), mail_vars_real($b, null))), "$kind/$lg: bono con html lang y asunto en $lg");
     ok(str_contains($m[2], $title($lg, 'hello')), "$kind/$lg: saludo en $lg");
     $pre = lang_prefix($lg); ok(str_contains($m[1], 'https://saborvoyage.test' . $pre . '/annulation'), "$kind/$lg: enlace de cancelación " . ($pre ?: '(FR sin prefijo)'));
-    foreach (array_diff(['fr', 'en', 'es', 'ar'], [$lg]) as $o) { $h = $title($o, 'hello'); if ($h !== $title($lg, 'hello')) ok(!str_contains($m[2], $h), "$kind/$lg: sin saludo de $o"); }
+    foreach (array_diff($LG, [$lg]) as $o) { $h = $title($o, 'hello'); if ($h !== $title($lg, 'hello')) ok(!str_contains($m[2], $h), "$kind/$lg: sin saludo de $o"); }
     // recordatorio
     $c = rem_content($b); ok($c['lang'] === $lg && $c['title'] === rem_texts($lg)['title'], "$kind/$lg: recordatorio en $lg");
     if (rem_send($b, 'o', 'team@example.com')) { $r = new_mails()[0] ?? ['', '', '']; ok(str_contains($r[1], '<html lang="' . $lg . '"'), "$kind/$lg: correo de recordatorio con html lang $lg"); } else ok(false, "$kind/$lg: recordatorio enviado");
     // WhatsApp
-    $w = wa_confirm_text($b); $exp = ['fr' => 'Réservation confirmée', 'en' => 'Booking confirmed', 'es' => 'Reserva confirmada', 'ar' => ''][$lg];
+    $w = wa_confirm_text($b); $exp = ['fr' => 'Réservation confirmée', 'en' => 'Booking confirmed', 'es' => 'Reserva confirmada', 'ar' => '', 'de' => 'Buchung bestätigt', 'ru' => 'Бронирование подтверждено', 'zh' => '预订已确认', 'ja' => 'ご予約が確定しました', 'ko' => '예약이 확정되었습니다'][$lg];
     ok($exp === '' ? preg_match('/\p{Arabic}/u', $w) === 1 : str_contains($w, $exp), "$kind/$lg: texto WhatsApp en $lg");
 }
+// idiomas nuevos: ninguna tabla se queda sin una clave (si falta, saldría en francés a medias)
+$keys = fn(array $a) => array_keys($a);
+foreach (SITE_LANGS_X as $lg) {
+    ok($keys(mail_texts($lg, true)) === $keys(mail_texts('en', true)), "$lg: textos del bono completos");
+    ok($keys(rem_texts($lg)) === $keys(rem_texts('en')), "$lg: textos del recordatorio completos");
+    ok($keys(langx('dgm')[$lg]) === $keys(langx('dgm')['de']) && dgm_t($lg, 'st_rejected') !== dgm_t('fr', 'st_rejected') && dgm_t($lg, 'cx_full_intro', ['amount' => '10 MAD']) !== '' && str_contains(dgm_t($lg, 'cx_full_intro', ['amount' => '10 MAD']), '10 MAD'), "$lg: textos de cambios y cancelaciones completos");
+    ok(isset(langx('review')[$lg]['btn']['google']) && review_mail_build($lg, 'google', 'https://example.com/r', 'Ana')[0] === langx('review')[$lg]['subj'], "$lg: correo de reseña");
+    ok(ldate('2026-12-19', $lg) !== ldate('2026-12-19', 'fr') && str_contains(ldatetime('2026-12-19', '15:15', $lg), '15:15'), "$lg: fecha larga");
+    ok(doc_lang($lg) === 'en' && lang_prefix($lg) === '/' . $lg, "$lg: factura PDF en inglés y enlaces a /$lg/");
+}
+foreach (array_keys(langx('dgm')['de']) as $k) if (dgm_t('en', $k) === $k) ok(false, "clave dgm desconocida: $k");
+ok(doc_lang('ar') === 'fr' && doc_lang('es') === 'es' && site_lang('xx') === 'fr' && site_lang(null) === 'fr', 'idiomas de siempre: sin cambios');
+$_SERVER['HTTP_REFERER'] = 'https://saborvoyage.com/ja/excursions'; ok(booking_lang([]) === 'ja' && booking_lang(['lang' => 'zh-CN']) === 'zh', 'idioma por Referer /ja/ y zh-CN'); unset($_SERVER['HTTP_REFERER']);
+
 // reserva antigua sin idioma (NULL / vacío / valor raro): todo en FR y sin errores
 foreach ([null, '', 'xx'] as $i => $bad) {
     $ref = $refs['exc']['fr']; $b = booking_get($ref); $b['lang'] = $bad; new_mails();

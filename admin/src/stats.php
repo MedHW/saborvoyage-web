@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Estadisticas propias, anonimas y sin cookies.
    - La web publica envia eventos a /api/stat (sin datos personales: ni nombre, ni correo, ni telefono, ni IP guardada).
    - El identificador de visita vive solo en la pestana del navegador (sessionStorage) y es aleatorio.
@@ -132,7 +133,7 @@ function stats_ingest(): never {
         $n = $row ? (int)$row['n'] : 0;
         if ($n >= 600) { http_response_code(204); exit; }
         $dev = in_array($j['d'] ?? '', ['m', 'd', 't'], true) ? $j['d'] : '';
-        $lg = in_array($j['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $j['l'] : '';
+        $lg = in_array($j['l'] ?? '', SITE_LANGS, true) ? $j['l'] : '';
         $src = in_array($j['r'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $j['r'] : '';
         // red del equipo: la visita se guarda pero nace marcada, así se puede devolver si la red era también de un cliente
         if (($net = st_team_net()) !== '' && !q('SELECT 1 FROM st_ev WHERE sid=? LIMIT 1', [$sid])->fetch()) st_mark([$sid], $net);
@@ -173,7 +174,7 @@ function stats_link_booking(string $ref, array $in): void {
         if (($net = st_team_net()) !== '') st_mark([$sid], $net);
         $dev = in_array($in['sd'] ?? '', ['m', 'd', 't'], true) ? $in['sd'] : '';
         $src = in_array($in['sr'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $in['sr'] : '';
-        $lg = in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : '';
+        $lg = in_array($in['lang'] ?? '', SITE_LANGS, true) ? $in['lang'] : '';
         q('INSERT INTO st_bk (ref,sid,dev,lg,src) VALUES (?,?,?,?,?)', [$ref, $sid, $dev, $lg, $src]);
     } catch (Throwable $e) {}
 }

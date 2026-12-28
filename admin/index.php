@@ -163,7 +163,7 @@ if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'dgmpost' : 'dgm', $method === 'POST' ? 30 : 120, 600); ensure_booking_schema(); header('Cache-Control: no-store');
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
-    $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
+    $lg = in_array($_GET['l'] ?? '', SITE_LANGS, true) ? (string)$_GET['l'] : dgm_lang($b);
     if ($method === 'POST') { $r = dgm_public_post($b, book_json_in() + ['l' => $lg]); json_out($r, (int)($r['http'] ?? 200)); }
     dgm_schema(); json_out(dgm_client_state($b, $lg));
 }
@@ -282,9 +282,11 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
     header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
     if ($v !== null) nt_meta_set($k, '');
     [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
-    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role='reception'", [(int)$uid])->fetch() : null;
+    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role IN ('reception','owner')", [(int)$uid])->fetch() : null;
+    /* propriétaire : seulement si l'entrée directe est ouverte ici et si ce compte est bien l'un des deux liés à l'application (revérifié à l'arrivée) */
+    if ($ur && $ur['role'] === 'owner' && !(app_owner_sso_on() && in_array($ur['username'], APP_OWNER_ADMIN, true))) $ur = null;
     if (!$ur) { header('Location: /login'); exit; }
-    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: /contenu'); exit;
+    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: ' . ($ur['role'] === 'owner' ? '/' : '/contenu')); exit;
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
