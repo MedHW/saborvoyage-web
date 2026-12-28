@@ -3,7 +3,13 @@ require_once __DIR__ . '/support.php';
 /* version por fecha del archivo: el navegador (y el CDN) recargan el CSS/JS en cuanto cambia */
 function av(string $f): string { return (string)(@filemtime(__DIR__ . '/../assets/' . $f) ?: 1); }
 /** Qui peut afficher l'administration dans un cadre : elle-même et l'application des équipes (calendar.*), jamais un tiers. */
-function frame_anc(): string { try { return "'self' " . tc_base(); } catch (Throwable $e) { return "'self'"; } }
+function frame_anc(): string { try { return trim("'self' " . tc_base() . ' ' . app_native_origin()); } catch (Throwable $e) { return "'self'"; } }
+/** Adresse interne de l'application Android installée (native/capacitor.config.json : server.hostname). Elle n'existe sur aucun serveur : seul le paquet installé
+ *  s'affiche sous ce nom, dans le même domaine que l'administration, ce qui permet d'y ouvrir l'onglet Admin sans sortir de l'application.
+ *  Ce droit d'affichage ne donne aucun accès : l'administration demande toujours sa propre session. */
+function app_native_origin(?string $cal = null): string {
+    return preg_match('#^https://calendar(?:-essai)?\.([a-z0-9-]+(?:\.[a-z0-9-]+)+)$#', $cal ?? tc_base(), $m) ? 'https://app.' . $m[1] : '';
+}
 function page(string $title, string $body, string $class = '', string $formAction = ''): never {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
