@@ -392,6 +392,8 @@ function dgm_plan(array $b, array $in, bool $manual = false, string $lang = ''):
     if ($b['status'] !== 'paid') throw new BookingError(dgm_t($lang, 'e_state'), 409);
     if (!$manual && !dgm_open($b)) throw new BookingError(dgm_t($lang, 'e_state'), 409);
     $new = dgm_clean($b, $in, $lang, $manual);
+    // jour fermé : le client ne peut pas le demander ; l'équipe garde la main
+    if (!$manual && $b['kind'] === 'exc' && isset($new['date']) && exc_closed(['id' => (string)$b['item_id']], (string)$new['date'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409);
     $fields = dgm_fields($b, $manual); $sch = array_values(array_filter(array_keys($new), fn($f) => $fields[$f] === 'sch'));
     $tot = null;   // nouveau total saisi par le propriétaire (facultatif)
     if ($manual && isset($in['total']) && is_scalar($in['total']) && trim((string)$in['total']) !== '') {

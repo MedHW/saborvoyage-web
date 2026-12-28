@@ -5,6 +5,8 @@ I18N.addX({
 "Voir sur Google Maps":"Auf Google Maps ansehen",
 "Complet":"Ausgebucht",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"Vorübergehend ausgebucht. Neue Plätze folgen in Kürze.",
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":"Dieser Ausflug findet an diesem Tag nicht statt. Bitte wählen Sie ein anderes Datum.",
+"Prix par personne en MAD, selon le jour.":"Preis pro Person in MAD, je nach Tag.",
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"Dieser Ausflug ist vorübergehend ausgebucht. Neue Plätze folgen in Kürze.",
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"Tippen Sie auf eine Markierung, um die Unterkunft und die Wege zum Flughafen, ins Zentrum und zu den Bahnhöfen zu sehen.",
 "Carte des logements":"Karte der Unterkünfte",

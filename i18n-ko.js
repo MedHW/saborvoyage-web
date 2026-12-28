@@ -5,6 +5,8 @@ I18N.addX({
 "Voir sur Google Maps":"Google 지도에서 보기",
 "Complet":"마감",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"일시적으로 마감되었습니다. 곧 새 자리가 열립니다.",
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":"이 투어는 해당 날짜에 운영하지 않습니다. 다른 날짜를 선택해 주세요.",
+"Prix par personne en MAD, selon le jour.":"1인 요금(MAD), 날짜별로 다릅니다.",
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"이 투어는 일시적으로 마감되었습니다. 곧 새 자리가 열립니다.",
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"마커를 누르면 숙소와 공항, 시내, 역까지의 경로를 볼 수 있습니다.",
 "Carte des logements":"숙소 지도",

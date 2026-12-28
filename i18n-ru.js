@@ -5,6 +5,8 @@ I18N.addX({
 "Voir sur Google Maps":"Открыть в Google Картах",
 "Complet":"Мест нет",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"Временно нет мест. Скоро появятся новые.",
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":"В этот день экскурсия не проводится. Выберите другую дату.",
+"Prix par personne en MAD, selon le jour.":"Цена за человека в MAD, зависит от дня.",
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"На эту экскурсию временно нет мест. Скоро появятся новые.",
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"Нажмите на метку, чтобы увидеть жильё и путь до аэропорта, центра и вокзалов.",
 "Carte des logements":"Карта жилья",
