@@ -47,6 +47,8 @@ const D = {
   notif_off: ['Notifications bloquées : autorisez-les dans les réglages du téléphone.', 'Notifications blocked: allow them in phone settings.', 'Notificaciones bloqueadas: permítelas en los ajustes del móvil.', 'الإشعارات محظورة: اسمح بها من إعدادات الهاتف.'],
   notif_ok: ['Notifications activées', 'Notifications on', 'Notificaciones activadas', 'تم تفعيل الإشعارات'],
   install: ['Installer l\'application', 'Install the app', 'Instalar la app', 'تثبيت التطبيق'],
+  wait_t: ['Connexion au serveur…', 'Connecting to the server…', 'Conectando con el servidor…', 'جارٍ الاتصال بالخادم…'],
+  retry: ['Réessayer', 'Try again', 'Reintentar', 'أعد المحاولة'],
   keep: ['Rester connecté', 'Stay signed in', 'Mantener sesión iniciada', 'ابقَ متصلًا'],
   inst_hint: ['Pas de bouton ? Dans Chrome : menu ⋮ puis « Installer l\'application ».', 'No button? In Chrome: ⋮ menu, then “Install app”.', '¿Sin botón? En Chrome: menú ⋮ y «Instalar aplicación».', 'لا يظهر الزر؟ في Chrome: القائمة ⋮ ثم «تثبيت التطبيق».'],
   inst_then: ['Installez d\'abord, connectez-vous ensuite.', 'Install first, sign in afterwards.', 'Primero instala, luego inicia sesión.', 'ثبّت التطبيق أولًا ثم سجّل الدخول.'],
@@ -277,10 +279,18 @@ let cal = null, cardS = null, pickS = null, locS = null, srS = null;
 const pics = new Map();
 /* En haut à droite : prénom et photo cerclée de la couleur de la personne ; l'initiale reste dessous si la photo manque ou ne charge pas. */
 const meChip = m => { const n = m.first || ''; return `<button class="who" data-tab="acc" aria-label="${esc(T('n_acc'))}${n ? ' : ' + esc(n) : ''}">${n ? `<span>${esc(n)}</span>` : ''}<i style="--c:${esc(m.color || '#5C6B73')}">${esc((n || m.name || '?').slice(0, 1).toUpperCase())}${m.photo ? `<img src="${esc((window.SV_BASE || '') + m.photo)}" alt="" width="30" height="30">` : ''}</i></button>`; };
-const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
+/* Application installée : le jeton de l'appareil est aussi gardé par l'application et joint à chaque demande. Si Android vide les cookies, la session reste ouverte.
+   Sur le web il n'existe pas : le navigateur ne connaît que le cookie, illisible par la page. */
+const tokGet = () => { try { return (window.SV_NATIVE && localStorage.getItem('sv_tok')) || ''; } catch (e) { return ''; } };
+const tokSet = t => { try { if (t) localStorage.setItem('sv_tok', t); else localStorage.removeItem('sv_tok'); } catch (e) {} };
+const hdr = h => { const t = tokGet(); if (t) h['X-SV-Token'] = t; return h; };
+/* « Déjà entré sur cet appareil » : tant que le serveur n'a pas refusé la session, l'écran de connexion ne revient pas (réseau lent, serveur occupé…). */
+const inGet = () => { try { return localStorage.getItem('sv_in') === '1'; } catch (e) { return false; } };
+const inSet = v => { try { if (v) localStorage.setItem('sv_in', '1'); else localStorage.removeItem('sv_in'); } catch (e) {} };
+const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: hdr({ 'X-SV-App': '1' }), credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
 const picFill = n => { (n.querySelectorAll ? n.querySelectorAll('img[data-fid]:not([src])') : []).forEach(i => picUrl(+i.dataset.fid).then(u => { if (u) i.src = u; })); };
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('img[data-fid]:not([src])')) picFill(n.parentNode); else picFill(n); } }))).observe(document.body, { childList: true, subtree: true });
-const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: hdr({ 'X-SV-App': '1', 'Content-Type': 'application/json' }), body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
 /* Sans réseau : un envoi qui porte un `cid` est gardé dans l'appareil (app-outbox.js) et part dès que le réseau revient. La réponse est alors { queued: true }. */
 let flushing = false;
 async function flushOutbox() {
@@ -294,7 +304,7 @@ async function api(path, body, own) {
   let r;
   try { r = await rawApi(path, body); }
   catch (e) { const me = S.data && S.data.me; if (!own && body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
-  if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
+  if (r.status === 401 && path !== 'login') { tokSet(''); inSet(false); wipeCache(); renderLogin(); throw new Error('auth'); }   // seul un refus du serveur ramène à l'écran de connexion
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; e.http = r.status; throw e; }
   return j;
@@ -316,6 +326,9 @@ const dur = m => { m = Math.abs(m); return m >= 60 ? Math.floor(m / 60) + ' h ' 
 const tel = p => String(p || '').replace(/[^\d+]/g, '');
 const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 
+/* Onglet Admin : dans l'application installée il s'affiche à l'intérieur, comme sur le web, dès que le paquet tourne sous une adresse du même domaine
+   que l'administration (native/capacitor.config.json). Les anciens paquets (« localhost ») gardent le bouton qui ouvre le navigateur. */
+const admInside = !window.SV_NATIVE || /\.saborvoyage\.com$/.test(location.hostname);
 /* ---------- Connexion ---------- */
 const standalone = () => !!window.SV_NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const verLine = () => S.appv ? `<p class="lver">${esc(T('ver'))} ${esc(S.appv)}</p>` : '';
@@ -324,13 +337,13 @@ function renderLogin(err, user) {
   root.innerHTML = `<main class="login"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
     <label>${esc(T('user'))}<input name="u" autocomplete="username" autocapitalize="none" required value="${esc(user || '')}"></label>
     <label>${esc(T('pass'))}<input name="p" type="password" autocomplete="current-password" required></label>
-    <label class="ck"><input type="checkbox" name="k" checked> ${esc(T('keep'))}</label>
+    ${window.SV_NATIVE ? '' : `<label class="ck"><input type="checkbox" name="k" checked> ${esc(T('keep'))}</label>`}
     ${err ? `<p class="er">${esc(err)}</p>` : ''}<button class="bt">${esc(T('enter'))}</button>
     <div class="lgs">${LANGS.map(l => `<button type="button" data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
     ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form>${verLine()}</main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
-    try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); wipeCache(); boot(); }
+    try { const r = await api('login', { username: f.u.value, password: f.p.value, keep: f.k ? f.k.checked : true, native: !!window.SV_NATIVE }); tokSet(window.SV_NATIVE ? r.tok : ''); wipeCache(); boot(); }
     catch (x) { renderLogin(x.msg ? (D['e_' + x.msg] ? T('e_' + x.msg) : T('bad')) : T('offline_l'), f.u.value); }
   });
 }
@@ -344,7 +357,7 @@ async function load(day, quiet) {
     if (n !== loadN) return;   // une demande plus récente est partie : on garde la dernière
     const sig = JSON.stringify(d, (k, v) => k === 'now' ? undefined : v);
     if (!S.offline && S.data && S.sig === sig && d.day === S.day && quiet) { S.data.now = d.now; return; }
-    S.sig = sig; S.data = d; S.day = d.day; S.offline = false;
+    S.sig = sig; S.data = d; S.day = d.day; S.offline = false; inSet(true);
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
     if (e.message === 'auth' || e.msg) return;   // une réponse du serveur n'est jamais remplacée par la copie locale
@@ -827,7 +840,7 @@ function render(dir) {
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
   S.pin = '';
   let main = '';
-  if (S.tab === 'adm' && window.SV_NATIVE) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
+  if (S.tab === 'adm' && window.SV_NATIVE && !admInside) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
   else if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
   else if (S.tab !== 'cal') {
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
@@ -937,7 +950,7 @@ root.addEventListener('click', async e => {
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('th')) { localStorage.setItem('sv_th', g('th')); TH.put(); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); tokSet(''); inSet(false); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
@@ -1053,18 +1066,27 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.
   fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 })();
+/* Session ouverte mais serveur injoignable à l'ouverture : on attend et on réessaie, sans jamais redemander le mot de passe. */
+let waitT = 0, booted = false;
+function renderWait() {
+  setDir(); clearTimeout(waitT);
+  root.innerHTML = `<main class="login"><div class="lwait"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><p role="status">${esc(T('wait_t'))}</p><button type="button" class="bt" data-retry>${esc(T('retry'))}</button></div>${verLine()}</main>`;
+  $('[data-retry]').addEventListener('click', () => boot());
+  waitT = setTimeout(() => { if (!S.data && $('.lwait')) boot(); }, 5000);
+}
 async function boot() {
   setDir();
-  window.addEventListener('online', flushOutbox); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); }); setInterval(flushOutbox, 30000);
+  if (!booted) { booted = true; window.addEventListener('online', flushOutbox); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); }); setInterval(flushOutbox, 30000); }
   if (!window.SV_BASE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');
   try { await load(dd || undefined); } catch (e) { console.error(e); }
-  if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
+  if (!S.data) { if ($('#lf')) return; if (inGet()) renderWait(); else if (!root.innerHTML) renderLogin(); return; }
   if (S.data.role === 'driver' || isProxy()) { await trip.boot(); render(); }
   if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
 }
 window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')?.value) boot(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.data && $('.lwait')) boot(); });
 boot();
 })();
 

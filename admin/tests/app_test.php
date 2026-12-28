@@ -110,13 +110,18 @@ ok(app_dist_m(31.63, -8.0, 31.63, -8.0) < 1 && abs(app_dist_m(31.63, -8.0, 31.64
 q('INSERT INTO app_svc (ev,state,t_set) VALUES (?,?,?)', [$rEx, 'todo', $hhmm(-30)]);
 ok(app_find($rEx)['time'] === $hhmm(-30) && app_find($rEx)['late'] === true, 'excursión con hora fijada por la dirección se vuelve vigilable');
 
-/* --- «Rester connecté»: 90 días si se marca, 12 h si no; revocable --- */
+/* --- «Rester connecté»: sin caducidad si se marca, 12 h si no; revocable --- */
 $mkdev = function (int $uid, int $keep, int $daysAgo, float $hoursAgo = 0) {
     $tok = bin2hex(random_bytes(32)); $seen = gmdate('Y-m-d H:i:s', time() - $daysAgo * 86400 - (int)($hoursAgo * 3600));
     q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,?)', [$uid, hash('sha256', $tok), $seen, $seen, 't', $keep]); $_COOKIE[APP_COOKIE] = $tok;
 };
 $mkdev((int)$hz['id'], 1, 80); ok(app_me() !== null, 'con «Rester connecté», 80 días sin abrir la app: sigue dentro');
-$mkdev((int)$hz['id'], 1, 91); ok(app_me() === null, 'pasados 90 días hay que volver a entrar');
+$mkdev((int)$hz['id'], 1, 91); ok(app_me() !== null, 'pasados 90 días sin abrir la app: sigue dentro');
+$mkdev((int)$hz['id'], 1, 800); ok(app_me() !== null && APP_KEEP_DAYS === 0, 'la sesión con «Rester connecté» no caduca sola (decisión del 28-dic)');
+$tkH = $_COOKIE[APP_COOKIE]; unset($_COOKIE[APP_COOKIE]); ok(app_me() === null, 'sin cookie ni jeton: fuera');
+$_SERVER['HTTP_X_SV_TOKEN'] = $tkH; ok(app_me() !== null, 'app instalada: el jeton del aparato vale también en la cabecera');
+$_SERVER['HTTP_X_SV_TOKEN'] = str_repeat('a', 64); ok(app_me() === null, 'un jeton inventado no abre nada');
+$_SERVER['HTTP_X_SV_TOKEN'] = $tkH; app_logout(); ok(app_me() === null, 'cerrar sesión anula también el jeton de la cabecera'); unset($_SERVER['HTTP_X_SV_TOKEN']);
 $mkdev((int)$hz['id'], 0, 0, 5); ok(app_me() !== null, 'sin marcar: dentro durante la jornada (5 h)');
 $mkdev((int)$hz['id'], 0, 0, 13); ok(app_me() === null, 'sin marcar: a las 13 h se cierra');
 db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,scope) VALUES ('gest','Gestor','" . pw_hash('motdepasse123') . "','ac','view','" . gmdate('Y-m-d H:i:s') . "','stays','*')");

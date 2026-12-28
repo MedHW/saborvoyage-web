@@ -698,5 +698,47 @@ $jf->go("$A/reservations/$y2", ['csrf' => $tok, 'do' => 'balance']); ok($paidAt(
 $jf->go("$A/reservations/$y2", ['csrf' => 'falso', 'do' => 'balance', 'how' => 'card']); ok($paidAt($y2)['balance_paid_at'] === null, 'cobro · admin · sin el testigo de sesión no se marca');
 $jf->go("$A/reservations/$y2", ['csrf' => $tok, 'do' => 'balance', 'how' => 'card']); ok($paidAt($y2)['balance_how'] === 'card' && !str_contains($jf->go("$A/reservations/$y2")[1], 'rs-col'), 'cobro · admin · propietario marca con datáfono y el bloque desaparece');
 $ge = admin('gestor'); $ge->go("$A/reservations/$y3", ['csrf' => $ge->csrf("$A/reservations/$y3"), 'do' => 'balance', 'how' => 'transfer']); ok($paidAt($y3)['balance_how'] === 'transfer', 'cobro · admin · gestor marca por transferencia');
+/* ---------- Sesión de la app: no caduca sola, y el jeton de la app instalada no abre nada de más (28-dic) ---------- */
+$hd = function (string $path, ?string $tok, $body = null, ?string $cookie = null) use ($C): array {   // un aparato sin cookies: solo la cabecera que se indique
+    $ch = curl_init($C . $path); $h = ['X-SV-App: 1', 'Content-Type: application/json']; if ($tok !== null) $h[] = 'X-SV-Token: ' . $tok; if ($cookie !== null) $h[] = 'Cookie: ' . APP_COOKIE . '=' . $cookie;
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_PROXY => '', CURLOPT_HEADER => true]); if ($body !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body ?: new stdClass)]);
+    $r = (string)curl_exec($ch); $hs = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE); return [(int)curl_getinfo($ch, CURLINFO_HTTP_CODE), json_decode(substr($r, $hs), true), substr($r, 0, $hs)];
+};
+$uidOf = fn(string $un) => (int)q('SELECT id FROM cal_users WHERE username=?', [$un])->fetch()['id'];
+$toks = [];
+foreach (['mohamed' => 'mohamed', 'recep' => 'recep.app', 'coordi' => 'coordi', 'chofer' => 'chofer', 'otro' => 'otro'] as $lg => $un) {
+    [$c, $j, $hh] = $hd('/app/api/login', null, ['username' => $lg, 'password' => PW, 'native' => true]); $tk = (string)($j['tok'] ?? ''); $toks[$lg] = $tk; $id = $uidOf($un);
+    ok($c === 200 && preg_match('/^[a-f0-9]{64}$/', $tk) === 1, "sesión · $lg · la app instalada recibe su jeton");
+    ok(preg_match('/svapp=[a-f0-9]{64}; expires=[^;]+; Max-Age=3[0-9]{7};/i', $hh) === 1 && stripos($hh, 'HttpOnly') !== false && stripos($hh, 'SameSite=Strict') !== false, "sesión · $lg · cookie de larga duración, ilegible por la página");
+    q('UPDATE app_dev SET seen_at=? WHERE tok=?', [gmdate('Y-m-d H:i:s', time() - 500 * 86400), hash('sha256', $tk)]);   // 500 días sin abrir la app
+    [$c, $j] = $hd("/app/api/day?d=$day", $tk); ok($c === 200 && (int)($j['me']['id'] ?? 0) === $id, "sesión · $lg · sigue dentro tras 500 días, y como él mismo");
+    [$c, $j, $hh] = $hd("/app/api/day?d=$day", null, null, $tk); ok($c === 200 && (int)($j['me']['id'] ?? 0) === $id, "sesión · $lg · con la cookie sola también");
+}
+/* cada rol, con el jeton en la cabecera, abre exactamente lo mismo que con la cookie */
+foreach (['mohamed' => [200, 403], 'recep' => [200, 200], 'coordi' => [200, 403], 'chofer' => [403, 403]] as $lg => [$fleet, $link]) {
+    ok($hd('/app/api/fleet', $toks[$lg])[0] === $fleet, "sesión · $lg · flota → $fleet");
+    ok($hd('/app/api/admin/link', $toks[$lg], [])[0] === $link, "sesión · $lg · enlace al admin → $link");
+    $strip = function ($x) { unset($x['now']); return json_encode($x); };
+    ok($strip($hd("/app/api/day?d=$day", $toks[$lg])[1]) === $strip($hd("/app/api/day?d=$day", null, null, $toks[$lg])[1]), "sesión · $lg · con el jeton ve exactamente lo mismo que con la cookie, nada más");
+    ok(in_array('adm', (array)($hd("/app/api/day?d=$day", $toks[$lg])[1]['tabs'] ?? []), true) === in_array($lg, ['mohamed', 'recep'], true), "sesión · $lg · pestaña Admin solo propietario y recepción");
+}
+ok($hd("/app/api/day?d=$day", str_repeat('0', 64))[0] === 401 && $hd("/app/api/day?d=$day", 'x')[0] === 401 && $hd("/app/api/day?d=$day", null)[0] === 401, 'sesión · jeton inventado, mal formado o ausente → 401');
+[$c, $j] = $hd("/app/api/day?d=$day", $toks['mohamed'], null, $toks['chofer']); ok($c === 200 && (int)$j['me']['id'] === $uidOf('chofer'), 'sesión · si hay cookie, manda la cookie: nunca se mezclan dos personas');
+[$c, $j] = $hd('/app/api/login', null, ['username' => 'chofer', 'password' => PW, 'keep' => true]); ok($c === 200 && !isset($j['tok']), 'sesión · en la web el jeton nunca llega a la página');
+[$c, $j, $hh] = $hd('/app/api/login', null, ['username' => 'chofer', 'password' => PW, 'keep' => false]); ok($c === 200 && preg_match('/svapp=[a-f0-9]{64}; path=/i', $hh) === 1, 'sesión · sin «Rester connecté» (navegador compartido): cookie que se borra al cerrar');
+preg_match('/svapp=([a-f0-9]{64})/', $hh, $mm); q('UPDATE app_dev SET seen_at=? WHERE tok=?', [gmdate('Y-m-d H:i:s', time() - 13 * 3600), hash('sha256', $mm[1])]);
+ok($hd("/app/api/day?d=$day", null, null, $mm[1])[0] === 401, 'sesión · sin «Rester connecté»: se cierra a las 12 h');
+/* lo que SÍ cierra una sesión sin caducidad */
+ok($hd('/app/api/logout', $toks['otro'], [])[0] === 200 && $hd("/app/api/day?d=$day", $toks['otro'])[0] === 401, 'sesión · «Se déconnecter» la cierra');
+app_revoke_all($uidOf('coordi')); ok($hd("/app/api/day?d=$day", $toks['coordi'])[0] === 401, 'sesión · cortar los aparatos en Équipe la cierra');
+q('UPDATE cal_users SET active=0 WHERE username=?', ['chofer']); ok($hd("/app/api/day?d=$day", $toks['chofer'])[0] === 401, 'sesión · cuenta desactivada: fuera aunque el jeton siga guardado'); q('UPDATE cal_users SET active=1 WHERE username=?', ['chofer']);
+q("UPDATE users SET active=0 WHERE username='recep'"); ok($hd("/app/api/day?d=$day", $toks['recep'])[0] === 401, 'sesión · recepción desactivada en el admin: su app se cierra'); q("UPDATE users SET active=1 WHERE username='recep'");
+/* la app instalada puede enseñar el admin dentro; nadie más */
+require_once "$root/src/views.php";
+ok(app_native_origin('https://calendar.saborvoyage.com') === 'https://app.saborvoyage.com' && app_native_origin('https://calendar-essai.saborvoyage.com') === 'https://app.saborvoyage.com', 'marco · la app instalada tiene una sola dirección interna');
+ok(app_native_origin('http://calendar.saborvoyage.com') === '' && app_native_origin('https://calendar.saborvoyage.com.evil.test/x') === '' && app_native_origin('https://evil.test') === '' && app_native_origin($C) === '', 'marco · ninguna otra dirección gana el derecho');
+$ch = curl_init("$A/login"); curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_PROXY => '']); $lh = (string)curl_exec($ch);
+ok(preg_match("/frame-ancestors 'self' " . preg_quote($C, '/') . ";/", $lh) === 1, 'marco · el admin solo se deja enmarcar por el calendario (y la app instalada en el dominio real)');
+
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
