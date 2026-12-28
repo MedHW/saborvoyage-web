@@ -14,7 +14,7 @@ Lo pidió Mohamed: poder añadir tareas extra desde el calendario, con quién la
 Ninguno.
 
 ## Cómo se ha comprobado
-Pruebas de permisos por HTTP con cada rol (`admin/tests/perms_test.php`, 890 comprobaciones, todas correctas). Dirección y propietario pueden; gestor puede pero no fijar el sueldo; solo lectura, recepción, soporte y sin sesión, no. Se comprobó también: sin chófer no se crea; lugar fuera de la lista no se crea; un intento fallido no deja reserva; el chófer asignado la ve en su app y otro chófer no. Falta una prueba visual con el admin real instalado.
+Pruebas de permisos por HTTP con cada rol (`admin/tests/perms_test.php`, 890 comprobaciones, todas correctas). Dirección y propietario pueden; gestor puede pero no fijar el sueldo; solo lectura, recepción, soporte y sin sesión, no. Prueba visual con navegador (escritorio y móvil) con cada rol en copia local: propietario y gestor ven el botón y crean; solo lectura, recepción y sin permisos no tienen el botón y la página les da 403 o no lo muestra. Al hacer click en un día futuro aparece el botón rojo con ese día (y la hora, en Jour/Semaine) ya puestos. Se comprobó también: sin chófer no se crea; lugar fuera de la lista no se crea; un intento fallido no deja reserva; el chófer asignado la ve en su app y otro chófer no.
 
 ## Cómo deshacerlo
 Revertir el PR. Una tarea ya creada se anula desde Admin > Réservations externes (botón Annuler); queda en el historial.
@@ -22,4 +22,4 @@ Revertir el PR. Una tarea ya creada se anula desde Admin > Réservations externe
 ## Pendiente
 - Con el gestor, el sueldo no se puede poner (regla de siempre: solo el propietario). Lo fija el propietario después, al asignar.
 - En trayectos con vuelta, el sueldo indicado se aplica a cada tramo.
-- Probar en essai antes de pasar a la web real.
+- Probar en essai (con el admin real) antes de pasar a la web real.

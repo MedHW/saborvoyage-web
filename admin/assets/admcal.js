@@ -167,14 +167,16 @@
   var ad = B.add ? SVCal.sheet(root, { lang: L, cls: 'up', top: true }) : null, adKind = 'transfer';
   function fld(l, n, t, x, v) { return '<label class="sv-f"><span>' + esc(l) + '</span><input name="' + n + '" type="' + t + '" ' + (x || '') + (v != null ? ' value="' + esc(v) + '"' : '') + '></label>'; }
   function plc(l, n, need) { return '<div class="sv-f dc-pl full"><label for="cdr-' + n + '"><span>' + esc(l) + '</span></label><input id="cdr-' + n + '" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cdl-' + n + '" autocomplete="off" placeholder="' + esc(T('plc')) + '"' + (need ? ' required' : '') + '><input type="hidden" name="' + n + '" value=""><ul id="cdl-' + n + '" role="listbox" hidden></ul></div>'; }
-  function addForm() {
-    var d = cal ? cal.date : B.today; if (d < B.today) d = B.today;
+  var adPre = null;
+  function addForm(pre) {
+    if (pre !== undefined) adPre = pre;
+    var d = (adPre && adPre.d) || (cal ? cal.date : B.today); if (d < B.today) d = B.today; var pt = adPre && adPre.t || '';
     var tr = adKind === 'transfer', h = '<form class="cdr-add-f dc-f" novalidate><h3>' + esc(T('addt')) + '</h3><div class="cdr-seg" role="tablist"><button type="button" role="tab" aria-selected="' + tr + '" data-ak="transfer">' + esc(T('ktr')) + '</button><button type="button" role="tab" aria-selected="' + !tr + '" data-ak="exc">' + esc(T('kex')) + '</button></div>'
       + fld(T('nm'), 'name', 'text', 'required maxlength="80" autocomplete="off"');
-    if (tr) h += plc(T('fr'), 'from', true) + plc(T('to'), 'to', true) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', 'required') + fld(T('px'), 'pax', 'number', 'min="1" max="30" required', '2')
+    if (tr) h += plc(T('fr'), 'from', true) + plc(T('to'), 'to', true) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', 'required', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="30" required', '2')
       + '<details class="full dc-ret"><summary>' + esc(T('ret')) + '</summary><div class="dc-2">' + fld(T('rdt'), 'rdate', 'date', 'min="' + B.today + '"') + fld(T('rtm'), 'rtime', 'time') + '</div></details>';
     else h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
-      + plc(T('pk'), 'hotel', false) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time') + fld(T('px'), 'pax', 'number', 'min="1" max="40" required', '2');
+      + plc(T('pk'), 'hotel', false) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', '', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="40" required', '2');
     h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
     h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
     h += '<label class="sv-f full"><span>' + esc(T('nt')) + '</span><textarea name="note" rows="2" maxlength="400"></textarea></label><p class="cdr-add-m" role="status"></p><button type="submit" class="sv-btn cdr-add-go">' + esc(T('sv')) + '</button></form>';
@@ -194,7 +196,33 @@
       }).catch(function () { f.classList.remove('wait'); m.textContent = T('bad'); });
   }
   if (ad) {
-    var ab = document.getElementById('cdr-add'); if (ab) ab.addEventListener('click', function () { adKind = 'transfer'; addForm(); });
+    var ab = document.getElementById('cdr-add'); if (ab) ab.addEventListener('click', function () { adKind = 'transfer'; addForm(null); });
+
+    /* clic sur le calendrier : un bouton rouge apparaît à l'endroit cliqué, avec le jour (et l'heure) déjà choisis */
+    var fab = document.createElement('button'), fabT = 0; fab.type = 'button'; fab.className = 'cdr-fab'; fab.hidden = true; document.body.appendChild(fab);
+    function fabHide() { fab.hidden = true; clearTimeout(fabT); }
+    function spot(x) {
+      var t = x.target, d = cal.date, tm = '', c = t.closest('.svc-c'), dd = t.closest('.svc-d[data-d]');
+      if (dd) d = dd.dataset.d;
+      else if (c) {
+        var cs = Array.prototype.slice.call(c.parentNode.querySelectorAll(':scope > .svc-c')), hs = root.querySelectorAll('.svc-gh [data-dn]');
+        if (cal.view === 'week' && hs.length === cs.length) d = hs[cs.indexOf(c)].dataset.dn;
+        var g = c.closest('.svc-g'), r = c.getBoundingClientRect(), mn = Math.floor(((x.clientY - r.top) / 52 * 60 + (+g.dataset.lo || 0)) / 30) * 30;
+        if (mn >= 0 && mn < 1440) tm = ('0' + Math.floor(mn / 60)).slice(-2) + ':' + ('0' + mn % 60).slice(-2);
+      }
+      return { d: d, t: tm };
+    }
+    root.addEventListener('click', function (x) {
+      if (x.target.closest('.svc-ov, .svc-e, .svc-mo, .svc-pill, a, button, input, select, label, .cdr-lb, .cdr-lt') && !x.target.closest('.svc-d[data-d]')) return;
+      if (x.target.closest('.svc-e, .svc-dn, .svc-mo, .svc-pill, [data-ev]')) return;
+      if (!x.target.closest('.svc-d[data-d], .svc-c, .svc-ag, .svc-g')) return;
+      var pre = spot(x); if (pre.d < B.today) { fabHide(); return; } fab.textContent = T('addb') + ' · ' + new Date(pre.d + 'T12:00:00Z').toLocaleDateString({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[L], { day: 'numeric', month: 'short', timeZone: 'UTC' }) + (pre.t ? ' ' + pre.t : '');
+      fab._pre = pre; fab.hidden = false; var w = fab.offsetWidth; fab.style.left = Math.max(8, Math.min(innerWidth - w - 8, x.clientX - w / 2)) + 'px'; fab.style.top = Math.max(8, Math.min(innerHeight - 56, x.clientY + 10)) + 'px';
+      clearTimeout(fabT); fabT = setTimeout(fabHide, 7000);
+    });
+    document.addEventListener('click', function (x) { if (!fab.hidden && !x.target.closest('.cdr-fab') && !root.contains(x.target)) fabHide(); });
+    document.addEventListener('keydown', function (x) { if (x.key === 'Escape') fabHide(); });
+    fab.addEventListener('click', function () { var pre = fab._pre; fabHide(); adKind = 'transfer'; addForm(pre); });
     ad.box.addEventListener('click', function (x) { var k = x.target.closest('[data-ak]'); if (k) { adKind = k.dataset.ak; addForm(); } });
     ad.box.addEventListener('submit', function (x) { x.preventDefault(); addSend(x.target); });
   }
