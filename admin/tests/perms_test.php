@@ -914,6 +914,12 @@ foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { $b = admin($as);
     [$c, $t] = $b->go("$A/avis-clients"); ok($c !== 200 && !str_contains($t, 'Retenu pour test') && !str_contains($t, 'Dupont'), "avis clients · $as ne voit rien → $c");
     [$c2] = $b->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => 'x']); ok($c2 !== 200 && q('SELECT state FROM cv_rev WHERE id=?', [$cvP])->fetch()['state'] === 'pub', "avis clients · $as ne masque rien ($c2)");
     [$c3, $t3] = $b->go("$A/"); ok(!str_contains($t3, '/avis-clients'), "avis clients · $as : pas d'entrée dans le menu"); }
+/* pestaña Admin de la app (sesión de recepción abierta por su enlace) y chófer/coordinación (sin enlace): tampoco ven ni tocan las opiniones */
+[, , $lk2] = app('recep')->go("$C/app/api/admin/link", ['_json' => true]); $ss = new Nav; $ss->go("$A/sso?t=" . (preg_match('/t=([a-f0-9]+)/', (string)($lk2['url'] ?? ''), $m2) ? $m2[1] : ''));
+ok($ss->go("$A/contenu")[0] === 200, 'avis clients · app · la sesión de la pestaña Admin de recepción está abierta');
+[$c, $t] = $ss->go("$A/avis-clients"); ok($c !== 200 && !str_contains($t, 'Retenu pour test'), "avis clients · app · pestaña Admin de recepción: cerrado ($c)");
+[$c] = $ss->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => 'x']); ok($c !== 200 && q('SELECT state FROM cv_rev WHERE id=?', [$cvP])->fetch()['state'] === 'pub', "avis clients · app · recepción no oculta nada ($c)");
+foreach (['chofer', 'coordi'] as $w) { [$c] = app($w)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "avis clients · app · $w sin acceso a la administración ($c)"); [$c2] = (new Nav)->go("$A/avis-clients"); ok($c2 !== 200, "avis clients · $w: la administración le exige sesión propia ($c2)"); }
 $bn = new Nav; ok($bn->go("$A/avis-clients")[0] !== 200 && $bn->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => 'x'])[0] !== 200, 'avis clients · sans session : fermé');
 $g = admin('gestor'); [$c, $t] = $g->go("$A/avis-clients?s=hold"); ok($c === 200 && str_contains($t, 'Retenu pour test'), 'avis clients · gestor voit les avis à vérifier');
 [$c] = $g->go("$A/avis-clients", ['act' => 'show', 'id' => $cvH, 'csrf' => 'mauvais']); ok($c === 403 && q('SELECT state FROM cv_rev WHERE id=?', [$cvH])->fetch()['state'] === 'hold', 'avis clients · sans jeton CSRF : refusé');
