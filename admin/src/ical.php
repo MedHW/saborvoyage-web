@@ -246,7 +246,9 @@ function avail_public(string $acc, string $unit): array {
                [$acc, $unit, today_ma(), $hold])->fetchAll() as $r) $out[] = ['a' => $r['a'], 'b' => $r['b']];
     $age = null;
     foreach ($linked as $s) { $a = ical_age($doc['sync'][$s]['at'] ?? null); if ($a !== PHP_INT_MAX) $age = max($age ?? 0, $a); else { $age = null; break; } }
-    return ['blocks' => $out, 'linked' => $linked, 'age' => $age === null ? null : (int)$age, 'now' => gmdate('c')];
+    $w = ['first' => today_ma(), 'last' => null];
+    foreach (doc_all()['acc'] as $r) if (($r['id'] ?? '') === $acc) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $unit) $w = acc_window($u);
+    return ['blocks' => $out, 'linked' => $linked, 'age' => $age === null ? null : (int)$age, 'now' => gmdate('c'), 'first' => $w['first'], 'last' => $w['last']];
 }
 
 /** Refresco "perezoso" (por si el cron no esta puesto): como mucho cada 5 min, al terminar la respuesta. */

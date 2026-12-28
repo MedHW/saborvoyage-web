@@ -464,7 +464,7 @@ async function save(){
     if(String(d.about||'').trim().length>320){toast('La présentation est trop longue : 320 caractères au maximum. Deux phrases suffisent.');return}
     if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
     const all=d.units.flatMap(u=>u.ph);
-    data={o,...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),ph:u.ph}))};
+    data={o,...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),...(+u.lead?{lead:+u.lead}:+u.cut&&+u.cut<24?{cut:+u.cut}:{}),...(u.from?{from:u.from}:{}),...(+u.ahead?{ahead:+u.ahead}:{}),ph:u.ph}))};
     if(d.geo&&inMA(+d.geo.lat,+d.geo.lng))data.geo={lat:+(+d.geo.lat).toFixed(6),lng:+(+d.geo.lng).toFixed(6),url:String(d.geo.url||'').slice(0,300)};
     id=id||freeId('acc',d.name);
   }else if(e.kind==='exc'){

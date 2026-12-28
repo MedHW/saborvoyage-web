@@ -503,6 +503,28 @@ function slot_text(array $d, string $l): string {
           'h2' => ['fr' => 'Deux heures après le lever du soleil', 'en' => 'Two hours after sunrise', 'es' => 'Dos horas después del amanecer', 'ar' => 'بعد شروق الشمس بساعتين']];
     return $m[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
 }
+/* Règle de réservation d'un appartement (champs de l'unité, réglés dans l'admin) :
+   lead = jours d'avance minimum (0 = le jour même), cut = heure limite du jour même (1 à 24, 24 = sans limite, heure du Maroc),
+   from = premier jour d'arrivée possible, ahead = mois d'avance maximum (0 = sans limite). Sans règle : comme avant, dès aujourd'hui. */
+function acc_rule_clean(array $un): array {
+    $lead = max(0, min(30, (int)($un['lead'] ?? 0))); $cut = (int)($un['cut'] ?? 24); if ($cut < 1 || $cut > 24) $cut = 24;
+    $ahead = max(0, min(24, (int)($un['ahead'] ?? 0))); $from = (string)($un['from'] ?? '');
+    if (!preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $from, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) $from = '';
+    unset($un['lead'], $un['cut'], $un['from'], $un['ahead']);
+    if ($lead) $un['lead'] = $lead; elseif ($cut < 24) $un['cut'] = $cut;
+    if ($from !== '') $un['from'] = $from;
+    if ($ahead) $un['ahead'] = $ahead;
+    return $un;
+}
+/** Première et dernière date d'arrivée que la règle accepte : ['first' => Y-m-d, 'last' => Y-m-d ou null]. */
+function acc_window(array $u, ?DateTimeImmutable $now = null): array {
+    $now ??= new DateTimeImmutable('now', new DateTimeZone('Africa/Casablanca'));
+    $r = acc_rule_clean($u); $lead = (int)($r['lead'] ?? 0);
+    if (!$lead && isset($r['cut']) && (int)$now->format('G') >= $r['cut']) $lead = 1;
+    $first = $now->modify("+$lead days")->format('Y-m-d');
+    if (isset($r['from']) && $r['from'] > $first) $first = $r['from'];
+    return ['first' => $first, 'last' => isset($r['ahead']) ? $now->modify('+' . $r['ahead'] . ' months')->format('Y-m-d') : null];
+}
 function price_booking(array $in): array {
     $kind = (string)($in['kind'] ?? '');
     $today = today_ma();
@@ -515,6 +537,8 @@ function price_booking(array $in): array {
         $n = nights_between($a, $b);
         if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
+        $w = acc_window($u);   // règle de l'appartement : avance minimum, date d'ouverture, mois d'avance
+        if (!essai_bypass() && ($a < $w['first'] || ($w['last'] !== null && $a > $w['last']))) throw new BookingError('Cette date d\'arrivée n\'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'first' => $w['first'], 'last' => $w['last']]);
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         $arr = (string)($in['arr'] ?? '15:00'); if (!preg_match('/^(1[5-9]|2[0-3]):[0-5]\d$|^00:00$/', $arr)) $arr = '15:00';
         $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b, sg_rules());
