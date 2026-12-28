@@ -8,7 +8,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe (ser
 $tmp = sys_get_temp_dir() . '/sv_perms_' . getmypid(); mkdir($tmp);
 $pa = (int)(getenv('SV_PORT') ?: 8791); $pc = $pa + 1; $A = "http://127.0.0.1:$pa"; $C = "http://127.0.0.1:$pc";
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => getenv('SV_DSN') ?: "sqlite:$tmp/t.db", 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null,
-    'secret' => 'test-secret', 'essai_env' => true, 'admin_url' => $A, 'calendar_url' => $C, 'public_url' => 'https://saborvoyage.test/', 'payments' => ['gateway' => 'none'], 'notify_email' => 't@example.com', 'mail_from' => 'n@example.com', 'files_dir' => "$tmp/files"], true) . ';');
+    'secret' => 'test-secret', 'essai_env' => true, 'admin_url' => $A, 'calendar_url' => $C, 'public_url' => 'https://saborvoyage.test/', 'payments' => ['gateway' => 'none'], 'notify_email' => 't@example.com', 'mail_from' => 'n@example.com', 'files_dir' => "$tmp/files", 'gs_fixture' => "$root/tests/gs_fixture"], true) . ';');
 $srv = [];
 register_shutdown_function(function () use ($conf, &$srv, $tmp) { @unlink($conf); foreach ($srv as $s) proc_terminate($s); foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? @rmdir((string)$f) : @unlink((string)$f); @rmdir($tmp); });
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis'] as $f) require_once "$root/src/$f.php";
@@ -102,6 +102,13 @@ foreach (['guesser.js', 'guesser.css'] as $f) ok(md5_file("$root/assets/$f") ===
 $g = admin('jefe'); $tok = preg_match('/data-csrf="([^"]+)"/', $g->go("$A/guesser")[1], $mm) ? $mm[1] : '';
 [$c] = $g->put("$A/guesser/event", ['do' => 'add', 'title' => 'x', 'd1' => '2027-03-01'], 'malo'); ok($c !== 200, "guesser admin · sin token válido → $c");
 [$c, , $js] = admin('jefe')->go("$A/guesser/data"); ok($c === 200 && count($js['days'] ?? []) === 365 && min(array_column($js['days'], 's')) === 1 && max(array_column($js['days'], 's')) === 10 && count($js['hours']['air'] ?? []) === 24 && ($js['demo'] ?? null) === true, 'guesser · dirección recibe 365 días con nota 1–10 y 24 horas por lugar');
+$tomG = $js['tomorrow']; $src = array_column($js['sources'], 'on', 'k');
+ok(($js['wx'][$tomG] ?? null) === ['lo' => 7, 'hi' => 19, 'mm' => 6.5, 'sky' => 'rain'] && in_array(['k' => 'wx', 'n' => 'Pluie'], $js['days'][1]['w'], true), 'guesser · tiempo de mañana leído (mín, máx, lluvia) y la lluvia entra en la nota');
+ok($js['hours']['air'][9] === 2 && $js['hours']['air'][10] === 0 && $js['hours']['air'][14] === 1 && $js['hours']['air'][22] === 1 && array_sum($js['hours']['air']) === 5 && $js['cancel'] === 1 && $js['units']['air'] === 'fl', 'guesser · vuelos por hora, sin el cancelado ni el repetido');
+ok(in_array(array_sum($js['hours']['rail']), [9, 10], true) && $js['units']['rail'] === 'tn' && $js['ex'] === ['city'], 'guesser · trenes del día de la semana; solo la ciudad queda de ejemplo');
+ok($js['traffic'] === ['min' => 25, 'base' => 18, 'lvl' => 1] && $src['flights'] && $src['rail'] && $src['weather'] && $src['traffic'], 'guesser · tráfico aeropuerto → centro y las cuatro fuentes encendidas');
+ok(!str_contains(json_encode($js), 'fixture') && !str_contains(json_encode($js), 'key":'), 'guesser · ninguna clave viaja al navegador');
+ok((int)nt_meta_get('gs:fln:' . gmdate('Y-m')) === 2 && (int)nt_meta_get('gs:trn:' . gmdate('Y-m-d')) === 1, 'guesser · una sola tanda de llamadas, el resto sale de la caché');
 $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200 && !str_contains($t, 'Dupont'), "admin · sin sesión · $p → $c"); }
 $b = admin('recep'); [$cu0, $t] = $b->go("$A/users"); ok($cu0 === 403 && !str_contains($t, 'Chofer') && !str_contains($t, 'Jefe'), 'recepción: Équipe cerrada (solo propietario y dirección gestionan cuentas)');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
