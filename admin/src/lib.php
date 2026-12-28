@@ -384,6 +384,28 @@ function exc_split(string $t): array {
     $o['s'] = $s;
     return $o;
 }
+/** 28-12 (décision de Mohamed) : toutes les activités qui ont une formule privée ET un prix en groupe passent en privé à prix fixe :
+ *  900 MAD pour 1 à 2 personnes, puis 200 MAD par voyageur supplémentaire. Une seule fois ; ensuite l'équipe règle chaque fiche
+ *  dans « Paramètres de prix ». Les prix privés d'avant (par personne) restent dans meta `bak_exc_fix900` (JSON id → prix). */
+function exc_fix900_migrate(bool $again = false): void {
+    static $done = false;
+    if ($done && !$again) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_fix900_v1'])->fetch()) return;
+        $old = [];
+        foreach (q("SELECT id FROM docs WHERE kind='exc'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $id = (string)$id; $d = doc_get('exc', $id);
+            if (!$d || (float)($d['g'] ?? 0) <= 0 || (float)($d['p'] ?? 0) <= 0 || isset($d['pe'])) continue;
+            $old[$id] = $d['p'];
+            $d['p'] = 900; $d['pn'] = 2; $d['pe'] = 200;
+            doc_put('exc', $id, $d, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_fix900', json_encode($old, JSON_UNESCAPED_UNICODE)]);
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_v1', gmdate('Y-m-d H:i:s') . ' · ' . count($old)]);
+    } catch (Throwable $e) { error_log('exc_fix900_migrate: ' . $e->getMessage()); }
+}
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -651,6 +673,7 @@ function doc_all(): array {
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
+    exc_fix900_migrate();
     geo_seed_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
@@ -689,7 +712,7 @@ function catalogue(): array {
     foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => array_map(fn($b) => ['a' => $b['a'], 'b' => $b['b']], $c['blocks'] ?? [])]; // sin notas ni origen: solo fechas
     $d['cal'] = $cal ?: new stdClass();
     $px = [];
-    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? []]; // sin historial
+    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
@@ -777,7 +800,10 @@ function px_clean(array $d): array {
         $h[] = ['at' => mb_substr((string)($e['at'] ?? ''), 0, 20), 'by' => mb_substr((string)($e['by'] ?? ''), 0, 40), 't' => mb_substr((string)($e['t'] ?? ''), 0, 160), 'a' => $dt($e['a'] ?? null) ? $e['a'] : '', 'b' => $dt($e['b'] ?? null) ? $e['b'] : '',
                 'from' => is_numeric($e['from'] ?? null) ? round((float)$e['from'], 2) : null, 'to' => is_numeric($e['to'] ?? null) ? round((float)$e['to'], 2) : null];
     }
-    return ['days' => (object)$days, 'seasons' => $ss, 'hist' => $h];
+    $off = [];   // jours fermés (excursions et attractions)
+    foreach ((array)($d['off'] ?? []) as $k => $v) if ($dt($k) && $k >= $old && !empty($v) && count($off) < 800) $off[$k] = 1;
+    ksort($off);
+    return ['days' => (object)$days, 'seasons' => $ss, 'off' => (object)$off, 'hist' => $h];
 }
 
 /** Limpia un documento de avis recibido del navegador (tipos, largos, enlace solo de booking.com). */

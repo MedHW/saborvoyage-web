@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* DGM · Département de Gestion des Modifications.
    Une « modification » = un ITEM rattaché à une réservation : CODE-M1, CODE-M2… (changement de date, coordonnées, annulation).
    Le client la demande depuis « Gérer ma réservation » (lien du courriel de confirmation) ; le serveur applique TOUJOURS les règles de délai :
@@ -84,12 +85,13 @@ function dgm_t(string $lang, string $k, array $v = []): string {
        'f_from' => 'نقطة الانطلاق', 'f_to' => 'الوجهة', 'f_pick' => 'نقطة الانطلاق', 'f_hotel' => 'نقطة الانطلاق', 'f_pax' => 'الأشخاص', 'f_total' => 'المجموع', 'delta' => 'فرق السعر', 'newtotal' => 'المجموع الجديد', 'moved' => 'تم تغيير البريد الإلكتروني لهذا الحجز. إذا لم تقوموا بهذا التغيير، أجيبوا على هذه الرسالة.',
        'st_cancel_full' => 'ملغى · استرداد خلال 14 يوماً', 'st_cancel_kept' => 'ملغى · المبلغ محتفظ به', 'st_applied' => 'مُطبَّق', 'st_pending' => 'في انتظار التأكيد', 'st_rejected' => 'مرفوض'],
     ];
+    $T += langx('dgm');
     $l = isset($T[$lang]) ? $lang : 'fr';
     $s = $T[$l][$k] ?? $T['fr'][$k] ?? $k;
     foreach ($v as $a => $b) $s = str_replace('{' . $a . '}', (string)$b, $s);
     return $s;
 }
-function dgm_lang(array $b): string { return in_array($b['lang'] ?? 'fr', ['fr', 'en', 'es', 'ar'], true) ? (string)$b['lang'] : 'fr'; }
+function dgm_lang(array $b): string { return site_lang($b['lang'] ?? 'fr'); }
 
 /* ---------- Champs modifiables et valeurs actuelles ---------- */
 /** Champs modifiables. 'sch' = horaire (soumis aux délais) ; 'ops' = coordonnées et détails (toujours possibles) ; 'own' = lieu et personnes, seulement en saisie manuelle du propriétaire. */
@@ -332,7 +334,7 @@ function dgm_pax(array $b): int { $d = $b['d'] ?? []; return (int)($d['guests'] 
 function dgm_signed(int $c): string { return ($c > 0 ? '+' : '−') . money(abs($c)); }
 /** Date et heure du Maroc d'un instant enregistré en UTC. */
 function dgm_at(string $utc): string { try { return (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format(strlen($utc) > 10 ? 'd/m/Y · H:i' : 'd/m/Y'); } catch (Throwable $e) { return $utc; } }
-function dgm_pax_label(string $lang): string { return ['en' => 'Guests', 'es' => 'Personas', 'ar' => 'الأشخاص'][$lang] ?? 'Personnes'; }
+function dgm_pax_label(string $lang): string { return ['en' => 'Guests', 'es' => 'Personas', 'ar' => 'الأشخاص'][$lang] ?? langx('pax')[$lang] ?? 'Personnes'; }
 function dgm_mail_client(array $b, array $m, string $kind): void {
     if (trim((string)$b['email']) === '') return;   // réservation externe sans e-mail
     try {
@@ -390,6 +392,8 @@ function dgm_plan(array $b, array $in, bool $manual = false, string $lang = ''):
     if ($b['status'] !== 'paid') throw new BookingError(dgm_t($lang, 'e_state'), 409);
     if (!$manual && !dgm_open($b)) throw new BookingError(dgm_t($lang, 'e_state'), 409);
     $new = dgm_clean($b, $in, $lang, $manual);
+    // jour fermé : le client ne peut pas le demander ; l'équipe garde la main
+    if (!$manual && $b['kind'] === 'exc' && isset($new['date']) && exc_closed(['id' => (string)$b['item_id']], (string)$new['date'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409);
     $fields = dgm_fields($b, $manual); $sch = array_values(array_filter(array_keys($new), fn($f) => $fields[$f] === 'sch'));
     $tot = null;   // nouveau total saisi par le propriétaire (facultatif)
     if ($manual && isset($in['total']) && is_scalar($in['total']) && trim((string)$in['total']) !== '') {
@@ -500,7 +504,7 @@ function dgm_client_state(array $b, string $lang): array {
 }
 /** Point d'entrée POST public. $in = JSON ; action = change | cancel. Renvoie le tableau JSON. */
 function dgm_public_post(array $b, array $in): array {
-    $lang = in_array($in['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$in['l'] : dgm_lang($b);
+    $lang = in_array($in['l'] ?? '', SITE_LANGS, true) ? (string)$in['l'] : dgm_lang($b);
     // les courriels de réponse partent dans la langue de la réservation, mais les messages d'erreur dans celle de la page
     try {
         ensure_bureau_schema();
@@ -521,7 +525,7 @@ function dgm_public_post(array $b, array $in): array {
 }
 /** « Où est mon lien ? » : n'envoie rien dans la réponse ; le lien part à l'adresse de la réservation si les données correspondent. */
 function dgm_find(string $ref, string $name, string $email, string $lang): array {
-    $lang = in_array($lang, ['fr', 'en', 'es', 'ar'], true) ? $lang : 'fr';
+    $lang = site_lang($lang);
     $ip = client_ip();
     $slot = function (string $k, int $max): bool { for ($i = 0; $i < $max; $i++) if (nt_claim($k . $i)) return true; return false; };
     if (!$slot('dgf' . substr(sha1($ip), 0, 14) . gmdate('YmdH'), 8)) return ['error' => dgm_t($lang, 'e_rate'), 'http' => 429];   // 8 essais par heure et par connexion

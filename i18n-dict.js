@@ -4,7 +4,11 @@
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
 "Voir sur Google Maps":["View on Google Maps", "Ver en Google Maps"],
+"Précédentes":["Previous", "Anteriores"],
+"Suivantes":["Next", "Siguientes"],
 "Complet":["Sold out", "Agotado"],
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":["This outing is not available that day. Please choose another date.", "Esta salida no está disponible ese día. Elija otra fecha."],
+"Prix par personne en MAD, selon le jour.":["Price per person in MAD, by day.", "Precio por persona en MAD, según el día."],
 "Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],
 /* carte des logements */
@@ -73,6 +77,8 @@ add({
 "Privée":["Private", "Privada"],
 "Vous partagez la sortie avec d'autres voyageurs.":["You share the trip with other travellers.", "Compartes la salida con otros viajeros."],
 "Rien que pour vous, jusqu'à 4 personnes.":["Just for you, up to 4 people.", "Solo para ti, hasta 4 personas."],
+"Prix en MAD, selon le jour.":["Price in MAD, by day.","Precio en MAD, según el día."],
+"Frais pour les voyageurs supplémentaires":["Fee for additional travellers","Suplemento por viajeros adicionales"],
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":["Quad biking, a camel ride in the evening light, then dinner and a show at camp.", "Quad, dromedario con la luz de la tarde, y después cena y espectáculo en el campamento."],
 "Sortie guidée sur les pistes du désert":["A guided ride on the desert tracks", "Salida guiada por las pistas del desierto"],
 "Balade à la tombée du jour":["A ride at dusk", "Paseo al caer la tarde"],
@@ -587,6 +593,8 @@ const rules=[
 /* excursions et attractions */
  [/^De (\d+) à (\d+) personnes\.?$/,m=>["From "+m[1]+" to "+m[2]+" people"+(m[0].endsWith('.')?'.':''),"De "+m[1]+" a "+m[2]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>["Up to "+m[1]+" people"+(m[0].endsWith('.')?'.':''),"Hasta "+m[1]+" personas"+(m[0].endsWith('.')?'.':'')]],
+ [/^(Prix )?pour 1 (?:à (\d+) personnes|personne)$/,m=>[(m[1]?'Price for ':'for ')+(m[2]?'1 to '+m[2]+' people':'1 person'),(m[1]?'Precio para ':'para ')+(m[2]?'1 a '+m[2]+' personas':'1 persona')]],
+ [/^(.+) par voyageur supplémentaire$/,m=>[m[1]+' per additional traveller',m[1]+' por viajero adicional']],
  [/^Jusqu'au (\d{2}\/\d{2}\/\d{4})$/,m=>['Until '+m[1],'Hasta el '+m[1]]],
  [/^(\d+) à (\d+) h$/,m=>[m[1]+' to '+m[2]+' h',m[1]+' a '+m[2]+' h']],
  [/^(\d+) avis · Booking\.com$/,m=>[m[1]+' reviews · Booking.com',m[1]+' opiniones · Booking.com']],

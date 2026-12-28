@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Recordatorio al cliente el dia antes + reenvio de la confirmacion por WhatsApp.
    - /cron/rappels?t=<clave> (cron de Hostinger, cada hora): a partir de las 17:00 (hora de Marruecos) envia un correo corto
      a cada cliente cuyo servicio es MANANA. Cada envio queda marcado en la tabla meta (nunca se repite).
@@ -8,7 +9,7 @@ declare(strict_types=1);
 const REM_FROM_HOUR = 17;
 
 function rem_tomorrow(): string { return (new DateTime('tomorrow', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
-function rem_lang(array $b): string { return in_array($b['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$b['lang'] : 'fr'; }
+function rem_lang(array $b): string { return site_lang($b['lang'] ?? ''); }
 function rem_wa(): string { return trim((string)((doc_get('site', 'main') ?? [])['wa'] ?? '')); }
 
 /** Textos del recordatorio. Cortos a proposito: la gente no lee. */
@@ -39,6 +40,7 @@ function rem_texts(string $lang): array {
                  'in_exc' => 'موعد الرحلة غداً. المرجو أن تكونوا جاهزين قبل موعد الانطلاق بدقائق.',
                  'late' => 'تأخر أو أمر طارئ؟ راسلونا عبر واتساب.', 'subject' => 'غداً', 'hello' => 'مرحباً', 'confirm' => 'تم تأكيد الحجز', 'bye' => 'Sabor Voyage · Keep travel simple', 'bill' => 'فاتورتكم:'],
     ];
+    $D += langx('rem');
     return $D[isset($D[$lang]) ? $lang : 'fr'];
 }
 
@@ -56,7 +58,7 @@ function rem_content(array $b, string $leg = 'o'): array {
     $intro = $leg === 'r' ? $T['in_ret'] : $T['in_' . ($b['kind'] === 'transfer' ? 'transfer' : ($b['kind'] === 'chauf' ? 'chauf' : ($b['kind'] === 'acc' ? 'acc' : 'exc')))];
     $rows = voucher_lines($b, $lang, false);
     if ($leg === 'r' && $b['kind'] === 'transfer' && !empty($d['to'])) {   // regreso: se recoge donde se dejo
-        $w = ['fr' => ['Prise en charge', 'Destination'], 'en' => ['Pick-up', 'Destination'], 'es' => ['Recogida', 'Destino'], 'ar' => ['نقطة الانطلاق', 'الوجهة']][$lang];
+        $w = ['fr' => ['Prise en charge', 'Destination'], 'en' => ['Pick-up', 'Destination'], 'es' => ['Recogida', 'Destino'], 'ar' => ['نقطة الانطلاق', 'الوجهة']][$lang] ?? langx('rem_legs')[$lang];
         $bal = (int)$b['total_c'] - (int)$b['paid_c']; $rest = $bal > 0 ? [end($rows)] : [];
         $rows = array_merge([$rows[0], $rows[1], [$w[0], $d['to']['name'] . ' · ' . ldatetime((string)$d['rdate'], (string)$d['rtime'], $lang)], [$w[1], $d['from']['name']]], $rest);
     }
@@ -92,7 +94,7 @@ function wa_confirm_text(array $b): string {
     $intro = preg_replace('/\s*[^.!?。]*(PDF)[^.!?。]*[.!?。]?\s*$/u', '', $M['voucher_intro']) ?: $M['voucher_intro'];
     $t = '*' . $M['voucher_title'] . "*\n" . $T['hello'] . ' ' . $b['customer_name'] . ",\n" . $intro . "\n\n";
     foreach (voucher_lines($b, $lang) as $r) $t .= '▪ ' . $r[0] . ' : ' . $r[1] . (isset($r[2]) ? ' ' . $r[2] : '') . "\n";
-    if (!empty($b['code'])) $t .= '▪ ' . ['fr' => 'Code', 'en' => 'Code', 'es' => 'Código', 'ar' => 'الرمز'][$lang] . ' : ' . $b['code'] . "\n";
+    if (!empty($b['code'])) $t .= '▪ ' . (['fr' => 'Code', 'en' => 'Code', 'es' => 'Código', 'ar' => 'الرمز'][$lang] ?? langx('code')[$lang]) . ' : ' . $b['code'] . "\n";
     try { ensure_bureau_schema(); foreach (invoices_of($b) as $i) if ($i['type'] === 'FA') { $t .= "\n" . $T['bill'] . ' ' . admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $i['number'] . '.pdf?k=' . book_k($b['ref']) . "\n"; break; } } catch (Throwable $e) {}
     return $t . "\n" . $T['late'] . "\n" . $T['bye'];
 }

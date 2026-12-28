@@ -80,7 +80,7 @@ function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return
 function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
 function total(){
   if(B.kind==='acc')return PX.stay(pxDoc(),B.unit.p,B.a,B.b).total;
-  if(B.kind==='exc')return eprice(B.item,B.mode,B.d).price*B.n;
+  if(B.kind==='exc')return etotal(B.item,B.mode,B.d,B.n).total;
   return null;
 }
 const ARR=[];for(let h=15;h<24;h++)ARR.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');ARR.push('00:00');
@@ -89,6 +89,7 @@ function openBooking(kind,item,unit,avail){
   B={kind,item,unit,mode:kind==='exc'&&+item.g?'grp':'',step:1,n:kind==='exc'?Math.max(+item.min||1,Math.min(2,+item.max||2)):2,pay:'full',a:iso(addDays(today,14)),b:iso(addDays(today,18)),d:iso(addDays(today,7)),from:'Aéroport Marrakech-Menara',to:'',name:'',tel:'',mail:''};
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
+  if(kind==='exc'){for(let i=0;i<400&&exClosed(item,B.d);i++)B.d=iso(addDays(new Date(B.d+'T12:00'),1))}   // premier jour ouvert
   if(avail&&kind==='acc'&&window.Avail)B.step=0;
   render();bk.hidden=false;document.body.classList.add('k-lock');
   window.Stats&&Stats.bo(kind==='tr'?'tr':kind,item&&item.id,B.unit&&B.unit.id);
@@ -100,7 +101,9 @@ function summary(){
   const dd0=PRM()?Promo.disc(t,B.kind,B.pay):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
   const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode,B.d).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
-  return '<div class="k-sum"><div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>'+
+  const ex=B.kind==='exc'?etotal(B.item,B.mode,B.d,B.n):null,fx=ex&&ex.fix;
+  const rows=fx?(fx.n?'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+money(ex.price)+'</b></div><div class="k-row"><span><span>Frais pour les voyageurs supplémentaires</span><small>'+fx.n+' × '+money(fx.extra)+'</small></span><b>'+money(fx.n*fx.extra)+'</b></div><div class="k-row"><span>Total</span><b>'+payAmt(t)+'</b></div>':'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+payAmt(t)+'</b></div>'):'<div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>';
+  return '<div class="k-sum">'+rows+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+splitTxt(dep,t-dep,'sur place')+'</span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
@@ -117,8 +120,8 @@ function render(){
       h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
       h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
-      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>'<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(eprice(it,m[0],B.d).price)+'</em><small>'+m[3]+'</small></button>').join('')+'</div></div>';
-      h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today)})+'</div>'+
+      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>{const e=eprice(it,m[0],B.d),pf=eprice(it,'priv',B.d).fix;return '<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(e.price)+'</em>'+(e.fix?'<small>'+fixNote(e.fix)+'</small>':pf?'<small>Par personne</small>':'')+'<small>'+m[3]+'</small></button>'}).join('')+'</div></div>';
+      h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today),src:'exc:'+it.id})+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div>'+(B.kind==='exc'&&+it.min>1?'<p class="k-note">Cette sortie se réserve à partir de '+(+it.min)+' personnes.</p>':'')+'</div></div>';
       if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
       else h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
@@ -132,7 +135,7 @@ function render(){
     const c=B.kind==='acc'&&B.unit?clash(it,B.unit,B.a,B.b):null;
     if(c&&window.Stats)Stats.err('Ce logement est déjà réservé',{x:B.a});
     if(c)h+='<p class="k-err">Ce logement est déjà réservé du '+frd(c.a)+' au '+frd(c.b)+'. Choisissez d\'autres dates ou un autre appartement.</p>';
-    h+=summary()+'<button class="k-go" data-go="2"'+(c?' disabled':'')+'>Continuer</button>';
+    h+=summary()+(B.kind==='exc'&&exClosed(it,B.d)?'<p class="k-err">Cette sortie n\'est pas proposée ce jour-là. Choisissez une autre date.</p>':'')+'<button class="k-go" data-go="2"'+(c||(B.kind==='exc'&&exClosed(it,B.d))?' disabled':'')+'>Continuer</button>';
   }else if(B.step===2){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
@@ -256,25 +259,48 @@ function allPhotos(r){return r.units.flatMap(u=>u.ph)}
 function findAcc(id){return SV.acc.find(r=>r.id===id)}
 /* Prix d'une excursion ou attraction : la promotion fixe (sans code) s'applique si elle est activée et dans sa période.
    Même règle que exc_price() côté serveur, qui est celle qui compte au paiement. */
-/* Attractions : prix par défaut de la fiche, ou prix du jour / de la saison du calendrier (docs px « x-… », comme exc_day_base() côté serveur).
+/* Excursions et attractions : prix par défaut de la fiche, ou prix du jour / de la saison du calendrier (docs px « x-… », comme exc_day_base() côté serveur).
    Avec une date : le prix de ce jour. Sans date : le plus bas des 12 prochains mois, c'est le « à partir de » des fiches. */
 function exBase(x,m,d){
   const g=+x.g||0,p=+x.p||0,def=m==='grp'&&g?g:m==='priv'?p:(g?Math.min(p,g):p);
-  if(x.t!=='att'||!window.PX||!window.SV||!SV.px)return def;
+  if(!window.PX||!window.SV||!SV.px)return def;
   const ks=m==='grp'&&g?['grp']:(m==='priv'||!g)?['priv']:['grp','priv'];
   const night=(k,dd)=>{const b=k==='grp'?g:p,doc=SV.px['x-'+x.id+(k==='grp'?'-g':'')+'--u'];return doc?PX.night(doc,b,dd,false).p:b};
   const one=dd=>Math.min(...ks.map(k=>night(k,dd)));
   if(d)return one(d)||def;
-  let b=Infinity;for(let i=0;i<366;i++){const v=one(iso(addDays(today,i)));if(v>0&&v<b)b=v}
+  let b=Infinity;for(let i=0;i<366;i++){const dd=iso(addDays(today,i));if(exClosed(x,dd))continue;const v=one(dd);if(v>0&&v<b)b=v}   // un jour fermé ne donne pas le « à partir de »
   return isFinite(b)?b:def;
 }
-function eprice(x,m,d){
-  const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct;
-  const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to);
-  return on?{base,pct:v,price:Math.round(base*(100-v)/100),label:pr.label||''}:{base,pct:0,price:base,label:''};
+/* Jour fermé par l'équipe (doc px de la formule unique/privée, liste off) : le serveur le refuse aussi. */
+function exClosed(x,d){const doc=window.SV&&SV.px&&SV.px['x-'+x.id+'--u'];return !!(doc&&doc.off&&doc.off[d])}
+/* Source du calendrier de date d'une excursion : jours fermés grisés, prix du jour sous le chiffre. */
+window.CalSrc=function(s){
+  const m=/^exc:(.+)$/.exec(s||'');if(!m)return null;const x=findExc(m[1]);if(!x)return null;
+  const mode=()=>B.mode||'';
+  return {closed:d=>exClosed(x,d),price:d=>{const p=eprice(x,mode()||(+x.g?'grp':'priv'),d).price;return p?String(Math.round(p)):''},note:eprice(x,mode()||(+x.g?'grp':'priv'),'').fix?'Prix en MAD, selon le jour.':'Prix par personne en MAD, selon le jour.'};
+};
+/* Formule privée à prix fixe : `p` vaut pour 1 à `pn` personnes, `pe` par voyageur supplémentaire (exc_fix() côté serveur).
+   Sans `pe` dans la fiche, le prix reste par personne. Jamais pour la formule en groupe ni pour le « à partir de » de deux formules. */
+function exFix(x,m){
+  if(+x.g>0&&m!=='priv')return null;
+  if(x.pe==null||x.pe===''||!(+x.pe>=0))return null;
+  return {incl:Math.max(1,Math.min(20,Math.round(+x.pn)||1)),extra:+x.pe};
 }
+function eprice(x,m,d){
+  const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct,f=exFix(x,m);
+  const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to),cut=n=>on?Math.round(n*(100-v)/100):n;
+  return {base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra)}:null};
+}
+/* Total pour n personnes : par personne, ou prix fixe + voyageurs supplémentaires. Même règle que exc_total() côté serveur. */
+function etotal(x,m,d,n){
+  const e=eprice(x,m,d);if(!e.fix)return {...e,total:e.price*n};
+  const k=Math.max(0,n-e.fix.incl);return {...e,fix:{...e.fix,n:k},total:e.price+k*e.fix.extra};
+}
+/* « Prix pour 1 à 2 personnes » et « 200 MAD par voyageur supplémentaire » : deux textes courts, traduits par règle. */
+function fixTxt(f,cap){return (cap?'Prix pour ':'pour ')+(f.incl>1?'1 à '+f.incl+' personnes':'1 personne')}
+function fixNote(f){return '<span>'+fixTxt(f,1)+'</span> · <span>'+money(f.extra)+' par voyageur supplémentaire</span>'}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
-window.K={eprice,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
+window.K={eprice,etotal,fixTxt,fixNote,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
 /* data-photos="acc:majorelle" | "unit:majorelle:2" | "exc:agafay", data-book="acc:id[:unit]" | "exc:id" | "tr" */
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-photos]');

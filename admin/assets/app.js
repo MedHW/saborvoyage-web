@@ -97,12 +97,13 @@ function list(kind){
   const row=(x,i)=>{
     const th=acc?x.cover:x.ph[0],t=acc?x.name:x.n,nph=acc?x.units.reduce((n,u)=>n+u.ph.length,0):x.ph.length;
     const tags=acc?[]:[x.t==='att'?'Attraction':'',x.special?'<em>Spéciale</em>':'',x.promo&&x.promo.on?'<em>−'+(+x.promo.pct||0)+' %</em>':''].filter(Boolean);
+    const fxd=!acc&&x.pe!=null&&x.pe!=='';
     const sub=acc?[esc(x.loc||''),pl(x.units.length,'appartement')]:[esc(x.d||''),x.g>0?'privée ou en groupe':''];
     const price=acc?x.from:+x.p||0;
     return '<li class="tr-it tr-fl it" data-row="'+esc(x.id)+'"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(x.id)+'">'+
       (th?'<img class="it-ph" src="'+img(th)+'" alt="" loading="lazy">':'<span class="it-ph no">'+tsvg('photo')+'</span>')+
       '<span class="tr-w"><b>'+esc(t)+'</b><small>'+sub.filter(Boolean).join(' · ')+(nph?'':' · <em class="no">sans photo</em>')+'</small>'+(tags.length?'<span class="it-tg">'+tags.map(t=>t[0]==='<'?t:'<i>'+t+'</i>').join('')+'</span>':'')+'</span>'+
-      '<span class="it-p">'+(price?'<small>'+(acc?'dès':x.g>0?'privée':'')+'</small><b>'+money(price)+'</b><small>'+(acc?'la nuit':'par personne')+'</small>':'<small>Prix à fixer</small>')+'</span></button>'+
+      '<span class="it-p">'+(price?'<small>'+(acc?'dès':x.g>0?'privée':'')+'</small><b>'+money(price)+'</b><small>'+(acc?'la nuit':fxd?'prix fixe':'par personne')+'</small>':'<small>Prix à fixer</small>')+'</span></button>'+
      '<span class="tr-ord"><button type="button" data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter '+esc(t)+'"'+(i?'':' disabled')+'>'+tsvg('up')+'</button><button type="button" data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre '+esc(t)+'"'+(i<L.length-1?'':' disabled')+'>'+tsvg('down')+'</button></span></li>';
   };
   return '<div class="sv-head"><div><h2>'+m.tab+'</h2><p>Touchez une ligne pour la modifier. L\'ordre est celui du site.</p></div><button type="button" class="sv-btn" data-act="new">'+tsvg('plus')+(acc?'Ajouter une résidence':'Ajouter')+'</button></div>'+
@@ -289,7 +290,9 @@ function editor(){
       '<div class="sv-2">'+fld('Durée','d',d.d,{ph:'8 h'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
       sel('Disponibilité','soldout',d.soldout?'1':'',[['','Disponible : on peut réserver'],['1','Complet : affiché « Complet », réservation impossible (site et serveur)']])+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+'</section>'+
-      '<section class="sv-sec"><h3>Prix et places</h3><div class="sv-2">'+fld('Privée, par personne (MAD)','p',d.p||'',{num:1})+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+
+      '<section class="sv-sec"><h3>Paramètres de prix</h3><div class="sv-2">'+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+fld('Privée, prix (MAD)','p',d.p||'',{num:1,hint:'Prix fixe pour les personnes incluses. Sans frais par voyageur supplémentaire, c\'est un prix par personne.'})+
+      fld('Personnes incluses dans le prix privé','pn',d.pn||'',{num:1,ph:'2',hint:'De 1 à ce nombre de personnes, le client paie le prix privé.'})+fld('Frais par voyageur supplémentaire (MAD)','pe',d.pe??'',{num:1,ph:'200',hint:'Pour chaque personne au-delà. Vide : le prix privé se compte par personne.'})+'</div></section>'+
+      '<section class="sv-sec"><h3>Places</h3><div class="sv-2">'+
       fld('Personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'En dessous, la réservation est refusée et le client voit une phrase d\'explication.'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
       '<section class="sv-sec"><h3>Réservation et fiche</h3>'+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
@@ -322,12 +325,13 @@ function editor(){
 
 /* ---------- calendars ---------- */
 const SRCS=['airbnb','booking','autre','manuel','site'];
+const srcN=b=>b.src==='site'&&b.x?'Réservation externe':(SRC[b.src]||b.src);
 function calKey(){return A.cal.acc+'--'+A.cal.unit}
 function calOf(k){const c=SV().cal[k]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice(),sync:c.sync||{}}}
 function calDoc(){return calOf(calKey())}
 const cover=(blocks,s)=>blocks.filter(k=>k.a<=s&&s<k.b);
 const cellCls=(blocks,s)=>{const c=cover(blocks,s);if(!c.length)return '';const src=new Set(c.map(x=>x.src));return src.size>1?' class="c-conf"':' class="b-'+esc(c[0].src)+'"'};
-const cellTip=(blocks,s)=>cover(blocks,s).map(x=>SRC[x.src]||x.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
+const cellTip=(blocks,s)=>cover(blocks,s).map(srcN).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
 function conflictsOf(blocks,from){const o=[];blocks.forEach((x,i)=>blocks.slice(i+1).forEach(y=>{if(x.src===y.src)return;const a=x.a>y.a?x.a:y.a,b=x.b<y.b?x.b:y.b;if(a<b&&b>from)o.push({a,b,x:x.src,y:y.src})}));return o}
 function ago(at){if(!at)return '';const m=Math.max(0,Math.round((Date.now()-Date.parse(at.replace(' ','T')+'Z'))/60000));return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
 const PLAT={airbnb:{n:'Airbnb',c:'#E8505B',g:'A',ph:'https://www.airbnb.fr/calendar/ical/…'},booking:{n:'Booking.com',c:'#1D4FA3',g:'B',ph:'https://ical.booking.com/v1/export?t=…'},autre:{n:'Autre plateforme',c:'#8A5BB5',g:'+',ph:'https://… (Abritel, Vrbo, Google Agenda…)'}};
@@ -399,7 +403,7 @@ function calView(){
    '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+legend()+'</section>'+
   '<section class="sv-sec"><h3>Bloquer des dates à la main</h3><div class="sv-3"><label class="sv-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="sv-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="sv-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
    '<button type="button" class="sv-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
-  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
+  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(srcN(b))+(b.x?' · '+esc(b.x):'')+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
   overview()+
   (cron?'<section class="sv-sec"><h3>Lecture automatique (technique)</h3><p class="sv-hint">Pour une lecture garantie toutes les 15 minutes même sans visite, ajoutez dans Hostinger (Avancé › Tâches Cron, toutes les 15 minutes) cette commande :</p><label class="sv-f"><input readonly value="'+esc('wget -q -O /dev/null "'+cron+'"')+'" onfocus="this.select()"></label></section>':'');
 }
@@ -481,7 +485,9 @@ async function save(){
     const so=d.soldout?{soldout:true}:{};
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
     const sl=slotTxt(d.slots).split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
-    data={o,t:d.t==='att'?'att':'exc',...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
+    const fx=String(d.pe??'').trim()!==''&&+d.pe>=0;
+    if(fx&&!(Math.round(+d.pn)>=1)){toast('Indiquez combien de personnes sont incluses dans le prix privé.');return}
+    data={o,t:d.t==='att'?'att':'exc',...(fx?{pn:Math.min(20,Math.round(+d.pn)),pe:Math.round(+d.pe)}:{}),...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
@@ -653,7 +659,7 @@ root.addEventListener('click',async e=>{
   else if(act==='cal-add'){const a=root.querySelector('#cb-a').value,bb=root.querySelector('#cb-b').value,t=root.querySelector('#cb-t').value.trim();
     if(!a||!bb||bb<=a){toast('Choisissez une arrivée et un départ après l\'arrivée.');return}
     A.cal.m=a.slice(0,7);const r=await calApi('block',{a,b:bb,t});if(r)toast('Dates bloquées. Airbnb et Booking les recevront à leur prochaine lecture.')}
-  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k)await calApi('unblock',{a:k.a,b:k.b,src:k.src})}
+  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k){const r=await calApi('unblock',{a:k.a,b:k.b,src:k.src,t:k.t||''});if(r&&r.why==='resa')toast('Ces dates viennent d\'une réservation en cours : annulez la réservation et elles se libèrent seules.')}}
 });
 })();
 window.Admin.open();

@@ -21,7 +21,16 @@ ok(chauf_price($c, 'Casablanca', 'd5') === 999, 'prix saisi à la main conservé
 ok(chauf_price($c, 'Casablanca', 'd2') === 450, 'Casablanca d2 = 450');
 ok(chauf_price($c, 'Marrakech', 'd12') === 2400 && chauf_price($c, 'Marrakech', 'd2') === 400, 'Marrakech de base');
 ok(chauf_price($c, 'Ouarzazate', 'd8') === 1250 && chauf_price($c, 'Fès', 'd12') === 2500, 'coefficients 1,05');
-ok(count($c['cities']) === 8, 'les 8 villes sont proposées');
+ok(count($c['cities']) === 14, 'les 14 villes sont proposées');
+ok(chauf_price($c, 'Taghazout', 'd5') === 750 && chauf_price($c, 'Meknès', 'd8') === 1250 && chauf_price($c, 'Errachidia', 'd12') === 2500, 'Taghazout comme Agadir, Meknès et Errachidia à 1,05');
+ok(chauf_price($c, 'Tétouan', 'd2') === 450 && chauf_price($c, 'Chefchaouen', 'd5') === 850 && chauf_price($c, 'Mohammedia', 'd12') === 2650, 'Tétouan, Chefchaouen et Mohammedia à 1,1');
+ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['chauf_px_v2'])->fetch(), 'marqueur v2 posé');
+/* la ville du point de prise en charge vient des coordonnées */
+ok(chauf_city_of(33.6861, -7.3830) === 'Mohammedia' && chauf_city_of(33.7080, -7.3900) === 'Mohammedia', 'un point à Mohammedia compte comme Mohammedia');
+ok(chauf_city_of(33.5850, -7.6330) === 'Casablanca' && chauf_city_of(33.6060, -7.5300) === 'Casablanca', 'Casablanca (centre, Aïn Sebaâ) reste Casablanca');
+ok(city_of(33.6861, -7.3830) === 'Casablanca', 'transferts : Mohammedia garde le barème de Casablanca');
+ok(chauf_city_of(35.5700, -5.3700) === 'Tétouan' && chauf_city_of(33.8950, -5.5500) === 'Meknès' && chauf_city_of(35.1700, -5.2650) === 'Chefchaouen', 'Tétouan, Meknès, Chefchaouen reconnues');
+ok(chauf_city_of(31.9314, -4.4244) === 'Errachidia' && chauf_city_of(30.5450, -9.7090) === 'Taghazout' && chauf_city_of(30.4202, -9.5982) === 'Agadir', 'Errachidia, Taghazout reconnues ; Agadir reste Agadir');
 ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['chauf_px_v1'])->fetch(), 'marqueur posé');
 ok($c['lead_h'] === 12 && $c['lead'] === 720, 'délai 12 h par défaut');
 ok($c['km_extra'] == 5.0 && $c['cancel_days'] === 5, 'km en plus 5 MAD, annulation 5 jours');
