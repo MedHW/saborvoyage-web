@@ -201,6 +201,7 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
+        if (!$ur) $ur = app_owner_admin($au);   // propriétaire : son propre compte d'administration, sans mot de passe ni code (voir app_owner_admin)
         if (!$ur) json_out(['error' => 'forbidden'], 403);
         $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60));
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
