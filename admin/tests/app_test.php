@@ -278,7 +278,7 @@ $ins9 = fn($un, $role, $cals, $lvl, $scope) => db()->exec("INSERT INTO cal_users
 $ins9('gst', 'stays', '', 'view', 'maj'); $ins9('gst2', 'stays', '', 'view', 'otra'); $ins9('gtr', 'tours', '', 'view', 'agafay'); $ins9('gcv', 'coord', 'tr', 'view', ''); $ins9('gce', 'coord', 'tr,ex', 'edit', ''); $ins9('gnone', 'coord', '', 'view', '');
 $U9 = fn($un) => q('SELECT * FROM cal_users WHERE username=?', [$un])->fetch();
 ok(app_role($U9('gst')) === 'viewer' && app_role($U9('gtr')) === 'viewer' && app_role($U9('gcv')) === 'viewer' && app_role($U9('gce')) === 'admin' && app_role($U9('gnone')) === null, 'rol app: gestores y coordinación lectura = viewer; sin calendarios = sin acceso');
-ok(app_tabs($U9('exd')) === ['day', 'cal', 'veh', 'bank', 'msg', 'acc'] && app_tabs($U9('gst')) === ['day', 'cal', 'acc'] && app_tabs($boss9) === ['day', 'cal', 'alerts', 'team', 'gs', 'adm', 'acc'] && app_tabs($U9('gnone')) === [], 'pestañas por rol, las manda el servidor');
+ok(app_tabs($U9('exd')) === ['day', 'cal', 'veh', 'bank', 'msg', 'acc'] && app_tabs($U9('gst')) === ['day', 'cal', 'acc'] && app_tabs($boss9) === ['day', 'cal', 'alerts', 'team', 'adm', 'acc'] && app_tabs($U9('gnone')) === [], 'pestañas por rol, las manda el servidor');
 $sv9 = fn($un) => array_column(app_services($day9, null, $U9($un)), 'id');
 $rAcc2 = $mk9('acc', ['guests' => 1, 'nights' => 1, 'arr' => '16:00'], 'otra', 'Otra villa', $day9, ics_add_days($day9, 1));
 $rAcc3 = $mk9('acc', ['guests' => 2, 'nights' => 1, 'arr' => '17:00'], 'maj', 'Majorelle 2', $day9, ics_add_days($day9, 1));
