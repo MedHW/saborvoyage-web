@@ -4,11 +4,16 @@
    Cal.range({a,b,min,blocked,anchor,focus,onDone}) : arrivée / départ (logements). */
 (function(){
 const L=(window.I18N&&I18N.L)||'fr';
-const TAG={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn'}[L]||'fr-FR';
+const TAG={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn',de:'de-DE',ru:'ru-RU',zh:'zh-CN',ja:'ja-JP',ko:'ko-KR'}[L]||'fr-FR';
 const S={
  fr:{pick:'Choisir',arr:'Arrivée',dep:'Départ',date:'Date',time:'Heure',ok:'Valider',x:'Fermer',prev:'Mois précédent',next:'Mois suivant',n1:'nuit',nn:'nuits',selA:'Choisissez l\'arrivée',selB:'Choisissez le départ',busy:'Complet',hh:'Heure',mm:'Minutes',free:'Les dates barrées sont déjà réservées.'},
  en:{pick:'Choose',arr:'Check-in',dep:'Check-out',date:'Date',time:'Time',ok:'Confirm',x:'Close',prev:'Previous month',next:'Next month',n1:'night',nn:'nights',selA:'Choose check-in',selB:'Choose check-out',busy:'Unavailable',hh:'Hour',mm:'Minutes',free:'Crossed-out dates are already booked.'},
  es:{pick:'Elegir',arr:'Llegada',dep:'Salida',date:'Fecha',time:'Hora',ok:'Confirmar',x:'Cerrar',prev:'Mes anterior',next:'Mes siguiente',n1:'noche',nn:'noches',selA:'Elija la llegada',selB:'Elija la salida',busy:'No disponible',hh:'Hora',mm:'Minutos',free:'Las fechas tachadas ya están reservadas.'},
+ de:{pick:'Wählen',arr:'Anreise',dep:'Abreise',date:'Datum',time:'Uhrzeit',ok:'Bestätigen',x:'Schließen',prev:'Vorheriger Monat',next:'Nächster Monat',n1:'Nacht',nn:'Nächte',selA:'Anreise wählen',selB:'Abreise wählen',busy:'Nicht verfügbar',hh:'Stunde',mm:'Minuten',free:'Durchgestrichene Tage sind bereits gebucht.'},
+ ru:{pick:'Выбрать',arr:'Заезд',dep:'Выезд',date:'Дата',time:'Время',ok:'Подтвердить',x:'Закрыть',prev:'Предыдущий месяц',next:'Следующий месяц',n1:'ночь',nn:'ночей',selA:'Выберите дату заезда',selB:'Выберите дату выезда',busy:'Занято',hh:'Часы',mm:'Минуты',free:'Зачёркнутые даты уже забронированы.'},
+ zh:{pick:'选择',arr:'入住',dep:'退房',date:'日期',time:'时间',ok:'确认',x:'关闭',prev:'上个月',next:'下个月',n1:'晚',nn:'晚',selA:'请选择入住日期',selB:'请选择退房日期',busy:'不可订',hh:'时',mm:'分',free:'划线的日期已被预订。'},
+ ja:{pick:'選択',arr:'到着',dep:'出発',date:'日付',time:'時間',ok:'確定',x:'閉じる',prev:'前の月',next:'次の月',n1:'泊',nn:'泊',selA:'到着日をお選びください',selB:'出発日をお選びください',busy:'満室',hh:'時',mm:'分',free:'線の入った日はすでに予約済みです。'},
+ ko:{pick:'선택',arr:'도착',dep:'출발',date:'날짜',time:'시간',ok:'확인',x:'닫기',prev:'이전 달',next:'다음 달',n1:'박',nn:'박',selA:'도착일을 선택하세요',selB:'출발일을 선택하세요',busy:'예약 불가',hh:'시',mm:'분',free:'줄이 그어진 날짜는 이미 예약되었습니다.'},
  ar:{pick:'اختر',arr:'الوصول',dep:'المغادرة',date:'التاريخ',time:'الوقت',ok:'تأكيد',x:'إغلاق',prev:'الشهر السابق',next:'الشهر التالي',n1:'ليلة',nn:'ليالٍ',selA:'اختر تاريخ الوصول',selB:'اختر تاريخ المغادرة',busy:'غير متاح',hh:'الساعة',mm:'الدقائق',free:'التواريخ المشطوبة محجوزة.'}
 }[L]||{};
 const T=(k)=>S[k]||'';

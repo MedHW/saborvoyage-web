@@ -33,6 +33,30 @@ function admcal_assign_api(array $u): never {
     $col = $r !== '' ? (tc_colors([$r])[$r] ?? '') : '';
     json_out(['ok' => true, 'who' => $r, 'whoc' => $col]);
 }
+/** Tâche en plus (trajet ou excursion / attraction) saisie depuis le calendrier : réservation externe (DCR) + chauffeur attribué et prévenu + gain prévu au registre.
+    Direction seulement (propriétaire, gestionnaire) ; le gain, comme partout, ne se fixe que par le propriétaire. Les lieux viennent toujours du catalogue ou de Google. */
+function admcal_add_api(array $u): never {
+    $in = json_decode((string)file_get_contents('php://input'), true);
+    if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
+    if (!admcal_can_assign($u)) json_out(['error' => 'Votre rôle ne permet pas d\'ajouter une tâche.'], 403);
+    $k = (string)($in['kind'] ?? ''); if (!in_array($k, ['transfer', 'exc'], true)) json_out(['error' => 'Choisissez un trajet ou une excursion.'], 400);
+    $who = dcr_clean((string)($in['who'] ?? ''), 80);
+    if ($who === '' || !in_array($who, array_column(tc_drivers(), 'name'), true)) json_out(['error' => 'Choisissez le chauffeur.'], 400);
+    $gainRaw = trim((string)($in['gain'] ?? '')); $gain = null; $canGain = function_exists('bank_allowed') && bank_allowed($u) && function_exists('bank_plan_set');
+    if ($gainRaw !== '' && !$canGain) json_out(['error' => 'Seul le propriétaire fixe le gain du chauffeur.'], 403);
+    if ($canGain) {
+        if ($gainRaw === '') json_out(['error' => 'Indiquez le gain du chauffeur pour cette tâche.'], 400);
+        $gain = bank_amount_in($gainRaw); if ($gain === null || $gain < 0) json_out(['error' => 'Gain invalide.'], 400);
+    }
+    $in['kind'] = $k; $in['src'] = 'Calendrier';
+    try { $ref = dcr_create($in, $u); } catch (BookingError $e) { json_out(['error' => $e->getMessage()], 400); }
+    $b = booking_get($ref); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+    $evs = dcr_events($ref, $k, ($d['trip'] ?? '') === 'ret'); $warn = '';
+    if (!dcr_assign($ref, $who, $u)) $warn = 'Le chauffeur n\'a pas pu être attribué : faites-le depuis la fiche.';
+    elseif ($canGain) foreach ($evs as $ev) if ($ge = bank_plan_set($ev, (string)($gain / 100), (string)$u['username'])) $warn = $ge;
+    audit('tache_extra', $u, 'booking', $ref, 'Tâche ajoutée depuis le calendrier, chauffeur ' . $who . ($canGain ? ', gain ' . money((int)$gain, 'MAD') . ' par trajet' : '') . '.');
+    json_out(['ok' => true, 'ref' => $ref, 'date' => (string)$b['starts_on'], 'warn' => $warn]);
+}
 function admcal_route(array $u, string $path): never {
     ensure_booking_schema(); ensure_tc_schema(); dgm_schema();
     if ($path === '/calendriers/cal.json') {
@@ -52,6 +76,7 @@ function admcal_route(array $u, string $path): never {
         $r = q("SELECT (SELECT COUNT(*) FROM bookings) b1, (SELECT COUNT(*) FROM bookings WHERE status='paid') b3, (SELECT COALESCE(MAX(updated_at),'') FROM bookings) b2, (SELECT COUNT(*) FROM cal_assign) a1, (SELECT COALESCE(MAX(updated_at),'') FROM cal_assign) a2, (SELECT COALESCE(MAX(id),0) FROM mods) m1, (SELECT COUNT(*) FROM mods WHERE status='pending') m2, (SELECT COALESCE(MAX(id),0) FROM bk_log) l1")->fetch();
         json_out(['v' => substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev')), 0, 12)]);   // app_rev : attributions, services, arrivées confirmées, noms et couleurs
     }
+    if ($path === '/calendriers/add') { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(['error' => 'méthode'], 405); admcal_add_api($u); }
     if ($path === '/calendriers/assign') { if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_out(['error' => 'méthode'], 405); admcal_assign_api($u); }
     if ($path === '/calendriers/next.json') {   // jour de la réservation payée la plus proche d'une date : un jour vide ne doit pas ressembler à une panne
         header('Cache-Control: no-store'); $a = is_string($_GET['after'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['after']) ? $_GET['after'] : today_ma();
@@ -67,12 +92,12 @@ function admcal_route(array $u, string $path): never {
         $mgr[] = ['name' => tc_label($c), 'role' => $c['role'], 'scope' => tc_scope($c)];
     $stays = array_map(fn($r) => trim((string)$r['name']) !== '' ? trim((string)$r['name']) : (string)$r['username'], q("SELECT name,username FROM cal_users WHERE active=1 AND role='stays' ORDER BY name, username")->fetchAll());
     $boot = ['today' => today_ma(), 'lang' => 'fr', 'assign' => admcal_can_assign($u), 'gain' => function_exists('bank_allowed') && bank_allowed($u), 'csrf' => csrf(), 'stays' => $stays, 'drivers' => $drivers, 'mgr' => $mgr, 'essai' => essai_env(),
-        'resa' => sup_allows($u, 'resa') && rcp_page($u, '/reservations'), 'mods' => function_exists('dgm_role_view') && dgm_role_view($u), 'sync' => sup_allows($u, 'calendriers')];
+        'resa' => sup_allows($u, 'resa') && rcp_page($u, '/reservations'), 'add' => admcal_can_assign($u), 'exc' => array_values(array_map(fn($e) => ['id' => (string)$e['id'], 'n' => (string)($e['n'] ?? $e['id'])], doc_all()['exc'])), 'mods' => function_exists('dgm_role_view') && dgm_role_view($u), 'sync' => sup_allows($u, 'calendriers')];
     $v = fn(string $f) => av($f);
     shell($u, 'cal', 'Calendrier',
-        '<link rel="stylesheet" href="/assets/svcal.css?v=' . $v('svcal.css') . '"><link rel="stylesheet" href="/assets/admcal.css?v=' . $v('admcal.css') . '">'
-        . '<div class="cdr"><header class="cdr-top"><h1>Calendrier</h1><a class="cdr-sync" href="/synchronisation">Synchronisation <span aria-hidden="true">→</span></a></header>'
+        '<link rel="stylesheet" href="/assets/svcal.css?v=' . $v('svcal.css') . '"><link rel="stylesheet" href="/assets/admcal.css?v=' . $v('admcal.css') . '"><link rel="stylesheet" href="/assets/dcr.css?v=' . $v('dcr.css') . '">'
+        . '<div class="cdr"><header class="cdr-top"><h1>Calendrier</h1>' . (admcal_can_assign($u) ? '<button type="button" class="cdr-add" id="cdr-add">+ Ajouter une tâche</button>' : '') . '<a class="cdr-sync" href="/synchronisation">Synchronisation <span aria-hidden="true">→</span></a></header>'
         . '<div class="cdr-tools" id="cdr-tools"></div><div id="cdr-cal" data-today="' . h(today_ma()) . '"></div></div>'
         . '<script id="cdrd" type="application/json">' . json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
-        . '<script defer src="/assets/svcal.js?v=' . $v('svcal.js') . '"></script><script defer src="/assets/admcal.js?v=' . $v('admcal.js') . '"></script>');
+        . '<script defer src="/assets/svcal.js?v=' . $v('svcal.js') . '"></script><script src="/assets/loc.js?v=' . $v('loc.js') . '"></script><script defer src="/assets/dcr.js?v=' . $v('dcr.js') . '"></script><script defer src="/assets/admcal.js?v=' . $v('admcal.js') . '"></script>');
 }

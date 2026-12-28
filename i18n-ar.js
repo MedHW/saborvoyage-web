@@ -4,6 +4,8 @@
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
 "Complet":"نفدت المقاعد",
+"Précédentes":"السابقة",
+"Suivantes":"التالية",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"المقاعد مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
 "Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":"هذه الرحلة غير متاحة في ذلك اليوم. اختاروا تاريخا آخر.",
 "Prix par personne en MAD, selon le jour.":"السعر للشخص الواحد بالدرهم، حسب اليوم.",

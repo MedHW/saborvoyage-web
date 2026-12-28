@@ -3,12 +3,17 @@
    (cache serveur 30 min, cache navigateur 30 min). Sans taux fiable, on affiche les dirhams seuls, jamais un taux inventé. */
 (function(){
 const L=document.documentElement.lang||'fr';
-const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn'}[L]||'fr-FR';
+const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn',de:'de-DE',ru:'ru-RU',zh:'zh-CN',ja:'ja-JP',ko:'ko-KR'}[L]||'fr-FR';
 const LIST=['MAD','EUR','USD','GBP','CAD','CHF','AUD','AED','SAR','QAR','KWD','SEK','NOK','DKK','JPY','CNY','TRY'];
 const T={
   fr:{lab:'Monnaie',note:(r,d,x)=>'Prix en dirhams (MAD). Conversion indicative au taux du '+d+' ('+x+') : le paiement et la facture sont toujours en MAD.',only:'Prix en dirhams (MAD). Le paiement et la facture sont en MAD.'},
   en:{lab:'Currency',note:(r,d,x)=>'Prices are in Moroccan dirhams (MAD). Conversion is indicative, at the rate of '+d+' ('+x+'): payment and invoice are always in MAD.',only:'Prices are in Moroccan dirhams (MAD). Payment and invoice are in MAD.'},
   es:{lab:'Moneda',note:(r,d,x)=>'Precios en dírhams (MAD). Conversión orientativa al cambio del '+d+' ('+x+'): el pago y la factura son siempre en MAD.',only:'Precios en dírhams (MAD). El pago y la factura son en MAD.'},
+  de:{lab:'Währung',note:(r,d,x)=>'Preise in marokkanischen Dirham (MAD). Unverbindliche Umrechnung zum Kurs vom '+d+' ('+x+'): Zahlung und Rechnung erfolgen immer in MAD.',only:'Preise in marokkanischen Dirham (MAD). Zahlung und Rechnung erfolgen in MAD.'},
+  ru:{lab:'Валюта',note:(r,d,x)=>'Цены указаны в марокканских дирхамах (MAD). Пересчёт ориентировочный, по курсу на '+d+' ('+x+'): оплата и счёт всегда в MAD.',only:'Цены указаны в марокканских дирхамах (MAD). Оплата и счёт в MAD.'},
+  zh:{lab:'货币',note:(r,d,x)=>'价格以摩洛哥迪拉姆（MAD）计。换算仅供参考，按 '+d+' 汇率（'+x+'）：支付与发票始终以 MAD 结算。',only:'价格以摩洛哥迪拉姆（MAD）计。支付与发票以 MAD 结算。'},
+  ja:{lab:'通貨',note:(r,d,x)=>'料金はモロッコ・ディルハム（MAD）建てです。換算額は '+d+' のレート（'+x+'）による目安で、お支払いと請求書は常に MAD です。',only:'料金はモロッコ・ディルハム（MAD）建てです。お支払いと請求書は MAD です。'},
+  ko:{lab:'통화',note:(r,d,x)=>'요금은 모로코 디르함(MAD) 기준입니다. 환산 금액은 '+d+' 환율('+x+')에 따른 참고용이며, 결제와 인보이스는 항상 MAD로 처리됩니다.',only:'요금은 모로코 디르함(MAD) 기준입니다. 결제와 인보이스는 MAD로 처리됩니다.'},
   ar:{lab:'العملة',note:(r,d,x)=>'الأسعار بالدرهم المغربي (MAD). التحويل تقريبي حسب سعر '+d+' ('+x+')، والدفع والفاتورة دائماً بالدرهم.',only:'الأسعار بالدرهم المغربي (MAD). الدفع والفاتورة بالدرهم.'}
 }[L]||{};
 let cur='MAD';try{const c=localStorage.getItem('sv-cur');if(LIST.includes(c))cur=c}catch(e){}

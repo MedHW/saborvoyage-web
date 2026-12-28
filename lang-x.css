@@ -1,0 +1,21 @@
+/* Allemand, russe, chinois, japonais et coréen : chargé par lang.php seulement dans ces langues.
+   Les polices du site (Plus Jakarta Sans, Instrument Serif) n'ont pas ces écritures : on passe aux polices
+   du système, sans rien télécharger de plus. Les titres gardent une police à empattements quand l'appareil en a une. */
+html:lang(zh){--x-sans:'Plus Jakarta Sans','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC',system-ui,sans-serif;
+ --serif:'Instrument Serif','Songti SC','Noto Serif SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif}
+html:lang(ja){--x-sans:'Plus Jakarta Sans','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo','Noto Sans JP','Noto Sans CJK JP',system-ui,sans-serif;
+ --serif:'Instrument Serif','Hiragino Mincho ProN','Yu Mincho','Noto Serif JP','Noto Serif CJK JP',Georgia,serif}
+html:lang(ko){--x-sans:'Plus Jakarta Sans','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;
+ --serif:'Instrument Serif','AppleMyungjo','Noto Serif KR','Noto Serif CJK KR',Georgia,serif}
+html:lang(zh),html:lang(ja),html:lang(ko){--k-font:var(--x-sans);--k-h:700 24px/1.3 var(--x-sans)}
+html:lang(zh) body,html:lang(ja) body,html:lang(ko) body,
+html:lang(zh) :is(button,input,select,textarea),html:lang(ja) :is(button,input,select,textarea),html:lang(ko) :is(button,input,select,textarea){font-family:var(--x-sans)}
+/* titres : un peu plus d'air, ces écritures sont plus hautes et plus denses que le latin */
+html:lang(zh) :is(h1,h2,h3),html:lang(ja) :is(h1,h2,h3),html:lang(ko) :is(h1,h2,h3){line-height:1.25!important;letter-spacing:0!important}
+html:lang(zh) .lg-tx h3,html:lang(ja) .lg-tx h3,html:lang(ko) .lg-tx h3{font-family:var(--serif)}
+/* coupure des lignes : jamais au milieu d'un mot en coréen, règles strictes en chinois et en japonais */
+html:lang(ko) body{word-break:keep-all;overflow-wrap:anywhere}
+html:lang(zh) body,html:lang(ja) body{line-break:strict;overflow-wrap:anywhere}
+/* russe et allemand : les mots sont longs, on laisse couper proprement plutôt que déborder */
+html:lang(ru) body,html:lang(de) body{overflow-wrap:break-word}
+html:lang(ru) :is(h1,h2,h3),html:lang(de) :is(h1,h2,h3){hyphens:auto;-webkit-hyphens:auto}

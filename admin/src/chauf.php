@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Voiture avec chauffeur privé (à l'heure) : réglages, prix, pages d'administration.
    Les prix sont fixés dans l'admin (doc « tarif/chauf ») par ville et par durée ; aucun prix n'est inventé : sans prix, la durée n'est pas proposée en ligne.
    Même règle que pour les autres services : le serveur recalcule tout, le navigateur n'envoie jamais un prix. */
@@ -80,7 +81,7 @@ function chauf_price(array $conf, string $city, string $dur): ?int {
 function chauf_dur_label(string $dur, string $lang = 'fr'): string {
     static $L = ['fr' => ['d2' => 'jusqu\'à 2 h', 'd5' => '4 à 5 h', 'd8' => '7 à 8 h', 'd12' => 'jusqu\'à 12 h'], 'en' => ['d2' => 'up to 2 h', 'd5' => '4 to 5 h', 'd8' => '7 to 8 h', 'd12' => 'up to 12 h'],
         'es' => ['d2' => 'hasta 2 h', 'd5' => '4 a 5 h', 'd8' => '7 a 8 h', 'd12' => 'hasta 12 h'], 'ar' => ['d2' => 'حتى ساعتين', 'd5' => 'من 4 إلى 5 ساعات', 'd8' => 'من 7 إلى 8 ساعات', 'd12' => 'حتى 12 ساعة']];
-    return ($L[$lang] ?? $L['fr'])[$dur] ?? $dur;
+    return ($L[$lang] ?? langx('chauf_dur')[$lang] ?? $L['fr'])[$dur] ?? $dur;
 }
 /** Réservation « chauffeur » : ville + durée + point de prise en charge (Google, vérifié par le serveur) + date et heure. */
 function chauf_price_booking(array $in): array {
