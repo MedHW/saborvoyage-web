@@ -137,6 +137,7 @@ function stats_ingest(): never {
         $src = in_array($j['r'] ?? '', ['direct', 'search', 'social', 'ads', 'email', 'other', 'site'], true) ? $j['r'] : '';
         // red del equipo: la visita se guarda pero nace marcada, así se puede devolver si la red era también de un cliente
         if (($net = st_team_net()) !== '' && !q('SELECT 1 FROM st_ev WHERE sid=? LIMIT 1', [$sid])->fetch()) st_mark([$sid], $net);
+        if (isset($j['a']) && function_exists('ads_note_visit')) ads_note_visit($sid, $j, $day);   // visite arrivée par une annonce : seul le code de campagne est gardé
         $ins = db()->prepare('INSERT INTO st_ev (d,h,sid,t,k,i,u,s,v,x,dev,lg,src,sv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,' . ST_SCHEMA . ')');
         $c = 0;
         foreach (array_slice($j['e'], 0, 25) as $e) {

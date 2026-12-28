@@ -15,6 +15,7 @@ require __DIR__ . '/src/resa_views.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
+require_once __DIR__ . '/src/ads.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/guesser.php';
 require __DIR__ . '/src/review_mail.php';
@@ -564,6 +565,9 @@ if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dent
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
+
+/* ---------- Publicité : étude et résultats réels des annonces (direction uniquement, contrôlé dans ads_route) ---------- */
+if ($path === '/ads' || str_starts_with($path, '/ads/')) ads_route($u, $path, $method);
 
 if ($path === '/gains' || str_starts_with($path, '/gains/')) { ensure_booking_schema(); bank_route($u, $path, $method); }
 

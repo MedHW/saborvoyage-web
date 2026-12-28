@@ -76,6 +76,14 @@ Un document `rev` par appartement (id `résidence--appartement`) : lien Booking,
 ## Statistiques (/stats)
 Mesure anonyme, sans cookies. La web envoie des évènements à `/api/stat` (track.js) ; les paiements « payé » et « refusé » sont notés par le serveur après vérification Payzone. Tables créées toute seules : `st_ev`, `st_bk`, `st_rl`. Conservation 13 mois. Options dans `config.local.php` : `'stats' => ['enabled' => true, 'retention_days' => 395]`. Les appareils de l'équipe s'excluent seuls à la connexion (témoin `sv_team`, voir docs/DATA_DICTIONARY.md) ; à la main : `https://saborvoyage.com/?stats=off`.
 
+## Publicité (/ads)
+Direction uniquement (propriétaire et gestionnaire ; contrôle dans `ads_route`, testé par `tests/ads_test.php` et `tests/perms_test.php`). Trois onglets par plateforme (ChatGPT d'abord ; Google, Meta et TikTok utilisent le même code) :
+- **Étude** : prévision avec des curseurs (budget, prix du clic, une réservation tous les N clics, valeur, part qui reste). S'enregistre comme plan de la campagne.
+- **Réel** : dépense et clics de la plateforme (saisis à la main ou importés de son fichier « Export daily values »), visites et parcours comptés par le site, réservations réelles et payées lues dans `bookings`. Compare ensuite au plan.
+- **Campagnes et liens** : chaque campagne a un code ; l'annonce pointe vers `https://saborvoyage.com/…?ad=<code>`.
+
+Chaîne : `track.js` garde `ad` dans l'onglet (sessionStorage, pas de cookie) → `/api/stat` remplit `ad_visit` → `booking_create` note `bookings.ad_code` (code connu seulement). Rien n'est envoyé à la plateforme : ni pixel, ni API de conversions. Une personne qui revient un autre jour n'est pas reliée (résultat = minimum). Pour ouvrir une autre plateforme : une ligne dans `ADS_PLATFORMS`.
+
 ## Avis Telegram et calendriers de réservations
 
 - Telegram : un groupe avec « Thèmes » (Total, Trajets, Logements, Excursions, créés par le bot). Le jeton de @BotFather ne se saisit jamais dans l'admin : il va dans le fichier privé `~/sabor-private/config.php` (hors `public_html`, celui de `google_key`) : `'telegram_token' => '…'` (facultatif `'telegram_chat_id'`, `'telegram_lang' => 'fr'|'es'` (anglais par défaut)) ; `config.local.php` (`'telegram' => ['bot_token' => …]`) reste prioritaire. Ensuite, dans Admin → **Avis Telegram** : « Détecter la discussion », « Créer les thèmes », « Envoyer un message de test ». Variante : un chat par destination via `'telegram' => ['chats' => ['tot' => '-100…', 'trf' => …, 'acc' => …, 'exc' => …]]` (`chat` ou `chat:thème`). Chaque paiement confirmé (et remboursement) va dans « Total » et dans son type, avec client, e-mail, téléphone, trajet/séjour, total, payé, reste ; pas de TEST, pas de doublon, jamais d'impact sur le paiement.
