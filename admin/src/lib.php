@@ -384,6 +384,28 @@ function exc_split(string $t): array {
     $o['s'] = $s;
     return $o;
 }
+/** 28-12 (décision de Mohamed) : toutes les activités qui ont une formule privée ET un prix en groupe passent en privé à prix fixe :
+ *  900 MAD pour 1 à 2 personnes, puis 200 MAD par voyageur supplémentaire. Une seule fois ; ensuite l'équipe règle chaque fiche
+ *  dans « Paramètres de prix ». Les prix privés d'avant (par personne) restent dans meta `bak_exc_fix900` (JSON id → prix). */
+function exc_fix900_migrate(bool $again = false): void {
+    static $done = false;
+    if ($done && !$again) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_fix900_v1'])->fetch()) return;
+        $old = [];
+        foreach (q("SELECT id FROM docs WHERE kind='exc'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $id = (string)$id; $d = doc_get('exc', $id);
+            if (!$d || (float)($d['g'] ?? 0) <= 0 || (float)($d['p'] ?? 0) <= 0 || isset($d['pe'])) continue;
+            $old[$id] = $d['p'];
+            $d['p'] = 900; $d['pn'] = 2; $d['pe'] = 200;
+            doc_put('exc', $id, $d, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_fix900', json_encode($old, JSON_UNESCAPED_UNICODE)]);
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_v1', gmdate('Y-m-d H:i:s') . ' · ' . count($old)]);
+    } catch (Throwable $e) { error_log('exc_fix900_migrate: ' . $e->getMessage()); }
+}
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -651,6 +673,7 @@ function doc_all(): array {
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
+    exc_fix900_migrate();
     geo_seed_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);

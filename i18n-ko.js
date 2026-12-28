@@ -72,6 +72,8 @@ I18N.addX({
 "Privée":"프라이빗",
 "Vous partagez la sortie avec d'autres voyageurs.":"다른 여행객과 함께합니다.",
 "Rien que pour vous, jusqu'à 4 personnes.":"고객님만을 위한 일정, 최대 4인.",
+"Prix en MAD, selon le jour.":"요금(MAD), 날짜별로 다릅니다.",
+"Frais pour les voyageurs supplémentaires":"추가 인원 요금",
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":"쿼드 바이크, 노을빛 속 낙타 타기, 이어서 캠프에서 저녁 식사와 공연.",
 "Sortie guidée sur les pistes du désert":"가이드와 함께하는 사막 길 주행",
 "Balade à la tombée du jour":"해 질 녘 산책",
