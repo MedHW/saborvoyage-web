@@ -4,7 +4,11 @@
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
 "Voir sur Google Maps":["View on Google Maps", "Ver en Google Maps"],
+"Précédentes":["Previous", "Anteriores"],
+"Suivantes":["Next", "Siguientes"],
 "Complet":["Sold out", "Agotado"],
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":["This outing is not available that day. Please choose another date.", "Esta salida no está disponible ese día. Elija otra fecha."],
+"Prix par personne en MAD, selon le jour.":["Price per person in MAD, by day.", "Precio por persona en MAD, según el día."],
 "Temporairement complet. De nouvelles places arrivent bientôt.":["Temporarily sold out. More places are coming soon.", "Agotado temporalmente. Pronto habrá más plazas."],
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":["This excursion is temporarily sold out. More places are coming soon.", "Esta excursión está agotada temporalmente. Pronto habrá más plazas."],
 /* carte des logements */

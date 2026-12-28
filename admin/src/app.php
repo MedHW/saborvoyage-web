@@ -111,6 +111,27 @@ function app_admin_tab(?array $u): bool {
     $un = strtolower((string)($u['username'] ?? ''));
     return in_array($un, array_column(APP_SEED, 0), true) || rcp_locked_cal($u);
 }
+/* ---------- Propriétaires : l'onglet Admin de l'application ouvre l'administration sans redemander mot de passe ni code ----------
+   Décision de Mohamed (28-dic-2026), en connaissance du risque : qui tient le téléphone déverrouillé d'un propriétaire a toute l'administration.
+   Seulement les deux accès propriétaires de l'application, chacun vers SON compte d'administration, qui doit être actif et « owner ».
+   Personne d'autre : ni direction, ni coordination, ni réception (qui garde son lien limité), ni chauffeur. Tout est décidé ici, côté serveur.
+   D'abord sur l'environnement d'essai ; pour l'ouvrir aussi sur le vrai site : APP_OWNER_SSO_REAL = true. */
+const APP_OWNER_ADMIN = ['mohamed' => 'admin2', 'badr' => 'admin'];
+const APP_OWNER_SSO_REAL = false;
+function app_owner_sso_on(): bool { return APP_OWNER_SSO_REAL || essai_env(); }
+/** Compte d'administration propriétaire lié à cet accès de l'application, ou null. */
+function app_owner_admin(?array $u, ?bool $on = null): ?array {
+    if (!$u || !($on ?? app_owner_sso_on()) || tc_role($u) !== 'boss' || (int)($u['active'] ?? 0) !== 1) return null;
+    $an = APP_OWNER_ADMIN[strtolower((string)($u['username'] ?? ''))] ?? '';
+    if ($an === '') return null;
+    $a = q("SELECT * FROM users WHERE username=? AND active=1 AND role='owner'", [$an])->fetch();
+    return $a ?: null;
+}
+/** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
+ *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+function app_guesser_ok(?array $u): bool {
+    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+}
 function app_role(?array $u): ?string {
     if (!$u) return null;
     $r = tc_role($u);
@@ -133,7 +154,7 @@ function app_driver_tabs(bool $fleet): array { return $fleet ? ['day', 'crew', '
 function app_tabs(array $u): array {
     switch (app_role($u)) {
         case 'driver': return app_driver_tabs(app_is_fleet($u));
-        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
+        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
     return [];
@@ -196,6 +217,18 @@ function app_login_name(string $un, string $pw): string {
         /* un solo usuario y una sola clave : si la clave vale en el administrador, el acceso de la app se pone al día solo */
         if ($pw !== '' && password_verify($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+        }
+    }
+    /* propriétaires, là où l'entrée directe à l'administration est ouverte : un seul mot de passe. « admin » / « admin2 » ouvrent l'accès « badr » / « mohamed »,
+       et le mot de passe du compte d'administration lié vaut dans l'application (l'accès de l'application se met à jour seul). Jamais pour un autre compte. */
+    if ($ul !== '' && app_owner_sso_on()) {
+        $cn = isset(APP_OWNER_ADMIN[$ul]) ? $ul : (string)(array_search($ul, APP_OWNER_ADMIN, true) ?: '');
+        if ($cn !== '' && $cn !== $ul && q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch()) $cn = '';   // un accès qui porte déjà ce nom garde la priorité
+        if ($cn !== '' && ($ca = q("SELECT * FROM cal_users WHERE username=? AND role='boss' AND active=1", [$cn])->fetch())) {
+            if ($cn !== $ul) $un = $cn;
+            if ($pw !== '' && !throttled(mb_substr('tc:' . $cn, 0, 40)) && ($ra = app_owner_admin($ca)) && !password_verify($pw, (string)$ca['pass_hash']) && password_verify($pw, (string)$ra['pass_hash'])) {
+                q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+            }
         }
     }
     return $un;
@@ -551,7 +584,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && (rcp_locked_cal($u) || app_owner_admin($u) !== null),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver' || task_proxy_ok($u)) + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),

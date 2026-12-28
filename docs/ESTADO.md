@@ -5,7 +5,7 @@
 
 ## En producción (saborvoyage.com)
 - **4 servicios**: Transfers (Airport / City, precio fijo por tramos; 7,7 MAD/km entre ciudades; 50 MAD fijos <5 km), Logement (Marrakech y Tánger), Excursions et attractions (con la Excursión Especial Plateau de Kik 4x4, 400 MAD/pers, hasta 4) y **Voiture avec chauffeur privé** (8 ciudades × 4 duraciones, precios MAD ya cargados; km 50/100/200/500).
-- **Idiomas**: FR, EN, ES y AR (RTL). Admin en FR·EN·ES.
+- **Idiomas**: FR, EN, ES y AR (RTL), y desde el 28-dic-2026 alemán, ruso, chino, japonés y coreano (web y correos al cliente; condiciones completas y factura PDF en inglés para esos cinco; traducciones pendientes de revisión por nativos). Admin en FR·EN·ES.
 - **Marca**: «Sabor Voyage» (singular) en todo, con el logo sin la «S» final. Cabecera opción B: idioma a la derecha, moneda con icono, WhatsApp junto al teléfono, «Chauffeur privé» como botón arcilla aparte.
 - **Reservas y pago**: Payzone (total o señal 30 %), solo confirma el servidor; facturas PDF y avoirs; reservas TEST fuera de contabilidad. WhatsApp dedicado +212 661 16 49 90.
 - **Disponibilidad** de alojamientos en la primera etapa de la ficha (iCal Airbnb/Booking + reservas propias); calendario con el mes entero.
