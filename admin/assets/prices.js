@@ -19,6 +19,9 @@ function units(){const o=[];SV().acc.forEach(r=>r.units.forEach((u,i)=>o.push({r
     if(+x.g>0)o.push({att:1,x,mode:'grp',r:{id:x.id,name:x.n},u:{id:'g',n:'En groupe',p:+x.g},key:'x-'+x.id+'-g--u'});
     if(+x.p>0)o.push({att:1,x,mode:'priv',r:{id:x.id,name:x.n},u:{id:'p',n:two?'Privée':'Par personne',p:+x.p},key:'x-'+x.id+'--u'})});
   return o}
+/* formule privée à prix fixe (champs pn et pe de la fiche, comme exFix() dans kit.js) : le prix du calendrier vaut pour 1 à pn personnes, pas par personne */
+const fixN=u=>u&&u.att&&u.mode==='priv'&&u.x.pe!=null&&u.x.pe!==''&&+u.x.pe>=0?Math.max(1,Math.min(20,Math.round(+u.x.pn)||1)):0;
+const perTxt=u=>{const n=fixN(u);return n?'pour '+(n>1?'1 à '+n+' personnes':'1 personne'):'par personne'};
 const isAtt=()=>{const c=cur();return !!(c&&c.att)};
 const NN=(n)=>isAtt()?(n>1?' jours':' jour'):(n>1?' nuits':' nuit');
 function cur(){const L=units();return L.find(x=>x.key===P.key)||L[0]||null}
@@ -73,8 +76,8 @@ function overviewPanel(u,doc){
   const st=stats(u,doc),mt=MONTHS[+P.m.slice(5)-1];
   const ss=doc.seasons.map((s,i)=>'<li><button type="button" class="px-srow" data-px="season-edit" data-id="'+esc(s.id)+'" aria-label="Modifier la saison '+esc(s.n||'')+'"><span class="sw" style="background:'+SEASON_COLORS[i%SEASON_COLORS.length]+'"></span><span class="st"><b>'+esc(s.n||'Saison')+'</b><span>'+(s.yr?'Chaque année · ':'')+(s.yr?fd(s.a)+' → '+fd(s.b):fdy(s.a)+' → '+fdy(s.b))+'</span></span><strong>'+eur0(s.p)+'</strong></button></li>').join('');
   return '<section class="px-card"><h3>'+(u.att?'Prix par défaut':'Prix de base')+'</h3>'+
-    '<div class="px-base"><input id="px-base" inputmode="decimal" value="'+esc(P.base!==''?P.base:u.u.p||'')+'" aria-label="'+(u.att?'Prix par défaut par personne':'Prix de base par nuit')+'"><span>'+(u.att?'MAD / personne':'MAD / nuit')+'</span><button type="button" class="sv-btn" data-px="base-save"'+(S.canEdit?'':' disabled')+'>Enregistrer</button></div>'+
-    '<p class="px-mute">'+(u.att?'Prix par défaut de la fiche, par personne. Appliqué aux jours sans saison ni prix modifié.':'Appliqué aux nuits sans saison ni prix modifié.')+'</p></section>'+
+    '<div class="px-base"><input id="px-base" inputmode="decimal" value="'+esc(P.base!==''?P.base:u.u.p||'')+'" aria-label="'+(u.att?'Prix par défaut '+perTxt(u):'Prix de base par nuit')+'"><span>'+(u.att?(fixN(u)?'MAD':'MAD / personne'):'MAD / nuit')+'</span><button type="button" class="sv-btn" data-px="base-save"'+(S.canEdit?'':' disabled')+'>Enregistrer</button></div>'+
+    '<p class="px-mute">'+(fixN(u)?'<span>Prix '+perTxt(u)+'.</span> <span>Voyageur supplémentaire : '+eur0(+u.x.pe)+', à régler dans la fiche.</span> <span>Appliqué aux jours sans saison ni prix modifié.</span>':u.att?'Prix par défaut de la fiche, par personne. Appliqué aux jours sans saison ni prix modifié.':'Appliqué aux nuits sans saison ni prix modifié.')+'</p></section>'+
     '<section class="px-card"><div class="px-h"><h3>Saisons</h3><button type="button" class="px-lk" data-px="season-new">+ Nouvelle saison</button></div>'+
     (ss?'<ul class="px-seasons">'+ss+'</ul>':'<p class="px-mute">Aucune saison. Choisissez des dates dans le calendrier, puis « Enregistrer ces dates comme saison ».</p>')+'</section>'+
     (u.att?'':'<section class="px-card"><h3 class="cap">'+mt+' '+P.m.slice(0,4)+'</h3><div class="px-kp"><div><small>Nuits occupées</small><b>'+st.occ+' / '+st.n+'</b></div><div><small>Revenu des nuits occupées</small><b>'+eur0(Math.round(st.rev))+'</b></div></div></section>')+
@@ -99,7 +102,7 @@ function sgCard(){
     (P.sg?sgForm():'<button type="button" class="px-lk" data-px="sg-new">+ Nouvelle hausse</button><ul class="px-seasons">'+rows+'</ul>')+'</details></section>';
 }
 function targetsHtml(){
-  const L=units().filter(x=>!!x.att===isAtt()&&(!x.att||x.mode===cur().mode));if(L.length<2)return '';
+  const L=units().filter(x=>!!x.att===isAtt()&&(!x.att||(x.mode===cur().mode&&fixN(x)===fixN(cur()))));if(L.length<2)return '';
   return '<details class="px-more"><summary>Appliquer aussi à d\'autres '+(isAtt()?'activités':'appartements')+'</summary><div class="px-tg">'+L.map(x=>'<label><input type="checkbox" data-px="tg" value="'+esc(x.key)+'"'+(P.targets.has(x.key)?' checked':'')+(x.key===P.key?' disabled':'')+'><span>'+esc(x.r.name)+(x.att?(x.x.g>0?' · '+esc(x.u.n):''):' · '+esc(x.u.n||'Appartement'))+'</span></label>').join('')+'</div></details>';
 }
 function selPanel(u,doc){
@@ -109,11 +112,11 @@ function selPanel(u,doc){
   const ed=P.season&&P.season!=='new'?doc.seasons.find(x=>x.id===P.season):null,isS=!!P.season;
   const price=P.price!==''?P.price:(uni&&mn?String(mn):'');
   const head='<div class="px-sh"><div><small>'+(isS?(ed?'Modifier la saison':'Nouvelle saison'):(one?'Jour choisi':'Période choisie'))+'</small><h3>'+(one?fdy(s.a):fd(s.a)+' → '+fdy(s.b))+'</h3><span class="px-mute">'+N+NN(N)+(P.picking?' · cliquez le dernier jour':'')+'</span></div><button type="button" class="px-x" data-px="clear" aria-label="Fermer">✕</button></div>';
-  const cur0='<p class="px-mute" style="margin:0">Prix actuel : <b>'+(uni?eur0(mn):eur0(mn)+' à '+eur0(mx))+'</b> '+(isAtt()?'par personne':'par nuit')+'</p>';
+  const cur0='<p class="px-mute" style="margin:0">Prix actuel : <b>'+(uni?eur0(mn):eur0(mn)+' à '+eur0(mx))+'</b> '+(isAtt()?perTxt(u):'par nuit')+'</p>';
   const hk=[...new Map(nts.filter(x=>x.k==='surge').map(x=>['+'+x.pct+(x.n&&!RCPV?' · '+x.n:''),x])).keys()];
   const hkp=hk.length?'<p class="px-mute" style="margin:0">Hausse automatique : <b>'+hk.map(x=>esc(x.replace(/^\+(\d+)/,'+$1 %'))).join(' ; ')+'</b>'+(nts.every(x=>x.k==='surge')?'':' <span>(sur une partie des nuits)</span>')+'. Un prix modifié à la main passe avant.</p>':'';
   const dem=cur0+hkp+(nb&&!isAtt()?'<p class="px-warn">'+nb+(nb>1?' nuits sont déjà occupées':' nuit est déjà occupée')+' sur ces dates. Les réservations existantes ne changent pas.</p>':'');
-  const inp='<label class="px-lab" for="px-price">'+(isS?'Prix de la saison':(isAtt()?'Nouveau prix par personne':'Nouveau prix par nuit'))+'</label><div class="px-step"><button type="button" data-px="step" data-n="-50" aria-label="Moins 50 dirhams">−</button><input id="px-price" inputmode="decimal" value="'+esc(price)+'" placeholder="0"><span>MAD</span><button type="button" data-px="step" data-n="50" aria-label="Plus 50 dirhams">+</button></div>'+
+  const inp='<label class="px-lab" for="px-price">'+(isS?'Prix de la saison':(isAtt()?'Nouveau prix '+perTxt(u):'Nouveau prix par nuit'))+'</label><div class="px-step"><button type="button" data-px="step" data-n="-50" aria-label="Moins 50 dirhams">−</button><input id="px-price" inputmode="decimal" value="'+esc(price)+'" placeholder="0"><span>MAD</span><button type="button" data-px="step" data-n="50" aria-label="Plus 50 dirhams">+</button></div>'+
     '<div class="px-chips">'+[-20,-10,10,20,30].map(p=>'<button type="button" data-px="pct" data-n="'+p+'">'+(p>0?'+':'')+p+' %</button>').join('')+'</div>'+
     '<p class="px-mute" id="px-tot"></p>';
   let body;
@@ -139,7 +142,7 @@ function view(){
   if(!P.m)P.m=today().slice(0,7);
   const u=cur(),doc=docOf(P.key),[y,m]=P.m.split('-').map(Number);
   const attO=L.filter(x=>x.att),opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('')+[['Excursions',x=>x.x.t!=='att'],['Attractions',x=>x.x.t==='att']].map(([t,f])=>{const G=attO.filter(f);return G.length?'<optgroup label="'+t+'">'+G.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===P.key?' selected':'')+'>'+esc(x.r.name+(x.x.g>0?' · '+x.u.n:''))+'</option>').join('')+'</optgroup>':''}).join('');
-  const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'<span><i class="l-shut"></i>Fermé</span>':'')+(u.att?'':'<span><i class="l-hike"></i>Hausse automatique</span>')+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix par personne, en MAD':'Prix par nuit, en MAD')+'</span></div>';
+  const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'<span><i class="l-shut"></i>Fermé</span>':'')+(u.att?'':'<span><i class="l-hike"></i>Hausse automatique</span>')+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix '+perTxt(u)+', en MAD':'Prix par nuit, en MAD')+'</span></div>';
   return '<div class="px"><div class="px-main">'+
     '<div class="sv-head"><h2>Prix & saisons</h2></div>'+
     '<div class="px-bar-t"><label class="px-sel"><span class="sr">Appartement, excursion ou attraction</span><select data-px="unit" aria-label="Appartement, excursion ou attraction">'+opts+'</select></label>'+
@@ -159,7 +162,7 @@ function paint(keepFocus){
 function tot(){
   const e=root.querySelector('#px-tot'),i=root.querySelector('#px-price');if(!e||!i||!P.a)return;
   const s=sel(),N=range(s.a,s.b).length,p=num(i.value);
-  e.textContent=isAtt()?(p?eur0(p)+' par personne, '+N+NN(N):''):p?(N+(N>1?' nuits':' nuit')+' × '+eur0(p)+' = '+eur0(nm(p*N))):'';
+  e.textContent=isAtt()?(p?eur0(p)+' '+perTxt(cur())+', '+N+NN(N):''):p?(N+(N>1?' nuits':' nuit')+' × '+eur0(p)+' = '+eur0(nm(p*N))):'';
 }
 function hist(doc,t,a,b,from,to){doc.hist.unshift({at:new Date().toISOString().slice(0,16).replace('T',' '),by:(window.SVBOOT||{}).user||'',t,a,b,from,to});doc.hist=doc.hist.slice(0,60)}
 async function put(key,doc){return S.save('px',key,{days:doc.days,seasons:doc.seasons,off:doc.off||{},hist:doc.hist})}
