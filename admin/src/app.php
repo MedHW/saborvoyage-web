@@ -185,7 +185,7 @@ function app_device_count(int $uid): int { ensure_app_schema(); return (int)q('S
 function app_logout(): void {
     foreach (array_unique([(string)($_COOKIE[APP_COOKIE] ?? ''), (string)($_SERVER['HTTP_X_SV_TOKEN'] ?? '')]) as $tok)   // les deux, s'ils diffèrent : rien ne reste ouvert
         if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
-    setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+    if (!headers_sent()) setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
 /** Un seul identifiant pour l'administration, l'application et le calendrier : « khadija » ouvre son accès « khadija.app ». */
 function app_login_name(string $un, string $pw): string {
