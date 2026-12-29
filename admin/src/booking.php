@@ -659,7 +659,7 @@ function price_booking(array $in): array {
         $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b, sg_rules());
         $stay = flash_stay($stay, (string)$r['id'], (string)$u['id'], $a, null, max(1, min(20, (int)($in['n'] ?? 2))));   // offres flash : nuit par nuit, la meilleure remise
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
-                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'flash' => $stay['flash'] ?? [], 'flash_perk' => trim((!empty($stay['flash_tr']) ? 'Transfert inclus : aéroport ou gare vers le logement, et retour à l\'aéroport. ' : '') . (!empty($stay['flash_fam']) ? 'Offre réservée aux familles et aux couples mariés.' : '')), 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
+                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'flash' => $stay['flash'] ?? [], 'flash_nopromo' => !empty($stay['flash_np']), 'flash_fam' => !empty($stay['flash_fam']), 'flash_perk' => trim((!empty($stay['flash_tr']) ? 'Transfert inclus : aéroport ou gare vers le logement, et retour à l\'aéroport. ' : '') . (!empty($stay['flash_fam']) ? 'Offre réservée aux familles et aux couples mariés.' : '')), 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;
@@ -777,6 +777,13 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     try { $p = price_booking($in); } finally { essai_bypass(false); }
     $p['details']['pay_method'] = $meth;
+    /* offre flash non cumulable : aucun code promo, partenaire compris ; offre réservée aux familles : la case doit avoir été cochée */
+    if ($essaiBy === null && !empty($p['details']['flash_nopromo']) && ($pc0 = promo_norm($in['promo'] ?? '')) !== '' && !essai_is_code($pc0))
+        throw new BookingError('Cette offre n\'est pas cumulable avec les codes promo.', 422, ['code' => 'promo_flash']);
+    if (!empty($p['details']['flash_fam'])) {
+        if ($essaiBy === null && empty($in['fam_ok'])) throw new BookingError('Cochez la mention réservée aux familles et aux couples mariés pour continuer.', 422, ['code' => 'fam']);
+        $p['details']['fam_ok'] = $essaiBy === null ? 1 : 0;
+    }
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
     if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }

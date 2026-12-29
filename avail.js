@@ -109,7 +109,7 @@ function view(host,B,done){
       c.toggle('sel',A||Z);c.toggle('a',A);c.toggle('has',A&&!!b);c.toggle('b',Z);c.toggle('mid',!!(a&&b&&s>a&&s<b));
       if(A||Z)e.setAttribute('aria-pressed','true');else e.removeAttribute('aria-pressed')});
     const n=a&&b?Math.round((parse(b)-parse(a))/864e5):0,st=a&&b?price():null;
-    host.querySelector('.av-sum').innerHTML=!a?'<span>Choisissez votre arrivée</span>':!b?'<span>Choisissez votre départ</span>':'<span>'+esc(fShort.format(parse(a)))+' → '+esc(fShort.format(parse(b)))+'</span> · <span>'+n+'</span> <span>'+(n>1?'nuits':'nuit')+'</span>'+(st?' · <b>'+K.payAmt(st.total)+'</b>':'');
+    host.querySelector('.av-sum').innerHTML=!a?'<span>Choisissez votre arrivée</span>':!b?'<span>Choisissez votre départ</span>':'<span>'+esc(fShort.format(parse(a)))+' → '+esc(fShort.format(parse(b)))+'</span> · <span>'+n+'</span> <span>'+(n>1?'nuits':'nuit')+'</span>'+(st?' · '+(st.flash?'<s class="av-was">'+K.payAmt(st.normal)+'</s> ':'')+'<b>'+K.payAmt(st.total)+'</b>':'')+(window.Flash&&st?Flash.notes(it.id,B.unit.id,a,b,B.n).map(x=>'<small class="av-fn">'+esc(x.t)+'</small>').join(''):'');
     host.querySelector('[data-av-go]').disabled=!(a&&b);
   }
   function fetchUnit(){
