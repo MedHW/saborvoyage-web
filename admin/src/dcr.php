@@ -66,6 +66,7 @@ function dcr_create(array $in, array $u): string {
         if (!$x) throw new BookingError('Choisissez une excursion.');
         $date = ok_date($in['date'] ?? ''); $ends = $date; $people = max(1, min(40, (int)($in['pax'] ?? 2)));
         $slot = (string)($in['time'] ?? ''); if ($slot !== '') ok_time($slot);
+        $lf = exc_left($x, $date); if ($lf !== null && $people > $lf) throw new BookingError($lf ? 'Il reste ' . $lf . ' place(s) ce jour-là. Pour en ajouter, changez « Places par jour » dans la fiche.' : 'Ce jour est complet. Pour ajouter des places, changez « Places par jour » dans la fiche.');
         $hp = dcr_place($in['hotel'] ?? '', 'Prise en charge', false);
         $mode = in_array($in['mode'] ?? '', ['priv', 'grp'], true) ? $in['mode'] : '';
         $d += ['people' => $people, 'hotel' => $hp ? $hp['name'] : '', 'pickup' => $hp, 'slot_label' => $slot, 'mode' => $mode, 'date' => $date];

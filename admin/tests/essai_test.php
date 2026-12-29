@@ -106,7 +106,7 @@ $cities = array_values(array_filter(loc_base(), fn($l) => ($l['type'] ?? '') !==
 $tn = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+15 minutes'); $tdy = $tn->format('Y-m-d');
 $w1 = booking_create($in(['kind' => 'transfer', 'from' => $pl($cities[0]['id']), 'to' => $pl($cities[1]['id']), 'd' => $tdy, 't' => $tn->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'], ''), null);
 $w2 = booking_create($in(['kind' => 'transfer', 'from' => $pl('rak'), 'to' => $pl($cities[0]['id']), 'd' => $tdy, 't' => $tn->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'], ''), null);
-$tm = gmdate('Y-m-d', time() + 86400); $yd = gmdate('Y-m-d', time() - 86400);
+$tm = (new DateTime($tdy))->modify('+1 day')->format('Y-m-d'); $yd = (new DateTime($tdy))->modify('-1 day')->format('Y-m-d');
 $w3 = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $tdy, 'b' => $tm, 'arr' => '17:30'], ''), null);
 $w4 = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $yd, 'b' => $tdy, 'arr' => '17:30'], ''), null);
 $w5 = booking_create($in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $tdy, 'n' => 2, 'hotel' => 'Riad Test'], ''), null);

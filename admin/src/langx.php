@@ -93,15 +93,15 @@ function langx(string $table): array {
     /* correo de reseña (review_mail.php) */
     'review' => [
         'de' => ['subj' => 'Ihre Meinung zählt', 'hello' => 'Guten Tag', 'body' => 'Vielen Dank für Ihr Vertrauen. Wenn Sie 30 Sekunden haben, hilft uns Ihre Bewertung, besser zu werden.',
-                 'btn' => ['google' => 'Bewertung auf Google schreiben', 'booking' => 'Bewertung auf Booking schreiben', 'airbnb' => 'Bewertung auf Airbnb schreiben'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+                 'btn' => ['google' => 'Bewertung auf Google schreiben', 'booking' => 'Bewertung auf Booking schreiben', 'airbnb' => 'Bewertung auf Airbnb schreiben'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
         'ru' => ['subj' => 'Ваше мнение важно', 'hello' => 'Здравствуйте', 'body' => 'Спасибо за доверие. Если у вас есть 30 секунд, ваш отзыв поможет нам стать лучше.',
-                 'btn' => ['google' => 'Оставить отзыв в Google', 'booking' => 'Оставить отзыв на Booking', 'airbnb' => 'Оставить отзыв на Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+                 'btn' => ['google' => 'Оставить отзыв в Google', 'booking' => 'Оставить отзыв на Booking', 'airbnb' => 'Оставить отзыв на Airbnb'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
         'zh' => ['subj' => '您的评价很重要', 'hello' => '您好', 'body' => '感谢您的信任。如果您有 30 秒，您的评价将帮助我们做得更好。',
-                 'btn' => ['google' => '在 Google 上评价', 'booking' => '在 Booking 上评价', 'airbnb' => '在 Airbnb 上评价'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+                 'btn' => ['google' => '在 Google 上评价', 'booking' => '在 Booking 上评价', 'airbnb' => '在 Airbnb 上评价'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
         'ja' => ['subj' => 'ご感想をお聞かせください', 'hello' => 'こんにちは', 'body' => 'ご信頼ありがとうございます。30秒ほどお時間があれば、クチコミをお寄せください。今後の改善に役立てます。',
-                 'btn' => ['google' => 'Google でクチコミを書く', 'booking' => 'Booking でクチコミを書く', 'airbnb' => 'Airbnb でクチコミを書く'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+                 'btn' => ['google' => 'Google でクチコミを書く', 'booking' => 'Booking でクチコミを書く', 'airbnb' => 'Airbnb でクチコミを書く'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
         'ko' => ['subj' => '고객님의 의견이 중요합니다', 'hello' => '안녕하세요', 'body' => '믿어 주셔서 감사합니다. 30초만 시간을 내어 후기를 남겨 주시면 더 나아지는 데 큰 도움이 됩니다.',
-                 'btn' => ['google' => 'Google에 후기 남기기', 'booking' => 'Booking에 후기 남기기', 'airbnb' => 'Airbnb에 후기 남기기'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+                 'btn' => ['google' => 'Google에 후기 남기기', 'booking' => 'Booking에 후기 남기기', 'airbnb' => 'Airbnb에 후기 남기기'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
     ],
     /* «Gestionar mi reserva»: correos y mensajes de cambios y cancelaciones (dgm.php) */
     'dgm' => [

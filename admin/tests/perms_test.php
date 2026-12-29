@@ -12,7 +12,7 @@ file_put_contents($conf, '<?php return ' . var_export(['dsn' => getenv('SV_DSN')
 $srv = [];
 register_shutdown_function(function () use ($conf, &$srv, $tmp) { @unlink($conf); foreach ($srv as $s) proc_terminate($s); foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? @rmdir((string)$f) : @unlink((string)$f); @rmdir($tmp); });
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis'] as $f) require_once "$root/src/$f.php";
-foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'vehicle', 'tgdrv'] as $f) require_once "$root/src/$f.php";
+foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'vehicle', 'tgdrv', 'cv'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $fail = 0; $n = 0;
 function ok(bool $c, string $w): void { global $fail, $n; $n++; if (!$c) { $fail++; echo " FAIL $w\n"; } elseif (getenv('SV_V')) echo "  ok  $w\n"; }
 
@@ -78,7 +78,7 @@ function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code
 function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data'];
+$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
@@ -299,10 +299,17 @@ $b = admin('recep'); [$c, $t] = $b->go("$A/contenu"); ok(!str_contains($t, 'x-at
 [$c] = $b->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "recepción: no lee el calendario de precios de una atracción ($c)");
 foreach (['jefe', 'gestor'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(str_contains($t, 'x-att-px--u') && str_contains($t, '77777'), "calendrier des attractions · $as lo recibe en Contenu"); }
 foreach (['lector', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/api/doc/px/x-att-px--u"); ok(!str_contains($raw, '77777'), "calendrier des attractions · $as sin precios ($c)"); }
+/* places réservées par jour : direction et lecture du contenu, jamais la réception ni un compte limité ; le site public ne reçoit ni noms ni total */
+$pxd = doc_get('exc', 'att-px'); doc_put('exc', 'att-px', ['cap' => 47] + $pxd, 'install');
+foreach (['jefe' => true, 'gestor' => true, 'lector' => true, 'soloresa' => false, 'nada' => false, 'recep' => false] as $as => $y) { [$c, $raw] = admin($as)->go("$A/api/exc-places?exc=att-px"); ok(($c === 200) === $y && str_contains($raw, '"cap":47') === $y && leaks($raw) === '', "places par jour · $as ($c)"); }
+[$c] = (new Nav)->go("$A/api/exc-places?exc=att-px"); ok($c === 401, "places par jour · sans session ($c)");
+[$c, $raw] = (new Nav)->go("$A/api/places?exc=att-px"); ok($c === 200 && !str_contains($raw, '47') && leaks($raw) === '' && !str_contains($raw, 'Dupont'), "places par jour · site public sans total ni noms ($c)");
+[$c, $raw] = (new Nav)->go("$A/api/catalogue"); if ($c === 200) ok(!str_contains($raw, '"cap":47'), 'catalogue public sans total de places');
 /* pestaña Admin de la app: el enlace de la recepción abre la administración limitada, y ahí tampoco ve ni toca los precios */
 $ap = app('recep'); [, , $lk] = $ap->go("$C/app/api/admin/link", ['_json' => true]); $sso = new Nav;
 $tok = preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] : ''; $sso->go("$A/sso?t=$tok");
 [$c, $t] = $sso->go("$A/contenu"); ok($c === 200 && !str_contains($t, '77777') && !str_contains($t, 'x-att-px'), 'app · pestaña Admin de recepción: Contenu sin precios de atracciones');
+[$c] = $sso->go("$A/api/exc-places?exc=att-px"); ok($c === 403, "app · pestaña Admin de recepción: plazas por día denegadas ($c)");
 [$c] = $sso->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "app · pestaña Admin de recepción: API de precios de atracciones denegada ($c)");
 [$c, $t] = $sso->go("$A/calendriers"); ok($c !== 200 || !str_contains((string)$t, 'id="cdr-plan"'), "app · pestaña Admin de recepción: sin planning ($c)");
 [$c, $t] = $sso->go("$A/calendriers/occ.json"); ok($c !== 200 && !str_contains((string)$t, '"blocks"'), "app · pestaña Admin de recepción: sin ocupación ($c)");
@@ -920,6 +927,41 @@ $zf = "$tmp/www.zip"; file_put_contents($zf, $zb); $z = new ZipArchive(); $z->op
 ok(in_array('assets/app.js', $zn, true) && !preg_grep('/\.php|config|storage|uploads|\.\./i', $zn), 'app instalada · dentro solo hay pantallas, ningún código del servidor ni archivo subido');
 foreach (['0000000000000000.zip', '..%2f..%2fconfig.local.php', $uj['id'] . '.zip/x', ''] as $bad) { [$c, $b] = (new Nav)->go("$C/app/www/$bad"); ok(!str_starts_with($b, 'PK') && !str_contains($b, 'test-secret') && !str_contains($b, '<?php'), "app instalada · «/app/www/{$bad}» no entrega nada ($c)"); }
 foreach (['mohamed', 'hamza'] as $w) { $a = app($w); ok($a->go("$C/app/www.json")[1] === $ub, "app instalada · $w recibe la misma versión que cualquiera"); }
+
+/* Opiniones de clientes: moderar es solo de la dirección (propietario y gestor); recepción, lectura y chófer, no; y el público solo ve lo publicado */
+cv_schema(); db()->exec('DELETE FROM cv_rev');
+$cvc = function (string $ref, string $state, string $code, string $txt) { q('INSERT INTO cv_rev (booking_ref,kind,item_id,tok,lang,svc_date,sent_at,exp_at,state,score,txt,shown,done_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [$ref, 'exc', 'agafay', hash('sha256', $code), 'fr', gmdate('Y-m-d'), gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s', time() + 86400 * 30), $state, $state === 'sent' ? null : 8, $txt, 'Marca D.', gmdate('Y-m-d H:i:s')]); return (int)db()->lastInsertId(); };
+$cvH = $cvc($rE, 'hold', str_repeat('1', 32), 'Retenu pour test'); $cvP = $cvc($rA, 'pub', str_repeat('2', 32), 'Publié pour test'); $cvS = $cvc($rT, 'sent', str_repeat('3', 32), '');
+foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { $b = admin($as);
+    [$c, $t] = $b->go("$A/avis-clients"); ok($c !== 200 && !str_contains($t, 'Retenu pour test') && !str_contains($t, 'Dupont'), "avis clients · $as ne voit rien → $c");
+    [$c2] = $b->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => 'x']); ok($c2 !== 200 && q('SELECT state FROM cv_rev WHERE id=?', [$cvP])->fetch()['state'] === 'pub', "avis clients · $as ne masque rien ($c2)");
+    [$c3, $t3] = $b->go("$A/"); ok(!str_contains($t3, '/avis-clients'), "avis clients · $as : pas d'entrée dans le menu"); }
+/* pestaña Admin de la app (sesión de recepción abierta por su enlace) y chófer/coordinación (sin enlace): tampoco ven ni tocan las opiniones */
+[, , $lk2] = app('recep')->go("$C/app/api/admin/link", ['_json' => true]); $ss = new Nav; $ss->go("$A/sso?t=" . (preg_match('/t=([a-f0-9]+)/', (string)($lk2['url'] ?? ''), $m2) ? $m2[1] : ''));
+ok($ss->go("$A/contenu")[0] === 200, 'avis clients · app · la sesión de la pestaña Admin de recepción está abierta');
+[$c, $t] = $ss->go("$A/avis-clients"); ok($c !== 200 && !str_contains($t, 'Retenu pour test'), "avis clients · app · pestaña Admin de recepción: cerrado ($c)");
+[$c] = $ss->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => 'x']); ok($c !== 200 && q('SELECT state FROM cv_rev WHERE id=?', [$cvP])->fetch()['state'] === 'pub', "avis clients · app · recepción no oculta nada ($c)");
+foreach (['chofer', 'coordi'] as $w) { [$c] = app($w)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "avis clients · app · $w sin acceso a la administración ($c)"); [$c2] = (new Nav)->go("$A/avis-clients"); ok($c2 !== 200, "avis clients · $w: la administración le exige sesión propia ($c2)"); }
+$bn = new Nav; ok($bn->go("$A/avis-clients")[0] !== 200 && $bn->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => 'x'])[0] !== 200, 'avis clients · sans session : fermé');
+$g = admin('gestor'); [$c, $t] = $g->go("$A/avis-clients?s=hold"); ok($c === 200 && str_contains($t, 'Retenu pour test'), 'avis clients · gestor voit les avis à vérifier');
+[$c] = $g->go("$A/avis-clients", ['act' => 'show', 'id' => $cvH, 'csrf' => 'mauvais']); ok($c === 403 && q('SELECT state FROM cv_rev WHERE id=?', [$cvH])->fetch()['state'] === 'hold', 'avis clients · sans jeton CSRF : refusé');
+$tk = $g->csrf("$A/avis-clients"); $g->go("$A/avis-clients", ['act' => 'hide', 'id' => $cvP, 'csrf' => $tk]);
+ok(q('SELECT state FROM cv_rev WHERE id=?', [$cvP])->fetch()['state'] === 'off', 'avis clients · la direction masque');
+$j = admin('jefe'); $tk = $j->csrf("$A/avis-clients"); $j->go("$A/avis-clients", ['act' => 'show', 'id' => $cvH, 'csrf' => $tk]);
+ok(q('SELECT state FROM cv_rev WHERE id=?', [$cvH])->fetch()['state'] === 'pub', 'avis clients · le propriétaire approuve');
+$j->go("$A/avis-clients", ['act' => 'settings', 'on' => '1', 'kinds' => ['acc'], 'csrf' => $tk]); ok(cv_since() !== '' && cv_kinds() === ['acc'], 'avis clients · réglage envoi automatique');
+$j->go("$A/avis-clients", ['act' => 'settings', 'csrf' => $tk]); ok(cv_since() === '' && cv_kinds() === [], 'avis clients · réglage : on peut tout éteindre');
+foreach (['lector', 'recep'] as $as) { $b = admin($as); $b->go("$A/avis-clients", ['act' => 'settings', 'on' => '1', 'csrf' => 'x']); ok(cv_since() === '', "avis clients · $as ne peut pas activer l'envoi"); }
+/* público: solo lo publicado, sin referencia ni apellido; el enlace sirve una sola vez */
+$pub = (new Nav)->go("$A/api/rv/public?k=exc&i=agafay"); $pj = json_decode($pub[1], true);
+ok($pub[0] === 200 && ($pj['n'] ?? 0) === 1 && !str_contains($pub[1], 'SV-') && !str_contains($pub[1], 'Dupont') && !str_contains($pub[1], 'Publié pour test'), 'avis clients · API publique : seulement le publié, sans référence ni nom complet');
+$st = (new Nav)->go("$A/api/rv/" . str_repeat('3', 32)); $sj = json_decode($st[1], true); ok($st[0] === 200 && ($sj['state'] ?? '') === 'open' && !str_contains($st[1], 'SV-') && !str_contains($st[1], 'Dupont') && !str_contains($st[1], 'leakmail'), 'avis clients · lien ouvert : état sans référence ni e-mail ni nom complet');
+$nv = new Nav; [$c, $t] = $nv->go("$A/api/rv/" . str_repeat('3', 32), ['_json' => true, 'score' => 9, 'text' => 'Très bien', 'name' => 'a']); ok($c === 200 && str_contains($t, '"ok":true'), 'avis clients · publication par le lien');
+[$c, $t] = (new Nav)->go("$A/api/rv/" . str_repeat('3', 32), ['_json' => true, 'score' => 1, 'text' => 'Deuxième', 'name' => 'a']); ok($c === 409, "avis clients · deuxième envoi avec le même lien : $c");
+ok((new Nav)->go("$A/api/rv/" . str_repeat('9', 32))[0] === 200 && json_decode((new Nav)->go("$A/api/rv/" . str_repeat('9', 32))[1], true)['state'] === 'invalid', 'avis clients · lien inconnu : invalide');
+ok(strlen(q('SELECT tok FROM cv_rev WHERE id=?', [$cvS])->fetch()['tok']) === 64, 'avis clients · seule la huella est stockée');
+db()->exec('DELETE FROM cv_rev');
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

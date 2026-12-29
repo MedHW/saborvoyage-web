@@ -70,6 +70,13 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/reminder_test.php
+      - name: Opiniones de clientes (enlace de un solo uso, filtro, moderación)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: '1'
+        run: php admin/tests/cv_test.php
       - name: Langue des e-mails (idioma de la reserva)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -155,6 +162,8 @@ jobs:
         run: php admin/tests/promo_att_test.php
       - name: Attractions (calendrier de prix, réception exclue)
         run: php admin/tests/exc_px_test.php
+      - name: Excursions (places par jour, fermeture automatique)
+        run: php admin/tests/exc_places_test.php
       - name: Logements (hausses automatiques été et fêtes, parité px.js)
         run: php admin/tests/surge_test.php
       - name: Publicité (fichier de la plateforme, lien campagne, direction uniquement)
