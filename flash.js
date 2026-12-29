@@ -125,7 +125,7 @@ function band(){
   const el=document.getElementById('flashband');if(!el)return;
   if(!OFF.length){el.hidden=true;el.innerHTML='';last='';clearInterval(rot);document.documentElement.classList.remove('has-fb');return}
   const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><span class="fl-ic">'+BOLT+'</span><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
-  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
+  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog" aria-label="'+T('Opportunités flash')+'">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
   if(html!==last){el.innerHTML=html;last=html;if(cur>=OFF.length)cur=0;show(cur,true);spin();
     const tw=el.querySelector('.fl-tw');tw.addEventListener('mouseenter',()=>hold=true);tw.addEventListener('mouseleave',()=>hold=false);tw.addEventListener('focusin',()=>hold=true);tw.addEventListener('focusout',()=>hold=false)}
   el.hidden=false;document.documentElement.classList.add('has-fb');
