@@ -126,8 +126,11 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'day') {
         $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);
         try { app_tick(); } catch (Throwable $e) {}
-        json_out(app_day_payload($au, $d));
+        $pl = app_day_payload($au, $d);
+        if (appshell_old_stop($au)) $pl = appshell_old_day($au, $pl);
+        json_out($pl);
     }
+    if (($api === 'range' || $api === 'search') && appshell_old_stop($au)) json_out(['events' => []]);   // paquete antiguo: solo la tarjeta que pide actualizar
     if ($api === 'range') {
         $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
         if (!$okDay($a) || !$okDay($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
