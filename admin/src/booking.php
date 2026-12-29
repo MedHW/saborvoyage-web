@@ -659,7 +659,7 @@ function price_booking(array $in): array {
         $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b, sg_rules());
         $stay = flash_stay($stay, (string)$r['id'], (string)$u['id'], $a, null, max(1, min(20, (int)($in['n'] ?? 2))));   // offres flash : nuit par nuit, la meilleure remise
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
-                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'flash' => $stay['flash'] ?? [], 'flash_perk' => !empty($stay['flash_tr']) ? 'Transfert inclus : aéroport ou gare vers le logement, et retour à l\'aéroport' : '', 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
+                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'flash' => $stay['flash'] ?? [], 'flash_perk' => trim((!empty($stay['flash_tr']) ? 'Transfert inclus : aéroport ou gare vers le logement, et retour à l\'aéroport. ' : '') . (!empty($stay['flash_fam']) ? 'Offre réservée aux familles et aux couples mariés.' : '')), 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;

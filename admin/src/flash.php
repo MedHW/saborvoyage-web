@@ -41,7 +41,7 @@ function flash_clean(array $in, array $old = []): array {
     if ($cat !== 'acc') { $min = 1; $pax = 0; }
     $img = trim((string)($in['img'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\/.-]{0,80}$/', $img) || str_contains($img, '..')) return [null, 'Image invalide.'];
     $o = ['cat' => $cat, 'item' => $item, 'unit' => $cat === 'acc' ? $unit : '', 'from' => $from, 'to' => $to, 'mode' => $mode, 'v' => $v, 'timer' => $timer, 'until' => $until, 'label' => $label, 'on' => !empty($in['on']),
-          'min' => $min, 'pax' => $pax, 'tr' => !empty($in['tr']), 'web' => !empty($in['web']), 'img' => $img,
+          'min' => $min, 'pax' => $pax, 'tr' => !empty($in['tr']), 'web' => !empty($in['web']), 'fam' => !empty($in['fam']), 'img' => $img,
           'o' => (int)($old['o'] ?? time())];
     return [$o, null];
 }
@@ -83,17 +83,17 @@ function flash_best(string $cat, string $item, string $unit, string $date, float
 function flash_cents(float $mad, float $pct): int { return (int)round($mad * (100 - $pct)); }
 /** Séjour avec offres : recalcule chaque nuit. Retourne ['total_c', 'nights_c', 'flash' => [[date, id, pct]]]. */
 function flash_stay(array $stay, string $acc, string $unit, string $a, ?array $all = null, ?int $guests = null): array {
-    $all = $all ?? flash_all(); $tot = 0; $L = []; $F = []; $N = count($stay['nights_c']); $tr = false;
+    $all = $all ?? flash_all(); $tot = 0; $L = []; $F = []; $N = count($stay['nights_c']); $tr = false; $fam = false;
     foreach ($stay['nights_c'] as $i => $c) {
         $d = ics_add_days($a, $i); $base = $c / 100;
         $o = flash_best('acc', $acc, $unit, $d, $base, $all, null, $N, $guests);
         if ($o) {
             $n = ($o['mode'] === 'fix') ? (int)round((float)$o['v'] * 100) : flash_cents($base, (float)$o['v']);
-            if ($n < $c) { $F[] = ['d' => $d, 'id' => (string)$o['id'], 'pct' => round(100 * (1 - $n / $c), 1)]; $c = $n; if (!empty($o['tr'])) $tr = true; }
+            if ($n < $c) { $F[] = ['d' => $d, 'id' => (string)$o['id'], 'pct' => round(100 * (1 - $n / $c), 1)]; $c = $n; if (!empty($o['tr'])) $tr = true; if (!empty($o['fam'])) $fam = true; }
         }
         $L[] = $c; $tot += $c;
     }
-    return ['total_c' => $tot, 'nights_c' => $L, 'flash' => $F, 'flash_tr' => $tr] + $stay;
+    return ['total_c' => $tot, 'nights_c' => $L, 'flash' => $F, 'flash_tr' => $tr, 'flash_fam' => $fam] + $stay;
 }
 /** Remise sur un total de transfert ou de chauffeur, à la date du service. Retourne [centimes, offre|null]. */
 function flash_total(string $cat, string $item, string $date, int $cents, ?array $all = null): array {
@@ -108,7 +108,7 @@ function flash_public(): array {
         $e = flash_until_dt((string)($o['until'] ?? ''));
         $out[] = ['id' => $o['id'], 'cat' => $o['cat'], 'item' => $o['item'], 'unit' => $o['unit'] ?? '', 'from' => $o['from'], 'to' => $o['to'], 'mode' => $o['mode'], 'v' => $o['v'],
                   'until' => !empty($o['timer']) && $e ? $e->format('c') : '', 'label' => (string)($o['label'] ?? ''),
-                  'min' => (int)($o['min'] ?? 1), 'pax' => (int)($o['pax'] ?? 0), 'tr' => !empty($o['tr']), 'web' => !empty($o['web']), 'img' => (string)($o['img'] ?? '')];
+                  'min' => (int)($o['min'] ?? 1), 'pax' => (int)($o['pax'] ?? 0), 'tr' => !empty($o['tr']), 'web' => !empty($o['web']), 'fam' => !empty($o['fam']), 'img' => (string)($o['img'] ?? '')];
     }
     return $out;
 }
