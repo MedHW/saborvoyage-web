@@ -6,7 +6,7 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = 'sqlite:' . sys_get_temp_dir() . '/sv_flp_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf, $dsn) { @unlink($conf); @unlink(substr($dsn, 7)); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => null, 'pass' => null, 'secret' => 'test-secret'], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'flash'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 create_schema(); ensure_booking_schema();
 $fx = json_decode(file_get_contents(dirname($root) . '/tests/flash-fixtures.json'), true);

@@ -35,7 +35,7 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 .fl-dw h2 svg{color:var(--fl);width:20px;height:20px}
 .fl-x{font:400 28px/1 system-ui;color:#6F655C;width:40px;height:40px;border-radius:50%;cursor:pointer;background:none;border:0}
 .fl-x:hover{background:#EFE8DE}
-.fl-ch{display:flex;gap:6px;padding:0 20px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #E2D9CC}
+.fl-ch{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 12px;border-bottom:1px solid #E2D9CC}
 .fl-ch button{flex:none;display:flex;gap:7px;align-items:center;padding:8px 13px;border:1px solid #E2D9CC;border-radius:99px;background:none;font:500 13px/1 inherit;color:#1A1512;cursor:pointer;transition:.2s}
 .fl-ch button.on{background:#1A1512;color:var(--fl-l);border-color:#1A1512}
 .fl-ch em{font-style:normal;opacity:.6;font-size:12px}

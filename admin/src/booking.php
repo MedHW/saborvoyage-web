@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/langx.php';
+require_once __DIR__ . '/flash.php';   // ofertas flash: price_booking() y exc_price() las leen
 /* Reservas: esquema, precio calculado en el servidor, creacion, confirmacion de pago (idempotente),
    correos y bloqueo de calendario. El navegador nunca decide si una reserva esta pagada:
    solo la verificacion servidor-a-servidor con la pasarela (src/pay.php) cambia el estado. */
