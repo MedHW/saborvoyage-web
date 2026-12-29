@@ -141,6 +141,7 @@ function app_role(?array $u): ?string {
     if (!$u) return null;
     $r = tc_role($u);
     if ($r === 'driver') return 'driver';
+    if ($r === 'clean') return 'clean';
     if ($r === 'boss' || ($r === 'coord' && tc_can_edit($u))) return 'admin';
     if ($r === 'stays' || $r === 'tours' || ($r === 'coord' && tc_user_cals($u))) return 'viewer';   // lectura: ven solo lo suyo, sin acciones
     return null;
@@ -161,6 +162,7 @@ function app_tabs(array $u): array {
         case 'driver': return app_driver_tabs(app_is_fleet($u));
         case 'admin': return array_merge(app_feed_ok($u) ? ['home'] : [], ['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
+        case 'clean': return ['day', 'acc'];
     }
     return [];
 }
@@ -844,7 +846,7 @@ function app_acct_remove(array $by, array $c): void {
 /* ---------- Rangs (26-dic) : propriétaire (4) > direction (3) > réception, coordination (2) > chauffeur, gestionnaires, soutien (1) ----------
    Le propriétaire change le rang de tous ; la direction seulement celui d'un rang STRICTEMENT inférieur au sien, et vers un rang inférieur au sien :
    personne ne se promeut ni ne promeut un autre à son propre niveau. Tout ce qui tient au rang précédent disparaît avec le changement. */
-const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'coord' => 2, 'driver' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
+const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'coord' => 2, 'driver' => 1, 'clean' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
 const ACCT_CAL_TARGETS = ['boss', 'coord', 'driver'];   // rangs vers lesquels un compte de l'application peut passer (les gestionnaires ont une liste d'éléments : leur fiche)
 /** Rang d'un compte de l'application (cal_users) : « owner » pour la propriété et les accès liés à un propriétaire, « reception » pour l'accès .app d'une réceptionniste. */
 function app_acct_kind(array $c): string {

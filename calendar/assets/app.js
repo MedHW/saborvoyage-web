@@ -885,6 +885,7 @@ function layout() {
 }
 function render(dir) {
   const d = S.data; if (!d) return; setDir();
+  if (d.role === 'clean') { if (window.SVClean) SVClean.render(d, { root, S, api, toast, TH, lang: () => LANG, invalidate: () => { S.sig = ''; } }); return; }   // rang Ménage : pantalla propia (app-clean.js)
   if (d.role === 'driver' && !d.me.prof) return renderOnb();
   layout();
   const admin = d.role === 'admin', ro = d.role === 'viewer', all = d.tabs || ['day', 'cal', 'acc'];
@@ -1032,7 +1033,7 @@ root.addEventListener('click', async e => {
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('th')) { localStorage.setItem('sv_th', g('th')); TH.put(); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); tokSet(''); inSet(false); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); tokSet(''); inSet(false); if (window.SVBank) SVBank.reset(); if (window.SVClean) SVClean.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }

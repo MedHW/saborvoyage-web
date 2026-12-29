@@ -33,6 +33,8 @@ require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/suivi.php';
+require __DIR__ . '/src/clean.php';
+require __DIR__ . '/src/clean_views.php';
 require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
@@ -599,6 +601,7 @@ if ($path === '/reservations-externes') dcr_page($u);
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
+if ($path === '/appartements' || str_starts_with($path, '/appartements/')) clean_route($u, $path, $method);
 if ($path === '/avis-clients') cv_page($u, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
