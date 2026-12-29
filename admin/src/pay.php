@@ -152,8 +152,8 @@ function gw_payzone_payload(array $b, string $chargeId): array {
 /** Pagina que envia el POST al paywall. El secreto nunca sale del servidor; solo el payload y su firma. */
 function gw_payzone_go(array $b, string $chargeId): never {
     $f = gw_payzone_payload($b, $chargeId);
-    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
-    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paiement sécurisé</title>'
+    header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: origin');
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="origin"><title>Paiement sécurisé</title>'
        . '<body style="font:16px system-ui;text-align:center;padding:48px 16px;color:#2a1a12"><p>Redirection vers le paiement sécurisé Payzone…</p>'
        . '<form id="f" method="POST" action="' . htmlspecialchars($f['url'], ENT_QUOTES) . '"><input type="hidden" name="payload" value="' . htmlspecialchars($f['payload'], ENT_QUOTES) . '">'
        . '<input type="hidden" name="signature" value="' . $f['signature'] . '"><noscript><button>Continuer</button></noscript></form><script>document.getElementById("f").submit()</script>';
