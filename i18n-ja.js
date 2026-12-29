@@ -832,6 +832,8 @@ I18N.addX({
 "Boîte de vitesses":"トランスミッション",
 "Manuelle":"マニュアル",
 "Automatique":"オートマ",
+"manuelle":"マニュアル",
+"automatique":"オートマ",
 "Kilométrage illimité":"走行距離無制限",
 "Livraison et reprise gratuites":"配車・返却無料",
 "Assurance tous risques":"フルカバー保険",

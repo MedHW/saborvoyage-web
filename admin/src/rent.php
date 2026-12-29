@@ -210,6 +210,6 @@ function rent_admin_page(array $u): never {
       . $f('lead_h', 'Délai minimum avant la livraison (heures)') . $f('max_seats', 'Sièges bébé, au maximum') . $f('min_age', 'Âge minimum du conducteur') . $f('lic_years', 'Années de permis') . '</div>'
       . '<h2>Aéroports</h2><div class="rn-air">' . $air . '</div>'
       . ($edit ? '<div class="sv-save"><button class="sv-btn">Enregistrer</button></div>' : '') . '</form>'
-      . '<style>.rn .mx input[inputmode]{width:92px}.rn .chk{white-space:nowrap;font-size:13px;margin-top:6px;display:inline-flex;gap:6px;align-items:center}.rn-air{display:flex;flex-wrap:wrap;gap:6px 20px}</style>';
+      . '<style>.rn{margin-top:26px}.rn .mx td{vertical-align:top}.rn .mx input[inputmode]{width:92px}.rn .chk{white-space:nowrap;font-size:13px;margin-top:6px;display:inline-flex;gap:6px;align-items:center}.rn-air{display:flex;flex-wrap:wrap;gap:6px 20px}</style>';
     shell($u, 'rent', 'Location de voitures', $inner);
 }

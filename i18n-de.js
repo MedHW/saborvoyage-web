@@ -832,6 +832,8 @@ I18N.addX({
 "Boîte de vitesses":"Getriebe",
 "Manuelle":"Schaltgetriebe",
 "Automatique":"Automatik",
+"manuelle":"Schaltgetriebe",
+"automatique":"Automatik",
 "Kilométrage illimité":"Unbegrenzte Kilometer",
 "Livraison et reprise gratuites":"Kostenlose Übergabe und Rückgabe",
 "Assurance tous risques":"Vollkaskoversicherung",

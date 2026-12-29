@@ -156,6 +156,8 @@ jobs:
         run: php admin/tests/pay_methods_test.php
       - name: Chauffeur privé (estimation de départ, sans écraser)
         run: php admin/tests/chauf_prices_test.php
+      - name: Location de voitures (prix, règles, annulation, langues)
+        run: php admin/tests/rent_test.php
       - name: Excursions (minimum de personnes, prix par personne)
         run: php admin/tests/exc_min_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)

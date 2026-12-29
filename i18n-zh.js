@@ -832,6 +832,8 @@ I18N.addX({
 "Boîte de vitesses":"变速箱",
 "Manuelle":"手动挡",
 "Automatique":"自动挡",
+"manuelle":"手动挡",
+"automatique":"自动挡",
 "Kilométrage illimité":"不限里程",
 "Livraison et reprise gratuites":"免费送车与还车",
 "Assurance tous risques":"全险",

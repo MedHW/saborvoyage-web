@@ -832,6 +832,8 @@ I18N.addX({
 "Boîte de vitesses":"변속기",
 "Manuelle":"수동",
 "Automatique":"자동",
+"manuelle":"수동",
+"automatique":"자동",
 "Kilométrage illimité":"주행거리 무제한",
 "Livraison et reprise gratuites":"무료 인도 및 반납",
 "Assurance tous risques":"종합 보험",

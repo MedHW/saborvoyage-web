@@ -21,6 +21,8 @@ const IC={
  seat:svg('<circle cx="11" cy="5" r="2.3"/><path d="M7 9.5l1 7.5h7l1.5 4M8 13h6.5M6 21h7"/>'),
  lock:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
 };
+/* une voiture de profil, la clé au-dessus : le signe de la location, le même que dans la barre du mobile et l'admin */
+const MARK='<svg class="rc-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 19.6H3.2a1 1 0 0 1-1-1v-2.3c0-.7.5-1.3 1.2-1.5l3.2-.8 2.1-2.4a2 2 0 0 1 1.5-.7h4.2a2 2 0 0 1 1.5.7l2.3 2.5 2.3.6a1.7 1.7 0 0 1 1.3 1.7v2.2a1 1 0 0 1-1 1h-1.1M8.7 19.6h6.6M6.6 14h11.4M12 10.9V14"/><circle cx="6.5" cy="19.6" r="2.1"/><circle cx="17.5" cy="19.6" r="2.1"/><circle cx="7.6" cy="4.6" r="2.5"/><path d="M10.1 4.6h8.3v2.6M15.3 4.6v2"/></svg>';
 /* ---------- réglages et prix ---------- */
 const conf=()=>SV.rent&&Array.isArray(SV.rent.cats)?SV.rent:null;
 const cats=()=>{const c=conf();return c&&c.on?c.cats.filter(x=>CATS[x.id]):[]};
@@ -70,7 +72,7 @@ function search(){
   const L=cats();
   if(!L.length||!airs().length)return '<div class="wrap rc-pg"><h1>Location de voitures</h1><p class="rc-sub">Écrivez-nous sur WhatsApp : nous vous réservons une voiture.</p><p><a class="btn wa" href="'+esc(manager().wa)+'" target="_blank" rel="noopener">Écrire sur WhatsApp</a></p></div>';
   if(!airs().some(a=>a.id===R.air))R.air=airs()[0].id;
-  return '<div class="wrap rc-pg"><header class="rc-head"><h1>Location de voitures</h1><p class="rc-sub">Elle vous attend à l\'aéroport.</p></header>'+finder()+incl()
+  return '<div class="wrap rc-pg"><header class="rc-head">'+MARK+'<h1>Location de voitures</h1><p class="rc-sub">Elle vous attend à l\'aéroport.</p></header>'+finder()+incl()
    +'<section class="rc-list">'+L.map(c=>'<article class="rc-car"><div class="rc-ph"><img src="'+pic(CATS[c.id][1][0])+'" alt="" width="800" height="334" loading="lazy"></div><div><h2>'+CATS[c.id][0]+'</h2><p class="rc-sp"><span class="notranslate">'+esc(names(c.id))+'</span> <span>ou similaire</span></p><p class="rc-sp">'+places(c)+'</p></div>'+gears(c)+'</article>').join('')+'</section>'+credits()+'</div>';
 }
 /* ---------- réservation ---------- */

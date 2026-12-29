@@ -832,6 +832,8 @@ I18N.addX({
 "Boîte de vitesses":"Коробка передач",
 "Manuelle":"Механика",
 "Automatique":"Автомат",
+"manuelle":"механика",
+"automatique":"автомат",
 "Kilométrage illimité":"Без ограничения пробега",
 "Livraison et reprise gratuites":"Бесплатная подача и возврат",
 "Assurance tous risques":"Страховка КАСКО",

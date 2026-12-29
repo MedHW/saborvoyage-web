@@ -130,6 +130,13 @@ ok($js['traffic'] === ['min' => 25, 'base' => 18, 'lvl' => 1] && $src['flights']
 ok(!str_contains(json_encode($js), 'fixture') && !str_contains(json_encode($js), 'key":'), 'guesser · ninguna clave viaja al navegador');
 ok((int)nt_meta_get('gs:fln:' . gmdate('Y-m')) === 2 && (int)nt_meta_get('gs:trn:' . gmdate('Y-m-d')) === 1, 'guesser · una sola tanda de llamadas, el resto sale de la caché');
 $b = new Nav; foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok($c !== 200 && !str_contains($t, 'Dupont'), "admin · sin sesión · $p → $c"); }
+/* Location de voitures: precios para quien gestiona el contenido; nombre y teléfono del cliente solo para quien ve reservas; guardar, solo quien puede editar */
+$rV = $mk('rent', ['cat' => 'eco', 'gear' => 'a', 'date' => $day, 'time' => '23:50', 'rdate' => gmdate('Y-m-d', strtotime($day) + 86400), 'rtime' => '10:00', 'pick' => ['name' => 'Aéroport'], 'days' => 1], 'eco'); $adm('solocont', 'viewer', 'contenu');
+[$c, $t] = admin('jefe')->go("$A/location"); ok($c === 200 && str_contains($t, 'Marca Dupont') && leaks($t) === '', 'location · dirección ve las entregas, sin importes de la reserva');
+$b = admin('solocont'); [$c, $t] = $b->go("$A/location"); ok($c === 200 && !str_contains($t, 'Dupont') && !str_contains($t, '698765432') && !str_contains($t, $rV), 'location · cuenta de solo contenido: precios sí, clientes no');
+$tok = preg_match('/name="csrf" value="([^"]+)"/', $t, $mm) ? $mm[1] : ''; [, $t] = $b->go("$A/location", ['csrf' => $tok, 'on' => 1, 'air' => ['rak'], 'min_age' => 77]); ok(str_contains($t, 'lecture seule') && doc_get('rent', 'conf') === null, 'location · lectura no puede guardar');
+[$c] = admin('recep')->go("$A/location", ['on' => 1, 'air' => ['rak']]); ok($c !== 200 && doc_get('rent', 'conf') === null, "location · recepción tampoco escribiendo → $c");
+q('DELETE FROM bookings WHERE ref=?', [$rV]); q("DELETE FROM users WHERE username='solocont'");
 $b = admin('recep'); [$cu0, $t] = $b->go("$A/users"); ok($cu0 === 403 && !str_contains($t, 'Chofer') && !str_contains($t, 'Jefe'), 'recepción: Équipe cerrada (solo propietario y dirección gestionan cuentas)');
 $uid = fn(string $t, string $u) => (int)q("SELECT id FROM $t WHERE username=?", [$u])->fetch()['id'];
 ok($b->go("$A/users/a/" . $uid('users', 'jefe'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'coordi'))[0] === 403 && $b->go("$A/users/c/" . $uid('cal_users', 'chofer'))[0] === 403 && $b->go("$A/users/new")[0] === 403, 'recepción no abre ninguna ficha ni el alta de cuentas');
