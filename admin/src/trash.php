@@ -75,6 +75,19 @@ function handle_trash(array $u, string $method): never {
                 $hit = null; foreach (seed_missing() as $s) if ($s['kind'] === $k && $s['id'] === $id) $hit = $s;
                 if (!$hit) $err = 'Introuvable.';
                 else { $d = $hit['data']; unset($d['id']); $d['o'] = $hit['ord']; doc_put($k, $id, $d, $u['username']); audit('restauration_origine', $u, $k, $id, 'Données d\'origine de l\'installation'); $msg = 'Restauré à l\'état d\'origine : « ' . doc_title($k, $d, $id) . ' ».'; }
+            } elseif ($a === 'purge_kind' || $a === 'purge_all') {
+                if ($u['role'] !== 'owner') $err = 'Seul le propriétaire peut supprimer définitivement.';
+                else {
+                    $only = $a === 'purge_kind' ? (string)($_POST['kind'] ?? '') : '';
+                    $n = 0;
+                    foreach (trash_items() as $r) {
+                        if ($only !== '' && $r['kind'] !== $only) continue;
+                        q('DELETE FROM revisions WHERE kind=? AND doc_id=?', [$r['kind'], $r['doc_id']]);
+                        audit('suppression_definitive', $u, $r['kind'], $r['doc_id']);
+                        $n++;
+                    }
+                    $msg = $n ? ($n === 1 ? '1 élément supprimé définitivement.' : $n . ' éléments supprimés définitivement.') : 'Rien à supprimer.';
+                }
             } elseif ($a === 'purge') {
                 if ($u['role'] !== 'owner') $err = 'Seul le propriétaire peut supprimer définitivement.';
                 else {
@@ -85,15 +98,26 @@ function handle_trash(array $u, string $method): never {
             }
         }
     }
-    $btn = fn($do, $label, $fields, $cls = 'sv-btn ghost', $confirm = '') => '<form method="post" class="inl"' . ($confirm ? ' onsubmit="return confirm(' . h(json_encode($confirm, JSON_UNESCAPED_UNICODE)) . ')"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '">' . $fields . '<button class="' . $cls . '">' . $label . '</button></form>';
+    $btn = fn($do, $label, $fields, $cls = 'sv-btn ghost', $confirm = '') => '<form method="post" class="inl"' . ($confirm ? ' data-confirm="' . h($confirm) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '">' . $fields . '<button class="' . $cls . '">' . $label . '</button></form>';
     $hid = fn($n, $v) => '<input type="hidden" name="' . $n . '" value="' . h((string)$v) . '">';
-    $rows = '';
-    foreach (trash_items() as $r) {
-        $d = json_decode($r['data'], true) ?: [];
-        $rows .= '<li class="uc"><div><b>' . h(doc_title($r['kind'], $d, $r['doc_id'])) . '</b><small>' . h(KIND_LABEL[$r['kind']] ?? $r['kind']) . ' · supprimé le ' . h(rs_dt($r['ts'])) . ' par ' . h($r['username'] ?: '—') . '</small></div><div class="acts">'
-          . ($edit ? $btn('restore', 'Restaurer', $hid('rev', $r['id']), 'sv-btn') : '')
-          . ($u['role'] === 'owner' ? $btn('purge', 'Supprimer définitivement', $hid('kind', $r['kind']) . $hid('id', $r['doc_id']), 'sv-txt x', 'Supprimer définitivement « ' . doc_title($r['kind'], $d, $r['doc_id']) . ' » ? Cette action est irréversible.') : '') . '</div></li>';
+    $own = $u['role'] === 'owner';
+    $rows = ''; $byk = [];
+    foreach (trash_items() as $r) $byk[$r['kind']][] = $r;
+    $ico = fn($k) => '<span class="tc-k">' . h(KIND_LABEL[$k] ?? $k) . '</span>';
+    foreach ($byk as $k => $list) {
+        $lab = KIND_LABEL[$k] ?? $k;
+        $rows .= '<section class="tc-cat"><header><h3>' . h($lab) . ' <i>' . count($list) . '</i></h3>'
+          . ($own ? $btn('purge_kind', 'Vider cette catégorie', $hid('kind', $k), 'sv-txt x', 'Supprimer définitivement les ' . count($list) . ' élément(s) de la catégorie « ' . $lab . ' » ? Cette action est irréversible.') : '') . '</header><ul class="ul">';
+        foreach ($list as $r) {
+            $d = json_decode($r['data'], true) ?: [];
+            $rows .= '<li class="uc"><div><b>' . h(doc_title($r['kind'], $d, $r['doc_id'])) . '</b><small>supprimé le ' . h(rs_dt($r['ts'])) . ' par ' . h($r['username'] ?: '—') . '</small></div><div class="acts">'
+              . ($edit ? $btn('restore', 'Restaurer', $hid('rev', $r['id']), 'sv-btn') : '')
+              . ($own ? $btn('purge', 'Supprimer', $hid('kind', $r['kind']) . $hid('id', $r['doc_id']), 'sv-txt x', 'Supprimer définitivement « ' . doc_title($r['kind'], $d, $r['doc_id']) . ' » ? Cette action est irréversible.') : '') . '</div></li>';
+        }
+        $rows .= '</ul></section>';
     }
+    $total = array_sum(array_map('count', $byk));
+    $all = $own && $total ? '<div class="tc-all">' . $btn('purge_all', 'Tout vider (' . $total . ')', '', 'sv-btn ghost danger-o', 'Supprimer définitivement TOUT le contenu de la corbeille (' . $total . ' élément(s)) ? Cette action est irréversible.') . '</div>' : '';
     $seed = '';
     foreach (seed_missing() as $s) {
         $seed .= '<li class="uc"><div><b>' . h(doc_title($s['kind'], $s['data'], $s['id'])) . '</b><small>' . h(KIND_LABEL[$s['kind']] ?? $s['kind']) . ' · version d\'origine (installation)</small></div><div class="acts">'
@@ -107,7 +131,15 @@ function handle_trash(array $u, string $method): never {
     }
     shell($u, 'trash', 'Corbeille', '<h1>Corbeille et historique</h1><p class="hint">Rien n\'est perdu : tout ce qui est supprimé arrive ici, et chaque modification garde la version précédente. Une restauration est visible sur le site en moins d\'une minute.</p>'
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '')
-      . '<h2>Supprimés</h2>' . ($rows ? '<ul class="ul">' . $rows . '</ul>' : '<p class="hint">La corbeille est vide.</p>')
+      . '<h2>Supprimés</h2>' . $all . ($rows ?: '<p class="hint">La corbeille est vide.</p>')
       . ($seed ? '<h2>Données d\'origine manquantes</h2><p class="hint">Fiches de l\'installation qui ne sont plus dans la base (supprimées avant la corbeille). On peut les remettre à leur état d\'origine.</p><ul class="ul">' . $seed . '</ul>' : '')
-      . '<h2>Historique des modifications</h2>' . ($hist ? '<ul class="ul">' . $hist . '</ul>' : '<p class="hint">Aucune modification enregistrée pour l\'instant.</p>'));
+      . '<h2>Historique des modifications</h2>' . ($hist ? '<ul class="ul">' . $hist . '</ul>' : '<p class="hint">Aucune modification enregistrée pour l\'instant.</p>') . trash_dialog());
+}
+
+/** Fenetre de confirmation propre (remplace window.confirm) + styles des categories. */
+function trash_dialog(): string {
+    return '<style>.tc-cat{margin:0 0 22px}.tc-cat header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line,#ddd);margin-bottom:6px}.tc-cat h3{margin:0;font-size:15px}.tc-cat h3 i{font-style:normal;font-size:12px;opacity:.6;margin-left:6px}.tc-all{margin:0 0 16px}'
+      . '#tc-d{border:1px solid #c9c3b8;border-radius:3px;padding:22px 24px;max-width:420px;background:#fff}#tc-d::backdrop{background:rgba(20,18,14,.45)}#tc-d p{margin:0 0 18px;line-height:1.5}#tc-d .r{display:flex;gap:10px;justify-content:flex-end}</style>'
+      . '<dialog id="tc-d"><form method="dialog"><p id="tc-m"></p><div class="r"><button value="no" class="sv-btn ghost">Annuler</button><button value="ok" class="sv-btn danger-o">Confirmer</button></div></form></dialog>'
+      . '<script>(function(){var d=document.getElementById("tc-d"),m=document.getElementById("tc-m"),f=null;document.addEventListener("submit",function(e){var t=e.target;if(!t.dataset||!t.dataset.confirm||t.dataset.ok)return;e.preventDefault();f=t;m.textContent=t.dataset.confirm;d.showModal()});d.addEventListener("close",function(){if(d.returnValue==="ok"&&f){f.dataset.ok="1";f.submit()}f=null})})()</script>';
 }
