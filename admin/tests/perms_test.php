@@ -721,6 +721,28 @@ foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'na
     } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
 }
 doc_put('acc', 'majorelle', $base, 'test');
+/* ---------- Disponibilité (règle de réservation par appartement) : chófer, coordinación y pestaña Admin de la app ---------- */
+$rule = $base; $rule['units'][0] += ['lead' => 5, 'ahead' => 3]; $ruleSet = fn() => isset($accDoc()['units'][0]['lead']) || isset($accDoc()['units'][0]['ahead']);
+foreach (['chofer', 'lidercoch', 'coordi'] as $w) {   // sesión de la app: ni abre el admin ni guarda la regla
+    $x = app($w); [$c] = $x->put("$A/api/doc/acc/majorelle", $rule, 'x'); [$c2, $t2] = $x->go("$A/contenu"); [$c3, , $lk] = $x->go("$C/app/api/admin/link", ['_json' => true]);
+    ok($c !== 200 && !$ruleSet(), "disponibilidad · app, sesión de $w: no guarda la regla ($c)");
+    ok(!str_contains((string)$t2, 'dispo.js') && !str_contains((string)$t2, 'sv-tabs'), "disponibilidad · app, sesión de $w: no abre Contenu ($c2)");
+    ok($c3 !== 200 || empty($lk['url']), "disponibilidad · app, $w: sin enlace a la pestaña Admin ($c3)");
+}
+foreach (['chofer', 'lidercoch'] as $w) {   // un chófer que prueba su clave en el admin web
+    $b = new Nav; $b->go("$A/login", ['csrf' => $b->csrf("$A/login"), 'username' => $w, 'password' => PW]); [$c] = $b->put("$A/api/doc/acc/majorelle", $rule, 'x');
+    ok($c !== 200 && !$ruleSet(), "disponibilidad · admin web, $w: no guarda la regla ($c)");
+}
+foreach (['recep'] as $w) {   // pestaña Admin de la app (recepción limitada): abre la pestaña y guarda; el servidor limpia. La del propietario abre su propia cuenta del admin, ya probada arriba como «jefe»
+    $ap = app($w); [, , $lk] = $ap->go("$C/app/api/admin/link", ['_json' => true]); $sso = new Nav;
+    $sso->go("$A/sso?t=" . (preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] : ''));
+    [$c, $t] = $sso->go("$A/contenu"); preg_match('/"csrf":"([^"]+)"/', (string)$t, $m);
+    ok($c === 200 && str_contains((string)$t, '/assets/dispo.js'), "disponibilidad · app, pestaña Admin de $w: la pantalla carga ($c)");
+    $pl = $base; $pl['units'][0] += ['lead' => 77, 'from' => 'mañana', 'ahead' => 3]; [$c] = $sso->put("$A/api/doc/acc/majorelle", $pl, $m[1] ?? ''); $u = $accDoc()['units'][0];
+    ok($c === 200 && ($u['lead'] ?? 0) === 30 && !isset($u['from']) && ($u['ahead'] ?? 0) === 3 && $u['ph'] === $ph0 && $u['p'] === $p0, "disponibilidad · app, pestaña Admin de $w: guarda la regla limpiada, fotos y precio intactos ($c)");
+    if ($w === 'recep') { [$c] = $sso->go("$A/api/doc/sg/main"); [$c2] = $sso->go("$A/reservations"); ok($c === 403, "disponibilidad · app, pestaña Admin de recepción: sigue sin ver nada más ($c/$c2)"); }
+    doc_put('acc', 'majorelle', $base, 'test');
+}
 
 /* ---------- Nombre de usuario de un chófer: solo lo cambian los propietarios (26-dic) ---------- */
 $cu('viejo', 'driver'); $vid = $uid('cal_users', 'viejo'); $vu = "$A/users/c/$vid"; $un = fn() => (string)q('SELECT username FROM cal_users WHERE id=?', [$vid])->fetch()['username'];
