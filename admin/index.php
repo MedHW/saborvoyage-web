@@ -288,6 +288,7 @@ if ($path === '/ical/sync') {
     if (!hash_equals(ical_token('cron'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     $done = ical_sync_due(max(60, (int)($_GET['age'] ?? 600)), 45);
+    try { ptn_tick_all(); } catch (Throwable $e) {}   // sous-traitance : délais des partenaires
     nt_meta_set('ical_last', gmdate('Y-m-d H:i:s'));
     echo 'ok ' . count($done) . " calendrier(s) lu(s)\n"; exit;
 }
@@ -296,6 +297,7 @@ if ($path === '/cron/rappels') {
     if (!hash_equals(ical_token('cron-rem'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     [$n, $ko, $list, $ran] = rem_run(isset($_GET['force']), isset($_GET['dry']));
+    try { ptn_tick_all(); } catch (Throwable $e) {}
     try { [$cn, $cko, $cl, $con] = cv_run(isset($_GET['dry'])); } catch (Throwable $e) { $cn = $cko = 0; $cl = []; $con = false; }   // opiniones: un fallo aqui nunca frena los recordatorios
     try { $cm = cv_monthly(isset($_GET['dry'])); } catch (Throwable $e) { $cm = ['sent' => false, 'month' => '', 'n' => 0]; }
     echo ($cm['sent'] ? 'bilan avis ' . $cm['month'] . " envoye\n" : '') . ($con ? 'avis ' . (isset($_GET['dry']) ? 'dry ' . count($cl) : "$cn envoye(s), $cko echec(s)") . "\n" : '') . ($ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"); exit;
