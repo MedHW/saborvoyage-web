@@ -180,6 +180,9 @@ function dcr_places_api(): never {
     $s = preg_replace('/[^A-Za-z0-9-]/', '', (string)($_GET['s'] ?? '')); $l = in_array($_GET['l'] ?? '', ['fr', 'en', 'es'], true) ? $_GET['l'] : 'fr';
     $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_GET['id'] ?? '')); $qs = $id !== '' ? ['id' => $id] : ['q' => mb_substr(trim((string)($_GET['q'] ?? '')), 0, 120)];
     session_write_close();
+    /* Sans détour par le réseau : places.php est dans le même hébergement (le serveur n'arrive pas toujours à s'appeler lui-même par https). Il répond et s'arrête. */
+    $pp = dirname(__DIR__, 2) . '/places.php';
+    if (empty(cfg()['places_url']) && is_file($pp)) { $_GET = $qs + ['s' => $s, 'l' => $l]; $_SERVER['HTTP_REFERER'] = ''; require $pp; exit; }
     try { $r = http_call('GET', rtrim((string)(cfg()['places_url'] ?? cfg()['public_url'] ?? 'https://saborvoyage.com/'), '/') . '/places.php?' . http_build_query($qs + ['s' => $s, 'l' => $l]), null, null); } catch (Throwable $e) { json_out(['error' => 'off'], 503); }
     is_array($r['json']) && $r['code'] === 200 ? json_out($r['json']) : json_out(['error' => 'off'], 503);
 }
