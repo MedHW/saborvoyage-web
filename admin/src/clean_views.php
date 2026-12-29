@@ -8,13 +8,13 @@ function cl_stage_lbl(): array { return ['out' => 'Départ des clients', 'start'
 function cl_fdate(string $d): string { if ($d === '') return ''; $t = strtotime($d); return $t ? date('d/m', $t) : $d; }
 function cl_back(string $to, string $msg = ''): never { header('Location: ' . $to . ($msg !== '' ? (str_contains($to, '?') ? '&' : '?') . 'm=' . rawurlencode($msg) : ''), true, 303); exit; }
 function cl_css(): string {
-    return '<style>.cl-top{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.cl-top a,.cl-top button{font:600 14px Inter,system-ui,sans-serif;padding:9px 14px;border:1px solid #cbd2d9;border-radius:3px;background:#fff;color:#1b2430;text-decoration:none;cursor:pointer}'
-      . '.cl-l a.r{display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid #e3e7eb;border-radius:3px;margin:0 0 8px;background:#fff;color:inherit;text-decoration:none}.cl-l img,.cl-l .ph{width:64px;height:48px;border-radius:3px;object-fit:cover;background:#e8ecef;flex:none}'
+    return '<style>.cl-top{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.cl-top a,.cl-top button{font:600 14px Inter,system-ui,sans-serif;padding:9px 14px;border:1px solid #cbd2d9;border-radius:10px;background:#fff;color:#1b2430;text-decoration:none;cursor:pointer}'
+      . '.cl-l a.r{display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid #e3e7eb;border-radius:10px;margin:0 0 8px;background:#fff;color:inherit;text-decoration:none}.cl-l img,.cl-l .ph{width:64px;height:48px;border-radius:10px;object-fit:cover;background:#e8ecef;flex:none}'
       . '.cl-l b{display:block}.cl-l small{color:#5b6672}.cl-l .s{margin-inline-start:auto;text-align:end;font-size:13px}.st{display:inline-block;padding:3px 10px;border-radius:99px;font-weight:700;font-size:12px;color:#fff}'
       . '.st-occupied{background:#2f6fb0}.st-clean{background:#c27a12}.st-ready{background:#1f8a5b}.st-inactive{background:#b3261e}'
-      . '.cl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0 14px}.cl-g label{display:flex;gap:8px;align-items:center;padding:9px 11px;border:1px solid #e3e7eb;border-radius:3px;background:#fff;cursor:pointer}'
-      . '.cl-card{border:1px solid #e3e7eb;border-radius:3px;padding:14px;margin:0 0 14px;background:#fff}.cl-card h2{margin:0 0 10px;font-size:16px}.cl-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.cl-row input,.cl-row select{padding:7px 9px;border:1px solid #cbd2d9;border-radius:3px;font:inherit}'
-      . '.cl-m{padding:9px 12px;background:#eef6f1;border:1px solid #bfdccb;border-radius:3px;margin:0 0 12px}.cl-w{width:100%;min-width:0}</style>';
+      . '.cl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0 14px}.cl-g label{display:flex;gap:8px;align-items:center;padding:9px 11px;border:1px solid #e3e7eb;border-radius:10px;background:#fff;cursor:pointer}'
+      . '.cl-card{border:1px solid #e3e7eb;border-radius:10px;padding:14px;margin:0 0 14px;background:#fff}.cl-card h2{margin:0 0 10px;font-size:16px}.cl-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.cl-row input,.cl-row select{padding:7px 9px;border:1px solid #cbd2d9;border-radius:10px;font:inherit}'
+      . '.cl-m{padding:9px 12px;background:#eef6f1;border:1px solid #bfdccb;border-radius:10px;margin:0 0 12px}.cl-w{width:100%;min-width:0}</style>';
 }
 function cl_form(string $act, string $extra, string $inner, string $to): string {
     return '<form method="post" action="' . h($to) . '" class="cl-row"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . h($act) . '">' . $extra . $inner . '</form>';

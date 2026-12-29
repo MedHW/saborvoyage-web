@@ -79,7 +79,7 @@ function leaks(string $b): string { $b = preg_replace('/\?v=\d+/', '', $b) ?? $b
     $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
+$pages = ['/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/notifications', '/notifications/new.json', '/trash/versions', '/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
@@ -88,6 +88,29 @@ $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
 ];
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
+/* Menú: cada enlace que ve un rol se abre (200) y lo que no puede abrir no aparece; dinero recibido solo dirección, notificaciones de pago solo propietario */
+$menu = fn(Nav $b, string $p) => preg_match('~<header class="n3">.*?</dialog>~s', $b->go($A . $p)[1], $m) && preg_match_all('~href="(/[^"]*)"~', $m[0], $h) ? array_values(array_unique($h[1])) : [];
+foreach (['jefe' => '/', 'gestor' => '/', 'lector' => '/', 'soloresa' => '/', 'nada' => '/account', 'recep' => '/contenu'] as $as => $from) {
+    $b = admin($as); $links = $menu($b, $from); ok(count($links) > 0, "menú · $as tiene menú");
+    foreach ($links as $l) if ($l !== '/logout' && !($as === 'nada' && $l === '/')) ok(($c = $b->go($A . $l)[0]) === 200 || ($l === '/trajets' && $c === 302), "menú · $as · $l se abre ($c)");
+    $dir = in_array($as, ['jefe', 'gestor'], true); $own = $as === 'jefe';
+    foreach (['/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone'] as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $links, true) === $dir && ($c === 200) === $dir && ($dir || (!str_contains($t, 'Dupont') && leaks($t) === '')), "cobros · $as · $p " . ($dir ? 'sí' : 'NO') . " ($c)"); }
+    foreach (['/notifications', '/notifications/new.json'] as $p) { [$c, $t] = $b->go($A . $p); ok(($c === 200) === $own && ($own || (!str_contains($t, 'Dupont') && !str_contains($t, 'unseen'))), "notificaciones · $as · $p " . ($own ? 'sí' : 'NO') . " ($c)"); }
+    ok(in_array('/notifications', $links, true) === $own && str_contains($b->go($A . $from)[1], 'data-own="1"') === $own, "notificaciones · $as · campana " . ($own ? 'sí' : 'NO'));
+}
+ok((new Nav)->go("$A/notifications/new.json")[0] !== 200 && (new Nav)->go("$A/encaissements/payzone")[0] !== 200, 'cobros y notificaciones · sin sesión no');
+/* Papelera: borrar para siempre, solo el propietario; vaciar todo exige la palabra VIDER también en el servidor */
+$del = function (string $k, string $id) { rev_save($k, $id, 'suppression', ['n' => "Papelera $id"], 'jefe'); }; $left = fn(string $id) => (int)q("SELECT COUNT(*) c FROM revisions WHERE doc_id=? AND action='suppression'", [$id])->fetch()['c'];
+$del('exc', 'pap-1'); $del('exc', 'pap-2'); $del('fleet', 'pap-3');
+foreach (['gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { $b = admin($as); $tk = $b->csrf("$A/trash") ?: $b->csrf("$A/account");
+    foreach ([['do' => 'purge', 'kind' => 'exc', 'id' => 'pap-1'], ['do' => 'purge_kind', 'kind' => 'exc'], ['do' => 'purge_all', 'word' => 'VIDER']] as $q) $b->go("$A/trash", $q + ['csrf' => $tk]);
+    ok($left('pap-1') + $left('pap-2') + $left('pap-3') === 3, "papelera · $as no borra nada para siempre"); }
+$b = admin('jefe'); $tk = $b->csrf("$A/trash");
+$b->go("$A/trash", ['csrf' => 'malo', 'do' => 'purge_all', 'word' => 'VIDER']); $b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_all']); $b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_kind', 'kind' => 'inventado']);
+ok($left('pap-1') + $left('pap-2') + $left('pap-3') === 3, 'papelera · sin token, sin la palabra o con una categoría falsa no se borra nada');
+$b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge', 'kind' => 'exc', 'id' => 'pap-1']); ok($left('pap-1') === 0 && $left('pap-2') === 1, 'papelera · el propietario borra un solo elemento');
+$b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_kind', 'kind' => 'exc']); ok($left('pap-2') === 0 && $left('pap-3') === 1, 'papelera · el propietario vacía una categoría');
+$b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_all', 'word' => 'vider']); ok($left('pap-3') === 0, 'papelera · el propietario lo vacía todo con VIDER');
 /* Guesser: solo propietario; dirección (gestor), lectura, recepción y chófer reciben 403 también en la API y no pueden crear eventos */
 foreach (['gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { $g = admin($as); [$c, $t] = $g->go("$A/guesser/data"); ok($c === 403 && !str_contains($t, 'days'), "guesser · $as → $c en /guesser/data"); [$c2] = $g->go("$A/guesser/event", ['csrf' => 'x', 'd1' => '2027-03-01', 'title' => 'x']); ok($c2 === 403, "guesser · $as no crea eventos ($c2)"); }
 /* Guesser en la app (botón propio): solo la propiedad (cuentas sembradas). Dirección sin ser propietaria, recepción, coordinación y chóferes: ni botón ni datos, tampoco escribiendo */
@@ -808,7 +831,7 @@ q("DELETE FROM app_svc WHERE ev='sv-viejo'");
 /* nombre de pila, foto y color arriba a la derecha: cada uno recibe solo lo suyo y nunca su identificador */
 q("UPDATE cal_users SET name='Karim Mohamed', photo='ph-0123456789abcdef' WHERE id=?", [$vid]); $md = $va->go("$C/app/api/day?d=$day")[2]['me'] ?? [];
 ok(($md['first'] ?? '') === 'Karim' && ($md['photo'] ?? '') === '/assets/ph/ph-0123456789abcdef.jpg' && preg_match('/^#[0-9A-Fa-f]{6}$/', $md['color'] ?? ''), 'cabecera · nombre de pila, foto y color');
-q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<a class="sv-who d".*?</a>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
+q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<details class="n3-w">.*?</details>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
 
 
 /* ---------- Interruptor «Exclure des codes promo» por ficha ---------- */
