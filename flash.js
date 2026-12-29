@@ -107,14 +107,27 @@ function clock(o){
 const cd=o=>o.until?'<span class="fl-cd" data-fl-until="'+E(o.until)+'">'+E(clock(o))+'</span>':'';
 let OFF=[],open=false,chip='all',timer=0,last='';
 function collect(){OFF=list().filter(live).map(o=>({o,i:info(o)})).filter(x=>x.i).sort((a,b)=>(a.o.until?Date.parse(a.o.until):9e15)-(b.o.until?Date.parse(b.o.until):9e15)||String(a.o.from).localeCompare(b.o.from))}
+let cur=0,rot=0,hold=false;
+/* bandeau : une offre à la fois, elle entre par la droite, marque une pause au centre, puis sort par la gauche (miroir en arabe) */
+function show(n,first){
+  const els=[...document.querySelectorAll('#flashband .fl-i')];if(!els.length)return;
+  const prev=els[cur],nx=els[n%els.length];
+  if(!first&&prev&&prev!==nx){prev.classList.remove('on');prev.classList.add('gone');
+    setTimeout(()=>{prev.style.transition='none';prev.classList.remove('gone');void prev.offsetWidth;prev.style.transition=''},1100)}
+  cur=n%els.length;nx.classList.remove('gone');nx.classList.add('on');
+  els.forEach(e=>{const a=e===nx;e.tabIndex=a?0:-1;e.setAttribute('aria-hidden',a?'false':'true')});
+}
+function spin(){
+  clearInterval(rot);rot=0;
+  if(OFF.length>1)rot=setInterval(()=>{if(!hold&&!document.hidden)show(cur+1)},5200);
+}
 function band(){
   const el=document.getElementById('flashband');if(!el)return;
-  if(!OFF.length){el.hidden=true;el.innerHTML='';document.documentElement.classList.remove('has-fb');return}
+  if(!OFF.length){el.hidden=true;el.innerHTML='';last='';clearInterval(rot);document.documentElement.classList.remove('has-fb');return}
   const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><span class="fl-ic">'+BOLT+'</span><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
-  /* peu d'offres : on les répète, pour que le défilé soit continu sur grand écran */
-  const rep=Math.max(1,Math.ceil(5/OFF.length)),cp=it.replace(/<a /g,'<a tabindex="-1" aria-hidden="true" '),more=cp.repeat(rep-1);
-  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-trk" style="--fl-d:'+Math.max(18,OFF.length*rep*9)+'s"><div class="fl-set">'+it+more+'</div><div class="fl-set" aria-hidden="true">'+cp+more+'</div></div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
-  if(html!==last){el.innerHTML=html;last=html}
+  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
+  if(html!==last){el.innerHTML=html;last=html;if(cur>=OFF.length)cur=0;show(cur,true);spin();
+    const tw=el.querySelector('.fl-tw');tw.addEventListener('mouseenter',()=>hold=true);tw.addEventListener('mouseleave',()=>hold=false);tw.addEventListener('focusin',()=>hold=true);tw.addEventListener('focusout',()=>hold=false)}
   el.hidden=false;document.documentElement.classList.add('has-fb');
 }
 function drawer(){
