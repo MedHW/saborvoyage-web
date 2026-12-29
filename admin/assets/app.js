@@ -135,16 +135,30 @@ const spName=e=>e?(e.t==='gid'?(e.n||'Lieu Google'):e.t==='place'?((Loc.list().f
 /* Trajets spéciaux : une carte par trajet ; on en ouvre une pour la modifier (A.spOpen). Chaque extrémité : « Toute la ville » ou « Un lieu précis », avec recherche. */
 const nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const spTxt=k=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?gname(m[2]):m[1]==='p'?spName({t:'place',v:m[2]}):m[2]):''};
+let spT=0;
+/* recherche Google (les mêmes lieux que le client choisit sur le site) pour « Un lieu précis » */
+function spGoogle(k){
+  const i=+k.slice(0,-1),w=k.slice(-1),r=A.ed&&A.ed.d.special[i];if(!r)return;
+  const cur=r[w+'k']||'',ty=r[w+'t']||(/^[pg]:/.test(cur)?'p':'c'),q=((A.spQ||{})[k]||'').trim();
+  clearTimeout(spT);if(ty!=='p'||q.length<3)return;
+  spT=setTimeout(async()=>{
+    let d=null;try{d=await S.api('GET','/api/lieux?'+new URLSearchParams({q,s:(A.sps=A.sps||Math.random().toString(36).slice(2)+Date.now().toString(36)),l:'fr'}))}catch(e){}
+    if(!A.ed||((A.spQ||{})[k]||'').trim()!==q)return;
+    (A.spG=A.spG||{})[k]=((d&&d.r)||[]).map(p=>({id:String(p.id).replace(/^g:/,''),name:p.name,sub:p.sub||p.city||''})).slice(0,6);
+    const u=root.querySelector('#spr-'+k);if(u)u.innerHTML=spRes(i,w);
+  },280);
+}
 function spRes(i,w){
   const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(/^[pg]:/.test(cur)?'p':'c')),q=nz((A.spQ||{})[i+w]||'');
   const L=ty==='c'?Loc.cities().map(x=>x.city).sort((a,b)=>a.localeCompare(b)).filter(c=>!q||nz(c).includes(q)).map(c=>['c:'+c,c,'Tous les lieux de la ville'])
     :Loc.list().filter(l=>l.type!=='autre'&&(!q||nz(l.name+' '+l.city).includes(q))).sort((a,b)=>(a.type==='air'?0:1)-(b.type==='air'?0:1)||a.city.localeCompare(b.city)).map(l=>['p:'+l.id,l.name,l.city]);
-  return L.slice(0,q?8:5).map(x=>'<li><button type="button" class="rr'+(x[0]===cur?' on':'')+'" data-act="sp-pick" data-i="'+i+'" data-w="'+w+'" data-v="'+esc(x[0])+'"><span>'+esc(x[1])+'</span><small>'+esc(x[2])+'</small></button></li>').join('')||'<li class="sp-none">Aucun résultat</li>';
+  const G=ty==='p'&&q.length>=3?((A.spG||{})[i+w]||[]).map(g=>['g:'+g.id,g.name,g.sub||g.city||'','Google']):[];
+  return G.concat(L).slice(0,q?10:5).map(x=>'<li><button type="button" class="rr'+(x[0]===cur?' on':'')+'" data-act="sp-pick" data-i="'+i+'" data-w="'+w+'" data-v="'+esc(x[0])+'" data-n="'+esc(x[3]?x[1]:'')+'"><span>'+esc(x[1])+'</span><small>'+esc(x[2])+'</small></button></li>').join('')||'<li class="sp-none">Aucun résultat</li>';
 }
 function spEnd(i,w,lab){
   const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(/^[pg]:/.test(cur)?'p':'c'));
-  return '<div class="sp-end rr"><div class="sp-el">'+lab+(cur&&(cur.startsWith(ty+':')||(ty==='p'&&cur.startsWith('g:')))?' · <b>'+esc(spTxt(cur))+'</b>':'')+'</div><div class="sp-seg rr" role="group" aria-label="'+lab+'"><button type="button" class="rr'+(ty==='c'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="c">Toute la ville</button><button type="button" class="rr'+(ty==='p'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="p">Un lieu précis</button></div>'+
-   '<input class="sp-q rr" data-spq="'+i+w+'" type="search" autocomplete="off" placeholder="'+(ty==='c'?'Chercher une ville':'Chercher un aéroport, une gare, un quartier')+'" value="'+esc((A.spQ||{})[i+w]||'')+'"><ul class="sp-res" id="spr-'+i+w+'">'+spRes(i,w)+'</ul></div>';
+  return '<div class="sp-end rr"><div class="sp-el">'+lab+(cur&&(cur.startsWith(ty+':')||(ty==='p'&&cur.startsWith('g:')))?' · <b>'+esc(cur.startsWith('g:')&&r[w+'n']?r[w+'n']:spTxt(cur))+'</b>':'')+'</div><div class="sp-seg rr" role="group" aria-label="'+lab+'"><button type="button" class="rr'+(ty==='c'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="c">Toute la ville</button><button type="button" class="rr'+(ty==='p'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="p">Un lieu précis</button></div>'+
+   '<input class="sp-q rr" data-spq="'+i+w+'" type="search" autocomplete="off" placeholder="'+(ty==='c'?'Chercher une ville':'Chercher un hôtel, une adresse, un lieu (Google)')+'" value="'+esc((A.spQ||{})[i+w]||'')+'"><ul class="sp-res" id="spr-'+i+w+'">'+spRes(i,w)+'</ul></div>';
 }
 function specialSec(d){
   const op=A.spOpen;
@@ -293,7 +307,7 @@ function trView(){
 }
 function spEdit(i,neu){
   const d=clone(tconf());delete d.id;delete d.o;d.pairs=(d.pairs||[]).map(p=>({...p}));d.cities=(d.cities||[]).map(r=>({...r}));
-  d.special=(d.special||[]).map(r=>({...r,fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));
+  d.special=(d.special||[]).map(r=>({...r,fn:(r.from&&r.from.n)||'',tn:(r.to&&r.to.n)||'',fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));
   if(neu)d.special.push({from:{},to:{},fk:'',tk:'',ft:'c',tt:'p',price:'',both:true,on:true});
   A.ed={kind:'tarif',id:'conf',d,before:null,only:'special'};A.spQ={};A.spOpen=neu?d.special.length-1:i;draw();scrollTo(0,0);
 }
@@ -545,7 +559,7 @@ async function save(){
       const nn=(v,df,lo,hi)=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?Math.max(lo,Math.min(hi,x)):df};
     const rate=nn(d.rate,7.7,0,1000);if(!(rate>0)){toast('Le prix par km doit être supérieur à 0.');return}
     data={rate,short_on:d.short_on==='off'?'off':'on',short_km:nn(d.short_km,5,1,50),short_price:Math.round(nn(d.short_price,50,1,100000)),cities:(d.cities||[]).filter(r=>String(r.rate??'')!==''||String(r.short??'')!==''||String(r.lead_city??'')!==''||String(r.lead_out??'')!=='').map(r=>({city:r.city,short:String(r.short??'')===''?'':Math.round(nn(r.short,50,1,100000)),rate:String(r.rate??'')===''?'':nn(r.rate,0,0,1000),lead_city:String(r.lead_city??'')===''?'':Math.round(nn(r.lead_city,30,0,10080)),lead_out:String(r.lead_out??'')===''?'':Math.round(nn(r.lead_out,60,0,10080))})),lead_air:Math.round(nn(d.lead_air,30,0,10080)),lead_city:Math.round(nn(d.lead_city,30,0,10080)),lead_out:Math.round(nn(d.lead_out,60,0,10080)),out_km:Math.round(nn(d.out_km,10,1,500)),
-      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=k=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?{t:'gid',v:m[2],n:gname(m[2])}:{t:m[1]==='p'?'place':'city',v:m[2]}):null};return {from:e(r.fk),to:e(r.tk),price:Math.round(nn(r.price,0,0,99999)),...(r.pv&&typeof r.pv==='object'?{pv:r.pv}:{}),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
+      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=(k,nm)=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?{t:'gid',v:m[2],n:nm||gname(m[2])}:{t:m[1]==='p'?'place':'city',v:m[2]}):null};return {from:e(r.fk,r.fn),to:e(r.tk,r.tn),price:Math.round(nn(r.price,0,0,99999)),...(r.pv&&typeof r.pv==='object'?{pv:r.pv}:{}),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
@@ -607,7 +621,7 @@ root.addEventListener('input',e=>{
     return}
   if(e.target.id==='lx-q'&&A.lx){A.lx.q=e.target.value;luxSearch();return}
   const tp=e.target.dataset.tp;if(tp){A.tbd=A.tbd||{};A.tbd[tp]=e.target.value;const sv=root.querySelector('.tr-save');if(sv)sv.hidden=false;return}
-  const q=e.target.dataset.spq;if(q&&A.ed){A.spQ[q]=e.target.value;const u=root.querySelector('#spr-'+q);if(u)u.innerHTML=spRes(+q.slice(0,-1),q.slice(-1));return}
+  const q=e.target.dataset.spq;if(q&&A.ed){A.spQ[q]=e.target.value;const u=root.querySelector('#spr-'+q);if(u)u.innerHTML=spRes(+q.slice(0,-1),q.slice(-1));spGoogle(q);return}
   const b=e.target.dataset.b;if(!b||!A.ed)return;
   const cn=root.querySelector('[data-cnt="'+b+'"]');if(cn){const n=e.target.value.trim().length;cn.textContent=n+' / '+cn.dataset.max;cn.classList.toggle('over',n>+cn.dataset.max)}
   const t=e.target;setP(A.ed.d,b,t.type==='checkbox'?(t.checked?t.dataset.on:t.dataset.off):t.dataset.num?t.value.replace(',','.'):t.value);
@@ -651,7 +665,7 @@ root.addEventListener('click',async e=>{
   else if(act==='up')move(kind,id,-1);
   else if(act==='down')move(kind,id,1);
   else if(act==='cancel'){if(!(await leave()))return;A.ed=null;draw();scrollTo(0,0)}
-  else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.pairs=(d.pairs||[]).map(p=>({...p}));d.special=(d.special||[]).map(r=>({...r,fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));d.cities=(d.cities||[]).map(r=>({...r}))}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null,only:b.dataset.only||''};A.spOpen=null;A.spQ={};draw();scrollTo(0,0)}
+  else if(act==='tarif'){const x=id==='conf'?tconf():(SV().tarif||[]).find(y=>y.id===id)||{bands:[]};const d=clone(x);delete d.id;delete d.o;delete d.fixed;delete d.extra;if(id==='conf'){d.pairs=(d.pairs||[]).map(p=>({...p}));d.special=(d.special||[]).map(r=>({...r,fn:(r.from&&r.from.n)||'',tn:(r.to&&r.to.n)||'',fk:spKey(r.from),tk:spKey(r.to),both:r.both!==false,on:r.on!==false}));d.cities=(d.cities||[]).map(r=>({...r}))}else{d.bands=d.bands||[];d.bands.forEach(b=>b.p=b.p||{})}A.ed={kind:'tarif',id,d,before:null,only:b.dataset.only||''};A.spOpen=null;A.spQ={};draw();scrollTo(0,0)}
   else if(act==='tr-k'){A.tk=b.dataset.v;A.tb=0;A.tbd=null;draw()}
   else if(act==='tr-b'){if(A.tbd&&!(await ask('Les prix modifiés de cette tranche ne sont pas enregistrés. Continuer ?','Continuer')))return;A.tb=i;A.tbd=null;draw()}
   else if(act==='tr-bsave'){const k=A.tk||'air',x=(SV().tarif||[]).find(y=>y.id===k)||{bands:[]},T=(x.bands||[]).slice().sort((a,c)=>a.km-c.km),bd=T[A.tb||0];if(!bd||!A.tbd)return;
@@ -684,7 +698,7 @@ root.addEventListener('click',async e=>{
   else if(act==='sp-on'){const r=A.ed.d.special[i];r.on=!(String(r.on)!=='0'&&r.on!==false);draw()}
   else if(act==='sp-both'){A.ed.d.special[i].both=b.dataset.v==='1';draw()}
   else if(act==='sp-type'){const r=A.ed.d.special[i],w=b.dataset.w;r[w+'t']=b.dataset.v;if(!String(r[w+'k']||'').startsWith(b.dataset.v+':'))r[w+'k']='';A.spQ[i+w]='';draw()}
-  else if(act==='sp-pick'){const r=A.ed.d.special[i],w=b.dataset.w;r[w+'k']=b.dataset.v;A.spQ[i+w]='';draw()}
+  else if(act==='sp-pick'){const r=A.ed.d.special[i],w=b.dataset.w;r[w+'k']=b.dataset.v;r[w+'n']=b.dataset.n||'';A.spQ[i+w]='';A.spG={};draw()}
   else if(act==='pair-add'){A.ed.d.pairs.push({a:'',b:'',km:''});draw()}
   else if(act==='promo-del'){delete A.ed.d.promo;draw();toast('Promotion supprimée. Touchez « Enregistrer » pour confirmer.')}
   else if(act==='pair-del'){A.ed.d.pairs.splice(i,1);draw()}
