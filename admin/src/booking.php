@@ -893,6 +893,24 @@ function booking_collect(array $b, string $how, array $by, string $note = ''): a
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ok' => $ok];
 }
+/** Les DEUX comptes de l'argent, toujours séparés (30-dic, demande de Mohamed) :
+    - Payzone : ce qui est passé par la passerelle (gateway = payzone), net des remboursements, daté par paid_at. C'est ce qui doit coller avec le relevé Payzone.
+    - Hors Payzone : tout le reste, c'est-à-dire les soldes encaissés sur place (espèces, TPE, virement), datés par balance_paid_at, plus tout paiement en ligne d'une autre passerelle.
+    Les réservations externes (Airbnb, Booking, iCal) ne portent aucun montant ici : elles ne comptent dans aucun des deux comptes.
+    $kind : '' ou acc|exc|transfer. $test : true compte aussi les réservations TEST. Montants en centimes. */
+function money_split(string $from, string $to, string $kind = '', bool $test = false): array {
+    ensure_collect_columns();
+    $sb = $test ? '' : ' AND ' . SV_SQL_REAL; $kw = $kind !== '' ? ' AND kind=?' : ''; $kp = $kind !== '' ? [$kind] : [];
+    $pzc = essai_env() ? "gateway IN ('payzone','sandbox')" : "gateway='payzone'";   // en essai, la passerelle simulée joue le rôle de Payzone
+    $d = fn(string $col) => "SUBSTR($col,1,10) BETWEEN ? AND ?";
+    $pz = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND $pzc AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
+    $oth = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
+    $hand = array_fill_keys(array_keys(B_COLLECT), 0); $handN = 0;
+    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
+        $h = isset(B_COLLECT[$r['h']]) ? $r['h'] : 'cash'; $hand[$h] += (int)$r['s']; $handN += (int)$r['n'];
+    }
+    return ['payzone' => $pz, 'other_online' => $oth, 'hand' => $hand, 'hand_total' => array_sum($hand), 'hand_n' => $handN, 'outside' => $oth + array_sum($hand)];
+}
 /** Ce que les chauffeurs ont déclaré à la dernière étape de leur service (espèces, TPE, ou « le client n'a pas payé »), par réservation :
     [ref => [[who, cat, amount, cur, at, status (run|sent|back|ok), body, ev], …]]. Lu tel quel dans le dossier du service : rien n'est recopié ailleurs. */
 function booking_declared(array $refs): array {
