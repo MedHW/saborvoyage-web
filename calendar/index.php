@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* calendar.saborvoyage.com : calendrier d'équipe (trajets, excursions, logements).
    Utilise la base et le code de l'admin (dossier ../admin) ; les comptes sont ceux de Admin > Équipe > « Accès au calendrier ». */
 $A = __DIR__ . '/../admin';
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'vehicle', 'tgdrv', 'bank', 'guesser', 'appshell'] as $f) require $A . '/src/' . $f . '.php';
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'teamcal', 'app', 'clean', 'vehicle', 'tgdrv', 'bank', 'guesser', 'appshell'] as $f) require $A . '/src/' . $f . '.php';
 if (!is_file(conf_file())) { http_response_code(503); exit('Installation requise.'); }
 
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
@@ -88,7 +88,7 @@ if ($path === '/app/manifest.webmanifest') {
 if ($path === '/app/www.json' || str_starts_with($path, '/app/www/')) appshell_serve($path);   // pantallas de la app instalada, para que se actualice sola
 if ($path === '/app' || $path === '/app/') {
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; child-src blob:; frame-src " . rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', app_admin_url()), '/') . "; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; manifest-src 'self'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1C1B18">'
        . '<title>Sabor Voyage · Équipe</title><link rel="manifest" href="/app/manifest.webmanifest"><link rel="icon" href="/assets/app-192.png"><link rel="apple-touch-icon" href="/assets/app-192.png">'
        . implode('', array_map(fn($f) => '<link rel="stylesheet" href="/assets/' . $f . '?v=' . filemtime(appshell_src($f)) . '">', appshell_conf()['css'])) . '</head><body><div id="root"></div>'
@@ -114,6 +114,7 @@ if (str_starts_with($path, '/app/api/')) {
     $au = app_me();
     if (!$au) json_out(['error' => 'auth'], 401);
     team_cookie();
+    if (app_role($au) === 'clean') clean_api($au, $api, $method, $in, fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4)));   // rang Ménage : liste blanche, tout le reste = 403 avant d'être lu
     $isAdmin = app_role($au) === 'admin';
     $okDay = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && checkdate((int)substr($d, 5, 2), (int)substr($d, 8, 2), (int)substr($d, 0, 4));
     if ($api === 'poli/role' && $method === 'POST') {   // solo essai + usuario «poli»; el servidor decide, el selector solo lo pide
@@ -323,6 +324,7 @@ if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) tc_login_page('Session expirée : réessayez.');
     [$u, $err] = tc_login(app_login_name((string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? '')), (string)($_POST['password'] ?? ''));
     if ($u && mb_strlen((string)($_POST['password'] ?? '')) < PW_MIN) { $u = null; $err = 'Clé trop courte : demandez-en une nouvelle à la direction.'; }
+    if ($u && ($u['role'] ?? '') === 'clean') { $u = null; $err = 'Ce compte utilise seulement l\'application.'; }   // pas de calendrier web pour le ménage
     if (!$u) tc_login_page($err, (string)($_POST['username'] ?? ''));
     session_regenerate_id(true);
     $_SESSION['tc_uid'] = (int)$u['id']; $_SESSION['tc_pv'] = pw_mark($u); $_SESSION['tc_seen'] = time();
