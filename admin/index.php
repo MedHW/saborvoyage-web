@@ -27,6 +27,7 @@ require __DIR__ . '/src/clients.php';
 require __DIR__ . '/src/search.php';
 require __DIR__ . '/src/dcr.php';
 require __DIR__ . '/src/home.php';
+require __DIR__ . '/src/money.php';
 require __DIR__ . '/src/notify.php';
 require_once __DIR__ . '/src/admcal.php';
 require __DIR__ . '/src/reminder.php';
@@ -630,7 +631,8 @@ if ($path === '/calendriers' || str_starts_with($path, '/calendriers/')) admcal_
 if ($path === '/synchronisation') calendars_page($u);
 if ($path === '/telegram') telegram_page($u);
 if ($path === '/moyens-paiement') pay_methods_page($u);
-if ($path === '/trash') handle_trash($u, $method);
+if ($path === '/trash' || $path === '/trash/versions') handle_trash($u, $method, $path === '/trash/versions');
+if ($path === '/encaissements' || str_starts_with($path, '/encaissements/')) { ensure_booking_schema(); money_page($u, $path); }   // direction uniquement (vérifié dedans)
 if ($path === '/chauffeur') { ensure_booking_schema(); chauf_admin_page($u); }
 if ($path === '/location') { ensure_booking_schema(); rent_admin_page($u); }
 if ($path === '/a-venir') { pend_page($u); }
@@ -642,6 +644,8 @@ if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès ref
 if ($path === '/users' || str_starts_with($path, '/users/')) team_route($u, $path, $method);
 
 if ($path === '/log' && $u['role'] === 'owner') activity_page($u);
+if ($path === '/notifications') { ensure_booking_schema(); paynote_page($u); }
+if ($path === '/notifications/new.json') { ensure_booking_schema(); paynote_json($u); }
 
 http_response_code(404);
 shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>');
