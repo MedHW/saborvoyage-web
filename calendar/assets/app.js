@@ -1168,6 +1168,9 @@ async function idleUp() {
   if (S.data.role === 'driver' && (S.data.day !== S.data.today || S.data.services.some(s => stOf(s) === 'doing'))) return false;
   try { return !(window.SVOutbox && await SVOutbox.count(S.data.me.id)); } catch (e) { return false; }
 }
+/* Paquet récent : un lien de l'administration qui prendrait toute la fenêtre reste dans l'onglet Admin ; ailleurs, dans le navigateur. */
+const SN = window.SV_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SvNative;
+if (SN) SN.addListener('open', e => { const f = $('#admf'); if (f && f.src && new URL(f.src).origin === new URL(e.url).origin) f.src = e.url; else { const B = window.Capacitor.Plugins.Browser; if (B) B.open({ url: e.url }); } });
 const booting = boot();
 if (window.SVUp) SVUp.start({ shown: () => !!root.firstElementChild, stuck: () => !!S.data, idle: async () => { await booting; return idleUp(); } });
 })();
