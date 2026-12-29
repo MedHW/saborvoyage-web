@@ -370,6 +370,35 @@ function tc_assign(array $u, string $ev, string $who): array {
     return [true, $who];
 }
 
+/** UNE SEULE porte pour attribuer ou changer de chauffeur (calendrier, application, fiche de réservation, réservation externe) :
+    tc_assign + avis au nouveau chauffeur et à l'ancien (comme dans l'application) + mise à jour de l'appli. Retourne [ok, nom|message]. */
+function svc_assign(array $u, string $ev, string $who): array {
+    if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
+    $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
+    [$ok, $r] = tc_assign($u, $ev, $who);
+    if (!$ok || $r === $old || !function_exists('app_services')) return [$ok, $r];
+    $b = booking_get($m[1]); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+    $day = ($m[2] ?? '') === '-back' ? (string)($d['rdate'] ?? $b['starts_on']) : (($m[2] ?? '') === '-co' ? (string)$b['ends_on'] : (string)$b['starts_on']);
+    $x = array_values(array_filter(app_services($day), fn($z) => $z['id'] === $ev))[0] ?? null;
+    if ($x) {
+        if ($r !== '' && ($dr = app_driver_user($r))) app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
+        if ($old !== '' && ($dr = app_driver_user($old))) app_notify((int)$dr['id'], 'unassign', app_t('unassign', app_lang_of($dr), app_summary($x)), '', $ev, 'uas:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
+    }
+    if (function_exists('app_rev_bump')) app_rev_bump();
+    return [true, $r];
+}
+/** Services d'un chauffeur le même jour à moins de 3 h de celui-ci (hors le service lui-même) : pour prévenir d'un doublon avant d'attribuer. */
+function svc_busy(string $who, string $ev, string $day, string $time): array {
+    if ($who === '' || !function_exists('app_services')) return [];
+    $t = preg_match('/^(\d{2}):(\d{2})$/', $time, $m) ? (int)$m[1] * 60 + (int)$m[2] : null; $o = [];
+    foreach (app_services($day, $who) as $x) {
+        if ($x['id'] === $ev || ($x['state'] ?? '') === 'done') continue;
+        $xt = preg_match('/^(\d{2}):(\d{2})$/', (string)($x['time'] ?? ''), $n) ? (int)$n[1] * 60 + (int)$n[2] : null;
+        if ($t === null || $xt === null || abs($xt - $t) < 180) $o[] = ['time' => (string)($x['time'] ?? ''), 'label' => (string)($x['from'] ?? $x['label'] ?? '')];
+    }
+    return $o;
+}
+
 /** URL publique du calendrier (réglable : 'calendar_url' dans config.local.php ; sinon admin.* devient calendar.*). */
 function tc_base(): string {
     $c = cfg()['calendar_url'] ?? '';

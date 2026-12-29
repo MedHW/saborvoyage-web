@@ -40,6 +40,7 @@ require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/partner.php';
+require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
 register_shutdown_function('rcp_rename_khadija');   // crea «admin2» (Mohamed) una sola vez
@@ -596,6 +597,7 @@ if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tab
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/chauffeur$#', $path, $pm) && $method === 'POST') svc_api($u, $pm[1]);   // direction uniquement (vérifié dedans)
 if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {
     ensure_booking_schema();
     if ($path === '/reservations.csv') resa_csv($u);
