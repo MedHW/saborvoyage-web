@@ -13,6 +13,12 @@
     },
     "CapacitorCookies": {
       "enabled": true
+    },
+    "LiveUpdate": {
+      "autoUpdateStrategy": "none",
+      "autoDeleteBundles": false,
+      "autoBlockRolledBackBundles": true,
+      "readyTimeout": 20000
     }
   },
   "server": {

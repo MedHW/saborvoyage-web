@@ -898,6 +898,10 @@ ok($hd('/app/api/logout', $toks['otro'], [])[0] === 200 && $hd("/app/api/day?d=$
 app_revoke_all($uidOf('coordi')); ok($hd("/app/api/day?d=$day", $toks['coordi'])[0] === 401, 'sesión · cortar los aparatos en Équipe la cierra');
 q('UPDATE cal_users SET active=0 WHERE username=?', ['chofer']); ok($hd("/app/api/day?d=$day", $toks['chofer'])[0] === 401, 'sesión · cuenta desactivada: fuera aunque el jeton siga guardado'); q('UPDATE cal_users SET active=1 WHERE username=?', ['chofer']);
 q("UPDATE users SET active=0 WHERE username='recep'"); ok($hd("/app/api/day?d=$day", $toks['recep'])[0] === 401, 'sesión · recepción desactivada en el admin: su app se cierra'); q("UPDATE users SET active=1 WHERE username='recep'");
+/* Todo este bloque se pasa DOS veces: en el entorno de pruebas y como sitio real (essai_env = false) */
+$modo = function (bool $e) use ($conf): void { file_put_contents($conf, str_replace("'essai_env' => " . ($e ? 'false' : 'true'), "'essai_env' => " . ($e ? 'true' : 'false'), (string)file_get_contents($conf))); usleep(2500000); };   // el servidor de pruebas relee la configuración cada 2 s
+foreach ([true, false] as $essai) { $modo($essai); db()->exec('DELETE FROM attempts'); $f0 = $fail;
+[$gc] = app('mohamed')->go("$C/app/api/guesser"); ok($essai ? $gc !== 403 && $gc !== 404 : $gc === 403, 'modo · el servidor está en ' . ($essai ? 'pruebas' : 'lo real') . " ($gc)");
 /* ---------- Propietarios: Admin directo desde la app, sin clave ni código (28-dic). Solo ellos, cada uno a SU cuenta ---------- */
 foreach (['admin2', 'admin'] as $an) { if (!q('SELECT 1 FROM users WHERE username=?', [$an])->fetch()) $adm($an, 'owner'); q("UPDATE users SET role='owner', active=1 WHERE username=?", [$an]); }
 if (!q("SELECT 1 FROM cal_users WHERE username='badr'")->fetch()) $cu('badr', 'boss', 'tr,ex,ac', 'edit'); q("UPDATE cal_users SET pass_hash=?, role='boss', active=1 WHERE username='badr'", [pw_hash(PW)]);
@@ -916,22 +920,36 @@ foreach (['coordi', 'chofer', 'otro'] as $w) { [$c, $nv] = $sso($w); ok($c === 4
 $dm = json_decode((string)app('mohamed')->go("$C/app/api/day?d=$day")[1], true); $dc = json_decode((string)app('coordi')->go("$C/app/api/day?d=$day")[1], true); $dr = json_decode((string)app('chofer')->go("$C/app/api/day?d=$day")[1], true);
 ok(!empty($dm['admin_sso']) && empty($dc['admin_sso']) && empty($dc['admin_url']) && empty($dr['admin_sso']) && empty($dr['admin_url']), 'propietario · solo a él le dice la app que el Admin entra directo');
 /* una dirección con poder de dirección pero que no es propietaria: nada */
-$cu('mohamed2', 'boss', 'tr,ex,ac', 'edit'); [$c, $nv] = $sso('mohamed2'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · otra cuenta de dirección no hereda la entrada directa');
+if ($essai) $cu('mohamed2', 'boss', 'tr,ex,ac', 'edit'); [$c, $nv] = $sso('mohamed2'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · otra cuenta de dirección no hereda la entrada directa');
 /* la cuenta de administración manda: desactivada o sin rango de propietario, no hay entrada */
 q("UPDATE users SET active=0 WHERE username='admin2'"); [$c, $nv] = $sso('mohamed'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · cuenta de administración desactivada: no entra'); q("UPDATE users SET active=1 WHERE username='admin2'");
 q("UPDATE users SET role='manager' WHERE username='admin2'"); [$c, $nv] = $sso('mohamed'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · si deja de ser propietario en el admin: no entra'); q("UPDATE users SET role='owner' WHERE username='admin2'");
 /* un enlace fabricado para otro propietario que no es de los dos, o caducado, no abre nada */
-$t1 = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t1), (int)q("SELECT id FROM users WHERE username='jefe'")->fetch()['id'] . '|' . (time() + 60)); $f1 = new Nav; $f1->go("$A/sso?t=$t1"); ok($inAs($f1) === 'out', 'propietario · un jeton para otro propietario (no ligado a la app) se rechaza a la llegada');
-$t2 = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t2), (int)q("SELECT id FROM users WHERE username='admin2'")->fetch()['id'] . '|' . (time() - 1)); $f2 = new Nav; $f2->go("$A/sso?t=$t2"); ok($inAs($f2) === 'out', 'propietario · un enlace caducado no abre nada');
+app('mohamed'); $devOk = (string)q("SELECT tok FROM app_dev d JOIN cal_users c ON c.id=d.user_id WHERE c.username='mohamed' ORDER BY d.id DESC LIMIT 1")->fetch()['tok'];   // aparato válido: lo que se rechaza es el resto
+$t1 = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t1), (int)q("SELECT id FROM users WHERE username='jefe'")->fetch()['id'] . '|' . (time() + 60) . '|' . $devOk); $f1 = new Nav; $f1->go("$A/sso?t=$t1"); ok($inAs($f1) === 'out', 'propietario · un jeton para otro propietario (no ligado a la app) se rechaza a la llegada');
+$t2 = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t2), (int)q("SELECT id FROM users WHERE username='admin2'")->fetch()['id'] . '|' . (time() - 1) . '|' . $devOk); $f2 = new Nav; $f2->go("$A/sso?t=$t2"); ok($inAs($f2) === 'out', 'propietario · un enlace caducado no abre nada');
 $f3 = new Nav; $f3->go("$A/sso?t=" . str_repeat('a', 48)); ok($inAs($f3) === 'out', 'propietario · un enlace inventado no abre nada');
-/* fuera del entorno de pruebas sigue apagado hasta que Mohamed lo diga */
+/* el interruptor cierra de verdad la entrada directa si algún día hay que apagarla */
 $um = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
-ok(APP_OWNER_SSO_REAL === false && app_owner_admin($um, false) === null && app_owner_admin($um, true) !== null && app_owner_admin(q("SELECT * FROM cal_users WHERE username='coordi'")->fetch(), true) === null && app_owner_admin(q("SELECT * FROM cal_users WHERE username='recep.app'")->fetch(), true) === null, 'propietario · en la web real está apagado; encendido, solo los dos propietarios');
+ok(APP_OWNER_SSO_REAL === true && app_owner_admin($um, false) === null && app_owner_admin($um, true) !== null && app_owner_admin(q("SELECT * FROM cal_users WHERE username='coordi'")->fetch(), true) === null && app_owner_admin(q("SELECT * FROM cal_users WHERE username='recep.app'")->fetch(), true) === null, 'propietario · en la web real está apagado; encendido, solo los dos propietarios');
 /* navegador compartido: recepción con su admin abierto; entra el propietario por la app → queda SOLO el propietario, y al revés */
 $sh = app('recep'); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'limited', 'compartido · recepción dentro de su admin');
 app('mohamed', $sh); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'owner', 'compartido · entra el propietario: admin completo');
 app('recep', $sh); [, , $j] = $sh->go("$C/app/api/admin/link", ['_json' => true]); $sh->go((string)$j['url']); ok($inAs($sh) === 'limited' && $sh->go("$A/reservations")[0] !== 200 && $sh->go("$A/stats")[0] !== 200, 'compartido · vuelve recepción al mismo navegador: solo lo suyo, nada del propietario');
 app('chofer', $sh); ok($sh->go("$C/app/api/admin/link", ['_json' => true])[0] === 403, 'compartido · entra un chófer en ese navegador: sin enlace al admin');
+
+/* el Admin abierto desde la app se cierra con ella, en ese aparato */
+$dentro = function (string $lg) use ($C): Nav { $x = app($lg); [, , $j] = $x->go("$C/app/api/admin/link", ['_json' => true]); $x->go((string)$j['url']); return $x; };
+foreach (['mohamed' => 'owner', 'badr' => 'owner', 'recep' => 'limited'] as $lg => $niv) {
+    $cu1 = $lg === 'recep' ? 'recep.app' : $lg;
+    $x = $dentro($lg); $y = $dentro($lg); ok($inAs($x) === $niv && $inAs($y) === $niv, "cierre · $lg con el Admin abierto en dos aparatos");
+    $x->go("$C/app/api/logout", ['_json' => true]); ok($inAs($x) === 'out' && $inAs($y) === $niv, "cierre · $lg sale de la app: su Admin se cierra en ese aparato, no en el otro");
+    app('chofer', $y); ok($inAs($y) === 'out', "cierre · entra un chófer en el aparato de $lg sin que salga antes: el Admin queda cerrado");
+    $x = $dentro($lg); app_revoke_all((int)q('SELECT id FROM cal_users WHERE username=?', [$cu1])->fetch()['id']); ok($inAs($x) === 'out', "cierre · aparato de $lg cortado en Équipe: el Admin se cierra");
+    $x = $dentro($lg); q('UPDATE cal_users SET active=0 WHERE username=?', [$cu1]); ok($inAs($x) === 'out', "cierre · acceso de $lg desactivado: el Admin se cierra"); q('UPDATE cal_users SET active=1 WHERE username=?', [$cu1]);
+}
+$tx = app('mohamed'); [, , $j] = $tx->go("$C/app/api/admin/link", ['_json' => true]); $tx->go("$C/app/api/logout", ['_json' => true]); $tx->go((string)$j['url']); ok($inAs($tx) === 'out', 'cierre · un enlace pedido antes de salir ya no abre nada después');
+db()->exec('DELETE FROM attempts');
 
 /* ---------- Propietarios: una sola contraseña (la del admin vale en la app). Solo ellos, cada uno la SUYA ---------- */
 $setA = function (string $an, string $pw) { q('UPDATE users SET pass_hash=? WHERE username=?', [pw_hash($pw), $an]); };
@@ -956,7 +974,13 @@ q("UPDATE users SET active=0 WHERE username='admin2'"); app('mohamed', null, $N3
 q("UPDATE users SET role='manager' WHERE username='admin2'"); app('admin2', null, $N3); ok($code === 401, 'una clave · admin sin rango de propietario: su clave no abre la app'); q("UPDATE users SET role='owner' WHERE username='admin2'");
 q("UPDATE cal_users SET active=0 WHERE username='mohamed'"); app('admin2', null, $N3); ok($code === 401, 'una clave · acceso de la app desactivado: la clave del admin no lo reabre'); q("UPDATE cal_users SET active=1 WHERE username='mohamed'");
 db()->exec('DELETE FROM attempts'); $b4 = app('mohamed', null, $N3); ok($code === 200 && $who($b4) === 'Mohamed', 'una clave · con todo en regla, vuelve a entrar');
+/* la clave de partida, cuya huella está en el código, nunca abre la app */
+q('UPDATE users SET pass_hash=? WHERE username=?', [PK_ADMIN2_HASH, 'admin2']); ok(app_seed_hash(PK_ADMIN2_HASH) && !app_seed_hash(pw_hash(PW)), 'una clave · la huella de partida se reconoce');
+app('mohamed', null, $N3); ok($code === 200 && q("SELECT pass_hash FROM cal_users WHERE username='mohamed'")->fetch()['pass_hash'] !== PK_ADMIN2_HASH, 'una clave · con la clave de partida en el admin, la app conserva la suya');
 $setA('admin2', PW); $setA('admin', PW); q("UPDATE cal_users SET pass_hash=? WHERE username IN ('mohamed','badr')", [pw_hash(PW)]); db()->exec("DELETE FROM attempts");
+if ($fail > $f0) echo ' ↑ fallos en modo ', $essai ? 'pruebas' : 'REAL', "\n";
+}
+$modo(true);
 
 /* la app instalada puede enseñar el admin dentro; nadie más */
 require_once "$root/src/views.php";

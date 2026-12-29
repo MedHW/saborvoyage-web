@@ -203,7 +203,7 @@ if (str_starts_with($path, '/app/api/')) {
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
         if (!$ur) $ur = app_owner_admin($au);   // propriétaire : son propre compte d'administration, sans mot de passe ni code (voir app_owner_admin)
         if (!$ur) json_out(['error' => 'forbidden'], 403);
-        $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60));
+        $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60) . '|' . hash('sha256', app_tok()));   // lié à cet appareil : quand l'application se ferme, l'administration aussi
         json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
     }
     /* Conversations individuelles : seuls le chauffeur et la personne de la direction concernés les voient (même la propriété n'a pas accès aux autres). */

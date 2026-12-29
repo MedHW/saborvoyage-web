@@ -102,8 +102,15 @@ function me(): ?array {
     if (time() - ($_SESSION['seen'] ?? 0) > (!empty($_SESSION['long']) ? 2592000 : 28800)) { session_destroy(); return null; }
     $u = q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['uid']])->fetch();
     if (!$u || !sess_pw_ok('pv', $u)) { if ($u) { $_SESSION = []; session_destroy(); } return null; }
+    if (!empty($_SESSION['app_dev']) && !sess_app_ok((string)$_SESSION['app_dev'])) { $_SESSION = []; session_destroy(); return null; }
     $_SESSION['seen'] = time();
     return $u;
+}
+/** Administration ouverte depuis l'application : elle vit et meurt avec l'accès de l'application sur cet appareil.
+ *  « Se déconnecter », autre personne qui entre, appareil coupé dans Équipe, mot de passe changé ou compte désactivé : elle se ferme aussi. */
+function sess_app_ok(string $tokHash): bool {
+    $d = q('SELECT d.seen_at, d.keep FROM app_dev d JOIN cal_users c ON c.id=d.user_id WHERE d.tok=? AND c.active=1', [$tokHash])->fetch();
+    return $d && ((int)$d['keep'] === 1 || strtotime($d['seen_at'] . ' UTC') >= time() - 12 * 3600);
 }
 /** Une session ouverte ne survit pas à un changement de mot de passe : son empreinte est comparée à chaque requête. */
 function pw_mark(array $u): string { return substr(hash('sha256', 'pv|' . (string)$u['pass_hash']), 0, 16); }
