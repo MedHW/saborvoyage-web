@@ -34,6 +34,8 @@ const leadTxt=m=>m>=60&&m%60===0?(m/60)+' h':m+' min';
 const cityRow=(city,c)=>c.cities.find(x=>nrm(x.city)===nrm(city))||{},num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0&&v!==''&&v!=null?x:null};
 const rateFor=(city,c)=>{const v=num(cityRow(city,c).rate);return v>0?v:c.rate};
 /* special routes (admin: Transferts > Trajets spéciaux): one fixed price, both ends are a whole city or one catalogue place; same rule as special_fare() on the server (estimate only, the server decides) */
+/* prix au km dégressif entre villes : 7,0 jusqu'à 100 km, 5,5 jusqu'à 200, 3,5 au-delà (même règle que km_equiv() du serveur) */
+function kmEq(k){return (Math.min(k,100)*7+Math.max(0,Math.min(k,200)-100)*5.5+Math.max(0,k-200)*3.5)/7.7}
 function specialFare(A,B,c){
   const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
   for(const r of c.special||[]){
@@ -76,7 +78,7 @@ function one(v,t,back){
   const x=+t.lux||0;
   if(t.short!=null)return t.short+x;
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b){const p=+((b.p||{})[v.id])||0;return p?p+x:0}}
-  const p=Math.round(t.k*(back?t.rb:t.r)*vmult(v));return p?p+x:0;
+  const p=Math.round(kmEq(t.k)*(back?t.rb:t.r)*vmult(v));return p?p+x:0;
 }
 const API=window.SV_API||'https://admin.saborvoyage.com';
 const tripKey=()=>T.from&&T.to?[T.from.lat,T.from.lng,T.to.lat,T.to.lng].join(','):'';

@@ -175,7 +175,7 @@ must(function () {
     ok(short_fare($conf, '', false, 3.0, false) === null, 'court trajet : ville inconnue = jamais');
     ok(transfer_leg_price($bands, $v, 3, false, 7.7, 50) === 50, 'prix : court trajet prioritaire sur la tranche (150)');
     ok(transfer_leg_price($bands, $v, 7, false, 7.7, null) === 150, 'prix : 7 km = tranche ≤10 (150)');
-    ok(transfer_leg_price($bands, $v, 230, true, 7.7, null) === 1771, 'prix : entre villes inchangé (230 km × 7,7)');
+    ok(transfer_leg_price($bands, $v, 230, true, 7.7, null) === 1355, 'prix : entre villes dégressif (230 km = 700 + 550 + 30 × 3,5)');
     doc_put('tarif', 'conf', ['short_on' => 'on', 'short_km' => '4,5', 'short_price' => '65', 'cities' => [['city' => 'Casablanca', 'short' => '80'], ['city' => 'Fès', 'short' => '']]], 'test');
     $c2 = tarif_conf();
     ok(short_fare($c2, 'casablanca', false, 4.0, false) === 80, 'court trajet : prix propre à la ville (Casablanca 80)');
@@ -229,8 +229,8 @@ must(function () {
     ok(abs($mb - 1.35) < 1e-9 && abs($mc - 1.8) < 1e-9, "coef : calculé d'après les tranches ($mb / $mc)");
     ok(vehicle_mult($conf, $fleet, [[], []], 'b') === 1.0, 'coef : sans tranches = 1');
     $v = ['id' => 'b'];
-    ok(transfer_leg_price([], $v, 230, true, 7.7, null, $mb) === (int)round(230 * 7.7 * 1.35), 'prix : 230 km véhicule b = 2 391');
-    ok(transfer_leg_price([], ['id' => 'a'], 230, true, 7.7, null, 1.0) === 1771, 'prix : 230 km base = 1 771');
+    ok(transfer_leg_price([], $v, 230, true, 7.7, null, $mb) === (int)round(1355 * 1.35), 'prix : 230 km véhicule b = 1 829');
+    ok(transfer_leg_price([], ['id' => 'a'], 230, true, 7.7, null, 1.0) === 1355, 'prix : 230 km base = 1 355');
     doc_put('tarif', 'conf', ['mult' => ['b' => '1,5', 'c' => '0', 'x' => 'abc']], 'test');
     $c3 = tarif_conf();
     ok(vehicle_mult($c3, $fleet, [$air, $city], 'b') === 1.5 && vehicle_mult($c3, $fleet, [$air, $city], 'c') === 1.8, 'coef : valeur de l\'admin prioritaire, 0 ou texte = calculé');
