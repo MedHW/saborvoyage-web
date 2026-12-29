@@ -3,6 +3,10 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+"Opportunités flash":"عروض فلاش",
+"Voir tout":"عرض الكل",
+"Offre flash":"عرض فلاش",
+"Se termine dans":"ينتهي خلال",
 "Complet":"نفدت المقاعد",
 "Précédentes":"السابقة",
 "Suivantes":"التالية",

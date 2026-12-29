@@ -3,6 +3,10 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+"Opportunités flash":["Flash deals", "Ofertas flash"],
+"Voir tout":["See all", "Ver todo"],
+"Offre flash":["Flash offer", "Oferta flash"],
+"Se termine dans":["Ends in", "Termina en"],
 "Voir sur Google Maps":["View on Google Maps", "Ver en Google Maps"],
 "Précédentes":["Previous", "Anteriores"],
 "Suivantes":["Next", "Siguientes"],

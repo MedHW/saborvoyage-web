@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='ko')return;
 I18N.addX({
+"Opportunités flash":"플래시 특가",
+"Voir tout":"전체 보기",
+"Offre flash":"플래시 특가",
+"Se termine dans":"종료까지",
 "Voir sur Google Maps":"Google 지도에서 보기",
 "Complet":"마감",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"일시적으로 마감되었습니다. 곧 새 자리가 열립니다.",
