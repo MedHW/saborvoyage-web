@@ -237,7 +237,9 @@ function tarif_conf(): array {
     $special = [];
     $sp0 = is_array($c['special'] ?? null) ? $c['special'] : array_map(fn($p) => ['from' => ['t' => $p[0], 'v' => $p[1]], 'to' => ['t' => $p[2], 'v' => $p[3]], 'price' => $p[4], 'both' => $p[5], 'on' => true], TARIF_DEFAULT_SPECIAL);
     foreach ($sp0 as $r) {
-        $end = function ($e) { $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
+        $end = function ($e) {
+            if (($e['t'] ?? '') === 'gid') { $v = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($e['v'] ?? '')); return strlen($v) < 8 ? null : ['t' => 'gid', 'v' => substr($v, 0, 200), 'n' => mb_substr(trim((string)($e['n'] ?? '')), 0, 80)]; }   /* un lieu Google précis (identifiant Google, rayon 400 m) */
+            $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
         $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $pr = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
         if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
     }
@@ -297,6 +299,7 @@ function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airpo
 /** Un extrémité de trajet (ville entière ou lieu du catalogue) correspond-elle à ce point ? $city = ville du point (city_of). */
 function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
     if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
+    if ($e['t'] === 'gid') { $ll = google_place_lookup($e['v']); return is_array($ll) && count($ll) === 2 && meters_between($la, $ln, $ll[0], $ll[1]) <= 400; }   /* coordonnées vérifiées par le serveur (cache puis Google) */
     $b = loc_base()[$e['v']] ?? null;
     return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
 }

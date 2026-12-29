@@ -205,6 +205,16 @@ must(function () {
     ok(special_fare($c, ...$es, ...$agc) === null, 'spécial : sens unique, le retour n\'est pas concerné');
     ok(special_fare($c, 31.3975, -9.6817, 30.3250, -9.4131) === null, 'spécial : trajet désactivé = ignoré (retour Essaouira → aéroport)');
     q("DELETE FROM docs WHERE kind='tarif' AND id='conf'");
+    /* lieu Google précis (identifiant), sens aller : Essaouira → Domaine Limoune 1500 */
+    q("DELETE FROM meta WHERE k='sp_limoune'"); q("DELETE FROM docs WHERE kind='tarif' AND id='conf'"); q("DELETE FROM geo_cache WHERE k='g:ChIJlxJY89bZsw0R0bBGBcF3FA4'");
+    q('INSERT INTO geo_cache (k,lat,lng,ts) VALUES (?,?,?,?)', ['g:ChIJlxJY89bZsw0R0bBGBcF3FA4', 30.4, -9.2, now_utc()]);
+    sp_limoune_migrate(); $c = tarif_conf();
+    ok(count($c['special']) === 2, 'limoune : règle ajoutée une fois à côté de Taghazout');
+    ok(special_fare($c, 31.5125, -9.7700, 30.4005, -9.2005) === 1500, 'limoune : Essaouira → Domaine Limoune = 1500');
+    ok(special_fare($c, 31.5125, -9.7700, 30.4202, -9.5982) === null, 'limoune : Essaouira → centre d\'Agadir non concerné');
+    ok(special_fare($c, 30.4005, -9.2005, 31.5125, -9.7700) === null, 'limoune : sens retour non concerné');
+    sp_limoune_migrate();
+    q("DELETE FROM docs WHERE kind='tarif' AND id='conf'"); q("DELETE FROM geo_cache WHERE k='g:ChIJlxJY89bZsw0R0bBGBcF3FA4'");
 }, 'trajets spéciaux');
 
 /* Prix entre villes selon le véhicule : coefficient réglé, ou calculé d'après les tranches */
