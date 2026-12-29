@@ -39,11 +39,11 @@ function of(kind,id,unit,date,base){
 /* séjour : même forme que PX.stay, nuit par nuit (Flash.stay remplace PX.stay pour un logement) */
 function stay(accId,unitId,doc,base,a,b,guests){
   const s=PX.stay(doc,base,a,b);if(!list().length)return s;
-  let t=0,n=0;const N=s.nights.map(x=>{const h=best('acc',accId,unitId,x.d,x.p,s.nights.length,guests);let p=x.p,f=false;
-    if(h){const q=h.o.mode==='fix'?+h.o.v:cut(x.p,+h.o.v);if(q<x.p){p=q;f=true;n++}}
+  let t=0,n=0,np=false;const N=s.nights.map(x=>{const h=best('acc',accId,unitId,x.d,x.p,s.nights.length,guests);let p=x.p,f=false;
+    if(h){const q=h.o.mode==='fix'?+h.o.v:cut(x.p,+h.o.v);if(q<x.p){p=q;f=true;n++;if(h.o.np)np=true}}
     t+=p;return {d:x.d,p,k:f?'flash':x.k,f}});
   const same=N.length>0&&N.every(x=>x.p===N[0].p);
-  return {nights:N,n:N.length,total:Math.round(t*100)/100,avg:N.length?Math.round(t/N.length*100)/100:0,same,flash:n};
+  return {nights:N,n:N.length,total:Math.round(t*100)/100,avg:N.length?Math.round(t/N.length*100)/100:0,same,flash:n,np,normal:s.total};
 }
 /* transfert ou chauffeur : remise en pourcentage sur le total du trajet, à la date du service */
 function total(cat,item,date,price){
@@ -56,14 +56,18 @@ function eprice(base,date,id,promoPct,price){   /* excursion : renvoie null si l
 }
 /* nuit à partir de (cartes) : le prix d'une nuit à la date d, remisé s'il y a une offre */
 function night(accId,unitId,p,d){const h=best('acc',accId,unitId,d,p);if(!h)return p;const q=h.o.mode==='fix'?+h.o.v:cut(p,+h.o.v);return q<p?q:p}
-/* notes de réservation : conditions des offres qui s'appliquent au séjour (texte court, traduit) */
+/* conditions de l'offre pour un séjour : [{k,t}] (tr, fam, np) si l'offre s'applique ; sinon l'indice qui l'explique (min, pax) */
 function notes(accId,unitId,a,b,guests){
   const N=Math.max(1,Math.round((Date.parse(b)-Date.parse(a))/864e5)),seen={},out=[];
   for(let i=0;i<N;i++){const d=new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10),h=best('acc',accId,unitId,d,1e9,N,guests);
     if(!h){const w=best('acc',accId,unitId,d,1e9);if(w&&!seen['x'+w.o.id]){seen['x'+w.o.id]=1;
-      if(+w.o.min>N)out.push(T('Offre flash')+' : '+w.o.min+' '+T('nuits minimum')+'.');
-      else if(guests!=null&&+w.o.pax>0&&guests>+w.o.pax)out.push(T('Offre flash')+' : '+T("Jusqu'à")+' '+w.o.pax+' '+T('personnes')+'.')}}
-    if(h&&!seen[h.o.id]){seen[h.o.id]=1;if(h.o.tr)out.push(T('Transferts inclus')+' : '+T('aéroport ou gare à l’arrivée, aéroport au départ.'));if(h.o.fam)out.push(T('Offre réservée aux familles et aux couples mariés.'))}}
+      if(+w.o.min>N)out.push({k:'min',t:T('Séjour de {n} nuits minimum').replace('{n}',w.o.min)});
+      else if(guests!=null&&+w.o.pax>0&&guests>+w.o.pax)out.push({k:'pax',t:T("Jusqu'à")+' '+w.o.pax+' '+T('personnes')})}}
+    else if(!seen[h.o.id]){seen[h.o.id]=1;
+      if(+h.o.min>1)out.push({k:'min',t:T('Séjour de {n} nuits minimum').replace('{n}',h.o.min)});
+      if(h.o.tr)out.push({k:'tr',t:T('Transfert aller-retour offert (aéroport ou gare)')});
+      if(h.o.fam)out.push({k:'fam',t:T('Offre réservée aux familles et aux couples mariés')});
+      if(h.o.np)out.push({k:'np',t:T('Offre non cumulable avec les codes promo')})}}
   return out;
 }
 g.Flash={of,stay,total,eprice,night,notes,list:()=>list().filter(live),live};
@@ -150,7 +154,7 @@ function setOpen(v){
 function tick(){
   let dead=false;
   document.querySelectorAll('[data-fl-until]').forEach(e=>{const t=clock({until:e.dataset.flUntil});if(!t)dead=true;else if(e.textContent!==t)e.textContent=t});
-  if(dead){collect();band();if(open)drawer()}
+  if(dead){collect();band();if(open)drawer();dispatchEvent(new CustomEvent('sv:data'))}
 }
 function render(){ensure();collect();band();if(open)drawer();tick()}
 document.addEventListener('click',e=>{

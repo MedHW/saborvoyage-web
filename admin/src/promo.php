@@ -326,6 +326,11 @@ function promo_api_check(array $in): array {
     if (!isset(B_KIND[$kind])) throw new BookingError('Type de réservation inconnu.');
     if (strlen($code) < PROMO_MIN_LEN) promo_fail();
     if (promo_is_att($kind, (string)($in['item'] ?? ''))) promo_att_fail();
+    if ($kind === 'acc' && !empty($in['unit']) && !empty($in['a']) && !empty($in['b'])) {   // offre flash non cumulable : le code est refusé dès la vérification
+        try { $pp = price_booking(['kind' => 'acc', 'item' => (string)($in['item'] ?? ''), 'unit' => (string)$in['unit'], 'a' => (string)$in['a'], 'b' => (string)$in['b'], 'n' => (int)($in['n'] ?? 2)]);
+              if (!empty($pp['details']['flash_nopromo']) && !essai_is_code($code)) throw new BookingError('Cette offre n\'est pas cumulable avec les codes promo.', 422, ['code' => 'promo_flash']);
+        } catch (BookingError $e) { if (($e->extra['code'] ?? '') === 'promo_flash') throw $e; } catch (Throwable $e) {}
+    }
     if (essai_is_code($code)) return essai_check_reply();   // código de ensayo del equipo (solo con el modo ensayo abierto)
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code);
