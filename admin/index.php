@@ -276,7 +276,8 @@ if ($path === '/cron/rappels') {
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     [$n, $ko, $list, $ran] = rem_run(isset($_GET['force']), isset($_GET['dry']));
     try { [$cn, $cko, $cl, $con] = cv_run(isset($_GET['dry'])); } catch (Throwable $e) { $cn = $cko = 0; $cl = []; $con = false; }   // opiniones: un fallo aqui nunca frena los recordatorios
-    echo ($con ? 'avis ' . (isset($_GET['dry']) ? 'dry ' . count($cl) : "$cn envoye(s), $cko echec(s)") . "\n" : '') . ($ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"); exit;
+    try { $cm = cv_monthly(isset($_GET['dry'])); } catch (Throwable $e) { $cm = ['sent' => false, 'month' => '', 'n' => 0]; }
+    echo ($cm['sent'] ? 'bilan avis ' . $cm['month'] . " envoye\n" : '') . ($con ? 'avis ' . (isset($_GET['dry']) ? 'dry ' . count($cl) : "$cn envoye(s), $cko echec(s)") . "\n" : '') . ($ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"); exit;
 }
 /* Calendarios de reservas confirmadas (equipo): URL secreta con token, ver src/notify.php */
 if (preg_match('#^/cal/([a-z]+)\.ics$#', $path, $m)) cal_serve($m[1]);

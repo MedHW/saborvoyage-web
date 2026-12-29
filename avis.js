@@ -14,6 +14,8 @@ zh:{t:'{n}，体验如何？',sub:'您的评价能帮助其他旅客，也帮助
 ja:{t:'{n}さん、いかがでしたか？',sub:'ご感想は、ほかの旅行者の参考になり、私たちの改善にもつながります。',note:'評価',lo:'残念',hi:'素晴らしい',mood:['残念','まずまず','とても良い','素晴らしい'],cm:'コメント',opt:'（任意）',ph:'いちばん良かった点を、ひとことで…',nm:'お名前の表示方法',vc:'確認済みのお客様',send:'投稿する',fine:'「予約確認済み」の表示付きで当サイトに掲載されます。メールアドレスは表示されません。',thx:'ありがとうございます、{n}さん',ok:'ご感想を当サイトに掲載しました。',hold:'ありがとうございます。簡単な確認のあと掲載されます。',gq:'Google にも共有しませんか？',gb:'Google で共有',done:'すでにご投稿いただいています。ありがとうございました。',expired:'このリンクは無効になりました。ご利用ありがとうございました。',invalid:'このリンクは無効です。',err:'エラーが発生しました。しばらくしてからもう一度お試しください。',back:'サイトに戻る',def:'ありがとうございます'},
 ko:{t:'{n}님, 어떠셨나요?',sub:'후기는 다른 여행자에게 도움이 되고, 저희가 더 나아지는 데도 큰 힘이 됩니다.',note:'평점',lo:'아쉬웠어요',hi:'최고였어요',mood:['아쉬웠어요','괜찮았어요','아주 좋았어요','최고였어요'],cm:'한마디',opt:'(선택)',ph:'가장 좋았던 점을 짧게 남겨 주세요…',nm:'이름 표시 방법',vc:'확인된 고객',send:'후기 올리기',fine:'‘확인된 예약’ 표시와 함께 저희 사이트에 게시됩니다. 이메일은 표시되지 않습니다.',thx:'감사합니다, {n}님',ok:'후기가 저희 사이트에 게시되었습니다.',hold:'감사합니다. 간단한 확인 후 게시됩니다.',gq:'Google에도 공유하시겠어요?',gb:'Google에 공유',done:'이미 후기를 남겨 주셨습니다. 감사합니다!',expired:'이 링크는 더 이상 유효하지 않습니다. 이용해 주셔서 감사합니다.',invalid:'유효하지 않은 링크입니다.',err:'오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',back:'사이트로 돌아가기',def:'감사합니다'}
 };
+const TG={pt:{fr:'Ponctuel',en:'Punctual',es:'Puntual',ar:'في الموعد',de:'Pünktlich',ru:'Пунктуально',zh:'准时',ja:'時間通り',ko:'시간 엄수'},am:{fr:'Accueil aimable',en:'Friendly welcome',es:'Trato amable',ar:'استقبال لطيف',de:'Freundlicher Empfang',ru:'Радушный приём',zh:'热情接待',ja:'温かい対応',ko:'친절한 응대'},pr:{fr:'Propreté',en:'Spotless',es:'Limpieza',ar:'نظافة',de:'Sauberkeit',ru:'Чистота',zh:'干净整洁',ja:'清潔さ',ko:'청결'},cf:{fr:'Confort',en:'Comfort',es:'Comodidad',ar:'راحة',de:'Komfort',ru:'Комфорт',zh:'舒适',ja:'快適さ',ko:'편안함'},or:{fr:'Bien organisé',en:'Well organised',es:'Bien organizado',ar:'تنظيم جيد',de:'Gut organisiert',ru:'Хорошая организация',zh:'组织周到',ja:'手配が万全',ko:'준비가 철저함'},qp:{fr:'Bon rapport qualité-prix',en:'Good value',es:'Buena relación calidad-precio',ar:'قيمة ممتازة',de:'Preis-Leistung stimmt',ru:'Хорошее соотношение цены и качества',zh:'物超所值',ja:'コスパが良い',ko:'가성비 좋음'}};
+const TQ={fr:'Qu’est-ce qui vous a plu ?',en:'What did you enjoy?',es:'¿Qué le gustó?',ar:'ما الذي أعجبكم؟',de:'Was hat Ihnen gefallen?',ru:'Что понравилось?',zh:'哪些地方让您满意？',ja:'良かった点は？',ko:'좋았던 점은?'};
 const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn',de:'de-DE',ru:'ru-RU',zh:'zh-CN',ja:'ja-JP',ko:'ko-KR'};
 const $=document.getElementById('app'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let L='fr',S=null,score=0;
@@ -27,6 +29,7 @@ function form(){
   ${S.label?`<div class="svc"><i></i><div><b>${esc(S.label)}</b>${d?`<span>${esc(d)}</span>`:''}</div></div>`:''}
   <p class="lab" id="lb">${esc(tx('note'))}</p><div class="scale" role="radiogroup" aria-labelledby="lb" id="sc"></div>
   <div class="ends"><span>${esc(tx('lo'))}</span><span>${esc(tx('hi'))}</span></div><div class="mood" id="md"></div>
+  <div class="tgw" id="tw" hidden><p class="lab">${esc(TQ[L]||TQ.fr)} <em>${esc(tx('opt'))}</em></p><div class="tgs" id="tg">${Object.keys(TG).map(c=>`<button type="button" class="tgb" data-c="${c}" aria-pressed="false">${esc(TG[c][L]||TG[c].fr)}</button>`).join('')}</div></div>
   <p class="lab">${esc(tx('cm'))} <em>${esc(tx('opt'))}</em></p><textarea id="tx" rows="4" maxlength="600" placeholder="${esc(tx('ph'))}"></textarea><div class="cnt"><span id="ct">0</span> / 600</div>
   <p class="lab" style="margin-top:14px">${esc(tx('nm'))}</p><div class="nm">
    ${S.full?`<label><input type="radio" name="nm" value="a" checked><span><bdi>${esc(S.full)}</bdi></span></label>`:''}
@@ -35,14 +38,15 @@ function form(){
   <button class="send" id="go" disabled>${esc(tx('send'))}</button><p class="err" id="er" role="alert" hidden></p><p class="fine">${esc(tx('fine'))}</p>`;
   const sc=document.getElementById('sc'),md=document.getElementById('md'),go=document.getElementById('go');
   const paint=(n,h)=>[...sc.children].forEach((b,i)=>{b.setAttribute('aria-checked',String(!h&&i+1===score));b.classList.toggle('in',h?i+1<=n:i+1<score)});
-  const mood=()=>{md.textContent=score?tx('mood')[score<=4?0:score<=6?1:score<=8?2:3]:''};
+  const mood=()=>{md.textContent=score?tx('mood')[score<=4?0:score<=6?1:score<=8?2:3]:'';const tw=document.getElementById('tw');tw.hidden=score<7;if(score<7)tw.querySelectorAll('.tgb').forEach(b=>b.setAttribute('aria-pressed','false'))};
   for(let i=1;i<=10;i++){const b=document.createElement('button');b.type='button';b.textContent=i;b.setAttribute('role','radio');b.setAttribute('aria-checked','false');b.setAttribute('aria-label',i+' / 10');
     b.onclick=()=>{score=i;paint(i);mood();go.disabled=false};if(matchMedia('(hover:hover)').matches)b.onmouseenter=()=>paint(i,true);sc.append(b)}
   sc.onmouseleave=()=>paint(score);score=0;
+  document.getElementById('tg').onclick=e=>{const b=e.target.closest('.tgb');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';if(on&&document.querySelectorAll('.tgb[aria-pressed=true]').length>=4)return;b.setAttribute('aria-pressed',String(on))};
   document.getElementById('tx').oninput=e=>{document.getElementById('ct').textContent=e.target.value.length};
   go.onclick=()=>{
     go.disabled=true;const er=document.getElementById('er');er.hidden=true;
-    const body={score,text:document.getElementById('tx').value,name:(document.querySelector('input[name=nm]:checked')||{}).value||'c'};
+    const body={score,text:document.getElementById('tx').value,name:(document.querySelector('input[name=nm]:checked')||{}).value||'c',tags:score>=7?[...document.querySelectorAll('.tgb[aria-pressed=true]')].map(b=>b.dataset.c):[]};
     fetch(API+'/api/rv/'+CODE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit'}).then(r=>r.json().then(j=>({s:r.status,j}))).then(({s,j})=>{
       if(j&&j.ok)return thanks(j);
       if(j&&(j.error==='done'))return msg('done');

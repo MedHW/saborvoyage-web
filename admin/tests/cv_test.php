@@ -100,6 +100,36 @@ $b4 = $mk('exc', $yday, $yday, 'fr', 'Ana Ruiz', 'payzone', 'ana@example.com'); 
 q("UPDATE cv_rev SET exp_at='2020-01-01 00:00:00' WHERE booking_ref=?", [$b4]);
 $tk4 = q('SELECT tok FROM cv_rev WHERE booking_ref=?', [$b4])->fetch()['tok'];
 ok(cv_row_by_code('abc') === null, 'código mal formado');
+/* etiquetas rápidas, alerta inmediata y bilan mensual */
+$decl = function (): string { $l = (string)@file_get_contents(SM . '.log'); $d = $l; if (preg_match_all('/Content-Transfer-Encoding: base64\r?\n\r?\n([A-Za-z0-9+\/=\r\n]+)/', $l, $bb)) foreach ($bb[1] as $x) $d .= "\n" . base64_decode(preg_replace('/\s+/', '', $x)); return $d . "\n" . quoted_printable_decode($l); };
+$mkrow = function (string $ref, int $score, string $txt, string $tags, string $done, string $state = 'pub', string $kind = 'exc') { $code = bin2hex(random_bytes(16));
+    q('INSERT INTO cv_rev (booking_ref,kind,item_id,tok,lang,svc_date,sent_at,exp_at,state,score,txt,tags,done_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [$ref, $kind, 'exc1', hash('sha256', $code), 'fr', '2026-02-01', $done, '2099-01-01 00:00:00', $state, $score, $txt, $tags, $done]); return $code; };
+$cd = bin2hex(random_bytes(16));
+$b6 = $mk('exc', $yday, $yday, 'fr', 'Tom Bell', 'payzone', 'tom@example.com'); cv_send_one(booking_get($b6));
+q('UPDATE cv_rev SET tok=? WHERE booking_ref=?', [hash('sha256', $cd), $b6]);
+$m0 = $mails(); $r = cv_submit($cd, ['score' => 9, 'text' => 'Parfait', 'tags' => ['pt', 'pr', 'zz', 'pt', '<b>', ['x']], 'name' => 'b']);
+ok(!empty($r['ok']) && q('SELECT tags FROM cv_rev WHERE booking_ref=?', [$b6])->fetch()['tags'] === 'pt,pr', 'etiquetas: solo las válidas y sin repetir');
+ok($mails() === $m0 + 1 && str_contains($decl(), 'Nouvel avis · 9/10') && str_contains($decl(), 'Points forts : Ponctuel, Propreté'), 'alerta inmediata a la dirección con una nota alta, con sus puntos fuertes');
+$j = cv_public_list('exc', 'exc1'); $first = null; foreach ($j['items'] as $it) if ($it['t'] === 'Parfait') $first = $it;
+ok($first && $first['g'] === ['pt', 'pr'] && !str_contains(json_encode($j), 'tom@'), 'la lista pública trae las etiquetas (códigos), no datos del cliente');
+$b7 = $mk('exc', $yday, $yday, 'fr', 'Ugo Dur', 'payzone', 'ugo@example.com'); cv_send_one(booking_get($b7)); $ce = bin2hex(random_bytes(16)); q('UPDATE cv_rev SET tok=? WHERE booking_ref=?', [hash('sha256', $ce), $b7]);
+$m1 = $mails(); cv_submit($ce, ['score' => 4, 'text' => 'Bof', 'tags' => ['pt']]);
+ok(q('SELECT tags FROM cv_rev WHERE booking_ref=?', [$b7])->fetch()['tags'] === '' && $mails() === $m1 + 1 && str_contains($decl(), '⚠ Nouvel avis · 4/10'), 'nota baja: sin etiquetas, y la alerta también sale (marcada)');
+$cs = bin2hex(random_bytes(16)); $b8 = $mk('exc', $yday, $yday, 'fr', 'Eva Fou', 'payzone', 'eva@example.com'); cv_send_one(booking_get($b8)); q('UPDATE cv_rev SET tok=? WHERE booking_ref=?', [hash('sha256', $cs), $b8]);
+cv_submit($cs, ['score' => 8, 'text' => 'écris à x@y.com']); ok(str_contains($decl(), 'Retenu avant publication'), 'una opinión retenida también avisa, indicando que hay que revisarla');
+/* bilan mensual: febrero 2026 contra enero */
+nt_meta_set('cv_on', '2026-01-01'); nt_meta_set('cv_mrep', '');
+$mkrow('T-001', 10, 'Chauffeur ponctuel, voiture propre', 'pt,pr', '2026-02-05 10:00:00'); $mkrow('T-002', 9, 'Voiture propre et bon guide', 'pr,am', '2026-02-09 10:00:00');
+$mkrow('T-003', 5, 'Guide absent', '', '2026-02-12 10:00:00'); $mkrow('T-004', 8, 'Bon guide', 'pt', '2026-01-20 10:00:00'); $mkrow('T-005', 7, 'Ras', '', '2026-03-02 10:00:00');
+$ph = cv_phrases(['Chauffeur ponctuel, voiture propre', 'Voiture propre et bon guide', 'Guide absent']); ok(($ph['voiture'] ?? 0) === 2 && ($ph['propre'] ?? 0) === 2 && ($ph['guide'] ?? 0) === 2 && !isset($ph['ponctuel']), 'palabras que se repiten (≥2 opiniones, ≥5 letras)');
+$st = cv_month_stats('2026-02'); ok($st['n'] === 3 && $st['avg'] === 8.0, 'cifras del mes: solo publicadas de ese mes');
+$early = strtotime('2026-03-01 07:00:00 UTC'); ok(cv_monthly(false, $early)['sent'] === false, 'antes de las 9:00 de Marruecos no sale el bilan');
+$m2 = $mails(); $rm = cv_monthly(false, strtotime('2026-03-01 12:00:00 UTC'));
+ok($rm['sent'] === true && $rm['month'] === '2026-02' && $mails() === $m2 + 1, 'el día 1 sale el bilan del mes anterior');
+$dm = $decl(); ok(str_contains($dm, 'Bilan des avis') && str_contains($dm, 'février 2026') && str_contains($dm, '3 avis publiés') && str_contains($dm, 'moyenne 8,0') && str_contains($dm, 'en hausse') === false && str_contains($dm, 'Propreté (2)') && str_contains($dm, 'voiture (2)') && str_contains($dm, '1 note(s) de 6 ou moins'), 'el bilan trae media, tendencia, etiquetas y palabras');
+ok(cv_monthly(false, strtotime('2026-03-15 12:00:00 UTC'))['sent'] === false && $mails() === $m2 + 1, 'una sola vez al mes');
+nt_meta_set('cv_on', ''); nt_meta_set('cv_mrep', ''); ok(cv_monthly(false, strtotime('2026-03-01 12:00:00 UTC'))['sent'] === false, 'con el envío apagado no sale bilan');
+q("DELETE FROM cv_rev WHERE booking_ref LIKE 'T-%'");
 /* idiomas del correo */
 foreach (SITE_LANGS as $lg) { [$s_, $h_, $t_] = cv_mail_for(['lang' => $lg, 'customer_name' => 'Léa Martin'], 'https://saborvoyage.com/avis/' . str_repeat('a', 32));
     ok($s_ !== '' && str_contains($h_, CV_BTN[$lg]) && str_contains($t_, '/avis/') && !str_contains($h_, 'Google'), "correo $lg: botón propio"); }

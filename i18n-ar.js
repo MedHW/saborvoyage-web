@@ -5,6 +5,12 @@
 addAr({
 "Avis de nos clients":"آراء عملائنا",
 "Réservation vérifiée":"حجز مؤكد",
+"Ponctuel":"في الموعد",
+"Accueil aimable":"استقبال لطيف",
+"Propreté":"نظافة",
+"Confort":"راحة",
+"Bien organisé":"تنظيم جيد",
+"Bon rapport qualité-prix":"قيمة ممتازة",
 "Client vérifié":"عميل مؤكد",
 "Réponse de Sabor Voyage":"رد من Sabor Voyage",
 "avis vérifiés":"تقييمات مؤكدة",
