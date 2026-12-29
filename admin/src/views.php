@@ -13,7 +13,8 @@ function app_native_origin(?string $cal = null): string {
 function page(string $title, string $body, string $class = '', string $formAction = ''): never {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors " . frame_anc() . "; form-action 'self' " . $formAction . "; base-uri 'none'");
+    $map = !empty($GLOBALS['sv_csp_map']);   // page avec carte de trajet (route.js) : fond OpenFreeMap et tracé OSRM, rien d'autre
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: " . ($map ? 'blob: https://tiles.openfreemap.org ' : '') . "https://saborvoyage.com https://www.saborvoyage.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'" . ($map ? ' https://tiles.openfreemap.org https://router.project-osrm.org; worker-src blob:; child-src blob:' : '') . "; frame-ancestors " . frame_anc() . "; form-action 'self' " . $formAction . "; base-uri 'none'");
     echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        . '<meta name="robots" content="noindex,nofollow"><title>' . h($title) . ' · Sabor Voyage</title>'
        . '<link rel="icon" href="/assets/logo-v2.png"><link rel="stylesheet" href="/assets/base.css?v=' . av('base.css') . '"><link rel="stylesheet" href="/assets/panel.css?v=' . av('panel.css') . '"><link rel="stylesheet" href="/assets/resa.css?v=' . av('resa.css') . '"><link rel="stylesheet" href="/assets/promo.css?v=' . av('promo.css') . '">' . ui_css() . '</head>'

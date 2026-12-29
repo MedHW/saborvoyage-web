@@ -115,14 +115,14 @@ function dcr_form(string $k, array $o): string {
     $min = 'required min="' . today_ma() . '"'; $sec = fn(string $t) => '<h3 class="full">' . $t . '</h3>';
     $b = $sec('Service');
     if ($k === 'transfer') {
-        $b .= $place('Départ', 'from') . $place('Arrivée', 'to') . $f('Date', 'date', 'date', $min) . $f('Heure', 'time', 'time', 'required')
+        $b .= $place('Départ', 'from') . $place('Arrivée', 'to') . '<div class="dc-map" data-map="from,to"></div>' . $f('Date', 'date', 'date', $min) . $f('Heure', 'time', 'time', 'required')
             . $f('Personnes', 'pax', 'number', 'min="1" max="30" required', '2') . $f('Sièges enfant', 'seats', 'number', 'min="0" max="6"', '0') . $f('Numéro de vol (facultatif)', 'flight', 'text', 'maxlength="20"') . $f('Véhicule (facultatif)', 'vehicle', 'text', 'maxlength="40"')
             . '<details class="full dc-ret"' . (dcr_v($o, 'rdate') !== '' ? ' open' : '') . '><summary>Ajouter un retour</summary><div class="dc-2">' . $f('Date du retour', 'rdate', 'date', 'min="' . today_ma() . '"') . $f('Heure du retour', 'rtime', 'time') . '</div></details>';
     } elseif ($k === 'chauf') {
-        $b .= $place('Prise en charge', 'from') . $f('Date', 'date', 'date', $min) . $f('Heure', 'time', 'time', 'required') . $f('Durée (heures)', 'hours', 'number', 'min="1" max="14" required', '4') . $f('Personnes', 'pax', 'number', 'min="1" max="8" required', '2');
+        $b .= $place('Prise en charge', 'from') . '<div class="dc-map" data-map="from"></div>' . $f('Date', 'date', 'date', $min) . $f('Heure', 'time', 'time', 'required') . $f('Durée (heures)', 'hours', 'number', 'min="1" max="14" required', '4') . $f('Personnes', 'pax', 'number', 'min="1" max="8" required', '2');
     } elseif ($k === 'exc') {
         $op = ['' => 'Choisir…']; foreach (doc_all()['exc'] as $e) $op[(string)$e['id']] = (string)($e['n'] ?? $e['id']);
-        $b .= $sel('Excursion', 'item', $op) . $sel('Formule', 'mode', ['' => 'Non précisée', 'grp' => 'En groupe', 'priv' => 'Privée']) . $place('Prise en charge (facultatif)', 'hotel', false) . $f('Date', 'date', 'date', $min) . $f('Heure de départ (facultatif)', 'time', 'time') . $f('Personnes', 'pax', 'number', 'min="1" max="40" required', '2');
+        $b .= $sel('Excursion', 'item', $op) . $sel('Formule', 'mode', ['' => 'Non précisée', 'grp' => 'En groupe', 'priv' => 'Privée']) . $place('Prise en charge (facultatif)', 'hotel', false) . '<div class="dc-map" data-map="hotel"></div>' . $f('Date', 'date', 'date', $min) . $f('Heure de départ (facultatif)', 'time', 'time') . $f('Personnes', 'pax', 'number', 'min="1" max="40" required', '2');
     } else {
         $op = ['' => 'Choisir…']; foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $x) $op[$r['id'] . '|' . ($x['id'] ?? '')] = (string)$r['name'] . ' · ' . (string)($x['n'] ?? '');
         $b .= $sel('Logement', 'acc', $op) . $f('Personnes', 'pax', 'number', 'min="1" max="20" required', '2') . $f('Arrivée', 'date', 'date', $min) . $f('Départ', 'end', 'date', $min) . $f('Heure d\'arrivée', 'time', 'time', '', '15:00');
@@ -166,12 +166,13 @@ function dcr_page(array $u): never {
         $rows .= '<li class="dc-r' . ($on ? '' : ' off') . '"><div class="dc-w"><b>' . h(date('d/m', strtotime((string)$b['starts_on']))) . '</b><span>' . h($tm) . '</span></div><div class="dc-m"><b>' . h($b['item_label']) . '</b><span>' . h(implode(' · ', $meta)) . '</span><small>' . ($rcp ? $ref : '<a href="/reservations/' . $ref . '">' . $ref . '</a>') . '</small></div>'
             . ($on && $edit && $b['ends_on'] >= today_ma() ? '<form method="post" action="' . $self . '" class="dc-x" data-n="' . h($b['customer_name']) . '" data-l="' . h($b['item_label']) . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="cancel"><input type="hidden" name="ref" value="' . $ref . '"><button class="sv-btn ghost">Annuler</button></form>' : ($on ? '' : '<span class="dc-off">Annulée</span>')) . '</li>';
     }
-    $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><div class="dc"><h1>Réservations externes</h1><p class="dc-ban">Réservations prises hors du site. Elles portent un cadre jaune dans les calendriers et l\'application. Avec un e-mail, le client reçoit seulement le rappel de la veille.</p>'
+    $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><link rel="stylesheet" href="/assets/route.css?v=' . av('route.css') . '"><div class="dc"><h1>Réservations externes</h1><p class="dc-ban">Réservations prises hors du site. Elles portent un cadre jaune dans les calendriers et l\'application. Avec un e-mail, le client reçoit seulement le rappel de la veille.</p>'
         . ($ok ? '<p class="rs-note ok" role="status">' . h($ok[0]) . ($ok[1] !== '' ? ' <b>' . h($ok[1]) . '</b>' : '') . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
         . ($edit ? '<nav class="dc-k" aria-label="Type de service">' . $tabs . '</nav>' . dcr_form($k, $old) : '<p class="hint">Lecture seule.</p>')
         . '<h2>Réservations externes enregistrées</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul>' : '<p class="hint">Aucune pour le moment.</p>')
         . '<dialog class="dc-d" aria-labelledby="dc-dt"><h2 id="dc-dt">Annuler cette réservation ?</h2><p><b></b><span></span></p><p class="hint">Elle disparaît des calendriers et de l\'application. L\'historique la conserve.</p><div><button type="button" class="sv-btn ghost" value="no">Garder</button><button type="button" class="sv-btn danger" value="yes">Annuler la réservation</button></div></dialog></div>'
-        . '<script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script defer src="/assets/dcr.js?v=' . av('dcr.js') . '"></script>';
+        . '<script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script>window.SV_MAPLIB="/assets/maplibre/";</script><script src="/assets/route.js?v=' . av('route.js') . '"></script><script defer src="/assets/dcr.js?v=' . av('dcr.js') . '"></script>';
+    $GLOBALS['sv_csp_map'] = true;
     shell($u, '/reservations-externes', 'Réservations externes', $inner);
 }
 
