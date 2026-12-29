@@ -75,7 +75,8 @@ final class Nav {   // un navegador: conserva sus cookies
 function admin(string $as): Nav { global $A; $n = new Nav; $n->go("$A/__in?as=$as"); return $n; }
 function app(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code; $n ??= new Nav; $code = $n->go("$C/app/api/login", ['_json' => true, 'username' => $u, 'password' => $pw, 'keep' => true])[0]; return $n; }
 function web(string $u, ?Nav $n = null, string $pw = PW): Nav { global $C, $code; $n ??= new Nav; $code = $n->go("$C/login", ['csrf' => $n->csrf("$C/login"), 'username' => $u, 'password' => $pw])[0]; return $n; }
-function leaks(string $b): string { $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
+function leaks(string $b): string { $b = preg_replace('/\?v=\d+/', '', $b) ?? $b;   /* la fecha de un archivo no es un importe */
+    $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
 $pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
