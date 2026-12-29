@@ -51,4 +51,15 @@ ok($fx['pe'] == 200 && $se['pe'] == 150 && doc_get('exc', 'zero')['pe'] == 0, 'm
 $bak = json_decode((string)q('SELECT v FROM meta WHERE k=?', ['bak_exc_fix900'])->fetch()['v'], true);
 ok(($bak['avant'] ?? 0) == 400 && ($bak['ballon'] ?? 0) == 1200 && !isset($bak['fixe'], $bak['seule']), 'migration : prix d\'avant gardés (Ourika 400, montgolfière 1 200)');
 ok($tot($try('avant', 4, 'priv')) === 130000 && $tot($try('avant', 2, 'grp')) === 58000, 'après migration : privée 4 personnes = 1 300, groupe inchangé');
+/* 29-12 : les attractions reprennent leur prix d'avant ; les excursions gardent 900 / 2 / 200 ; une fiche retouchée n'est pas écrasée */
+doc_put('exc', 'show', ['n' => 'Chez Ali', 'p' => 950, 'pn' => 2, 'pe' => 200, 'g' => 550, 't' => 'att'], 't');   // retouchée par l'équipe après le passage à 900
+q('UPDATE meta SET v=? WHERE k=?', [json_encode($bak + ['show' => 550]), 'bak_exc_fix900']);
+exc_fix900_att_migrate(true);
+$bl = doc_get('exc', 'ballon'); $a = doc_get('exc', 'avant'); $sh = doc_get('exc', 'show');
+ok($bl['p'] == 1200 && !isset($bl['pn']) && !isset($bl['pe']) && $bl['g'] == 900, 'attraction : montgolfière revient à 1 200 par personne en privé, groupe 900');
+ok($a['p'] == 900 && $a['pe'] == 200, 'excursion : Ourika garde 900 / 2 / 200');
+ok($sh['p'] == 950 && $sh['pe'] == 200, 'attraction retouchée depuis : non écrasée');
+ok($tot($try('ballon', 2, 'priv')) === 240000 && $tot($try('ballon', 2, 'grp')) === 180000, 'montgolfière : 2 personnes = 2 400 en privé, 1 800 en groupe');
+$bl['p'] = 900; $bl['pn'] = 2; $bl['pe'] = 200; doc_put('exc', 'ballon', $bl, 't'); exc_fix900_att_migrate(true);
+ok(doc_get('exc', 'ballon')['p'] == 900, 'une seule fois : un 900 remis à la main ensuite est respecté');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);
