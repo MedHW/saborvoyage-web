@@ -12,10 +12,11 @@ foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'i
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
-create_schema(); ensure_booking_schema(); db()->exec('DROP TABLE IF EXISTS cal_users'); ensure_tc_schema(); ensure_app_schema();
+create_schema(); ensure_booking_schema(); ensure_tc_schema(); ensure_app_schema();
 db()->exec('DELETE FROM bookings'); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM app_msg');
 $now = gmdate('Y-m-d H:i:s'); $day = ics_add_days(today_ma(), 3);
-foreach (['Karim', 'Samir'] as $n) db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,active) VALUES ('" . strtolower($n) . "','$n','x','','view','$now','driver',1)");
+db()->exec("DELETE FROM cal_users WHERE username IN ('asg_karim','asg_samir')");
+foreach (['Karim', 'Samir'] as $n) db()->exec("INSERT INTO cal_users (username,name,pass_hash,cals,level,created_at,role,active) VALUES ('asg_" . strtolower($n) . "','$n','x','','view','$now','driver',1)");
 $boss = ['username' => 'boss', 'name' => 'Boss', 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
 $mk = function (array $d, bool $ext) use ($day) {
     $ref = new_ref('transfer'); $d += ['date' => $day, 'trip' => 'one', 'from' => ['id' => 'a', 'name' => 'Aéroport', 'city' => 'Marrakech'], 'to' => ['id' => 'b', 'name' => 'Hôtel', 'city' => 'Marrakech'], 'passengers' => 2] + ($ext ? ['ext' => 1] : []);
@@ -33,4 +34,5 @@ ok(count(svc_legs(booking_get($r1))) === 1 && svc_block($own, booking_get($r1)) 
 $rec = ['username' => 'rec', 'name' => 'Rec', 'role' => 'reception', 'level' => 'edit'];
 ok(svc_block($rec, booking_get($r1)) === '' && !admcal_can_assign($rec), 'recepción: ni bloque ni permiso');
 [$bad] = svc_assign($boss, $r1 . '-out', 'Inventado'); ok(!$bad, 'un nombre fuera de la lista se rechaza');
+db()->exec("DELETE FROM cal_users WHERE username IN ('asg_karim','asg_samir')"); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bookings');
 echo $fail ? "\n$fail fallo(s)\n" : "\nTodo bien\n"; exit($fail ? 1 : 0);
