@@ -4,7 +4,11 @@
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
 "Complet":"نفدت المقاعد",
+"Précédentes":"السابقة",
+"Suivantes":"التالية",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"المقاعد مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
+"Cette sortie n'est pas proposée ce jour-là. Choisissez une autre date.":"هذه الرحلة غير متاحة في ذلك اليوم. اختاروا تاريخا آخر.",
+"Prix par personne en MAD, selon le jour.":"السعر للشخص الواحد بالدرهم، حسب اليوم.",
 "Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.":"هذه الرحلة مكتملة مؤقتا. ستتوفر مقاعد جديدة قريبا.",
 /* carte des logements */
 "Touchez un repère pour voir le logement et les trajets vers l'aéroport, le centre-ville et les gares.":"المسوا علامة لرؤية السكن والمسارات نحو المطار ووسط المدينة والمحطات.",
@@ -73,6 +77,8 @@ addAr({
 "Privée":"خاصة",
 "Vous partagez la sortie avec d'autres voyageurs.":"تشاركون الرحلة مع مسافرين آخرين.",
 "Rien que pour vous, jusqu'à 4 personnes.":"لكم وحدكم، حتى 4 أشخاص.",
+"Prix en MAD, selon le jour.":"السعر بالدرهم، حسب اليوم.",
+"Frais pour les voyageurs supplémentaires":"رسوم المسافرين الإضافيين",
 "Quad, dromadaire dans la lumière du soir, puis dîner et spectacle au campement.":"كواد وجولة على الجمل في ضوء المساء، ثم عشاء وعرض في المخيم.",
 "Sortie guidée sur les pistes du désert":"جولة مرافَقة على مسالك الصحراء",
 "Balade à la tombée du jour":"جولة عند حلول المساء",
@@ -576,6 +582,8 @@ const dur=s=>s.replace(/^(\d+) h(?: (\d+))?$/,(a,h,m)=>hm(h,m));
 const rules=[
  [/^De (\d+) à (\d+) personnes\.?$/,m=>'من '+m[1]+' إلى '+m[2]+' أشخاص'+(m[0].endsWith('.')?'.':'')],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>'حتى '+m[1]+' أشخاص'+(m[0].endsWith('.')?'.':'')],
+ [/^(Prix )?pour 1 (?:à (\d+) personnes|personne)$/,m=>(m[1]?'السعر ':'')+(m[2]?(+m[2]===2?'لشخص أو شخصين':'من 1 إلى '+m[2]+' أشخاص'):'لشخص واحد')],
+ [/^(.+) par voyageur supplémentaire$/,m=>m[1]+' لكل مسافر إضافي'],
  [/^Jusqu'au (\d{2}\/\d{2}\/\d{4})$/,m=>'حتى '+m[1]],
  [/^(\d+) à (\d+) h$/,m=>m[1]+' إلى '+m[2]+' ساعات'],
  [/^(\d+) photos?$/,m=>cnt(m[1],['صورة واحدة','صورتان','صور'])],

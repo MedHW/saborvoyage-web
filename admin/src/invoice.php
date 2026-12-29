@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 require_once __DIR__ . '/dgm.php';   // « Gérer ma réservation » dans le courriel de confirmation : toujours disponible, quel que soit le point d entrée
 /* Facturas y abonos (avoirs). Reglas:
    - numeracion secuencial por serie y año, sin huecos (se toma dentro de la misma transaccion que la insercion);
@@ -59,7 +60,7 @@ function inv_description(array $b, string $lang, string $stage, int $pct): strin
 }
 /** Construye el snapshot de una factura de pago ('pay') o de saldo ('balance'). */
 function inv_build(array $b, string $stage): array {
-    $f = bureau_get('fiscal'); $lang = in_array($b['lang'], ['fr', 'en', 'es'], true) ? $b['lang'] : 'fr';
+    $f = bureau_get('fiscal'); $lang = doc_lang($b['lang']);
     $cur = strtoupper($b['charge_currency'] ?: 'MAD'); $fac = inv_factor($b);
     $totalInv = (int)round((int)$b['total_c'] * $fac);
     if ($stage === 'balance') { $gross = (int)round(((int)$b['total_c'] - (int)$b['paid_c']) * $fac); $method = 'onsite'; }
@@ -73,7 +74,7 @@ function inv_build(array $b, string $stage): array {
     $d = $b['d'] ?? [];
     $qty = ($b['kind'] === 'acc') ? max(1, (int)($d['nights'] ?? 1)) : (($b['kind'] === 'exc') ? max(1, (int)($d['people'] ?? 1)) : 1);
     $full = $stage === 'pay' && $b['pay_mode'] === 'full' && $gross === $totalInv;
-    if (!$full) $qty = 1;
+    if (!$full || !empty($d['fixed'])) $qty = 1;   // sortie privée à prix fixe : une seule ligne, pas « personnes × prix »
     $meta = booking_item_meta($b);
     return [
         'v' => 1, 'type' => 'FA', 'stage' => $stage, 'lang' => $lang, 'currency' => $cur,
@@ -272,8 +273,8 @@ function send_pdf(string $pdf, string $name, bool $inline = false): never {
 /* ---------- Correos ligados a las facturas ---------- */
 function invoice_attach(array $row): array { return [[invoice_filename($row), 'application/pdf', invoice_pdf(invoice_snap($row))]]; }
 function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
-    $il = fn(string $l, string $k) => ($l === 'ar' ? ['code' => 'الرمز', 'FA' => 'الفاتورة', 'AV' => 'إشعار الدائن'][$k] ?? null : null) ?? il($l, $k);
-    $lang = in_array($b['lang'], ['fr', 'en', 'es', 'ar'], true) ? $b['lang'] : 'fr'; $T = mail_texts($lang); $test = b_test($b);
+    $il = fn(string $l, string $k) => ($l === 'ar' ? ['code' => 'الرمز', 'FA' => 'الفاتورة', 'AV' => 'إشعار الدائن'][$k] ?? null : null) ?? langx('inv')[$l][$k] ?? il($l, $k);
+    $lang = site_lang($b['lang']); $T = mail_texts($lang); $test = b_test($b);
     $isCredit = $row && $row['type'] === 'AV';
     $title = $withVoucher ? $T['voucher_title'] : ($isCredit ? $T['credit_title'] : $T['invoice_title']);
     $intro = $withVoucher ? $T['voucher_intro'] : ($isCredit ? $T['credit_intro'] : $T['invoice_intro']);

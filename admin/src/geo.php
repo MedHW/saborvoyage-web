@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 
 /* Position Google Maps de cada alojamiento (doc `acc` → geo:{lat,lng,url}).
    - geo_clean(): limpia el campo recibido del navegador (solo Marruecos, números válidos, URL https corta).
@@ -74,6 +75,6 @@ function acc_map_url(array $b): ?string {
 function acc_map_row(array $b, string $lang = 'fr'): ?array {
     $u = acc_map_url($b); if (!$u) return null;
     static $W = ['fr' => ['Localisation', 'Ouvrir dans Google Maps'], 'en' => ['Location', 'Open in Google Maps'], 'es' => ['Ubicación', 'Abrir en Google Maps'], 'ar' => ['الموقع', 'فتح في خرائط Google']];
-    $w = $W[$lang] ?? $W['fr'];
+    $w = $W[$lang] ?? langx('map')[$lang] ?? $W['fr'];
     return [$w[0], $w[1], $u];
 }

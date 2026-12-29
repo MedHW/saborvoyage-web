@@ -15,7 +15,9 @@ require __DIR__ . '/src/resa_views.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
+require_once __DIR__ . '/src/ads.php';
 require __DIR__ . '/src/avis.php';
+require __DIR__ . '/src/guesser.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
 require_once __DIR__ . '/src/ambassadors.php';
@@ -89,6 +91,7 @@ if ($path === '/api/distance') {
     if (!$a || !$b) json_out(['error' => 'coords'], 400);
     require_once __DIR__ . '/src/booking.php';
     $ti = transfer_info($a[0], $a[1], $b[0], $b[1]);
+    unset($ti['lux_n']);   /* le nom de l'hôtel majoré ne sert qu'à l'administration */
     header('Cache-Control: no-store');
     json_out($ti);
 }
@@ -161,7 +164,7 @@ if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'dgmpost' : 'dgm', $method === 'POST' ? 30 : 120, 600); ensure_booking_schema(); header('Cache-Control: no-store');
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
-    $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
+    $lg = in_array($_GET['l'] ?? '', SITE_LANGS, true) ? (string)$_GET['l'] : dgm_lang($b);
     if ($method === 'POST') { $r = dgm_public_post($b, book_json_in() + ['l' => $lg]); json_out($r, (int)($r['http'] ?? 200)); }
     dgm_schema(); json_out(dgm_client_state($b, $lg));
 }
@@ -280,9 +283,11 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
     header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
     if ($v !== null) nt_meta_set($k, '');
     [$uid, $exp] = $v ? array_pad(explode('|', $v), 2, '0') : ['0', '0'];
-    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role='reception'", [(int)$uid])->fetch() : null;
+    $ur = (int)$uid > 0 && (int)$exp >= time() ? q("SELECT * FROM users WHERE id=? AND active=1 AND role IN ('reception','owner')", [(int)$uid])->fetch() : null;
+    /* propriétaire : seulement si l'entrée directe est ouverte ici et si ce compte est bien l'un des deux liés à l'application (revérifié à l'arrivée) */
+    if ($ur && $ur['role'] === 'owner' && !(app_owner_sso_on() && in_array($ur['username'], APP_OWNER_ADMIN, true))) $ur = null;
     if (!$ur) { header('Location: /login'); exit; }
-    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: /contenu'); exit;
+    start_session(); pk_open_session($ur, true); audit('login', $ur, '', '', 'depuis l\'application'); header('Location: ' . ($ur['role'] === 'owner' ? '/' : '/contenu')); exit;
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
@@ -445,8 +450,10 @@ if (str_starts_with($path, '/api/')) {
             json_out(['ok' => true, 'doc' => $doc]);
         }
         if ($m[1] === 'unblock') { // solo bloqueos a mano o de la web; las fechas de plataformas se corrigen en la plataforma
+            if (($b['src'] ?? '') === 'site' && is_string($b['t'] ?? null) && $b['t'] !== '' && ($bk = booking_get($b['t'])) && $bk['status'] === 'paid')   // une réservation en cours garde ses nuits : elles se libèrent quand on l'annule
+                json_out(['ok' => false, 'why' => 'resa', 'doc' => doc_get('cal', $key)]);
             $doc = cal_update($key, function (array $c) use ($b) {
-                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
+                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && (($b['src'] ?? '') !== 'site' || !is_string($b['t'] ?? null) || ($k['t'] ?? '') === $b['t']) && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
                 return $c;
             }, $u['username']);
             audit('ical_retrait', $u, 'cal', $key, ($b['a'] ?? '') . ' → ' . ($b['b'] ?? ''));
@@ -534,6 +541,7 @@ if ($path === '/account') {
 }
 
 /* ---------- Estadisticas (todos los roles pueden verlas; son datos agregados y anonimos) ---------- */
+if ($path === '/guesser' || str_starts_with($path, '/guesser/')) { ensure_booking_schema(); gs_route($u, $path, $method); }
 if ($path === '/stats') stats_page($u);
 if ($path === '/stats/team') stats_team($u, $method);
 if ($path === '/stats/data') json_out(stats_data());
@@ -558,6 +566,9 @@ if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dent
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
+
+/* ---------- Publicité : étude et résultats réels des annonces (direction uniquement, contrôlé dans ads_route) ---------- */
+if ($path === '/ads' || str_starts_with($path, '/ads/')) ads_route($u, $path, $method);
 
 if ($path === '/gains' || str_starts_with($path, '/gains/')) { ensure_booking_schema(); bank_route($u, $path, $method); }
 

@@ -41,6 +41,8 @@ jobs:
         run: php admin/tests/pay_e2e.php
       - name: Trajets entre villes (lieu, distance, prix)
         run: php admin/tests/transfer_places.php
+      - name: Supplément hôtels de luxe (transferts)
+        run: php admin/tests/lux_test.php && node tests/lux-parity.js
       - name: Permisos y cruces de permisos, con cada rol
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -48,6 +50,8 @@ jobs:
           SV_PASS: root
           SV_RESET: '1'
         run: php admin/tests/perms_test.php
+      - name: Pantallas de la app instalada (iguales que el paquete)
+        run: php admin/tests/appshell_test.php
       - name: Frein de requêtes (429)
         run: php admin/tests/ratelimit_test.php
       - name: Clients (agrégats et page)
@@ -147,12 +151,16 @@ jobs:
         run: php admin/tests/exc_min_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)
         run: php admin/tests/acc_lead_test.php
+      - name: Excursions (privée à prix fixe, voyageurs supplémentaires)
+        run: php admin/tests/exc_fix_test.php
       - name: Promo (aucun code sur les attractions)
         run: php admin/tests/promo_att_test.php
       - name: Attractions (calendrier de prix, réception exclue)
         run: php admin/tests/exc_px_test.php
       - name: Logements (hausses automatiques été et fêtes, parité px.js)
         run: php admin/tests/surge_test.php
+      - name: Publicité (fichier de la plateforme, lien campagne, direction uniquement)
+        run: php admin/tests/ads_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest
@@ -174,3 +182,5 @@ jobs:
           php -S 127.0.0.1:8081 >/dev/null 2>&1 &
           sleep 1
           PORT=8081 node tests/places.test.js
+      - name: Idiomas nuevos (alemán, ruso, chino, japonés, coreano) sin textos por traducir
+        run: node tests/lang.test.js

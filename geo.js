@@ -8,7 +8,7 @@ const BBOX='-17.3,21.3,-0.9,35.95';
 const GURL=()=>(window.SV_IMG||'')+'places.php';
 let gOff=false;
 const mode=()=>gOff?'osm':'google';
-const lang=()=>{const l=window.I18N&&I18N.L||document.documentElement.lang||'fr';return /^(fr|en|es|ar)$/.test(l)?l:'fr'};
+const lang=()=>{const l=window.I18N&&I18N.L||document.documentElement.lang||'fr';return /^(fr|en|es|ar|de|ru|zh|ja|ko)$/.test(l)?l:'fr'};
 const cache=new Map();let ctl=null,sess='';
 const HOT=['hotel','guest_house','hostel','apartment','motel','chalet','resort','camp_site'];
 const tokens=q=>String(q).trim().split(/[\s,]+/).filter(Boolean);

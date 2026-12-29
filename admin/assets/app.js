@@ -97,12 +97,13 @@ function list(kind){
   const row=(x,i)=>{
     const th=acc?x.cover:x.ph[0],t=acc?x.name:x.n,nph=acc?x.units.reduce((n,u)=>n+u.ph.length,0):x.ph.length;
     const tags=acc?[]:[x.t==='att'?'Attraction':'',x.special?'<em>Spéciale</em>':'',x.promo&&x.promo.on?'<em>−'+(+x.promo.pct||0)+' %</em>':''].filter(Boolean);
+    const fxd=!acc&&x.pe!=null&&x.pe!=='';
     const sub=acc?[esc(x.loc||''),pl(x.units.length,'appartement')]:[esc(x.d||''),x.g>0?'privée ou en groupe':''];
     const price=acc?x.from:+x.p||0;
     return '<li class="tr-it tr-fl it" data-row="'+esc(x.id)+'"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(x.id)+'">'+
       (th?'<img class="it-ph" src="'+img(th)+'" alt="" loading="lazy">':'<span class="it-ph no">'+tsvg('photo')+'</span>')+
       '<span class="tr-w"><b>'+esc(t)+'</b><small>'+sub.filter(Boolean).join(' · ')+(nph?'':' · <em class="no">sans photo</em>')+'</small>'+(tags.length?'<span class="it-tg">'+tags.map(t=>t[0]==='<'?t:'<i>'+t+'</i>').join('')+'</span>':'')+'</span>'+
-      '<span class="it-p">'+(price?'<small>'+(acc?'dès':x.g>0?'privée':'')+'</small><b>'+money(price)+'</b><small>'+(acc?'la nuit':'par personne')+'</small>':'<small>Prix à fixer</small>')+'</span></button>'+
+      '<span class="it-p">'+(price?'<small>'+(acc?'dès':x.g>0?'privée':'')+'</small><b>'+money(price)+'</b><small>'+(acc?'la nuit':fxd?'prix fixe':'par personne')+'</small>':'<small>Prix à fixer</small>')+'</span></button>'+
      '<span class="tr-ord"><button type="button" data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter '+esc(t)+'"'+(i?'':' disabled')+'>'+tsvg('up')+'</button><button type="button" data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre '+esc(t)+'"'+(i<L.length-1?'':' disabled')+'>'+tsvg('down')+'</button></span></li>';
   };
   return '<div class="sv-head"><div><h2>'+m.tab+'</h2><p>Touchez une ligne pour la modifier. L\'ordre est celui du site.</p></div><button type="button" class="sv-btn" data-act="new">'+tsvg('plus')+(acc?'Ajouter une résidence':'Ajouter')+'</button></div>'+
@@ -121,7 +122,7 @@ function citiesTable(c){
 }
 function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_on:'on',short_km:5,short_price:50,...c,cities:citiesTable(c),pairs:Array.isArray(c.pairs)?c.pairs:PAIRS0.map(p=>({...p})),special:Array.isArray(c.special)?c.special:SPECIAL0.map(r=>({...r}))}}
 /* trajets spéciaux : une extrémité = une ville entière (« c:Taghazout ») ou un lieu précis du catalogue (« p:aga ») */
-const spKey=e=>e&&e.v?(e.t==='place'?'p:':'c:')+e.v:'';
+const spKey=e=>e&&e.v?(e.t==='gid'?'g:':e.t==='place'?'p:':'c:')+e.v:'';
 function spOpts(cur){
   const P=Loc.list(),by={};P.forEach(l=>{(by[l.city]=by[l.city]||[]).push(l)});
   const cities=Loc.cities().map(x=>x.city).sort((a,b)=>a.localeCompare(b));
@@ -129,19 +130,20 @@ function spOpts(cur){
   return '<option value=""'+(cur?'':' selected')+'>Choisir…</option><optgroup label="Toute la ville">'+cities.map(c=>o('c:'+c,c+' (toute la ville)')).join('')+'</optgroup>'+
    '<optgroup label="Un lieu précis seulement">'+Object.keys(by).sort((a,b)=>a.localeCompare(b)).flatMap(c=>by[c].filter(l=>l.type!=='autre').map(l=>o('p:'+l.id,l.name+' · '+c))).join('')+'</optgroup>';
 }
-const spName=e=>e?(e.t==='place'?((Loc.list().find(l=>l.id===e.v)||{}).name||e.v):e.v):'';
+const gname=v=>{for(const r of (rawConf().special||[]))for(const e of [r.from,r.to])if(e&&e.t==='gid'&&e.v===v&&e.n)return e.n;return 'Lieu Google'};
+const spName=e=>e?(e.t==='gid'?(e.n||'Lieu Google'):e.t==='place'?((Loc.list().find(l=>l.id===e.v)||{}).name||e.v):e.v):'';
 /* Trajets spéciaux : une carte par trajet ; on en ouvre une pour la modifier (A.spOpen). Chaque extrémité : « Toute la ville » ou « Un lieu précis », avec recherche. */
 const nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const spTxt=k=>{const m=/^([cp]):(.+)$/.exec(k||'');return m?(m[1]==='p'?spName({t:'place',v:m[2]}):m[2]):''};
+const spTxt=k=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?gname(m[2]):m[1]==='p'?spName({t:'place',v:m[2]}):m[2]):''};
 function spRes(i,w){
-  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(cur.startsWith('p:')?'p':'c')),q=nz((A.spQ||{})[i+w]||'');
+  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(/^[pg]:/.test(cur)?'p':'c')),q=nz((A.spQ||{})[i+w]||'');
   const L=ty==='c'?Loc.cities().map(x=>x.city).sort((a,b)=>a.localeCompare(b)).filter(c=>!q||nz(c).includes(q)).map(c=>['c:'+c,c,'Tous les lieux de la ville'])
     :Loc.list().filter(l=>l.type!=='autre'&&(!q||nz(l.name+' '+l.city).includes(q))).sort((a,b)=>(a.type==='air'?0:1)-(b.type==='air'?0:1)||a.city.localeCompare(b.city)).map(l=>['p:'+l.id,l.name,l.city]);
   return L.slice(0,q?8:5).map(x=>'<li><button type="button" class="rr'+(x[0]===cur?' on':'')+'" data-act="sp-pick" data-i="'+i+'" data-w="'+w+'" data-v="'+esc(x[0])+'"><span>'+esc(x[1])+'</span><small>'+esc(x[2])+'</small></button></li>').join('')||'<li class="sp-none">Aucun résultat</li>';
 }
 function spEnd(i,w,lab){
-  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(cur.startsWith('p:')?'p':'c'));
-  return '<div class="sp-end rr"><div class="sp-el">'+lab+(cur&&cur.startsWith(ty+':')?' · <b>'+esc(spTxt(cur))+'</b>':'')+'</div><div class="sp-seg rr" role="group" aria-label="'+lab+'"><button type="button" class="rr'+(ty==='c'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="c">Toute la ville</button><button type="button" class="rr'+(ty==='p'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="p">Un lieu précis</button></div>'+
+  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(/^[pg]:/.test(cur)?'p':'c'));
+  return '<div class="sp-end rr"><div class="sp-el">'+lab+(cur&&(cur.startsWith(ty+':')||(ty==='p'&&cur.startsWith('g:')))?' · <b>'+esc(spTxt(cur))+'</b>':'')+'</div><div class="sp-seg rr" role="group" aria-label="'+lab+'"><button type="button" class="rr'+(ty==='c'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="c">Toute la ville</button><button type="button" class="rr'+(ty==='p'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="p">Un lieu précis</button></div>'+
    '<input class="sp-q rr" data-spq="'+i+w+'" type="search" autocomplete="off" placeholder="'+(ty==='c'?'Chercher une ville':'Chercher un aéroport, une gare, un quartier')+'" value="'+esc((A.spQ||{})[i+w]||'')+'"><ul class="sp-res" id="spr-'+i+w+'">'+spRes(i,w)+'</ul></div>';
 }
 function specialSec(d){
@@ -207,9 +209,56 @@ road:'<path d="M5 21 9 3M19 21 15 3M12 5v2M12 11v2M12 17v2"/>',clock:'<circle cx
 car:'<path d="M3 16.5V12l2.2-5A2 2 0 0 1 7 5.8h10a2 2 0 0 1 1.8 1.2L21 12v4.5a1 1 0 0 1-1 1h-1.5M3 16.5a1 1 0 0 0 1 1h1.5M8.5 17.5h7M3.5 12h17"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
 van:'<path d="M2.5 17V8a2 2 0 0 1 2-2H15l4.5 5H21a.5.5 0 0 1 .5.5V17a.5.5 0 0 1-.5.5h-1.5M2.5 17a.5.5 0 0 0 .5.5h1.8M8.6 17.5h7M2.5 11h17M10 6v5"/><circle cx="6.8" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
 short:'<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M8.2 15.6 15.8 8.4"/>',route:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H15a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h6.5"/>',
-photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',back:'<path d="m15 6-6 6 6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',chev:'<path d="m9 6 6 6-6 6"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>'};
+gem:'<path d="M6.5 4h11l3.5 5-9 11-9-11zM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>',hotel:'<path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.500V21M16 10h2.500A1.500 1.500 0 0 1 20 11.500V21M2.500 21h19M8 8h1M11.500 8h1M8 11.500h1M11.500 11.500h1M8 15h1M11.500 15h1M9 21v-2.500h2V21"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.500 4.500"/>',photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',back:'<path d="m15 6-6 6 6 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',chev:'<path d="m9 6 6 6-6 6"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>'};
 const tsvg=(n,c)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'+(c?' class="'+c+'"':'')+'>'+TI[n]+'</svg>';
 const vIcon=v=>/van|minivan|vito|classe|h1|scudo|bus/i.test((v.id||'')+' '+(v.n||''))||+v.seats>4?'van':'car';
+/* ---------- Hôtels de luxe : supplément ajouté à chaque trajet qui part d'un de ces hôtels ou y arrive (même règle que lux_fare() côté serveur) ----------
+   Document tarif/conf, clé lux : {on, price, list:[{n, lat, lng, r (mètres), price (propre, facultatif), ref (même hôtel dans le catalogue), on}]}. Chaque geste enregistre tout de suite. */
+const LXR=[[100,'Riad · 100 m','Riad','100 m'],[200,'Hôtel · 200 m','Hôtel','200 m'],[400,'Grand domaine · 400 m','Grand domaine','400 m']];
+const lxM=(a,b,p,q)=>{const r=d=>d*Math.PI/180,h=Math.sin(r(p-a)/2)**2+Math.cos(r(a))*Math.cos(r(p))*Math.sin(r(q-b)/2)**2;return 2*6371000*Math.asin(Math.min(1,Math.sqrt(h)))};
+const lxOn=v=>![false,0,'0','off','non'].includes(v);
+function lux(){const x=rawConf().lux,o=x&&typeof x==='object'?x:{};return {on:lxOn(o.on),price:Math.round(+String(o.price??'').replace(',','.'))>0?Math.round(+String(o.price).replace(',','.')):50,list:(Array.isArray(o.list)?o.list:[]).filter(h=>h&&h.n&&+h.lat&&+h.lng).map(h=>({n:String(h.n),lat:+h.lat,lng:+h.lng,r:LXR.some(z=>z[0]===+h.r)?+h.r:200,...(+h.price>0?{price:Math.round(+h.price)}:{}),...(h.ref?{ref:String(h.ref)}:{}),on:lxOn(h.on)}))}}
+async function luxSave(x,quiet){const ok=await S.save('tarif','conf',{...rawConf(),lux:x});draw();if(!ok||!quiet)saved(ok);return ok}
+function luxRes(){
+  const st=A.lx||{},L=st.res||[];
+  return L.map((p,i)=>'<li><button type="button" class="rr" data-act="lx-pick" data-i="'+i+'"><span>'+esc(p.name)+'</span><small>'+esc(p.sub||p.city||'')+'</small></button></li>').join('')+
+    (st.busy?'<li class="sp-none">Recherche…</li>':L.length||(st.q||'').trim().length<2?'':'<li class="sp-none">Aucun résultat</li>');
+}
+let lxT=0,lxN=0;
+const lxSes=()=>(A.lx.ses=A.lx.ses||Math.random().toString(36).slice(2)+Date.now().toString(36));
+function luxSearch(){
+  const q=(A.lx.q||'').trim(),me=++lxN,have=lux().list,put=()=>{const u=root.querySelector('#lx-res');if(u)u.innerHTML=luxRes()};
+  clearTimeout(lxT);
+  const loc=q.length<2?[]:Loc.search(q,'','').filter(l=>l.type==='hotel'&&!have.some(h=>h.ref===l.id)).slice(0,4).map(l=>({name:l.name,city:l.city,sub:'Hôtel · '+l.city,lat:l.lat,lng:l.lng,ref:l.id}));
+  A.lx.res=loc;A.lx.busy=q.length>=3;put();
+  if(q.length<3)return;
+  lxT=setTimeout(async()=>{
+    let d=null;try{d=await S.api('GET','/api/lieux?'+new URLSearchParams({q,s:lxSes(),l:'fr'}))}catch(e){}
+    if(me!==lxN||!A.lx)return;
+    const g=((d&&d.r)||[]).map(p=>({name:p.name,city:p.city||'',sub:p.sub||p.city||'',gid:String(p.id).replace(/^g:/,'')}));
+    A.lx.res=(g.length?g:loc).slice(0,7);   /* Google d'abord : ce sont les mêmes lieux que ceux que le client choisit sur le site */A.lx.busy=false;put();
+  },280);
+}
+/* même hôtel dans le catalogue du site (nom contenu dans l'autre, à moins de 1,5 km) : ses coordonnées comptent aussi pour le supplément */
+function luxTwin(n,lat,lng){const k=nz(n);return (Loc.list().find(l=>l.type==='hotel'&&lxM(lat,lng,l.lat,l.lng)<=1500&&(k.includes(nz(l.name))||nz(l.name).includes(k)))||{}).id||''}
+function luxSec(){
+  const x=lux(),st=A.lx||{},n=x.list.filter(h=>h.on).length;
+  return '<section class="tr-sec lx'+(x.on?'':' lx-off')+'"><div class="tr-st"><h3>Hôtels de luxe</h3><span>supplément par trajet</span></div><div class="tr-gc rr">'+
+   '<div class="tr-it lx-top"><span class="tr-ic rr c">'+tsvg('gem')+'</span><span class="tr-w"><b>Supplément</b><small>Au départ ou à l\'arrivée d\'un hôtel de la liste</small></span>'+
+    '<label class="lx-pr"><span>+</span><input class="rr" data-lxp="g" inputmode="numeric" value="'+esc(x.price)+'" aria-label="Supplément (MAD)"><span>MAD</span></label>'+
+    '<button type="button" class="sp-sw rr" role="switch" aria-checked="'+x.on+'" aria-label="Actif" data-act="lx-on"></button></div>'+
+   x.list.map((h,i)=>{const op=st.open===i;
+     return '<div class="lx-row'+(h.on?'':' off')+(op?' open':'')+'"><div class="tr-it"><button type="button" class="tr-fm" data-act="lx-open" data-i="'+i+'" aria-expanded="'+op+'"><span class="tr-ic rr">'+tsvg('hotel')+'</span><span class="tr-w"><b>'+esc(h.n)+'</b><small>'+(LXR.find(z=>z[0]===h.r)||LXR[1])[1]+'</small></span></button>'+
+      '<span class="tr-v">+ '+money(h.price||x.price)+'</span><button type="button" class="sp-sw rr" role="switch" aria-checked="'+h.on+'" aria-label="Actif" data-act="lx-hon" data-i="'+i+'"></button></div>'+
+      (op?'<div class="lx-ed"><div class="sp-el">Zone autour de l\'hôtel</div><div class="sp-seg rr" role="group" aria-label="Zone autour de l\'hôtel">'+LXR.map(z=>'<button type="button" class="rr'+(z[0]===h.r?' on':'')+'" data-act="lx-r" data-i="'+i+'" data-v="'+z[0]+'"><b>'+z[2]+'</b><small>'+z[3]+'</small></button>').join('')+'</div>'+
+       '<label class="lx-own"><span>Supplément propre à cet hôtel</span><span class="lx-pr"><span>+</span><input class="rr" data-lxp="'+i+'" inputmode="numeric" value="'+esc(h.price||'')+'" placeholder="'+esc(x.price)+'" aria-label="Supplément propre à cet hôtel (MAD)"><span>MAD</span></span></label>'+
+       '<div class="lx-act"><button type="button" class="sv-txt x" data-act="lx-del" data-i="'+i+'">Retirer de la liste</button><a class="tr-lk" href="https://www.google.com/maps/search/?api=1&query='+h.lat+','+h.lng+'" target="_blank" rel="noopener">Voir sur la carte</a></div></div>':'')+'</div>'}).join('')+
+   (x.list.length?'':'<p class="tr-empty lx-none">Aucun hôtel pour le moment : aucun supplément n\'est appliqué.</p>')+
+   '</div>'+
+   (st.add?'<div class="lx-find rr"><label class="lx-q">'+tsvg('search')+'<input class="rr" id="lx-q" type="search" autocomplete="off" placeholder="Nom de l\'hôtel ou du riad" value="'+esc(st.q||'')+'" aria-label="Chercher un hôtel"></label><ul class="sp-res" id="lx-res">'+luxRes()+'</ul><button type="button" class="tr-lk" data-act="lx-add">Fermer</button></div>'
+    :'<button type="button" class="tr-add rr" data-act="lx-add">'+tsvg('plus')+'Ajouter un hôtel</button>')+
+   '<p class="tr-hint">'+(x.on?(n?'S\'ajoute au prix de chaque trajet, une seule fois, pour tous les véhicules. Aller-retour : sur l\'aller et sur le retour.':'Ajoutez les hôtels et riads concernés.'):'Désactivé : aucun supplément n\'est appliqué.')+'</p></section>';
+}
 function trView(){
   const c=tconf(),F=SV().fleet||[],k=A.tk||'air',doc=(SV().tarif||[]).find(y=>y.id===k)||{bands:[]};
   const T=(doc.bands||[]).slice().sort((a,b)=>a.km-b.km),bi=Math.min(A.tb||0,Math.max(0,T.length-1)),cur=T[bi],tot=T.length?T[T.length-1].km:0;
@@ -224,6 +273,7 @@ function trView(){
      '<div class="tr-bt"><span><span class="tr-p">'+money(+r.price||0)+'</span><span class="tr-dr">'+(r.both===false?'→ aller seulement':'⇄ aller et retour')+' · tous véhicules</span></span><button type="button" class="sp-sw rr" role="switch" aria-checked="'+on+'" aria-label="Actif" data-act="tr-spon" data-i="'+i+'"></button></div></div>'}).join('')+
    (sp.length?'':'<p class="tr-empty">Aucun trajet spécial pour le moment.</p>')+
    '<button type="button" class="tr-add rr" data-act="tr-spadd">'+tsvg('plus')+'Ajouter un trajet spécial</button></section>'+
+  luxSec()+
   '<section class="tr-sec"><div class="tr-st"><h3>Prix par distance</h3><span>par véhicule</span></div>'+
    '<div class="sp-seg rr tr-seg" role="group" aria-label="Type de transfert"><button type="button" class="rr'+(k==='air'?' on':'')+'" data-act="tr-k" data-v="air">Aéroport</button><button type="button" class="rr'+(k==='city'?' on':'')+'" data-act="tr-k" data-v="city">Ville</button></div>'+
    '<div class="tr-rul rr">'+(T.length?'<div class="tr-trk">'+T.map((b,i)=>{const w=(b.km-(i?T[i-1].km:0))/(tot||1)*100;return '<button type="button" class="rr'+(i===bi?' on':'')+'" data-act="tr-b" data-i="'+i+'" style="flex:'+Math.max(w,13)+'">'+b.km+'<small>km</small></button>'}).join('')+'</div>'+
@@ -289,7 +339,9 @@ function editor(){
       '<div class="sv-2">'+fld('Durée','d',d.d,{ph:'8 h'})+fld('Lieu (attractions)','w',d.w,{ph:'Palmeraie, Marrakech'})+'</div>'+
       sel('Disponibilité','soldout',d.soldout?'1':'',[['','Disponible : on peut réserver'],['1','Complet : affiché « Complet », réservation impossible (site et serveur)']])+
       sel('Excursion Spéciale','special',d.special?'1':'',[['','Non : fiche normale'],['1','Oui : grande carte dorée en haut de la section (une seule à la fois)']])+'</section>'+
-      '<section class="sv-sec"><h3>Prix et places</h3><div class="sv-2">'+fld('Privée, par personne (MAD)','p',d.p||'',{num:1})+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+
+      '<section class="sv-sec"><h3>Paramètres de prix</h3><div class="sv-2">'+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+fld('Privée, prix (MAD)','p',d.p||'',{num:1,hint:'Prix fixe pour les personnes incluses. Sans frais par voyageur supplémentaire, c\'est un prix par personne.'})+
+      fld('Personnes incluses dans le prix privé','pn',d.pn||'',{num:1,ph:'2',hint:'De 1 à ce nombre de personnes, le client paie le prix privé.'})+fld('Frais par voyageur supplémentaire (MAD)','pe',d.pe??'',{num:1,ph:'200',hint:'Pour chaque personne au-delà. Vide : le prix privé se compte par personne.'})+'</div></section>'+
+      '<section class="sv-sec"><h3>Places</h3><div class="sv-2">'+
       fld('Personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'En dessous, la réservation est refusée et le client voit une phrase d\'explication.'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
       '<section class="sv-sec"><h3>Réservation et fiche</h3>'+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
@@ -322,12 +374,13 @@ function editor(){
 
 /* ---------- calendars ---------- */
 const SRCS=['airbnb','booking','autre','manuel','site'];
+const srcN=b=>b.src==='site'&&b.x?'Réservation externe':(SRC[b.src]||b.src);
 function calKey(){return A.cal.acc+'--'+A.cal.unit}
 function calOf(k){const c=SV().cal[k]||{};return {urls:{airbnb:'',booking:'',autre:'',...(c.urls||{})},blocks:(c.blocks||[]).slice(),sync:c.sync||{}}}
 function calDoc(){return calOf(calKey())}
 const cover=(blocks,s)=>blocks.filter(k=>k.a<=s&&s<k.b);
 const cellCls=(blocks,s)=>{const c=cover(blocks,s);if(!c.length)return '';const src=new Set(c.map(x=>x.src));return src.size>1?' class="c-conf"':' class="b-'+esc(c[0].src)+'"'};
-const cellTip=(blocks,s)=>cover(blocks,s).map(x=>SRC[x.src]||x.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
+const cellTip=(blocks,s)=>cover(blocks,s).map(srcN).filter((v,i,a)=>a.indexOf(v)===i).join(' + ');
 function conflictsOf(blocks,from){const o=[];blocks.forEach((x,i)=>blocks.slice(i+1).forEach(y=>{if(x.src===y.src)return;const a=x.a>y.a?x.a:y.a,b=x.b<y.b?x.b:y.b;if(a<b&&b>from)o.push({a,b,x:x.src,y:y.src})}));return o}
 function ago(at){if(!at)return '';const m=Math.max(0,Math.round((Date.now()-Date.parse(at.replace(' ','T')+'Z'))/60000));return m<1?'à l\'instant':m<60?'il y a '+m+' min':m<1440?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j'}
 const PLAT={airbnb:{n:'Airbnb',c:'#E8505B',g:'A',ph:'https://www.airbnb.fr/calendar/ical/…'},booking:{n:'Booking.com',c:'#1D4FA3',g:'B',ph:'https://ical.booking.com/v1/export?t=…'},autre:{n:'Autre plateforme',c:'#8A5BB5',g:'+',ph:'https://… (Abritel, Vrbo, Google Agenda…)'}};
@@ -399,7 +452,7 @@ function calView(){
    '<div class="sv-cal">'+month(A.cal.m,c.blocks)+month(nextYm(A.cal.m,1),c.blocks)+month(nextYm(A.cal.m,2),c.blocks)+'</div>'+legend()+'</section>'+
   '<section class="sv-sec"><h3>Bloquer des dates à la main</h3><div class="sv-3"><label class="sv-f"><span>Arrivée</span><input type="date" id="cb-a" min="'+today+'"></label><label class="sv-f"><span>Départ</span><input type="date" id="cb-b" min="'+today+'"></label><label class="sv-f"><span>Note (facultatif)</span><input id="cb-t" placeholder="Travaux, famille…"></label></div>'+
    '<button type="button" class="sv-btn" data-act="cal-add">Bloquer ces dates</button></section>'+
-  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(SRC[b.src]||b.src)+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
+  '<section class="sv-sec"><h3>Dates occupées ('+bl.length+')</h3>'+(bl.length?'<ul class="sv-blocks">'+bl.map(b=>'<li><span class="dot b-'+esc(b.src)+'"></span><div><b>'+frd(b.a)+' → '+frd(b.b)+'</b><span>'+esc(srcN(b))+(b.x?' · '+esc(b.x):'')+(b.t&&b.src!=='airbnb'&&b.src!=='booking'?' · '+esc(b.t):'')+'</span></div>'+(b.src==='manuel'||b.src==='site'?'<button type="button" class="sv-txt x" data-act="cal-del" data-i="'+b.i+'">Retirer</button>':'<span class="sv-hint">à modifier sur la plateforme</span>')+'</li>').join('')+'</ul>':'<p class="sv-empty">Aucune date occupée pour cet appartement.</p>')+'</section>'+
   overview()+
   (cron?'<section class="sv-sec"><h3>Lecture automatique (technique)</h3><p class="sv-hint">Pour une lecture garantie toutes les 15 minutes même sans visite, ajoutez dans Hostinger (Avancé › Tâches Cron, toutes les 15 minutes) cette commande :</p><label class="sv-f"><input readonly value="'+esc('wget -q -O /dev/null "'+cron+'"')+'" onfocus="this.select()"></label></section>':'');
 }
@@ -481,7 +534,9 @@ async function save(){
     const so=d.soldout?{soldout:true}:{};
     const old=(((SV().exc||[]).find(x=>x.id===e.id)||{}).slots)||[];
     const sl=slotTxt(d.slots).split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
-    data={o,t:d.t==='att'?'att':'exc',...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
+    const fx=String(d.pe??'').trim()!==''&&+d.pe>=0;
+    if(fx&&!(Math.round(+d.pn)>=1)){toast('Indiquez combien de personnes sont incluses dans le prix privé.');return}
+    data={o,t:d.t==='att'?'att':'exc',...(fx?{pn:Math.min(20,Math.round(+d.pn)),pe:Math.round(+d.pe)}:{}),...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
@@ -490,7 +545,7 @@ async function save(){
       const nn=(v,df,lo,hi)=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?Math.max(lo,Math.min(hi,x)):df};
     const rate=nn(d.rate,7.7,0,1000);if(!(rate>0)){toast('Le prix par km doit être supérieur à 0.');return}
     data={rate,short_on:d.short_on==='off'?'off':'on',short_km:nn(d.short_km,5,1,50),short_price:Math.round(nn(d.short_price,50,1,100000)),cities:(d.cities||[]).filter(r=>String(r.rate??'')!==''||String(r.short??'')!==''||String(r.lead_city??'')!==''||String(r.lead_out??'')!=='').map(r=>({city:r.city,short:String(r.short??'')===''?'':Math.round(nn(r.short,50,1,100000)),rate:String(r.rate??'')===''?'':nn(r.rate,0,0,1000),lead_city:String(r.lead_city??'')===''?'':Math.round(nn(r.lead_city,30,0,10080)),lead_out:String(r.lead_out??'')===''?'':Math.round(nn(r.lead_out,60,0,10080))})),lead_air:Math.round(nn(d.lead_air,30,0,10080)),lead_city:Math.round(nn(d.lead_city,30,0,10080)),lead_out:Math.round(nn(d.lead_out,60,0,10080)),out_km:Math.round(nn(d.out_km,10,1,500)),
-      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=k=>{const m=/^([cp]):(.+)$/.exec(k||'');return m?{t:m[1]==='p'?'place':'city',v:m[2]}:null};return {from:e(r.fk),to:e(r.tk),price:Math.round(nn(r.price,0,0,99999)),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
+      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=k=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?{t:'gid',v:m[2],n:gname(m[2])}:{t:m[1]==='p'?'place':'city',v:m[2]}):null};return {from:e(r.fk),to:e(r.tk),price:Math.round(nn(r.price,0,0,99999)),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
@@ -550,6 +605,7 @@ root.addEventListener('input',e=>{
   if(e.target.dataset.act==='promos-sw'&&A.ed){const ed=A.ed,on=e.target.checked;ed.d.nocode=!on;const sm=e.target.closest('.ch-sw').querySelector('small');if(sm)sm.textContent=on?'Activées : codes promo et promotion fixe possibles.':'Désactivées : ni code promo ni promotion fixe sur cette fiche.';
     if(ed.id){const cur=(SV()[ed.kind]||[]).find(x=>x.id===ed.id);if(cur){const dd=clone(cur);dd.nocode=!on;S.save(ed.kind,ed.id,dd).then(ok=>{if(ok)toast(on?'Promotions activées. Le site est à jour.':'Promotions désactivées. Le site est à jour.');else{e.target.checked=!on;ed.d.nocode=on;saved(false)}})}}
     return}
+  if(e.target.id==='lx-q'&&A.lx){A.lx.q=e.target.value;luxSearch();return}
   const tp=e.target.dataset.tp;if(tp){A.tbd=A.tbd||{};A.tbd[tp]=e.target.value;const sv=root.querySelector('.tr-save');if(sv)sv.hidden=false;return}
   const q=e.target.dataset.spq;if(q&&A.ed){A.spQ[q]=e.target.value;const u=root.querySelector('#spr-'+q);if(u)u.innerHTML=spRes(+q.slice(0,-1),q.slice(-1));return}
   const b=e.target.dataset.b;if(!b||!A.ed)return;
@@ -562,6 +618,10 @@ root.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.up!=null&&A.ed){const arr=A.ed.lists[+t.dataset.up],d=A.ed.d;upload([...t.files],ref=>{arr.push(ref);if('cover' in d&&!d.cover)d.cover=ref});return}
   if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref},k==='logo'?{png:true}:undefined);return}
+  if(t.dataset.lxp!=null){const x=lux(),v=Math.round(+String(t.value).replace(',','.'));
+    if(t.dataset.lxp==='g'){if(!(v>0&&v<100000)){toast('Indiquez un montant.');draw();return}if(v===x.price)return;x.price=v}
+    else{const h=x.list[+t.dataset.lxp];if(!h)return;if(v>0&&v<100000)h.price=v;else delete h.price}
+    await luxSave(x);return}
   if(t.id==='cal-acc'){A.cal.acc=t.value;A.cal.unit='';draw();return}
   if(t.id==='cal-unit'){A.cal.unit=t.value;draw();return}
   if(t.dataset.ics!=null&&t.files[0]){
@@ -598,6 +658,21 @@ root.addEventListener('click',async e=>{
     const p={...(bd.p||{})};Object.entries(A.tbd).forEach(([v,n])=>{const z=Math.round(+String(n).replace(',','.'));if(z>0)p[v]=z;else delete p[v]});
     const bands=T.map(y=>y===bd?{km:y.km,p}:{km:y.km,p:y.p||{}});A.tbd=null;const ok=await S.save('tarif',k,{bands});draw();saved(ok)}
   else if(act==='tr-sp')spEdit(i,false);
+  else if(act==='lx-on'){const x=lux();x.on=!x.on;b.setAttribute('aria-checked',x.on);await new Promise(r=>setTimeout(r,200));await luxSave(x)}
+  else if(act==='lx-hon'){const x=lux();if(!x.list[i])return;x.list[i].on=!x.list[i].on;b.setAttribute('aria-checked',x.list[i].on);await new Promise(r=>setTimeout(r,200));await luxSave(x)}
+  else if(act==='lx-open'){A.lx={...(A.lx||{}),open:(A.lx||{}).open===i?null:i};draw()}
+  else if(act==='lx-r'){const x=lux();if(!x.list[i])return;x.list[i].r=+b.dataset.v;await luxSave(x,true)}
+  else if(act==='lx-del'){const x=lux(),h=x.list[i];if(!h||!(await ask('Retirer « '+h.n+' » de la liste ? Ses trajets reviennent au prix normal.','Retirer')))return;x.list.splice(i,1);A.lx={...(A.lx||{}),open:null};await luxSave(x)}
+  else if(act==='lx-add'){const on=!(A.lx||{}).add;A.lx={open:null,add:on,q:'',res:[]};draw();if(on){const q=root.querySelector('#lx-q');if(q)q.focus()}}
+  else if(act==='lx-pick'){const p=((A.lx||{}).res||[])[i];if(!p||b.disabled)return;b.disabled=true;
+    let lat=p.lat,lng=p.lng;
+    if(p.gid){let d=null;try{d=await S.api('GET','/api/lieux?'+new URLSearchParams({id:p.gid,s:lxSes(),l:'fr'}))}catch(e){}
+      if(!d||!isFinite(+d.lat)||!isFinite(+d.lng)){b.disabled=false;toast('Position introuvable pour ce lieu. Réessayez.');return}lat=+d.lat;lng=+d.lng}
+    const x=lux();
+    if(x.list.some(h=>lxM(lat,lng,h.lat,h.lng)<60||(p.ref&&h.ref===p.ref))){b.disabled=false;toast('Cet hôtel est déjà dans la liste.');return}
+    const ref=p.ref||luxTwin(p.name,lat,lng);
+    x.list.push({n:String(p.name).slice(0,80),lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),r:200,...(ref?{ref}:{}),on:true});
+    A.lx={open:null,add:false,q:'',res:[]};await luxSave(x)}
   else if(act==='tr-spadd')spEdit(0,true);
   else if(act==='tr-spon'){const c0=rawConf(),L=(Array.isArray(c0.special)?c0.special:tconf().special).map(r=>({...r}));if(!L[i]||b.disabled)return;const on=L[i].on===false;L[i].on=on;b.disabled=true;b.setAttribute('aria-checked',on);b.closest('.tr-tk').classList.toggle('off',!on);await new Promise(r=>setTimeout(r,220));const ok=await S.save('tarif','conf',{...c0,special:L});draw();saved(ok)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
@@ -653,7 +728,7 @@ root.addEventListener('click',async e=>{
   else if(act==='cal-add'){const a=root.querySelector('#cb-a').value,bb=root.querySelector('#cb-b').value,t=root.querySelector('#cb-t').value.trim();
     if(!a||!bb||bb<=a){toast('Choisissez une arrivée et un départ après l\'arrivée.');return}
     A.cal.m=a.slice(0,7);const r=await calApi('block',{a,b:bb,t});if(r)toast('Dates bloquées. Airbnb et Booking les recevront à leur prochaine lecture.')}
-  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k)await calApi('unblock',{a:k.a,b:k.b,src:k.src})}
+  else if(act==='cal-del'){const k=calDoc().blocks[i];if(k){const r=await calApi('unblock',{a:k.a,b:k.b,src:k.src,t:k.t||''});if(r&&r.why==='resa')toast('Ces dates viennent d\'une réservation en cours : annulez la réservation et elles se libèrent seules.')}}
 });
 })();
 window.Admin.open();

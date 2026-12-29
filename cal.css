@@ -80,3 +80,8 @@ html.cal-open{overflow:hidden}
 .k-f .cal-b:focus-visible .cal-v{text-decoration:none}
 .k-f .cal-w{display:block}
 [dir=rtl] .cal-pn svg{transform:scaleX(-1)}
+
+/* Calendrier des excursions : prix du jour sous le chiffre */
+.cal-d .cal-p{display:block;font-style:normal;font-size:10px;font-weight:600;line-height:1;margin-top:2px;opacity:.7;letter-spacing:0}
+.cal-d.sel .cal-p{opacity:.9}
+.cal-d.busy .cal-p{display:none}

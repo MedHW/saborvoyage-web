@@ -87,13 +87,50 @@ function app_t(string $k, string $lang, $a = null): string {
 }
 function app_lang_of(array $u): string { $l = (string)($u['alang'] ?? ''); return in_array($l, APP_LANGS, true) ? $l : 'fr'; }
 
-/* ---------- Session de l'app : jeton d'appareil (cookie), valable 90 jours d'inactivité ---------- */
+/* ---------- Session de l'app : jeton d'appareil ----------
+   « Rester connecté » (toujours, dans l'application installée) : la session ne se ferme JAMAIS toute seule (décision de Mohamed, 28-dic-2026).
+   Elle se ferme seulement par : « Se déconnecter », un changement de mot de passe, un compte désactivé ou changé de rang, ou « Déconnecter l'appareil » dans Équipe.
+   Pour remettre une limite d'inactivité un jour : APP_KEEP_DAYS (0 = sans limite). Sans « Rester connecté » (navigateur partagé) : 12 h. */
 const APP_COOKIE = 'svapp';
+const APP_KEEP_DAYS = 0;
+const APP_COOKIE_DAYS = 395;   // les navigateurs refusent plus de 400 jours : le cookie est renvoyé à chaque usage, il ne s'éteint donc jamais sur un appareil utilisé
+/** Jeton présenté par l'appareil : le cookie (web et application) ou, seulement si le cookie manque, l'en-tête que l'application installée garde de son côté.
+ *  Un autre site ne peut pas envoyer cet en-tête (pas de CORS), et c'est le même jeton : il n'ouvre rien de plus que le cookie. */
+function app_tok(): string {
+    $t = (string)($_COOKIE[APP_COOKIE] ?? '');
+    if ($t === '') $t = (string)($_SERVER['HTTP_X_SV_TOKEN'] ?? '');
+    return preg_match('/^[a-f0-9]{64}$/', $t) ? $t : '';
+}
+function app_cookie_set(string $tok, bool $keep): void {
+    if (headers_sent()) return;
+    setcookie(APP_COOKIE, $tok, ['expires' => $keep ? time() + APP_COOKIE_DAYS * 86400 : 0, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+}
 /** Pestaña «Admin» de la app : solo para la propiedad (Mohamed, Badr) y, por enlace de un solo uso, para la recepción. Nadie más, aunque tenga rol de dirección o de coordinación. */
 function app_admin_tab(?array $u): bool {
     if (!$u) return false;
     $un = strtolower((string)($u['username'] ?? ''));
     return in_array($un, array_column(APP_SEED, 0), true) || rcp_locked_cal($u);
+}
+/* ---------- Propriétaires : l'onglet Admin de l'application ouvre l'administration sans redemander mot de passe ni code ----------
+   Décision de Mohamed (28-dic-2026), en connaissance du risque : qui tient le téléphone déverrouillé d'un propriétaire a toute l'administration.
+   Seulement les deux accès propriétaires de l'application, chacun vers SON compte d'administration, qui doit être actif et « owner ».
+   Personne d'autre : ni direction, ni coordination, ni réception (qui garde son lien limité), ni chauffeur. Tout est décidé ici, côté serveur.
+   D'abord sur l'environnement d'essai ; pour l'ouvrir aussi sur le vrai site : APP_OWNER_SSO_REAL = true. */
+const APP_OWNER_ADMIN = ['mohamed' => 'admin2', 'badr' => 'admin'];
+const APP_OWNER_SSO_REAL = false;
+function app_owner_sso_on(): bool { return APP_OWNER_SSO_REAL || essai_env(); }
+/** Compte d'administration propriétaire lié à cet accès de l'application, ou null. */
+function app_owner_admin(?array $u, ?bool $on = null): ?array {
+    if (!$u || !($on ?? app_owner_sso_on()) || tc_role($u) !== 'boss' || (int)($u['active'] ?? 0) !== 1) return null;
+    $an = APP_OWNER_ADMIN[strtolower((string)($u['username'] ?? ''))] ?? '';
+    if ($an === '') return null;
+    $a = q("SELECT * FROM users WHERE username=? AND active=1 AND role='owner'", [$an])->fetch();
+    return $a ?: null;
+}
+/** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
+ *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+function app_guesser_ok(?array $u): bool {
+    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
 }
 function app_role(?array $u): ?string {
     if (!$u) return null;
@@ -117,7 +154,7 @@ function app_driver_tabs(bool $fleet): array { return $fleet ? ['day', 'crew', '
 function app_tabs(array $u): array {
     switch (app_role($u)) {
         case 'driver': return app_driver_tabs(app_is_fleet($u));
-        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_admin_tab($u) ? ['adm'] : [], ['acc']);
+        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
     return [];
@@ -130,23 +167,28 @@ function app_scope_names(array $u): array {
     foreach (doc_all()[$kind] as $d) if (in_array((string)$d['id'], $sc, true)) $o[] = (string)($kind === 'acc' ? ($d['name'] ?? $d['id']) : ($d['n'] ?? $d['id']));
     return $o;
 }
-/** Jeton de dispositivo. «Rester connecté» = 90 días de inactividad (se renueva al usarse; revocable en Équipe). Sin marcar = cookie de sesión y 12 h. */
-function app_issue(array $u, bool $keep = true): void {
+/** Jeton de dispositivo. «Rester connecté» = sin caducidad (revocable en Équipe). Sin marcar = cookie de sesión y 12 h. Devuelve el jeton (solo la app instalada lo recibe). */
+function app_issue(array $u, bool $keep = true): string {
     $tok = bin2hex(random_bytes(32)); $now = gmdate('Y-m-d H:i:s');
     q('INSERT INTO app_dev (user_id,tok,created_at,seen_at,ua,keep) VALUES (?,?,?,?,?,?)', [$u['id'], hash('sha256', $tok), $now, $now, mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120), $keep ? 1 : 0]);
-    setcookie(APP_COOKIE, $tok, ['expires' => $keep ? time() + 90 * 86400 : 0, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+    app_cookie_set($tok, $keep);
+    return $tok;
 }
 /** $any = true: sirve también a las cuentas que solo usan el calendario (gestores de alojamientos o de excursiones). */
 function app_me(bool $any = false): ?array {
-    $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
-    if (!preg_match('/^[a-f0-9]{64}$/', $tok)) return null;
+    $tok = app_tok();
+    if ($tok === '') return null;
     ensure_app_schema();
     $d = q('SELECT * FROM app_dev WHERE tok=?', [hash('sha256', $tok)])->fetch();
     if (!$d) return null;
-    if (strtotime($d['seen_at'] . ' UTC') < time() - ((int)$d['keep'] ? 90 * 86400 : 12 * 3600)) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
+    $max = (int)$d['keep'] ? APP_KEEP_DAYS * 86400 : 12 * 3600;   // 0 = sans limite
+    if ($max > 0 && strtotime($d['seen_at'] . ' UTC') < time() - $max) { q('DELETE FROM app_dev WHERE id=?', [$d['id']]); return null; }
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$d['user_id']])->fetch();
     if (!$u || $u['pass_hash'] === '' || rcp_pair_off($u) || (!$any && app_role($u) === null)) return null;
-    if (strtotime($d['seen_at'] . ' UTC') < time() - 600) q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
+    if (strtotime($d['seen_at'] . ' UTC') < time() - 600) {
+        q('UPDATE app_dev SET seen_at=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $d['id']]);
+        if ((int)$d['keep'] && isset($_COOKIE[APP_COOKIE])) app_cookie_set($tok, true);   // la date de fin du cookie recule à chaque usage
+    }
     $u['_dev'] = (int)$d['id'];
     return $u;
 }
@@ -162,9 +204,9 @@ function app_dev_label(string $ua): string {
 function app_revoke_all(int $uid): int { ensure_app_schema(); return q('DELETE FROM app_dev WHERE user_id=?', [$uid])->rowCount(); }
 function app_device_count(int $uid): int { ensure_app_schema(); return (int)q('SELECT COUNT(*) c FROM app_dev WHERE user_id=?', [$uid])->fetch()['c']; }
 function app_logout(): void {
-    $tok = (string)($_COOKIE[APP_COOKIE] ?? '');
-    if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
-    setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
+    foreach (array_unique([(string)($_COOKIE[APP_COOKIE] ?? ''), (string)($_SERVER['HTTP_X_SV_TOKEN'] ?? '')]) as $tok)   // les deux, s'ils diffèrent : rien ne reste ouvert
+        if (preg_match('/^[a-f0-9]{64}$/', $tok)) q('DELETE FROM app_dev WHERE tok=?', [hash('sha256', $tok)]);
+    if (!headers_sent()) setcookie(APP_COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Strict']);
 }
 /** Un seul identifiant pour l'administration, l'application et le calendrier : « khadija » ouvre son accès « khadija.app ». */
 function app_login_name(string $un, string $pw): string {
@@ -177,6 +219,18 @@ function app_login_name(string $un, string $pw): string {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
         }
     }
+    /* propriétaires, là où l'entrée directe à l'administration est ouverte : un seul mot de passe. « admin » / « admin2 » ouvrent l'accès « badr » / « mohamed »,
+       et le mot de passe du compte d'administration lié vaut dans l'application (l'accès de l'application se met à jour seul). Jamais pour un autre compte. */
+    if ($ul !== '' && app_owner_sso_on()) {
+        $cn = isset(APP_OWNER_ADMIN[$ul]) ? $ul : (string)(array_search($ul, APP_OWNER_ADMIN, true) ?: '');
+        if ($cn !== '' && $cn !== $ul && q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch()) $cn = '';   // un accès qui porte déjà ce nom garde la priorité
+        if ($cn !== '' && ($ca = q("SELECT * FROM cal_users WHERE username=? AND role='boss' AND active=1", [$cn])->fetch())) {
+            if ($cn !== $ul) $un = $cn;
+            if ($pw !== '' && !throttled(mb_substr('tc:' . $cn, 0, 40)) && ($ra = app_owner_admin($ca)) && !password_verify($pw, (string)$ca['pass_hash']) && password_verify($pw, (string)$ra['pass_hash'])) {
+                q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+            }
+        }
+    }
     return $un;
 }
 /** Connexion : mêmes comptes et même limite d'essais que le calendrier. [user|null, message]. */
@@ -187,9 +241,9 @@ function app_login(string $un, string $pw, bool $keep = true): array {
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];
     if (mb_strlen($pw) < PW_MIN) return [null, 'weak'];   // clave corta: no se abre nada; la dirección genera una nueva en Équipe   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
-    app_issue($u, $keep);
+    $tok = app_issue($u, $keep);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
-    return [$u, ''];
+    return [$u, '', $tok];
 }
 
 /* ---------- Services du jour ---------- */
@@ -530,7 +584,7 @@ function app_day_payload(array $u, string $day): array {
     $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && rcp_locked_cal($u),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1, 'poli' => poli_active($u) ? ['role' => tc_role($u), 'opts' => POLI_ROLES] : null], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && (rcp_locked_cal($u) || app_owner_admin($u) !== null),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver' || task_proxy_ok($u)) + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
@@ -690,30 +744,6 @@ function app_driver_rename(array $by, array $c, string $new): array {
     audit('cal_user_identifiant', $by, 'user', 'cal:' . $un, $old . ' → ' . $un); app_rev_bump();
     return [true, 'Utilisateur changé : ' . $un . '.'];
 }
-/** Le compte sur lequel une direction peut agir : existant, non retiré, ni propriétaire ni elle-même. */
-function app_acct_target(array $by, int $id): ?array {
-    if (!app_can_add($by) || $id <= 0 || $id === (int)$by['id']) return null;
-    $c = q('SELECT * FROM cal_users WHERE id=?', [$id])->fetch();
-    if (!$c || (string)($c['removed_at'] ?? '') !== '' || app_acct_protected($c)) return null;
-    return $c;
-}
-function app_acct_list(array $by): array {
-    if (!app_can_add($by)) return [];
-    $o = [];
-    foreach (q("SELECT * FROM cal_users WHERE removed_at='' ORDER BY name, id")->fetchAll() as $c) {
-        if ((int)$c['id'] === (int)$by['id'] || app_acct_protected($c)) continue;
-        $o[] = ['id' => (int)$c['id'], 'name' => tc_label($c), 'username' => (string)$c['username'], 'role' => app_acct_kind($c), 'rk' => ACCT_RANK[app_acct_kind($c)] ?? 0, 'on' => (int)$c['active'] === 1, 'pwreq' => (string)($c['pw_req'] ?? '') !== ''];
-    }
-    return $o;
-}
-function app_acct_pw(array $by, int $id, string $pw): array {
-    $c = app_acct_target($by, $id); if (!$c) return [false, 'forbidden'];
-    if (pw_strong($pw)) return [false, 'pw'];
-    q('UPDATE cal_users SET pass_hash=?, pw_req=? WHERE id=?', [pw_hash($pw), '', $id]); app_revoke_all($id); app_rev_bump();
-    if (str_ends_with((string)$c['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)])->fetch())) { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); pk_forget((int)$ua['id'], false); }
-    audit('cal_user_mdp', ['id' => $by['id'], 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $c['username'], 'direction');
-    return [true, ''];
-}
 /** Retire un compte sans toucher à l'historique : désactivé, sessions fermées, masqué des listes. */
 function app_acct_remove(array $by, array $c): void {
     q("UPDATE cal_users SET active=0, removed_at=?, pw_req='', tg_chat='' WHERE id=?", [gmdate('Y-m-d H:i:s'), (int)$c['id']]);
@@ -721,7 +751,6 @@ function app_acct_remove(array $by, array $c): void {
     if (str_ends_with((string)$c['username'], '.app')) q("UPDATE users SET active=0 WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)]);
     audit('cal_user_supprime', ['id' => $by['id'] ?? null, 'username' => 'cal:' . ($by['username'] ?? 'admin')], 'user', 'cal:' . $c['username'], 'retiré');
 }
-function app_acct_del(array $by, int $id): bool { $c = app_acct_target($by, $id); if (!$c) return false; app_acct_remove($by, $c); return true; }
 /* ---------- Rangs (26-dic) : propriétaire (4) > direction (3) > réception, coordination (2) > chauffeur, gestionnaires, soutien (1) ----------
    Le propriétaire change le rang de tous ; la direction seulement celui d'un rang STRICTEMENT inférieur au sien, et vers un rang inférieur au sien :
    personne ne se promeut ni ne promeut un autre à son propre niveau. Tout ce qui tient au rang précédent disparaît avec le changement. */
@@ -768,20 +797,13 @@ function app_cico_mark(array $u, array $s): ?string {
     app_rev_bump(); audit('app_cico', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', substr($ev, 0, 10), $ev . ' · ' . tc_label($u));
     return null;
 }
-/** Direction : peut changer le rang d'un compte de rang inférieur au sien, vers un rang inférieur au sien (donc jamais direction ni propriétaire). */
-function app_acct_rank(array $by, int $id, string $new): array {
-    $c = app_acct_target($by, $id); if (!$c) return [false, 'forbidden'];
-    $mine = ACCT_RANK['boss']; $cur = ACCT_RANK[app_acct_kind($c)] ?? 0;
-    if ($cur >= $mine || (ACCT_RANK[$new] ?? 99) >= $mine || !in_array($new, ACCT_CAL_TARGETS, true)) return [false, 'forbidden'];
-    return app_acct_rank_apply(['id' => $by['id'], 'username' => 'cal:' . $by['username']], $c, $new);
-}
 function app_driver_create(array $by, string $name, string $username, string $pw, string $role = 'driver'): array {
     if (!app_can_add($by)) return [false, 'forbidden'];
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
     if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];
     if (pw_strong($pw)) return [false, 'pw'];
     if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) return [false, 'dup'];
-    $role = in_array($role, ['coord', 'driver'], true) ? $role : 'driver';   // jamais un rang égal ou supérieur au sien
+    $role = 'driver';   // la direction ne crée que des chauffeurs
     foreach (q("SELECT * FROM cal_users WHERE role=?", [$role])->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'dupname'];
     if ($role === 'coord') q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), 'tr', 'view', 0, 'coord', '', gmdate('Y-m-d H:i:s')]);
     else { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]); tc_colors([$name]); }

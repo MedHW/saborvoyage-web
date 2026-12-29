@@ -29,7 +29,8 @@
 .k-step output{font-size:17px;font-weight:600}
 .k-sum{border-top:1px solid var(--k-line,#ddd);margin-top:6px;padding-top:14px}
 .k-row{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:12px}
-.k-row b{white-space:nowrap}
+.k-row b{white-space:nowrap;flex:none}
+.k-row>span{min-width:0}.k-row small{display:block;font-size:13px;opacity:.7}
 .k-pay{border:0;padding:0;margin:0 0 6px}
 .k-pay legend{font-size:14px;font-weight:600;margin-bottom:8px}
 .k-opt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--k-line,#ccc);border-radius:calc(var(--k-r,16px) / 2);padding:12px;margin-bottom:8px;cursor:pointer}

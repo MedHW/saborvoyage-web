@@ -47,6 +47,8 @@ const D = {
   notif_off: ['Notifications bloquées : autorisez-les dans les réglages du téléphone.', 'Notifications blocked: allow them in phone settings.', 'Notificaciones bloqueadas: permítelas en los ajustes del móvil.', 'الإشعارات محظورة: اسمح بها من إعدادات الهاتف.'],
   notif_ok: ['Notifications activées', 'Notifications on', 'Notificaciones activadas', 'تم تفعيل الإشعارات'],
   install: ['Installer l\'application', 'Install the app', 'Instalar la app', 'تثبيت التطبيق'],
+  wait_t: ['Connexion au serveur…', 'Connecting to the server…', 'Conectando con el servidor…', 'جارٍ الاتصال بالخادم…'],
+  retry: ['Réessayer', 'Try again', 'Reintentar', 'أعد المحاولة'],
   keep: ['Rester connecté', 'Stay signed in', 'Mantener sesión iniciada', 'ابقَ متصلًا'],
   inst_hint: ['Pas de bouton ? Dans Chrome : menu ⋮ puis « Installer l\'application ».', 'No button? In Chrome: ⋮ menu, then “Install app”.', '¿Sin botón? En Chrome: menú ⋮ y «Instalar aplicación».', 'لا يظهر الزر؟ في Chrome: القائمة ⋮ ثم «تثبيت التطبيق».'],
   inst_then: ['Installez d\'abord, connectez-vous ensuite.', 'Install first, sign in afterwards.', 'Primero instala, luego inicia sesión.', 'ثبّت التطبيق أولًا ثم سجّل الدخول.'],
@@ -101,6 +103,7 @@ const D = {
   f_now: ['à l\'instant', 'just now', 'ahora', 'الآن'],
   f_onsite: ['Sur place', 'On site', 'En el sitio', 'في المكان'],
   n_adm: ['Admin', 'Admin', 'Admin', 'الإدارة'],
+  n_gs: ['Guesser', 'Guesser', 'Guesser', 'Guesser'],
   n_day: ['Jour', 'Day', 'Día', 'اليوم'],
   n_cal: ['Calendrier', 'Calendar', 'Calendario', 'التقويم'],
   n_alerts: ['Alertes', 'Alerts', 'Alertas', 'تنبيهات'],
@@ -187,23 +190,6 @@ const D = {
   cico_in: ['Confirmer le check-in', 'Confirm check-in', 'Confirmar check-in', 'تأكيد تسجيل الوصول'],
   cico_out: ['Confirmer le check-out', 'Confirm check-out', 'Confirmar check-out', 'تأكيد المغادرة'],
   cico_by: ['Confirmé par', 'Confirmed by', 'Confirmado por', 'أكده'],
-  acc_rk: ['Rang', 'Rank', 'Rango', 'الرتبة'],
-  r_reception: ['Réception', 'Reception', 'Recepción', 'الاستقبال'],
-  acc_ranked: ['Rang modifié', 'Rank changed', 'Rango cambiado', 'تم تغيير الرتبة'],
-  acc_t: ['Comptes', 'Accounts', 'Cuentas', 'الحسابات'],
-  acc_pw: ['Mot de passe', 'Password', 'Contraseña', 'كلمة المرور'],
-  acc_del: ['Retirer', 'Remove', 'Retirar', 'إزالة'],
-  acc_sure: ['Confirmer', 'Confirm', 'Confirmar', 'تأكيد'],
-  acc_save: ['Enregistrer', 'Save', 'Guardar', 'حفظ'],
-  acc_done: ['Mot de passe changé', 'Password changed', 'Contraseña cambiada', 'تم تغيير كلمة المرور'],
-  acc_gone: ['Compte retiré', 'Account removed', 'Cuenta retirada', 'تمت إزالة الحساب'],
-  acc_off: ['désactivé', 'inactive', 'desactivado', 'معطل'],
-  acc_note: ['Retirer ferme l\'accès ; l\'historique est conservé.', 'Removing closes access; history is kept.', 'Retirar cierra el acceso; el historial se conserva.', 'الإزالة تغلق الوصول ويبقى السجل.'],
-  r_driver: ['Chauffeur', 'Driver', 'Conductor', 'سائق'],
-  r_boss: ['Direction', 'Management', 'Dirección', 'الإدارة'],
-  r_coord: ['Coordination', 'Coordination', 'Coordinación', 'التنسيق'],
-  r_stays: ['Logements', 'Stays', 'Alojamientos', 'الإقامات'],
-  r_tours: ['Excursions', 'Tours', 'Excursiones', 'الرحلات'],
   drv_created: ['Chauffeur créé', 'Driver created', 'Conductor creado', 'تم إنشاء السائق'],
   unassigned_s: ['Libre ?', 'Free?', '¿Libre?', 'شاغر؟'],
   nothing: ['Rien aujourd\'hui.', 'Nothing today.', 'Nada hoy.', 'لا شيء اليوم.'],
@@ -244,6 +230,8 @@ const D = {
   details: ['Voir la fiche', 'Open the card', 'Ver la ficha', 'عرض البطاقة'],
   loading: ['Chargement…', 'Loading…', 'Cargando…', 'جارٍ التحميل…'],
   tk_rev: ['Services à valider', 'Services to approve', 'Servicios por validar', 'خدمات للموافقة'], tk_open: ['Dossier du service', 'Service record', 'Expediente del servicio', 'ملف الخدمة'],
+  col_q: ['Le client a payé sur place ?', 'Did the client pay on site?', '¿El cliente ha pagado en mano?', 'هل دفع الزبون في عين المكان؟'], col_cash: ['Encaissé · Espèces', 'Collected · Cash', 'Cobrado · Efectivo', 'تم التحصيل · نقدًا'], col_card: ['Encaissé · Carte (TPE)', 'Collected · Card terminal', 'Cobrado · Datáfono', 'تم التحصيل · بطاقة'], col_transfer: ['Encaissé · Virement', 'Collected · Bank transfer', 'Cobrado · Transferencia', 'تم التحصيل · تحويل'],
+  col_sure: ['Confirmer : %s encaissés ? La facture de solde part au client.', 'Confirm: %s collected? The balance invoice goes to the client.', 'Confirmar: ¿%s cobrados? La factura del saldo se envía al cliente.', 'تأكيد: تم تحصيل %s؟ تُرسل فاتورة الرصيد إلى الزبون.'], col_ok: ['Solde marqué comme encaissé', 'Balance marked as collected', 'Saldo marcado como cobrado', 'تم تسجيل تحصيل الرصيد'], col_no: ['Déjà encaissé, ou action non autorisée', 'Already collected, or not allowed', 'Ya cobrado, o acción no permitida', 'تم التحصيل مسبقًا أو غير مسموح'],
   p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
   f_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'السيارة'], f_seats: ['Sièges enfant', 'Child seats', 'Sillas infantiles', 'مقاعد أطفال'], f_hotel: ['Prise en charge', 'Pick-up', 'Recogida', 'نقطة الانطلاق'], f_slot: ['Horaire', 'Time slot', 'Horario', 'الموعد'], f_sign: ['Pancarte', 'Name sign', 'Cartel', 'لافتة'], f_nights: ['%d nuit(s)', '%d night(s)', '%d noche(s)', '%d ليلة'], f_ref: ['Réf.', 'Ref.', 'Ref.', 'المرجع'],
 };
@@ -274,11 +262,20 @@ let cal = null, cardS = null, pickS = null, locS = null, srS = null;
 /* Photos privées : demandées avec la session (aussi dans l'application installée, où une simple adresse d'image n'envoie pas la session), gardées en mémoire seulement. */
 const pics = new Map();
 /* En haut à droite : prénom et photo cerclée de la couleur de la personne ; l'initiale reste dessous si la photo manque ou ne charge pas. */
+const poliSel = p => `<select class="poli" data-poli aria-label="Rôle de test">${Object.keys(p.opts).map(k => `<option value="${k}"${k === p.role ? ' selected' : ''}>${esc(p.opts[k])}</option>`).join('')}</select>`;
 const meChip = m => { const n = m.first || ''; return `<button class="who" data-tab="acc" aria-label="${esc(T('n_acc'))}${n ? ' : ' + esc(n) : ''}">${n ? `<span>${esc(n)}</span>` : ''}<i style="--c:${esc(m.color || '#5C6B73')}">${esc((n || m.name || '?').slice(0, 1).toUpperCase())}${m.photo ? `<img src="${esc((window.SV_BASE || '') + m.photo)}" alt="" width="30" height="30">` : ''}</i></button>`; };
-const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: { 'X-SV-App': '1' }, credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
+/* Application installée : le jeton de l'appareil est aussi gardé par l'application et joint à chaque demande. Si Android vide les cookies, la session reste ouverte.
+   Sur le web il n'existe pas : le navigateur ne connaît que le cookie, illisible par la page. */
+const tokGet = () => { try { return (window.SV_NATIVE && localStorage.getItem('sv_tok')) || ''; } catch (e) { return ''; } };
+const tokSet = t => { try { if (t) localStorage.setItem('sv_tok', t); else localStorage.removeItem('sv_tok'); } catch (e) {} };
+const hdr = h => { const t = tokGet(); if (t) h['X-SV-Token'] = t; return h; };
+/* « Déjà entré sur cet appareil » : tant que le serveur n'a pas refusé la session, l'écran de connexion ne revient pas (réseau lent, serveur occupé…). */
+const inGet = () => { try { return localStorage.getItem('sv_in') === '1'; } catch (e) { return false; } };
+const inSet = v => { try { if (v) localStorage.setItem('sv_in', '1'); else localStorage.removeItem('sv_in'); } catch (e) {} };
+const picUrl = id => { if (!pics.has(id)) pics.set(id, fetch((window.SV_BASE || '') + '/app/api/file?id=' + id, { headers: hdr({ 'X-SV-App': '1' }), credentials: window.SV_BASE ? 'include' : 'same-origin', cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('img'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(() => { pics.delete(id); return ''; })); return pics.get(id); };
 const picFill = n => { (n.querySelectorAll ? n.querySelectorAll('img[data-fid]:not([src])') : []).forEach(i => picUrl(+i.dataset.fid).then(u => { if (u) i.src = u; })); };
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches('img[data-fid]:not([src])')) picFill(n.parentNode); else picFill(n); } }))).observe(document.body, { childList: true, subtree: true });
-const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-SV-App': '1', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
+const rawApi = (path, body) => fetch((window.SV_BASE || '') + '/app/api/' + path, { method: body ? 'POST' : 'GET', headers: hdr({ 'X-SV-App': '1', 'Content-Type': 'application/json' }), body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' });
 /* Sans réseau : un envoi qui porte un `cid` est gardé dans l'appareil (app-outbox.js) et part dès que le réseau revient. La réponse est alors { queued: true }. */
 let flushing = false;
 async function flushOutbox() {
@@ -292,7 +289,7 @@ async function api(path, body, own) {
   let r;
   try { r = await rawApi(path, body); }
   catch (e) { const me = S.data && S.data.me; if (!own && body && body.cid && window.SVOutbox && me) { await SVOutbox.put({ cid: String(body.cid), uid: me.id, path, body, t: Date.now() }); return { queued: true }; } throw e; }
-  if (r.status === 401 && path !== 'login') { wipeCache(); renderLogin(); throw new Error('auth'); }
+  if (r.status === 401 && path !== 'login') { tokSet(''); inSet(false); wipeCache(); renderLogin(); throw new Error('auth'); }   // seul un refus du serveur ramène à l'écran de connexion
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'err'); e.msg = j.error; e.http = r.status; throw e; }
   return j;
@@ -314,21 +311,25 @@ const dur = m => { m = Math.abs(m); return m >= 60 ? Math.floor(m / 60) + ' h ' 
 const tel = p => String(p || '').replace(/[^\d+]/g, '');
 const waNum = p => tel(p).replace(/^\+/, '').replace(/^00/, '');
 
+/* Onglet Admin : dans l'application installée il s'affiche à l'intérieur, comme sur le web, dès que le paquet tourne sous une adresse du même domaine
+   que l'administration (native/capacitor.config.json). Les anciens paquets (« localhost ») gardent le bouton qui ouvre le navigateur. */
+const admInside = !window.SV_NATIVE || /\.saborvoyage\.com$/.test(location.hostname);
 /* ---------- Connexion ---------- */
 const standalone = () => !!window.SV_NATIVE || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const verLine = () => S.appv ? `<p class="lver">${esc(T('ver'))} ${esc(S.appv)}</p>` : '';
+const verTxt = () => { const a = window.SVUp && SVUp.at(); return S.appv + (a ? ' · ' + a.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }).replace(',', '') : ''); };   // date des écrans reçus depuis l'installation
+const verLine = () => S.appv ? `<p class="lver">${esc(T('ver'))} <bdi>${esc(verTxt())}</bdi></p>` : '';
 function renderLogin(err, user) {
   setDir();
   root.innerHTML = `<main class="login"><form id="lf"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><h1>${esc(T('login_t'))}</h1>
     <label>${esc(T('user'))}<input name="u" autocomplete="username" autocapitalize="none" required value="${esc(user || '')}"></label>
     <label>${esc(T('pass'))}<input name="p" type="password" autocomplete="current-password" required></label>
-    <label class="ck"><input type="checkbox" name="k" checked> ${esc(T('keep'))}</label>
+    ${window.SV_NATIVE ? '' : `<label class="ck"><input type="checkbox" name="k" checked> ${esc(T('keep'))}</label>`}
     ${err ? `<p class="er">${esc(err)}</p>` : ''}<button class="bt">${esc(T('enter'))}</button>
     <div class="lgs">${LANGS.map(l => `<button type="button" data-lang="${l}" class="${l === LANG ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
     ${standalone() ? '' : `<div class="inst"><p>${esc(T('inst_then'))}</p>${S.installEv ? `<button type="button" class="bt big go" data-install>${esc(T('install'))}</button>` : `<small>${esc(T('inst_hint'))}</small>`}</div>`}</form>${verLine()}</main>`;
   $('#lf').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target;
-    try { await api('login', { username: f.u.value, password: f.p.value, keep: f.k.checked }); wipeCache(); boot(); }
+    try { const r = await api('login', { username: f.u.value, password: f.p.value, keep: f.k ? f.k.checked : true, native: !!window.SV_NATIVE }); tokSet(window.SV_NATIVE ? r.tok : ''); wipeCache(); boot(); }
     catch (x) { renderLogin(x.msg ? (D['e_' + x.msg] ? T('e_' + x.msg) : T('bad')) : T('offline_l'), f.u.value); }
   });
 }
@@ -342,7 +343,7 @@ async function load(day, quiet) {
     if (n !== loadN) return;   // une demande plus récente est partie : on garde la dernière
     const sig = JSON.stringify(d, (k, v) => k === 'now' ? undefined : v);
     if (!S.offline && S.data && S.sig === sig && d.day === S.day && quiet) { S.data.now = d.now; return; }
-    S.sig = sig; S.data = d; S.day = d.day; S.offline = false;
+    S.sig = sig; S.data = d; S.day = d.day; S.offline = false; inSet(true);
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
     if (e.message === 'auth' || e.msg) return;   // une réponse du serveur n'est jamais remplacée par la copie locale
@@ -473,6 +474,7 @@ const IC = {
   day: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>', team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.3.6 3.5 2.6 3.5 5.5"/>',
+  pulse: '<path d="M3 17l5-6 4 3 5-8 4 5M3 21h18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', map: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -512,7 +514,7 @@ function cardHtml() {
   const d = S.data, c = S.card; if (!d || !c) return '';
   const s = d.day === c.day ? d.services.find(v => v.id === c.id) : null, e = s ? toEv(s, d) : c.ev; if (!e) return '';
   let a = '';
-  if (s && d.role === 'admin') a = adminActions(s, d) + (d.edit ? noteForm(s) : '');
+  if (s && d.role === 'admin') a = collectBox(s, d) + adminActions(s, d) + (d.edit ? noteForm(s) : '');
   else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
   else if (!s && d.role !== 'viewer') a = `<p class="mt">${esc(T('loading'))}</p>`;
   return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
@@ -630,6 +632,10 @@ function pickHtml() {
     return `<button class="po ${on ? 'on' : ''}" data-assign="${esc(s.id)}" data-who="${esc(x.name)}" aria-pressed="${on}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><small class="${f.live ? 'lv' : ''}">${esc([f.live ? T('f_live') : '', bs.join(', ')].filter(Boolean).join(' · ') || T('f_free'))}</small></span>${on ? I('check') : ''}</button>`; }).join('')
     + (d.drivers.length ? '' : `<p class="no">${esc(T('none'))}</p>`) + (s.who ? `<button class="po rm" data-assign="${esc(s.id)}" data-who="">${esc(T('remove'))}</button>` : '') + '</div>';
 }
+/* Solde encaissé sur place : dans la fiche d'un service, pour la direction. Deux appuis : choisir le mode, puis confirmer. */
+function collectBox(s, d) {
+  return s.rest && s.total !== undefined && s.ref && d.edit ? `<div class="colb"><p>${esc(T('col_q'))}</p>${['cash', 'card', 'transfer'].map((k, i) => `<button class="bt s ${i ? 'alt' : 'go'} full" data-col="${k}" data-ref="${esc(s.ref)}" data-amt="${esc(s.rest)}">${esc(T('col_' + k))}</button>`).join('')}</div>` : '';   // seulement pour qui voit les montants ; le serveur revérifie
+}
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
   let h = '';
@@ -703,7 +709,7 @@ function teamTab(d) {
     return `<button class="lk back" data-back>‹ ${esc(T('n_team'))}</button><div class="drv"><span class="av" style="background:${esc(d.colors[S.th.name] || '#555')}">${esc(S.th.name[0])}</span><span class="m"><b>${esc(S.th.name)}</b></span>${x.phone ? iconLink('phone', T('call'), 'tel:' + tel(x.phone)) + iconLink('wa', T('wa'), 'https://wa.me/' + waNum(x.wa || x.phone), 1) : ''}</div>${d.vman ? `<button class="bt s" data-vfleet="${x.id}" data-on="${x.chief ? 0 : 1}">${esc(T(x.chief ? 'v_chief_off' : 'v_chief_on'))}</button>` : ''}` + bubbles(S.th.msgs || [], 'boss');
   }
   let h = `<div class="h hrow"><span>${esc(T('n_team'))}</span>${d.add ? `<button class="bt s" data-addt>${esc(T('add_drv'))}</button>` : ''}</div>`;
-  if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('acc_t'))}<select name="r"><option value="driver"${(S.addv||{}).r==='boss'?'':' selected'}>${esc(T('r_driver'))}</option><option value="coord"${(S.addv||{}).r==='coord'?' selected':''}>${esc(T('r_coord'))}</option></select></label><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
+  if (S.add) h += `<form class="card addf" data-addf novalidate><div class="ty">${esc(T('new_drv'))}</div><label>${esc(T('name_'))}<input name="n" required maxlength="80" autocomplete="off" value="${esc((S.addv||{}).n||'')}"></label><label>${esc(T('user'))}<input name="u" required maxlength="30" autocapitalize="none" autocomplete="off" value="${esc((S.addv||{}).u||'')}"></label><label>${esc(T('pass'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<p class="mt">${esc(T('drv_note'))}</p><div class="act"><button class="bt go full">${esc(T('create'))}</button><button type="button" class="bt ghost" data-addt>${esc(T('cancel'))}</button></div></form>`;
   let gh = '';
   if (d.vman) {
     if (S.carsAt === undefined) { S.carsAt = 1; api('cars').then(r => { S.dcars = r.cars; S.emojis = r.emojis || []; render(); }).catch(() => {}); }
@@ -715,10 +721,6 @@ function teamTab(d) {
   const lv = (S.fleet || []).filter(x => x.live);
   gh += `<button class="fleetbtn" data-map>${I('pin')}<span><b>${esc(T('f_btn'))}</b>${lv.length ? `<span class="lvl"><em>${lv.length}</em> ${esc(T(lv.length > 1 ? 'f_ons' : 'f_on1'))} ${lv.map(x => `<i class="lvd" style="background:${esc(x.color)}" title="${esc(x.name)}">${esc(x.name[0])}</i>`).join('')}</span>` : `<small>${esc(T('f_none'))}</small>`}</span><i>›</i></button>`;
   if (gh) h += `<div class="grp">${gh}</div>`;
-  if (d.add && (d.accts || []).length) {
-    h += `<button class="fleetbtn" data-accto aria-expanded="${!!S.accOpen}">${I('user')}<span><b>${esc(T('acc_t'))}</b><small>${d.accts.length}${d.accts.some(a => a.pwreq) ? ' · ' + esc(T('pwa_b')) : ''}</small></span><i>${S.accOpen ? '⌄' : '›'}</i></button>`;
-    if (S.accOpen) h += `<div class="grp">${d.accts.map(a => `<div class="acr${a.on ? '' : ' off'}"><div class="m"><b>${esc(a.name)}</b><div class="mt">${esc(a.username)} · ${esc(T('r_' + a.role))}${a.on ? '' : ' · ' + esc(T('acc_off'))}${a.pwreq ? ' · ' + esc(T('pwa_b')) : ''}</div></div><div class="aca">${a.rk < 3 ? `<select class="bt s" data-accrank="${a.id}" aria-label="${esc(T('acc_rk'))}">${['coord', 'driver'].includes(a.role) ? '' : `<option selected disabled>${esc(T('r_' + a.role))}</option>`}${['coord', 'driver'].map(k => `<option value="${k}"${a.role === k ? ' selected' : ''}>${esc(T('r_' + k))}</option>`).join('')}</select>` : `<em class="mt">${esc(T('r_' + a.role))}</em>`}<button class="bt s" data-accpw="${a.id}">${esc(T('acc_pw'))}</button><button class="bt s ghost" data-accdel="${a.id}">${esc(T(S.accSure === a.id ? 'acc_sure' : 'acc_del'))}</button></div></div>${S.accPw === a.id ? `<form class="card addf" data-accf="${a.id}" novalidate><label>${esc(T('acc_pw'))}<input name="p" required autocomplete="new-password" placeholder="${esc(T('pw_hint'))}"></label>${S.err ? `<p class="er">${esc(S.err)}</p>` : ''}<div class="act"><button class="bt go full">${esc(T('acc_save'))}</button></div></form>` : ''}`).join('')}<p class="mt">${esc(T('acc_note'))}</p></div>`;
-  }
   const th = S.threads || [];
   if (d.drivers.length) h += '<div class="grp">';
   d.drivers.forEach(x => { const t = th.find(v => v.id === x.id) || {}; h += `<button class="drv btn" data-thread="${x.id}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b>${x.pwreq ? `<div class="mt strong">${esc(T('pwa_b'))}</div>` : ''}<div class="mt ${t.unread ? 'strong' : ''}">${esc(t.last ? (t.last_role === 'boss' ? '→ ' : '') + t.last : '')}</div></span>${t.unread ? `<span class="chip" style="--c:var(--late)">${t.unread}</span>` : I('chev')}</button>`; });
@@ -771,7 +773,7 @@ function crewTab(d) {
 function accTab(d) {
   const drv = d.role === 'driver';
   const prof = drv ? (S.editProf ? profForm(d, true) : `<div class="set"><div><span><b>${esc(d.me.name)}</b></span></div><div class="clk" data-editprof><span>${esc(T('phone'))}<div class="mt">${esc(d.me.phone || '—')}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>${esc(T('wa'))}<div class="mt">${esc(d.me.wa === d.me.phone ? T('wa_same').split(':')[1].trim() : (d.me.wa || '—'))}</div></span>${I('chev')}</div><div class="clk" data-editprof><span>Email<div class="mt">${esc(d.me.email || '—')}</div></span>${I('chev')}</div></div>`) : `<div class="set"><div><span><b>${esc(d.me.name)}</b><div class="mt">${esc(T('cat_' + d.cat))}</div></span></div></div>`;
-  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', adm: 'n_adm', bank: 'n_bank', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
+  const TN = { day: 'n_day', cal: 'n_cal', alerts: 'n_alerts', team: 'n_team', gs: 'n_gs', adm: 'n_adm', bank: 'n_bank', msg: 'n_msg', acc: 'n_acc', crew: 'n_crew', veh: 'n_veh' };
   const role = `<div class="rolec"><small>${esc(T('my_role'))}</small><b>${esc(T('cat_' + d.cat))}</b><div class="rsee"><small>${esc(T('my_see'))}</small>${(d.tabs || []).map(k => `<i>${esc(T(TN[k] || k))}</i>`).join('')}</div>${(d.scope || []).length ? `<div class="rsee"><small>${esc(T('my_items'))}</small>${d.scope.map(x => `<i>${esc(x === '*' ? T('all_items') : x)}</i>`).join('')}</div>` : ''}</div>`;
   const vehRow = (d.tabs || []).includes('veh') ? `<div class="set"><div class="clk" data-tab="veh">${I('car')}<span class="gr"><b>${esc(T('v_title'))}</b></span>${I('chev')}</div></div>` : '';
   return `<h2 class="h">${esc(T('n_acc'))}</h2>${vehRow}${prof}${role}<div class="set">
@@ -780,7 +782,7 @@ function accTab(d) {
     <div><span>${esc(T('notif_ask').replace(/^Activer les n/, 'N').replace(/^Turn on n/, 'N'))}</span><button class="sw ${S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif_ask'))}"></button></div>
     ${drv ? `<div><span>${esc(T('geo_on').replace(/ activée| on| activada|ة$/, ''))}${S.geo === 'denied' ? `<div class="mt">${esc(T('geo_blocked'))}</div>` : ''}</span><button class="sw ${S.geo === 'granted' && locOk() ? 'on' : ''}" data-geo aria-label="${esc(T('geo_ask'))}"></button></div>` : ''}</div>
     ${drv ? `<div class="set"><div ${d.me.pwreq ? '' : 'class="clk" role="button" tabindex="0" data-pwask'}><span>${esc(T(d.me.pwreq ? 'pwa_ok' : 'pwa_t'))}</span>${d.me.pwreq ? '' : I('chev')}</div></div>` : ''}
-    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn" style="text-align:center">${esc(T('ver'))} ${esc(S.appv)}</p>` : ''}`;
+    <div class="set">${S.installEv ? `<div class="clk" data-install><span>${esc(T('install'))}</span>${I('chev')}</div>` : ''}<div class="clk" data-logout><span style="color:var(--late);font-weight:700">${esc(T('logout'))}</span></div></div>${S.appv ? `<p class="fn" style="text-align:center">${esc(T('ver'))} <bdi>${esc(verTxt())}</bdi></p>` : ''}`;
 }
 function profForm(d, edit) {
   const same = S.ob.same, v = S.ob;
@@ -815,34 +817,38 @@ function render(dir) {
   layout();
   const admin = d.role === 'admin', ro = d.role === 'viewer', all = d.tabs || ['day', 'cal', 'acc'];
   if (!all.includes(S.tab)) S.tab = 'day';
-  const chief = all.includes('crew'), tabs = all.filter(k => k !== 'alerts' && (k !== 'veh' || chief)), TI = { day: 'day', cal: 'cal', team: 'team', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'car' };
+  const chief = all.includes('crew'), tabs = all.filter(k => k !== 'alerts' && (k !== 'veh' || chief)), TI = { day: 'day', cal: 'cal', team: 'team', gs: 'pulse', adm: 'gear', bank: 'wallet', msg: 'mail', acc: 'user', crew: 'team', veh: 'car' };
   const fleetOn = S.tab === 'team' && S.map && !S.th; if (!fleetOn && (S.mapOn || fleetMap)) stopFleet();
   const alertsN = admin ? d.services.filter(s => s.late || s.nodrv).length + (d.review || 0) : 0;
   const badge = k => ((k === 'team' && admin) || (k === 'msg' && !admin)) && d.chat_unread ? `<em>${d.chat_unread}</em>` : '';
   S.pin = '';
   let main = '';
-  if (S.tab === 'adm' && window.SV_NATIVE) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
+  if (S.tab === 'adm' && window.SV_NATIVE && !admInside) main = `<div class="admn"><button type="button" class="bt big go" data-admopen>${esc(T('adm_open'))}</button><small>${esc(T('adm_hint'))}</small></div>`;
   else if (S.tab === 'adm') main = `<iframe id="admf" class="admf" ${d.admin_sso ? '' : `src="${esc(d.admin_url)}"`} title="Administration" allow="clipboard-write; fullscreen"></iframe>`;
+  else if (S.tab === 'gs') main = '<div id="gsx" class="gs"></div>';
   else if (S.tab !== 'cal') {
+    /* Admin : plus dans la barre du bas. Grand bouton en haut de Jour, pour ceux à qui le serveur donne l'onglet (d.tabs) ; l'accès lui-même reste vérifié par l'administration. */
+    if (S.tab === 'day' && all.includes('adm')) main += `<button type="button" class="admgo" data-tab="adm">${I('gear')}<b>${esc(T('n_adm'))}</b>${I('chev')}</button>`;
     if (S.offline) main += `<p class="bn off">${esc(T('offline'))}</p>`;
     if (S.push === 'denied' && S.tab === 'day' && !ro) main += `<p class="bn off">${esc(T('notif_off'))}</p>`;
     main += S.tab === 'day' ? (admin ? adminDay(d) : ro ? viewerDay(d) : driverDay(d)) : S.tab === 'alerts' ? alertsTab(d) : S.tab === 'team' ? teamTab(d) : S.tab === 'crew' ? crewTab(d) : S.tab === 'veh' ? vehTab(d) : S.tab === 'msg' ? msgTab(d) : S.tab === 'bank' ? bankTab() : accTab(d);
     if (S.tab === 'day' && !admin && !ro && d.day === d.today) main += `<p class="fn">${esc(T('loc_note'))}</p>`;
   }
   const isCal = S.tab === 'cal', mb = $('#mainb'), cw = $('.calw'), pin = $('.pin'), bar = $('.dbar'), isToday = d.day === d.today;
-  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}${meChip(d.me)}`);
+  put($('.hd'), `<img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"><button class="bell" data-srch aria-label="${esc(T('srch'))}">${I('search')}</button>${all.includes('alerts') ? `<button class="bell ${S.tab === 'alerts' ? 'on' : ''}" data-tab="alerts" aria-label="${esc(T('n_alerts'))}${alertsN ? ' : ' + alertsN : ''}">${I('bell')}${alertsN ? `<em>${alertsN}</em>` : ''}</button>` : ''}${d.me.poli ? poliSel(d.me.poli) : ''}${meChip(d.me)}`);
   bar.hidden = S.tab !== 'day';
   put(bar, `<button class="dpr" data-day="-1" aria-label="‹">${I('prev')}</button><div class="dcur"><b>${esc(fmtDay(d.day))}</b></div><button class="dpr" data-day="1" aria-label="›">${I('next')}</button><button class="tdy ${isToday ? 'on' : ''}" data-day="0" ${isToday ? 'disabled' : ''}>${esc(T('today'))}</button>`);
-  mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
+  mb.hidden = isCal; cw.hidden = !isCal; mb.className = 'body' + (S.tab === 'gs' ? ' gsb' : S.tab === 'adm' ? ' adm' : S.tab === 'bank' ? ' gn-b' : '');
   if (isCal) {
     put($('.calf'), (S.offline ? `<p class="bn off">${esc(T('offline'))}</p>` : '') + (admin ? filterBar(d, true) : ''));
     if (!cal) mountCal(); else if (S.calDirty) cal.set({}); S.calDirty = false;
   } else { if (cal) { cal.destroy(); cal = null; } put(mb, main); }
   pin.hidden = !S.pin; put(pin, S.pin);
-  put($('.nav'), tabs.map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh' && !chief) ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T(k === 'veh' && chief ? 'n_vehs' : 'n_' + k))}${badge(k)}</button>`).join(''));
+  put($('.nav'), tabs.filter(k => k !== 'adm').map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh' && !chief) || (k === 'day' && S.tab === 'adm') ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T(k === 'veh' && chief ? 'n_vehs' : 'n_' + k))}${badge(k)}</button>`).join(''));
   const shown = [S.tab, S.tab === 'day' ? d.day : '', S.th ? S.th.id : '', S.cw || '', S.map ? 1 : ''].join('|');
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
   if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
+  if (S.tab === 'gs') mountGs();
   if (fleetOn) initFleet();
   if (S.trip) { const f = S.trip; S.trip = null; if (d.role === 'driver') trip.open(f); else history.replaceState(null, '', '/app'); }
   if (S.focus) { const f = S.focus, s = d.services.find(v => v.id === f); S.focus = null; if (!trip.on) history.replaceState(null, '', '/app'); if (d.role === 'driver' && (!s || tsk(s))) trip.open(f); else if (s) openCard(f, d.day); else if (d.review !== null && d.role === 'admin') revS.open(f); }
@@ -855,6 +861,14 @@ async function aux() {
   else if (S.tab === 'team') loadThreads();
   if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }
   render();
+}
+/* Guesser (propriété seulement : le serveur ne met l'onglet « gs » dans d.tabs que pour elle, et /app/api/guesser répond 403 aux autres). */
+function mountGs() {
+  const host = $('#gsx'); if (!host || !window.SVGuesser) return;
+  const opt = { lang: () => LANG, scroller: $('#mainb'), event: (a, p) => api('guesser/event', Object.assign({ do: a }, p), true).then(d => (S.gs = d), e => { const x = new Error('gs'); x.gs = e.msg && e.msg.length > 12 ? e.msg : ''; throw x; }) };
+  const draw = d => { const h = $('#gsx'); if (h) SVGuesser.mount(h, d, opt); };
+  if (S.gs) draw(S.gs);
+  api('guesser', undefined, true).then(d => { const first = !S.gs; S.gs = d; if (first) draw(d); }).catch(() => { if (!S.gs && $('#gsx')) $('#gsx').textContent = T('err'); });
 }
 function bankTab() { SVBank.setup({ lang: LANG, esc, api, rerender: () => { if (S.tab === 'bank') render(); } }); return SVBank.html(); }
 async function loadThreads() { try { api('fleet').then(r => { const a = JSON.stringify((S.fleet || []).map(x => x.live)), b = JSON.stringify(r.drivers.map(x => x.live)); S.fleet = r.drivers; if (a !== b && S.tab === 'team' && !S.map && !S.th) render(); }).catch(() => {}); const was = JSON.stringify(S.threads || []); S.threads = (await api('chat')).threads; if (S.th) await openThread(S.th.id, true); else if (S.tab === 'team' && !S.map && !S.add && !typing() && was !== JSON.stringify(S.threads)) render(); /* sin esto la lista no enseñaba el último mensaje ni los «sin leer» hasta el siguiente cambio */ } catch (e) {} }
@@ -896,7 +910,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-accto],[data-cico],[data-accpw],[data-accdel],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -931,7 +945,7 @@ root.addEventListener('click', async e => {
   else if (g('st') !== undefined) { S.f.st = S.f.st === g('st') ? 'all' : g('st'); render(); }
   else if (g('th')) { localStorage.setItem('sv_th', g('th')); TH.put(); render(); }
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
-  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
+  else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); tokSet(''); inSet(false); if (window.SVBank) SVBank.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
   else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
@@ -953,14 +967,8 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-map')) { S.map = true; render(); }
   else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
   else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
+  else if (b.hasAttribute('data-col')) { if (b.dataset.armed !== '1') { document.querySelectorAll('[data-col][data-armed]').forEach(o => { o.removeAttribute('data-armed'); o.textContent = T('col_' + o.dataset.col); }); b.dataset.armed = '1'; b.textContent = T('col_sure', b.dataset.amt); return; } b.disabled = true; try { await api('collect', { ref: b.dataset.ref, how: b.dataset.col }); toast(T('col_ok')); } catch (x) { toast(x.http === 409 || x.http === 403 ? T('col_no') : T('err')); } await load(undefined, true); }
   else if (b.hasAttribute('data-cico')) { try { await api('cico', { ev: b.dataset.cico, d: b.dataset.d }); await load(undefined, true); } catch (x) { toast(T('err')); } }
-  else if (b.hasAttribute('data-accrank')) { /* géré par l'événement change */ }
-  else if (b.hasAttribute('data-accto')) { S.accOpen = !S.accOpen; render(); }
-  else if (b.hasAttribute('data-accpw')) { const id = +b.dataset.accpw; S.accPw = S.accPw === id ? null : id; S.err = ''; render(); }
-  else if (b.hasAttribute('data-accdel')) {
-    const id = +b.dataset.accdel; if (S.accSure !== id) { S.accSure = id; render(); return; }
-    S.accSure = null; try { await api('team/del', { id }); toast(T('acc_gone')); await load(); } catch (x) { toast(T('err')); }
-  }
   else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }
   else if (b.hasAttribute('data-geo')) { await askGeo(); }
   else if (b.hasAttribute('data-locyes')) { localStorage.setItem(locKey(), '1'); locS.hide(true); await askGeo(); }
@@ -982,6 +990,7 @@ async function sendChat(text) {
   return true;
 }
 root.addEventListener('change', async e => {
+  if (e.target.matches('[data-poli]')) { try { await api('poli/role', { role: e.target.value }, true); location.reload(); } catch (x) { toast('Rôle refusé'); } return; }
   const t = e.target;
   if (t.dataset.vf !== undefined) { S.vf = S.vf || {}; S.vf[t.dataset.vf] = t.value; return; }
   if (t.dataset.time !== undefined) { const v = t.value; t.blur(); await act('time', { ev: t.dataset.time, time: v }); }
@@ -998,18 +1007,12 @@ root.addEventListener('submit', async e => {
     catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); S.ob = { same: f.same.checked, phone: f.phone.value, wa: f.wa ? f.wa.value : '', email: f.email.value }; render(); }
     return;
   }
-  if (f.hasAttribute('data-accf')) {
-    if (f.p.value.length < 4) { S.err = T('e_pw'); return render(); }
-    try { await api('team/pw', { id: +f.dataset.accf, password: f.p.value }); S.accPw = null; S.err = ''; toast(T('acc_done')); await load(); }
-    catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); render(); }
-    return;
-  }
   if (f.hasAttribute('data-addf')) {
-    const nm = f.n.value.trim(), un = f.u.value.trim(); S.addv = { n: nm, u: un, r: f.r ? f.r.value : 'driver' };
+    const nm = f.n.value.trim(), un = f.u.value.trim(); S.addv = { n: nm, u: un };
     if (!nm) { S.err = T('e_name'); return render(); }
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(un)) { S.err = T('e_user'); return render(); }
     if (f.p.value.length < 4) { S.err = T('e_pw'); return render(); }
-    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value, role: f.r ? f.r.value : 'driver' }); S.add = false; S.addv = null; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
+    try { await api('driver/create', { name: f.n.value, username: f.u.value, password: f.p.value }); S.add = false; S.addv = null; S.err = ''; toast(T('drv_created')); await load(); loadThreads(); }
     catch (x) { S.err = D['e_' + x.msg] ? T('e_' + x.msg) : T('err'); render(); }
   }
 });
@@ -1025,7 +1028,7 @@ async function refreshNow() {
 }
 let syncBusy = false, lastFull = 0;
 async function syncTick() {
-  if (document.hidden || !S.data || syncBusy || S.tab === 'adm') return;
+  if (document.hidden || !S.data || syncBusy || S.tab === 'adm' || S.tab === 'gs') return;
   syncBusy = true;
   try {
     const r = await api('sync');
@@ -1046,23 +1049,36 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go) { S.
   fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 })();
+/* Session ouverte mais serveur injoignable à l'ouverture : on attend et on réessaie, sans jamais redemander le mot de passe. */
+let waitT = 0, booted = false;
+function renderWait() {
+  setDir(); clearTimeout(waitT);
+  root.innerHTML = `<main class="login"><div class="lwait"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="150" height="78"><p role="status">${esc(T('wait_t'))}</p><button type="button" class="bt" data-retry>${esc(T('retry'))}</button></div>${verLine()}</main>`;
+  $('[data-retry]').addEventListener('click', () => boot());
+  waitT = setTimeout(() => { if (!S.data && $('.lwait')) boot(); }, 5000);
+}
 async function boot() {
   setDir();
-  window.addEventListener('online', flushOutbox); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); }); setInterval(flushOutbox, 30000);
+  if (!booted) { booted = true; window.addEventListener('online', flushOutbox); document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); }); setInterval(flushOutbox, 30000); }
   if (!window.SV_BASE && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   S.push = 'Notification' in window ? Notification.permission : 'default';
   const dd = new URLSearchParams(location.search).get('d');
   try { await load(dd || undefined); } catch (e) { console.error(e); }
-  if (!S.data) { if (!root.innerHTML) renderLogin(); return; }
+  if (!S.data) { if ($('#lf')) return; if (inGet()) renderWait(); else if (!root.innerHTML) renderLogin(); return; }
   if (S.data.role === 'driver' || isProxy()) { await trip.boot(); render(); }
   if ('Notification' in window && Notification.permission === 'granted') subscribePush(false);
 }
 window.addEventListener('online', () => { if (!S.data && !$('#lf input[name=u]')?.value) boot(); });
-boot();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.data && $('.lwait')) boot(); });
+/* Rien en cours : l'application peut prendre ses nouveaux écrans sans rien couper (app-up.js) */
+async function idleUp() {
+  const txt = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea')].some(i => i.value && i.value !== i.defaultValue);
+  if (txt || typing()) return false;
+  if (!S.data) return !!$('#lf');
+  if (S.offline || S.tab === 'adm' || bgId !== null || trip.on || trip.pending || flushing) return false;
+  if (S.data.role === 'driver' && (S.data.day !== S.data.today || S.data.services.some(s => stOf(s) === 'doing'))) return false;
+  try { return !(window.SVOutbox && await SVOutbox.count(S.data.me.id)); } catch (e) { return false; }
+}
+const booting = boot();
+if (window.SVUp) SVUp.start({ shown: () => !!root.firstElementChild, stuck: () => !!S.data, idle: async () => { await booting; return idleUp(); } });
 })();
-
-/* Direction : changer le rang (vers le bas seulement ; le serveur refuse tout le reste) */
-root.addEventListener('change', async e => {
-  const s = e.target.closest('[data-accrank]'); if (!s) return;
-  try { await api('team/rank', { id: +s.dataset.accrank, rank: s.value }); toast(T('acc_ranked')); await load(); } catch (x) { toast(T('err')); await load(); }
-});

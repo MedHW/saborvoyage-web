@@ -259,3 +259,5 @@ details.sv-card summary{cursor:pointer;margin-bottom:10px}.rc{margin-top:12px}.s
 .sv-cr input{min-height:40px;width:100%;box-sizing:border-box}
 .sv-cr.hl{background:rgba(237,183,74,.35)}
 @media(max-width:600px){.sv-cr{grid-template-columns:1fr 1fr 1fr}.sv-cr>b,.sv-cr.h>span:first-child{grid-column:1/-1}.sv-cr.h span+span{display:none}.sv-cm{height:260px}}
+
+.px-d .bk.b-site.b-ext{background:#B8860B !important}

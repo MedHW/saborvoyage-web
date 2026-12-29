@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Réservations d'ESSAI (équipe) · pour répéter face à face avec les chauffeurs, la réception et la direction.
    Elles vivent dans la même table `bookings` et suivent exactement le même chemin qu'une réservation réelle (calendriers, attribution,
    avis au chauffeur, application, service par étapes), mais portent is_test=1 + details.test_demo=1 : jamais dans la comptabilité,
@@ -120,7 +121,7 @@ function essai_create(array $in, array $u): string {
     ensure_booking_schema();
     $k = (string)($in['kind'] ?? 'transfer'); if (!isset(DCR_KINDS[$k])) throw new BookingError('Type inconnu.');
     $mail = trim((string)($in['email'] ?? '')); if ($mail === '') $mail = manager_mail(); if ($mail === '') $mail = 'saborvoyage@gmail.com';
-    $w = ['kind' => $k, 'accepted' => true, 'method' => 'card', 'pay' => ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full', 'lang' => in_array($in['lang'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? $in['lang'] : 'fr',
+    $w = ['kind' => $k, 'accepted' => true, 'method' => 'card', 'pay' => ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full', 'lang' => site_lang(is_string($in['lang'] ?? null) ? $in['lang'] : ''),
           'customer' => ['name' => dcr_clean((string)($in['name'] ?? ''), 60) ?: 'Client', 'email' => $mail, 'phone' => (string)($in['phone'] ?? '') !== '' ? (string)$in['phone'] : '+212600000000']];
     $date = (string)($in['date'] ?? ''); $time = (string)($in['time'] ?? ''); $pax = (int)($in['pax'] ?? 2);
     if ($k === 'transfer') {
@@ -188,6 +189,8 @@ function essai_page(array $u): never {
                 $go(essai_purge_all($u) . ' essai(s) supprimé(s).');
             } elseif ($do === 'pin') {
                 try { essai_pin_set(preg_replace('/\D/', '', (string)($_POST['pin'] ?? ''))); $go('Code d\'accès du site de test modifié.'); } catch (BookingError $x) { $err = $x->getMessage(); }
+            } elseif ($do === 'poli') {
+                $e = poli_create((string)($_POST['pw'] ?? '')); if ($e) $err = $e; else $go('Utilisateur « poli » prêt : il change de rôle en haut à droite de l\'application de test.');
             } elseif ($do === 'catalogue') {
                 try { $go('Catalogue réel copié : ' . essai_import_catalogue($u) . ' fiches (lecture seule, rien n\'est modifié sur le site réel).'); } catch (BookingError $e) { $err = $e->getMessage(); }
             } elseif ($do === 'create') {
@@ -235,6 +238,7 @@ function essai_page(array $u): never {
         . ($ok ? '<p class="rs-note ok" role="status">' . h($ok) . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
         . '<p class="hint">Entorno de pruebas: aquí el código <b>' . h(ESSAI_CODE) . '</b> funciona en la web de pruebas, sin pagos, correos ni Telegram reales.</p>'
         . '<form method="post" action="' . $self . '" class="sv-card" style="max-width:820px;margin:0 0 14px">' . $csrf . '<input type="hidden" name="do" value="catalogue"><p class="hint">Mêmes logements, excursions (complètes aujourd\'hui comprises), véhicules et prix que le site réel. Copie en lecture seule : ni clients ni réservations.</p><button class="sv-btn ghost">Charger le catalogue réel</button></form>'
+        . '<form method="post" action="' . $self . '" class="sv-card" style="max-width:820px;margin:0 0 14px">' . $csrf . '<input type="hidden" name="do" value="poli"><p class="hint">Utilisateur <b>poli</b> : un seul compte de test, uniquement sur ce site de test, qui change de rôle (chauffeur, gestionnaires, coordination, direction) en haut à droite de l\'application. Choisissez son mot de passe (10 caractères minimum).</p><input name="pw" type="password" autocomplete="new-password" minlength="10" placeholder="Mot de passe de poli" style="max-width:260px"> <button class="sv-btn ghost">Créer / réinitialiser poli</button></form>'
         . '<form method="post" action="' . $self . '" class="sv-card" style="max-width:820px;margin:0 0 14px">' . $csrf . '<input type="hidden" name="do" value="pin"><p class="hint">Code d\'accès à la <b>web</b> de test (essai.saborvoyage.com), demandé une fois par téléphone. Il ne concerne ni l\'administration ni l\'application.</p><input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="Nouveau code (4 à 8 chiffres)" autocomplete="off" style="max-width:260px"> <button class="sv-btn ghost">Changer le code</button></form>'
         . '<h2>Créer un essai</h2>' . $form
         . '<h2>Essais en cours</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul><form method="post" action="' . $self . '" onsubmit="return confirm(\'Supprimer tous les essais pour toujours ?\')">' . $csrf . '<input type="hidden" name="do" value="purge_all"><button class="sv-btn ghost">Tout supprimer</button></form>' : '<p class="hint">Aucun essai.</p>')
