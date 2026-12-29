@@ -362,11 +362,11 @@ function telegram_page(array $u): never {
     $ready = tg_ready() && !$missing;
     $hp = $ready && can_edit($u) ? count(tg_history_pending()) : 0;
     $inner = '<h1>Avis Telegram</h1>' . nt_flash($err, $ok) . $testHtml
-      . '<p>' . $st($tok !== '', 'Bot connecté', 'Jeton manquant') . ' ' . $st($chat !== '', 'Groupe connu', 'Groupe non détecté') . ' ' . implode(' ', $th) . '</p>'
+      . '<section class="pl-card"><p class="pl-chips">' . $st($tok !== '', 'Bot connecté', 'Jeton manquant') . ' ' . $st($chat !== '', 'Groupe connu', 'Groupe non détecté') . ' ' . implode(' ', $th) . '</p>'
       . ($ready ? '<p>' . $btn('test', 'Envoyer un message de test', '') . '</p>'
                 : '<p class="hint">Connexion incomplète : écrivez un message dans le groupe, puis lancez les deux étapes. Le jeton se met dans <code>sabor-private/config.php</code>.</p><p>' . $btn('detect', 'Détecter le groupe', 'ghost') . $btn('topics', 'Créer les thèmes', 'ghost') . $btn('diag', 'Diagnostic', 'ghost') . '</p>')
       . ($tok !== '' ? '<p>' . $st(tgd_hook_active(), 'Messages privés aux chauffeurs : actifs', 'Messages privés aux chauffeurs : à activer') . ' ' . (tgd_hook_active() ? '' : $btn('hook', 'Activer les messages privés', 'ghost')) . '</p>' : '')
-      . ($hp ? '<p class="hint">' . $hp . ' paiement(s) déjà encaissé(s) pas encore annoncé(s).</p><p>' . $btn('history', 'Envoyer les paiements déjà encaissés', 'ghost') . '</p>' : '');
+      . ($hp ? '<p class="hint">' . $hp . ' paiement(s) déjà encaissé(s) pas encore annoncé(s).</p><p>' . $btn('history', 'Envoyer les paiements déjà encaissés', 'ghost') . '</p>' : '') . '</section>';
     shell($u, 'tg', 'Avis Telegram', $inner);
 }
 
