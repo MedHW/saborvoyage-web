@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='ja')return;
 I18N.addX({
+"Opportunités flash":"フラッシュセール",
+"Voir tout":"すべて見る",
+"Offre flash":"フラッシュ特典",
+"Se termine dans":"終了まで",
 "Voir sur Google Maps":"Google マップで見る",
 "Complet":"満席",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"ただいま満席です。まもなく新しい枠をご用意します。",

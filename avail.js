@@ -22,7 +22,7 @@ function load(acc,unit,fallback){
 }
 /* prix d'une nuit de l'appartement u (résidence r) */
 const pxDoc=(r,u)=>(SV.px||{})[r.id+'--'+u.id]||{};
-const nightP=(r,u,d)=>window.PX&&+u.p?PX.night(pxDoc(r,u),+u.p,d).p:+u.p||0;
+const nightP=(r,u,d)=>{const p=window.PX&&+u.p?PX.night(pxDoc(r,u),+u.p,d).p:+u.p||0;return window.Flash&&p>0?Flash.night(r.id,u.id,p,d):p};   /* nuit remisée si une offre flash couvre ce jour */
 const taken=(L,d)=>L.some(k=>k.a<=d&&d<k.b);
 const IN={fr:'en ',en:'in ',es:'en ',ar:'في ',de:'im ',ru:'',zh:'',ja:'',ko:''}[L]??'en ';
 /* « À partir de » : la nuit LIBRE la moins chère du mois en cours, ou du premier mois où il reste une nuit libre.
@@ -54,7 +54,7 @@ function view(host,B,done){
   let busy=[],info=null,a=B.a0||'',b=B.b0||'',phase=a&&!b?'b':'a',seq=0;
   const nightBusy=d=>taken(busy,d);
   const limit=()=>{if(!a)return '';for(let i=0,d=a;i<400;i++,d=add(d,1))if(nightBusy(d)&&d>a)return d;return ''};
-  const price=()=>window.PX&&B.unit.p?PX.stay(pxDoc(it,B.unit),B.unit.p,a,b):null;
+  const price=()=>window.PX&&B.unit.p?(window.Flash?Flash.stay(it.id,B.unit.id,pxDoc(it,B.unit),B.unit.p,a,b):PX.stay(pxDoc(it,B.unit),B.unit.p,a,b)):null;
   /* le calendrier est dessiné une fois par appartement ; un clic ne change que l'état des cases (paint) */
   function draw(){
     let months='',deals=false;const t0=new Date();let y=t0.getFullYear(),m=t0.getMonth();

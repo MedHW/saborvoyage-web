@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/langx.php';
+require_once __DIR__ . '/flash.php';   // ofertas flash: price_booking() y exc_price() las leen
 /* Reservas: esquema, precio calculado en el servidor, creacion, confirmacion de pago (idempotente),
    correos y bloqueo de calendario. El navegador nunca decide si una reserva esta pagada:
    solo la verificacion servidor-a-servidor con la pasarela (src/pay.php) cambia el estado. */
@@ -109,7 +110,13 @@ function exc_price(array $x, string $today, string $mode = '', string $date = ''
         $from = (string)($pr['from'] ?? ''); $to = (string)($pr['to'] ?? '');
         if ($v >= 1 && $v <= 90 && ($from === '' || $today >= $from) && ($to === '' || $today <= $to)) $pct = $v;
     }
-    return ['base_c' => $base, 'pct' => $pct, 'price_c' => $pct ? (int)round($base * (100 - $pct) / 100) : $base];
+    $price = $pct ? (int)round($base * (100 - $pct) / 100) : $base; $fid = '';
+    /* offre flash (flash.php) : seule la meilleure remise s'applique, sans cumul avec la promotion fixe */
+    if ($date !== '' && $base > 0 && ($fo = flash_best('exc', (string)($x['id'] ?? ''), '', $date, $base / 100)) && $fo['pct'] > $pct + 1e-9) {
+        $fp = ($fo['mode'] === 'fix') ? (int)round((float)$fo['v'] * 100) : flash_cents($base / 100, (float)$fo['v']);
+        if ($fp < $price) { $price = $fp; $pct = round(100 * (1 - $fp / $base), 2); $fid = (string)$fo['id']; }
+    }
+    return ['base_c' => $base, 'pct' => $pct, 'price_c' => $price] + ($fid !== '' ? ['flash' => $fid] : []);
 }
 /** Formule privée à prix fixe : `p` est alors le prix pour 1 à `pn` personnes et `pe` les frais par voyageur supplémentaire.
  *  Sans `pe` dans la fiche, le prix privé reste par personne (fiches d'avant). Ne vaut jamais pour la formule en groupe. */
@@ -623,8 +630,9 @@ function price_booking(array $in): array {
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         $arr = (string)($in['arr'] ?? '15:00'); if (!preg_match('/^(1[5-9]|2[0-3]):[0-5]\d$|^00:00$/', $arr)) $arr = '15:00';
         $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b, sg_rules());
+        $stay = flash_stay($stay, (string)$r['id'], (string)$u['id'], $a);   // offres flash : nuit par nuit, la meilleure remise
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
-                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
+                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'flash' => $stay['flash'] ?? [], 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;
@@ -642,7 +650,7 @@ function price_booking(array $in): array {
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
         exc_seat_check(exc_left($x, $d, '', (string)(is_array($in['customer'] ?? null) && is_string($in['customer']['email'] ?? null) ? trim($in['customer']['email']) : '')), $n, $min);
         $e = exc_total($x, $today, $mode, $d, $n);
-        $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)];
+        $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'flash' => $e['flash'] ?? '', 'hotel' => s_clean($in['hotel'] ?? '', 160)];
         /* prix fixe : `unit_price` est le prix pour les personnes incluses ; les voyageurs supplémentaires sont comptés à part */
         if ($e['fix']) $det += ['fixed' => true, 'incl' => $e['fix']['incl'], 'extra_n' => $e['fix']['extra_n'], 'extra_price' => $e['fix']['extra_c'] / 100];
         /* horaires proposés par la fiche (ex. montgolfière : lever du soleil / deux heures après) */
@@ -694,12 +702,14 @@ function price_booking(array $in): array {
         if ($san['reject']) throw new BookingError($san['reject'], 400, ['code' => 'place']);
         $from['alert'] = array_merge($from['alert'], $san['alerts']);
         $lux = (int)$ti['lux'];   /* supplément hôtel de luxe : ajouté après les contrôles de prix, une fois par trajet (donc deux fois pour un aller-retour) */
-        $one = (int)round(($p + $lux) * 100); $back = (int)round(($pb + $lux) * 100);
+        $one = (int)round(($p + $lux) * 100); $back = (int)round(($pb + $lux) * 100); $fo2 = null;
+        [$one, $fo1] = flash_total('trf', (string)$v['id'], $d, $one);                   // offre flash : chaque trajet à sa date
+        if ($ret) [$back, $fo2] = flash_total('trf', (string)$v['id'], $rd, $back);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one + ($ret ? $back : 0),
                 'details' => ['tkind' => $tk, 'from' => ['name' => $from['name'], 'city' => $from['city'], 'lat' => $from['lat'], 'lng' => $from['lng'], 'src' => $from['src']], 'to' => ['name' => $to['name'], 'city' => $to['city'], 'lat' => $to['lat'], 'lng' => $to['lng'], 'src' => $to['src']], 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
                               'alerts' => array_merge($from['alert'], $to['alert']), 'notes' => array_merge($from['note'], $to['note']), 'map' => map_link($from, $to),
-                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back] + ($lux > 0 ? ['lux_c' => $lux * 100, 'lux_n' => (string)$ti['lux_n']] : [])];
+                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'flash' => array_values(array_filter([$fo1['id'] ?? '', $fo2['id'] ?? ''])), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back] + ($lux > 0 ? ['lux_c' => $lux * 100, 'lux_n' => (string)$ti['lux_n']] : [])];
     }
     throw new BookingError('Type de réservation inconnu.');
 }

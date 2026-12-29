@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='de')return;
 I18N.addX({
+"Opportunités flash":"Flash-Angebote",
+"Voir tout":"Alle ansehen",
+"Offre flash":"Flash-Angebot",
+"Se termine dans":"Endet in",
 "Voir sur Google Maps":"Auf Google Maps ansehen",
 "Complet":"Ausgebucht",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"Vorübergehend ausgebucht. Neue Plätze folgen in Kürze.",
