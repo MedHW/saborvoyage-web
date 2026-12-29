@@ -41,7 +41,7 @@ function specialPv(A,B,c){
   const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
   for(const r of c.special||[]){
     if(r.on===false||r.on==='off'||!(num(r.price)>0))continue;
-    if((at(r.from,A)&&at(r.to,B))||(r.both!==false&&at(r.from,B)&&at(r.to,A)))return r.pv&&typeof r.pv==='object'?r.pv:null;
+    if((at(r.from,A)&&at(r.to,B))||(r.both!==false&&at(r.from,B)&&at(r.to,A))){const tm=r.tmp&&r.tmp.pv&&Date.now()<Date.parse(r.tmp.until);if(tm)return {...r.tmp.pv,_ov:1};return r.pv&&typeof r.pv==='object'?r.pv:null}
   }
   return null;
 }
@@ -85,7 +85,7 @@ function vmult(v){
 function one(v,t,back){
   t=t||trip();
   const x=+t.lux||0;
-  if(t.short!=null){const q=t.pv&&+t.pv[v.id];return (q>0?q:t.short)+x}
+  if(t.short!=null){const q=t.pv&&+t.pv[v.id];if(t.pv&&t.pv._ov&&!(q>0))return 0;return (q>0?q:t.short)+x}
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b){const p=+((b.p||{})[v.id])||0;return p?p+x:0}}
   const p=Math.round(kmEq(t.k)*(back?t.rb:t.r)*vmult(v));return p?p+x:0;
 }
@@ -106,7 +106,7 @@ function trip(){
 function dist(){
   const key=tripKey();if(!key||(T.dist&&T.dist.key===key))return Promise.resolve();
   return fetch(API+'/api/distance?a='+T.from.lat+','+T.from.lng+'&b='+T.to.lat+','+T.to.lng,{credentials:'omit'})
-   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!(+d.km>0))throw 0;T.dist={key,k:+d.km,m:+d.min,r:+d.rate||conf().rate,rb:+d.rate_back||conf().rate,out:!!d.out,lead:+d.lead,short:d.short==null?null:+d.short,pv:d.pv||null,lux:+d.lux||0}})
+   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!(+d.km>0))throw 0;T.dist={key,k:+d.km,m:+d.min,r:+d.rate||conf().rate,rb:+d.rate_back||conf().rate,out:!!d.out,lead:+d.lead,short:d.short==null?null:+d.short,pv:d.pv?(d.ov?{...d.pv,_ov:1}:d.pv):null,lux:+d.lux||0}})
    .catch(()=>{T.dist={...estimate(),key}});
 }
 function road(){
