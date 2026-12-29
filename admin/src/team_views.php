@@ -15,10 +15,11 @@ const TM_GROUPS = [
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
     'driver'  => ['Chauffeurs', 'Ne voit que ses propres services (calendrier et application).'],
+    'clean'   => ['Ménage', 'Application seulement : ne voit que ses ménages (appartement, horaires, contrôles, problèmes). Ni clients, ni prix, ni calendrier.'],
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
@@ -152,6 +153,7 @@ function tm_role_matrix(): array {
     $m['driver'] = [TM_GROUPS['driver'][0], TM_GROUPS['driver'][1], [], $tabsOf(['role' => 'driver']), $calsOf(['role' => 'driver']), 'Ses trajets et excursions attribués. Ni prix, ni autres chauffeurs ; messages privés avec la direction uniquement.'];
     $lbl = fn(array $ks) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'msg' => 'Messages', 'acc' => 'Compte', 'veh' => 'Véhicule', 'bank' => 'Gains', 'crew' => 'Flotte'][$k] ?? $k, $ks);
     $m['fleet'] = ['Chef des chauffeurs', 'Un chauffeur désigné par la direction : ses propres services, plus la flotte.', [], $lbl(app_driver_tabs(true)), $calsOf(['role' => 'driver']), 'Voit en plus la position, les tâches du jour avec le nom du client, le kilométrage et l\'état des véhicules des autres chauffeurs. Ni prix, ni gains des autres, ni administration.'];
+    $m['clean'] = [TM_GROUPS['clean'][0], TM_GROUPS['clean'][1], [], $tabsOf(['role' => 'clean']), [], 'Ses ménages attribués, rien d\'autre : pas de calendrier web, pas d\'administration, pas de clients ni de montants.'];
     $m['stays'] = [TM_GROUPS['stays'][0], TM_GROUPS['stays'][1], [], $tabsOf(['role' => 'stays', 'scope' => '*']), $calsOf(['role' => 'stays']), 'Lecture seule, uniquement les logements qui lui sont confiés.'];
     $m['tours'] = [TM_GROUPS['tours'][0], TM_GROUPS['tours'][1], [], $tabsOf(['role' => 'tours', 'scope' => '*']), $calsOf(['role' => 'tours']), 'Lecture seule, uniquement les excursions qui lui sont confiées.'];
     return $m;
@@ -353,6 +355,7 @@ function team_route(array $u, string $path, string $method): never {
                     $scope = tm_scope_clean($_POST['scope'] ?? [], $g === 'stays' ? 'acc' : 'exc');
                     if ($scope === '') tm_back($here, 'err', 'Cochez au moins un élément, ou « Tous ».');
                 } elseif ($g === 'boss') { $cals = 'tr,ex,ac'; $level = 'edit'; $tk = 1;
+                } elseif ($g === 'clean') { $role = 'clean';   // pas de couleur ni de calendrier : seulement l'application
                 } else {
                     foreach (q("SELECT * FROM cal_users WHERE role='driver'")->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($nn)) tm_back($here, 'err', 'Un chauffeur porte déjà ce nom.');
                     $col = strtoupper((string)($_POST['color'] ?? tm_free_color()));

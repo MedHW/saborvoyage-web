@@ -1,6 +1,6 @@
 {
-  "css": ["svcal.css", "app.css", "app-look.css", "app-foco.css", "svtask.css", "app-trip.css", "bank.css", "guesser.css"],
-  "js": ["app-up.js", "pwtoggle.js", "svcal.js", "svtask.js", "app-trip.js", "app-outbox.js", "bank.js", "guesser.js", "app.js"],
+  "css": ["svcal.css", "app.css", "app-look.css", "app-foco.css", "svtask.css", "app-trip.css", "bank.css", "guesser.css", "app-clean.css"],
+  "js": ["app-up.js", "pwtoggle.js", "svcal.js", "svtask.js", "app-trip.js", "app-outbox.js", "bank.js", "guesser.js", "app-clean.js", "app.js"],
   "extra": ["logo-v2.png", "app-192.png", "app-512.png", "maplibre", "fonts"],
   "native": {
     "min": 19,

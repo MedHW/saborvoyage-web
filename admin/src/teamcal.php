@@ -11,7 +11,7 @@ const TC_CALS = ['tr' => 'Trajets', 'ex' => 'Excursions', 'ac' => 'Logements'];
 const TC_PALETTE = ['#A8512D', '#2F5D7C', '#3E6B4E', '#6B4A7A', '#C08A12', '#1F7A7A', '#B03A5B', '#4B5FA8', '#7A8A2F', '#5C6B73', '#9C2F2F', '#D96C9E', '#2E9BD6', '#2B2B2B', '#7BB661', '#E0832F'];
 const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture seule'];
 /** Rôles des comptes du calendrier. coord = répartiteur (voit les calendriers cochés, peut attribuer les chauffeurs) ; les trois autres ne voient QUE ce qui leur est confié. */
-const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'clean' => 'Ménage'];
 const TC_ROLE_CAL = ['driver' => 'tr', 'stays' => 'ac', 'tours' => 'ex'];
 /** Un chauffeur voit aussi, dans son calendrier, les excursions qui lui sont attribuées. */
 const TC_DRIVER_CALS = ['tr', 'ex', 'ac'];   // check-in et check-out compris : toujours et seulement ceux qui lui sont attribués
@@ -86,6 +86,7 @@ function tc_me(): ?array {
     if (time() - ($_SESSION['tc_seen'] ?? 0) > 28800) { unset($_SESSION['tc_uid']); return null; }
     ensure_tc_schema();
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$_SESSION['tc_uid']])->fetch();
+    if ($u && ($u['role'] ?? '') === 'clean') { unset($_SESSION['tc_uid'], $_SESSION['tc_pv']); return null; }   // le rang Ménage n'a pas de calendrier web : seulement l'application
     if (!$u || rcp_pair_off($u) || !sess_pw_ok('tc_pv', $u)) { unset($_SESSION['tc_uid'], $_SESSION['tc_pv']); return null; }
     $_SESSION['tc_seen'] = time();
     return $u;
