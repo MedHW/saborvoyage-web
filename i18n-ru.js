@@ -4,6 +4,11 @@
 I18N.addX({
 "Opportunités flash":"Флеш-предложения",
 "Voir tout":"Смотреть все",
+"nuits minimum":"ночи минимум",
+"Jusqu'à":"До",
+"personnes":"человек",
+"Transferts inclus":"Трансферы включены",
+"Exclusif sur le site":"Только на сайте",
 "Offre flash":"Флеш-предложение",
 "Se termine dans":"Заканчивается через",
 "Voir sur Google Maps":"Открыть в Google Картах",

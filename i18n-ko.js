@@ -4,6 +4,11 @@
 I18N.addX({
 "Opportunités flash":"플래시 특가",
 "Voir tout":"전체 보기",
+"nuits minimum":"박 이상",
+"Jusqu'à":"최대",
+"personnes":"명",
+"Transferts inclus":"이동 포함",
+"Exclusif sur le site":"웹사이트 전용",
 "Offre flash":"플래시 특가",
 "Se termine dans":"종료까지",
 "Voir sur Google Maps":"Google 지도에서 보기",

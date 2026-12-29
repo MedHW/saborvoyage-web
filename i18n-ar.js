@@ -5,6 +5,11 @@
 addAr({
 "Opportunités flash":"عروض فلاش",
 "Voir tout":"عرض الكل",
+"nuits minimum":"ليلة كحد أدنى",
+"Jusqu'à":"حتى",
+"personnes":"أشخاص",
+"Transferts inclus":"التنقلات مشمولة",
+"Exclusif sur le site":"حصري على الموقع",
 "Offre flash":"عرض فلاش",
 "Se termine dans":"ينتهي خلال",
 "Avis de nos clients":"آراء عملائنا",

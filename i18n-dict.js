@@ -5,6 +5,11 @@
 add({
 "Opportunités flash":["Flash deals", "Ofertas flash"],
 "Voir tout":["See all", "Ver todo"],
+"nuits minimum":["nights minimum", "noches mínimo"],
+"Jusqu'à":["Up to", "Hasta"],
+"personnes":["people", "personas"],
+"Transferts inclus":["Transfers included", "Traslados incluidos"],
+"Exclusif sur le site":["Web exclusive", "Exclusivo de la web"],
 "Offre flash":["Flash offer", "Oferta flash"],
 "Se termine dans":["Ends in", "Termina en"],
 "Voir sur Google Maps":["View on Google Maps", "Ver en Google Maps"],

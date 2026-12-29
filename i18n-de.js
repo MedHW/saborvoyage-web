@@ -4,6 +4,11 @@
 I18N.addX({
 "Opportunités flash":"Flash-Angebote",
 "Voir tout":"Alle ansehen",
+"nuits minimum":"Nächte mindestens",
+"Jusqu'à":"Bis zu",
+"personnes":"Personen",
+"Transferts inclus":"Transfers inklusive",
+"Exclusif sur le site":"Exklusiv auf der Website",
 "Offre flash":"Flash-Angebot",
 "Se termine dans":"Endet in",
 "Voir sur Google Maps":"Auf Google Maps ansehen",
