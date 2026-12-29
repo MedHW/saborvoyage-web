@@ -430,6 +430,7 @@ add({
 "Synchronisé avec Airbnb et Booking":["Synced with Airbnb and Booking","Sincronizado con Airbnb y Booking"],
 "Calendrier à jour":["Calendar up to date","Calendario al día"],
 "mis à jour il y a":["updated","actualizado hace"],
+"minute":["minute ago","minuto"],
 "minutes":["minutes ago","minutos"],
 "Première arrivée possible :":["Earliest arrival:","Primera llegada posible:"],
 "Plus tôt, écrivez-nous sur WhatsApp.":["For an earlier date, message us on WhatsApp.","Para antes, escríbenos por WhatsApp."],

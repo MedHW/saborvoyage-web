@@ -424,6 +424,7 @@ I18N.addX({
 "Synchronisé avec Airbnb et Booking":"Airbnb・Booking と同期",
 "Calendrier à jour":"カレンダーは最新です",
 "mis à jour il y a":"更新：",
+"minute":"分前",
 "minutes":"分前",
 "Première arrivée possible :":"最短のチェックイン日：",
 "Plus tôt, écrivez-nous sur WhatsApp.":"それより早い日程は WhatsApp でご連絡ください。",

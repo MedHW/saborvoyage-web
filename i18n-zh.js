@@ -424,6 +424,7 @@ I18N.addX({
 "Synchronisé avec Airbnb et Booking":"与 Airbnb 和 Booking 同步",
 "Calendrier à jour":"日历已更新",
 "mis à jour il y a":"更新于",
+"minute":"分钟前",
 "minutes":"分钟前",
 "Première arrivée possible :":"最早可入住日期：",
 "Plus tôt, écrivez-nous sur WhatsApp.":"如需更早入住，请通过 WhatsApp 联系我们。",

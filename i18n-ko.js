@@ -424,6 +424,7 @@ I18N.addX({
 "Synchronisé avec Airbnb et Booking":"Airbnb 및 Booking과 동기화",
 "Calendrier à jour":"캘린더 최신 상태",
 "mis à jour il y a":"업데이트:",
+"minute":"분 전",
 "minutes":"분 전",
 "Première arrivée possible :":"가장 빠른 체크인:",
 "Plus tôt, écrivez-nous sur WhatsApp.":"더 이른 날짜는 WhatsApp으로 문의해 주세요.",

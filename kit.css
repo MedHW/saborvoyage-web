@@ -25,7 +25,7 @@
 .k-f input:focus,.k-f select:focus,.k-go:focus-visible,.k-opt:focus-within{outline:3px solid var(--k-acc,#333);outline-offset:1px}
 .k-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .k-step{display:flex;align-items:center;justify-content:space-between;height:48px;border:1px solid var(--k-line,#cfcfcf);border-radius:calc(var(--k-r,16px) / 2);padding:0 4px}
-.k-step button{width:40px;height:40px;border:0;border-radius:8px;background:var(--k-soft,#eee);color:inherit;font-size:20px;cursor:pointer}
+.k-step button{width:40px;height:40px;padding:0 0 4px;line-height:1;border:0;border-radius:8px;background:var(--k-soft,#eee);color:inherit;font-size:20px;cursor:pointer}
 .k-step output{font-size:17px;font-weight:600}
 .k-sum{border-top:1px solid var(--k-line,#ddd);margin-top:6px;padding-top:14px}
 .k-row{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:12px}
@@ -158,3 +158,11 @@
 .k-seat.few{background:#F8E6DD;color:#8F3B1F;font-weight:600}
 .k-flash{background:#F7EED8;color:#6B4E12}
 .k-flash time{font-variant-numeric:tabular-nums;font-weight:600}
+/* date + personnes : la date se lit en entier sur les petits écrans */
+.k-2 .k-f .k-note{margin-top:4px}
+.k-mode small{max-width:100%;overflow-wrap:break-word;hyphens:auto}
+@media(max-width:480px){
+ .k-2:has(.k-step){grid-template-columns:minmax(0,1fr) 112px}
+ .k-2:has(.k-step) .cal-b{padding:0 10px}
+}
+@media(max-width:350px){.k-2:has(.k-step){grid-template-columns:minmax(0,1fr)}}

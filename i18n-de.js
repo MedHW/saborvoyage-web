@@ -424,6 +424,7 @@ I18N.addX({
 "Synchronisé avec Airbnb et Booking":"Mit Airbnb und Booking synchronisiert",
 "Calendrier à jour":"Kalender aktuell",
 "mis à jour il y a":"aktualisiert",
+"minute":"Minute her",
 "minutes":"Minuten her",
 "Première arrivée possible :":"Früheste Anreise:",
 "Plus tôt, écrivez-nous sur WhatsApp.":"Für einen früheren Termin schreiben Sie uns auf WhatsApp.",

@@ -416,6 +416,7 @@ addAr({
 "Synchronisé avec Airbnb et Booking":"متزامن مع Airbnb وBooking",
 "Calendrier à jour":"التقويم محدّث",
 "mis à jour il y a":"تم التحديث منذ",
+"minute":"دقيقة",
 "minutes":"دقيقة",
 "Première arrivée possible :":"أقرب موعد وصول ممكن:",
 "Plus tôt, écrivez-nous sur WhatsApp.":"لموعد أقرب، راسلنا على واتساب.",
