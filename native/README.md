@@ -32,7 +32,7 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
   `allowNavigation` lista las dos administraciones (real y de pruebas) para que sus enlaces no salten al navegador del teléfono.
 - La sesión de la app no caduca: el servidor la cierra solo por «Se déconnecter», cambio de clave, cuenta desactivada o corte del aparato en Équipe.
   El paquete guarda además el jeton del aparato y lo envía en cada petición (`X-SV-Token`), por si Android vacía las cookies.
-- Permisos de Android que se preguntan: cámara, ubicación y avisos. Las facturas y demás archivos de Admin se guardan en Descargas y se abren.
+- Permisos de Android que se preguntan: cámara, ubicación y avisos. El micrófono está declarado para futuras notas de voz: no se pregunta hasta la primera grabación (`getUserMedia`). Las facturas y demás archivos de Admin se guardan en Descargas y se abren.
 
 ## Generar
 
