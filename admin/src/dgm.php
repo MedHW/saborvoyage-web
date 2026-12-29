@@ -386,6 +386,12 @@ function dgm_notify_amb(array $bBefore, array $m): void {
 }
 
 /* ---------- Demande du client / saisie manuelle ---------- */
+/** Excursion : assez de places à la nouvelle date ? L'équipe, en saisie manuelle, garde la main. */
+function dgm_seats(array $b, array $new, string $lang): void {
+    $x = doc_get('exc', (string)$b['item_id']); if (!$x) return;
+    $l = exc_left(['id' => (string)$b['item_id']] + $x, (string)($new['date'] ?? $b['starts_on']), (string)$b['ref']);
+    if ($l !== null && $l < (int)($new['pax'] ?? $b['d']['people'] ?? 1)) throw new BookingError(dgm_t($lang, 'e_busy'), 409, ['code' => 'busy']);
+}
 /** Étudie un changement sans rien écrire : valeurs, écart de prix et niveau. Lance BookingError si ce n'est pas possible. */
 function dgm_plan(array $b, array $in, bool $manual = false, string $lang = ''): array {
     dgm_schema(); $lang = $lang !== '' ? $lang : dgm_lang($b);
@@ -394,6 +400,7 @@ function dgm_plan(array $b, array $in, bool $manual = false, string $lang = ''):
     $new = dgm_clean($b, $in, $lang, $manual);
     // jour fermé : le client ne peut pas le demander ; l'équipe garde la main
     if (!$manual && $b['kind'] === 'exc' && isset($new['date']) && exc_closed(['id' => (string)$b['item_id']], (string)$new['date'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409);
+    if (!$manual && $b['kind'] === 'exc' && isset($new['date'])) dgm_seats($b, $new, $lang);
     $fields = dgm_fields($b, $manual); $sch = array_values(array_filter(array_keys($new), fn($f) => $fields[$f] === 'sch'));
     $tot = null;   // nouveau total saisi par le propriétaire (facultatif)
     if ($manual && isset($in['total']) && is_scalar($in['total']) && trim((string)$in['total']) !== '') {
@@ -461,7 +468,7 @@ function dgm_decide(array $m, bool $approve, array $u, string $note = ''): strin
         if ($b['status'] !== 'paid') return 'La réservation n\'est plus active.';
         // les valeurs d'origine doivent être celles du moment de la demande, et les dates toujours libres
         $cur = dgm_values($b); foreach ($m['ch'] as $c) if ((string)($cur[$c['f']] ?? '') !== (string)$c['old']) return 'La réservation a changé depuis la demande : refusez-la ou refaites une modification manuelle.';
-        try { $new = []; foreach ($m['ch'] as $c) $new[$c['f']] = $c['new']; dgm_check($b, $new, 'fr'); } catch (BookingError $e) { return $e->getMessage(); }
+        try { $new = []; foreach ($m['ch'] as $c) $new[$c['f']] = $c['new']; dgm_check($b, $new, 'fr'); if ($b['kind'] === 'exc') dgm_seats($b, $new, 'fr'); } catch (BookingError $e) { return $e->getMessage(); }
     }
     $n = q("UPDATE mods SET status=?, admin_note=?, decided_by=?, decided_at=? WHERE id=? AND status='pending'", [$approve ? 'applied' : 'rejected', s_clean($note, 500), (string)$u['username'], now_utc(), $m['id']])->rowCount();
     if (!$n) return 'Cette demande est déjà traitée.';
