@@ -167,3 +167,6 @@
  .k-2:not(:has(.k-step)) .cal-b{padding:0 10px;font-size:14.5px}.k-2:not(:has(.k-step)) .cal-b svg{display:none}
 }
 @media(max-width:350px){.k-2:has(.k-step){grid-template-columns:minmax(0,1fr)}}
+
+/* photo en attente ou bloquée : fond doux au lieu d un trou */
+img.sv-img-wait{background:#ece6dc;min-height:80px}
