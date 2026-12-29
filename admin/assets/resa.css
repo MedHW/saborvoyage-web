@@ -175,4 +175,4 @@ summary.ptn-top{cursor:pointer}summary.ptn-top::-webkit-details-marker{display:n
 .ptn-top .tg[data-left]{font-variant-numeric:tabular-nums}
 .ptn-body{display:grid;gap:12px}
 details.ptn-card .ptn-body{padding:4px 16px 16px}
-body .ptn-amt input#ptn-price{border:0 !important;outline:0;padding:0 !important;background:none !important;box-shadow:none !important;border-radius:0 !important;height:auto !important;min-height:0 !important;font-size:44px !important;font-weight:700 !important;letter-spacing:-.04em}
+body .ptn-amt input#ptn-price,body .ptn-amt input#ptn-price:focus{border:0 !important;outline:0 !important;padding:0 !important;background:none !important;box-shadow:none !important;border-radius:0 !important;height:auto !important;min-height:0 !important;font-size:44px !important;font-weight:700 !important;letter-spacing:-.04em}

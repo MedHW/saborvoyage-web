@@ -22,6 +22,14 @@ function ptn_schema(): void {
     $has = []; try { foreach (db()->query(is_mysql() ? 'SHOW COLUMNS FROM partner_offers' : 'PRAGMA table_info(partner_offers)')->fetchAll() as $c) $has[(string)($c['Field'] ?? $c['name'])] = 1; } catch (Throwable $e) { return; }
     foreach (['grp' => "VARCHAR(16) NOT NULL DEFAULT ''", 'seq' => 'INT NOT NULL DEFAULT 1', 'mins' => 'INT NOT NULL DEFAULT 0', 'contact' => "VARCHAR(190) NOT NULL DEFAULT ''", 'opens_at' => 'VARCHAR(19) NULL', 'expires_at' => 'VARCHAR(19) NULL'] as $c => $def)
         if (!isset($has[$c])) { try { db()->exec("ALTER TABLE partner_offers ADD COLUMN $c $def"); } catch (Throwable $e) {} }
+    try { ptn_migrate_timer(); } catch (Throwable $e) {}
+}
+/** Une seule fois (29-déc-2026) : les propositions déjà ouvertes sans délai reçoivent 1 h, comptée à partir de cet instant, jamais depuis leur création :
+    aucun lien déjà envoyé ne s'éteint d'un coup. Ensuite, « sans délai » reste un choix possible pour un partenaire seul. */
+function ptn_migrate_timer(): int {
+    if (!function_exists('nt_meta_get') || nt_meta_get('ptn_timer_v1')) return 0;
+    nt_meta_set('ptn_timer_v1', gmdate('Y-m-d H:i:s'));
+    return q("UPDATE partner_offers SET mins=60, opens_at=?, expires_at=? WHERE status='open' AND mins<1", [gmdate('Y-m-d H:i:s'), gmdate('Y-m-d H:i:s', time() + 3600)])->rowCount();
 }
 const PTN_MINS = [15 => '15 min', 30 => '30 min', 60 => '1 h', 120 => '2 h', 180 => '3 h', 360 => '6 h', 720 => '12 h', 1440 => '24 h'];
 const PTN_MAX = 8;
@@ -287,7 +295,7 @@ function ptn_create(array $b, array $u, $price, array $partners, string $descr, 
     if (count($list) > PTN_MAX) return ['err' => 'Pas plus de ' . PTN_MAX . ' partenaires par service.'];
     if (count($list) > 1) foreach ($list as $r) if ($r[0] === '') return ['err' => 'Donnez un nom à chaque partenaire de la liste.'];
     if (!$list) $list = [['', '']];
-    $mins = count($list) > 1 ? (isset(PTN_MINS[$mins]) ? $mins : 60) : 0;   // un seul partenaire : pas de délai, comme avant
+    $mins = isset(PTN_MINS[$mins]) ? $mins : ($mins === 0 && count($list) === 1 ? 0 : 60);   // 1 h par défaut ; « sans délai » seulement pour un partenaire seul
     ptn_schema(); $cur = ptn_active((string)$b['ref']);
     if ($cur && $cur['status'] === 'accepted') return ['err' => 'Un partenaire a déjà accepté ce service. Retirez d\'abord sa mission.'];
     $now = now_utc();
@@ -304,7 +312,7 @@ function ptn_create(array $b, array $u, $price, array $partners, string $descr, 
     }
     audit('soustraitance_proposee', $u, 'booking', (string)$b['ref'], trim(implode(', ', array_filter(array_column($list, 0))) . ' · ' . ptn_mad($p * 100) . ' MAD' . ($mins ? ' · ' . PTN_MINS[$mins] . ' chacun' : ''), ' ·'));
     $o = ptn_by_token($first); if ($o) { try { ptn_mail_turn($o, $b); } catch (Throwable $e) {} }
-    return ['ok' => count($list) > 1 ? count($list) . ' liens créés, un par partenaire. Le premier a ' . PTN_MINS[$mins] . ' pour répondre.' : 'Lien créé. Envoyez-le au partenaire.', 'token' => $first];
+    return ['ok' => count($list) > 1 ? count($list) . ' liens créés, un par partenaire. Le premier a ' . PTN_MINS[$mins] . ' pour répondre.' : 'Lien créé. ' . ($mins ? 'Le partenaire a ' . PTN_MINS[$mins] . ' pour répondre.' : 'Envoyez-le au partenaire.'), 'token' => $first];
 }
 /** Retire la proposition en cours. Si le partenaire avait accepté, il reçoit un e-mail d'annulation. */
 function ptn_withdraw(array $b, array $u): array {
@@ -505,7 +513,7 @@ function ptn_page(array $u, string $ref, string $method): never {
           . '<p class="ptn-rest" id="ptn-rest">Total de la réservation : ' . h(number_format($paid, 0, ',', ' ')) . ' MAD.</p>'
           . '<div class="ptn-l"><span>Partenaire</span><div id="ptn-rows" data-max="' . PTN_MAX . '">' . $row . '</div><datalist id="ptn-known">' . $dl . '</datalist>'
           . '<button type="button" class="ptn-add" id="ptn-add">+ Ajouter un partenaire à la suite</button></div>'
-          . '<label class="ptn-l ptn-mins" id="ptn-mins" hidden><span>Temps pour répondre, chacun à son tour</span><select name="mins">' . $opts . '</select><small>Sans réponse dans ce délai, son lien s\'éteint et le service passe au suivant.</small></label>'
+          . '<label class="ptn-l ptn-mins" id="ptn-mins"><span>Temps pour répondre</span><select name="mins">' . $opts . '<option value="0" id="ptn-nolim">Sans délai</option></select><small id="ptn-mins-h">Sans réponse dans ce délai, son lien s\'éteint.</small></label>'
           . '<details class="ptn-d"><summary>Texte montré au partenaire</summary><textarea name="descr" rows="3" maxlength="400">' . h(ptn_t('fr')['desc'][$b['kind']]) . '</textarea><small>Court et factuel. Le partenaire ne voit jamais le prix payé par le client ni son e-mail ; son téléphone seulement après son accord.</small></details>'
           . '<button class="sv-btn ptn-go ptn-big" id="ptn-sub">Créer le lien</button></form>' . $js(['known' => $known]));
     }

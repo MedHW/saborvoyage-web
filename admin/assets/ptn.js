@@ -19,7 +19,8 @@ if(rows){
   var add=document.getElementById('ptn-add'),mins=document.getElementById('ptn-mins'),sub=document.getElementById('ptn-sub'),max=+rows.dataset.max||8,known=D.known||[];
   var sync=function(){var n=rows.children.length;
     Array.prototype.forEach.call(rows.children,function(r,i){r.querySelector('i').textContent=n>1?i+1:'';r.querySelector('.ptn-x').hidden=n<2});
-    rows.classList.toggle('many',n>1);mins.hidden=n<2;add.hidden=n>=max;sub.textContent=n>1?'Créer les '+n+' liens':'Créer le lien'};
+    rows.classList.toggle('many',n>1);var nl=document.getElementById('ptn-nolim'),sl=mins.querySelector('select');nl.disabled=nl.hidden=n>1;if(n>1&&sl.value==='0')sl.value='60';
+    document.getElementById('ptn-mins-h').textContent=n>1?'Sans réponse dans ce délai, son lien s’éteint et le service passe au suivant.':'Sans réponse dans ce délai, son lien s’éteint.';add.hidden=n>=max;sub.textContent=n>1?'Créer les '+n+' liens':'Créer le lien'};
   add.addEventListener('click',function(){var r=rows.children[0].cloneNode(true);Array.prototype.forEach.call(r.querySelectorAll('input'),function(i){i.value=''});rows.appendChild(r);sync();r.querySelector('input').focus()});
   rows.addEventListener('click',function(e){var b=e.target.closest('.ptn-x');if(b&&rows.children.length>1){b.parentNode.remove();sync()}});
   rows.addEventListener('input',function(e){var i=e.target;if(i.name!=='partner[]')return;var c=i.parentNode.querySelector('[name="contact[]"]'),v=i.value.trim().toLowerCase();
