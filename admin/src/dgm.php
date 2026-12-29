@@ -9,14 +9,14 @@ require_once __DIR__ . '/langx.php';
      transferts    : ≥ 48 h avant → changement automatique (le gestionnaire est prévenu) · de 48 h à 12 h → demande « sans garantie » que le gestionnaire confirme ou refuse · < 12 h → pas depuis le site
      excursions    : changement ou annulation jusqu'à 72 h avant
      logements     : annulation intégrale jusqu'à 14 jours avant ; ensuite l'agence garde le payé
-     chauffeur privé : 5 jours (règle inchangée)
+     chauffeur privé et location de voiture : 5 jours
    Annulation : dans le délai → remboursement intégral sous 14 jours (à faire à la main dans Payzone, puis « J'ai remboursé le client ») ; hors délai → le payé reste acquis. */
 
 const DGM_KIND = ['date' => 'Changement de date', 'contact' => 'Coordonnées', 'cancel' => 'Annulation', 'manual' => 'Modification manuelle'];
 const DGM_TIER = ['auto' => 'Automatique', 'request' => 'Demande à confirmer', 'cancel_full' => 'Annulation · remboursement', 'cancel_kept' => 'Annulation · montant conservé', 'manual' => 'Manuelle (propriétaire)'];
 const DGM_STATUS = ['pending' => 'À traiter', 'applied' => 'Appliquée', 'rejected' => 'Refusée'];
 /** Heures (ou jours pour les logements) avant le service. */
-const DGM_H = ['transfer' => ['auto' => 48, 'req' => 12, 'cancel' => 48], 'exc' => ['change' => 72, 'cancel' => 72], 'chauf' => ['change' => 120, 'cancel' => 120]];
+const DGM_H = ['transfer' => ['auto' => 48, 'req' => 12, 'cancel' => 48], 'exc' => ['change' => 72, 'cancel' => 72], 'chauf' => ['change' => 120, 'cancel' => 120], 'rent' => ['change' => 120, 'cancel' => 120]];
 const DGM_ACC_DAYS = 14;
 
 function dgm_schema(): void {
@@ -102,9 +102,10 @@ function dgm_fields(array $b, bool $owner = false): array {
     if ($owner && $k === 'exc') $o['hotel'] = 'own';
     if ($k === 'transfer') { $o['date'] = 'sch'; $o['time'] = 'sch'; if (($d['trip'] ?? '') === 'ret') { $o['rdate'] = 'sch'; $o['rtime'] = 'sch'; } $o['flight'] = 'ops'; }
     elseif ($k === 'chauf') { $o['date'] = 'sch'; $o['time'] = 'sch'; $o['sign'] = 'ops'; }
+    elseif ($k === 'rent') { $o['date'] = 'sch'; $o['time'] = 'sch'; $o['rdate'] = 'sch'; $o['rtime'] = 'sch'; $o['flight'] = 'ops'; }
     elseif ($k === 'exc') { $o['date'] = 'sch'; }
     elseif ($k === 'acc') { $o['a'] = 'sch'; $o['b'] = 'sch'; $o['arr'] = 'ops'; }
-    if ($owner) $o['pax'] = 'own';
+    if ($owner && $k !== 'rent') $o['pax'] = 'own';
     $o['phone'] = 'ops'; $o['email'] = 'ops';
     return $o;
 }
@@ -136,7 +137,7 @@ function dgm_left(array $b, array $v = [], string $leg = ''): float {
     $cur = $v + dgm_values($b);
     if ($leg === 'r') return isset($cur['rdate']) ? dgm_hours_to((string)$cur['rdate'], (string)$cur['rtime']) : -1.0;
     return match ($b['kind']) {
-        'transfer', 'chauf' => dgm_hours_to((string)$cur['date'], (string)($cur['time'] ?? '08:00')),
+        'transfer', 'chauf', 'rent' => dgm_hours_to((string)$cur['date'], (string)($cur['time'] ?? '08:00')),
         'exc' => dgm_hours_to((string)$cur['date'], '08:00'),
         default => dgm_days_to((string)$cur['a']) * 24.0,
     };
@@ -145,7 +146,7 @@ function dgm_left(array $b, array $v = [], string $leg = ''): float {
 function dgm_cancel_full(array $b): bool {
     $h = dgm_left($b);
     return match ($b['kind']) {
-        'transfer' => $h >= DGM_H['transfer']['cancel'], 'exc' => $h >= DGM_H['exc']['cancel'], 'chauf' => $h > DGM_H['chauf']['cancel'],
+        'transfer' => $h >= DGM_H['transfer']['cancel'], 'exc' => $h >= DGM_H['exc']['cancel'], 'chauf', 'rent' => $h > DGM_H[$b['kind']]['cancel'],
         default => $h >= DGM_ACC_DAYS * 24,
     };
 }
@@ -155,7 +156,7 @@ function dgm_tier_of(string $kind, float $h): string {
     return match ($kind) {
         'transfer' => $h >= DGM_H['transfer']['auto'] ? 'auto' : ($h >= DGM_H['transfer']['req'] ? 'request' : 'closed'),
         'exc' => $h >= DGM_H['exc']['change'] ? 'request' : 'closed',
-        'chauf' => $h > DGM_H['chauf']['change'] ? 'request' : 'closed',
+        'chauf', 'rent' => $h > DGM_H[$kind]['change'] ? 'request' : 'closed',
         default => $h >= DGM_ACC_DAYS * 24 ? 'request' : 'closed',
     };
 }
@@ -177,6 +178,7 @@ function dgm_sched_tier(array $b, array $new): string {
 function dgm_policy(array $b): array {
     $o = ['change' => dgm_tier_of((string)$b['kind'], dgm_left($b)), 'back' => 'closed', 'cancel' => dgm_left($b) <= 0 ? 'none' : (dgm_cancel_full($b) ? 'full' : 'kept')];
     if ($b['kind'] === 'transfer' && ($b['d']['trip'] ?? '') === 'ret') $o['back'] = dgm_tier_of('transfer', dgm_left($b, [], 'r'));
+    if ($b['kind'] === 'rent') $o['back'] = dgm_tier_of('rent', dgm_left($b, [], 'r'));
     return $o;
 }
 /** Réservation annulée hors délai : le payé reste acquis, il n'y a rien à rembourser (sauf si le propriétaire le décide : « J'ai remboursé » reste possible dans Payzone, mais n'est plus proposé). */
@@ -232,7 +234,7 @@ function dgm_clean(array $b, array $in, string $lang, bool $owner = false): arra
 /** Nouvelles valeurs cohérentes entre elles ; pour un logement, disponibilité et prix. Renvoie [changes, delta_c]. */
 function dgm_check(array $b, array $new, string $lang): array {
     $cur = dgm_values($b); $all = $new + $cur; $delta = 0; $today = today_ma();
-    if ($b['kind'] === 'transfer' && !empty($all['rdate']) && ($all['rdate'] . ' ' . ($all['rtime'] ?? '')) <= ($all['date'] . ' ' . $all['time'])) throw new BookingError(dgm_t($lang, 'e_date'));
+    if (in_array($b['kind'], ['transfer', 'rent'], true) && !empty($all['rdate']) && ($all['rdate'] . ' ' . ($all['rtime'] ?? '')) <= ($all['date'] . ' ' . $all['time'])) throw new BookingError(dgm_t($lang, 'e_date'));
     if (isset($new['date']) && $new['date'] < $today) throw new BookingError(dgm_t($lang, 'e_date'));
     if ($b['kind'] === 'acc' && (isset($new['a']) || isset($new['b']))) {
         $n = nights_between($all['a'], $all['b']);
@@ -240,6 +242,7 @@ function dgm_check(array $b, array $new, string $lang): array {
         if (acc_clash((string)$b['item_id'], (string)$b['unit_id'], $all['a'], $all['b'], (string)$b['ref'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409, ['code' => 'busy']);
         $delta = dgm_acc_delta($b, $all['a'], $all['b']);
     }
+    if ($b['kind'] === 'rent' && array_intersect(array_keys($new), ['date', 'time', 'rdate', 'rtime'])) $delta = rent_delta($b, $all, dgm_t($lang, 'e_date'), dgm_t($lang, 'e_busy'));
     $ch = [];
     foreach ($new as $f => $v) $ch[] = ['f' => $f, 'old' => (string)($cur[$f] ?? ''), 'new' => $v];
     return [$ch, $delta];
@@ -284,6 +287,7 @@ function dgm_apply_changes(array $b, array $changes, int $delta = 0, string $by 
     }
     if ($moved && $b['kind'] === 'transfer') { $d['map'] = 'https://www.google.com/maps/dir/?api=1&origin=' . rawurlencode((string)($d['from']['name'] ?? '')) . '&destination=' . rawurlencode((string)($d['to']['name'] ?? '')); }
     if ($moved && $b['kind'] === 'chauf') $d['map'] = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((string)$d['pick']['name']);
+    if ($b['kind'] === 'rent') $d['days'] = rent_days(['grace_min' => (int)($d['grace_min'] ?? 60)], (string)$d['date'], (string)$d['time'], (string)$d['rdate'], (string)$d['rtime']);
     if ($b['kind'] === 'acc' && $dateChanged) {
         $d['nights'] = nights_between($start, $end);
         $s = null; foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $b['unit_id']) $s = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $start, $end, sg_rules());

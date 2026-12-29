@@ -16,7 +16,7 @@ declare(strict_types=1);
    - todo queda en el registro de actividad. */
 
 const PROMO_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 31 simbolos: mayusculas y cifras sin 0, O, 1, I ni L (no se confunden al dictar o teclear)
-const PROMO_SCOPES = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions', 'chauf' => 'Chauffeur privé'];
+const PROMO_SCOPES = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voitures'];
 const PROMO_MIN_PAY_C = 1000;
 const PROMO_MIN_LEN = 4;                                   // largo minimo de un codigo (los aleatorios tienen 12; los personalizados, de 4 a 16)                              // el cliente paga siempre al menos 10 MAD
 
@@ -287,13 +287,13 @@ function promo_mail_texts(string $l): array {
     static $T = [
         'fr' => ['subject' => 'Votre code promotionnel Sabor Voyage', 'title' => 'Un code pour vous', 'hello' => 'Bonjour', 'intro' => 'Voici votre code personnel : %s de remise sur %s.',
                  'code' => 'Votre code', 'until' => 'Valable jusqu\'au', 'once' => 'Il ne peut servir qu\'une seule fois. Saisissez-le à l\'étape de paiement.', 'btn' => 'Réserver', 'for' => 'Pour', 'all' => 'tous nos services',
-                 'scope' => ['transfer' => 'vos transferts', 'acc' => 'les logements', 'exc' => 'les excursions', 'chauf' => 'le chauffeur privé'], 'and' => ' et ', 'fixed' => '%s MAD'],
+                 'scope' => ['transfer' => 'vos transferts', 'acc' => 'les logements', 'exc' => 'les excursions', 'chauf' => 'le chauffeur privé', 'rent' => 'la location de voitures'], 'and' => ' et ', 'fixed' => '%s MAD'],
         'en' => ['subject' => 'Your Sabor Voyage promo code', 'title' => 'A code for you', 'hello' => 'Hello', 'intro' => 'Here is your personal code: %s off %s.',
                  'code' => 'Your code', 'until' => 'Valid until', 'once' => 'It can be used only once. Enter it at the payment step.', 'btn' => 'Book now', 'for' => 'For', 'all' => 'all our services',
-                 'scope' => ['transfer' => 'transfers', 'acc' => 'stays', 'exc' => 'excursions', 'chauf' => 'private driver'], 'and' => ' and ', 'fixed' => '%s MAD'],
+                 'scope' => ['transfer' => 'transfers', 'acc' => 'stays', 'exc' => 'excursions', 'chauf' => 'private driver', 'rent' => 'car rental'], 'and' => ' and ', 'fixed' => '%s MAD'],
         'es' => ['subject' => 'Tu código promocional de Sabor Voyage', 'title' => 'Un código para ti', 'hello' => 'Hola', 'intro' => 'Este es tu código personal: %s de descuento en %s.',
                  'code' => 'Tu código', 'until' => 'Válido hasta el', 'once' => 'Solo se puede usar una vez. Introdúcelo en el paso de pago.', 'btn' => 'Reservar', 'for' => 'Para', 'all' => 'todos nuestros servicios',
-                 'scope' => ['transfer' => 'traslados', 'acc' => 'alojamientos', 'exc' => 'excursiones', 'chauf' => 'conductor privado'], 'and' => ' y ', 'fixed' => '%s MAD'],
+                 'scope' => ['transfer' => 'traslados', 'acc' => 'alojamientos', 'exc' => 'excursiones', 'chauf' => 'conductor privado', 'rent' => 'alquiler de coches'], 'and' => ' y ', 'fixed' => '%s MAD'],
     ];
     return $T[$l] ?? $T['fr'];
 }
@@ -303,7 +303,7 @@ function promo_offer_text(array $camp): string {
 function promo_send(array $code, array $camp): bool {
     $lang = in_array($code['lang'], ['fr', 'en', 'es'], true) ? $code['lang'] : 'fr'; $T = promo_mail_texts($lang);
     if ($code['email'] === '') return false;
-    $sc = array_values(array_filter(explode(',', $camp['scope']))); $scTxt = count($sc) >= 4 ? $T['all'] : implode($T['and'], array_map(fn($k) => $T['scope'][$k] ?? $k, $sc));
+    $sc = array_values(array_filter(explode(',', $camp['scope']))); $scTxt = count($sc) >= count(PROMO_SCOPES) ? $T['all'] : implode($T['and'], array_map(fn($k) => $T['scope'][$k] ?? $k, $sc));
     $off = $camp['type'] === 'pct' ? promo_offer_text($camp) : sprintf($T['fixed'], rtrim(rtrim(number_format((int)$camp['value'] / 100, 2, ',', ''), '0'), ','));
     $intro = sprintf($T['intro'], $off, $scTxt);
     $rows = [[$T['code'], promo_show($code['code'])]];

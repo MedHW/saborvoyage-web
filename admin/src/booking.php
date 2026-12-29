@@ -8,10 +8,11 @@ require_once __DIR__ . '/flash.php';   // ofertas flash: price_booking() y exc_p
 require_once __DIR__ . "/geo.php";   // posición Google Maps de los alojamientos (enlace en el bono)
 
 const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'failed' => 'Paiement refusé', 'expired' => 'Expirée', 'cancelled' => 'Annulée', 'refunded' => 'Remboursée'];
-const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'];
+const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voiture'];
 require_once __DIR__ . '/promo.php';
 require_once __DIR__ . '/essai.php';
 require_once __DIR__ . '/chauf.php';
+require_once __DIR__ . '/rent.php';
 require_once __DIR__ . '/ambassadors.php';
 
 function pay_cfg(): array {
@@ -243,7 +244,7 @@ function nights_between(string $a, string $b): int { return (int)round((strtotim
 function new_ref(string $kind): string {
     $al = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     for ($t = 0; $t < 20; $t++) {
-        $r = 'SV-' . ['transfer' => 'T', 'acc' => 'L', 'exc' => 'E', 'chauf' => 'C'][$kind];
+        $r = 'SV-' . ['transfer' => 'T', 'acc' => 'L', 'exc' => 'E', 'chauf' => 'C', 'rent' => 'V'][$kind];
         for ($i = 0; $i < 6; $i++) $r .= $al[random_int(0, strlen($al) - 1)];
         if (!q('SELECT 1 FROM bookings WHERE ref=?', [$r])->fetch()) return $r;
     }
@@ -697,6 +698,7 @@ function price_booking(array $in): array {
                 'total_c' => $e['total_c'], 'details' => $det];
     }
     if ($kind === 'chauf') return chauf_price_booking($in);
+    if ($kind === 'rent') return rent_price_booking($in);
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
         $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
@@ -799,6 +801,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
     if ($p['kind'] === 'exc' && !$essai && exc_cap((array)doc_get('exc', (string)$p['item_id']))) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='exc' AND status='pending' AND LOWER(email)=? AND item_id=? AND starts_on=?", [now_utc(), mb_strtolower($mail), $p['item_id'], $p['starts']]);   // le même client qui recommence ne retient pas deux fois ses places
+    if ($p['kind'] === 'rent' && !$essai) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='rent' AND status='pending' AND LOWER(email)=? AND item_id=?", [now_utc(), mb_strtolower($mail), $p['item_id']]);   // un client qui recommence ne retient pas deux voitures
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
         throw new BookingError('Le montant à payer a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
@@ -820,6 +823,9 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
         $xs = doc_get('exc', (string)$p['item_id']); $me = booking_get($ref);
         try { if ($xs && $me) exc_seat_check(exc_left(['id' => $p['item_id']] + $xs, $p['starts'], $ref, '', (int)$me['id']), (int)$p['details']['people']); }
         catch (BookingError $e) { q("UPDATE bookings SET status='expired', note='Places prises au même moment', updated_at=? WHERE ref=?", [now_utc(), $ref]); if ($promo) promo_release($ref); throw $e; }
+    }
+    if ($p['kind'] === 'rent' && ($me = booking_get($ref)) && !rent_free((string)$p['item_id'], $p['details']['date'] . ' ' . $p['details']['time'], $p['details']['rdate'] . ' ' . $p['details']['rtime'], $ref, (int)$me['id'])) {
+        q("UPDATE bookings SET status='expired', note='Dernière voiture prise au même moment', updated_at=? WHERE ref=?", [now_utc(), $ref]); if ($promo) promo_release($ref); throw rent_full_error();
     }
     stats_link_booking($ref, $in);
     if (function_exists('ads_tag_booking')) ads_tag_booking($ref, $in);   // campagne publicitaire d'où vient la visite (code connu uniquement)
@@ -1122,6 +1128,7 @@ function notify_manager(array $b, string $title, string $msg, string $event = 'a
 }
 function trip_info(array $b): string {
     $d = $b['d'];
+    if ($b['kind'] === 'rent' && !empty($d['pick'])) return rent_team_text($d);
     if ($b['kind'] === 'chauf' && !empty($d['pick'])) {
         $o = 'Chauffeur privé : ' . $d['city'] . ' · ' . chauf_dur_label((string)$d['dur']) . ' · ' . $d['km_incl'] . " km inclus\nPrise en charge : " . $d['pick']['name'] . ' · ' . $d['date'] . ' ' . $d['time'] . "\nCarte : " . ($d['map'] ?? '') . "\n";
         if (!empty($d['sign'])) $o .= 'Pancarte : ' . $d['sign'] . "\n";
@@ -1144,23 +1151,25 @@ function trip_info(array $b): string {
 function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array {
     static $W = [
         'fr' => ['slot' => 'Horaire', 'pax_l' => 'Personnes', 'ref' => 'Référence', 'service' => 'Service', 'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'veh' => 'Véhicule', 'pax' => 'passager(s)', 'seat' => 'siège(s) enfant', 'flight' => 'Vol', 'stay' => 'Séjour', 'nights' => 'nuit(s)', 'arr' => 'Heure d\'arrivée', 'ci' => 'Arrivée à partir de 15 h 00, départ avant 11 h 00',
-                 'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'], 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte d\'accueil', 'notes' => 'Notes pour le chauffeur'],
+                 'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voiture'], 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte d\'accueil', 'notes' => 'Notes pour le chauffeur'],
         'en' => ['slot' => 'Time', 'pax_l' => 'People', 'ref' => 'Reference', 'service' => 'Service', 'pickup' => 'Pick-up', 'dest' => 'Destination', 'ret' => 'Return', 'veh' => 'Vehicle', 'pax' => 'passenger(s)', 'seat' => 'child seat(s)', 'flight' => 'Flight', 'stay' => 'Stay', 'nights' => 'night(s)', 'arr' => 'Arrival time', 'ci' => 'Check-in from 3:00 pm, check-out by 11:00 am',
-                 'date' => 'Date', 'ppl' => 'guest(s)', 'promo' => 'Promo code', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion', 'chauf' => 'Private driver'], 'dur' => 'Duration', 'km' => 'km included', 'sign' => 'Welcome sign', 'notes' => 'Notes for the driver'],
+                 'date' => 'Date', 'ppl' => 'guest(s)', 'promo' => 'Promo code', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion', 'chauf' => 'Private driver', 'rent' => 'Car rental'], 'dur' => 'Duration', 'km' => 'km included', 'sign' => 'Welcome sign', 'notes' => 'Notes for the driver'],
         'es' => ['slot' => 'Horario', 'pax_l' => 'Personas', 'ref' => 'Referencia', 'service' => 'Servicio', 'pickup' => 'Recogida', 'dest' => 'Destino', 'ret' => 'Regreso', 'veh' => 'Vehículo', 'pax' => 'pasajero(s)', 'seat' => 'silla(s) infantil(es)', 'flight' => 'Vuelo', 'stay' => 'Estancia', 'nights' => 'noche(s)', 'arr' => 'Hora de llegada', 'ci' => 'Llegada a partir de las 15:00, salida antes de las 11:00',
-                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'promo' => 'Código promocional', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión', 'chauf' => 'Conductor privado'], 'dur' => 'Duración', 'km' => 'km incluidos', 'sign' => 'Cartel de bienvenida', 'notes' => 'Notas para el conductor'],
+                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'promo' => 'Código promocional', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión', 'chauf' => 'Conductor privado', 'rent' => 'Alquiler de coche'], 'dur' => 'Duración', 'km' => 'km incluidos', 'sign' => 'Cartel de bienvenida', 'notes' => 'Notas para el conductor'],
         'ar' => ['slot' => 'الموعد', 'pax_l' => 'الأشخاص', 'ref' => 'المرجع', 'service' => 'الخدمة', 'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'veh' => 'السيارة', 'pax' => 'راكب', 'seat' => 'مقعد أطفال', 'flight' => 'الرحلة الجوية', 'stay' => 'الإقامة', 'nights' => 'ليلة', 'arr' => 'ساعة الوصول', 'ci' => 'الوصول ابتداءً من 15:00 والمغادرة قبل 11:00',
-                 'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة', 'chauf' => 'سائق خاص'], 'dur' => 'المدة', 'km' => 'كم مشمولة', 'sign' => 'لافتة الاستقبال', 'notes' => 'ملاحظات للسائق'],
+                 'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة', 'chauf' => 'سائق خاص', 'rent' => 'كراء سيارة'], 'dur' => 'المدة', 'km' => 'كم مشمولة', 'sign' => 'لافتة الاستقبال', 'notes' => 'ملاحظات للسائق'],
     ];
     $W += langx('voucher');
     $l = isset($W[$lang]) ? $lang : 'fr'; $w = $W[$l]; $d = $b['d'];
-    $L = [[$w['ref'], $b['ref']], [$w['service'], mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label']]];
+    $L = [[$w['ref'], $b['ref']], [$w['service'], $b['kind'] === 'rent' ? $w['kind']['rent'] . ' · ' . rent_label((string)$d['cat'], (string)$d['gear'], $l) : (mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label'])]];
     if ($b['kind'] === 'transfer') {
         $L[] = [$w['pickup'], $d['from']['name'] . ' · ' . ldatetime((string)$d['date'], (string)$d['time'], $l)];
         $L[] = [$w['dest'], $d['to']['name']];
         if ($d['trip'] === 'ret') $L[] = [$w['ret'], ldatetime((string)$d['rdate'], (string)$d['rtime'], $l)];
         $L[] = [$w['veh'], $d['vehicle_label'] . ' · ' . $d['passengers'] . ' ' . $w['pax'] . ($d['child_seats'] ? ' · ' . $d['child_seats'] . ' ' . $w['seat'] : '')];
         if ($d['flight']) $L[] = [$w['flight'], $d['flight']];
+    } elseif ($b['kind'] === 'rent') {
+        array_push($L, ...rent_voucher_rows($d, $w, $l));
     } elseif ($b['kind'] === 'chauf') {
         $L[] = [$w['pickup'], $d['pick']['name'] . ' · ' . ldatetime((string)$d['date'], (string)$d['time'], $l)];
         if (!empty($d['pax'])) $L[] = [$w['pax_l'], (int)$d['pax'] . ' ' . $w['pax']];

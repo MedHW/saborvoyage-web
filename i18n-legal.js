@@ -15,6 +15,7 @@ The client is responsible for the accuracy of the information given (dates, time
 Displayed prices are final and include all taxes. For transfers, the price includes the vehicle, the driver, fuel, tolls and parking. For excursions, what is included is listed on the excursion page. The tourist tax for accommodation, where due, is paid on site.
 All prices are expressed and collected in Moroccan dirhams (MAD). Card payments are debited in MAD and invoices are issued in MAD. Amounts shown in another currency are an indicative conversion at the day's rate: only the amount in MAD is binding, and your bank may apply its own rate and foreign-exchange fees.
 No extra charge is requested on site, except for a new request from the client (extra stop, change of route, waiting time exceeded). For the private driver, each kilometre beyond the included distance is charged 5 MAD, payable to the driver.
+For car rental, the price is per 24-hour period and includes unlimited mileage, comprehensive insurance, and delivery and return at the airport. In case of damage, the excess shown when booking is payable by the client.
 
 ## 4. Payment
 The client chooses to pay the full amount online, or a 30% deposit online and the balance on site, in cash or by card, at the latest at the start of the service.
@@ -32,6 +33,8 @@ Check-in from 3:00 pm, check-out by 11:00 am.
 ### Excursions
 Change or cancellation up to 72 hours before departure, with a full refund; changes are confirmed by the team. After that, or in case of no-show, the amount paid is kept by the agency.
 ### Private driver
+Change or cancellation with a full refund if requested more than 5 days before pick-up. After that, or in case of no-show, the agency keeps the amount already paid.
+### Car rental
 Change or cancellation with a full refund if requested more than 5 days before pick-up. After that, or in case of no-show, the agency keeps the amount already paid.
 ### Refund
 Refunds are made to the card used for payment, within 14 days. If a change is declined, the booking remains valid as it was.
@@ -89,6 +92,7 @@ El cliente es responsable de la exactitud de los datos facilitados (fechas, hora
 Los precios mostrados son firmes, con todos los impuestos incluidos. En los traslados, el precio incluye el vehículo, el conductor, el combustible, los peajes y el aparcamiento. En las excursiones, lo que está incluido figura en la página de la excursión. La tasa turística de los alojamientos, si corresponde, se paga en destino.
 Todos los precios se expresan y se cobran en dírhams marroquíes (MAD). El pago con tarjeta se carga en MAD y las facturas se emiten en MAD. Los importes mostrados en otra moneda son una conversión orientativa al cambio del día: solo vale el importe en MAD, y su banco puede aplicar su propio cambio y comisiones.
 No se cobra ningún suplemento en destino, salvo nueva petición del cliente (parada adicional, cambio de trayecto, tiempo de espera superado). Con el conductor privado, cada kilómetro por encima de los incluidos se cobra a 5 MAD, a pagar al conductor.
+En el alquiler de coches, el precio es por tramo de 24 horas e incluye kilómetros ilimitados, seguro a todo riesgo, y entrega y devolución en el aeropuerto. En caso de daños, la franquicia indicada al reservar queda a cargo del cliente.
 
 ## 4. Pago
 El cliente elige pagar el total en línea, o un anticipo del 30 % en línea y el resto en destino, en efectivo o con tarjeta, como muy tarde al comienzo del servicio.
@@ -106,6 +110,8 @@ Llegada a partir de las 15:00, salida antes de las 11:00.
 ### Excursiones
 Modificación o cancelación hasta 72 horas antes de la salida, con reembolso íntegro; el equipo confirma los cambios. Pasado ese plazo, o si el cliente no se presenta, el importe pagado queda en poder de la agencia.
 ### Conductor privado
+Modificación o cancelación con reembolso íntegro si se piden más de 5 días antes de la recogida. Después, o si el cliente no se presenta, la agencia se queda con el importe ya pagado.
+### Alquiler de coches
 Modificación o cancelación con reembolso íntegro si se piden más de 5 días antes de la recogida. Después, o si el cliente no se presenta, la agencia se queda con el importe ya pagado.
 ### Reembolso
 Los reembolsos se hacen en la tarjeta usada para el pago, en un plazo de 14 días. Si se rechaza un cambio, la reserva sigue vigente tal como estaba.
@@ -163,6 +169,7 @@ def:`## 1. من نحن
 الأسعار المعروضة نهائية وتشمل جميع الضرائب. في الترانسفير يشمل السعر السيارة والسائق والوقود ورسوم الطريق والمواقف. في الرحلات، ما هو مشمول مذكور في صفحة الرحلة. الرسم السياحي للإقامة، إن وُجد، يُدفع في عين المكان.
 جميع الأسعار معبَّر عنها ومحصَّلة بالدرهم المغربي (MAD). يُخصم الدفع بالبطاقة بالدرهم وتصدر الفواتير بالدرهم. المبالغ المعروضة بعملة أخرى هي تحويل تقريبي بسعر اليوم: المبلغ بالدرهم وحده هو المعتمد، وقد يطبق مصرفك سعره ورسومه الخاصة.
 لا يُطلب أي مبلغ إضافي في الموقع، إلا في حال طلب جديد من العميل (توقف إضافي، تغيير المسار، تجاوز مدة الانتظار). بالنسبة للسائق الخاص، يُحتسب كل كيلومتر يتجاوز المسافة المشمولة بـ 5 دراهم، يُدفع للسائق.
+بالنسبة لتأجير السيارات، السعر لكل 24 ساعة ويشمل كيلومترات غير محدودة وتأميناً شاملاً والتسليم والاسترجاع بالمطار. في حال وقوع ضرر، يبقى مبلغ التحمّل المبيَّن عند الحجز على عاتق العميل.
 
 ## 4. الدفع
 يختار العميل دفع المبلغ كاملاً عبر الإنترنت، أو دفع عربون بنسبة 30 % عبر الإنترنت وأداء الباقي في عين المكان، نقداً أو بالبطاقة، في موعد أقصاه بداية الخدمة.
@@ -181,6 +188,8 @@ def:`## 1. من نحن
 التعديل أو الإلغاء حتى 72 ساعة قبل الانطلاق، مع استرداد كامل؛ ويؤكد الفريق التعديلات. بعد ذلك، أو عند عدم الحضور، يبقى المبلغ المدفوع لدى الوكالة.
 ### السائق الخاص
 التعديل أو الإلغاء مع استرداد كامل إذا طُلب قبل أكثر من 5 أيام من موعد الاستقبال. بعد ذلك، أو عند عدم الحضور، تحتفظ الوكالة بالمبلغ المدفوع.
+### تأجير السيارات
+التعديل أو الإلغاء مع استرداد كامل إذا طُلب قبل أكثر من 5 أيام من موعد الاستلام. بعد ذلك، أو عند عدم الحضور، تحتفظ الوكالة بالمبلغ المدفوع.
 ### الاسترداد
 يتم الاسترداد على البطاقة المستعملة في الدفع، خلال 14 يوماً. إذا رُفض تعديل ما، يبقى الحجز ساري المفعول كما كان.
 

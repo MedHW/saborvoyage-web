@@ -53,6 +53,7 @@ fetch(API+'/api/catalogue',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.r
   SV.px=d.px&&!Array.isArray(d.px)?d.px:{};
   SV.sg=Array.isArray(d.sg)?d.sg:[];
   SV.rev=Array.isArray(d.rev)?d.rev:[];
+  SV.rent=d.rent&&!Array.isArray(d.rent)?d.rent:null;   /* location de voitures (rent.js) */
   SV.flash=Array.isArray(d.flash)?d.flash:[];   /* ofertas flash (flash.js) */
   S.live=true;S.state='ok';emit();
 }).catch(()=>{S.state='off'});

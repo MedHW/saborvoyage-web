@@ -620,6 +620,7 @@ if ($path === '/telegram') telegram_page($u);
 if ($path === '/moyens-paiement') pay_methods_page($u);
 if ($path === '/trash') handle_trash($u, $method);
 if ($path === '/chauffeur') { ensure_booking_schema(); chauf_admin_page($u); }
+if ($path === '/location') { ensure_booking_schema(); rent_admin_page($u); }
 if ($path === '/a-venir') { pend_page($u); }
 if ($path === '/taches') { ensure_tc_schema(); admin_tasks_page($u); }
 

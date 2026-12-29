@@ -297,7 +297,7 @@ must(function () {
     ok(chauf_price($c, 'Fès', 'd2') === null, 'chauffeur : ville inconnue = non proposée');
     $thrown = false; try { chauf_price_booking(['city' => 'Marrakech', 'dur' => 'd5']); } catch (BookingError $e) { $thrown = true; }
     ok($thrown, 'chauffeur : durée sans prix refusée par le serveur');
-    ok(isset(PROMO_SCOPES['chauf']) && count(PROMO_SCOPES) === 4, 'promo : 4 catégories dont chauf');
+    ok(isset(PROMO_SCOPES['chauf']) && isset(PROMO_SCOPES['rent']) && count(PROMO_SCOPES) === 5, 'promo : 5 catégories dont chauf et rent');
     q("DELETE FROM docs WHERE kind='tarif' AND id='chauf'");
 }, 'chauffeur privé');
 
