@@ -74,6 +74,18 @@ if ($path === '/api/avail') {
     json_out(avail_public($acc, $unit));
 }
 
+/* ---------- API publica: plazas que quedan por día en una excursión (sin nombres ni reservas) ---------- */
+if ($path === '/api/places') {
+    rate_limit('pl', 120, 60);
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    header('Cache-Control: no-store');
+    require_once __DIR__ . '/src/booking.php';
+    $x = null; foreach (doc_all()['exc'] as $e) if (is_string($_GET['exc'] ?? null) && $e['id'] === $_GET['exc']) $x = $e;
+    if (!$x) json_out(['error' => 'unknown'], 404);
+    json_out(exc_places_public($x));
+}
+
 /* ---------- API publica: distancia por carretera para elegir el tramo de precio de los transfers ----------
    Calculo en src/booking.php (transfer_info): pares de ciudades del admin, cache, Google/ORS (claves del servidor, nunca salen), OSRM publico, estimacion.
    Respuesta: {km, min, src, out, lead}. Resultados en cache para no pagar dos veces el mismo trayecto. */
@@ -387,6 +399,13 @@ if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
     if ($method !== 'GET' && !can_edit($u)) json_out(['error' => 'lecture seule'], 403);
 
+    if ($path === '/api/exc-places' && $method === 'GET') {   // places réservées par jour, pour « Prix & saisons » : mêmes accès que le contenu du site (la réception est refusée par rcp_gate)
+        if (!sup_allows($u, 'contenu')) json_out(['error' => 'forbidden'], 403);
+        header('Cache-Control: no-store');
+        $x = null; foreach (doc_all()['exc'] as $e) if (is_string($_GET['exc'] ?? null) && $e['id'] === $_GET['exc']) $x = $e;
+        if (!$x) json_out(['error' => 'unknown'], 404);
+        json_out(['cap' => exc_cap($x), 'd' => (object)exc_taken((string)$x['id'], today_ma(), gmdate('Y-m-d', time() + 760 * 86400))]);
+    }
     if (preg_match('#^/api/doc/([a-z]+)/([a-z0-9_-]{1,64})$#i', $path, $m)) {
         [, $kind, $id] = $m;
         if (!in_array($kind, KINDS, true)) json_out(['error' => 'kind'], 400);
