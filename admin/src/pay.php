@@ -149,8 +149,34 @@ function gw_payzone_payload(array $b, string $chargeId): array {
     $json = json_encode($p, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return ['url' => $c['paywall_url'], 'payload' => $json, 'signature' => hash('sha256', $c['paywall_secret'] . $json)];
 }
+/** PAUSA del cobro con Payzone (29-dic: su pagina responde «Forbidden»). true = el cliente ve un aviso con el WhatsApp, no se le manda a Payzone y NADA se marca como pagado.
+ *  Para reactivar: cambiar a false (o poner 'paused' => false en payments de config.local.php). */
+const PAY_PAUSED = true;
+function pay_paused(): bool { $pc = pay_cfg(); return array_key_exists('paused', $pc) ? !empty($pc['paused']) : PAY_PAUSED; }
+function gw_payzone_paused_page(array $b): never {
+    $T = [
+        'fr' => ['Le paiement en ligne est momentanément indisponible', 'Votre réservation est bien enregistrée. Écrivez-nous sur WhatsApp : nous vous envoyons un lien de paiement.'],
+        'en' => ['Online payment is temporarily unavailable', 'Your booking is saved. Message us on WhatsApp and we will send you a payment link.'],
+        'es' => ['El pago en línea no está disponible por el momento', 'Su reserva queda registrada. Escríbanos por WhatsApp y le enviamos un enlace de pago.'],
+        'ar' => ['الدفع عبر الإنترنت غير متاح مؤقتًا', 'تم تسجيل حجزكم. راسلونا عبر واتساب وسنرسل لكم رابط الدفع.'],
+        'de' => ['Die Online-Zahlung ist vorübergehend nicht verfügbar', 'Ihre Buchung ist gespeichert. Schreiben Sie uns per WhatsApp, wir senden Ihnen einen Zahlungslink.'],
+        'ru' => ['Онлайн-оплата временно недоступна', 'Ваше бронирование сохранено. Напишите нам в WhatsApp, и мы пришлём ссылку для оплаты.'],
+        'zh' => ['在线支付暂时无法使用', '您的预订已保存。请通过 WhatsApp 联系我们，我们将发送付款链接。'],
+        'ja' => ['オンライン決済は一時的にご利用いただけません', 'ご予約は保存されています。WhatsAppでご連絡いただければ、お支払いリンクをお送りします。'],
+        'ko' => ['온라인 결제를 일시적으로 이용할 수 없습니다', '예약은 저장되었습니다. WhatsApp으로 연락해 주시면 결제 링크를 보내 드립니다.'],
+    ];
+    $l = isset($T[$b['lang'] ?? '']) ? (string)$b['lang'] : 'fr'; [$h, $t] = $T[$l];
+    $wa = trim((string)((doc_get('site', 'main') ?? [])['wa'] ?? '')); $num = preg_replace('/\D/', '', $wa);
+    $btn = $num !== '' ? '<p><a href="https://wa.me/' . $num . '?text=' . rawurlencode($b['ref']) . '" style="display:inline-block;padding:12px 22px;border-radius:3px;background:#2a1a12;color:#fff;text-decoration:none">WhatsApp ' . htmlspecialchars($wa, ENT_QUOTES) . '</a></p>' : '';
+    http_response_code(503); header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Retry-After: 3600');
+    echo '<!doctype html><html lang="' . $l . '"' . ($l === 'ar' ? ' dir="rtl"' : '') . '><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sabor Voyage</title>'
+       . '<body style="font:16px/1.5 system-ui;text-align:center;padding:56px 20px;color:#2a1a12;max-width:480px;margin:auto"><h1 style="font:600 22px system-ui">' . htmlspecialchars($h, ENT_QUOTES) . '</h1><p>' . htmlspecialchars($t, ENT_QUOTES) . '</p>' . $btn
+       . '<p style="color:#7a6a60;font-size:14px">' . htmlspecialchars($b['ref'], ENT_QUOTES) . '</p>';
+    exit;
+}
 /** Pagina que envia el POST al paywall. El secreto nunca sale del servidor; solo el payload y su firma. */
 function gw_payzone_go(array $b, string $chargeId): never {
+    if (pay_paused()) gw_payzone_paused_page($b);
     $f = gw_payzone_payload($b, $chargeId);
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: origin');
     echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="origin"><title>Paiement sécurisé</title>'
