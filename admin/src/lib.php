@@ -562,6 +562,21 @@ function sp_limoune_migrate(): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune', gmdate('Y-m-d H:i:s')]);
     } catch (Throwable $e) { error_log('sp_limoune_migrate: ' . $e->getMessage()); }
 }
+/* Essaouira → Limoune : 1500 seulement pour la berline, les autres véhicules plus chers (29-12). Une seule fois (meta « sp_limoune_pv »). */
+function sp_limoune_pv_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune_pv'])->fetch()) return;
+        $c = doc_get('tarif', 'conf') ?? [];
+        if (is_array($c['special'] ?? null)) {
+            foreach ($c['special'] as &$r) if (is_array($r['to'] ?? null) && ($r['to']['t'] ?? '') === 'gid' && ($r['to']['v'] ?? '') === 'ChIJlxJY89bZsw0R0bBGBcF3FA4') $r['pv'] = ['berline' => 1500, 'minivan' => 1700, 'classev' => 1900, 'landcruiser' => 2200];
+            unset($r); doc_put('tarif', 'conf', $c, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune_pv', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('sp_limoune_pv_migrate: ' . $e->getMessage()); }
+}
 function exc_kikmin_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -705,6 +720,7 @@ function doc_all(): array {
     exc_sunset_migrate();
     exc_kikmin_migrate();
     sp_limoune_migrate();
+    sp_limoune_pv_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
     exc_soldout_migrate();
