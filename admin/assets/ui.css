@@ -870,3 +870,9 @@ body.ui .lx-q input:focus-visible{outline:0 !important}
 .px-d .tg.shut{color:var(--mute,#8a8178) !important}
 .l-shut{background:repeating-linear-gradient(135deg,#fff 0 3px,#ddd 3px 4px)}
 .px-d.closed.edge .p{opacity:.85}.px-d.closed.edge .tg.shut{color:#fff !important}
+
+/* Prix & saisons : places réservées par jour */
+.px-d .oc{position:absolute;top:6px;right:6px;font-size:11px;font-weight:600;color:var(--mut,#6F655C);font-variant-numeric:tabular-nums}
+.px-d .oc.full{color:#B3441E}
+.px-d.edge .oc,.px-d.edge .oc.full,.px-d.edge .tg.shut{color:#fff!important;filter:none}
+@media(max-width:720px){.px-d .oc{top:3px;right:3px;font-size:9px}}
