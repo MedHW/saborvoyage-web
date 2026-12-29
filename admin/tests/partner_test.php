@@ -240,6 +240,20 @@ ok($st($rL3) === 'expired,expired,expired,withdrawn,open,queued', 'nouvelle list
 q("UPDATE bookings SET status='cancelled' WHERE ref=?", [$rL3]); q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rL3]); $m5 = $mails(); ptn_tick_all();
 [, $raw, $s] = $pub->go("$A/api/p/" . $offers($rL3)[5]['token'] . '?l=fr'); ok($s['status'] === 'off' && $mails() === $m5 && !str_contains($raw, 'Liste trois'), 'réservation annulée : la liste se fige, aucun lien ne montre rien, aucun e-mail');
 
+/* ---------- 8. Langue du lien, choisie par la direction pour chaque partenaire ---------- */
+$j->go("$A/reservations/$rL2/sous-traiter", ['do' => 'create', 'price' => '500', 'mins' => '60', 'partner' => ['Arabe', 'Espagnol', 'Bizarre'], 'contact' => ['', 'es@partner.test', ''], 'lang' => ['ar', 'es', 'xx']]);
+$ol = array_slice($offers($rL2), -3); ok(array_column($ol, 'lang') === ['ar', 'es', 'fr'], 'langue : enregistrée pour chaque partenaire, valeur inconnue = français');
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}"); ok($s['lang'] === 'ar' && $s['dir'] === 'rtl' && $s['status'] === 'wait', 'langue : le lien s\'ouvre dans la langue choisie, sans rien demander');
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}?n=en"); ok($s['lang'] === 'ar', 'langue : celle du lien passe avant celle du navigateur');
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}?l=en"); ok($s['lang'] === 'en' && $s['dir'] === 'ltr', 'langue : le partenaire peut toujours en changer sur la page');
+[, , $s] = $pub->go("$A/api/p/{$ol[1]['token']}"); ok($s['lang'] === 'es' && $s['status'] === 'queue', 'langue : chaque partenaire de la liste a la sienne');
+[, $b] = $j->go("$A/reservations/$rL2/sous-traiter"); ok(str_contains($b, 'تعرض عليكم') && str_contains($b, 'Sabor Voyage le propone un servicio') && str_contains($b, '"rtl":true'), 'langue : message et image de chacun dans sa langue');
+q("UPDATE partner_offers SET lang='' WHERE id=?", [$ol[0]['id']]);
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}?n=es"); [, , $s2] = $pub->go("$A/api/p/{$ol[0]['token']}"); ok($s['lang'] === 'es' && $s2['lang'] === 'fr', 'ancien lien sans langue : celle du navigateur, sinon français');
+$m7 = $mails(); $pub->go("$A/api/p/{$ol[0]['token']}", ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
+$lm = q("SELECT detail FROM audit WHERE action='mail_send' ORDER BY id DESC LIMIT 2")->fetchAll();
+ok($mails() === $m7 + 2 && str_contains(json_encode($lm, JSON_UNESCAPED_UNICODE), 'Servicio propuesto'), 'langue : l\'e-mail du tour suivant part dans la langue du partenaire');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);
