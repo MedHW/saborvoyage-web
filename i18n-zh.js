@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='zh')return;
 I18N.addX({
+"Opportunités flash":"限时特惠",
+"Voir tout":"查看全部",
+"Offre flash":"限时优惠",
+"Se termine dans":"距结束",
 "Voir sur Google Maps":"在 Google 地图中查看",
 "Complet":"已订满",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"暂时订满，新名额即将开放。",

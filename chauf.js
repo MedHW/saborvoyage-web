@@ -114,11 +114,12 @@ function offer(){
    +'</div>';
 }
 /* ---------- réservation ---------- */
-function sums(){const p=priceOf(C.city,C.dur),dd=window.Promo?Promo.disc(p,'chauf',C.pay):0;return {p,dd,S:K.split(p,dd,C.pay),dep:K.split(p,dd,'dep').dep}}
+/* offre flash (flash.js) : remise sur le prix de la durée, à la date choisie ; le serveur applique la même règle */
+function sums(){const p0=priceOf(C.city,C.dur),p=window.Flash&&C.date&&p0?Flash.total('chauf','',C.date,p0).price:p0,dd=window.Promo?Promo.disc(p,'chauf',C.pay):0;return {p,p0,fl:Math.round((p0-p)*100)/100,dd,S:K.split(p,dd,C.pay),dep:K.split(p,dd,'dep').dep}}
 function sumBox(){
-  const {p,dd,S}=sums(),k=conf().km[C.dur],row=(a,b)=>'<p class="trow"><span>'+a+'</span><span>'+b+'</span></p>';
+  const {p,p0,fl,dd,S}=sums(),k=conf().km[C.dur],row=(a,b)=>'<p class="trow"><span>'+a+'</span><span>'+b+'</span></p>';
   return '<aside class="ch-sum"><h3>Votre réservation</h3>'+row('Service','Voiture avec chauffeur privé')+row('Prise en charge','<span class="notranslate">'+esc(C.pick.name)+'</span>, '+esc(C.city))+row('Quand',esc(dfr(C.date))+' · '+esc(C.time))+row('Passagers',C.pax)+row('Durée',LAB[C.dur])+row('Kilométrage',k+' km')
-   +'<div class="ch-due">'+row('Chauffeur privé · '+LAB[C.dur],payAmt(p))+(dd?row('Remise (code promo)','−'+payAmt(dd)):'')+row('Total',payAmt(S.net))+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+row('Km supplémentaires',payAmt(conf().km_extra)+' / km')+'<p class="ch-mut ch-xk">Au-delà du kilométrage inclus, à régler au chauffeur.</p></div>'
+   +'<div class="ch-due">'+row('Chauffeur privé · '+LAB[C.dur],payAmt(p0))+(fl?row('Offre flash','−'+payAmt(fl)):'')+(dd?row('Remise (code promo)','−'+payAmt(dd)):'')+row('Total',payAmt(S.net))+K.dueBox(S,'k-duebox tduebox','Reste à payer au chauffeur')+row('Km supplémentaires',payAmt(conf().km_extra)+' / km')+'<p class="ch-mut ch-xk">Au-delà du kilométrage inclus, à régler au chauffeur.</p></div>'
    +'<button class="btn ch-cta" data-ch-pay>'+KIC.lock+'<span>Réserver maintenant</span></button><p class="ch-secure">'+KIC.lock+' Paiement sécurisé par Payzone</p></aside>';
 }
 function book(){

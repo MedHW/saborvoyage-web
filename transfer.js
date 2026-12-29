@@ -106,7 +106,10 @@ function road(){
   T.pend=key;dist().finally(()=>{T.pend='';if(document.querySelector('.wrap.tp'))page()});
   return true;
 }
-function total(v){return one(v)+(T.trip==='ret'?one(v,null,true):0)}
+/* offre flash (flash.js) : remise sur chaque trajet à sa date ; le serveur applique la même règle */
+const fl1=(v,x,d)=>window.Flash&&d&&x>0?Flash.total('trf',v.id,d,x).price:x;
+function total(v){return fl1(v,one(v),T.date)+(T.trip==='ret'?fl1(v,one(v,null,true),T.rdate):0)}
+function flashOff(v){return Math.round(((one(v)+(T.trip==='ret'?one(v,null,true):0))-total(v))*100)/100}
 /* Sabor Voyage numbers: tel1 = phone (calls), wa = the number dedicated to WhatsApp (falls back to tel1 if empty) */
 function manager(){const s=SV.site||{},tel=String(s.tel1||''),wa=String(s.wa||tel);return {n:'Sabor Voyage',tel,watel:wa,wa:'https://wa.me/'+wa.replace(/\D/g,'')}}
 /* minimum notice before pick-up, in Morocco time (the server applies the same rule when you pay) */
@@ -244,7 +247,8 @@ function mount(el){
 /* Lignes du récapitulatif latéral : remise et montant dû selon la formule choisie (même calcul que l'étape paiement) */
 function sideDue(){
   const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer',T.pay):0,S=K.split(t0,dd,T.pay);
-  return (dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+K.dueBox(S,'k-duebox','Reste à payer au chauffeur');
+  const fo=flashOff(T.veh);
+  return (fo>0?'<p class="trow"><span>Offre flash</span><span>−'+payAmt(fo)+'</span></p>':'')+(dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+K.dueBox(S,'k-duebox','Reste à payer au chauffeur');
 }
 function journey(){
   const {k,m}=trip(),leg=(d,t,a,b)=>'<ol class="tl"><li><small>'+dfr(d)+' · '+t+'</small><b>'+esc(a.name)+'</b><span>'+esc(sub(a))+'</span></li><li><small>'+dfr(d)+' · '+plus(t,m)+'</small><b>'+esc(b.name)+'</b><span>'+esc(sub(b))+'</span></li></ol>';

@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='ru')return;
 I18N.addX({
+"Opportunités flash":"Флеш-предложения",
+"Voir tout":"Смотреть все",
+"Offre flash":"Флеш-предложение",
+"Se termine dans":"Заканчивается через",
 "Voir sur Google Maps":"Открыть в Google Картах",
 "Complet":"Мест нет",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"Временно нет мест. Скоро появятся новые.",

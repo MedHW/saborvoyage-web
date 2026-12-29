@@ -78,8 +78,10 @@ function clash(r,u,a,b){return blocksOf(r,u).find(k=>k.a<b&&a<k.b)}
 function firstFree(r,u){for(let i=14;i<200;i++){const a=iso(addDays(today,i)),b=iso(addDays(today,i+4));if(!clash(r,u,a,b))return [a,b]}return [iso(addDays(today,14)),iso(addDays(today,18))]}
 function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return Math.max(1,Math.round((b-a)/864e5))}
 function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
+/* séjour : offres flash nuit par nuit (flash.js), comme le serveur */
+function stayP(){return window.Flash?Flash.stay(B.item.id,B.unit.id,pxDoc(),B.unit.p,B.a,B.b):PX.stay(pxDoc(),B.unit.p,B.a,B.b)}
 function total(){
-  if(B.kind==='acc')return PX.stay(pxDoc(),B.unit.p,B.a,B.b).total;
+  if(B.kind==='acc')return stayP().total;
   if(B.kind==='exc')return etotal(B.item,B.mode,B.d,B.n).total;
   return null;
 }
@@ -109,7 +111,7 @@ function summary(){
   const t=total();
   if(t==null)return '<div class="k-sum"><div class="k-row"><span>Prix</span><b>Envoyé par l\'agence</b></div><p class="k-note">Pour les transferts, nous confirmons le prix selon le trajet et le véhicule, puis vous recevez le lien de paiement.</p></div>';
   const dd0=PRM()?Promo.disc(t,B.kind,B.pay):0,S=split(t,dd0,B.pay),dep=split(t,dd0,'dep').dep;
-  const st=B.kind==='acc'?PX.stay(pxDoc(),B.unit.p,B.a,B.b):null;
+  const st=B.kind==='acc'?stayP():null;
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode,B.d).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
   const ex=B.kind==='exc'?etotal(B.item,B.mode,B.d,B.n):null,fx=ex&&ex.fix;
   const rows=fx?(fx.n?'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+money(ex.price)+'</b></div><div class="k-row"><span><span>Frais pour les voyageurs supplémentaires</span><small>'+fx.n+' × '+money(fx.extra)+'</small></span><b>'+money(fx.n*fx.extra)+'</b></div><div class="k-row"><span>Total</span><b>'+payAmt(t)+'</b></div>':'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+payAmt(t)+'</b></div>'):'<div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>';
@@ -338,7 +340,11 @@ function exFix(x,m){
 function eprice(x,m,d){
   const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct,f=exFix(x,m);
   const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to),cut=n=>on?Math.round(n*(100-v)/100):n;
-  return {base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra)}:null};
+  const r={base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra)}:null};
+  /* offre flash (flash.js) : la meilleure remise, sans cumul avec la promotion fixe ; même règle que exc_price() côté serveur */
+  const fl=d&&window.Flash?Flash.eprice(base,d,x.id,r.pct,r.price):null;
+  if(fl){const k=fl.pct;r.pct=k;r.price=fl.price;r.flash=fl.id;r.label='';if(f)r.fix={incl:f.incl,extra:Math.round(f.extra*(100-k))/100}}
+  return r;
 }
 /* Total pour n personnes : par personne, ou prix fixe + voyageurs supplémentaires. Même règle que exc_total() côté serveur. */
 function etotal(x,m,d,n){

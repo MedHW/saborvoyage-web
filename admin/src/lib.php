@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -752,6 +752,7 @@ function catalogue(): array {
     $px = [];
     foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
+    $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
     foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
