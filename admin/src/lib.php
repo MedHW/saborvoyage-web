@@ -683,7 +683,7 @@ function flash_coralia_run(): void {
         if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
         if (doc_get('flash', 'coralia-2027') === null)
             doc_put('flash', 'coralia-2027', ['cat' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'from' => '2027-01-01', 'to' => '2027-03-31', 'mode' => 'fix', 'v' => 500.0, 'timer' => true, 'until' => '2026-12-31T23:59',
-                'label' => 'Coralia · Hiver 2027', 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true, 'web' => true, 'fam' => true, 'img' => 'img/p157.jpg', 'o' => time()], 'migration');
+                'label' => 'Coralia · Hiver 2027', 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true, 'web' => true, 'fam' => true, 'img' => 'img/flash-coralia-chambre.jpg', 'o' => time()], 'migration');
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia', gmdate('Y-m-d H:i:s')]);
     } catch (Throwable $e) { error_log('flash_coralia_migrate: ' . $e->getMessage()); }
 }
@@ -699,13 +699,13 @@ function flash_coralia_fam_run(): void {
     } catch (Throwable $e) { error_log('flash_coralia_fam_run: ' . $e->getMessage()); }
 }
 
-/* Offre Coralia : photo du salon de l'appartement à la place du montage aéroport/gare (une seule fois, marqueur « flash_coralia_img » ; ne touche pas une image choisie ensuite dans l'admin). */
+/* Offre Coralia : photo de la chambre de l'appartement à la place du montage aéroport/gare (une seule fois, marqueur « flash_coralia_img » ; ne touche pas une image choisie ensuite dans l'admin). */
 function flash_coralia_img_run(): void {
     try {
         if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia_img'])->fetch()) return;
         if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
         $o = doc_get('flash', 'coralia-2027');
-        if ($o !== null && ($o['img'] ?? '') === 'img/flash-coralia.jpg') { $o['img'] = 'img/p157.jpg'; doc_put('flash', 'coralia-2027', $o, 'migration'); }
+        if ($o !== null && in_array(($o['img'] ?? ''), ['img/flash-coralia.jpg', 'img/p157.jpg'], true)) { $o['img'] = 'img/flash-coralia-chambre.jpg'; doc_put('flash', 'coralia-2027', $o, 'migration'); }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia_img', gmdate('Y-m-d H:i:s')]);
     } catch (Throwable $e) { error_log('flash_coralia_img_run: ' . $e->getMessage()); }
 }
