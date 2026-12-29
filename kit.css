@@ -164,5 +164,6 @@
 @media(max-width:480px){
  .k-2:has(.k-step){grid-template-columns:minmax(0,1fr) 112px}
  .k-2:has(.k-step) .cal-b{padding:0 10px}
+ .k-2:not(:has(.k-step)) .cal-b{padding:0 10px;font-size:14.5px}.k-2:not(:has(.k-step)) .cal-b svg{display:none}
 }
 @media(max-width:350px){.k-2:has(.k-step){grid-template-columns:minmax(0,1fr)}}
