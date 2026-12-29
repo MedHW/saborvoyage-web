@@ -9,7 +9,7 @@ win.window=win;vm.createContext(win);
 vm.runInContext(fs.readFileSync(root+'/px.js','utf8'),win);vm.runInContext(fs.readFileSync(root+'/flash.js','utf8'),win);
 const F=win.Flash,PX=win.PX,c=m=>Math.round(m*100);
 /* les dates des essais sont en 2031 : l'heure du jour n'y joue pas */
-fx.stays.forEach((s,i)=>{const r=F.stay(s.acc,s.unit,s.doc,s.base,s.a,s.b);
+fx.stays.forEach((s,i)=>{const r=F.stay(s.acc,s.unit,s.doc,s.base,s.a,s.b,s.guests);
   assert.strictEqual(c(r.total),php.stays[i].total_c,'séjour '+i+' total : web '+c(r.total)+' / serveur '+php.stays[i].total_c);
   assert.strictEqual(r.nights.map(n=>c(n.p)).join(),php.stays[i].nights_c.join(),'séjour '+i+' nuits')});
 /* excursion : même forme que eprice() de kit.js (promotion fixe, puis offre) */

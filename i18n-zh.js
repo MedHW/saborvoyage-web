@@ -4,6 +4,11 @@
 I18N.addX({
 "Opportunités flash":"限时特惠",
 "Voir tout":"查看全部",
+"nuits minimum":"晚起订",
+"Jusqu'à":"最多",
+"personnes":"人",
+"Transferts inclus":"含接送",
+"Exclusif sur le site":"网站专享",
 "Offre flash":"限时优惠",
 "Se termine dans":"距结束",
 "Voir sur Google Maps":"在 Google 地图中查看",

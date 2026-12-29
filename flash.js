@@ -11,12 +11,14 @@ const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:TZ});
 const live=o=>(!o.until||Date.now()<=Date.parse(o.until))&&String(o.to)>=today();
 const pctOf=(o,b)=>o.mode==='fix'?(b>0?Math.max(0,Math.min(MAXP,100*(1-(+o.v)/b))):0):+o.v;
 const cut=(p,pct)=>Math.round(p*(100-pct))/100;   /* même arrondi que flash_cents() côté serveur */
-function best(cat,item,unit,date,base){
+function best(cat,item,unit,date,base,nights,guests){
   if(!date)return null;let bo=null,bp=0;
   for(const o of list()){
     if(o.cat!==cat||!live(o)||date<o.from||date>o.to)continue;
     if(o.item&&o.item!==item)continue;
     if(cat==='acc'&&o.unit&&o.unit!==unit)continue;
+    if(nights!=null&&nights<(+o.min||1))continue;
+    if(guests!=null&&+o.pax>0&&guests>+o.pax)continue;
     const p=pctOf(o,base);if(p>bp+1e-9){bo=o;bp=p}
   }
   return bo?{o:bo,pct:bp}:null;
@@ -35,9 +37,9 @@ function of(kind,id,unit,date,base){
   return h?{id:h.o.id,pct:Math.round(h.pct*100)/100,until:h.o.until||'',from:h.o.from,to:h.o.to,label:h.o.label||'',mode:h.o.mode,v:+h.o.v}:null;
 }
 /* séjour : même forme que PX.stay, nuit par nuit (Flash.stay remplace PX.stay pour un logement) */
-function stay(accId,unitId,doc,base,a,b){
+function stay(accId,unitId,doc,base,a,b,guests){
   const s=PX.stay(doc,base,a,b);if(!list().length)return s;
-  let t=0,n=0;const N=s.nights.map(x=>{const h=best('acc',accId,unitId,x.d,x.p);let p=x.p,f=false;
+  let t=0,n=0;const N=s.nights.map(x=>{const h=best('acc',accId,unitId,x.d,x.p,s.nights.length,guests);let p=x.p,f=false;
     if(h){const q=h.o.mode==='fix'?+h.o.v:cut(x.p,+h.o.v);if(q<x.p){p=q;f=true;n++}}
     t+=p;return {d:x.d,p,k:f?'flash':x.k,f}});
   const same=N.length>0&&N.every(x=>x.p===N[0].p);
@@ -71,6 +73,7 @@ function info(o){if(!g.K)return null;
   else if(o.cat==='exc'){const x=K.findExc(o.item);if(!x)return null;t=x.n;h='excursion/'+x.id;im=K.img((x.ph||[])[0])}
   else if(o.cat==='trf'){const v=(SV.fleet||[]).find(f=>f.id===o.item);t=v?v.n:T('Transferts');h='transferts';im=IMG.trf}
   else{t=T('Voiture avec chauffeur privé');h='chauffeur-prive';im=IMG.chauf}
+  if(o.img)im=/^\//.test(o.img)?o.img:(/^img\//.test(o.img)?o.img:K.img(o.img));
   return {t:o.label||t,href:PRE+'/'+h,img:im,cat:o.cat};
 }
 function when(o){
@@ -80,6 +83,11 @@ function when(o){
 function offer(o){   /* prix ou pourcentage : un prix fixe annonce « dès », un pourcentage annonce −X % */
   return o.mode==='fix'?'<b class="fl-p">'+K.money(+o.v)+'</b>':'<b class="fl-p">−'+(+o.v)+' %</b>';
 }
+function perks(o){   /* conditions de l'offre : courtes, traduites */
+  const a=[];if(+o.min>1)a.push(o.min+' '+T('nuits minimum'));if(+o.pax>0)a.push(T("Jusqu'à")+' '+o.pax+' '+T('personnes'));if(o.tr)a.push(T('Transferts inclus'));
+  return a.join(' · ');
+}
+const web=o=>o.web?'<span class="fl-web">'+T('Exclusif sur le site')+'</span>':'';
 function unitTxt(n,u){try{return new Intl.NumberFormat(LOC(),{style:'unit',unit:u,unitDisplay:'narrow'}).format(n)}catch(e){return n+u[0]}}
 function clock(o){
   if(!o.until)return '';const ms=Date.parse(o.until)-Date.now();if(ms<=0)return '';
@@ -102,7 +110,7 @@ function drawer(){
   const rows=OFF.filter(x=>chip==='all'||x.o.cat===chip);
   const h='<div class="fl-sc" data-fl-close></div><aside class="fl-dw" role="dialog" aria-modal="true" aria-labelledby="fl-h"><header><h2 id="fl-h">'+BOLT+' '+T('Opportunités flash')+'</h2><button type="button" class="fl-x" data-fl-close aria-label="'+T('Fermer')+'">×</button></header>'
    +(cats.length>1?'<div class="fl-ch" role="group">'+['all',...cats].map(c=>'<button type="button" data-fl-chip="'+c+'" aria-pressed="'+(c===chip)+'" class="'+(c===chip?'on':'')+'">'+T(c==='all'?'Tout':CHIP[c])+'<em>'+(c==='all'?OFF.length:OFF.filter(x=>x.o.cat===c).length)+'</em></button>').join('')+'</div>':'')
-   +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E(when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+'</span>'+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
+   +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E(when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
   const el=document.getElementById('fl-drawer');if(el)el.innerHTML=h;
 }
 function ensure(){

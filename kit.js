@@ -79,7 +79,7 @@ function firstFree(r,u){for(let i=14;i<200;i++){const a=iso(addDays(today,i)),b=
 function nights(){const a=new Date(B.a+'T12:00'),b=new Date(B.b+'T12:00');return Math.max(1,Math.round((b-a)/864e5))}
 function pxDoc(){return (window.SV&&SV.px||{})[B.item.id+'--'+B.unit.id]||{}}
 /* séjour : offres flash nuit par nuit (flash.js), comme le serveur */
-function stayP(){return window.Flash?Flash.stay(B.item.id,B.unit.id,pxDoc(),B.unit.p,B.a,B.b):PX.stay(pxDoc(),B.unit.p,B.a,B.b)}
+function stayP(){return window.Flash?Flash.stay(B.item.id,B.unit.id,pxDoc(),B.unit.p,B.a,B.b,B.n):PX.stay(pxDoc(),B.unit.p,B.a,B.b)}
 function total(){
   if(B.kind==='acc')return stayP().total;
   if(B.kind==='exc')return etotal(B.item,B.mode,B.d,B.n).total;

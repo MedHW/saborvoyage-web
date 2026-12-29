@@ -65,7 +65,7 @@ function view(host,B,done){
   const nightBusy=d=>taken(busy,d);
   const open=d=>d>=W.first&&(!W.last||d<=W.last);   // jour d'arrivée ouvert par la règle de l'appartement
   const limit=()=>{if(!a)return '';for(let i=0,d=a;i<400;i++,d=add(d,1))if(nightBusy(d)&&d>a)return d;return ''};
-  const price=()=>window.PX&&B.unit.p?(window.Flash?Flash.stay(it.id,B.unit.id,pxDoc(it,B.unit),B.unit.p,a,b):PX.stay(pxDoc(it,B.unit),B.unit.p,a,b)):null;
+  const price=()=>window.PX&&B.unit.p?(window.Flash?Flash.stay(it.id,B.unit.id,pxDoc(it,B.unit),B.unit.p,a,b,B.n):PX.stay(pxDoc(it,B.unit),B.unit.p,a,b)):null;
   /* le calendrier est dessiné une fois par appartement ; un clic ne change que l'état des cases (paint) */
   function draw(){
     let months='',deals=false;const t0=new Date();let y=t0.getFullYear(),m=t0.getMonth();
