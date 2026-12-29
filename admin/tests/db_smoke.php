@@ -218,7 +218,10 @@ must(function () {
     ok(($ti['pv']['berline'] ?? 0) === 1500 && ($ti['pv']['minivan'] ?? 0) === 1700 && ($ti['pv']['classev'] ?? 0) === 1900 && ($ti['pv']['landcruiser'] ?? 0) === 2200, 'limoune : prix par véhicule 1500 / 1700 / 1900 / 2200');
     q("DELETE FROM meta WHERE k='sp_limoune_ov'"); sp_limoune_ov_migrate();
     $ti = transfer_info(31.5125, -9.7700, 30.4005, -9.2005);
-    ok(($ti['pv'] ?? []) === ['berline' => 1500] && $ti['ov'] === true && $ti['short'] === 1500, 'limoune : seule la berline est proposée, à 1500');
+    ok(($ti['pv'] ?? []) === ['berline' => 1500] && $ti['ov'] === true && $ti['short'] === 1500, 'limoune : avant l\'échéance, seule la berline est proposée, à 1500');
+    $cc = doc_get('tarif', 'conf'); foreach ($cc['special'] as &$rr) if (isset($rr['tmp'])) $rr['tmp']['until'] = '2020-01-01T00:00:00Z'; unset($rr); doc_put('tarif', 'conf', $cc, 'test');
+    $ti = transfer_info(31.5125, -9.7700, 30.4005, -9.2005);
+    ok($ti['ov'] === false && ($ti['pv']['minivan'] ?? 0) === 1700 && ($ti['pv']['landcruiser'] ?? 0) === 2200 && $ti['short'] === 1500, 'limoune : après l\'échéance, retour aux quatre véhicules 1500 / 1700 / 1900 / 2200');
     q("DELETE FROM docs WHERE kind='tarif' AND id='conf'"); q("DELETE FROM geo_cache WHERE k='g:ChIJlxJY89bZsw0R0bBGBcF3FA4'");
 }, 'trajets spéciaux');
 

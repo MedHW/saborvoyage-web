@@ -290,7 +290,7 @@ function tarif_conf(): array {
         $pv = []; foreach (is_array($r['pv'] ?? null) ? $r['pv'] : [] as $vid => $x) { $x = (int)round((float)str_replace(',', '.', (string)$x)); if ($x > 0 && $x < 100000) $pv[preg_replace('/[^a-z0-9_-]/i', '', (string)$vid)] = $x; }   /* prix par véhicule (sinon le prix unique de la règle) */
         $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $pr = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
         if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)]
-            + ($pv ? ['pv' => $pv] : []) + ($pv && !empty($r['ov']) ? ['ov' => true] : []);   /* ov : seuls les véhicules de « pv » sont proposés */
+            + ($pv ? ['pv' => $pv] : []) + ($pv && is_array($r['tmp'] ?? null) && ($tp = array_filter(array_map('intval', (array)($r['tmp']['pv'] ?? [])), fn($x) => $x > 0 && $x < 100000)) && strtotime((string)($r['tmp']['until'] ?? '')) ? ['tmp' => ['pv' => $tp, 'until' => gmdate('Y-m-d\TH:i:s\Z', strtotime((string)$r['tmp']['until']))]] : []);   /* tmp : jusqu'à « until » (UTC), seuls les véhicules de tmp.pv sont proposés ; ensuite on revient à « pv » */
     }
     /* Supplément « hôtels de luxe » (admin : Transferts > Hôtels de luxe) : un montant ajouté à chaque trajet dont le départ OU l'arrivée est l'un de ces lieux.
        Chaque lieu = un point (lat, lng) et un rayon en mètres ; 'ref' = le même hôtel dans le catalogue du site (ses coordonnées comptent aussi). */
@@ -447,7 +447,7 @@ function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $lux = lux_fare($conf, $la1, $ln1, $la2, $ln2);
     return ['lux' => $lux ? $lux['c'] : 0, 'lux_n' => $lux ? $lux['n'] : '',   /* supplément hôtel de luxe, par trajet, en plus de n'importe quel tarif */
             'rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
-            'special' => $sp !== null, 'pv' => $spr['pv'] ?? null, 'ov' => !empty($spr['ov']),   /* prix propres à chaque véhicule, si la règle en a */   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
+            'special' => $sp !== null, 'pv' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']) ? $spr['tmp']['pv'] : ($spr['pv'] ?? null), 'ov' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']),   /* prix propres à chaque véhicule, si la règle en a */   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
             'short' => $sp ?? short_fare($conf, $c1, $inter, $km, near_airport($la1, $ln1) || near_airport($la2, $ln2))];
 }
 /** Prix d'un trajet, en dirhams entiers. Aéroport↔ville ou même ville : tranches fixes ; d'une ville à une autre (ou au-delà de la dernière tranche) : km × tarif au km entre villes. */

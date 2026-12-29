@@ -41,7 +41,7 @@ function specialPv(A,B,c){
   const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
   for(const r of c.special||[]){
     if(r.on===false||r.on==='off'||!(num(r.price)>0))continue;
-    if((at(r.from,A)&&at(r.to,B))||(r.both!==false&&at(r.from,B)&&at(r.to,A)))return r.pv&&typeof r.pv==='object'?(r.ov?{...r.pv,_ov:1}:r.pv):null;
+    if((at(r.from,A)&&at(r.to,B))||(r.both!==false&&at(r.from,B)&&at(r.to,A))){const tm=r.tmp&&r.tmp.pv&&Date.now()<Date.parse(r.tmp.until);if(tm)return {...r.tmp.pv,_ov:1};return r.pv&&typeof r.pv==='object'?r.pv:null}
   }
   return null;
 }

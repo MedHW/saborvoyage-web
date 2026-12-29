@@ -577,7 +577,7 @@ function sp_limoune_pv_migrate(): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune_pv', gmdate('Y-m-d H:i:s')]);
     } catch (Throwable $e) { error_log('sp_limoune_pv_migrate: ' . $e->getMessage()); }
 }
-/* Essaouira → Limoune : seule la berline est proposée, à 1500 (29-12). Une seule fois (meta « sp_limoune_ov »). */
+/* Essaouira → Limoune : pendant 50 h (jusqu'au 31-12-2026 03:20 UTC) seule la berline est proposée, à 1500 ; ensuite retour aux quatre véhicules (1500 / 1700 / 1900 / 2200). Une seule fois (meta « sp_limoune_ov »). */
 function sp_limoune_ov_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -586,7 +586,7 @@ function sp_limoune_ov_migrate(): void {
         if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune_ov'])->fetch()) return;
         $c = doc_get('tarif', 'conf') ?? [];
         if (is_array($c['special'] ?? null)) {
-            foreach ($c['special'] as &$r) if (is_array($r['to'] ?? null) && ($r['to']['t'] ?? '') === 'gid' && ($r['to']['v'] ?? '') === 'ChIJlxJY89bZsw0R0bBGBcF3FA4') { $r['pv'] = ['berline' => 1500]; $r['ov'] = true; }
+            foreach ($c['special'] as &$r) if (is_array($r['to'] ?? null) && ($r['to']['t'] ?? '') === 'gid' && ($r['to']['v'] ?? '') === 'ChIJlxJY89bZsw0R0bBGBcF3FA4') { $r['pv'] = ['berline' => 1500, 'minivan' => 1700, 'classev' => 1900, 'landcruiser' => 2200]; unset($r['ov']); $r['tmp'] = ['pv' => ['berline' => 1500], 'until' => '2026-12-31T03:20:00Z']; }
             unset($r); doc_put('tarif', 'conf', $c, 'migration');
         }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune_ov', gmdate('Y-m-d H:i:s')]);
