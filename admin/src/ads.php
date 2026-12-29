@@ -21,7 +21,7 @@ const ADS_PLATFORMS = [
     'tiktok' => ['n' => 'TikTok', 'utm' => 'tiktok', 'cur' => 'USD', 'macro' => '__CID__', 'pre' => 'tt'],
 ];
 /** Service visé : libellé, page d'arrivée par défaut, type de réservation correspondant. */
-const ADS_SERVICES = ['transfer' => ['Transferts', '/transfert'], 'acc' => ['Logements', '/#logements'], 'exc' => ['Excursions', '/#excursions'], 'chauf' => ['Chauffeur privé', '/'], 'all' => ['Tout le site', '/']];
+const ADS_SERVICES = ['transfer' => ['Transferts', '/transfert'], 'acc' => ['Logements', '/#logements'], 'exc' => ['Excursions', '/#excursions'], 'chauf' => ['Chauffeur privé', '/'], 'rent' => ['Location de voitures', '/location-voitures'], 'all' => ['Tout le site', '/']];
 const ADS_STATUS = ['draft', 'live', 'paused', 'ended'];
 const ADS_CURS = ['USD', 'EUR', 'MAD'];
 
@@ -52,7 +52,7 @@ function ads_schema(): void {
 
 /* ---------- Réglages (taux de change saisis à la main, part qui reste par service) ---------- */
 function ads_conf(): array {
-    $d = ['usd' => 10.0, 'eur' => 10.8, 'margin' => ['transfer' => 25, 'acc' => 20, 'exc' => 30, 'chauf' => 25], 'min_clicks' => 100];
+    $d = ['usd' => 10.0, 'eur' => 10.8, 'margin' => ['transfer' => 25, 'acc' => 20, 'exc' => 30, 'chauf' => 25, 'rent' => 20], 'min_clicks' => 100];
     try { $j = json_decode((string)nt_meta_get('ads_conf'), true); } catch (Throwable $e) { $j = null; }
     return is_array($j) ? ads_conf_clean($j, $d) : $d;
 }
