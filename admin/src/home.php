@@ -12,9 +12,10 @@ function home_page(array $u): never {
     $real = SV_SQL_REAL;   // sin sandbox ni reservas marcadas TEST
 
     $c = fn(string $sql, array $p = []) => (int)(q($sql, $p)->fetch(PDO::FETCH_NUM)[0] ?? 0);
-    $paidToday = $c("SELECT COALESCE(SUM(paid_c),0) FROM bookings WHERE status='paid' AND $real AND paid_at>=?", [$utc($d0)]);
+    $mT = money_split($today, $today);
+    $paidToday = $mT['payzone'];
     $newToday = $c("SELECT COUNT(*) FROM bookings WHERE $real AND created_at>=?", [$utc($d0)]);
-    $paid7 = $c("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE status='paid' AND $real AND paid_at>=?", [$utc((clone $d0)->modify('-6 days'))]);
+    $m7 = money_split((clone $d0)->modify('-6 days')->format('Y-m-d'), $today);
     $bal = $c("SELECT COALESCE(SUM(total_c-paid_c),0) FROM bookings WHERE $real AND " . RS_BAL_SQL);
     $nBal = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . RS_BAL_SQL);
     $nChk = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . RS_CHECK_SQL);
@@ -54,8 +55,9 @@ function home_page(array $u): never {
     $date = $J[(int)$now->format('w')] . ' ' . fr_day($today);
     $kp = fn(string $l, string $v, string $s = '', string $cls = '') => '<div class="' . $cls . '"><small>' . $l . '</small><b>' . $v . '</b>' . ($s ? '<span>' . $s . '</span>' : '') . '</div>';
     shell($u, 'home', 'Accueil', '<div class="hp"><header class="pg-h"><p class="pg-k">' . h(ucfirst($date)) . '</p><h1>Accueil</h1></header>'
-      . '<div class="kpi">' . $kp('Encaissé aujourd\'hui', h(rs_mad($paidToday)), $newToday . ' nouvelle' . ($newToday > 1 ? 's' : '') . ' réservation' . ($newToday > 1 ? 's' : ''))
-      . $kp('Encaissé · 7 jours', h(rs_mad($paid7)), '<a href="/reservations?s=paid">Voir les paiements</a>')
+      . '<div class="kpi">' . $kp('Payzone · aujourd\'hui', h(rs_mad($paidToday)), $newToday . ' nouvelle' . ($newToday > 1 ? 's' : '') . ' réservation' . ($newToday > 1 ? 's' : ''))
+      . $kp('Payzone · 7 jours', h(rs_mad($m7['payzone'])), '<a href="/reservations?s=paid">Voir les paiements</a>')
+      . $kp('Hors Payzone · 7 jours', h(rs_mad($m7['outside'])), 'Espèces, TPE, virement')
       . $kp('Soldes à encaisser', h(rs_mad($bal)), $nBal . ' réservation' . ($nBal > 1 ? 's' : ''), $bal ? 'hot' : '')
       . $kp('Visiteurs · 7 jours', number_format($vis, 0, ',', "\u{202F}"), $go . ' ont commencé à réserver · <a href="/stats">Statistiques</a>') . '</div>'
       . '<section class="blk"><h2>À traiter</h2><ul class="todo">' . $todoH . '</ul></section>'
