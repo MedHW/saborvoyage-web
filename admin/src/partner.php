@@ -20,7 +20,7 @@ function ptn_schema(): void {
     try { db()->exec('CREATE INDEX idx_ptn_ref ON partner_offers (ref, id)'); } catch (Throwable $e) {}
     /* Liste de partenaires : chacun son lien et son tour (grp = la liste, seq = l'ordre, mins = délai pour répondre, 0 = sans délai). */
     $has = []; try { foreach (db()->query(is_mysql() ? 'SHOW COLUMNS FROM partner_offers' : 'PRAGMA table_info(partner_offers)')->fetchAll() as $c) $has[(string)($c['Field'] ?? $c['name'])] = 1; } catch (Throwable $e) { return; }
-    foreach (['grp' => "VARCHAR(16) NOT NULL DEFAULT ''", 'seq' => 'INT NOT NULL DEFAULT 1', 'mins' => 'INT NOT NULL DEFAULT 0', 'contact' => "VARCHAR(190) NOT NULL DEFAULT ''", 'opens_at' => 'VARCHAR(19) NULL', 'expires_at' => 'VARCHAR(19) NULL'] as $c => $def)
+    foreach (['grp' => "VARCHAR(16) NOT NULL DEFAULT ''", 'seq' => 'INT NOT NULL DEFAULT 1', 'mins' => 'INT NOT NULL DEFAULT 0', 'contact' => "VARCHAR(190) NOT NULL DEFAULT ''", 'opens_at' => 'VARCHAR(19) NULL', 'expires_at' => 'VARCHAR(19) NULL', 'lang' => "VARCHAR(5) NOT NULL DEFAULT ''"] as $c => $def)
         if (!isset($has[$c])) { try { db()->exec("ALTER TABLE partner_offers ADD COLUMN $c $def"); } catch (Throwable $e) {} }
     try { ptn_migrate_timer(); } catch (Throwable $e) {}
 }
@@ -45,7 +45,8 @@ function ptn_mad(int $c): string { return number_format($c / 100, 0, ',', ' '); 
 /* ---------- Textes : fr · en · es · ar (page du partenaire et ses e-mails) ---------- */
 function ptn_t(string $lang): array {
     static $T = [
-    'fr' => ['st_queue' => 'Pas encore votre tour', 'q_p' => 'Cette mission est proposée à un autre partenaire en ce moment. Si elle reste libre, elle sera à vous au plus tard le {at}.', 'left' => 'Temps restant', 'until' => 'À accepter avant le {at}.',
+    'fr' => ['w_msg' => 'Sabor Voyage vous propose une mission : {title}, {date}. Détails et accord : {url}', 'w_until' => ' Réponse avant le {at}.', 'w_queue' => ' Elle s’ouvrira pour vous si elle reste libre.', 'scan' => 'Scannez pour voir et accepter', 'for' => 'Pour {name}', 'i_until' => 'À accepter avant {at}', 'i_soon' => 'Réponse sous {t} dès votre tour', 'i_amt' => 'Montant versé',
+        'st_queue' => 'Pas encore votre tour', 'q_p' => 'Cette mission est proposée à un autre partenaire en ce moment. Si elle reste libre, elle sera à vous au plus tard le {at}.', 'left' => 'Temps restant', 'until' => 'À accepter avant le {at}.',
         'st_late' => 'Délai dépassé', 'late_h' => 'Le délai pour accepter est dépassé.', 'late_p' => 'La mission a été proposée à un autre partenaire. Merci de ne pas en tenir compte.',
         't_subj' => 'Mission proposée · {title} · {date}', 't_h' => 'Une mission vous est proposée.', 't_p' => 'Vous avez jusqu’au {at} pour l’accepter.', 't_p0' => 'Consultez-la et donnez votre accord en ligne.', 't_btn' => 'Voir et accepter',
         'kick' => 'Proposition de mission', 'st_wait' => 'En attente de votre accord', 'st_ok' => 'Mission confirmée', 'st_off' => 'Proposition retirée',
@@ -64,7 +65,8 @@ function ptn_t(string $lang): array {
                    'Sabor Voyage peut modifier ou annuler la mission si le client modifie ou annule sa réservation.', 'Les informations des clients servent uniquement à cette mission.'],
         'm_subj' => 'Mission confirmée · {title} · {date}', 'm_h' => 'Votre mission est confirmée.', 'm_p' => 'Merci. Vous avez accepté cette mission le {at}.', 'm_btn' => 'Voir la mission',
         'x_subj' => 'Mission annulée · {title} · {date}', 'x_h' => 'Cette mission est annulée.', 'x_p' => 'Sabor Voyage a retiré cette mission. Merci de ne plus en tenir compte.'],
-    'en' => ['st_queue' => 'Not your turn yet', 'q_p' => 'This assignment is currently offered to another partner. If it remains open, it will be yours by {at} at the latest.', 'left' => 'Time left', 'until' => 'To be accepted before {at}.',
+    'en' => ['w_msg' => 'Sabor Voyage offers you an assignment: {title}, {date}. Details and agreement: {url}', 'w_until' => ' Reply before {at}.', 'w_queue' => ' It will open for you if it is still available.', 'scan' => 'Scan to view and accept', 'for' => 'For {name}', 'i_until' => 'To be accepted before {at}', 'i_soon' => 'Reply within {t} once it is your turn', 'i_amt' => 'Amount paid',
+        'st_queue' => 'Not your turn yet', 'q_p' => 'This assignment is currently offered to another partner. If it remains open, it will be yours by {at} at the latest.', 'left' => 'Time left', 'until' => 'To be accepted before {at}.',
         'st_late' => 'Time expired', 'late_h' => 'The time to accept has expired.', 'late_p' => 'The assignment has been offered to another partner. Please disregard it.',
         't_subj' => 'Assignment offered · {title} · {date}', 't_h' => 'An assignment is offered to you.', 't_p' => 'You have until {at} to accept it.', 't_p0' => 'View it and give your agreement online.', 't_btn' => 'View and accept',
         'kick' => 'Assignment proposal', 'st_wait' => 'Awaiting your agreement', 'st_ok' => 'Assignment confirmed', 'st_off' => 'Proposal withdrawn',
@@ -83,7 +85,8 @@ function ptn_t(string $lang): array {
                    'Sabor Voyage may change or cancel the assignment if the client changes or cancels the booking.', 'Client information is used for this assignment only.'],
         'm_subj' => 'Assignment confirmed · {title} · {date}', 'm_h' => 'Your assignment is confirmed.', 'm_p' => 'Thank you. You accepted this assignment on {at}.', 'm_btn' => 'View the assignment',
         'x_subj' => 'Assignment cancelled · {title} · {date}', 'x_h' => 'This assignment is cancelled.', 'x_p' => 'Sabor Voyage has withdrawn this assignment. Please disregard it.'],
-    'es' => ['st_queue' => 'Aún no es su turno', 'q_p' => 'Este servicio se ha propuesto ahora a otro colaborador. Si sigue libre, será suyo como muy tarde el {at}.', 'left' => 'Tiempo restante', 'until' => 'Aceptar antes del {at}.',
+    'es' => ['w_msg' => 'Sabor Voyage le propone un servicio: {title}, {date}. Detalles y conformidad: {url}', 'w_until' => ' Respuesta antes del {at}.', 'w_queue' => ' Se abrirá para usted si sigue libre.', 'scan' => 'Escanee para ver y aceptar', 'for' => 'Para {name}', 'i_until' => 'Aceptar antes de {at}', 'i_soon' => 'Respuesta en {t} desde su turno', 'i_amt' => 'Importe abonado',
+        'st_queue' => 'Aún no es su turno', 'q_p' => 'Este servicio se ha propuesto ahora a otro colaborador. Si sigue libre, será suyo como muy tarde el {at}.', 'left' => 'Tiempo restante', 'until' => 'Aceptar antes del {at}.',
         'st_late' => 'Plazo vencido', 'late_h' => 'El plazo para aceptar ha vencido.', 'late_p' => 'El servicio se ha propuesto a otro colaborador. Le rogamos que no lo tenga en cuenta.',
         't_subj' => 'Servicio propuesto · {title} · {date}', 't_h' => 'Se le propone un servicio.', 't_p' => 'Tiene hasta el {at} para aceptarlo.', 't_p0' => 'Consúltelo y dé su conformidad en línea.', 't_btn' => 'Ver y aceptar',
         'kick' => 'Propuesta de servicio', 'st_wait' => 'A la espera de su conformidad', 'st_ok' => 'Servicio confirmado', 'st_off' => 'Propuesta retirada',
@@ -102,7 +105,8 @@ function ptn_t(string $lang): array {
                    'Sabor Voyage puede modificar o anular el servicio si el cliente modifica o anula su reserva.', 'Los datos de los clientes se usan únicamente para este servicio.'],
         'm_subj' => 'Servicio confirmado · {title} · {date}', 'm_h' => 'Su servicio está confirmado.', 'm_p' => 'Gracias. Aceptó este servicio el {at}.', 'm_btn' => 'Ver el servicio',
         'x_subj' => 'Servicio anulado · {title} · {date}', 'x_h' => 'Este servicio queda anulado.', 'x_p' => 'Sabor Voyage ha retirado este servicio. Le rogamos que no lo tenga en cuenta.'],
-    'ar' => ['st_queue' => 'لم يحن دوركم بعد', 'q_p' => 'هذه المهمة معروضة الآن على شريك آخر. إذا بقيت متاحة فستكون لكم في أجل أقصاه {at}.', 'left' => 'الوقت المتبقي', 'until' => 'للقبول قبل {at}.',
+    'ar' => ['w_msg' => 'تعرض عليكم Sabor Voyage مهمة: {title}، {date}. التفاصيل والموافقة: {url}', 'w_until' => ' الرد قبل {at}.', 'w_queue' => ' ستُفتح لكم إذا بقيت متاحة.', 'scan' => 'امسحوا الرمز للاطلاع والقبول', 'for' => 'إلى {name}', 'i_until' => 'للقبول قبل {at}', 'i_soon' => 'الرد خلال {t} عند حلول دوركم', 'i_amt' => 'المبلغ المدفوع',
+        'st_queue' => 'لم يحن دوركم بعد', 'q_p' => 'هذه المهمة معروضة الآن على شريك آخر. إذا بقيت متاحة فستكون لكم في أجل أقصاه {at}.', 'left' => 'الوقت المتبقي', 'until' => 'للقبول قبل {at}.',
         'st_late' => 'انتهت المهلة', 'late_h' => 'انتهت مهلة القبول.', 'late_p' => 'عُرضت المهمة على شريك آخر. المرجو عدم أخذها بعين الاعتبار.',
         't_subj' => 'مهمة معروضة · {title} · {date}', 't_h' => 'مهمة معروضة عليكم.', 't_p' => 'لديكم مهلة إلى غاية {at} لقبولها.', 't_p0' => 'اطلعوا عليها وأعطوا موافقتكم عبر الإنترنت.', 't_btn' => 'عرض وقبول',
         'kick' => 'عرض مهمة', 'st_wait' => 'في انتظار موافقتكم', 'st_ok' => 'المهمة مؤكدة', 'st_off' => 'تم سحب العرض',
@@ -158,8 +162,8 @@ function ptn_chain(array $o): array {
     return q('SELECT * FROM partner_offers WHERE grp=? ORDER BY seq, id', [$o['grp']])->fetchAll();
 }
 /** Heure courte, à Casablanca : « 17:47 », ou « le 30/12 à 09:10 » si ce n'est pas aujourd'hui. */
-function ptn_short(string $utc): string {
-    try { $dt = (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca')); return $dt->format('Y-m-d') === today_ma() ? $dt->format('H:i') : 'le ' . $dt->format('d/m') . ' à ' . $dt->format('H:i'); } catch (Throwable $e) { return $utc; }
+function ptn_short(string $utc, string $lang = 'fr'): string {
+    try { $dt = (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca')); return $dt->format('Y-m-d') === today_ma() ? $dt->format('H:i') : ($lang === 'fr' ? 'le ' . $dt->format('d/m') . ' à ' . $dt->format('H:i') : $dt->format('d/m H:i')); } catch (Throwable $e) { return $utc; }
 }
 function ptn_secs(?string $utc): int { return $utc ? max(0, (int)strtotime($utc . ' UTC') - time()) : 0; }
 /** Heure au plus tard où le tour d'un partenaire en file commencera (si personne n'accepte avant). */
@@ -260,7 +264,7 @@ function ptn_contact(): array {
 }
 /** Réponse de l'API publique. Sans jeton valable, ou proposition éteinte : uniquement le message « plus disponible » et le contact. */
 function ptn_state(?array $o, string $lang): array {
-    $t = ptn_t($lang); $ui = array_diff_key($t, array_flip(['kind', 'speaks', 'desc', 'cond', 'm_subj', 'm_h', 'm_p', 'm_btn', 'x_subj', 'x_h', 'x_p', 't_subj', 't_h', 't_p', 't_p0', 't_btn', 'q_p', 'until']));
+    $t = ptn_t($lang); $ui = array_diff_key($t, array_flip(['kind', 'speaks', 'desc', 'cond', 'm_subj', 'm_h', 'm_p', 'm_btn', 'x_subj', 'x_h', 'x_p', 't_subj', 't_h', 't_p', 't_p0', 't_btn', 'q_p', 'until', 'w_msg', 'w_until', 'w_queue', 'scan', 'for', 'i_until', 'i_soon', 'i_amt']));
     $base = ['lang' => $lang, 'dir' => $lang === 'ar' ? 'rtl' : 'ltr', 't' => $ui, 'contact' => ptn_contact()];
     $b = $o ? booking_get((string)$o['ref']) : null; $st = $o ? ptn_public_status($o, $b) : 'off';
     if ($st === 'off' || $st === 'late') return $base + ['status' => $st];
@@ -287,14 +291,14 @@ function ptn_create(array $b, array $u, $price, array $partners, string $descr, 
     if ($p < 1 || $p > 1000000) return ['err' => 'Indiquez le montant versé au partenaire, en dirhams.'];
     $list = [];
     foreach ($partners as $r) {
-        $nm = s_clean((string)($r[0] ?? ''), 80); $ct = ptn_contact_clean(s_clean((string)($r[1] ?? ''), 190));
+        $nm = s_clean((string)($r[0] ?? ''), 80); $ct = ptn_contact_clean(s_clean((string)($r[1] ?? ''), 190)); $lg = ptn_lang((string)($r[2] ?? 'fr'));
         if ($ct === null) return ['err' => 'Contact illisible' . ($nm !== '' ? ' pour ' . $nm : '') . ' : un numéro WhatsApp ou un e-mail.'];
         if ($nm === '' && $ct === '') continue;
-        $list[] = [$nm, $ct];
+        $list[] = [$nm, $ct, $lg];
     }
     if (count($list) > PTN_MAX) return ['err' => 'Pas plus de ' . PTN_MAX . ' partenaires par service.'];
     if (count($list) > 1) foreach ($list as $r) if ($r[0] === '') return ['err' => 'Donnez un nom à chaque partenaire de la liste.'];
-    if (!$list) $list = [['', '']];
+    if (!$list) $list = [['', '', ptn_lang((string)($partners[0][2] ?? 'fr'))]];
     $mins = isset(PTN_MINS[$mins]) ? $mins : ($mins === 0 && count($list) === 1 ? 0 : 60);   // 1 h par défaut ; « sans délai » seulement pour un partenaire seul
     ptn_schema(); $cur = ptn_active((string)$b['ref']);
     if ($cur && $cur['status'] === 'accepted') return ['err' => 'Un partenaire a déjà accepté ce service. Retirez d\'abord sa mission.'];
@@ -303,11 +307,11 @@ function ptn_create(array $b, array $u, $price, array $partners, string $descr, 
     $descr = s_clean($descr, 400);
     if ($descr === ptn_t('fr')['desc'][$b['kind']]) $descr = '';   // texte par défaut : il suivra la langue du partenaire
     $grp = bin2hex(random_bytes(6)); $first = null;
-    foreach ($list as $i => [$nm, $ct]) {
+    foreach ($list as $i => [$nm, $ct, $lg]) {
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');   // un lien secret différent pour chacun
         $exp = $i === 0 && $mins > 0 ? gmdate('Y-m-d H:i:s', time() + $mins * 60) : null;
-        q('INSERT INTO partner_offers (token,ref,partner,price_c,descr,status,created_by,created_at,grp,seq,mins,contact,opens_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          [$token, $b['ref'], $nm, $p * 100, $descr, $i === 0 ? 'open' : 'queued', (string)($u['username'] ?? ''), $now, $grp, $i + 1, $mins, $ct, $i === 0 ? $now : null, $exp]);
+        q('INSERT INTO partner_offers (token,ref,partner,price_c,descr,status,created_by,created_at,grp,seq,mins,contact,opens_at,expires_at,lang) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          [$token, $b['ref'], $nm, $p * 100, $descr, $i === 0 ? 'open' : 'queued', (string)($u['username'] ?? ''), $now, $grp, $i + 1, $mins, $ct, $i === 0 ? $now : null, $exp, $lg]);
         $first ??= $token;
     }
     audit('soustraitance_proposee', $u, 'booking', (string)$b['ref'], trim(implode(', ', array_filter(array_column($list, 0))) . ' · ' . ptn_mad($p * 100) . ' MAD' . ($mins ? ' · ' . PTN_MINS[$mins] . ' chacun' : ''), ' ·'));
@@ -378,20 +382,22 @@ function ptn_mail_partner(array $o, array $b, string $what): bool {
 }
 /** Message prêt à envoyer à un partenaire (WhatsApp, e-mail), avec son lien à lui. */
 function ptn_msg(array $o, array $b): string {
-    $m = ptn_mission($b, 'fr');
-    return 'Sabor Voyage vous propose une mission : ' . $m['title'] . ', ' . $m['date'] . '. Détails et accord : ' . ptn_url((string)$o['token'])
-        . ($o['status'] === 'open' && (int)$o['mins'] > 0 ? ' Réponse avant le ' . ptn_local((string)$o['expires_at'], 'fr') . '.' : ($o['status'] === 'queued' ? ' Elle s\'ouvrira pour vous si elle reste libre.' : ''));
+    $l = ptn_olang($o); $t = ptn_t($l); $m = ptn_mission($b, $l);
+    return ptn_fill($t['w_msg'], ['title' => $m['title'], 'date' => $m['date'], 'url' => ptn_url((string)$o['token'])])
+        . ($o['status'] === 'open' && (int)$o['mins'] > 0 ? ptn_fill($t['w_until'], ['at' => ptn_local((string)$o['expires_at'], $l)]) : ($o['status'] === 'queued' ? $t['w_queue'] : ''));
 }
+/** Langue choisie par la direction pour ce partenaire : son lien, son image, son message et son e-mail s'ouvrent dans cette langue. */
+function ptn_olang(array $o): string { return ptn_lang((string)($o['lang'] ?? '') ?: 'fr'); }
 function ptn_wa(array $o): string { return str_starts_with((string)($o['contact'] ?? ''), '+') ? substr((string)$o['contact'], 1) : ''; }
 function ptn_email(array $o): string { return str_contains((string)($o['contact'] ?? ''), '@') ? (string)$o['contact'] : ''; }
 /** Au partenaire dont le tour commence, si son e-mail est connu : la mission (sans le nom du client), son lien et son délai. */
 function ptn_mail_turn(array $o, array $b): bool {
     $to = ptn_email($o); if ($to === '') return false;
-    $t = ptn_t('fr'); $m = ptn_mission($b, 'fr'); $c = ptn_contact(); $url = ptn_url((string)$o['token']); $rows = ptn_rows($o, $b, 'fr');
-    $p = (int)$o['mins'] > 0 ? ptn_fill($t['t_p'], ['at' => ptn_local((string)$o['expires_at'], 'fr')]) : $t['t_p0'];
+    $l = ptn_olang($o); $t = ptn_t($l); $m = ptn_mission($b, $l); $c = ptn_contact(); $url = ptn_url((string)$o['token']); $rows = ptn_rows($o, $b, $l);
+    $p = (int)$o['mins'] > 0 ? ptn_fill($t['t_p'], ['at' => ptn_local((string)$o['expires_at'], $l)]) : $t['t_p0'];
     $closing = $t['help'] . ' ' . $c['mail'] . ($c['wa'] !== '' ? ' · WhatsApp ' . $c['wa'] : '');
     $text = $p . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n"; $text .= "\n" . $url . "\n\n" . $closing;
-    return mailer_send($to, ptn_fill($t['t_subj'], ['title' => $m['title'], 'date' => $m['date']]), $text, mail_layout($t['t_h'], '<p style="margin:0 0 6px">' . h($p) . '</p>' . mail_table($rows) . mail_button($url, $t['t_btn']), 'fr', [], false, null, $closing), ['replyTo' => $c['mail']]);
+    return mailer_send($to, ptn_fill($t['t_subj'], ['title' => $m['title'], 'date' => $m['date']]), $text, mail_layout($t['t_h'], '<p style="margin:0 0 6px">' . h($p) . '</p>' . mail_table($rows) . mail_button($url, $t['t_btn']), $l, [], false, null, $closing), ['replyTo' => $c['mail']]);
 }
 /** À l'agence : un partenaire n'a pas répondu à temps ($why = expired) ou décline (declined) ; à qui le service passe, ou plus personne. */
 function ptn_mail_pass(array $o, array $b, string $why, ?array $next): bool {
@@ -425,8 +431,10 @@ function ptn_mail_company(array $o, array $b, bool $accepted): bool {
 /* ---------- API publique : /api/p/<jeton> ---------- */
 function ptn_api(string $token, string $method, array $in): never {
     header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow');
-    $lang = ptn_lang((string)($in['l'] ?? ($_GET['l'] ?? 'fr')));
     $o = ptn_by_token($token);
+    /* Langue : celle que le partenaire choisit sur la page, sinon celle fixée par la direction pour ce lien, sinon celle de son navigateur. */
+    $ask = (string)($in['l'] ?? ($_GET['l'] ?? '')); $own = $o ? (string)($o['lang'] ?? '') : ''; $nav = strtolower(substr((string)($_GET['n'] ?? ''), 0, 2));
+    $lang = ptn_lang($ask !== '' ? $ask : ($own !== '' ? $own : $nav));
     if (!$o) json_out(ptn_state(null, $lang), 404);
     ptn_tick((string)$o['ref']); $o = ptn_by_token($token);
     if ($method === 'POST') {
@@ -469,9 +477,9 @@ function ptn_resa_block(array $u, array $b): array {
 /** Partenaires déjà sollicités (nom et contact), pour les proposer pendant la saisie. Direction uniquement. */
 function ptn_known(): array {
     $out = [];
-    foreach (q("SELECT partner, contact FROM partner_offers WHERE partner<>'' ORDER BY id DESC LIMIT 300")->fetchAll() as $r) {
+    foreach (q("SELECT partner, contact, lang FROM partner_offers WHERE partner<>'' ORDER BY id DESC LIMIT 300")->fetchAll() as $r) {
         $k = mb_strtolower((string)$r['partner']);
-        if (!isset($out[$k]) || ($out[$k]['c'] === '' && $r['contact'] !== '')) $out[$k] = ['n' => (string)$r['partner'], 'c' => (string)$r['contact']];
+        if (!isset($out[$k]) || ($out[$k]['c'] === '' && $r['contact'] !== '')) $out[$k] = ['n' => (string)$r['partner'], 'c' => (string)$r['contact'], 'l' => ptn_lang((string)($r['lang'] ?? '') ?: 'fr')];
         if (count($out) >= 40) break;
     }
     return array_values($out);
@@ -488,8 +496,8 @@ function ptn_page(array $u, string $ref, string $method): never {
         $do = (string)($_POST['do'] ?? '');
         if (!csrf_ok($_POST['csrf'] ?? null)) { rs_flash(null, 'Session expirée : rechargez la page et recommencez.'); header('Location: ' . $self, true, 303); exit; }
         if ($do === 'create') {
-            $nm = (array)($_POST['partner'] ?? []); $ct = (array)($_POST['contact'] ?? []); $list = [];
-            foreach (array_slice(array_values($nm), 0, PTN_MAX + 1) as $i => $x) $list[] = [is_string($x) ? $x : '', is_string($ct[$i] ?? null) ? $ct[$i] : ''];
+            $nm = (array)($_POST['partner'] ?? []); $ct = array_values((array)($_POST['contact'] ?? [])); $lg = array_values((array)($_POST['lang'] ?? [])); $list = [];
+            foreach (array_slice(array_values($nm), 0, PTN_MAX + 1) as $i => $x) $list[] = [is_string($x) ? $x : '', is_string($ct[$i] ?? null) ? $ct[$i] : '', is_string($lg[$i] ?? null) ? $lg[$i] : 'fr'];
             $r = ptn_create($b, $u, $_POST['price'] ?? '', $list, is_string($_POST['descr'] ?? null) ? $_POST['descr'] : '', (int)($_POST['mins'] ?? 60));
             rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $self, true, 303); exit;
         }
@@ -504,7 +512,7 @@ function ptn_page(array $u, string $ref, string $method): never {
     if (!$o) {
         if ($b['status'] !== 'paid') shell($u, 'resa', 'Sous-traiter', $head('Sous-traiter à un partenaire') . '<p class="rs-note warn">Seule une réservation payée peut être sous-traitée.</p></div>');
         $paid = (int)round((int)$b['total_c'] / 100);
-        $row = '<div class="ptn-row"><i></i><input name="partner[]" maxlength="80" autocomplete="off" placeholder="Nom du partenaire" list="ptn-known" aria-label="Nom du partenaire"><input name="contact[]" maxlength="190" autocomplete="off" inputmode="email" placeholder="WhatsApp ou e-mail (facultatif)" aria-label="WhatsApp ou e-mail"><button type="button" class="ptn-x" aria-label="Enlever ce partenaire" hidden>×</button></div>';
+        $row = '<div class="ptn-row"><i></i><input name="partner[]" maxlength="80" autocomplete="off" placeholder="Nom du partenaire" list="ptn-known" aria-label="Nom du partenaire"><input name="contact[]" maxlength="190" autocomplete="off" inputmode="email" placeholder="WhatsApp ou e-mail (facultatif)" aria-label="WhatsApp ou e-mail"><label class="ptn-lg"><span>Langue de son lien</span><select name="lang[]"><option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option><option value="es">Español</option></select></label><button type="button" class="ptn-x" aria-label="Enlever ce partenaire" hidden>×</button></div>';
         $opts = ''; foreach (PTN_MINS as $k => $l) $opts .= '<option value="' . $k . '"' . ($k === 60 ? ' selected' : '') . '>' . $l . '</option>';
         $dl = ''; $known = ptn_known(); foreach ($known as $k) $dl .= '<option value="' . h($k['n']) . '">';
         shell($u, 'resa', 'Sous-traiter', $head('Sous-traiter à un partenaire') . $sum
@@ -522,18 +530,21 @@ function ptn_page(array $u, string $ref, string $method): never {
     $ST = ['open' => ['En cours', 'warn'], 'queued' => ['Attend son tour', 'mute'], 'accepted' => ['A accepté', 'ok'], 'expired' => ['Sans réponse', 'mute'], 'declined' => ['A décliné', 'mute'], 'withdrawn' => ['Non sollicité', 'mute']];
     foreach ($chain as $x) {
         $live = in_array($x['status'], ['open', 'queued', 'accepted'], true); $url = ptn_url((string)$x['token']); $msg = ptn_msg($x, $b);
+        $xl = ptn_olang($x); $xt = ptn_t($xl); $xm = $xl === 'fr' ? $m : ptn_mission($b, $xl); $x0 = $xm['steps'][0] ?? ['v' => '', 's' => ''];
         $nm = $x['partner'] !== '' ? (string)$x['partner'] : 'Le partenaire'; [$lbl, $cls] = $ST[$x['status']] ?? ['', 'mute'];
         $timed = $x['status'] === 'open' && (int)$x['mins'] > 0;
         $sub = $x['status'] === 'accepted' ? 'le ' . ptn_local((string)$x['acc_at'], 'fr') . ' · ' . $x['acc_email']
              : ($timed ? 'répond avant le ' . ptn_local((string)$x['expires_at'], 'fr') : ($x['status'] === 'queued' ? 'au plus tard le ' . ptn_local(ptn_turn_at($x), 'fr') : ($x['status'] === 'expired' ? 'délai dépassé le ' . ptn_local((string)$x['closed_at'], 'fr') : '')));
-        $top = '<span class="ptn-n">' . ($many ? (int)$x['seq'] : '') . '</span><b>' . h($nm) . '</b><span class="tg ' . $cls . '"' . ($timed ? ' data-left="' . ptn_secs((string)$x['expires_at']) . '"' : '') . '>' . h($lbl) . '</span>' . ($sub !== '' ? '<small>' . h($sub) . '</small>' : '');
+        $top = '<span class="ptn-n">' . ($many ? (int)$x['seq'] : '') . '</span><b>' . h($nm) . ($x['partner'] !== '' || $many ? ' <em>' . strtoupper(ptn_olang($x)) . '</em>' : '') . '</b><span class="tg ' . $cls . '"' . ($timed ? ' data-left="' . ptn_secs((string)$x['expires_at']) . '"' : '') . '>' . h($lbl) . '</span>' . ($sub !== '' ? '<small>' . h($sub) . '</small>' : '');
         if (!$live) { $html .= '<div class="ptn-card off"><div class="ptn-top">' . $top . '</div></div>'; continue; }
         $i = count($cards);
-        $cards[] = ['title' => $m['title'], 'when' => $m['date'] . ($m['time'] !== '' ? ', ' . $m['time'] : ''), 'where' => trim($s0['v'] . ($s0['s'] !== '' && $b['kind'] === 'transfer' ? ', ' . $s0['s'] : '')),
-            'pax' => $m['meta'][0]['v'] . ' ' . mb_strtolower($m['meta'][0]['k']), 'kind' => $m['kind'] . ' · ' . ptn_code($x), 'price' => ptn_mad((int)$x['price_c']), 'qr' => qr_matrix($url), 'url' => $url, 'msg' => $msg, 'wa' => ptn_wa($x),
-            'who' => $x['partner'] !== '' ? 'Pour ' . $x['partner'] : '', 'note' => $timed ? 'À accepter avant ' . ptn_short((string)$x['expires_at']) : ((int)$x['mins'] > 0 && $x['status'] === 'queued' ? 'Réponse sous ' . PTN_MINS[(int)$x['mins']] . ' dès votre tour' : 'Scannez pour voir et accepter'),
+        $cards[] = ['title' => $xm['title'], 'when' => $xm['date'] . ($xm['time'] !== '' ? ', ' . $xm['time'] : ''), 'where' => trim($x0['v'] . ($x0['s'] !== '' && $b['kind'] === 'transfer' ? ', ' . $x0['s'] : '')),
+            'pax' => $xm['meta'][0]['v'] . ' ' . mb_strtolower($xm['meta'][0]['k']), 'kind' => $xm['kind'] . ' · ' . ptn_code($x), 'price' => ptn_mad((int)$x['price_c']), 'qr' => qr_matrix($url), 'url' => $url, 'msg' => $msg, 'wa' => ptn_wa($x),
+            'rtl' => $xl === 'ar', 'lab' => mb_strtoupper($xt['kick']), 'amt' => mb_strtoupper($xt['i_amt']),
+            'who' => $x['partner'] !== '' ? ptn_fill($xt['for'], ['name' => $x['partner']]) : '',
+            'note' => $timed ? ptn_fill($xt['i_until'], ['at' => ptn_short((string)$x['expires_at'], $xl)]) : ((int)$x['mins'] > 0 && $x['status'] === 'queued' ? ptn_fill($xt['i_soon'], ['t' => PTN_MINS[(int)$x['mins']]]) : $xt['scan']),
             'file' => 'mission-' . strtolower(ptn_code($x)) . '.png'];
-        $mail = 'mailto:' . rawurlencode(ptn_email($x)) . '?subject=' . rawurlencode('Proposition de mission · ' . $m['title']) . '&body=' . rawurlencode($msg);
+        $mail = 'mailto:' . rawurlencode(ptn_email($x)) . '?subject=' . rawurlencode($xt['kick'] . ' · ' . $xm['title']) . '&body=' . rawurlencode($msg);
         $body = '<canvas class="ptn-cv" width="1080" height="1350" aria-label="Image de la proposition avec code QR pour ' . h($nm) . '"></canvas>'
           . '<button type="button" class="sv-btn ptn-wa ptn-big" data-a="wa">Envoyer par WhatsApp</button>'
           . '<button type="button" class="sv-btn ptn-big" data-a="cp">Copier le lien</button>'

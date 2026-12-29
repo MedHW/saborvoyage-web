@@ -5,12 +5,12 @@
 var API=/^essai\./i.test(location.hostname)?'https://admin-essai.saborvoyage.com':'https://admin.saborvoyage.com';
 var m=location.pathname.match(/\/p\/([A-Za-z0-9_-]{43})\/?$/),tok=m?m[1]:'';
 var LS=['fr','ar','en','es'],root=document.getElementById('pp'),nav=document.getElementById('pp-lang');
-var lang=(function(){var q=(location.search.match(/[?&]l=([a-z]{2})/)||[])[1],s='';try{s=localStorage.getItem('sv-pl')||''}catch(e){}
-  var n=(navigator.language||'fr').slice(0,2).toLowerCase();return [q,s,n,'fr'].filter(function(x){return LS.indexOf(x)>=0})[0]})();
+/* Langue : celle que le partenaire choisit ici (ou ?l= dans l'adresse) ; sinon le serveur ouvre le lien dans la langue fixée par Sabor Voyage pour lui. */
+var lang=(function(){var q=(location.search.match(/[?&]l=([a-z]{2})/)||[])[1];return LS.indexOf(q)>=0?q:''})(),navl=(navigator.language||'fr').slice(0,2).toLowerCase();
 var S=null,err='',busy=false,sure=false,keep={ck:false,em:''},end=0,clock=0;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function call(body){
-  return fetch(API+'/api/p/'+tok+(body?'':'?l='+lang),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+  return fetch(API+'/api/p/'+tok+(body?'':(lang?'?l='+lang:'?n='+encodeURIComponent(navl))),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
     .then(function(r){return r.json().then(function(j){return {code:r.status,j:j}})});
 }
 function help(){var c=S.contact||{},t=S.t;
@@ -50,14 +50,14 @@ function load(){
   if(!tok){S={status:'off',lang:'fr',dir:'ltr',t:{st_off:'Proposition retirée',off_h:'Cette proposition n’est plus disponible.',off_p:'',help:'Sabor Voyage'},contact:{}};draw();return}
   call(null).then(function(r){S=r.j;arm();draw()},function(){root.innerHTML='<p class="pp-load">Connexion impossible. Réessayez dans un instant.</p>'});
 }
-nav.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.dataset.l===lang)return;lang=b.dataset.l;try{localStorage.setItem('sv-pl',lang)}catch(x){}snap();err='';sure=false;load()});
+nav.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||(S&&b.dataset.l===S.lang))return;lang=b.dataset.l;snap();err='';sure=false;load()});
 root.addEventListener('submit',function(e){e.preventDefault();if(busy||!S||S.status!=='wait')return;snap();
   if(!keep.ck){err=S.t.err_agree;draw();return}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(keep.em.trim())){err=S.t.err_email;draw();return}
   busy=true;err='';draw();
-  call({do:'accept',agree:true,email:keep.em.trim(),l:lang}).then(function(r){busy=false;if(r.j&&r.j.status){S=r.j;arm()}else err=(r.j&&r.j.error)||S.t.err_net;if(r.code===410)return load();draw()},function(){busy=false;err=S.t.err_net;draw()})});
+  call({do:'accept',agree:true,email:keep.em.trim(),l:S.lang}).then(function(r){busy=false;if(r.j&&r.j.status){S=r.j;arm()}else err=(r.j&&r.j.error)||S.t.err_net;if(r.code===410)return load();draw()},function(){busy=false;err=S.t.err_net;draw()})});
 root.addEventListener('click',function(e){if(!e.target.closest('#pp-no')||busy)return;snap();
   if(!sure){sure=true;draw();return}
-  busy=true;call({do:'decline',l:lang}).then(function(r){busy=false;sure=false;if(r.j&&r.j.status){S=r.j;arm()}draw()},function(){busy=false;err=S.t.err_net;draw()})});
+  busy=true;call({do:'decline',l:S.lang}).then(function(r){busy=false;sure=false;if(r.j&&r.j.status){S=r.j;arm()}draw()},function(){busy=false;err=S.t.err_net;draw()})});
 load();
 })();
