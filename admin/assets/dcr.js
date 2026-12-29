@@ -5,8 +5,22 @@
   var lang = function () { var l = (document.documentElement.lang || 'fr').slice(0, 2); return MSG.pick[l] ? l : 'fr'; }, t = function (k) { return MSG[k][lang()]; };
   var ses = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
+  /* Minimap du trajet : sous les champs de lieu, dès qu'un lieu est choisi (une seule carte, tracé routier si les deux sont choisis) */
+  function pt(f, n) { var h = f.elements[n]; if (!h || !h.value) return null; try { var p = JSON.parse(h.value); return p && p.lat != null && p.lng != null ? p : null; } catch (e) { return null; } }
+  function mapUpdate(f) {
+    var slot = f.querySelector('[data-map]'); if (!slot || !window.Route) return;
+    var ks = slot.getAttribute('data-map').split(','), a = pt(f, ks[0]), b = ks[1] ? pt(f, ks[1]) : null, key = (a ? a.lat + ',' + a.lng : '') + '>' + (b ? b.lat + ',' + b.lng : '');
+    slot._k = key; var m = Route.live(slot);
+    if (!(a && b)) return m.set(a || null, b || null);
+    m.set(a, b);
+    Route.drive(a, b).then(function (r) {
+      if (slot._k !== key || !r || !r.exact || !(r.min > 0)) return;
+      var mn = Math.round(r.min); m.set(a, b, { time: mn >= 60 ? Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0') : mn + ' min', km: Math.round(r.km) + ' km' });
+    }, function () {});
+  }
   function bindPlace(box) {
     if (box._dcp) return; box._dcp = 1;
+    var form = box.closest('form'), map = function () { if (form) mapUpdate(form); };
     var inp = box.querySelector('[role=combobox]'), hid = box.querySelector('input[type=hidden]'), ul = box.querySelector('ul'), list = [], at = -1, timer = 0, turn = 0;
     function mark() { inp.classList.toggle('ok', !!hid.value); inp.setCustomValidity(inp.value.trim() && !hid.value ? t('pick') : ''); }
     function close() { ul.hidden = true; at = -1; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); }
@@ -31,13 +45,13 @@
     }
     function choose(p) {
       turn++; clearTimeout(timer); inp.value = p.name; close();
-      var set = function (x) { hid.value = JSON.stringify({ id: p.id, name: p.name, city: x.city || p.city || '', type: p.type, lat: x.lat, lng: x.lng }); mark(); };
+      var set = function (x) { hid.value = JSON.stringify({ id: p.id, name: p.name, city: x.city || p.city || '', type: p.type, lat: x.lat, lng: x.lng }); mark(); map(); };
       if (p.lat) return set(p);
       set({}); var me = turn;   // le serveur retrouve lui-même les coordonnées ; ici on les garde au cas où Google ne répondrait pas
       fetch('/api/lieux?' + new URLSearchParams({ id: p.id.slice(2), s: ses, l: lang() })).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) { if (x && me === turn) set(x); }, function () {});
       ses = Math.random().toString(36).slice(2) + Date.now().toString(36);
     }
-    inp.addEventListener('input', function () { hid.value = ''; mark(); search(); });
+    inp.addEventListener('input', function () { hid.value = ''; mark(); map(); search(); });
     inp.addEventListener('focus', function () { if (inp.value && !hid.value) search(); });
     inp.addEventListener('blur', function () { setTimeout(close, 150); });
     inp.addEventListener('keydown', function (e) {
