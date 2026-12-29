@@ -43,7 +43,7 @@ function from(r,only){
   for(let i=0;i<MONTHS&&U.length;i++){
     const n=new Date(y,m+1,0).getDate();let w=null;
     for(const u of U){const bl=((SV.cal||{})[r.id+'--'+u.id]||{}).blocks||[],base=+u.p;
-      const w=win(u);for(let d=1;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d);if(s<today||s<w.first||(w.last&&s>w.last)||taken(bl,s))continue;const p=nightP(r,u,s);
+      const ru=win(u);for(let d=1;d<=n;d++){const s=y+'-'+pad(m+1)+'-'+pad(d);if(s<today||s<ru.first||(ru.last&&s>ru.last)||taken(bl,s))continue;const p=nightP(r,u,s);
         if(p>0&&(!w||p<w.p||(p===w.p&&base>w.base)))w={p,base}}}
     if(w)return {p:w.p,base:w.base,pct:w.p<w.base?Math.max(1,Math.round((1-w.p/w.base)*100)):0,mo:IN+new Intl.DateTimeFormat(TAG,{month:'long'}).format(new Date(y,m,1,12))};
     if(++m>11){m=0;y++}
@@ -87,7 +87,7 @@ function view(host,B,done){
     const src=info&&info.linked&&info.linked.length;
     let sync='';
     if(info&&info.live){const mn=info.age==null?null:Math.max(1,Math.round(info.age/60));
-      sync='<p class="av-sync"><i aria-hidden="true"></i><span>'+(src?'Synchronisé avec Airbnb et Booking':'Calendrier à jour')+'</span>'+(mn!=null&&mn<600?' · <span>mis à jour il y a</span> <span>'+mn+'</span> <span>minutes</span>':'')+'</p>'}
+      sync='<p class="av-sync"><i aria-hidden="true"></i><span>'+(src?'Synchronisé avec Airbnb et Booking':'Calendrier à jour')+'</span>'+(mn!=null&&mn<600?' · <span>mis à jour il y a</span> <span>'+mn+'</span> <span>'+(mn>1?'minutes':'minute')+'</span>':'')+'</p>'}
     else if(info)sync='<p class="av-sync off"><span>Calendrier indisponible, réessayez dans un instant.</span></p>';
     const conv=window.CUR&&CUR.on();
     host.innerHTML='<p class="k-kick">Disponibilité</p><h2 id="k-bk-h">'+esc(it.name)+'</h2>'+

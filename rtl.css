@@ -33,7 +33,7 @@ html.rtl .find-h i.n1{margin-right:0;margin-left:8px}
 html.rtl .pill{left:auto;right:10px}
 html.rtl .mos .all{right:auto;left:12px}
 html.rtl .route em::after{right:auto;left:-2px}
-html.rtl .step .go svg,html.rtl .k-lb svg.ar{transform:scaleX(-1)}
+html.rtl .step .go svg,html.rtl .next a svg,html.rtl .k-lb svg.ar{transform:scaleX(-1)}
 @media(hover:hover){html.rtl .step:hover .go svg{transform:scaleX(-1) translateX(4px)}}
 html.rtl .ptab th,html.rtl .ptab td{text-align:left}
 html.rtl .ptab th:first-child,html.rtl .ptab td:first-child{text-align:right}

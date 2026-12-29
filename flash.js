@@ -108,7 +108,9 @@ function band(){
   const el=document.getElementById('flashband');if(!el)return;
   if(!OFF.length){el.hidden=true;el.innerHTML='';document.documentElement.classList.remove('has-fb');return}
   const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><span class="fl-ic">'+BOLT+'</span><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
-  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-trk" style="--fl-d:'+Math.max(18,OFF.length*9)+'s"><div class="fl-set">'+it+'</div><div class="fl-set" aria-hidden="true">'+it.replace(/<a /g,'<a tabindex="-1" ')+'</div></div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
+  /* peu d'offres : on les répète, pour que le défilé soit continu sur grand écran */
+  const rep=Math.max(1,Math.ceil(5/OFF.length)),cp=it.replace(/<a /g,'<a tabindex="-1" aria-hidden="true" '),more=cp.repeat(rep-1);
+  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-trk" style="--fl-d:'+Math.max(18,OFF.length*rep*9)+'s"><div class="fl-set">'+it+more+'</div><div class="fl-set" aria-hidden="true">'+cp+more+'</div></div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
   if(html!==last){el.innerHTML=html;last=html}
   el.hidden=false;document.documentElement.classList.add('has-fb');
 }
