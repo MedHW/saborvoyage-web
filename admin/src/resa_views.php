@@ -57,7 +57,8 @@ function rs_state(array $b): array {
     $part = (int)$b['paid_c'] < (int)$b['total_c'];
     if ($st === 'paid') {
         if (!$part) return ['paid', 'Payée', ''];
-        return $b['balance_paid_at'] ? ['paid', 'Payée', 'solde encaissé sur place'] : ['due', 'Acompte payé', 'solde à encaisser'];
+        if ($b['balance_paid_at']) return ['paid', 'Payée', isset(B_COLLECT[$b['balance_how'] ?? '']) ? 'encaissé sur place · ' . B_COLLECT[$b['balance_how']] : 'solde encaissé sur place'];
+        return (int)$b['paid_c'] > 0 ? ['due', 'Acompte payé', 'solde à encaisser'] : ['due', 'À encaisser', 'paiement sur place'];
     }
     return [$st, B_STATUS[$st] ?? $st, ''];
 }
@@ -115,9 +116,11 @@ function resa_list(array $u): never {
     $pg = min($pg, max(1, (int)ceil($tot / $per)));
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($P);
     $rows = '';
-    foreach ($rs->fetchAll() as $b) {
+    $all = $rs->fetchAll(); $decl = booking_declared(array_column(array_filter($all, fn($b) => balance_c($b) > 0), 'ref'));
+    foreach ($all as $b) {
         $b['d'] = json_decode((string)$b['details'], true) ?: [];
         [$sk, , $sn] = rs_state($b);
+        if ($sk === 'due' && ($dx = $decl[$b['ref']] ?? [])) { $lx = end($dx); $sn = $lx['cat'] === 'unpaid' ? 'le chauffeur signale : non payé' : ($lx['status'] === 'ok' ? 'encaissé en partie par le chauffeur' : 'encaissé par le chauffeur, à valider'); }
         $bal = balance_c($b);
         $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
         $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
@@ -195,12 +198,9 @@ function resa_detail(array $u, string $ref): never {
         $a = (string)($_POST['do'] ?? ''); $ok = null; $now = now_utc();
         if (!csrf_ok($_POST['csrf'] ?? null)) $err = 'Session expirée : rechargez la page et recommencez.';
         elseif (!can_edit($u)) $err = 'Votre rôle est en lecture seule.';
-        elseif ($a === 'balance') {
-            $n = q("UPDATE bookings SET balance_paid_at=?, updated_at=? WHERE id=? AND status='paid' AND balance_paid_at IS NULL AND paid_c<total_c", [$now, $now, $b['id']])->rowCount();
-            if ($n) {
-                audit('solde_encaisse', $u, 'booking', $ref, rs_mad((int)$b['total_c'] - (int)$b['paid_c']) . ' encaissés sur place'); $ok = 'Solde marqué comme encaissé.';
-                try { ensure_bureau_schema(); invoice_after_payment(booking_get($ref), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
-            } else $err = 'Rien à encaisser : le solde est déjà marqué comme encaissé.';
+        elseif ($a === 'balance') {   // même porte que l'application : booking_collect()
+            $res = booking_collect($b, (string)($_POST['how'] ?? ''), ['id' => $u['id'] ?? null, 'username' => (string)$u['username'], 'name' => (string)($u['name'] ?? $u['username'])]);
+            $ok = $res['ok'] ?? null; $err = $res['err'] ?? '';
         } elseif ($a === 'cancel' && $b['status'] === 'paid') {   // payée : l'annulation passe par Modifications (item, e-mail, remboursement ou montant conservé)
             $err = 'Une réservation payée s\'annule dans « Modifications ».' . (dgm_role_manual($u) ? '' : ' Seul le propriétaire peut le faire.');
         } elseif ($a === 'cancel') {
@@ -248,7 +248,6 @@ function resa_detail(array $u, string $ref): never {
     $btn = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post"' . ($conf ? ' data-c="' . h($conf) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
     $acts = '';
     if ($ed) {
-        if ($bal > 0) $acts .= $btn('balance', 'Marquer le solde comme encaissé (' . h(rs_mad($bal)) . ')', 'sv-btn', 'Confirmer que le client a bien payé ' . rs_mad($bal) . ' sur place ? Une facture de solde sera envoyée.');
         if ($b['status'] === 'paid') { ensure_done_column(); $dn = q('SELECT done_at FROM bookings WHERE id=?', [$b['id']])->fetch()['done_at'] ?? null; $acts .= $dn === null ? $btn('done', 'Marquer le service comme réalisé', 'sv-btn', 'Confirmer que le service (séjour, excursion ou transfert) a bien été effectué ?') : $btn('undone', 'Service réalisé le ' . h(substr((string)$dn, 0, 10)) . ' · annuler', 'sv-btn ghost', 'Remettre ce service « à réaliser » ?'); }
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
         if (dgm_role_view($u)) $acts .= '<a class="sv-btn ghost" href="/modifications/' . h($ref) . '">' . (dgm_role_manual($u) && $b['status'] === 'paid' ? 'Modifier ou annuler' : 'Modifications') . (($nm = count(dgm_list($ref))) ? ' (' . $nm . ')' : '') . '</a>';
@@ -263,9 +262,25 @@ function resa_detail(array $u, string $ref): never {
     if ($b['status'] === 'paid') { $wc = wa_link($b, wa_confirm_text($b)); $lg = rem_legs($b); $wr = $lg ? wa_link($b, rem_text_plain(rem_content($b, (string)reset($lg)), $b, true)) : null;
         if ($wc) $acts .= '<a class="sv-btn ghost" href="' . h($wc) . '" target="_blank" rel="noopener">Confirmation par WhatsApp</a>';
         if ($wr) $acts .= '<a class="sv-btn ghost" href="' . h($wr) . '" target="_blank" rel="noopener">Rappel par WhatsApp</a>'; }
+    // cobro en mano: importe a la vista y un botón por forma de cobro (un solo gesto, con confirmación)
+    $collect = '';
+    if ($ed && $bal > 0) {
+        $collect = '<form method="post" class="rs-col" data-c="' . h('Confirmer que le client a bien payé ' . rs_mad($bal) . ' sur place ? Une facture de solde sera envoyée.') . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="balance">'
+          . '<div><small>Reste à encaisser sur place</small><b>' . h(rs_mad($bal)) . '</b></div><p>Le client a payé ? Marquez-le ici.</p><span>';
+        foreach (B_COLLECT as $ck => $cl) $collect .= '<button class="sv-btn' . ($ck === 'cash' ? '' : ' ghost') . '" name="how" value="' . $ck . '">Encaissé · ' . h($cl) . '</button>';
+        $collect .= '</span></form>';
+    }
+    // lo que el chófer declaró al cerrar su tarea: se ve aquí en cuanto lo envía, antes incluso de que dirección valide
+    $declH = '';
+    foreach (booking_declared([$ref])[$ref] ?? [] as $x) {
+        $stt = ['ok' => ['validé', 'ok'], 'sent' => ['à valider', 'warn'], 'back' => ['renvoyé au chauffeur', 'warn'], 'run' => ['en cours', 'mute']][$x['status']] ?? [$x['status'], 'mute'];
+        $declH .= '<li><b>' . h($x['who']) . '</b><span>' . ($x['cat'] === 'unpaid' ? 'Le client n\'a pas payé' . ($x['body'] !== '' ? ' : ' . h($x['body']) : '') : h(rs_mad((int)$x['amount'], $x['cur'])) . ' · ' . h(B_COLLECT[$x['cat']] ?? $x['cat'])) . '</span><time>' . h(rs_dt($x['at'])) . '</time>'
+          . ($x['status'] === 'sent' && function_exists('suivi_ok') && suivi_ok($u) ? '<a class="tg warn" href="/suivi?s=sent">à valider</a>' : '<i class="tg ' . $stt[1] . '">' . h($stt[0]) . '</i>') . '</li>';
+    }
+    if ($declH !== '') $declH = '<section class="rs-decl"><h2>Déclaré par le chauffeur</h2><ul>' . $declH . '</ul>' . ($bal > 0 ? '<p>La réservation passe « encaissée » toute seule quand le service est validé et que tout le reste a été encaissé.</p>' : '') . '</section>';
     // lo que hay que hacer, dicho en una frase
     $todo = '';
-    if ($sk === 'due') $todo = 'Le client a payé l\'acompte en ligne. Il reste <b>' . h(rs_mad($bal)) . '</b> à encaisser sur place.';
+    if ($sk === 'due') $todo = $ed ? '' : ((int)$b['paid_c'] > 0 ? 'Le client a payé l\'acompte en ligne. ' : '') . 'Il reste <b>' . h(rs_mad($bal)) . '</b> à encaisser sur place.';   // avec le droit de modifier, le bloc d'encaissement le dit déjà
     elseif ($sk === 'pending') $todo = 'Le client n\'a pas encore payé. Si le paiement a été fait, utilisez « Vérifier auprès de Payzone ».';
     elseif ($sk === 'expired') $todo = 'Le client n\'a pas payé dans le délai : les dates ne sont plus retenues.';
     elseif ($sk === 'failed') $todo = 'La banque a refusé le paiement. Le client peut réessayer depuis le site.';
@@ -279,6 +294,7 @@ function resa_detail(array $u, string $ref): never {
     if ($b['kind'] === 'transfer' && !empty($d['from'])) {
         $svc[] = ['Trajet retenu', (int)($d['km'] ?? 0) . ' km · ' . (($d['tkind'] ?? '') === 'city' ? 'tarif ville' : 'tarif aéroport') . (!empty($d['map']) && str_starts_with((string)$d['map'], 'http') ? ' · <a href="' . h($d['map']) . '" target="_blank" rel="noopener">voir la carte</a>' : '')
           . '<small>Départ : ' . h(($d['from']['name'] ?? '') . ' (' . ($d['from']['city'] ?? '') . ', ' . ($d['from']['src'] ?? '') . ')') . '<br>Arrivée : ' . h(($d['to']['name'] ?? '') . ' (' . ($d['to']['city'] ?? '') . ', ' . ($d['to']['src'] ?? '') . ')') . '</small>'];
+        if (!empty($d['lux_c'])) $svc[] = ['Supplément hôtel de luxe', h((string)($d['lux_n'] ?? '')) . ' · + ' . (int)round($d['lux_c'] / 100) . ' MAD par trajet (compris dans le total)'];
     }
     if ($b['kind'] === 'acc' && !empty($d['surge'])) { $sg = ''; foreach ($d['surge'] as $w) $sg .= '<small>+' . (int)$w['pct'] . ' % · ' . h((string)$w['n']) . ' · ' . (int)$w['nights'] . ' nuit' . ((int)$w['nights'] > 1 ? 's' : '') . '</small>'; $svc[] = ['Prix majoré', 'Hausse automatique sur une partie du séjour' . $sg]; }   // motif de la hausse : admin seulement, jamais au client
     foreach ($d['notes'] ?? [] as $nt) $svc[] = ['Remarque', h((string)$nt)];
@@ -288,7 +304,7 @@ function resa_detail(array $u, string $ref): never {
     if ($b['charge_currency'] !== $b['currency']) $pay[] = ['Débité', h(rs_mad((int)$b['charge_c'], $b['charge_currency']))];
     $pay[] = ['Passerelle', h($b['gateway'] === 'sandbox' ? 'Simulation (TEST)' : ucfirst($b['gateway']) . (b_test($b) ? ' · compte de TEST' : '')) . ($b['gw_tx'] ? '<small>Transaction ' . h($b['gw_tx']) . '</small>' : '')];
     if ($b['paid_at']) $pay[] = ['Payée le', h(rs_dt($b['paid_at']))];
-    if ($b['balance_paid_at']) $pay[] = ['Solde encaissé le', h(rs_dt($b['balance_paid_at']))];
+    if ($b['balance_paid_at']) $pay[] = ['Solde encaissé le', h(rs_dt($b['balance_paid_at'])) . (!empty($b['balance_how']) || !empty($b['balance_by']) ? '<small>' . h(implode(' · ', array_filter([B_COLLECT[$b['balance_how'] ?? ''] ?? '', !empty($b['balance_by']) ? 'par ' . $b['balance_by'] : '']))) . '</small>' : '')];
     $iv = '';
     try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) $iv .= '<a href="/bureaucratie/facture/' . h($i0['number']) . '">' . h($i0['number']) . '</a> <small>' . h(fmoney((int)$i0['ttc_c'], $i0['currency'])) . '</small><br>'; } catch (Throwable $e) {}
     $pay[] = ['Factures', $iv ?: '<span class="mute">Aucune pour l\'instant</span>'];
@@ -308,6 +324,7 @@ function resa_detail(array $u, string $ref): never {
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
+      . $collect . $declH
       . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'

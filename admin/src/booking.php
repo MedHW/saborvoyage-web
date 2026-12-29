@@ -1,15 +1,18 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
+require_once __DIR__ . '/flash.php';   // ofertas flash: price_booking() y exc_price() las leen
 /* Reservas: esquema, precio calculado en el servidor, creacion, confirmacion de pago (idempotente),
    correos y bloqueo de calendario. El navegador nunca decide si una reserva esta pagada:
    solo la verificacion servidor-a-servidor con la pasarela (src/pay.php) cambia el estado. */
 require_once __DIR__ . "/geo.php";   // posición Google Maps de los alojamientos (enlace en el bono)
 
 const B_STATUS = ['pending' => 'En attente de paiement', 'paid' => 'Payée', 'failed' => 'Paiement refusé', 'expired' => 'Expirée', 'cancelled' => 'Annulée', 'refunded' => 'Remboursée'];
-const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'];
+const B_KIND = ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voiture'];
 require_once __DIR__ . '/promo.php';
 require_once __DIR__ . '/essai.php';
 require_once __DIR__ . '/chauf.php';
+require_once __DIR__ . '/rent.php';
 require_once __DIR__ . '/ambassadors.php';
 
 function pay_cfg(): array {
@@ -31,26 +34,71 @@ function admin_base(): string {
 }
 /** Idioma de la web que tenia el cliente al reservar: el que envia la pagina (ruta /en /es /ar); si falta o no vale, la ruta de la pagina de origen (Referer); si no, FR. */
 function booking_lang(array $in): string {
-    $ok = ['fr', 'en', 'es', 'ar'];
+    $ok = SITE_LANGS;
     $l = is_string($in['lang'] ?? null) ? strtolower(trim($in['lang'])) : '';
-    if (preg_match('/^(fr|en|es|ar)([-_]|$)/', $l, $m)) $l = $m[1];
+    if (preg_match('/^(fr|en|es|ar|de|ru|zh|ja|ko)([-_]|$)/', $l, $m)) $l = $m[1];
     if (in_array($l, $ok, true)) return $l;
     $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
-    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
+    if ($ref !== '' && preg_match('#^https?://[^/]+/(en|es|ar|de|ru|zh|ja|ko)(/|$|\?)#i', $ref, $m)) return strtolower($m[1]);
     return 'fr';
 }
 /** Prefijo de ruta de la web publica para un idioma ('' para FR). */
-function lang_prefix(string $lang): string { return in_array($lang, ['en', 'es', 'ar'], true) ? '/' . $lang : ''; }
+function lang_prefix(string $lang): string { return $lang !== 'fr' && in_array($lang, SITE_LANGS, true) ? '/' . $lang : ''; }
 function public_base(): string { return rtrim(cfg()['public_url'] ?? 'https://saborvoyage.com/', '/'); }
 function money(int $c, string $cur = 'MAD'): string { return number_format($c / 100, 2, ',', ' ') . ' ' . ($cur === 'EUR' ? '€' : $cur); }
 /** Clé du calendrier de prix d'une attraction (doc `px`) : une clé par formule. Le préfixe « x- » la sépare des logements. */
 function exc_px_key(string $id, string $mode): string { return 'x-' . $id . ($mode === 'grp' ? '-g' : '') . '--u'; }
-/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier (attractions seulement).
+/** Prix de base par personne le jour $date : valeur par défaut de la fiche, ou prix du jour / de la saison du calendrier.
  *  Règle commune avec px.js : prix du jour > saison > prix par défaut. Sans date, c'est le prix par défaut. */
 function exc_day_base(array $x, string $mode, string $date = ''): float {
     $def = (float)($mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? $x['g'] : ($x['p'] ?? 0));
-    if ($date === '' || ($x['t'] ?? 'exc') !== 'att' || $def <= 0) return $def;
+    if ($date === '' || $def <= 0) return $def;
     try { return px_night(doc_get('px', exc_px_key((string)$x['id'], $mode === 'grp' && (float)($x['g'] ?? 0) > 0 ? 'grp' : 'priv')), $def, $date); } catch (Throwable $e) { return $def; }
+}
+/** Jour fermé à la réservation (doc `px` de la formule privée/unique, liste `off`) : valable pour les deux formules. */
+function exc_closed(array $x, string $date): bool {
+    if ($date === '') return false;
+    try { $d = doc_get('px', exc_px_key((string)$x['id'], 'priv')); return !empty($d['off'][$date]); } catch (Throwable $e) { return false; }
+}
+/* ---------- Places par jour (champ `cap` de la fiche ; vide = sans limite) ----------
+   Toutes les personnes réservées ce jour-là comptent, en groupe ou en privé, y compris les réservations externes saisies par l'équipe. */
+function exc_cap(array $x): int { return max(0, min(500, (int)($x['cap'] ?? 0))); }
+/** Personnes déjà réservées par jour : ['2027-01-10' => 6, …]. Comptent les réservations payées et celles dont le paiement est en cours (délai hold_minutes).
+ *  $exceptRef : la réservation que l'on modifie ; $exceptMail : le même client qui recommence un paiement abandonné ; $before : seulement les réservations plus anciennes que cet id. */
+function exc_taken(string $id, string $from, string $to, string $exceptRef = '', string $exceptMail = '', int $before = 0): array {
+    ensure_booking_schema();
+    $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']); $o = [];
+    $rows = q("SELECT id, ref, status, email, starts_on, details FROM bookings WHERE kind='exc' AND item_id=? AND starts_on>=? AND starts_on<=? AND (status='paid' OR (status='pending' AND updated_at>?))" . (essai_env() ? '' : ' AND is_test=0'), [$id, $from, $to, $hold])->fetchAll();
+    foreach ($rows as $r) {
+        if ($r['ref'] === $exceptRef || ($before && (int)$r['id'] >= $before)) continue;
+        if ($exceptMail !== '' && $r['status'] === 'pending' && mb_strtolower((string)$r['email']) === mb_strtolower($exceptMail)) continue;
+        $d = json_decode((string)$r['details'], true) ?: [];
+        $o[$r['starts_on']] = ($o[$r['starts_on']] ?? 0) + max(1, (int)($d['people'] ?? 1));
+    }
+    return $o;
+}
+/** Places encore libres ce jour-là, ou null si la fiche n'a pas de limite. */
+function exc_left(array $x, string $date, string $exceptRef = '', string $exceptMail = '', int $before = 0): ?int {
+    $cap = exc_cap($x); if (!$cap) return null;
+    return max(0, $cap - (exc_taken((string)$x['id'], $date, $date, $exceptRef, $exceptMail, $before)[$date] ?? 0));
+}
+/** Refuse une réservation qui dépasse les places du jour. */
+function exc_seat_check(?int $left, int $n, int $min = 1): void {
+    if ($left === null || $n <= $left) return;
+    if ($left < max(1, $min)) throw new BookingError('Complet ce jour-là. Choisissez une autre date.', 409, ['code' => 'full', 'left' => 0]);
+    throw new BookingError($left === 1 ? 'Plus qu\'une place ce jour-là.' : 'Plus que ' . $left . ' places ce jour-là.', 409, ['code' => 'seats', 'left' => $left]);
+}
+/** Ce que le site public a le droit de savoir : le nombre exact seulement quand il limite le choix du client (20 places ou moins), sinon un pourcentage arrondi. */
+function exc_seat_state(int $cap, int $taken): array {
+    $left = max(0, $cap - $taken); $o = [];
+    if ($left <= 20) $o['l'] = $left;
+    if ($left >= 10 && $left * 2 <= $cap) $o['p'] = max(10, (int)round($left / $cap * 10) * 10);
+    return $o;
+}
+function exc_places_public(array $x): array {
+    $cap = exc_cap($x); if (!$cap) return ['z' => new stdClass(), 'd' => new stdClass()];
+    $d = []; foreach (exc_taken((string)$x['id'], today_ma(), gmdate('Y-m-d', time() + 460 * 86400)) as $k => $n) $d[$k] = (object)exc_seat_state($cap, $n);
+    return ['z' => (object)exc_seat_state($cap, 0), 'd' => (object)$d];
 }
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
@@ -63,7 +111,29 @@ function exc_price(array $x, string $today, string $mode = '', string $date = ''
         $from = (string)($pr['from'] ?? ''); $to = (string)($pr['to'] ?? '');
         if ($v >= 1 && $v <= 90 && ($from === '' || $today >= $from) && ($to === '' || $today <= $to)) $pct = $v;
     }
-    return ['base_c' => $base, 'pct' => $pct, 'price_c' => $pct ? (int)round($base * (100 - $pct) / 100) : $base];
+    $price = $pct ? (int)round($base * (100 - $pct) / 100) : $base; $fid = '';
+    /* offre flash (flash.php) : seule la meilleure remise s'applique, sans cumul avec la promotion fixe */
+    if ($date !== '' && $base > 0 && ($fo = flash_best('exc', (string)($x['id'] ?? ''), '', $date, $base / 100)) && $fo['pct'] > $pct + 1e-9) {
+        $fp = ($fo['mode'] === 'fix') ? (int)round((float)$fo['v'] * 100) : flash_cents($base / 100, (float)$fo['v']);
+        if ($fp < $price) { $price = $fp; $pct = round(100 * (1 - $fp / $base), 2); $fid = (string)$fo['id']; }
+    }
+    return ['base_c' => $base, 'pct' => $pct, 'price_c' => $price] + ($fid !== '' ? ['flash' => $fid] : []);
+}
+/** Formule privée à prix fixe : `p` est alors le prix pour 1 à `pn` personnes et `pe` les frais par voyageur supplémentaire.
+ *  Sans `pe` dans la fiche, le prix privé reste par personne (fiches d'avant). Ne vaut jamais pour la formule en groupe. */
+function exc_fix(array $x, string $mode): ?array {
+    if ($mode === 'grp' && (float)($x['g'] ?? 0) > 0) return null;
+    if (!isset($x['pe']) || !is_numeric($x['pe']) || (float)$x['pe'] < 0) return null;
+    return ['incl' => max(1, min(20, (int)($x['pn'] ?? 1))), 'extra' => (float)$x['pe']];
+}
+/** Total d'une excursion pour $n personnes, en centimes : par personne, ou prix fixe + voyageurs supplémentaires (exc_fix).
+ *  La promotion fixe s'applique aux deux montants. Même règle que K.etotal (kit.js). */
+function exc_total(array $x, string $today, string $mode, string $date, int $n): array {
+    $e = exc_price($x, $today, $mode, $date); $f = exc_fix($x, $mode);
+    if (!$f) return $e + ['fix' => null, 'total_c' => $e['price_c'] * $n];
+    $ex = max(0, $n - $f['incl']); $eb = (int)round($f['extra'] * 100);
+    $ec = $e['pct'] ? (int)round($eb * (100 - $e['pct']) / 100) : $eb;
+    return $e + ['fix' => ['incl' => $f['incl'], 'extra_n' => $ex, 'extra_c' => $ec], 'total_c' => $e['price_c'] + $ex * $ec];
 }
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
@@ -174,7 +244,7 @@ function nights_between(string $a, string $b): int { return (int)round((strtotim
 function new_ref(string $kind): string {
     $al = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     for ($t = 0; $t < 20; $t++) {
-        $r = 'SV-' . ['transfer' => 'T', 'acc' => 'L', 'exc' => 'E', 'chauf' => 'C'][$kind];
+        $r = 'SV-' . ['transfer' => 'T', 'acc' => 'L', 'exc' => 'E', 'chauf' => 'C', 'rent' => 'V'][$kind];
         for ($i = 0; $i < 6; $i++) $r .= $al[random_int(0, strlen($al) - 1)];
         if (!q('SELECT 1 FROM bookings WHERE ref=?', [$r])->fetch()) return $r;
     }
@@ -215,9 +285,27 @@ function tarif_conf(): array {
     $special = [];
     $sp0 = is_array($c['special'] ?? null) ? $c['special'] : array_map(fn($p) => ['from' => ['t' => $p[0], 'v' => $p[1]], 'to' => ['t' => $p[2], 'v' => $p[3]], 'price' => $p[4], 'both' => $p[5], 'on' => true], TARIF_DEFAULT_SPECIAL);
     foreach ($sp0 as $r) {
-        $end = function ($e) { $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
+        $end = function ($e) {
+            if (($e['t'] ?? '') === 'gid') { $v = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($e['v'] ?? '')); return strlen($v) < 8 ? null : ['t' => 'gid', 'v' => substr($v, 0, 200), 'n' => mb_substr(trim((string)($e['n'] ?? '')), 0, 80)]; }   /* un lieu Google précis (identifiant Google, rayon 400 m) */
+            $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
+        $pv = []; foreach (is_array($r['pv'] ?? null) ? $r['pv'] : [] as $vid => $x) { $x = (int)round((float)str_replace(',', '.', (string)$x)); if ($x > 0 && $x < 100000) $pv[preg_replace('/[^a-z0-9_-]/i', '', (string)$vid)] = $x; }   /* prix par véhicule (sinon le prix unique de la règle) */
         $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $pr = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
-        if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
+        if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)]
+            + ($pv ? ['pv' => $pv] : []) + ($pv && is_array($r['tmp'] ?? null) && ($tp = array_filter(array_map('intval', (array)($r['tmp']['pv'] ?? [])), fn($x) => $x > 0 && $x < 100000)) && strtotime((string)($r['tmp']['until'] ?? '')) ? ['tmp' => ['pv' => $tp, 'until' => gmdate('Y-m-d\TH:i:s\Z', strtotime((string)$r['tmp']['until']))]] : []);   /* tmp : jusqu'à « until » (UTC), seuls les véhicules de tmp.pv sont proposés ; ensuite on revient à « pv » */
+    }
+    /* Supplément « hôtels de luxe » (admin : Transferts > Hôtels de luxe) : un montant ajouté à chaque trajet dont le départ OU l'arrivée est l'un de ces lieux.
+       Chaque lieu = un point (lat, lng) et un rayon en mètres ; 'ref' = le même hôtel dans le catalogue du site (ses coordonnées comptent aussi). */
+    $lx = is_array($c['lux'] ?? null) ? $c['lux'] : [];
+    $lxp = (int)round((float)str_replace(',', '.', (string)($lx['price'] ?? 50)));
+    $lux = ['on' => !in_array($lx['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'price' => $lxp > 0 && $lxp < 100000 ? $lxp : 50, 'list' => []];
+    foreach (is_array($lx['list'] ?? null) ? array_slice($lx['list'], 0, 200) : [] as $r) {
+        if (!is_array($r)) continue;
+        $la = (float)($r['lat'] ?? 0); $ln = (float)($r['lng'] ?? 0); $nm = s_clean($r['n'] ?? '', 80);
+        if ($nm === '' || !($la > 20 && $la < 37 && $ln > -18 && $ln < 0)) continue;
+        $own = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
+        $lux['list'][] = ['n' => $nm, 'lat' => round($la, 6), 'lng' => round($ln, 6), 'r' => max(50, min(1000, (int)round((float)($r['r'] ?? 200)) ?: 200)),
+                          'price' => $own > 0 && $own < 100000 ? $own : null, 'ref' => preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($r['ref'] ?? ''))),
+                          'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
     }
     /* coefficient par véhicule appliqué au prix au km (1 = le tarif de base) ; vide = calculé d'après les tranches fixes */
     $mult = [];
@@ -234,7 +322,7 @@ function tarif_conf(): array {
                         'lead_city' => $lc !== null && $lc >= 0 ? (int)min(10080, round($lc)) : null, 'lead_out' => $lo !== null && $lo >= 0 ? (int)min(10080, round($lo)) : null];
     }
     return ['cities' => $cities, 'lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
-            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs, 'special' => $special, 'mult' => $mult,
+            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs, 'special' => $special, 'lux' => $lux, 'mult' => $mult,
             /* trajet très court dans une même ville (hors aéroport) : prix fixe unique, tous véhicules */
             'short_on' => !in_array($c['short_on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'short_km' => max(1, min(50, (float)str_replace(',', '.', (string)($c['short_km'] ?? 5)) ?: 5)),
             'short_price' => (int)max(1, min(100000, round((float)str_replace(',', '.', (string)($c['short_price'] ?? 50)) ?: 50)))];
@@ -261,18 +349,42 @@ function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airpo
 /** Un extrémité de trajet (ville entière ou lieu du catalogue) correspond-elle à ce point ? $city = ville du point (city_of). */
 function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
     if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
+    if ($e['t'] === 'gid') { $ll = google_place_lookup($e['v']); return is_array($ll) && count($ll) === 2 && meters_between($la, $ln, $ll[0], $ll[1]) <= 400; }   /* coordonnées vérifiées par le serveur (cache puis Google) */
     $b = loc_base()[$e['v']] ?? null;
     return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
 }
-function special_fare(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?int {
+function special_rule(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?array {
     if (!$conf['special']) return null;
     $c1 = norm_txt(city_of($la1, $ln1)); $c2 = norm_txt(city_of($la2, $ln2));
     foreach ($conf['special'] as $r) {
         if (!$r['on']) continue;
-        if (tarif_end_at($r['from'], $la1, $ln1, $c1) && tarif_end_at($r['to'], $la2, $ln2, $c2)) return $r['price'];
-        if ($r['both'] && tarif_end_at($r['from'], $la2, $ln2, $c2) && tarif_end_at($r['to'], $la1, $ln1, $c1)) return $r['price'];
+        if (tarif_end_at($r['from'], $la1, $ln1, $c1) && tarif_end_at($r['to'], $la2, $ln2, $c2)) return $r;
+        if ($r['both'] && tarif_end_at($r['from'], $la2, $ln2, $c2) && tarif_end_at($r['to'], $la1, $ln1, $c1)) return $r;
     }
     return null;
+}
+function special_fare(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?int { $r = special_rule($conf, $la1, $ln1, $la2, $ln2); return $r ? $r['price'] : null; }
+/** Distance à vol d'oiseau, en mètres. */
+function meters_between(float $la1, float $ln1, float $la2, float $ln2): float {
+    $r = fn($x) => $x * M_PI / 180; $h = sin($r($la2 - $la1) / 2) ** 2 + cos($r($la1)) * cos($r($la2)) * sin($r($ln2 - $ln1) / 2) ** 2;
+    return 2 * 6371000 * asin(min(1, sqrt($h)));
+}
+/** Supplément « hôtel de luxe » d'un trajet : ['c' => dirhams, 'n' => nom de l'hôtel] ou null. Compté UNE fois par trajet, même si les deux bouts sont dans la liste (le plus élevé des deux).
+ *  Décidé d'après les coordonnées que le serveur a vérifiées, jamais d'après le nom envoyé par le navigateur. */
+function lux_fare(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?array {
+    $lx = $conf['lux'] ?? null; if (!$lx || !$lx['on'] || !$lx['list']) return null;
+    $best = null; $base = null;
+    foreach ($lx['list'] as $h) {
+        if (!$h['on']) continue;
+        $pts = [[$h['lat'], $h['lng']]];
+        if ($h['ref'] !== '') { $base ??= loc_base(); if (isset($base[$h['ref']])) $pts[] = [$base[$h['ref']]['lat'], $base[$h['ref']]['lng']]; }
+        $hit = false;
+        foreach ($pts as $p) foreach ([[$la1, $ln1], [$la2, $ln2]] as $e) if (meters_between($p[0], $p[1], $e[0], $e[1]) <= $h['r']) { $hit = true; break 2; }
+        if (!$hit) continue;
+        $c = $h['price'] ?? $lx['price'];
+        if ($best === null || $c > $best['c']) $best = ['c' => $c, 'n' => $h['n']];
+    }
+    return $best;
 }
 function near_rak_airport(float $la, float $ln): bool { $r = loc_base()['rak'] ?? null; return $r && haversine_km([$la, $ln], [$r['lat'], $r['lng']]) / 1.3 <= 3; }
 /** Kilomètres par la route. Ordre : tarif entre deux villes fixé dans l'admin, cache, Google/openrouteservice (clés), OSRM public, estimation sur la carte. Retourne [km, minutes, source]. */
@@ -332,9 +444,11 @@ function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $own = $conf['cities'][$c1] ?? [];
     $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air']
           : ($inter || $km >= $conf['out_km'] ? ($own['lead_out'] ?? $conf['lead_out']) : ($own['lead_city'] ?? $conf['lead_city']));
-    $sp = special_fare($conf, $la1, $ln1, $la2, $ln2);
-    return ['rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
-            'special' => $sp !== null,   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
+    $spr = special_rule($conf, $la1, $ln1, $la2, $ln2); $sp = $spr ? $spr['price'] : null;
+    $lux = lux_fare($conf, $la1, $ln1, $la2, $ln2);
+    return ['lux' => $lux ? $lux['c'] : 0, 'lux_n' => $lux ? $lux['n'] : '',   /* supplément hôtel de luxe, par trajet, en plus de n'importe quel tarif */
+            'rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
+            'special' => $sp !== null, 'pv' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']) ? $spr['tmp']['pv'] : ($spr['pv'] ?? null), 'ov' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']),   /* prix propres à chaque véhicule, si la règle en a */   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
             'short' => $sp ?? short_fare($conf, $c1, $inter, $km, near_airport($la1, $ln1) || near_airport($la2, $ln2))];
 }
 /** Prix d'un trajet, en dirhams entiers. Aéroport↔ville ou même ville : tranches fixes ; d'une ville à une autre (ou au-delà de la dernière tranche) : km × tarif au km entre villes. */
@@ -346,11 +460,13 @@ function vehicle_mult(array $conf, array $fleet, array $tarifs, string $vid): fl
     foreach ($tarifs as $bands) foreach ($bands as $b) { $a = (float)($b['p'][$ref] ?? 0); $c = (float)($b['p'][$vid] ?? 0); if ($a > 0 && $c > 0) { $sum += $c / $a; $n++; } }
     return $n ? round($sum / $n * 20) / 20 : 1.0;
 }
+/** Trajets entre villes : prix au km DÉGRESSIF (7,0 jusqu'à 100 km, 5,5 jusqu'à 200 km, 3,5 au-delà), avec le tarif au km de la ville comme échelle (7,7 = tarif de base). Renvoie des « km équivalents au tarif au km ». */
+function km_equiv(float $km): float { $a = min($km, 100); $b = max(0, min($km, 200) - 100); $c = max(0, $km - 200); return ($a * 7.0 + $b * 5.5 + $c * 3.5) / 7.7; }
 function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate, ?int $short = null, float $mult = 1.0): int {
     if ($short !== null) return $short;   /* court trajet dans une ville : prix fixe, prioritaire sur les tranches */
     usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
     if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
-    return (int)round($km * $rate * $mult);
+    return (int)round(km_equiv($km) * $rate * $mult);
 }
 function norm_txt(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s))); }
 function km_between(array $a, array $b): float { return haversine_km([$a['lat'], $a['lng']], [$b['lat'], $b['lng']]) / 1.3; }
@@ -491,9 +607,9 @@ function transfer_sanity(array $from, array $to, int $km, int $price, float $rat
     if ($raw >= 20 && $src !== 'pair' && $km < $raw * 0.85) return ['reject' => $mal, 'alerts' => []];                    /* la route ne peut pas être plus courte que la ligne droite */
     if ($raw >= 20 && $km > $raw * 2.6) $res['alerts'][] = 'Distance par la route (' . $km . ' km) très supérieure à la ligne droite (' . round($raw) . ' km) : vérifier l\'itinéraire.';
     if ($km >= 40) {                                                                                      /* prix plancher : au moins la moitié du tarif au km */
-        $floor = $km * $rate * $mult * 0.5;
+        $floor = km_equiv($km) * $rate * $mult * 0.5;
         if ($price < $floor) return ['reject' => $mal, 'alerts' => []];
-        if ($price < $km * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
+        if ($price < km_equiv($km) * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
     }
     return $res;
 }
@@ -501,7 +617,29 @@ function transfer_sanity(array $from, array $to, int $km, int $price, float $rat
 function slot_text(array $d, string $l): string {
     $m = ['h1' => ['fr' => 'Au lever du soleil', 'en' => 'At sunrise', 'es' => 'Al amanecer', 'ar' => 'عند شروق الشمس'],
           'h2' => ['fr' => 'Deux heures après le lever du soleil', 'en' => 'Two hours after sunrise', 'es' => 'Dos horas después del amanecer', 'ar' => 'بعد شروق الشمس بساعتين']];
-    return $m[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
+    return $m[$d['slot'] ?? ''][$l] ?? langx('slot')[$d['slot'] ?? ''][$l] ?? (string)($d['slot_label'] ?? '');
+}
+/* Règle de réservation d'un appartement (champs de l'unité, réglés dans l'admin) :
+   lead = jours d'avance minimum (0 = le jour même), cut = heure limite du jour même (1 à 24, 24 = sans limite, heure du Maroc),
+   from = premier jour d'arrivée possible, ahead = mois d'avance maximum (0 = sans limite). Sans règle : comme avant, dès aujourd'hui. */
+function acc_rule_clean(array $un): array {
+    $lead = max(0, min(30, (int)($un['lead'] ?? 0))); $cut = (int)($un['cut'] ?? 24); if ($cut < 1 || $cut > 24) $cut = 24;
+    $ahead = max(0, min(24, (int)($un['ahead'] ?? 0))); $from = (string)($un['from'] ?? '');
+    if (!preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $from, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) $from = '';
+    unset($un['lead'], $un['cut'], $un['from'], $un['ahead']);
+    if ($lead) $un['lead'] = $lead; elseif ($cut < 24) $un['cut'] = $cut;
+    if ($from !== '') $un['from'] = $from;
+    if ($ahead) $un['ahead'] = $ahead;
+    return $un;
+}
+/** Première et dernière date d'arrivée que la règle accepte : ['first' => Y-m-d, 'last' => Y-m-d ou null]. */
+function acc_window(array $u, ?DateTimeImmutable $now = null): array {
+    $now ??= new DateTimeImmutable('now', new DateTimeZone('Africa/Casablanca'));
+    $r = acc_rule_clean($u); $lead = (int)($r['lead'] ?? 0);
+    if (!$lead && isset($r['cut']) && (int)$now->format('G') >= $r['cut']) $lead = 1;
+    $first = $now->modify("+$lead days")->format('Y-m-d');
+    if (isset($r['from']) && $r['from'] > $first) $first = $r['from'];
+    return ['first' => $first, 'last' => isset($r['ahead']) ? $now->modify('+' . $r['ahead'] . ' months')->format('Y-m-d') : null];
 }
 function price_booking(array $in): array {
     $kind = (string)($in['kind'] ?? '');
@@ -515,11 +653,14 @@ function price_booking(array $in): array {
         $n = nights_between($a, $b);
         if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
         if ($n < 1 || $n > 60) throw new BookingError('Durée de séjour invalide (1 à 60 nuits).');
+        $w = acc_window($u);   // règle de l'appartement : avance minimum, date d'ouverture, mois d'avance
+        if (!essai_bypass() && ($a < $w['first'] || ($w['last'] !== null && $a > $w['last']))) throw new BookingError('Cette date d\'arrivée n\'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.', 400, ['code' => 'lead', 'first' => $w['first'], 'last' => $w['last']]);
         if ($c = acc_clash($r['id'], $u['id'], $a, $b, '', client_ip())) throw new BookingError('Ce logement est déjà réservé du ' . $c['a'] . ' au ' . $c['b'] . '.', 409, ['code' => 'dates']);
         $arr = (string)($in['arr'] ?? '15:00'); if (!preg_match('/^(1[5-9]|2[0-3]):[0-5]\d$|^00:00$/', $arr)) $arr = '15:00';
         $stay = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)$u['p'], $a, $b, sg_rules());
+        $stay = flash_stay($stay, (string)$r['id'], (string)$u['id'], $a, null, max(1, min(20, (int)($in['n'] ?? 2))));   // offres flash : nuit par nuit, la meilleure remise
         return ['kind' => 'acc', 'item_id' => $r['id'], 'unit_id' => $u['id'], 'label' => $r['name'] . ' · ' . $u['n'], 'starts' => $a, 'ends' => $b,
-                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
+                'total_c' => $stay['total_c'], 'details' => ['arr' => $arr, 'checkin' => '15:00', 'checkout' => '11:00', 'nights' => $n, 'unit_price' => round($stay['total_c'] / 100 / $n, 2), 'nightly' => array_map(fn($c) => $c / 100, $stay['nights_c']), 'surge' => $stay['why'], 'flash' => $stay['flash'] ?? [], 'flash_nopromo' => !empty($stay['flash_np']), 'flash_fam' => !empty($stay['flash_fam']), 'flash_perk' => trim((!empty($stay['flash_tr']) ? 'Transfert inclus : aéroport ou gare vers le logement, et retour à l\'aéroport. ' : '') . (!empty($stay['flash_fam']) ? 'Offre réservée aux familles et aux couples mariés.' : '')), 'guests' => max(1, min(20, (int)($in['n'] ?? 2)))]];
     }
     if ($kind === 'exc') {
         $x = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === ($in['item'] ?? '')) $x = $e;
@@ -527,6 +668,7 @@ function price_booking(array $in): array {
         if (!empty($x['soldout'])) throw new BookingError('Cette excursion est temporairement complète. De nouvelles places arrivent bientôt.', 409, ['code' => 'soldout']);
         $d = ok_date($in['d'] ?? ''); $n = (int)($in['n'] ?? 0);
         if ($d < $today) throw new BookingError('La date est passée.');
+        if (exc_closed($x, $d)) throw new BookingError('Cette sortie n\'est pas proposée ce jour-là. Choisissez une autre date.', 409, ['code' => 'closed']);
         $two = (float)($x['g'] ?? 0) > 0; // deux formules : en groupe (g) ou privée (p, 4 personnes au maximum)
         $mode = $two ? (($in['mode'] ?? '') === 'priv' ? 'priv' : 'grp') : '';
         $max = max(1, min(20, (int)($x['max'] ?? 20)));
@@ -534,8 +676,11 @@ function price_booking(array $in): array {
         $min = max(1, min($max, (int)($x['min'] ?? 1)));
         if ($n < $min) throw new BookingError('Cette sortie se réserve à partir de ' . $min . ' personnes.', 400, ['code' => 'min']);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
-        $e = exc_price($x, $today, $mode, $d);
-        $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)];
+        exc_seat_check(exc_left($x, $d, '', (string)(is_array($in['customer'] ?? null) && is_string($in['customer']['email'] ?? null) ? trim($in['customer']['email']) : '')), $n, $min);
+        $e = exc_total($x, $today, $mode, $d, $n);
+        $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'flash' => $e['flash'] ?? '', 'hotel' => s_clean($in['hotel'] ?? '', 160)];
+        /* prix fixe : `unit_price` est le prix pour les personnes incluses ; les voyageurs supplémentaires sont comptés à part */
+        if ($e['fix']) $det += ['fixed' => true, 'incl' => $e['fix']['incl'], 'extra_n' => $e['fix']['extra_n'], 'extra_price' => $e['fix']['extra_c'] / 100];
         /* horaires proposés par la fiche (ex. montgolfière : lever du soleil / deux heures après) */
         if (!empty($x['slots']) && is_array($x['slots'])) {
             $sl = null; foreach ($x['slots'] as $s) if (($s[0] ?? '') === (string)($in['slot'] ?? '')) $sl = $s;
@@ -550,9 +695,10 @@ function price_booking(array $in): array {
             $det['pickup'] = ['id' => $pl['id'], 'name' => $pl['name'], 'city' => $pl['city'], 'lat' => $pl['lat'], 'lng' => $pl['lng'], 'src' => $pl['src'], 'alert' => $pl['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pl['lat'] . ',' . $pl['lng']];
         }
         return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'] . ($mode === 'priv' ? ' · Privée' : ($mode === 'grp' ? ' · En groupe' : '')), 'starts' => $d, 'ends' => $d,
-                'total_c' => $e['price_c'] * $n, 'details' => $det];
+                'total_c' => $e['total_c'], 'details' => $det];
     }
     if ($kind === 'chauf') return chauf_price_booking($in);
+    if ($kind === 'rent') return rent_price_booking($in);
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
         $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
@@ -578,18 +724,22 @@ function price_booking(array $in): array {
         $bands = doc_get('tarif', $tk)['bands'] ?? [];
         if (!$out && !$bands) $out = true;
         $vm = vehicle_mult($conf, doc_all()['fleet'], [doc_get('tarif', 'air')['bands'] ?? [], doc_get('tarif', 'city')['bands'] ?? []], $v['id']);
-        $p = transfer_leg_price($bands, $v, $km, $out, $ti['rate'], $ti['short'], $vm);
-        $pb = transfer_leg_price($bands, $v, $km, $out, $ti['rate_back'], $ti['short'], $vm); /* retour : l'origine est l'autre ville */
+        $sh = $ti['short']; if ($ti['special'] && !empty($ti['pv'])) $sh = $ti['pv'][$v['id']] ?? ($ti['ov'] ? 0 : $sh);   /* ov : véhicule non proposé sur ce trajet */   /* trajet spécial avec un prix par véhicule */
+        $p = transfer_leg_price($bands, $v, $km, $out, $ti['rate'], $sh, $vm);
+        $pb = transfer_leg_price($bands, $v, $km, $out, $ti['rate_back'], $sh, $vm); /* retour : l'origine est l'autre ville */
         if ($p <= 0) throw new BookingError('Ce véhicule n\'est pas proposé sur ce trajet.');
         $san = $ti['special'] ? ['reject' => null, 'alerts' => []] : transfer_sanity($from, $to, $km, $p, $ti['rate'], $vm, (string)$ti['src']);   /* prix fixé à la main dans l'admin : pas de contrôle au km */
         if ($san['reject']) throw new BookingError($san['reject'], 400, ['code' => 'place']);
         $from['alert'] = array_merge($from['alert'], $san['alerts']);
-        $one = (int)round($p * 100); $back = (int)round($pb * 100);
+        $lux = (int)$ti['lux'];   /* supplément hôtel de luxe : ajouté après les contrôles de prix, une fois par trajet (donc deux fois pour un aller-retour) */
+        $one = (int)round(($p + $lux) * 100); $back = (int)round(($pb + $lux) * 100); $fo2 = null;
+        [$one, $fo1] = flash_total('trf', (string)$v['id'], $d, $one);                   // offre flash : chaque trajet à sa date
+        if ($ret) [$back, $fo2] = flash_total('trf', (string)$v['id'], $rd, $back);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one + ($ret ? $back : 0),
                 'details' => ['tkind' => $tk, 'from' => ['name' => $from['name'], 'city' => $from['city'], 'lat' => $from['lat'], 'lng' => $from['lng'], 'src' => $from['src']], 'to' => ['name' => $to['name'], 'city' => $to['city'], 'lat' => $to['lat'], 'lng' => $to['lng'], 'src' => $to['src']], 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
                               'alerts' => array_merge($from['alert'], $to['alert']), 'notes' => array_merge($from['note'], $to['note']), 'map' => map_link($from, $to),
-                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back]];
+                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'flash' => array_values(array_filter([$fo1['id'] ?? '', $fo2['id'] ?? ''])), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back] + ($lux > 0 ? ['lux_c' => $lux * 100, 'lux_n' => (string)$ti['lux_n']] : [])];
     }
     throw new BookingError('Type de réservation inconnu.');
 }
@@ -629,6 +779,13 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     try { $p = price_booking($in); } finally { essai_bypass(false); }
     $p['details']['pay_method'] = $meth;
+    /* offre flash non cumulable : aucun code promo, partenaire compris ; offre réservée aux familles : la case doit avoir été cochée */
+    if ($essaiBy === null && !empty($p['details']['flash_nopromo']) && ($pc0 = promo_norm($in['promo'] ?? '')) !== '' && !essai_is_code($pc0))
+        throw new BookingError('Cette offre n\'est pas cumulable avec les codes promo.', 422, ['code' => 'promo_flash']);
+    if (!empty($p['details']['flash_fam'])) {
+        if ($essaiBy === null && empty($in['fam_ok'])) throw new BookingError('Cochez la mention réservée aux familles et aux couples mariés pour continuer.', 422, ['code' => 'fam']);
+        $p['details']['fam_ok'] = $essaiBy === null ? 1 : 0;
+    }
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
     if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }
@@ -650,6 +807,8 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
         if ((int)q("SELECT COUNT(*) c FROM bookings WHERE kind='acc' AND status='pending' AND ip=? AND created_at>?", [$ip, $hold])->fetch()['c'] >= (int)$pc['ip_pending_acc'])
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
+    if ($p['kind'] === 'exc' && !$essai && exc_cap((array)doc_get('exc', (string)$p['item_id']))) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='exc' AND status='pending' AND LOWER(email)=? AND item_id=? AND starts_on=?", [now_utc(), mb_strtolower($mail), $p['item_id'], $p['starts']]);   // le même client qui recommence ne retient pas deux fois ses places
+    if ($p['kind'] === 'rent' && !$essai) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='rent' AND status='pending' AND LOWER(email)=? AND item_id=?", [now_utc(), mb_strtolower($mail), $p['item_id']]);   // un client qui recommence ne retient pas deux voitures
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
         throw new BookingError('Le montant à payer a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
@@ -666,7 +825,17 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     if ($promo) q('UPDATE bookings SET promo_code=?, promo_c=? WHERE ref=?', [$pcode, $disc, $ref]);
     if (gw_is_test()) q('UPDATE bookings SET is_test=1 WHERE ref=?', [$ref]);   // claves de TEST de Payzone: nace marcada como prueba
     } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
+    /* deux clients au même instant : celui dont la réservation est la plus récente laisse la place */
+    if ($p['kind'] === 'exc') {
+        $xs = doc_get('exc', (string)$p['item_id']); $me = booking_get($ref);
+        try { if ($xs && $me) exc_seat_check(exc_left(['id' => $p['item_id']] + $xs, $p['starts'], $ref, '', (int)$me['id']), (int)$p['details']['people']); }
+        catch (BookingError $e) { q("UPDATE bookings SET status='expired', note='Places prises au même moment', updated_at=? WHERE ref=?", [now_utc(), $ref]); if ($promo) promo_release($ref); throw $e; }
+    }
+    if ($p['kind'] === 'rent' && ($me = booking_get($ref)) && !rent_free((string)$p['item_id'], $p['details']['date'] . ' ' . $p['details']['time'], $p['details']['rdate'] . ' ' . $p['details']['rtime'], $ref, (int)$me['id'])) {
+        q("UPDATE bookings SET status='expired', note='Dernière voiture prise au même moment', updated_at=? WHERE ref=?", [now_utc(), $ref]); if ($promo) promo_release($ref); throw rent_full_error();
+    }
     stats_link_booking($ref, $in);
+    if (function_exists('ads_tag_booking')) ads_tag_booking($ref, $in);   // campagne publicitaire d'où vient la visite (code connu uniquement)
     $b = booking_get($ref);
     try { ensure_bureau_schema(); booking_code_assign($b); } catch (Throwable $e) {}
     audit('reservation_creee', null, 'booking', $ref, B_KIND[$p['kind']] . ' · ' . money($p['total_c']) . ' · à payer en ligne ' . money($due) . ($mode === 'dep' ? ' (acompte)' : '') . ' · ' . $name . ($promo ? ' · code ' . promo_show($pcode) . ' −' . money($disc) : ''));
@@ -701,6 +870,51 @@ function booking_get(string $ref): ?array {
     $b['d'] = json_decode((string)$b['details'], true) ?: [];
     return $b;
 }
+/* ---------- Solde encaissé sur place (espèces, TPE, virement) ----------
+   Une seule porte pour l'administration, l'application et la validation d'un service : la règle est ici, sur le serveur. */
+const B_COLLECT = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement'];
+function ensure_collect_columns(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    try { db()->query('SELECT balance_how FROM bookings LIMIT 1'); } catch (Throwable $e) {
+        foreach (['balance_how VARCHAR(10) NULL', 'balance_by VARCHAR(80) NULL'] as $c) { try { db()->exec('ALTER TABLE bookings ADD COLUMN ' . $c); } catch (Throwable $e2) {} }
+    }
+}
+/** Marque le reste d'une réservation comme encaissé sur place. $by : ['id','username','name'] de la personne de la direction. $note : précision pour l'historique.
+    Retourne ['ok' => message] ou ['err' => message]. N'encaisse jamais deux fois (UPDATE conditionnel). */
+function booking_collect(array $b, string $how, array $by, string $note = ''): array {
+    if (!isset(B_COLLECT[$how])) return ['err' => 'Choisissez le mode d\'encaissement.'];
+    ensure_collect_columns(); $now = now_utc(); $rest = max(0, (int)$b['total_c'] - (int)$b['paid_c']);
+    $who = mb_substr((string)(($by['name'] ?? '') ?: ($by['username'] ?? '')), 0, 80);
+    $n = q("UPDATE bookings SET balance_paid_at=?, balance_how=?, balance_by=?, updated_at=? WHERE id=? AND status='paid' AND balance_paid_at IS NULL AND paid_c<total_c", [$now, $how, $who, $now, $b['id']])->rowCount();
+    if (!$n) return ['err' => 'Rien à encaisser : le solde est déjà marqué comme encaissé.'];
+    audit('solde_encaisse', ['id' => $by['id'] ?? null, 'username' => (string)($by['username'] ?? '')], 'booking', (string)$b['ref'], money($rest, (string)($b['currency'] ?: 'MAD')) . ' encaissés sur place · ' . B_COLLECT[$how] . ($note !== '' ? ' · ' . $note : ''));
+    $ok = 'Solde marqué comme encaissé.';
+    try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
+    if (function_exists('app_rev_bump')) app_rev_bump();
+    return ['ok' => $ok];
+}
+/** Ce que les chauffeurs ont déclaré à la dernière étape de leur service (espèces, TPE, ou « le client n'a pas payé »), par réservation :
+    [ref => [[who, cat, amount, cur, at, status (run|sent|back|ok), body, ev], …]]. Lu tel quel dans le dossier du service : rien n'est recopié ailleurs. */
+function booking_declared(array $refs): array {
+    $refs = array_values(array_unique(array_filter($refs, fn($r) => is_string($r) && preg_match('/^SV-[A-Z0-9]{7}$/', $r)))); $o = [];
+    if (!$refs || !function_exists('ensure_task_schema')) return $o;
+    ensure_task_schema();
+    foreach (array_chunk($refs, 300) as $ch) foreach (q("SELECT r.ev, r.by_name, r.cat, r.amount, r.cur, r.body, r.created_at, t.status FROM app_rec r JOIN app_task t ON t.ev=r.ev WHERE r.kind='pay' AND r.cat IN ('cash','card','unpaid') AND SUBSTR(r.ev,1,10) IN (" . implode(',', array_fill(0, count($ch), '?')) . ') ORDER BY r.id', $ch)->fetchAll() as $r)
+        $o[substr((string)$r['ev'], 0, 10)][] = ['who' => (string)$r['by_name'], 'cat' => (string)$r['cat'], 'amount' => $r['amount'] === null ? null : (int)$r['amount'], 'cur' => (string)($r['cur'] ?: 'MAD'), 'at' => (string)$r['created_at'], 'status' => (string)$r['status'], 'body' => (string)$r['body'], 'ev' => (string)$r['ev']];
+    return $o;
+}
+/** À la validation d'un service par la direction : si le chauffeur a déclaré avoir encaissé tout le reste (espèces ou TPE), la réservation passe « solde encaissé » sans second geste. */
+function booking_collect_from_task(string $ref, array $by): void {
+    if (!preg_match('/^SV-[A-Z0-9]{7}$/', $ref)) return;
+    $b = booking_get($ref); if (!$b || $b['status'] !== 'paid' || !empty($b['balance_paid_at'])) return;
+    $rest = (int)$b['total_c'] - (int)$b['paid_c']; if ($rest <= 0) return;
+    $rows = q("SELECT r.cat, r.amount, r.by_name FROM app_rec r JOIN app_task t ON t.ev=r.ev WHERE r.kind='pay' AND r.cat IN ('cash','card') AND t.status='ok' AND (r.ev=? OR r.ev LIKE ?) ORDER BY r.id", [$ref, $ref . '-%'])->fetchAll();
+    $got = 0; $how = ''; $drv = '';
+    foreach ($rows as $r) { $got += (int)$r['amount']; $how = (string)$r['cat']; $drv = (string)$r['by_name']; }
+    if ($got < $rest) return;   // encaissement partiel ou « n'a pas payé » : la direction tranche à la main
+    booking_collect($b, $how, $by, 'déclaré par ' . ($drv !== '' ? $drv : 'le chauffeur') . ', validé au suivi');
+}
+
 function booking_view_status(array $b): string {
     if ($b['status'] === 'pending' && strtotime($b['created_at'] . ' UTC') < time() - 60 * (int)pay_cfg()['expire_minutes']) return 'expired';
     return $b['status'];
@@ -719,6 +933,7 @@ function booking_retry(array $b): array {
         if ($r === null || empty($r['final'])) throw new BookingError("Un paiement est peut-être en cours. Patientez $wait minutes avant de réessayer, ou écrivez-nous : nous vérifions pour vous.", 409, ['code' => 'wait']);
     }
     if ($b['kind'] === 'acc' && acc_clash($b['item_id'], $b['unit_id'], $b['starts_on'], $b['ends_on'], $b['ref'])) throw new BookingError('Ces dates ne sont plus disponibles.', 409, ['code' => 'dates']);
+    if ($b['kind'] === 'exc' && ($xs = doc_get('exc', (string)$b['item_id']))) exc_seat_check(exc_left(['id' => $b['item_id']] + $xs, (string)$b['starts_on'], (string)$b['ref']), (int)($b['d']['people'] ?? 1));
     if (!empty($b['promo_code']) && promo_is_att($b['kind'], (string)$b['item_id'])) throw new BookingError('Les codes promo ne s\'appliquent pas à cette fiche. Faites une nouvelle réservation.', 409, ['code' => 'promo_att']);
     if (!empty($b['promo_code'])) { // la remise reste liee a cette reserva : on retient de nouveau le code, ou on refuse si quelqu'un d'autre l'a pris entre-temps
         $pr = promo_find($b['promo_code'], $b['ref']);
@@ -781,8 +996,15 @@ function booking_apply_result(array $b, array $r): string {
         q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['CONFLIT DE DATES : ces dates sont aussi bloquées par une autre réservation. Contacter le client (relogement ou remboursement).', now_utc(), $b['id']]);
         audit('conflit_dates', null, 'booking', $ref, 'Paiement reçu mais dates déjà occupées.');
     }
+    /* paiement terminé après le délai de retenue alors que le jour s'est rempli : l'argent est là, on prévient l'équipe */
+    $over = false;
+    if ($b['kind'] === 'exc' && (!b_test($b) || essai_env()) && ($xs = doc_get('exc', (string)$b['item_id'])) && ($lf = exc_left(['id' => $b['item_id']] + $xs, (string)$b['starts_on'], $ref)) !== null && $lf < (int)($b['d']['people'] ?? 1)) {
+        $over = true;
+        q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['PLACES DÉPASSÉES : ce jour était déjà complet. Ajouter des places ou contacter le client.', now_utc(), $b['id']]);
+        audit('places_depassees', null, 'booking', $ref, 'Paiement reçu mais jour déjà complet.');
+    }
     try { ensure_bureau_schema(); $b = booking_get($ref); invoice_after_payment($b, 'pay'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
-    try { notify_manager(booking_get($ref), $conflict ? 'Réservation payée (CONFLIT DE DATES)' : 'Nouvelle réservation payée', ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : '') . 'Détails dans l\'administration.', $conflict ? 'alert' : 'booking'); } catch (Throwable $e) {}
+    try { notify_manager(booking_get($ref), $conflict ? 'Réservation payée (CONFLIT DE DATES)' : ($over ? 'Réservation payée (PLACES DÉPASSÉES)' : 'Nouvelle réservation payée'), ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : ($over ? "ATTENTION : ce jour était déjà complet.\n" : '')) . 'Détails dans l\'administration.', $conflict || $over ? 'alert' : 'booking'); } catch (Throwable $e) {}
     try { tg_notify_booking('pay', booking_get($ref)); } catch (Throwable $e) {}   // aviso Telegram: nunca afecta al pago
     try { amb_notify(booking_get($ref), 'pay'); } catch (Throwable $e) {}   // aviso al embajador: nunca afecta al pago
     return 'paid';
@@ -795,11 +1017,34 @@ function block_calendar(array $b): bool {
     $doc = cal_update($key, function (array $d) use ($b, &$conflict) {
         foreach ($d['blocks'] as $k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site') return $d; // ya anotada
         foreach ($d['blocks'] as $k) if ($k['a'] < $b['ends_on'] && $b['starts_on'] < $k['b']) $conflict = true;
-        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']];
+        $d['blocks'][] = ['a' => $b['starts_on'], 'b' => $b['ends_on'], 'src' => 'site', 't' => $b['ref']] + cal_ext_mark($b);
         return $d;
     }, 'reservation');
     if ($conflict) ical_alerts($key, $doc);
     return $conflict;
+}
+/** Marque « x » d'une date fermée par une réservation prise hors du site (origine : Airbnb, Téléphone…) : l'administration l'affiche comme « Réservation externe ».
+    Elle ne sort jamais vers le site public ni vers l'iCal (ils ne reçoivent que les dates). */
+function cal_ext_mark(array $b): array {
+    $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
+    return empty($d['ext']) ? [] : ['x' => (string)($d['ext_src'] ?? '') !== '' ? mb_substr((string)$d['ext_src'], 0, 40) : 'Externe'];
+}
+/** Une seule fois (marqueur « cal_xtag ») : les réservations externes déjà saisies reçoivent la même marque. */
+function cal_ext_tag_once(): void {
+    try {
+        if (function_exists('nt_meta_table')) nt_meta_table();
+        if (q('SELECT 1 FROM meta WHERE k=?', ['cal_xtag'])->fetch()) return;
+        $n = 0;
+        foreach (q("SELECT * FROM bookings WHERE kind='acc' AND gateway='manual' AND status='paid'")->fetchAll() as $b) {
+            $m = cal_ext_mark($b); $key = $b['item_id'] . '--' . $b['unit_id'];
+            if (!$m || !doc_get('cal', $key)) continue;
+            cal_update($key, function (array $d) use ($b, $m, &$n) {
+                foreach ($d['blocks'] as &$k) if (($k['t'] ?? '') === $b['ref'] && ($k['src'] ?? '') === 'site' && empty($k['x'])) { $k += $m; $n++; }
+                unset($k); return $d;
+            }, 'reservation');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['cal_xtag', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('cal_ext_tag_once: ' . $e->getMessage()); }
 }
 function unblock_calendar(array $b): void {
     if ($b['kind'] !== 'acc') return;
@@ -890,6 +1135,7 @@ function notify_manager(array $b, string $title, string $msg, string $event = 'a
 }
 function trip_info(array $b): string {
     $d = $b['d'];
+    if ($b['kind'] === 'rent' && !empty($d['pick'])) return rent_team_text($d);
     if ($b['kind'] === 'chauf' && !empty($d['pick'])) {
         $o = 'Chauffeur privé : ' . $d['city'] . ' · ' . chauf_dur_label((string)$d['dur']) . ' · ' . $d['km_incl'] . " km inclus\nPrise en charge : " . $d['pick']['name'] . ' · ' . $d['date'] . ' ' . $d['time'] . "\nCarte : " . ($d['map'] ?? '') . "\n";
         if (!empty($d['sign'])) $o .= 'Pancarte : ' . $d['sign'] . "\n";
@@ -912,22 +1158,25 @@ function trip_info(array $b): string {
 function voucher_lines(array $b, string $lang = 'fr', bool $money = true): array {
     static $W = [
         'fr' => ['slot' => 'Horaire', 'pax_l' => 'Personnes', 'ref' => 'Référence', 'service' => 'Service', 'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'veh' => 'Véhicule', 'pax' => 'passager(s)', 'seat' => 'siège(s) enfant', 'flight' => 'Vol', 'stay' => 'Séjour', 'nights' => 'nuit(s)', 'arr' => 'Heure d\'arrivée', 'ci' => 'Arrivée à partir de 15 h 00, départ avant 11 h 00',
-                 'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé'], 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte d\'accueil', 'notes' => 'Notes pour le chauffeur'],
+                 'date' => 'Date', 'ppl' => 'personne(s)', 'promo' => 'Code promo', 'total' => 'Total', 'paid' => 'Payé en ligne', 'rest' => 'Reste à régler sur place', 'kind' => ['transfer' => 'Transfert', 'acc' => 'Logement', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voiture'], 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte d\'accueil', 'notes' => 'Notes pour le chauffeur'],
         'en' => ['slot' => 'Time', 'pax_l' => 'People', 'ref' => 'Reference', 'service' => 'Service', 'pickup' => 'Pick-up', 'dest' => 'Destination', 'ret' => 'Return', 'veh' => 'Vehicle', 'pax' => 'passenger(s)', 'seat' => 'child seat(s)', 'flight' => 'Flight', 'stay' => 'Stay', 'nights' => 'night(s)', 'arr' => 'Arrival time', 'ci' => 'Check-in from 3:00 pm, check-out by 11:00 am',
-                 'date' => 'Date', 'ppl' => 'guest(s)', 'promo' => 'Promo code', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion', 'chauf' => 'Private driver'], 'dur' => 'Duration', 'km' => 'km included', 'sign' => 'Welcome sign', 'notes' => 'Notes for the driver'],
+                 'date' => 'Date', 'ppl' => 'guest(s)', 'promo' => 'Promo code', 'total' => 'Total', 'paid' => 'Paid online', 'rest' => 'Balance to pay on site', 'kind' => ['transfer' => 'Transfer', 'acc' => 'Accommodation', 'exc' => 'Excursion', 'chauf' => 'Private driver', 'rent' => 'Car rental'], 'dur' => 'Duration', 'km' => 'km included', 'sign' => 'Welcome sign', 'notes' => 'Notes for the driver'],
         'es' => ['slot' => 'Horario', 'pax_l' => 'Personas', 'ref' => 'Referencia', 'service' => 'Servicio', 'pickup' => 'Recogida', 'dest' => 'Destino', 'ret' => 'Regreso', 'veh' => 'Vehículo', 'pax' => 'pasajero(s)', 'seat' => 'silla(s) infantil(es)', 'flight' => 'Vuelo', 'stay' => 'Estancia', 'nights' => 'noche(s)', 'arr' => 'Hora de llegada', 'ci' => 'Llegada a partir de las 15:00, salida antes de las 11:00',
-                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'promo' => 'Código promocional', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión', 'chauf' => 'Conductor privado'], 'dur' => 'Duración', 'km' => 'km incluidos', 'sign' => 'Cartel de bienvenida', 'notes' => 'Notas para el conductor'],
+                 'date' => 'Fecha', 'ppl' => 'persona(s)', 'promo' => 'Código promocional', 'total' => 'Total', 'paid' => 'Pagado en línea', 'rest' => 'Pendiente de pago en destino', 'kind' => ['transfer' => 'Traslado', 'acc' => 'Alojamiento', 'exc' => 'Excursión', 'chauf' => 'Conductor privado', 'rent' => 'Alquiler de coche'], 'dur' => 'Duración', 'km' => 'km incluidos', 'sign' => 'Cartel de bienvenida', 'notes' => 'Notas para el conductor'],
         'ar' => ['slot' => 'الموعد', 'pax_l' => 'الأشخاص', 'ref' => 'المرجع', 'service' => 'الخدمة', 'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'veh' => 'السيارة', 'pax' => 'راكب', 'seat' => 'مقعد أطفال', 'flight' => 'الرحلة الجوية', 'stay' => 'الإقامة', 'nights' => 'ليلة', 'arr' => 'ساعة الوصول', 'ci' => 'الوصول ابتداءً من 15:00 والمغادرة قبل 11:00',
-                 'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة', 'chauf' => 'سائق خاص'], 'dur' => 'المدة', 'km' => 'كم مشمولة', 'sign' => 'لافتة الاستقبال', 'notes' => 'ملاحظات للسائق'],
+                 'date' => 'التاريخ', 'ppl' => 'شخص', 'promo' => 'رمز الخصم', 'total' => 'المجموع', 'paid' => 'المبلغ المدفوع عبر الإنترنت', 'rest' => 'المتبقي للدفع في عين المكان', 'kind' => ['transfer' => 'نقل', 'acc' => 'إقامة', 'exc' => 'رحلة', 'chauf' => 'سائق خاص', 'rent' => 'كراء سيارة'], 'dur' => 'المدة', 'km' => 'كم مشمولة', 'sign' => 'لافتة الاستقبال', 'notes' => 'ملاحظات للسائق'],
     ];
+    $W += langx('voucher');
     $l = isset($W[$lang]) ? $lang : 'fr'; $w = $W[$l]; $d = $b['d'];
-    $L = [[$w['ref'], $b['ref']], [$w['service'], mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label']]];
+    $L = [[$w['ref'], $b['ref']], [$w['service'], $b['kind'] === 'rent' ? $w['kind']['rent'] . ' · ' . rent_label((string)$d['cat'], (string)$d['gear'], $l) : (mb_stripos($b['item_label'], $w['kind'][$b['kind']]) === 0 ? $b['item_label'] : $w['kind'][$b['kind']] . ' · ' . $b['item_label'])]];
     if ($b['kind'] === 'transfer') {
         $L[] = [$w['pickup'], $d['from']['name'] . ' · ' . ldatetime((string)$d['date'], (string)$d['time'], $l)];
         $L[] = [$w['dest'], $d['to']['name']];
         if ($d['trip'] === 'ret') $L[] = [$w['ret'], ldatetime((string)$d['rdate'], (string)$d['rtime'], $l)];
         $L[] = [$w['veh'], $d['vehicle_label'] . ' · ' . $d['passengers'] . ' ' . $w['pax'] . ($d['child_seats'] ? ' · ' . $d['child_seats'] . ' ' . $w['seat'] : '')];
         if ($d['flight']) $L[] = [$w['flight'], $d['flight']];
+    } elseif ($b['kind'] === 'rent') {
+        array_push($L, ...rent_voucher_rows($d, $w, $l));
     } elseif ($b['kind'] === 'chauf') {
         $L[] = [$w['pickup'], $d['pick']['name'] . ' · ' . ldatetime((string)$d['date'], (string)$d['time'], $l)];
         if (!empty($d['pax'])) $L[] = [$w['pax_l'], (int)$d['pax'] . ' ' . $w['pax']];

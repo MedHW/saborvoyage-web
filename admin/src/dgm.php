@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* DGM · Département de Gestion des Modifications.
    Une « modification » = un ITEM rattaché à une réservation : CODE-M1, CODE-M2… (changement de date, coordonnées, annulation).
    Le client la demande depuis « Gérer ma réservation » (lien du courriel de confirmation) ; le serveur applique TOUJOURS les règles de délai :
@@ -8,14 +9,14 @@ declare(strict_types=1);
      transferts    : ≥ 48 h avant → changement automatique (le gestionnaire est prévenu) · de 48 h à 12 h → demande « sans garantie » que le gestionnaire confirme ou refuse · < 12 h → pas depuis le site
      excursions    : changement ou annulation jusqu'à 72 h avant
      logements     : annulation intégrale jusqu'à 14 jours avant ; ensuite l'agence garde le payé
-     chauffeur privé : 5 jours (règle inchangée)
+     chauffeur privé et location de voiture : 5 jours
    Annulation : dans le délai → remboursement intégral sous 14 jours (à faire à la main dans Payzone, puis « J'ai remboursé le client ») ; hors délai → le payé reste acquis. */
 
 const DGM_KIND = ['date' => 'Changement de date', 'contact' => 'Coordonnées', 'cancel' => 'Annulation', 'manual' => 'Modification manuelle'];
 const DGM_TIER = ['auto' => 'Automatique', 'request' => 'Demande à confirmer', 'cancel_full' => 'Annulation · remboursement', 'cancel_kept' => 'Annulation · montant conservé', 'manual' => 'Manuelle (propriétaire)'];
 const DGM_STATUS = ['pending' => 'À traiter', 'applied' => 'Appliquée', 'rejected' => 'Refusée'];
 /** Heures (ou jours pour les logements) avant le service. */
-const DGM_H = ['transfer' => ['auto' => 48, 'req' => 12, 'cancel' => 48], 'exc' => ['change' => 72, 'cancel' => 72], 'chauf' => ['change' => 120, 'cancel' => 120]];
+const DGM_H = ['transfer' => ['auto' => 48, 'req' => 12, 'cancel' => 48], 'exc' => ['change' => 72, 'cancel' => 72], 'chauf' => ['change' => 120, 'cancel' => 120], 'rent' => ['change' => 120, 'cancel' => 120]];
 const DGM_ACC_DAYS = 14;
 
 function dgm_schema(): void {
@@ -84,12 +85,13 @@ function dgm_t(string $lang, string $k, array $v = []): string {
        'f_from' => 'نقطة الانطلاق', 'f_to' => 'الوجهة', 'f_pick' => 'نقطة الانطلاق', 'f_hotel' => 'نقطة الانطلاق', 'f_pax' => 'الأشخاص', 'f_total' => 'المجموع', 'delta' => 'فرق السعر', 'newtotal' => 'المجموع الجديد', 'moved' => 'تم تغيير البريد الإلكتروني لهذا الحجز. إذا لم تقوموا بهذا التغيير، أجيبوا على هذه الرسالة.',
        'st_cancel_full' => 'ملغى · استرداد خلال 14 يوماً', 'st_cancel_kept' => 'ملغى · المبلغ محتفظ به', 'st_applied' => 'مُطبَّق', 'st_pending' => 'في انتظار التأكيد', 'st_rejected' => 'مرفوض'],
     ];
+    $T += langx('dgm');
     $l = isset($T[$lang]) ? $lang : 'fr';
     $s = $T[$l][$k] ?? $T['fr'][$k] ?? $k;
     foreach ($v as $a => $b) $s = str_replace('{' . $a . '}', (string)$b, $s);
     return $s;
 }
-function dgm_lang(array $b): string { return in_array($b['lang'] ?? 'fr', ['fr', 'en', 'es', 'ar'], true) ? (string)$b['lang'] : 'fr'; }
+function dgm_lang(array $b): string { return site_lang($b['lang'] ?? 'fr'); }
 
 /* ---------- Champs modifiables et valeurs actuelles ---------- */
 /** Champs modifiables. 'sch' = horaire (soumis aux délais) ; 'ops' = coordonnées et détails (toujours possibles) ; 'own' = lieu et personnes, seulement en saisie manuelle du propriétaire. */
@@ -100,9 +102,10 @@ function dgm_fields(array $b, bool $owner = false): array {
     if ($owner && $k === 'exc') $o['hotel'] = 'own';
     if ($k === 'transfer') { $o['date'] = 'sch'; $o['time'] = 'sch'; if (($d['trip'] ?? '') === 'ret') { $o['rdate'] = 'sch'; $o['rtime'] = 'sch'; } $o['flight'] = 'ops'; }
     elseif ($k === 'chauf') { $o['date'] = 'sch'; $o['time'] = 'sch'; $o['sign'] = 'ops'; }
+    elseif ($k === 'rent') { $o['date'] = 'sch'; $o['time'] = 'sch'; $o['rdate'] = 'sch'; $o['rtime'] = 'sch'; $o['flight'] = 'ops'; }
     elseif ($k === 'exc') { $o['date'] = 'sch'; }
     elseif ($k === 'acc') { $o['a'] = 'sch'; $o['b'] = 'sch'; $o['arr'] = 'ops'; }
-    if ($owner) $o['pax'] = 'own';
+    if ($owner && $k !== 'rent') $o['pax'] = 'own';
     $o['phone'] = 'ops'; $o['email'] = 'ops';
     return $o;
 }
@@ -134,7 +137,7 @@ function dgm_left(array $b, array $v = [], string $leg = ''): float {
     $cur = $v + dgm_values($b);
     if ($leg === 'r') return isset($cur['rdate']) ? dgm_hours_to((string)$cur['rdate'], (string)$cur['rtime']) : -1.0;
     return match ($b['kind']) {
-        'transfer', 'chauf' => dgm_hours_to((string)$cur['date'], (string)($cur['time'] ?? '08:00')),
+        'transfer', 'chauf', 'rent' => dgm_hours_to((string)$cur['date'], (string)($cur['time'] ?? '08:00')),
         'exc' => dgm_hours_to((string)$cur['date'], '08:00'),
         default => dgm_days_to((string)$cur['a']) * 24.0,
     };
@@ -143,7 +146,7 @@ function dgm_left(array $b, array $v = [], string $leg = ''): float {
 function dgm_cancel_full(array $b): bool {
     $h = dgm_left($b);
     return match ($b['kind']) {
-        'transfer' => $h >= DGM_H['transfer']['cancel'], 'exc' => $h >= DGM_H['exc']['cancel'], 'chauf' => $h > DGM_H['chauf']['cancel'],
+        'transfer' => $h >= DGM_H['transfer']['cancel'], 'exc' => $h >= DGM_H['exc']['cancel'], 'chauf', 'rent' => $h > DGM_H[$b['kind']]['cancel'],
         default => $h >= DGM_ACC_DAYS * 24,
     };
 }
@@ -153,7 +156,7 @@ function dgm_tier_of(string $kind, float $h): string {
     return match ($kind) {
         'transfer' => $h >= DGM_H['transfer']['auto'] ? 'auto' : ($h >= DGM_H['transfer']['req'] ? 'request' : 'closed'),
         'exc' => $h >= DGM_H['exc']['change'] ? 'request' : 'closed',
-        'chauf' => $h > DGM_H['chauf']['change'] ? 'request' : 'closed',
+        'chauf', 'rent' => $h > DGM_H[$kind]['change'] ? 'request' : 'closed',
         default => $h >= DGM_ACC_DAYS * 24 ? 'request' : 'closed',
     };
 }
@@ -175,6 +178,7 @@ function dgm_sched_tier(array $b, array $new): string {
 function dgm_policy(array $b): array {
     $o = ['change' => dgm_tier_of((string)$b['kind'], dgm_left($b)), 'back' => 'closed', 'cancel' => dgm_left($b) <= 0 ? 'none' : (dgm_cancel_full($b) ? 'full' : 'kept')];
     if ($b['kind'] === 'transfer' && ($b['d']['trip'] ?? '') === 'ret') $o['back'] = dgm_tier_of('transfer', dgm_left($b, [], 'r'));
+    if ($b['kind'] === 'rent') $o['back'] = dgm_tier_of('rent', dgm_left($b, [], 'r'));
     return $o;
 }
 /** Réservation annulée hors délai : le payé reste acquis, il n'y a rien à rembourser (sauf si le propriétaire le décide : « J'ai remboursé » reste possible dans Payzone, mais n'est plus proposé). */
@@ -230,7 +234,7 @@ function dgm_clean(array $b, array $in, string $lang, bool $owner = false): arra
 /** Nouvelles valeurs cohérentes entre elles ; pour un logement, disponibilité et prix. Renvoie [changes, delta_c]. */
 function dgm_check(array $b, array $new, string $lang): array {
     $cur = dgm_values($b); $all = $new + $cur; $delta = 0; $today = today_ma();
-    if ($b['kind'] === 'transfer' && !empty($all['rdate']) && ($all['rdate'] . ' ' . ($all['rtime'] ?? '')) <= ($all['date'] . ' ' . $all['time'])) throw new BookingError(dgm_t($lang, 'e_date'));
+    if (in_array($b['kind'], ['transfer', 'rent'], true) && !empty($all['rdate']) && ($all['rdate'] . ' ' . ($all['rtime'] ?? '')) <= ($all['date'] . ' ' . $all['time'])) throw new BookingError(dgm_t($lang, 'e_date'));
     if (isset($new['date']) && $new['date'] < $today) throw new BookingError(dgm_t($lang, 'e_date'));
     if ($b['kind'] === 'acc' && (isset($new['a']) || isset($new['b']))) {
         $n = nights_between($all['a'], $all['b']);
@@ -238,6 +242,7 @@ function dgm_check(array $b, array $new, string $lang): array {
         if (acc_clash((string)$b['item_id'], (string)$b['unit_id'], $all['a'], $all['b'], (string)$b['ref'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409, ['code' => 'busy']);
         $delta = dgm_acc_delta($b, $all['a'], $all['b']);
     }
+    if ($b['kind'] === 'rent' && array_intersect(array_keys($new), ['date', 'time', 'rdate', 'rtime'])) $delta = rent_delta($b, $all, dgm_t($lang, 'e_date'), dgm_t($lang, 'e_busy'));
     $ch = [];
     foreach ($new as $f => $v) $ch[] = ['f' => $f, 'old' => (string)($cur[$f] ?? ''), 'new' => $v];
     return [$ch, $delta];
@@ -282,6 +287,7 @@ function dgm_apply_changes(array $b, array $changes, int $delta = 0, string $by 
     }
     if ($moved && $b['kind'] === 'transfer') { $d['map'] = 'https://www.google.com/maps/dir/?api=1&origin=' . rawurlencode((string)($d['from']['name'] ?? '')) . '&destination=' . rawurlencode((string)($d['to']['name'] ?? '')); }
     if ($moved && $b['kind'] === 'chauf') $d['map'] = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((string)$d['pick']['name']);
+    if ($b['kind'] === 'rent') $d['days'] = rent_days(['grace_min' => (int)($d['grace_min'] ?? 60)], (string)$d['date'], (string)$d['time'], (string)$d['rdate'], (string)$d['rtime']);
     if ($b['kind'] === 'acc' && $dateChanged) {
         $d['nights'] = nights_between($start, $end);
         $s = null; foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $b['unit_id']) $s = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $start, $end, sg_rules());
@@ -332,7 +338,7 @@ function dgm_pax(array $b): int { $d = $b['d'] ?? []; return (int)($d['guests'] 
 function dgm_signed(int $c): string { return ($c > 0 ? '+' : '−') . money(abs($c)); }
 /** Date et heure du Maroc d'un instant enregistré en UTC. */
 function dgm_at(string $utc): string { try { return (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format(strlen($utc) > 10 ? 'd/m/Y · H:i' : 'd/m/Y'); } catch (Throwable $e) { return $utc; } }
-function dgm_pax_label(string $lang): string { return ['en' => 'Guests', 'es' => 'Personas', 'ar' => 'الأشخاص'][$lang] ?? 'Personnes'; }
+function dgm_pax_label(string $lang): string { return ['en' => 'Guests', 'es' => 'Personas', 'ar' => 'الأشخاص'][$lang] ?? langx('pax')[$lang] ?? 'Personnes'; }
 function dgm_mail_client(array $b, array $m, string $kind): void {
     if (trim((string)$b['email']) === '') return;   // réservation externe sans e-mail
     try {
@@ -384,12 +390,21 @@ function dgm_notify_amb(array $bBefore, array $m): void {
 }
 
 /* ---------- Demande du client / saisie manuelle ---------- */
+/** Excursion : assez de places à la nouvelle date ? L'équipe, en saisie manuelle, garde la main. */
+function dgm_seats(array $b, array $new, string $lang): void {
+    $x = doc_get('exc', (string)$b['item_id']); if (!$x) return;
+    $l = exc_left(['id' => (string)$b['item_id']] + $x, (string)($new['date'] ?? $b['starts_on']), (string)$b['ref']);
+    if ($l !== null && $l < (int)($new['pax'] ?? $b['d']['people'] ?? 1)) throw new BookingError(dgm_t($lang, 'e_busy'), 409, ['code' => 'busy']);
+}
 /** Étudie un changement sans rien écrire : valeurs, écart de prix et niveau. Lance BookingError si ce n'est pas possible. */
 function dgm_plan(array $b, array $in, bool $manual = false, string $lang = ''): array {
     dgm_schema(); $lang = $lang !== '' ? $lang : dgm_lang($b);
     if ($b['status'] !== 'paid') throw new BookingError(dgm_t($lang, 'e_state'), 409);
     if (!$manual && !dgm_open($b)) throw new BookingError(dgm_t($lang, 'e_state'), 409);
     $new = dgm_clean($b, $in, $lang, $manual);
+    // jour fermé : le client ne peut pas le demander ; l'équipe garde la main
+    if (!$manual && $b['kind'] === 'exc' && isset($new['date']) && exc_closed(['id' => (string)$b['item_id']], (string)$new['date'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409);
+    if (!$manual && $b['kind'] === 'exc' && isset($new['date'])) dgm_seats($b, $new, $lang);
     $fields = dgm_fields($b, $manual); $sch = array_values(array_filter(array_keys($new), fn($f) => $fields[$f] === 'sch'));
     $tot = null;   // nouveau total saisi par le propriétaire (facultatif)
     if ($manual && isset($in['total']) && is_scalar($in['total']) && trim((string)$in['total']) !== '') {
@@ -457,7 +472,7 @@ function dgm_decide(array $m, bool $approve, array $u, string $note = ''): strin
         if ($b['status'] !== 'paid') return 'La réservation n\'est plus active.';
         // les valeurs d'origine doivent être celles du moment de la demande, et les dates toujours libres
         $cur = dgm_values($b); foreach ($m['ch'] as $c) if ((string)($cur[$c['f']] ?? '') !== (string)$c['old']) return 'La réservation a changé depuis la demande : refusez-la ou refaites une modification manuelle.';
-        try { $new = []; foreach ($m['ch'] as $c) $new[$c['f']] = $c['new']; dgm_check($b, $new, 'fr'); } catch (BookingError $e) { return $e->getMessage(); }
+        try { $new = []; foreach ($m['ch'] as $c) $new[$c['f']] = $c['new']; dgm_check($b, $new, 'fr'); if ($b['kind'] === 'exc') dgm_seats($b, $new, 'fr'); } catch (BookingError $e) { return $e->getMessage(); }
     }
     $n = q("UPDATE mods SET status=?, admin_note=?, decided_by=?, decided_at=? WHERE id=? AND status='pending'", [$approve ? 'applied' : 'rejected', s_clean($note, 500), (string)$u['username'], now_utc(), $m['id']])->rowCount();
     if (!$n) return 'Cette demande est déjà traitée.';
@@ -500,7 +515,7 @@ function dgm_client_state(array $b, string $lang): array {
 }
 /** Point d'entrée POST public. $in = JSON ; action = change | cancel. Renvoie le tableau JSON. */
 function dgm_public_post(array $b, array $in): array {
-    $lang = in_array($in['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$in['l'] : dgm_lang($b);
+    $lang = in_array($in['l'] ?? '', SITE_LANGS, true) ? (string)$in['l'] : dgm_lang($b);
     // les courriels de réponse partent dans la langue de la réservation, mais les messages d'erreur dans celle de la page
     try {
         ensure_bureau_schema();
@@ -521,7 +536,7 @@ function dgm_public_post(array $b, array $in): array {
 }
 /** « Où est mon lien ? » : n'envoie rien dans la réponse ; le lien part à l'adresse de la réservation si les données correspondent. */
 function dgm_find(string $ref, string $name, string $email, string $lang): array {
-    $lang = in_array($lang, ['fr', 'en', 'es', 'ar'], true) ? $lang : 'fr';
+    $lang = site_lang($lang);
     $ip = client_ip();
     $slot = function (string $k, int $max): bool { for ($i = 0; $i < $max; $i++) if (nt_claim($k . $i)) return true; return false; };
     if (!$slot('dgf' . substr(sha1($ip), 0, 14) . gmdate('YmdH'), 8)) return ['error' => dgm_t($lang, 'e_rate'), 'http' => 429];   // 8 essais par heure et par connexion

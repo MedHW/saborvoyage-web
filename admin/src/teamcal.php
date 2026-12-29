@@ -11,7 +11,7 @@ const TC_CALS = ['tr' => 'Trajets', 'ex' => 'Excursions', 'ac' => 'Logements'];
 const TC_PALETTE = ['#A8512D', '#2F5D7C', '#3E6B4E', '#6B4A7A', '#C08A12', '#1F7A7A', '#B03A5B', '#4B5FA8', '#7A8A2F', '#5C6B73', '#9C2F2F', '#D96C9E', '#2E9BD6', '#2B2B2B', '#7BB661', '#E0832F'];
 const TC_LEVELS = ['edit' => 'Peut attribuer un chauffeur', 'view' => 'Lecture seule'];
 /** Rôles des comptes du calendrier. coord = répartiteur (voit les calendriers cochés, peut attribuer les chauffeurs) ; les trois autres ne voient QUE ce qui leur est confié. */
-const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TC_ROLES = ['boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'clean' => 'Ménage'];
 const TC_ROLE_CAL = ['driver' => 'tr', 'stays' => 'ac', 'tours' => 'ex'];
 /** Un chauffeur voit aussi, dans son calendrier, les excursions qui lui sont attribuées. */
 const TC_DRIVER_CALS = ['tr', 'ex', 'ac'];   // check-in et check-out compris : toujours et seulement ceux qui lui sont attribués
@@ -49,6 +49,24 @@ function tc_cals_clean($v): string {
     $a = is_array($v) ? $v : explode(',', (string)$v);
     return implode(',', array_values(array_filter(array_keys(TC_CALS), fn($k) => in_array($k, $a, true))));
 }
+/** Usuario «poli» del entorno de pruebas (essai): una sola persona de prueba que cambia de rol. SOLO existe con essai_env(); en lo real todo esto responde «no». */
+const POLI_USER = 'poli';
+const POLI_ROLES = ['driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'coord' => 'Coordination', 'boss' => 'Direction'];
+function poli_active(?array $u): bool { return $u !== null && function_exists('essai_env') && essai_env() && strtolower((string)($u['username'] ?? '')) === POLI_USER; }
+function poli_set_role(array $u, string $role): bool {
+    if (!poli_active($u) || !isset(POLI_ROLES[$role])) return false;
+    q('UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope=? WHERE id=?', [$role, in_array($role, ['driver'], true) ? '' : 'tr,ex,ac', $role === 'boss' || $role === 'coord' ? 'edit' : 'view', $role === 'boss' ? 1 : 0, '', (int)$u['id']]);
+    return true;
+}
+function poli_create(string $pw): ?string {
+    if (!essai_env()) return 'Réservé au site de test.';
+    if ($e = pw_strong($pw)) return $e;
+    ensure_tc_schema();
+    if (q('SELECT 1 FROM cal_users WHERE username=?', [POLI_USER])->fetch()) { q('UPDATE cal_users SET pass_hash=?, active=1 WHERE username=?', [pw_hash($pw), POLI_USER]); return null; }
+    q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [POLI_USER, 'Poli', pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]);
+    try { q('UPDATE cal_users SET prof_done=1 WHERE username=?', [POLI_USER]); } catch (Throwable $e) {}
+    return null;
+}
 function tc_role(array $u): string { return isset(TC_ROLES[$u['role'] ?? '']) ? (string)$u['role'] : 'coord'; }
 function tc_user_cals(array $u): array {
     if (tc_role($u) === 'boss') return array_keys(TC_CALS);
@@ -68,6 +86,7 @@ function tc_me(): ?array {
     if (time() - ($_SESSION['tc_seen'] ?? 0) > 28800) { unset($_SESSION['tc_uid']); return null; }
     ensure_tc_schema();
     $u = q('SELECT * FROM cal_users WHERE id=? AND active=1', [$_SESSION['tc_uid']])->fetch();
+    if ($u && ($u['role'] ?? '') === 'clean') { unset($_SESSION['tc_uid'], $_SESSION['tc_pv']); return null; }   // le rang Ménage n'a pas de calendrier web : seulement l'application
     if (!$u || rcp_pair_off($u) || !sess_pw_ok('tc_pv', $u)) { unset($_SESSION['tc_uid'], $_SESSION['tc_pv']); return null; }
     $_SESSION['tc_seen'] = time();
     return $u;

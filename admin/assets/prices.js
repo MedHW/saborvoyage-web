@@ -14,21 +14,37 @@ const num=v=>{const n=parseFloat(String(v).replace(',','.').replace(/[^\d.]/g,''
 const nm=n=>Math.round(n*100)/100;
 const eur0=n=>(Math.round(n*100)/100).toLocaleString('fr-FR',{maximumFractionDigits:2})+' MAD';
 function units(){const o=[];SV().acc.forEach(r=>r.units.forEach((u,i)=>o.push({r,u,i,key:r.id+'--'+u.id})));
-  /* attractions : un calendrier par formule (clé « x- », même règle que exc_px_key() côté serveur) ; le prix par défaut est celui de la fiche */
-  (SV().exc||[]).filter(x=>x.t==='att'&&(+x.p>0||+x.g>0)).forEach(x=>{const two=+x.g>0;
+  /* excursions et attractions : un calendrier par formule (clé « x- », même règle que exc_px_key() côté serveur) ; le prix par défaut est celui de la fiche */
+  (SV().exc||[]).filter(x=>+x.p>0||+x.g>0).forEach(x=>{const two=+x.g>0;
     if(+x.g>0)o.push({att:1,x,mode:'grp',r:{id:x.id,name:x.n},u:{id:'g',n:'En groupe',p:+x.g},key:'x-'+x.id+'-g--u'});
     if(+x.p>0)o.push({att:1,x,mode:'priv',r:{id:x.id,name:x.n},u:{id:'p',n:two?'Privée':'Par personne',p:+x.p},key:'x-'+x.id+'--u'})});
   return o}
+/* formule privée à prix fixe (champs pn et pe de la fiche, comme exFix() dans kit.js) : le prix du calendrier vaut pour 1 à pn personnes, pas par personne */
+const fixN=u=>u&&u.att&&u.mode==='priv'&&u.x.pe!=null&&u.x.pe!==''&&+u.x.pe>=0?Math.max(1,Math.min(20,Math.round(+u.x.pn)||1)):0;
+const perTxt=u=>{const n=fixN(u);return n?'pour '+(n>1?'1 à '+n+' personnes':'1 personne'):'par personne'};
 const isAtt=()=>{const c=cur();return !!(c&&c.att)};
 const NN=(n)=>isAtt()?(n>1?' jours':' jour'):(n>1?' nuits':' nuit');
 function cur(){const L=units();return L.find(x=>x.key===P.key)||L[0]||null}
-function docOf(key){const d=(SV().px||{})[key]||{};return {days:{...(d.days||{})},seasons:(d.seasons||[]).map(s=>({...s})),hist:(d.hist||[]).slice()}}
+function docOf(key){const d=(SV().px||{})[key]||{};return {days:{...(d.days||{})},seasons:(d.seasons||[]).map(s=>({...s})),off:{...(d.off||{})},hist:(d.hist||[]).slice()}}
+/* jours fermés d'une excursion : toujours rangés dans le doc de la formule privée/unique (le serveur lit celui-là) */
+const offKey=u=>'x-'+u.x.id+'--u';
+const closedOf=u=>u&&u.att?((SV().px||{})[offKey(u)]||{}).off||{}:{};
 /* prix d'une nuit ; les logements reçoivent les hausses automatiques, les attractions non */
 const RCPV=((window.SVBOOT||{}).role)==='reception';   // la réception voit les prix, pas le motif
 const sgRules=()=>((SV().sg||{}).rules||[]);
 const ntu=(u,doc,d)=>PX.night(doc,u.u.p,d,u.att?false:undefined);
 function blocksOf(key){return ((SV().cal||{})[key]||{}).blocks||[]}
 function busy(key,d){return blocksOf(key).find(k=>k.a<=d&&d<k.b)}
+/* places réservées par jour (fiche avec « Places par jour ») : lues à l'ouverture de l'activité */
+const OCC={};
+function occOf(u){
+  if(!u||!u.att||!(+u.x.cap>0))return null;
+  const o=OCC[u.x.id];
+  if(!o||Date.now()-o.t>60000){const old=o;OCC[u.x.id]={t:Date.now(),d:old?old.d:{},ok:!!(old&&old.ok)};
+    fetch('/api/exc-places?exc='+encodeURIComponent(u.x.id),{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{OCC[u.x.id]={t:Date.now(),d:j.d||{},ok:true};
+      const f=document.activeElement;if(cur()&&cur().x===u.x&&!(f&&root.contains(f)&&/^(INPUT|TEXTAREA)$/.test(f.tagName)))paint()}).catch(()=>{})}
+  return OCC[u.x.id].ok?{cap:+u.x.cap,d:OCC[u.x.id].d}:null;
+}
 function range(a,b){const o=[];for(let d=a,i=0;d<=b&&i<400;d=PX.addD(d,1),i++)o.push(d);return o}
 function sel(){if(!P.a)return null;const a=P.b&&P.b<P.a?P.b:P.a,b=P.b&&P.b>P.a?P.b:P.a;return {a,b}}
 function colorOf(s,doc){const i=doc.seasons.findIndex(x=>x.id===s.id);return SEASON_COLORS[(i<0?0:i)%SEASON_COLORS.length]}
@@ -36,18 +52,19 @@ function toast(t){const e=root.querySelector('.sv-toast');if(!e)return;e.textCon
 
 /* ---------- calendar ---------- */
 function monthGrid(u,doc){
-  const [y,m]=P.m.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7,t=today(),sl=sel();
+  const [y,m]=P.m.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),off=(first.getDay()+6)%7,t=today(),sl=sel(),CL=closedOf(u),OC=occOf(u);
   let h='<div class="px-wd">'+['lun','mar','mer','jeu','ven','sam','dim'].map(x=>'<i>'+x+'</i>').join('')+'</div><div class="px-grid">'+'<span class="px-e"></span>'.repeat(off);
   for(let d=1;d<=n;d++){
     const s=P.m+'-'+String(d).padStart(2,'0'),nt=ntu(u,doc,s),bk=busy(P.key,s),past=s<t;
     const inR=sl&&s>=sl.a&&s<=sl.b,edge=sl&&(s===sl.a||s===sl.b);
-    const sc=nt.k==='season'?colorOf(nt.s,doc):'';
-    h+='<button type="button" class="px-d'+(past?' past':'')+(inR?' in':'')+(edge?' edge':'')+(s===t?' today':'')+(nt.k==='day'?' perso':'')+(nt.k==='surge'?' hike':'')+(bk?' busy':'')+'" data-px="day" data-d="'+s+'"'+(past?' disabled':'')+
-       (sc?' style="--sc:'+sc+'"':'')+' aria-label="'+esc(fdy(s)+' : '+eur0(nt.p)+(bk?', occupé':''))+'"'+(inR?' aria-pressed="true"':'')+'>'+
-      '<span class="n">'+d+'</span>'+
+    const sc=nt.k==='season'?colorOf(nt.s,doc):'',cl=!!CL[s];
+    const tk=OC&&!past?+OC.d[s]||0:0,fu=OC&&tk>=OC.cap;
+    h+='<button type="button" class="px-d'+(past?' past':'')+(inR?' in':'')+(edge?' edge':'')+(s===t?' today':'')+(nt.k==='day'?' perso':'')+(nt.k==='surge'?' hike':'')+(bk?' busy':'')+(cl?' closed':'')+'" data-px="day" data-d="'+s+'"'+(past?' disabled':'')+
+       (sc?' style="--sc:'+sc+'"':'')+' aria-label="'+esc(fdy(s)+' : '+eur0(nt.p)+(bk?', occupé':'')+(cl?', fermé':'')+(OC&&!past?', '+tk+' places réservées sur '+OC.cap:''))+'"'+(inR?' aria-pressed="true"':'')+'>'+
+      '<span class="n">'+d+'</span>'+(OC&&!past&&tk?'<span class="oc'+(fu?' full':'')+'">'+tk+'/'+OC.cap+'</span>':'')+
       '<b class="p">'+(nt.p?nm(nt.p).toLocaleString('fr-FR',{maximumFractionDigits:2}):'—')+'</b>'+
-      (nt.k==='season'?'<em class="tg" style="color:'+sc+'">'+esc(nt.s.n||'Saison')+'</em>':nt.k==='day'?'<em class="tg own">Prix modifié</em>':nt.k==='surge'?'<em class="tg hike" title="'+esc(nt.n||'Hausse')+'">+'+nt.pct+' %'+(nt.n&&!RCPV?' · '+esc(nt.n):'')+'</em>':'')+
-      (bk?'<span class="bk b-'+esc(bk.src)+'" title="'+esc(SRCN[bk.src]||bk.src)+'">'+esc(SRCN[bk.src]||'Occupé')+'</span>':'')+
+      (cl?'<em class="tg shut">Fermé</em>':fu?'<em class="tg shut">Complet</em>':nt.k==='season'?'<em class="tg" style="color:'+sc+'">'+esc(nt.s.n||'Saison')+'</em>':nt.k==='day'?'<em class="tg own">Prix modifié</em>':nt.k==='surge'?'<em class="tg hike" title="'+esc(nt.n||'Hausse')+'">+'+nt.pct+' %'+(nt.n&&!RCPV?' · '+esc(nt.n):'')+'</em>':'')+
+      (bk?'<span class="bk b-'+esc(bk.src)+(bk.x?' b-ext':'')+'" title="'+esc(bk.x?'Réservation externe · '+bk.x:(SRCN[bk.src]||bk.src))+'">'+esc(bk.x?'Externe':(SRCN[bk.src]||'Occupé'))+'</span>':'')+
       '</button>';
   }
   return h+'</div>';
@@ -62,7 +79,7 @@ function stats(u,doc){
 /* ---------- side panel ---------- */
 function histHtml(doc){
   const L=doc.hist.slice(0,8);
-  if(!L.length)return '<p class="px-mute">Aucun changement enregistré pour '+(isAtt()?'cette attraction':'cet appartement')+'.</p>';
+  if(!L.length)return '<p class="px-mute">Aucun changement enregistré pour '+(isAtt()?'cette activité':'cet appartement')+'.</p>';
   return '<ul class="px-hist">'+L.map(e=>'<li><b>'+esc(e.t||'Changement de prix')+'</b><span>'+(e.from!=null&&e.to!=null?esc(eur0(e.from))+' → '+esc(eur0(e.to))+' · ':'')+esc(e.at?fdy(e.at.slice(0,10))+' '+e.at.slice(11,16):'')+(e.by?' · '+esc(e.by):'')+'</span></li>').join('')+'</ul>';
 }
 function histBox(doc){return '<details class="px-more"><summary>Historique des changements'+(doc.hist.length?' ('+Math.min(doc.hist.length,8)+')':'')+'</summary>'+histHtml(doc)+'</details>'}
@@ -70,8 +87,8 @@ function overviewPanel(u,doc){
   const st=stats(u,doc),mt=MONTHS[+P.m.slice(5)-1];
   const ss=doc.seasons.map((s,i)=>'<li><button type="button" class="px-srow" data-px="season-edit" data-id="'+esc(s.id)+'" aria-label="Modifier la saison '+esc(s.n||'')+'"><span class="sw" style="background:'+SEASON_COLORS[i%SEASON_COLORS.length]+'"></span><span class="st"><b>'+esc(s.n||'Saison')+'</b><span>'+(s.yr?'Chaque année · ':'')+(s.yr?fd(s.a)+' → '+fd(s.b):fdy(s.a)+' → '+fdy(s.b))+'</span></span><strong>'+eur0(s.p)+'</strong></button></li>').join('');
   return '<section class="px-card"><h3>'+(u.att?'Prix par défaut':'Prix de base')+'</h3>'+
-    '<div class="px-base"><input id="px-base" inputmode="decimal" value="'+esc(P.base!==''?P.base:u.u.p||'')+'" aria-label="'+(u.att?'Prix par défaut par personne':'Prix de base par nuit')+'"><span>'+(u.att?'MAD / personne':'MAD / nuit')+'</span><button type="button" class="sv-btn" data-px="base-save"'+(S.canEdit?'':' disabled')+'>Enregistrer</button></div>'+
-    '<p class="px-mute">'+(u.att?'Prix par défaut de la fiche, par personne. Appliqué aux jours sans saison ni prix modifié.':'Appliqué aux nuits sans saison ni prix modifié.')+'</p></section>'+
+    '<div class="px-base"><input id="px-base" inputmode="decimal" value="'+esc(P.base!==''?P.base:u.u.p||'')+'" aria-label="'+(u.att?'Prix par défaut '+perTxt(u):'Prix de base par nuit')+'"><span>'+(u.att?(fixN(u)?'MAD':'MAD / personne'):'MAD / nuit')+'</span><button type="button" class="sv-btn" data-px="base-save"'+(S.canEdit?'':' disabled')+'>Enregistrer</button></div>'+
+    '<p class="px-mute">'+(fixN(u)?'<span>Prix '+perTxt(u)+'.</span> <span>Voyageur supplémentaire : '+eur0(+u.x.pe)+', à régler dans la fiche.</span> <span>Appliqué aux jours sans saison ni prix modifié.</span>':u.att?'Prix par défaut de la fiche, par personne. Appliqué aux jours sans saison ni prix modifié.':'Appliqué aux nuits sans saison ni prix modifié.')+'</p></section>'+
     '<section class="px-card"><div class="px-h"><h3>Saisons</h3><button type="button" class="px-lk" data-px="season-new">+ Nouvelle saison</button></div>'+
     (ss?'<ul class="px-seasons">'+ss+'</ul>':'<p class="px-mute">Aucune saison. Choisissez des dates dans le calendrier, puis « Enregistrer ces dates comme saison ».</p>')+'</section>'+
     (u.att?'':'<section class="px-card"><h3 class="cap">'+mt+' '+P.m.slice(0,4)+'</h3><div class="px-kp"><div><small>Nuits occupées</small><b>'+st.occ+' / '+st.n+'</b></div><div><small>Revenu des nuits occupées</small><b>'+eur0(Math.round(st.rev))+'</b></div></div></section>')+
@@ -96,8 +113,8 @@ function sgCard(){
     (P.sg?sgForm():'<button type="button" class="px-lk" data-px="sg-new">+ Nouvelle hausse</button><ul class="px-seasons">'+rows+'</ul>')+'</details></section>';
 }
 function targetsHtml(){
-  const L=units().filter(x=>!!x.att===isAtt()&&(!x.att||x.mode===cur().mode));if(L.length<2)return '';
-  return '<details class="px-more"><summary>Appliquer aussi à d\'autres '+(isAtt()?'attractions':'appartements')+'</summary><div class="px-tg">'+L.map(x=>'<label><input type="checkbox" data-px="tg" value="'+esc(x.key)+'"'+(P.targets.has(x.key)?' checked':'')+(x.key===P.key?' disabled':'')+'><span>'+esc(x.r.name)+(x.att?(x.x.g>0?' · '+esc(x.u.n):''):' · '+esc(x.u.n||'Appartement'))+'</span></label>').join('')+'</div></details>';
+  const L=units().filter(x=>!!x.att===isAtt()&&(!x.att||(x.mode===cur().mode&&fixN(x)===fixN(cur()))));if(L.length<2)return '';
+  return '<details class="px-more"><summary>Appliquer aussi à d\'autres '+(isAtt()?'activités':'appartements')+'</summary><div class="px-tg">'+L.map(x=>'<label><input type="checkbox" data-px="tg" value="'+esc(x.key)+'"'+(P.targets.has(x.key)?' checked':'')+(x.key===P.key?' disabled':'')+'><span>'+esc(x.r.name)+(x.att?(x.x.g>0?' · '+esc(x.u.n):''):' · '+esc(x.u.n||'Appartement'))+'</span></label>').join('')+'</div></details>';
 }
 function selPanel(u,doc){
   const s=sel(),ds=range(s.a,s.b),N=ds.length,one=ds.length===1;
@@ -106,11 +123,12 @@ function selPanel(u,doc){
   const ed=P.season&&P.season!=='new'?doc.seasons.find(x=>x.id===P.season):null,isS=!!P.season;
   const price=P.price!==''?P.price:(uni&&mn?String(mn):'');
   const head='<div class="px-sh"><div><small>'+(isS?(ed?'Modifier la saison':'Nouvelle saison'):(one?'Jour choisi':'Période choisie'))+'</small><h3>'+(one?fdy(s.a):fd(s.a)+' → '+fdy(s.b))+'</h3><span class="px-mute">'+N+NN(N)+(P.picking?' · cliquez le dernier jour':'')+'</span></div><button type="button" class="px-x" data-px="clear" aria-label="Fermer">✕</button></div>';
-  const cur0='<p class="px-mute" style="margin:0">Prix actuel : <b>'+(uni?eur0(mn):eur0(mn)+' à '+eur0(mx))+'</b> '+(isAtt()?'par personne':'par nuit')+'</p>';
+  const cur0='<p class="px-mute" style="margin:0">Prix actuel : <b>'+(uni?eur0(mn):eur0(mn)+' à '+eur0(mx))+'</b> '+(isAtt()?perTxt(u):'par nuit')+'</p>';
   const hk=[...new Map(nts.filter(x=>x.k==='surge').map(x=>['+'+x.pct+(x.n&&!RCPV?' · '+x.n:''),x])).keys()];
   const hkp=hk.length?'<p class="px-mute" style="margin:0">Hausse automatique : <b>'+hk.map(x=>esc(x.replace(/^\+(\d+)/,'+$1 %'))).join(' ; ')+'</b>'+(nts.every(x=>x.k==='surge')?'':' <span>(sur une partie des nuits)</span>')+'. Un prix modifié à la main passe avant.</p>':'';
-  const dem=cur0+hkp+(nb&&!isAtt()?'<p class="px-warn">'+nb+(nb>1?' nuits sont déjà occupées':' nuit est déjà occupée')+' sur ces dates. Les réservations existantes ne changent pas.</p>':'');
-  const inp='<label class="px-lab" for="px-price">'+(isS?'Prix de la saison':(isAtt()?'Nouveau prix par personne':'Nouveau prix par nuit'))+'</label><div class="px-step"><button type="button" data-px="step" data-n="-50" aria-label="Moins 50 dirhams">−</button><input id="px-price" inputmode="decimal" value="'+esc(price)+'" placeholder="0"><span>MAD</span><button type="button" data-px="step" data-n="50" aria-label="Plus 50 dirhams">+</button></div>'+
+  const OC=occOf(u),occ=OC?(()=>{const t=ds.map(d=>+OC.d[d]||0),M=Math.max(...t);return '<p class="px-mute" style="margin:0">'+(one?'Places réservées':'Places réservées, jour le plus chargé')+' : <b>'+M+' / '+OC.cap+'</b></p>'})():'';
+  const dem=cur0+occ+hkp+(nb&&!isAtt()?'<p class="px-warn">'+nb+(nb>1?' nuits sont déjà occupées':' nuit est déjà occupée')+' sur ces dates. Les réservations existantes ne changent pas.</p>':'');
+  const inp='<label class="px-lab" for="px-price">'+(isS?'Prix de la saison':(isAtt()?'Nouveau prix '+perTxt(u):'Nouveau prix par nuit'))+'</label><div class="px-step"><button type="button" data-px="step" data-n="-50" aria-label="Moins 50 dirhams">−</button><input id="px-price" inputmode="decimal" value="'+esc(price)+'" placeholder="0"><span>MAD</span><button type="button" data-px="step" data-n="50" aria-label="Plus 50 dirhams">+</button></div>'+
     '<div class="px-chips">'+[-20,-10,10,20,30].map(p=>'<button type="button" data-px="pct" data-n="'+p+'">'+(p>0?'+':'')+p+' %</button>').join('')+'</div>'+
     '<p class="px-mute" id="px-tot"></p>';
   let body;
@@ -123,6 +141,7 @@ function selPanel(u,doc){
     const hasOwn=nts.some(x=>x.k==='day');
     body=dem+inp+(N>1?'<label class="px-chk"><input type="checkbox" id="px-we"'+(P.weekend?' checked':'')+'><span>'+(isAtt()?'Seulement les vendredis et samedis':'Seulement les nuits de vendredi et samedi')+'</span></label>':'')+targetsHtml()+
       '<div class="px-acts"><button type="button" class="sv-btn" data-px="apply"'+(S.canEdit?'':' disabled')+'>Appliquer ce prix</button>'+(hasOwn?'<button type="button" class="sv-btn ghost" data-px="reset">Revenir au prix habituel</button>':'')+'</div>'+
+      (isAtt()?'<div class="px-sep"></div>'+(ds.some(d=>closedOf(u)[d])?'<button type="button" class="sv-btn ghost" data-px="open"'+(S.canEdit?'':' disabled')+'>Rouvrir ces dates</button> ':'')+(ds.every(d=>closedOf(u)[d])?'':'<button type="button" class="sv-btn ghost" data-px="close"'+(S.canEdit?'':' disabled')+'>Fermer ces dates à la réservation</button>')+'<p class="px-mute">Un jour fermé ne peut plus être réservé sur le site. Les réservations existantes ne changent pas.</p>':'')+
       '<div class="px-sep"></div><button type="button" class="px-lk big" data-px="season-from">Enregistrer ces dates comme saison →</button>'+
       histBox(doc);
   }
@@ -134,11 +153,11 @@ function view(){
   if(!P.key||!L.some(x=>x.key===P.key)){P.key=L[0].key}
   if(!P.m)P.m=today().slice(0,7);
   const u=cur(),doc=docOf(P.key),[y,m]=P.m.split('-').map(Number);
-  const attO=L.filter(x=>x.att),opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('')+(attO.length?'<optgroup label="Attractions">'+attO.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===P.key?' selected':'')+'>'+esc(x.r.name+(x.x.g>0?' · '+x.u.n:''))+'</option>').join('')+'</optgroup>':'');
-  const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'':'<span><i class="l-hike"></i>Hausse automatique</span>')+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix par personne, en MAD':'Prix par nuit, en MAD')+'</span></div>';
+  const attO=L.filter(x=>x.att),opts=SV().acc.filter(r=>r.units.length).map(r=>'<optgroup label="'+esc(r.name)+'">'+r.units.map(x=>'<option value="'+esc(r.id+'--'+x.id)+'"'+((r.id+'--'+x.id)===P.key?' selected':'')+'>'+esc(x.n||'Appartement')+'</option>').join('')+'</optgroup>').join('')+[['Excursions',x=>x.x.t!=='att'],['Attractions',x=>x.x.t==='att']].map(([t,f])=>{const G=attO.filter(f);return G.length?'<optgroup label="'+t+'">'+G.map(x=>'<option value="'+esc(x.key)+'"'+(x.key===P.key?' selected':'')+'>'+esc(x.r.name+(x.x.g>0?' · '+x.u.n:''))+'</option>').join('')+'</optgroup>':''}).join('');
+  const legend='<div class="px-leg"><span><i class="l-season"></i>Saison</span><span><i class="l-own"></i>Prix modifié</span>'+(u.att?'<span><i class="l-shut"></i>Fermé</span>':'')+(u.att?'':'<span><i class="l-hike"></i>Hausse automatique</span>')+(u.att?'':'<span><i class="l-busy"></i>Occupé</span>')+'<span class="px-u">'+(u.att?'Prix '+perTxt(u)+', en MAD':'Prix par nuit, en MAD')+'</span></div>';
   return '<div class="px"><div class="px-main">'+
     '<div class="sv-head"><h2>Prix & saisons</h2></div>'+
-    '<div class="px-bar-t"><label class="px-sel"><span class="sr">Appartement ou attraction</span><select data-px="unit" aria-label="Appartement ou attraction">'+opts+'</select></label>'+
+    '<div class="px-bar-t"><label class="px-sel"><span class="sr">Appartement, excursion ou attraction</span><select data-px="unit" aria-label="Appartement, excursion ou attraction">'+opts+'</select></label>'+
     '<div class="px-nav"><button type="button" data-px="prev" aria-label="Mois précédent">‹</button><b>'+MONTHS[m-1]+' '+y+'</b><button type="button" data-px="next" aria-label="Mois suivant">›</button><button type="button" class="px-today" data-px="today">Aujourd\'hui</button></div></div>'+
     '<div class="px-cal" id="px-cal">'+monthGrid(u,doc)+'</div>'+legend+
     '<p class="px-mute">Cliquez le premier jour, puis le dernier, pour changer le prix d\'une période.'+(u.att?' Sur le site, la fiche affiche « à partir de » le prix le plus bas à venir ; le prix exact du jour apparaît à la réservation.':'')+'</p></div>'+
@@ -155,10 +174,17 @@ function paint(keepFocus){
 function tot(){
   const e=root.querySelector('#px-tot'),i=root.querySelector('#px-price');if(!e||!i||!P.a)return;
   const s=sel(),N=range(s.a,s.b).length,p=num(i.value);
-  e.textContent=isAtt()?(p?eur0(p)+' par personne, '+N+NN(N):''):p?(N+(N>1?' nuits':' nuit')+' × '+eur0(p)+' = '+eur0(nm(p*N))):'';
+  e.textContent=isAtt()?(p?eur0(p)+' '+perTxt(cur())+', '+N+NN(N):''):p?(N+(N>1?' nuits':' nuit')+' × '+eur0(p)+' = '+eur0(nm(p*N))):'';
 }
 function hist(doc,t,a,b,from,to){doc.hist.unshift({at:new Date().toISOString().slice(0,16).replace('T',' '),by:(window.SVBOOT||{}).user||'',t,a,b,from,to});doc.hist=doc.hist.slice(0,60)}
-async function put(key,doc){return S.save('px',key,{days:doc.days,seasons:doc.seasons,hist:doc.hist})}
+async function put(key,doc){return S.save('px',key,{days:doc.days,seasons:doc.seasons,off:doc.off||{},hist:doc.hist})}
+async function shut(close){
+  const u=cur(),s=sel(),ds=range(s.a,s.b),key=offKey(u),doc=docOf(key);
+  ds.forEach(d=>{close?doc.off[d]=1:delete doc.off[d]});
+  hist(doc,(close?'Fermé : ':'Rouvert : ')+u.r.name+' · '+ds.length+(ds.length>1?' jours':' jour'),ds[0],ds[ds.length-1],null,null);
+  const ok=await put(key,doc);
+  toast(ok?(close?'Dates fermées. Le site est à jour.':'Dates rouvertes. Le site est à jour.'):'Échec de l\'enregistrement. Rechargez la page et réessayez.');
+  P.a=P.b='';P.picking=false;paint()}
 function targets(){return [P.key,...[...P.targets].filter(k=>k!==P.key)]}
 async function apply(reset){
   const s=sel(),ds=range(s.a,s.b).filter(d=>{if(!P.weekend||reset)return true;const w=new Date(d+'T12:00:00').getDay();return w===5||w===6}),p=reset?0:num(root.querySelector('#px-price').value);
@@ -169,7 +195,7 @@ async function apply(reset){
     const u=units().find(x=>x.key===key);if(!u)continue;const doc=docOf(key),before=ds.reduce((t,d)=>t+ntu(u,doc,d).p,0)/ds.length;
     ds.forEach(d=>{if(reset){delete doc.days[d];return}
       const un=clone(doc);delete un.days[d];if(nm(ntu(u,un,d).p)===nm(p))delete doc.days[d];else doc.days[d]=p});
-    const t=reset?'Prix habituel rétabli · '+ds.length+(ds.length>1?' nuits':' nuit'):(p+' MAD · '+ds.length+(ds.length>1?' nuits':' nuit')+(targets().length>1?' · '+(u.u.n||''):''));
+    const t=reset?'Prix habituel rétabli · '+ds.length+NN(ds.length):(p+' MAD · '+ds.length+NN(ds.length)+(targets().length>1?' · '+(u.u.n||''):''));
     hist(doc,t,ds[0],ds[ds.length-1],nm(before),reset?nm(ntu(u,doc,ds[0]).p):p);
     ok=(await put(key,doc))&&ok;
   }
@@ -206,6 +232,8 @@ root.addEventListener('click',async e=>{
   else if(a==='step'||a==='pct'){const i=root.querySelector('#px-price'),c=num(i.value)||(()=>{const u=cur(),s=sel(),doc=docOf(P.key);return s?ntu(u,doc,s.a).p:0})();
     const v=a==='step'?c+ +t.dataset.n:Math.round(c*(1+ +t.dataset.n/100));i.value=String(Math.max(0,nm(v)));P.price=i.value;tot()}
   else if(a==='apply')apply(false);
+  else if(a==='close')shut(true);
+  else if(a==='open')shut(false);
   else if(a==='reset')apply(true);
   else if(a==='season-from'){P.season='new';P.sn='';P.yr=false;P.price=root.querySelector('#px-price').value;paint()}
   else if(a==='season-new'){P.season='new';P.sn='';P.yr=false;P.price='';const s=today();P.a=s;P.b=PX.addD(s,6);P.picking=false;paint()}

@@ -14,7 +14,7 @@ const R=window.Route,K=window.K;
 if(!R||!K)return;
 const ACC='#B4532A',PAPER='#E9DABE',INK='#241B16';
 const esc=K.esc;
-const PRE=(location.pathname.match(/^\/(en|es|ar)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
+const PRE=(location.pathname.match(/^\/(en|es|ar|de|ru|zh|ja|ko)(?=\/|$)/)||[''])[0],U=p=>PRE+'/'+p;
 const lang=()=>document.documentElement.lang||'fr';
 const AR=()=>lang()==='ar';
 const still=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
@@ -145,8 +145,13 @@ function shell(){
 const HELP={fr:['Ctrl + molette pour zoomer','⌘ + molette pour zoomer','Deux doigts pour déplacer la carte'],
   en:['Ctrl + scroll to zoom','⌘ + scroll to zoom','Use two fingers to move the map'],
   es:['Ctrl + rueda para hacer zoom','⌘ + rueda para hacer zoom','Usa dos dedos para mover el mapa'],
+  de:['Strg + Scrollen zum Zoomen','⌘ + Scrollen zum Zoomen','Karte mit zwei Fingern bewegen'],
+  ru:['Ctrl + прокрутка для масштаба','⌘ + прокрутка для масштаба','Двигайте карту двумя пальцами'],
+  zh:['按住 Ctrl 并滚动以缩放','按住 ⌘ 并滚动以缩放','用两根手指移动地图'],
+  ja:['Ctrl + スクロールでズーム','⌘ + スクロールでズーム','2本の指で地図を動かします'],
+  ko:['Ctrl + 스크롤로 확대/축소','⌘ + 스크롤로 확대/축소','두 손가락으로 지도를 움직이세요'],
   ar:['Ctrl مع العجلة للتكبير','⌘ مع العجلة للتكبير','استخدموا إصبعين لتحريك الخريطة']};
-const ZOOM={fr:['Agrandir','Réduire'],en:['Zoom in','Zoom out'],es:['Acercar','Alejar'],ar:['تكبير','تصغير']};
+const ZOOM={fr:['Agrandir','Réduire'],en:['Zoom in','Zoom out'],es:['Acercar','Alejar'],ar:['تكبير','تصغير'],de:['Vergrößern','Verkleinern'],ru:['Приблизить','Отдалить'],zh:['放大','缩小'],ja:['拡大','縮小'],ko:['확대','축소']};
 function axoStyle(size){
   const u=new URL('.',new URL(base.axo+'x',document.baseURI)).href+'{z}/{x}_{y}.webp?v='+base.rev,e=.5;
   const box=(x0,y0,x1,y1)=>{const a=ll(x0+e,y1-e),b=ll(x1-e,y0+e);return [a[0],a[1],b[0],b[1]]};
@@ -191,7 +196,7 @@ async function build(v){
       m.addLayer({id:'sm-line',type:'line',source:'sm-r',layout:cap,paint:{'line-color':INK,'line-width':w(2.4,3.4)}});
       const a=box.querySelector('.maplibregl-ctrl-attrib');if(a){a.classList.remove('maplibregl-compact-show');a.removeAttribute('open')}
       if(ax)MARKS.forEach(k=>{const el=document.createElement('span');el.className='sm-mark';el.setAttribute('translate','no');el.setAttribute('aria-hidden','true');/* MapLibre écrit l'opacité du repère : la nôtre va sur l'enfant */
-        el.appendChild(document.createElement('span')).textContent=k[{fr:3,en:4,es:5,ar:6}[lang()]||3];
+        el.appendChild(document.createElement('span')).textContent=k[{fr:3,en:4,es:5,ar:6,de:4,ru:4,zh:4,ja:4,ko:4}[lang()]||3];
         v.marks.push({rank:k[0],el:el.firstChild,mk:new v.gl.Marker({element:el,anchor:'center',offset:[0,-8]}).setLngLat(v.P(k[1],k[2])).addTo(m)})});
       let last=0;
       m.on('move',()=>{if(S.v!==v)return;edges();const n=performance.now();if(n-last>90){last=n;tidy()}});

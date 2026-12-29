@@ -1,13 +1,17 @@
-/* Langues du site : français (/), anglais (/en/), espagnol (/es/), arabe (/ar/, de droite à gauche).
+/* Langues du site : français (/), anglais (/en/), espagnol (/es/), arabe (/ar/, de droite à gauche),
+   allemand (/de/), russe (/ru/), chinois (/zh/), japonais (/ja/) et coréen (/ko/).
    Le site est écrit en français. En /en/ et /es/, chaque texte affiché est remplacé par sa traduction
    (dictionnaire i18n-dict.js + règles ci-dessous pour les textes avec des nombres ou des noms).
-   Un texte sans traduction reste en français : ajoutez-le dans i18n-dict.js (voir GUIA_PARA_IA.md). */
+   Un texte sans traduction reste en français : ajoutez-le dans i18n-dict.js (voir GUIA_PARA_IA.md).
+   Allemand, russe, chinois, japonais et coréen : un fichier par langue (i18n-de.js…) et les règles de i18n-x.js ;
+   un texte absent de ces fichiers s'affiche en anglais. */
 (()=>{
-const m=location.pathname.match(/^\/(en|es|ar)(\/|$)/),L=m?m[1]:'fr';
-const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn'}[L],X={en:0,es:1,ar:2}[L]??1;
+const XL=['de','ru','zh','ja','ko'],ALL=['fr','en','es','de','ru','ar','zh','ja','ko'];
+const m=location.pathname.match(/^\/(en|es|ar|de|ru|zh|ja|ko)(\/|$)/),L=m?m[1]:'fr',X=XL.includes(L);
+const LOC={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn',de:'de-DE',ru:'ru-RU',zh:'zh-CN',ja:'ja-JP',ko:'ko-KR'}[L],XI={en:0,es:1,ar:2}[L]??(X?0:1);
 document.documentElement.lang=L;
 if(L==='ar'){document.documentElement.dir='rtl';document.documentElement.classList.add('rtl')}
-const D=new Map(),P=[],PA=[],OV=new Map(),TN=new WeakMap();let on=false;
+const D=new Map(),P=[],PA=[],DX=new Map(),PX=[],OV=new Map(),TN=new WeakMap();let on=false;
 /* texte français d'origine de chaque noeud déjà remplacé : permet de réappliquer quand les textes modifiés arrivent après la traduction */
 function setText(n){const m=TN.get(n),src=m&&n.data===m.out?m.src:n.data,o=tx(src);if(o!==n.data){n.data=o;TN.set(n,{src,out:o})}}
 const norm=s=>String(s).replace(/\s+/g,' ').trim();
@@ -17,15 +21,22 @@ function rule(re,f){P.push([re,f])}
 /* arabe : le dictionnaire donne [en, es, ar] ; addAr ajoute la 3e langue, ruleAr une règle qui renvoie directement le texte arabe */
 function addAr(o){for(const k in o){const n=norm(k),v=D.get(n)||[];v[2]=o[k];D.set(n,v)}}
 function ruleAr(re,f){PA.push([re,f])}
+/* allemand, russe, chinois, japonais, coréen : addX ajoute les phrases de la langue affichée, ruleX une règle qui renvoie directement le texte */
+function addX(o){for(const k in o)DX.set(norm(k),o[k])}
+function ruleX(re,f){PX.push([re,f])}
 function t(s){
   if(s==null)return s;
   const k=norm(s);if(!k)return s;
   /* textes modifiés depuis l'administration : prioritaires, dans toutes les langues */
   const ov=OV.get(k);if(ov&&ov[L])return ov[L];
   if(L==='fr')return s;
-  const v=D.get(k);if(v&&v[X]!=null)return v[X];
+  if(X){const x=DX.get(k);if(x!=null)return x;
+    for(const [re,f] of PX){const r=re.exec(k);if(r){const o=f(r,t);if(o)return o}}
+    /* sinon : l'anglais */
+    if(ov&&ov.en)return ov.en}
+  const v=D.get(k);if(v&&v[XI]!=null)return v[XI];
   if(L==='ar'){for(const [re,f] of PA){const r=re.exec(k);if(r){const o=f(r,t);if(o)return o}}}
-  else for(const [re,f] of P){const r=re.exec(k);if(r){const o=f(r,t);if(o&&o[X]!=null)return o[X]}}
+  else for(const [re,f] of P){const r=re.exec(k);if(r){const o=f(r,t);if(o&&o[XI]!=null)return o[XI]}}
   if(k.includes(' · ')){const p=k.split(' · '),q=p.map(t);if(q.some((x,i)=>x!==p[i]))return q.join(' · ')}
   return s}
 /* textes de la page : on garde les espaces autour */
@@ -50,13 +61,13 @@ function start(){
    .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR});
   const ti=document.querySelector('title');if(ti)ti.textContent=t(ti.textContent)}
 /* sélecteur de langue : même page, même ancre */
-function url(l){const p=location.pathname.replace(/^\/(en|es|ar)(?=\/|$)/,'')||'/';return (l==='fr'?'':'/'+l)+p+location.search}
+function url(l){const p=location.pathname.replace(/^\/(en|es|ar|de|ru|zh|ja|ko)(?=\/|$)/,'')||'/';return (l==='fr'?'':'/'+l)+p+location.search}
 function switcher(){
-  const names={fr:'Français',en:'English',es:'Español',ar:'العربية'};
-  const code=l=>l==='ar'?'عربية':l.toUpperCase();
+  const names={fr:'Français',en:'English',es:'Español',de:'Deutsch',ru:'Русский',ar:'العربية',zh:'中文',ja:'日本語',ko:'한국어'};
+  const code=l=>({ar:'عربية',zh:'中文',ja:'日本語',ko:'한국어'})[l]||l.toUpperCase();
   const G='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>';
   const C='<svg class="lg-c" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
-  const h='<div class="lang notranslate"><button type="button" class="lg-b" aria-haspopup="true" aria-expanded="false" aria-controls="lg-m" aria-label="Langue : '+names[L]+'">'+G+'<span>'+code(L)+'</span>'+C+'</button><ul class="lg-m" id="lg-m" hidden>'+['fr','en','es','ar'].map(l=>'<li><a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'"'+(l===L?' aria-current="true"':'')+'>'+names[l]+'</a></li>').join('')+'</ul></div>';
+  const h='<div class="lang notranslate"><button type="button" class="lg-b" aria-haspopup="true" aria-expanded="false" aria-controls="lg-m" aria-label="Langue : '+names[L]+'">'+G+'<span>'+code(L)+'</span>'+C+'</button><ul class="lg-m" id="lg-m" hidden>'+ALL.map(l=>'<li><a href="'+url(l)+'" hreflang="'+l+'" lang="'+l+'"'+(l===L?' aria-current="true"':'')+'>'+names[l]+'</a></li>').join('')+'</ul></div>';
   const top=document.querySelector('.top .wrap');if(top)top.insertAdjacentHTML('beforeend',h);
   const upd=()=>document.querySelectorAll('.lang a').forEach(a=>a.href=url(a.getAttribute('hreflang')));
   addEventListener('sv:nav',upd);addEventListener('popstate',upd);
@@ -72,7 +83,7 @@ function switcher(){
   document.addEventListener('click',e=>{const a=e.target.closest('.lang a');if(a){try{localStorage.setItem('sv-lang',a.getAttribute('hreflang'))}catch(_){}}})}
 function setOverrides(o){OV.clear();for(const k in(o||{}))OV.set(norm(k),o[k]);if(document.body){if(on)walk(document.body);else start()}}
 addEventListener('sv:data',()=>{if(window.SV&&SV.txt&&SV.txt.o)setOverrides(SV.txt.o)});
-window.I18N={L,LOC,t,add,rule,addAr,ruleAr,setOverrides};
+window.I18N={L,LOC,X,ALL,t,add,rule,addAr,ruleAr,addX,ruleX,setOverrides};
 /* après le dictionnaire et le premier affichage (scripts en fin de page) */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{switcher();start()});else{switcher();start()}
 })();

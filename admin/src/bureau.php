@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Bureaucratie : datos fiscales, codigos de reserva tipo matricula, destinatarios de correos,
    envio de correos (mail() o SMTP) y plantilla. La emision de facturas esta en invoice.php. */
 
@@ -50,11 +51,11 @@ function bureau_defaults(): array {
             'raison' => $cut($site['raison'] ?? 'Sabor Voyage'), 'forme' => '', 'capital' => '', 'adresse' => $cut($site['addr'] ?? ''), 'ville' => 'Marrakech', 'pays' => 'Maroc',
             'tel' => $cut($site['tel1'] ?? ''), 'email' => 'saborvoyage@gmail.com', 'site' => 'saborvoyage.com',
             'ice' => $cut($site['ice'] ?? ''), 'if' => '', 'rc' => $cut($site['rc'] ?? ''), 'rc_ville' => 'Marrakech', 'patente' => '', 'cnss' => '', 'licence' => $cut($site['licence'] ?? ''),
-            'vat_acc' => 0.0, 'vat_exc' => 0.0, 'vat_transfer' => 0.0, 'vat_chauf' => 0.0, 'vat_note' => '', 'vat_ok' => false, 'tourist_tax' => 0.0,
+            'vat_acc' => 0.0, 'vat_exc' => 0.0, 'vat_transfer' => 0.0, 'vat_chauf' => 0.0, 'vat_rent' => 0.0, 'vat_note' => '', 'vat_ok' => false, 'tourist_tax' => 0.0,
             'payment_note' => '', 'footer_extra' => '',
         ],
         'numbering' => ['prefix_fa' => 'FA', 'prefix_av' => 'AV', 'digits' => 6],
-        'codes' => ['prefix' => 'SV', 'basis' => 'service', 'types' => ['acc' => 'L', 'exc' => 'E', 'transfer' => 'T', 'chauf' => 'C'], 'cities' => [], 'items' => [], 'years' => [], 'months' => []],
+        'codes' => ['prefix' => 'SV', 'basis' => 'service', 'types' => ['acc' => 'L', 'exc' => 'E', 'transfer' => 'T', 'chauf' => 'C', 'rent' => 'V'], 'cities' => [], 'items' => [], 'years' => [], 'months' => []],
         'mail' => [],
         'review' => ['google' => ''],
         'recipients' => ['scopes' => [], 'company_mail' => COMPANY_MAIL_DEFAULT],
@@ -100,6 +101,7 @@ function booking_item_meta(array $b): array {
         return ['key' => 'exc:' . $b['item_id'], 'city' => $city, 'name' => $b['item_label']];
     }
     if ($b['kind'] === 'chauf') return ['key' => 'chauf:' . $b['item_id'], 'city' => trim((string)($d['city'] ?? '')) ?: $agency, 'name' => 'Chauffeur privé · ' . chauf_dur_label((string)$b['item_id'])];
+    if ($b['kind'] === 'rent') return ['key' => 'rent:' . $b['item_id'], 'city' => trim((string)($d['city'] ?? '')) ?: $agency, 'name' => 'Location de voiture · ' . (RENT_CATS[$b['item_id']]['n'] ?? $b['item_id'])];
     $tk = ($d['tkind'] ?? 'air') === 'city' ? 'city' : 'air';
     return ['key' => 'transfer:' . $tk, 'city' => trim((string)($d['from']['city'] ?? '')) ?: $agency, 'name' => $tk === 'city' ? 'Transfert ville' : 'Transfert aéroport'];
 }
@@ -117,6 +119,7 @@ function code_tables_for(array $b): array {
     $item = $cfg['items'][$m['key']]['code'] ?? null;
     if (!$item) {
         if ($b['kind'] === 'chauf') $item = strtoupper(substr((string)$b['item_id'], 1)) . 'H';   // D2 → 2H… (clé stable par durée)
+        elseif ($b['kind'] === 'rent') $item = strtoupper(substr((string)$b['item_id'], 0, 3));   // ECO, COM, SUV, FAM, VAN
         elseif ($b['kind'] === 'transfer') $item = $m['key'] === 'transfer:city' ? 'VIL' : 'AER';
         elseif ($b['kind'] === 'acc') {
             $w = preg_split('/\s+/', trim($m['name'])); $base = substr(ascii_up(end($w) ?: $m['name']) . 'XXX', 0, 3);
@@ -290,6 +293,7 @@ function mail_texts(string $lang, bool $defaults = false): array {
                  'closing' => 'هل لديكم سؤال؟ ما عليكم سوى الرد على هذه الرسالة أو مراسلتنا عبر واتساب. نحن معكم قبل الرحلة وأثناءها وبعدها.', 'footer_note' => 'Sabor Voyage · Keep travel simple',
                  'btn_policy' => 'الإلغاء والاسترداد', 'btn_invoice' => 'تحميل الفاتورة (PDF)', 'ref' => 'المرجع', 'hello' => 'مرحباً', 'balance' => 'المبلغ المتبقي للدفع في عين المكان', 'credit_title' => 'إشعار الدائن', 'credit_intro' => 'تم تسجيل استرداد مبلغكم. تجدون إشعار الدائن مرفقاً.'],
     ];
+    $D += langx('mail');
     $lang = isset($D[$lang]) ? $lang : 'fr';
     $edit = $defaults ? [] : (bureau_get('mail')[$lang] ?? []);
     $o = $D[$lang];
@@ -339,14 +343,15 @@ function ldate(string $ymd, string $lang = 'fr'): string {
     static $W = ['fr' => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], 'en' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
                  'es' => ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], 'ar' => ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']];
     if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $ymd, $m)) return $ymd;
+    if (in_array($lang, SITE_LANGS_X, true)) return langx_date($lang, (int)$m[1], (int)$m[2], (int)$m[3], (int)gmdate('w', gmmktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1])));
     $lang = isset($M[$lang]) ? $lang : 'fr';
     $ts = gmmktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]); $day = (int)$m[3]; $mon = $M[$lang][(int)$m[2] - 1]; $wd = $W[$lang][(int)gmdate('w', $ts)]; $y = $m[1];
     return match ($lang) { 'en' => "$wd, $mon $day, $y", 'es' => "$wd $day de $mon de $y", 'ar' => "$wd $day $mon $y", default => ($day === 1 ? "$wd 1er $mon $y" : "$wd $day $mon $y") };
 }
 /** Fecha + hora: «samedi 19 décembre 2026 à 15:15». */
 function ldatetime(string $ymd, string $hm, string $lang = 'fr'): string {
-    $at = ['fr' => 'à', 'en' => 'at', 'es' => 'a las', 'ar' => 'الساعة'][$lang] ?? 'à';
-    return ldate($ymd, $lang) . ($hm !== '' ? " $at $hm" : '');
+    $at = ['fr' => 'à', 'en' => 'at', 'es' => 'a las', 'ar' => 'الساعة'][$lang] ?? langx('at')[$lang] ?? 'à';
+    return ldate($ymd, $lang) . ($hm !== '' ? ($at !== '' ? " $at $hm" : " $hm") : '');
 }
 /** Boton de correo que funciona en Gmail y Outlook (tabla con relleno, no CSS moderno). */
 function mail_button(string $url, string $label, bool $primary = true): string {

@@ -4,11 +4,16 @@
    Cal.range({a,b,min,blocked,anchor,focus,onDone}) : arrivée / départ (logements). */
 (function(){
 const L=(window.I18N&&I18N.L)||'fr';
-const TAG={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn'}[L]||'fr-FR';
+const TAG={fr:'fr-FR',en:'en-GB',es:'es-ES',ar:'ar-MA-u-nu-latn',de:'de-DE',ru:'ru-RU',zh:'zh-CN',ja:'ja-JP',ko:'ko-KR'}[L]||'fr-FR';
 const S={
  fr:{pick:'Choisir',arr:'Arrivée',dep:'Départ',date:'Date',time:'Heure',ok:'Valider',x:'Fermer',prev:'Mois précédent',next:'Mois suivant',n1:'nuit',nn:'nuits',selA:'Choisissez l\'arrivée',selB:'Choisissez le départ',busy:'Complet',hh:'Heure',mm:'Minutes',free:'Les dates barrées sont déjà réservées.'},
  en:{pick:'Choose',arr:'Check-in',dep:'Check-out',date:'Date',time:'Time',ok:'Confirm',x:'Close',prev:'Previous month',next:'Next month',n1:'night',nn:'nights',selA:'Choose check-in',selB:'Choose check-out',busy:'Unavailable',hh:'Hour',mm:'Minutes',free:'Crossed-out dates are already booked.'},
  es:{pick:'Elegir',arr:'Llegada',dep:'Salida',date:'Fecha',time:'Hora',ok:'Confirmar',x:'Cerrar',prev:'Mes anterior',next:'Mes siguiente',n1:'noche',nn:'noches',selA:'Elija la llegada',selB:'Elija la salida',busy:'No disponible',hh:'Hora',mm:'Minutos',free:'Las fechas tachadas ya están reservadas.'},
+ de:{pick:'Wählen',arr:'Anreise',dep:'Abreise',date:'Datum',time:'Uhrzeit',ok:'Bestätigen',x:'Schließen',prev:'Vorheriger Monat',next:'Nächster Monat',n1:'Nacht',nn:'Nächte',selA:'Anreise wählen',selB:'Abreise wählen',busy:'Nicht verfügbar',hh:'Stunde',mm:'Minuten',free:'Durchgestrichene Tage sind bereits gebucht.'},
+ ru:{pick:'Выбрать',arr:'Заезд',dep:'Выезд',date:'Дата',time:'Время',ok:'Подтвердить',x:'Закрыть',prev:'Предыдущий месяц',next:'Следующий месяц',n1:'ночь',nn:'ночей',selA:'Выберите дату заезда',selB:'Выберите дату выезда',busy:'Занято',hh:'Часы',mm:'Минуты',free:'Зачёркнутые даты уже забронированы.'},
+ zh:{pick:'选择',arr:'入住',dep:'退房',date:'日期',time:'时间',ok:'确认',x:'关闭',prev:'上个月',next:'下个月',n1:'晚',nn:'晚',selA:'请选择入住日期',selB:'请选择退房日期',busy:'不可订',hh:'时',mm:'分',free:'划线的日期已被预订。'},
+ ja:{pick:'選択',arr:'到着',dep:'出発',date:'日付',time:'時間',ok:'確定',x:'閉じる',prev:'前の月',next:'次の月',n1:'泊',nn:'泊',selA:'到着日をお選びください',selB:'出発日をお選びください',busy:'満室',hh:'時',mm:'分',free:'線の入った日はすでに予約済みです。'},
+ ko:{pick:'선택',arr:'도착',dep:'출발',date:'날짜',time:'시간',ok:'확인',x:'닫기',prev:'이전 달',next:'다음 달',n1:'박',nn:'박',selA:'도착일을 선택하세요',selB:'출발일을 선택하세요',busy:'예약 불가',hh:'시',mm:'분',free:'줄이 그어진 날짜는 이미 예약되었습니다.'},
  ar:{pick:'اختر',arr:'الوصول',dep:'المغادرة',date:'التاريخ',time:'الوقت',ok:'تأكيد',x:'إغلاق',prev:'الشهر السابق',next:'الشهر التالي',n1:'ليلة',nn:'ليالٍ',selA:'اختر تاريخ الوصول',selB:'اختر تاريخ المغادرة',busy:'غير متاح',hh:'الساعة',mm:'الدقائق',free:'التواريخ المشطوبة محجوزة.'}
 }[L]||{};
 const T=(k)=>S[k]||'';
@@ -32,7 +37,7 @@ const ICO={
 
 /* ---- champs (HTML) ---- */
 function btn(kind,own,text,extra){return '<button type="button" class="cal-b'+(text?'':' emp')+'" data-cal="'+kind+'"'+(extra||'')+' aria-haspopup="dialog">'+(kind==='time'?ICO.clk:ICO.cal)+'<span class="cal-v">'+esc(text||T('pick'))+'</span></button>'}
-function date(attrs,value,o){o=o||{};return '<span class="cal-w">'+btn('date',0,fmt(value),' data-min="'+esc(o.min||'')+'" data-label="'+esc(o.label||'')+'" aria-label="'+esc((o.label||T('date'))+(value?' : '+fLong.format(parse(value)):''))+'"')+'<input type="hidden" '+attrs+' value="'+esc(value||'')+'"></span>'}
+function date(attrs,value,o){o=o||{};return '<span class="cal-w">'+btn('date',0,fmt(value),' data-min="'+esc(o.min||'')+'"'+(o.src?' data-src="'+esc(o.src)+'"':'')+' data-label="'+esc(o.label||'')+'" aria-label="'+esc((o.label||T('date'))+(value?' : '+fLong.format(parse(value)):''))+'"')+'<input type="hidden" '+attrs+' value="'+esc(value||'')+'"></span>'}
 function time(attrs,value,o){o=o||{};return '<span class="cal-w">'+btn('time',0,value,' data-label="'+esc(o.label||'')+'" aria-label="'+esc((o.label||T('time'))+(value?' : '+value:''))+'"')+'<input type="hidden" '+attrs+' value="'+esc(value||'')+'"></span>'}
 
 /* ---- fenêtre ---- */
@@ -125,14 +130,16 @@ function openCal(o){
         if(e&&e>sA&&d===e)c+=' sel b';
         if(sA&&e&&d>sA&&d<e)c+=' mid';
       }else if(d===sA)c+=' sel';
+      if(o.price&&!range){const pr=ok&&!occ?o.price(d):'';const k=pr?pr:'';if(b.dataset.p!==String(k)){b.dataset.p=k;b.innerHTML=(+d.slice(8))+(k?'<i class="cal-p">'+esc(k)+'</i>':'')}}
+      if(o.mark&&ok&&!occ)c+=o.mark(d);
       b.className=c;b.setAttribute('aria-disabled',ok?'false':'true');
       b.setAttribute('aria-pressed',(d===sA||(range&&d===sB))?'true':'false');
-      b.setAttribute('aria-label',fLong.format(parse(d))+(occ?', '+T('busy'):''));
+      b.setAttribute('aria-label',fLong.format(parse(d))+(occ?', '+T('busy'):'')+(o.keys&&ok&&!occ?o.keys.filter(k=>(' '+c+' ').includes(' '+k[0]+' ')).map(k=>', '+(window.I18N&&I18N.t?I18N.t(k[1]):k[1])).join(''):''));
     });
     foot();
   }
   function foot(){
-    if(!range){ft.innerHTML=blocked&&o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'';return}
+    if(!range){ft.innerHTML=(o.keys&&o.keys.length?'<p class="cal-keys">'+o.keys.map(k=>'<span class="ck-'+k[0]+'">'+esc(k[1])+'</span>').join('')+'</p>':'')+(o.note?'<p class="cal-hint">'+esc(o.note)+'</p>':blocked&&o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'');return}
     const n=sA&&sB?Math.round((parse(sB)-parse(sA))/864e5):0;
     const msg=!sA?T('selA'):!sB?T('selB'):fmt(sA)+' → '+fmt(sB)+' · '+n+' '+(n>1?T('nn'):T('n1'));
     ft.innerHTML='<p class="cal-sum">'+esc(msg)+'</p>'+(o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'')+(mob?'<button type="button" class="cal-ok" '+(sA&&sB?'':'disabled')+'>'+esc(T('ok'))+'</button>':'');
@@ -211,7 +218,8 @@ document.addEventListener('click',e=>{
     bb.setAttribute('aria-label',(b.dataset.label||T(b.dataset.cal))+' : '+(b.dataset.cal==='time'?v:fLong.format(parse(v))));
   };
   if(b.dataset.cal==='time')openTime({anchor:b,title:b.dataset.label||T('time'),value:inp.value,back,onDone:set});
-  else openCal({mode:'one',anchor:b,title:b.dataset.label||T('date'),a:inp.value,min:b.dataset.min||'',back,onDone:set});
+  else{const sc=b.dataset.src&&window.CalSrc?window.CalSrc(b.dataset.src):null;
+    openCal({mode:'one',anchor:b,title:b.dataset.label||T('date'),a:inp.value,min:b.dataset.min||'',back,onDone:set,...(sc?{blocked:sc.closed,price:sc.price,note:sc.note,mark:sc.mark,keys:sc.keys}:{})})}
 });
 window.Cal={date,time,fmt,esc,range:o=>openCal(Object.assign({mode:'range'},o)),close,btnRange:(role,value,label)=>'<div class="k-f cal-k"><span>'+esc(label)+'</span>'+btn('range',0,fmt(value),' data-role="'+role+'" aria-label="'+esc(label+(value?' : '+fLong.format(parse(value)):''))+'"')+'</div>'};
 })();

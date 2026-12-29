@@ -4,7 +4,7 @@
 const {esc}=K;
 const DEF=`## 1. Qui sommes-nous
 Le site saborvoyage.com est édité par l'agence Sabor Voyage, {addr}. Téléphone : {tel1}. E-mail : {mail}.
-Les présentes conditions s'appliquent à toute réservation de logement, de transfert ou d'excursion faite sur le site. En validant sa réservation, le client déclare les avoir lues et acceptées.
+Les présentes conditions s'appliquent à toute réservation de logement, de transfert, d'excursion ou de location de voiture faite sur le site. En validant sa réservation, le client déclare les avoir lues et acceptées.
 
 ## 2. Réservation
 La réservation se fait en ligne. Le client choisit sa prestation, indique ses coordonnées exactes et paie par carte bancaire. La réservation est confirmée quand le paiement est accepté : le client reçoit alors un bon de réservation par e-mail, avec un numéro de référence.
@@ -14,6 +14,7 @@ Le client est responsable de l'exactitude des informations données (dates, heur
 Les prix affichés sont fermes, toutes taxes comprises. Pour les transferts, le prix comprend le véhicule, le chauffeur, le carburant, les péages et le stationnement. Pour les excursions, le détail de ce qui est compris figure sur la page de l'excursion. La taxe de séjour des logements, si elle est due, est payée sur place.
 Tous les prix sont exprimés et encaissés en dirhams marocains (MAD). Le paiement par carte est débité en MAD et les factures sont émises en MAD. Les montants affichés dans une autre monnaie sont une conversion indicative, au taux du jour : seul le montant en MAD fait foi, et votre banque peut appliquer son propre taux et ses frais de change.
 Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arrêt supplémentaire, changement de trajet, temps d'attente dépassé). Pour le chauffeur privé, chaque kilomètre au-delà du kilométrage inclus est facturé 5 MAD, à régler au chauffeur.
+Pour la location de voitures, le prix s'entend par tranche de 24 heures et comprend le kilométrage illimité, l'assurance tous risques, la livraison et la reprise à l'aéroport. En cas de dommage, la franchise indiquée à la réservation reste à la charge du client.
 
 ## 4. Paiement
 Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne et le solde sur place, en espèces ou par carte, au plus tard au début de la prestation.
@@ -31,6 +32,8 @@ Arrivée à partir de 15 h 00, départ avant 11 h 00.
 ### Excursions
 Modification ou annulation jusqu'à 72 heures avant le départ, avec remboursement intégral ; les changements sont confirmés par l'équipe. Passé ce délai, ou en cas d'absence, le montant payé reste acquis à l'agence.
 ### Chauffeur privé
+Modification ou annulation avec remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, ou en cas d'absence, l'agence conserve le montant déjà payé.
+### Location de voitures
 Modification ou annulation avec remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, ou en cas d'absence, l'agence conserve le montant déjà payé.
 ### Remboursement
 Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours. Si une modification est refusée, la réservation reste valable telle qu'elle était.
@@ -126,7 +129,13 @@ const CD={
  chauffeur:['Chauffeur privé',[
   ['Prix','Forfait selon la durée et le kilométrage inclus. Chaque kilomètre en plus : 5 MAD, à régler au chauffeur.'],PAY,
   ['Modification et annulation','Remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, le montant est conservé.'],
-  ['Prise en charge','Le chauffeur vous retrouve à l\'heure et au point choisis.'],REF]]
+  ['Prise en charge','Le chauffeur vous retrouve à l\'heure et au point choisis.'],REF]],
+ location:['Location de voitures',[
+  ['Prix','Par tranche de 24 heures, pour une catégorie « ou similaire ». Kilométrage illimité, livraison et reprise à l\'aéroport comprises.'],PAY,
+  ['Conducteur','L\'âge minimum et l\'ancienneté du permis sont indiqués à la réservation.'],
+  ['Assurance','Tous risques. La franchise, indiquée à la réservation, reste à votre charge en cas de dommage.'],
+  ['Modification et annulation','Remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, le montant est conservé.'],
+  ['Retour','À l\'aéroport et à l\'heure choisis. Au-delà du délai de courtoisie, une tranche de 24 heures est ajoutée.'],REF]]
 };
 function cond(k){const c=CD[k];
   return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'

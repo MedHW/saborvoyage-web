@@ -132,10 +132,16 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
 function app_guesser_ok(?array $u): bool {
     return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
 }
+/** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
+ *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
+function app_feed_ok(?array $u): bool {
+    return $u !== null && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && tc_role($u) === 'boss' && tc_can_edit($u) && (int)($u['active'] ?? 1) === 1;
+}
 function app_role(?array $u): ?string {
     if (!$u) return null;
     $r = tc_role($u);
     if ($r === 'driver') return 'driver';
+    if ($r === 'clean') return 'clean';
     if ($r === 'boss' || ($r === 'coord' && tc_can_edit($u))) return 'admin';
     if ($r === 'stays' || $r === 'tours' || ($r === 'coord' && tc_user_cals($u))) return 'viewer';   // lectura: ven solo lo suyo, sin acciones
     return null;
@@ -154,8 +160,9 @@ function app_driver_tabs(bool $fleet): array { return $fleet ? ['day', 'crew', '
 function app_tabs(array $u): array {
     switch (app_role($u)) {
         case 'driver': return app_driver_tabs(app_is_fleet($u));
-        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
+        case 'admin': return array_merge(app_feed_ok($u) ? ['home'] : [], ['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
+        case 'clean': return ['day', 'acc'];
     }
     return [];
 }
@@ -217,6 +224,18 @@ function app_login_name(string $un, string $pw): string {
         /* un solo usuario y una sola clave : si la clave vale en el administrador, el acceso de la app se pone al día solo */
         if ($pw !== '' && password_verify($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+        }
+    }
+    /* propriétaires, là où l'entrée directe à l'administration est ouverte : un seul mot de passe. « admin » / « admin2 » ouvrent l'accès « badr » / « mohamed »,
+       et le mot de passe du compte d'administration lié vaut dans l'application (l'accès de l'application se met à jour seul). Jamais pour un autre compte. */
+    if ($ul !== '' && app_owner_sso_on()) {
+        $cn = isset(APP_OWNER_ADMIN[$ul]) ? $ul : (string)(array_search($ul, APP_OWNER_ADMIN, true) ?: '');
+        if ($cn !== '' && $cn !== $ul && q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch()) $cn = '';   // un accès qui porte déjà ce nom garde la priorité
+        if ($cn !== '' && ($ca = q("SELECT * FROM cal_users WHERE username=? AND role='boss' AND active=1", [$cn])->fetch())) {
+            if ($cn !== $ul) $un = $cn;
+            if ($pw !== '' && !throttled(mb_substr('tc:' . $cn, 0, 40)) && ($ra = app_owner_admin($ca)) && !password_verify($pw, (string)$ca['pass_hash']) && password_verify($pw, (string)$ra['pass_hash'])) {
+                q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
+            }
         }
     }
     return $un;
@@ -486,7 +505,8 @@ function app_public(array $s, bool $admin, bool $money = true, bool $cash = fals
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
     if ($cash && ($s['who'] ?? '') !== '') { $o['rest'] = $s['rest'] ?? ''; if (!empty($s['ref'])) { $o['pay'] = task_pay_state((string)$s['ref']); if ($o['pay']['known'] && $o['pay']['due'] === 0) $o['rest'] = ''; } }   // ce qu'il reste à encaisser et si tout est déjà payé en ligne, jamais le total ni le payé   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
-    if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
+    if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }
+    if ($admin && $money && ($s['rest'] ?? '') !== '' && !empty($s['ref']) && function_exists('booking_declared')) { $dx = booking_declared([(string)$s['ref']])[(string)$s['ref']] ?? []; if ($dx) $o['decl'] = array_map(fn($x) => ['who' => $x['who'], 'cat' => $x['cat'], 'amount' => $x['amount'] === null ? '' : money($x['amount'], $x['cur']), 'status' => $x['status']], $dx); }   // ce que le chauffeur a déclaré à sa dernière étape : seulement pour qui voit les montants   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
     return $o;
 }
 /* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */
@@ -572,11 +592,95 @@ function app_day_payload(array $u, string $day): array {
     $drivers = []; $mk = app_task_marks($u, $sv);
     if ($admin) foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' ORDER BY name")->fetchAll() as $d) $drivers[] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'phone' => (string)$d['phone'], 'wa' => (string)($d['wa'] ?? ''), 'login' => $d['pass_hash'] !== '', 'chief' => (int)($d['fleet'] ?? 0) === 1, 'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$d['id']])->fetch()['c'] > 0] + (app_can_add($u) ? ['pwreq' => (string)($d['pw_req'] ?? '') !== ''] : []);
     $col = tc_colors(array_values(array_unique(array_merge(array_column($drivers, 'name'), array_filter(array_column($sv, 'who'))))));
-    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'accts' => app_acct_list($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && (rcp_locked_cal($u) || app_owner_admin($u) !== null),
+    return ['role' => $role, 'edit' => $admin && tc_can_edit($u), 'add' => app_can_add($u), 'cico' => $admin && app_cico_ok($u), 'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'photo' => photo_url((string)($u['photo'] ?? ''), '/assets/ph/'), 'color' => tc_color_of($u), 'lang' => app_lang_of($u), 'phone' => (string)($u['phone'] ?? ''), 'wa' => (string)($u['wa'] ?? ''), 'email' => (string)($u['email'] ?? ''), 'pwreq' => (string)($u['pw_req'] ?? '') !== '', 'prof' => $role !== 'driver' || (int)($u['prof_done'] ?? 0) === 1, 'poli' => poli_active($u) ? ['role' => tc_role($u), 'opts' => POLI_ROLES] : null], 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'admin_url' => $admin && app_admin_tab($u) ? app_admin_url() : '', 'admin_sso' => $admin && (rcp_locked_cal($u) || app_owner_admin($u) !== null),
         'services' => array_map(fn($s) => app_public($s, $admin, tc_sees_money($u), $role === 'driver' || task_proxy_ok($u)) + (isset($mk[$s['id']]) ? ['task' => $mk[$s['id']]] : []) + (tc_sees_money($u) && function_exists('bank_plan_c') && ($s['type'] ?? '') !== 'acc' ? ['gain' => bank_plan_c((string)$s['id'])] : []), $sv), 'open' => $role === 'driver' ? task_open_for($u, $day) : [], 'review' => tc_sees_money($u) ? task_counts()['sent'] : null, 'drivers' => $drivers, 'fleet' => app_is_fleet($u), 'vman' => function_exists('veh_can_manage') && veh_can_manage($u), 'tabs' => app_tabs($u), 'cat' => app_cat($u), 'scope' => app_scope_names($u), 'colors' => $col, 'kinds' => array_map(fn($k) => $k[1], TC_KINDS),
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
+}
+
+
+/* ---------- Accueil : le journal d'un jour ----------
+   Rien de nouveau n'est enregistré : le journal se lit dans ce que l'application garde déjà (réservations, modifications, attributions,
+   services commencés, terminés et validés, messages, alertes). Jour = jour du Maroc. Réservé à la propriété (app_feed_ok, vérifié par l'appelant ET ici).
+   Messages : seulement les conversations de la personne connectée (elles sont individuelles : personne d'autre ne les lit, pas même la propriété). */
+const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq'];
+const APP_FEED_MAX = 400;
+function app_feed(array $u, string $day): array {
+    if (!app_feed_ok($u)) return ['day' => $day, 'today' => today_ma(), 'events' => []];
+    ensure_app_schema(); ensure_tc_schema(); ensure_booking_schema(); if (function_exists('ensure_task_schema')) ensure_task_schema();
+    $utc = new DateTimeZone('UTC'); $d0 = new DateTime($day . ' 00:00:00', app_tz());
+    $a = (clone $d0)->setTimezone($utc)->format('Y-m-d H:i:s'); $b = (clone $d0)->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s');
+    $uid = (int)$u['id']; $me = tc_label($u); $ev = [];
+    $names = []; foreach (q('SELECT id, username, name FROM cal_users')->fetchAll() as $r) { $names['u:' . strtolower((string)$r['username'])] = tc_label($r); $names['i:' . (int)$r['id']] = tc_label($r); }
+    $real = '(' . SV_SQL_REAL . " OR (is_test=1 AND details LIKE '%\"app_demo\":1%'))";
+    $first = fn(array $bk) => $bk['ref'] . (in_array($bk['kind'], ['transfer', 'chauf'], true) ? '-out' : '');
+
+    /* réservations confirmées ce jour-là, et annulées ce jour-là */
+    foreach (q("SELECT ref, kind, total_c, currency, details, COALESCE(paid_at, created_at) t FROM bookings WHERE status='paid' AND $real AND ((paid_at>=? AND paid_at<?) OR (paid_at IS NULL AND created_at>=? AND created_at<?))", [$a, $b, $a, $b])->fetchAll() as $r) {
+        $ext = !empty((json_decode((string)$r['details'], true) ?: [])['ext']);
+        $ev[] = ['at' => (string)$r['t'], 'c' => 'resa', 'a' => $ext ? 'new_ext' : 'new', 'ev' => $first($r), 'ref' => (string)$r['ref'], 'r' => money((int)$r['total_c'], (string)$r['currency'])];
+    }
+    foreach (q("SELECT ref, kind, updated_at FROM bookings WHERE status IN ('cancelled','refunded') AND $real AND updated_at>=? AND updated_at<?", [$a, $b])->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['updated_at'], 'c' => 'resa', 'a' => 'cancel', 'ev' => $first($r), 'ref' => (string)$r['ref']];
+    /* modifications d'une réservation (heure, date, lieu, note…) */
+    foreach (q('SELECT id, ref, ev, field, old_v, new_v, by_name, at_ts FROM bk_log WHERE at_ts>=? AND at_ts<? ORDER BY id', [$a, $b])->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['at_ts'], 'c' => 'resa', 'a' => 'edit', 'ev' => (string)($r['ev'] !== '' ? $r['ev'] : $r['ref']), 'ref' => (string)$r['ref'], 'who' => (string)$r['by_name'], 'f' => (string)$r['field'], 'old' => (string)$r['old_v'], 'new' => (string)$r['new_v'], 'k' => 'l' . $r['id']];
+    /* attribution d'un chauffeur (la dernière de chaque service) */
+    foreach (q("SELECT ev, who, by_user, updated_at FROM cal_assign WHERE who<>'' AND updated_at>=? AND updated_at<?", [$a, $b])->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['updated_at'], 'c' => 'resa', 'a' => 'assign', 'ev' => (string)$r['ev'], 'who' => $names['u:' . strtolower((string)$r['by_user'])] ?? '', 'with' => (string)$r['who']];
+    /* services : commencés, terminés (envoyés à la direction) et validés */
+    $tk = [];
+    try {
+        foreach (q('SELECT ev, who, started_at, sent_at, ok_at, ok_by FROM app_task WHERE (started_at>=? AND started_at<?) OR (sent_at>=? AND sent_at<?) OR (ok_at>=? AND ok_at<?)', [$a, $b, $a, $b, $a, $b])->fetchAll() as $r) {
+            $in = fn($t) => $t !== null && $t >= $a && $t < $b;
+            if ($in($r['started_at'])) $ev[] = ['at' => (string)$r['started_at'], 'c' => 'start', 'a' => 'start', 'ev' => (string)$r['ev'], 'who' => (string)$r['who']];
+            if ($in($r['sent_at'])) $ev[] = ['at' => (string)$r['sent_at'], 'c' => 'end', 'a' => 'end', 'ev' => (string)$r['ev'], 'who' => (string)$r['who'], 'min' => max(0, (int)round((strtotime($r['sent_at'] . ' UTC') - strtotime($r['started_at'] . ' UTC')) / 60))];
+            if ($in($r['ok_at'])) $ev[] = ['at' => (string)$r['ok_at'], 'c' => 'end', 'a' => 'valid', 'ev' => (string)$r['ev'], 'who' => (string)$r['ok_by'], 'with' => (string)$r['who']];
+        }
+        foreach (q('SELECT ev FROM app_task')->fetchAll() as $r) $tk[$r['ev']] = 1;
+    } catch (Throwable $e) {}
+    /* services sans étapes (anciens, ou check-in marqué par la coordination) : leur état simple */
+    foreach (q('SELECT ev, started_at, ended_at, by_user FROM app_svc WHERE (started_at>=? AND started_at<?) OR (ended_at>=? AND ended_at<?)', [$a, $b, $a, $b])->fetchAll() as $r) {
+        if (isset($tk[$r['ev']])) continue;
+        $who = $names['u:' . strtolower((string)$r['by_user'])] ?? (string)$r['by_user'];
+        if ($r['started_at'] !== null && $r['started_at'] >= $a && $r['started_at'] < $b) $ev[] = ['at' => (string)$r['started_at'], 'c' => 'start', 'a' => 'start', 'ev' => (string)$r['ev'], 'who' => $who];
+        if ($r['ended_at'] !== null && $r['ended_at'] >= $a && $r['ended_at'] < $b) $ev[] = ['at' => (string)$r['ended_at'], 'c' => 'end', 'a' => 'end', 'ev' => (string)$r['ev'], 'who' => $who] + ($r['started_at'] !== null ? ['min' => max(0, (int)round((strtotime($r['ended_at'] . ' UTC') - strtotime($r['started_at'] . ' UTC')) / 60))] : []);
+    }
+    /* messages : MES conversations seulement */
+    foreach (q('SELECT id, driver_id, staff_id, from_id, from_name, body, ev, created_at FROM app_chat WHERE created_at>=? AND created_at<? AND (staff_id=? OR driver_id=?) ORDER BY id', [$a, $b, $uid, $uid])->fetchAll() as $r) {
+        $mine = (int)$r['from_id'] === $uid; $other = (int)$r['driver_id'] === $uid ? (int)$r['staff_id'] : (int)$r['driver_id'];
+        $ev[] = ['at' => (string)$r['created_at'], 'c' => 'msg', 'a' => 'msg', 'ev' => (string)$r['ev'], 'who' => $mine ? $me : (string)$r['from_name'], 'with' => $mine ? ($names['i:' . $other] ?? '') : $me, 'txt' => (string)$r['body'], 'th' => (int)$r['driver_id'], 'k' => 'c' . $r['id']];
+    }
+    /* alertes reçues par cette personne (retards, sans chauffeur, sur place, incidents, impayés) */
+    $ph = implode(',', array_fill(0, count(APP_FEED_ALERTS), '?'));
+    foreach (q("SELECT id, kind, title, body, ev, from_name, created_at FROM app_msg WHERE user_id=? AND created_at>=? AND created_at<? AND kind IN ($ph) ORDER BY id", array_merge([$uid, $a, $b], APP_FEED_ALERTS))->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['created_at'], 'c' => 'alert', 'a' => (string)$r['kind'], 'ev' => (string)$r['ev'], 'who' => (string)$r['from_name'], 'title' => (string)$r['title'], 'txt' => (string)$r['body'], 'k' => 'm' . $r['id']];
+
+    usort($ev, fn($x, $y) => [$y['at'], $y['c']] <=> [$x['at'], $x['c']]);
+    $ev = array_slice($ev, 0, APP_FEED_MAX);
+    /* le service de chaque ligne (type, trajet, client, jour) : ce que la direction voit déjà dans Réservations */
+    $refs = []; foreach ($ev as $e) if (preg_match('/^(SV-[A-Z0-9]{7})/', (string)($e['ev'] ?? ''), $m)) $refs[$m[1]] = 1;
+    $svc = []; $bk = [];
+    foreach (array_chunk(array_keys($refs), 300) as $ch) foreach (q('SELECT ref, kind, status, item_label, customer_name, starts_on, ends_on FROM bookings WHERE ref IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $bk[$r['ref']] = $r;
+    $live = array_filter($bk, fn($r) => $r['status'] === 'paid' && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$r['starts_on']));
+    if ($live) {
+        $lo = min(array_column($live, 'starts_on')); $hi = max(array_map(fn($r) => max((string)$r['starts_on'], (string)$r['ends_on']), $live));
+        $spans = nights_between($lo, $hi) <= 62 ? [[$lo, $hi]] : array_values(array_unique(array_map(fn($r) => [(string)$r['starts_on'], max((string)$r['starts_on'], (string)$r['ends_on'])], $live), SORT_REGULAR));
+        foreach ($spans as [$f, $t]) foreach (app_services_range($f, $t) as $s) if (isset($refs[substr((string)$s['id'], 0, 10)])) $svc[$s['id']] = $s;
+    }
+    $pick = ['id', 'day', 'time', 'type', 'kc', 'from', 'to', 'label', 'hotel', 'client', 'pax', 'ext'];
+    $out = [];
+    foreach ($ev as $i => $e) {
+        $id = (string)($e['ev'] ?? ''); $s = $svc[$id] ?? null; $r = preg_match('/^(SV-[A-Z0-9]{7})/', $id, $m) ? ($bk[$m[1]] ?? null) : null;
+        $t = (new DateTime($e['at'], $utc))->setTimezone(app_tz());
+        $o = ['id' => substr(md5($e['a'] . '|' . ($e['k'] ?? $id) . '|' . $e['at']), 0, 12), 't' => $t->format('H:i'), 'c' => $e['c'], 'a' => $e['a'], 'who' => (string)($e['who'] ?? ''), 'with' => (string)($e['with'] ?? '')];
+        foreach (['r', 'f', 'old', 'new', 'min', 'txt', 'title', 'th', 'ref'] as $k) if (isset($e[$k]) && $e[$k] !== '') $o[$k] = $e[$k];
+        if ($s) $o['s'] = array_intersect_key($s, array_flip($pick));
+        elseif ($r) $o['gone'] = ['label' => (string)$r['item_label'], 'client' => (string)$r['customer_name'], 'kind' => (string)$r['kind']];
+        $out[] = $o;
+    }
+    return ['day' => $day, 'today' => today_ma(), 'me' => $me, 'events' => $out];
 }
 
 
@@ -732,30 +836,6 @@ function app_driver_rename(array $by, array $c, string $new): array {
     audit('cal_user_identifiant', $by, 'user', 'cal:' . $un, $old . ' → ' . $un); app_rev_bump();
     return [true, 'Utilisateur changé : ' . $un . '.'];
 }
-/** Le compte sur lequel une direction peut agir : existant, non retiré, ni propriétaire ni elle-même. */
-function app_acct_target(array $by, int $id): ?array {
-    if (!app_can_add($by) || $id <= 0 || $id === (int)$by['id']) return null;
-    $c = q('SELECT * FROM cal_users WHERE id=?', [$id])->fetch();
-    if (!$c || (string)($c['removed_at'] ?? '') !== '' || app_acct_protected($c)) return null;
-    return $c;
-}
-function app_acct_list(array $by): array {
-    if (!app_can_add($by)) return [];
-    $o = [];
-    foreach (q("SELECT * FROM cal_users WHERE removed_at='' ORDER BY name, id")->fetchAll() as $c) {
-        if ((int)$c['id'] === (int)$by['id'] || app_acct_protected($c)) continue;
-        $o[] = ['id' => (int)$c['id'], 'name' => tc_label($c), 'username' => (string)$c['username'], 'role' => app_acct_kind($c), 'rk' => ACCT_RANK[app_acct_kind($c)] ?? 0, 'on' => (int)$c['active'] === 1, 'pwreq' => (string)($c['pw_req'] ?? '') !== ''];
-    }
-    return $o;
-}
-function app_acct_pw(array $by, int $id, string $pw): array {
-    $c = app_acct_target($by, $id); if (!$c) return [false, 'forbidden'];
-    if (pw_strong($pw)) return [false, 'pw'];
-    q('UPDATE cal_users SET pass_hash=?, pw_req=? WHERE id=?', [pw_hash($pw), '', $id]); app_revoke_all($id); app_rev_bump();
-    if (str_ends_with((string)$c['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)])->fetch())) { q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); pk_forget((int)$ua['id'], false); }
-    audit('cal_user_mdp', ['id' => $by['id'], 'username' => 'cal:' . $by['username']], 'user', 'cal:' . $c['username'], 'direction');
-    return [true, ''];
-}
 /** Retire un compte sans toucher à l'historique : désactivé, sessions fermées, masqué des listes. */
 function app_acct_remove(array $by, array $c): void {
     q("UPDATE cal_users SET active=0, removed_at=?, pw_req='', tg_chat='' WHERE id=?", [gmdate('Y-m-d H:i:s'), (int)$c['id']]);
@@ -763,11 +843,10 @@ function app_acct_remove(array $by, array $c): void {
     if (str_ends_with((string)$c['username'], '.app')) q("UPDATE users SET active=0 WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)]);
     audit('cal_user_supprime', ['id' => $by['id'] ?? null, 'username' => 'cal:' . ($by['username'] ?? 'admin')], 'user', 'cal:' . $c['username'], 'retiré');
 }
-function app_acct_del(array $by, int $id): bool { $c = app_acct_target($by, $id); if (!$c) return false; app_acct_remove($by, $c); return true; }
 /* ---------- Rangs (26-dic) : propriétaire (4) > direction (3) > réception, coordination (2) > chauffeur, gestionnaires, soutien (1) ----------
    Le propriétaire change le rang de tous ; la direction seulement celui d'un rang STRICTEMENT inférieur au sien, et vers un rang inférieur au sien :
    personne ne se promeut ni ne promeut un autre à son propre niveau. Tout ce qui tient au rang précédent disparaît avec le changement. */
-const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'coord' => 2, 'driver' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
+const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'coord' => 2, 'driver' => 1, 'clean' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
 const ACCT_CAL_TARGETS = ['boss', 'coord', 'driver'];   // rangs vers lesquels un compte de l'application peut passer (les gestionnaires ont une liste d'éléments : leur fiche)
 /** Rang d'un compte de l'application (cal_users) : « owner » pour la propriété et les accès liés à un propriétaire, « reception » pour l'accès .app d'une réceptionniste. */
 function app_acct_kind(array $c): string {
@@ -810,20 +889,13 @@ function app_cico_mark(array $u, array $s): ?string {
     app_rev_bump(); audit('app_cico', ['id' => null, 'username' => 'cal:' . $u['username']], 'booking', substr($ev, 0, 10), $ev . ' · ' . tc_label($u));
     return null;
 }
-/** Direction : peut changer le rang d'un compte de rang inférieur au sien, vers un rang inférieur au sien (donc jamais direction ni propriétaire). */
-function app_acct_rank(array $by, int $id, string $new): array {
-    $c = app_acct_target($by, $id); if (!$c) return [false, 'forbidden'];
-    $mine = ACCT_RANK['boss']; $cur = ACCT_RANK[app_acct_kind($c)] ?? 0;
-    if ($cur >= $mine || (ACCT_RANK[$new] ?? 99) >= $mine || !in_array($new, ACCT_CAL_TARGETS, true)) return [false, 'forbidden'];
-    return app_acct_rank_apply(['id' => $by['id'], 'username' => 'cal:' . $by['username']], $c, $new);
-}
 function app_driver_create(array $by, string $name, string $username, string $pw, string $role = 'driver'): array {
     if (!app_can_add($by)) return [false, 'forbidden'];
     $name = trim(mb_substr($name, 0, 80)); $un = strtolower(trim($username));
     if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $un)) return [false, $name === '' ? 'name' : 'user'];
     if (pw_strong($pw)) return [false, 'pw'];
     if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) return [false, 'dup'];
-    $role = in_array($role, ['coord', 'driver'], true) ? $role : 'driver';   // jamais un rang égal ou supérieur au sien
+    $role = 'driver';   // la direction ne crée que des chauffeurs
     foreach (q("SELECT * FROM cal_users WHERE role=?", [$role])->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'dupname'];
     if ($role === 'coord') q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), 'tr', 'view', 0, 'coord', '', gmdate('Y-m-d H:i:s')]);
     else { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $name, pw_hash($pw), '', 'view', 0, 'driver', '', gmdate('Y-m-d H:i:s')]); tc_colors([$name]); }

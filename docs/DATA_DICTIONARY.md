@@ -80,3 +80,24 @@ Les visites de l'équipe ne sont jamais supprimées : elles sont ignorées à la
 - Indices affichés (jamais appliqués seuls) : visite liée à une réservation TEST, 25 pages/recherches ou plus, ou 8 et plus pendant une heure de travail dans l'admin.
 - Les montants et réservations payées ne changent pas ; seul le taux de conversion ignore les paiements liés aux visites écartées.
 Gestion : Admin > Statistiques > « Visites de l'équipe » (propriétaire et gestionnaire).
+
+## Publicité (`/ads`, `admin/src/ads.php`)
+
+Sert à relier une réservation à une annonce sans cookie ni traceur d'un tiers. Rien n'est envoyé à la plateforme publicitaire.
+
+| Table | Colonne | Sens |
+|---|---|---|
+| `ad_camp` | `platform` | `openai`, `google`, `meta`, `tiktok` (liste `ADS_PLATFORMS`) |
+| | `code` | code court du lien (`?ad=<code>`), unique, ne change jamais après la création |
+| | `ext_id` | identifiant de la campagne dans la plateforme (sert à l'import du fichier) |
+| | `service`, `landing` | service annoncé et page d'arrivée sur le site |
+| | `cur`, `budget_c` | monnaie de la plateforme et budget par jour, en centimes de cette monnaie |
+| | `plan` | JSON : hypothèses de l'étude (budget, jours, prix du clic, % de réservation, panier, marge) |
+| `ad_day` | `camp_id`, `d` | une ligne par campagne et par jour |
+| | `imp`, `clicks`, `spend_c`, `conv` | chiffres de la plateforme : affichages, clics, dépense (centimes de `cur`), conversions annoncées |
+| | `src` | `manual` (saisie) ou `csv` (fichier de la plateforme) |
+| `ad_visit` | `sid`, `d`, `code`, `adid` | visite anonyme (même `sid` que `st_ev`) arrivée par une annonce ; `adid` = identifiant de l'annonce donné par la plateforme dans le lien |
+| `bookings` | `ad_code`, `ad_ref` | campagne et annonce d'où venait la visite au moment de réserver ; vide sinon |
+
+Réglages (`meta.k = 'ads_conf'`) : dirhams pour 1 dollar et pour 1 euro, part qui reste par service (%), nombre de clics avant de juger une campagne.
+

@@ -15,10 +15,11 @@ const TM_GROUPS = [
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
     'driver'  => ['Chauffeurs', 'Ne voit que ses propres services (calendrier et application).'],
+    'clean'   => ['Ménage', 'Application seulement : ne voit que ses ménages (appartement, horaires, contrôles, problèmes). Ni clients, ni prix, ni calendrier.'],
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
@@ -140,7 +141,7 @@ function tm_probe_admin(array $u): array {
 }
 /** [clé => [titre, description, admin[], app[], calendriers[], notes]] : une ligne par catégorie, avec ce que le serveur laisse réellement voir. */
 function tm_role_matrix(): array {
-    $tabsOf = fn(array $u) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'alerts' => 'Alertes', 'team' => 'Chauffeurs', 'adm' => 'Admin', 'msg' => 'Messages', 'acc' => 'Compte', 'veh' => 'Véhicule', 'bank' => 'Gains', 'crew' => 'Flotte'][$k] ?? $k, app_tabs($u));
+    $tabsOf = fn(array $u) => array_map(fn($k) => ['home' => 'Accueil', 'day' => 'Jour', 'cal' => 'Calendrier', 'alerts' => 'Alertes', 'team' => 'Chauffeurs', 'adm' => 'Admin', 'msg' => 'Messages', 'acc' => 'Compte', 'veh' => 'Véhicule', 'bank' => 'Gains', 'crew' => 'Flotte'][$k] ?? $k, app_tabs($u));
     $calsOf = fn(array $u) => array_map(fn($k) => TC_CALS[$k], tc_user_cals($u));
     $m = [];
     $m['admin'] = [TM_GROUPS['admin'][0], TM_GROUPS['admin'][1], tm_probe_admin(['role' => 'owner']), array_merge($tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'mohamed']), []), $calsOf(['role' => 'boss']), 'Seul rôle qui voit tout. Seul à voir Équipe et Journal, à créer des comptes et à modifier les droits.'];
@@ -152,6 +153,7 @@ function tm_role_matrix(): array {
     $m['driver'] = [TM_GROUPS['driver'][0], TM_GROUPS['driver'][1], [], $tabsOf(['role' => 'driver']), $calsOf(['role' => 'driver']), 'Ses trajets et excursions attribués. Ni prix, ni autres chauffeurs ; messages privés avec la direction uniquement.'];
     $lbl = fn(array $ks) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'msg' => 'Messages', 'acc' => 'Compte', 'veh' => 'Véhicule', 'bank' => 'Gains', 'crew' => 'Flotte'][$k] ?? $k, $ks);
     $m['fleet'] = ['Chef des chauffeurs', 'Un chauffeur désigné par la direction : ses propres services, plus la flotte.', [], $lbl(app_driver_tabs(true)), $calsOf(['role' => 'driver']), 'Voit en plus la position, les tâches du jour avec le nom du client, le kilométrage et l\'état des véhicules des autres chauffeurs. Ni prix, ni gains des autres, ni administration.'];
+    $m['clean'] = [TM_GROUPS['clean'][0], TM_GROUPS['clean'][1], [], $tabsOf(['role' => 'clean']), [], 'Ses ménages attribués, rien d\'autre : pas de calendrier web, pas d\'administration, pas de clients ni de montants.'];
     $m['stays'] = [TM_GROUPS['stays'][0], TM_GROUPS['stays'][1], [], $tabsOf(['role' => 'stays', 'scope' => '*']), $calsOf(['role' => 'stays']), 'Lecture seule, uniquement les logements qui lui sont confiés.'];
     $m['tours'] = [TM_GROUPS['tours'][0], TM_GROUPS['tours'][1], [], $tabsOf(['role' => 'tours', 'scope' => '*']), $calsOf(['role' => 'tours']), 'Lecture seule, uniquement les excursions qui lui sont confiées.'];
     return $m;
@@ -172,6 +174,7 @@ function tm_roles_page(array $u): never {
     }
     tm_page($u, 'Qui voit quoi', $o . '</div>', '1');
 }
+const APP_PLAY_URL = 'https://play.google.com/apps/internaltest/4701604305569634258';   // prueba interna de Play (solo la ven los probadores); se puede cambiar en Équipe
 function team_route(array $u, string $path, string $method): never {
     ensure_tc_schema();
     $post = $method === 'POST';
@@ -186,6 +189,13 @@ function team_route(array $u, string $path, string $method): never {
         } elseif ($path !== '/users') { http_response_code(404); tm_page($u, 'Introuvable', '<p><a href="/users">Retour</a></p>'); }
     }
     $do = (string)($_POST['do'] ?? '');
+    if ($post && $path === '/users' && $do === 'applink') {   // lien de téléchargement de l'application : propriétaire seulement, vérifié ici
+        if (($u['role'] ?? '') !== 'owner') tm_back('/users', 'err', 'Réservé au propriétaire.');
+        $l = trim((string)($_POST['link'] ?? ''));
+        if ($l !== '' && (!preg_match('#^https://[^\s<>"\']{4,300}$#i', $l))) tm_back('/users', 'err', 'Collez un lien qui commence par https://.');
+        nt_meta_set('app_dl_url', $l); audit('app_lien_telechargement', $u, 'users', '', $l === '' ? 'Lien par défaut rétabli' : 'Lien de téléchargement modifié');
+        tm_back('/users', 'ok', 'Lien enregistré.');
+    }
 
     /* ===== Fiche d'une personne ===== */
     if (preg_match('#^/users/([ac])/(\d+)$#', $path, $m)) {
@@ -345,6 +355,7 @@ function team_route(array $u, string $path, string $method): never {
                     $scope = tm_scope_clean($_POST['scope'] ?? [], $g === 'stays' ? 'acc' : 'exc');
                     if ($scope === '') tm_back($here, 'err', 'Cochez au moins un élément, ou « Tous ».');
                 } elseif ($g === 'boss') { $cals = 'tr,ex,ac'; $level = 'edit'; $tk = 1;
+                } elseif ($g === 'clean') { $role = 'clean';   // pas de couleur ni de calendrier : seulement l'application
                 } else {
                     foreach (q("SELECT * FROM cal_users WHERE role='driver'")->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($nn)) tm_back($here, 'err', 'Un chauffeur porte déjà ce nom.');
                     $col = strtoupper((string)($_POST['color'] ?? tm_free_color()));
@@ -414,7 +425,9 @@ function team_route(array $u, string $path, string $method): never {
     }
     if ($rcp) tm_page($u, 'Chauffeurs', '<p class="hint">Créez, modifiez ou retirez les chauffeurs. Leur position en direct se voit dans l\'application (onglet Chauffeurs).</p>' . $out);
     $tick = (int)(nt_meta_get('app_tick') ?? 0);
-    $appBox = '<section class="sv-tm-app"><div class="sv-tm-qr">' . qr_svg(tc_base() . '/app', 132) . '<div><h2>Application Android</h2><p>Installez-la depuis Chrome : <b>' . h(tc_base()) . '/app</b>. Ouvrez le lien (ou scannez le code) avant de vous connecter, puis « Installer l\'application ».</p><p><a class="sv-tm-pill" href="' . h(tc_base()) . '/app">Ouvrir le lien</a></p></div></div>'
+    $dl = (string)(nt_meta_get('app_dl_url') ?? ''); $dl = $dl !== '' ? $dl : APP_PLAY_URL;
+    $appBox = '<section class="sv-tm-app"><div class="sv-tm-qr">' . qr_svg($dl, 132) . '<div><h2>Application de l\'équipe</h2><p>Chaque personne l\'installe depuis Google Play avec son compte Google, une fois son e-mail ajouté comme testeur dans Play Console. Il lui faut aussi son compte Équipe.</p><p><b style="word-break:break-all">' . h($dl) . '</b></p><p><a class="sv-tm-pill pri" href="' . h($dl) . '" target="_blank" rel="noopener">Ouvrir le lien</a> <button type="button" class="sv-tm-pill" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.u).then(()=>{this.textContent=\'Copié\'})" data-u="' . h($dl) . '">Copier le lien</button></p></div></div>'
+      . '<details class="sv-tm-cron"><summary>Changer le lien</summary><form method="post" action="/users"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="applink"><p><input name="link" type="url" inputmode="url" maxlength="300" placeholder="https://play.google.com/…" value="' . h($dl === APP_PLAY_URL ? '' : $dl) . '" style="width:100%;max-width:520px"></p><p><button class="sv-tm-pill pri">Enregistrer</button> <small>Vide : le lien de la prueba interne.</small></p></form></details>'
       . '<details class="sv-tm-cron"><summary>Alertes même application fermée</summary><p>Pour les avis 1 h avant et les alertes de retard, créez UNE fois ce Cron dans Hostinger (hPanel > Avancé > Tâches Cron), toutes les 5 minutes : <code>wget -q -O /dev/null "' . h(app_cron_url()) . '"</code></p><p>Dernier passage : <b>' . ($tick ? h(gmdate('Y-m-d H:i', $tick)) . ' UTC' : 'jamais') . '</b></p></details></section>';
     tm_page($u, 'Équipe', '<div class="sv-tm-top"><p>Chaque personne a un rôle ; le serveur fait respecter ce qu\'elle voit.</p><span><a class="sv-tm-pill" href="/users/roles">Qui voit quoi</a><a class="sv-tm-pill pri" href="/users/new">+ Ajouter une personne</a></span></div>' . $out . $appBox);
 }

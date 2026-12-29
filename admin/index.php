@@ -15,7 +15,10 @@ require __DIR__ . '/src/resa_views.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
+require_once __DIR__ . '/src/ads.php';
+require_once __DIR__ . '/src/flash.php';
 require __DIR__ . '/src/avis.php';
+require __DIR__ . '/src/cv.php';
 require __DIR__ . '/src/guesser.php';
 require __DIR__ . '/src/review_mail.php';
 require __DIR__ . '/src/promo_views.php';
@@ -30,6 +33,8 @@ require __DIR__ . '/src/reminder.php';
 require __DIR__ . '/src/teamcal.php';
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/suivi.php';
+require __DIR__ . '/src/clean.php';
+require __DIR__ . '/src/clean_views.php';
 require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
@@ -72,6 +77,18 @@ if ($path === '/api/avail') {
     json_out(avail_public($acc, $unit));
 }
 
+/* ---------- API publica: plazas que quedan por día en una excursión (sin nombres ni reservas) ---------- */
+if ($path === '/api/places') {
+    rate_limit('pl', 120, 60);
+    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
+    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
+    header('Cache-Control: no-store');
+    require_once __DIR__ . '/src/booking.php';
+    $x = null; foreach (doc_all()['exc'] as $e) if (is_string($_GET['exc'] ?? null) && $e['id'] === $_GET['exc']) $x = $e;
+    if (!$x) json_out(['error' => 'unknown'], 404);
+    json_out(exc_places_public($x));
+}
+
 /* ---------- API publica: distancia por carretera para elegir el tramo de precio de los transfers ----------
    Calculo en src/booking.php (transfer_info): pares de ciudades del admin, cache, Google/ORS (claves del servidor, nunca salen), OSRM publico, estimacion.
    Respuesta: {km, min, src, out, lead}. Resultados en cache para no pagar dos veces el mismo trayecto. */
@@ -90,6 +107,7 @@ if ($path === '/api/distance') {
     if (!$a || !$b) json_out(['error' => 'coords'], 400);
     require_once __DIR__ . '/src/booking.php';
     $ti = transfer_info($a[0], $a[1], $b[0], $b[1]);
+    unset($ti['lux_n']);   /* le nom de l'hôtel majoré ne sert qu'à l'administration */
     header('Cache-Control: no-store');
     json_out($ti);
 }
@@ -109,6 +127,17 @@ if ($path === '/api/avis/import') {
 
 /* ---------- Estadisticas anonimas: la web publica envia eventos aqui (sin cookies ni datos personales) ---------- */
 if ($path === '/api/stat') stats_ingest();
+
+/* ---------- Opiniones de clientes (publico): el enlace del correo es secreto y de un solo uso ---------- */
+if ($path === '/api/rv/public') {
+    public_cors('GET, OPTIONS'); rate_limit('cvpub', 240, 600); header('Cache-Control: public, max-age=60');
+    json_out(cv_public_list((string)($_GET['k'] ?? ''), (string)($_GET['i'] ?? '')));
+}
+if (preg_match('#^/api/rv/([a-f0-9]{32})$#', $path, $m)) {
+    public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'cvpost' : 'cvget', $method === 'POST' ? 20 : 60, 600); header('Cache-Control: no-store');
+    if ($method === 'POST') { $r = cv_submit($m[1], book_json_in()); json_out($r, (int)($r['http'] ?? 200)); }
+    json_out(cv_public_state($m[1]));
+}
 
 /* ---------- Reservas y pago (publico; el navegador solo inicia y consulta, la pasarela confirma) ---------- */
 function public_cors(string $methods = 'GET, POST, OPTIONS'): void {
@@ -162,7 +191,7 @@ if (preg_match('#^/api/mod/(SV-[A-Z0-9]{7})$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'dgmpost' : 'dgm', $method === 'POST' ? 30 : 120, 600); ensure_booking_schema(); header('Cache-Control: no-store');
     $b = booking_get($m[1]);
     if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) json_out(['error' => 'introuvable'], 404);
-    $lg = in_array($_GET['l'] ?? '', ['fr', 'en', 'es', 'ar'], true) ? (string)$_GET['l'] : dgm_lang($b);
+    $lg = in_array($_GET['l'] ?? '', SITE_LANGS, true) ? (string)$_GET['l'] : dgm_lang($b);
     if ($method === 'POST') { $r = dgm_public_post($b, book_json_in() + ['l' => $lg]); json_out($r, (int)($r['http'] ?? 200)); }
     dgm_schema(); json_out(dgm_client_state($b, $lg));
 }
@@ -261,7 +290,9 @@ if ($path === '/cron/rappels') {
     if (!hash_equals(ical_token('cron-rem'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
     [$n, $ko, $list, $ran] = rem_run(isset($_GET['force']), isset($_GET['dry']));
-    echo $ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"; exit;
+    try { [$cn, $cko, $cl, $con] = cv_run(isset($_GET['dry'])); } catch (Throwable $e) { $cn = $cko = 0; $cl = []; $con = false; }   // opiniones: un fallo aqui nunca frena los recordatorios
+    try { $cm = cv_monthly(isset($_GET['dry'])); } catch (Throwable $e) { $cm = ['sent' => false, 'month' => '', 'n' => 0]; }
+    echo ($cm['sent'] ? 'bilan avis ' . $cm['month'] . " envoye\n" : '') . ($con ? 'avis ' . (isset($_GET['dry']) ? 'dry ' . count($cl) : "$cn envoye(s), $cko echec(s)") . "\n" : '') . ($ran ? (isset($_GET['dry']) ? 'dry ' . count($list) . ' a envoyer: ' . implode(', ', $list) : "ok $n envoye(s), $ko echec(s)") . "\n" : "attente 17h (heure du Maroc)\n"); exit;
 }
 /* Calendarios de reservas confirmadas (equipo): URL secreta con token, ver src/notify.php */
 if (preg_match('#^/cal/([a-z]+)\.ics$#', $path, $m)) cal_serve($m[1]);
@@ -384,9 +415,17 @@ if (str_starts_with($path, '/api/')) {
     if ($method !== 'GET' && !csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'csrf'], 403);
     if ($method !== 'GET' && !can_edit($u)) json_out(['error' => 'lecture seule'], 403);
 
+    if ($path === '/api/exc-places' && $method === 'GET') {   // places réservées par jour, pour « Prix & saisons » : mêmes accès que le contenu du site (la réception est refusée par rcp_gate)
+        if (!sup_allows($u, 'contenu')) json_out(['error' => 'forbidden'], 403);
+        header('Cache-Control: no-store');
+        $x = null; foreach (doc_all()['exc'] as $e) if (is_string($_GET['exc'] ?? null) && $e['id'] === $_GET['exc']) $x = $e;
+        if (!$x) json_out(['error' => 'unknown'], 404);
+        json_out(['cap' => exc_cap($x), 'd' => (object)exc_taken((string)$x['id'], today_ma(), gmdate('Y-m-d', time() + 760 * 86400))]);
+    }
     if (preg_match('#^/api/doc/([a-z]+)/([a-z0-9_-]{1,64})$#i', $path, $m)) {
         [, $kind, $id] = $m;
         if (!in_array($kind, KINDS, true)) json_out(['error' => 'kind'], 400);
+        if ($kind === 'flash') json_out(['error' => 'forbidden'], 403);   // les offres flash passent seulement par /offres-flash (direction, champs vérifiés)
         $old = doc_get($kind, $id);
         if ($method === 'PUT') {
             $raw = file_get_contents('php://input');
@@ -401,7 +440,7 @@ if (str_starts_with($path, '/api/')) {
                     if (!is_array($un)) continue;
                     $ug = geo_clean($un['geo'] ?? null); if ($ug) $un['geo'] = $ug; else unset($un['geo']);
                     foreach (['about' => 220, 'loc' => 90] as $f => $mx) { $t = trim((string)($un[$f] ?? '')); if ($t === '') unset($un[$f]); else $un[$f] = mb_substr($t, 0, $mx); }
-                    $d['units'][$i] = $un;
+                    $d['units'][$i] = acc_rule_clean($un);
                 }
             }   // posición Google Maps: solo Marruecos
             if ($kind === 'cal') { // solo se aceptan los enlaces; las fechas las gestionan la sync, las reservas y /api/ical/*
@@ -448,8 +487,10 @@ if (str_starts_with($path, '/api/')) {
             json_out(['ok' => true, 'doc' => $doc]);
         }
         if ($m[1] === 'unblock') { // solo bloqueos a mano o de la web; las fechas de plataformas se corrigen en la plataforma
+            if (($b['src'] ?? '') === 'site' && is_string($b['t'] ?? null) && $b['t'] !== '' && ($bk = booking_get($b['t'])) && $bk['status'] === 'paid')   // une réservation en cours garde ses nuits : elles se libèrent quand on l'annule
+                json_out(['ok' => false, 'why' => 'resa', 'doc' => doc_get('cal', $key)]);
             $doc = cal_update($key, function (array $c) use ($b) {
-                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
+                $c['blocks'] = array_values(array_filter($c['blocks'], fn($k) => !($k['a'] === ($b['a'] ?? '') && $k['b'] === ($b['b'] ?? '') && ($k['src'] ?? '') === ($b['src'] ?? '') && (($b['src'] ?? '') !== 'site' || !is_string($b['t'] ?? null) || ($k['t'] ?? '') === $b['t']) && in_array($k['src'] ?? '', ['manuel', 'site'], true))));
                 return $c;
             }, $u['username']);
             audit('ical_retrait', $u, 'cal', $key, ($b['a'] ?? '') . ' → ' . ($b['b'] ?? ''));
@@ -560,8 +601,15 @@ if ($path === '/reservations-externes') dcr_page($u);
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
+if ($path === '/appartements' || str_starts_with($path, '/appartements/')) clean_route($u, $path, $method);
+if ($path === '/avis-clients') cv_page($u, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
+
+/* ---------- Publicité : étude et résultats réels des annonces (direction uniquement, contrôlé dans ads_route) ---------- */
+if ($path === '/ads' || str_starts_with($path, '/ads/')) ads_route($u, $path, $method);
+/* ---------- Offres flash (direction : propriétaire et gérant, contrôlé dans flash_route) ---------- */
+if ($path === '/offres-flash' || str_starts_with($path, '/offres-flash/')) flash_route($u, $path, $method);
 
 if ($path === '/gains' || str_starts_with($path, '/gains/')) { ensure_booking_schema(); bank_route($u, $path, $method); }
 
@@ -575,6 +623,7 @@ if ($path === '/telegram') telegram_page($u);
 if ($path === '/moyens-paiement') pay_methods_page($u);
 if ($path === '/trash') handle_trash($u, $method);
 if ($path === '/chauffeur') { ensure_booking_schema(); chauf_admin_page($u); }
+if ($path === '/location') { ensure_booking_schema(); rent_admin_page($u); }
 if ($path === '/a-venir') { pend_page($u); }
 if ($path === '/taches') { ensure_tc_schema(); admin_tasks_page($u); }
 

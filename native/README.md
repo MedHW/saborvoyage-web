@@ -5,7 +5,15 @@ Proyecto Android real (Capacitor). La interfaz es la misma de `calendar.saborvoy
 Solo los datos viajan a `https://calendar.saborvoyage.com/app/api/*`, por HTTP nativo, con la misma
 sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún cambio de accesos en el servidor.
 
-- `build-www.js` monta `www/` y fija `window.SV_BASE` y `window.SV_NATIVE`.
+- `build-www.js` monta `www/` y fija `window.SV_BASE`, `window.SV_NATIVE` y `window.SV_ID` (la versión de las pantallas).
+- **Archivos de la app**: la lista está en `admin/src/appshell/files.json`, la misma para la web `/app`, el paquete y la actualización automática.
+  Un archivo nuevo se añade solo ahí.
+- **Se actualiza sola** (paquetes con el complemento `@capawesome/capacitor-live-update`, desde el número 19): el servidor ofrece sus pantallas en
+  `/app/www.json` y `/app/www/<id>.zip` (`admin/src/appshell.php`) y la app las baja, las comprueba y las usa al volver a abrirse
+  (`calendar/assets/app-up.js`), nunca con un servicio en curso, un envío pendiente o un texto a medias. Si no arrancan en 20 segundos, vuelve a las del paquete.
+  Fusionar en `main` basta para que llegue a todos los teléfonos.
+- Sigue haciendo falta un paquete nuevo para: icono, permisos, complementos de Android y `capacitor.config.json`. Si las pantallas nuevas necesitan un
+  complemento nuevo, sube `native.min` en `files.json` al número de ese paquete; los teléfonos con uno anterior no las bajarán.
 - `make-icons.py` regenera iconos y pantalla de arranque desde `calendar/assets/app-*.png`.
 - La pestaña Admin se ve **dentro de la app**, igual que en la web. Para eso el paquete se sirve a sí mismo con el nombre interno
   `app.saborvoyage.com` (`capacitor.config.json`, `server.hostname`): no existe en ningún servidor, solo dentro del teléfono, y al ser del

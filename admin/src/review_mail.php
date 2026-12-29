@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
+require_once __DIR__ . '/langx.php';
 /* Correo de reseña tras el servicio. Austero: foto, tres frases, un botón.
    El enlace depende de dónde reservó el cliente: web → Google Maps (config 'review_google' en config.local.php),
    Booking / Airbnb → el enlace de reseña de cada alojamiento. Aquí solo se construye el mensaje y se envía una PRUEBA a mano;
@@ -7,13 +9,13 @@ declare(strict_types=1);
 
 const REVIEW_T = [
     'fr' => ['subj' => 'Votre avis compte', 'hello' => 'Bonjour', 'body' => 'Merci pour votre confiance. Si vous avez 30 secondes, votre avis nous aidera à progresser.',
-             'btn' => ['google' => 'Laisser un avis sur Google', 'booking' => 'Laisser un avis sur Booking', 'airbnb' => 'Laisser un avis sur Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+             'btn' => ['google' => 'Laisser un avis sur Google', 'booking' => 'Laisser un avis sur Booking', 'airbnb' => 'Laisser un avis sur Airbnb'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
     'en' => ['subj' => 'Your opinion matters', 'hello' => 'Hello', 'body' => 'Thank you for your trust. If you have 30 seconds, your review will help us improve.',
-             'btn' => ['google' => 'Leave a review on Google', 'booking' => 'Leave a review on Booking', 'airbnb' => 'Leave a review on Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+             'btn' => ['google' => 'Leave a review on Google', 'booking' => 'Leave a review on Booking', 'airbnb' => 'Leave a review on Airbnb'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
     'es' => ['subj' => 'Su opinión nos importa', 'hello' => 'Hola', 'body' => 'Gracias por su confianza. Si tiene 30 segundos, su opinión nos ayudará a progresar.',
-             'btn' => ['google' => 'Dejar una reseña en Google', 'booking' => 'Dejar una reseña en Booking', 'airbnb' => 'Dejar una reseña en Airbnb'], 'bye' => 'Shukran,', 'sign' => 'Sabor Travel Team'],
+             'btn' => ['google' => 'Dejar una reseña en Google', 'booking' => 'Dejar una reseña en Booking', 'airbnb' => 'Dejar una reseña en Airbnb'], 'bye' => 'Shukran,', 'sign' => 'The Sabor Voyage Team'],
     'ar' => ['subj' => 'رأيكم يهمنا', 'hello' => 'مرحباً', 'body' => 'شكراً على ثقتكم. إذا كان لديكم 30 ثانية، فإن رأيكم سيساعدنا على التقدّم.',
-             'btn' => ['google' => 'اترك تقييماً على Google', 'booking' => 'اترك تقييماً على Booking', 'airbnb' => 'اترك تقييماً على Airbnb'], 'bye' => 'شكراً،', 'sign' => 'Sabor Travel Team'],
+             'btn' => ['google' => 'اترك تقييماً على Google', 'booking' => 'اترك تقييماً على Booking', 'airbnb' => 'اترك تقييماً على Airbnb'], 'bye' => 'شكراً،', 'sign' => 'The Sabor Voyage Team'],
 ];
 
 /** Enlace de reseña de Google Maps: el del admin (E-mails) y, si falta, el de config.local.php ('review_google'). '' si ninguno es válido. */
@@ -24,8 +26,9 @@ function review_google_url(): string {
 }
 
 /** [asunto, html, texto] para un cliente. $src: google | booking | airbnb. */
-function review_mail_build(string $lang, string $src, string $url, string $prenom = ''): array {
-    $T = REVIEW_T[$lang] ?? REVIEW_T['fr']; $src = isset($T['btn'][$src]) ? $src : 'google';
+function review_mail_build(string $lang, string $src, string $url, string $prenom = '', ?string $label = null): array {
+    $T = REVIEW_T[$lang] ?? langx('review')[$lang] ?? REVIEW_T['fr']; $src = isset($T['btn'][$src]) || $label !== null ? $src : 'google';
+    if ($label !== null) $T['btn'][$src] = $label;   // correo de opinión en la web propia (cv.php): el botón lleva a la página de Sabor Voyage
     $img = public_base() . '/img/resena-gato.jpg';
     $hello = $T['hello'] . ($prenom !== '' ? ' ' . $prenom : '') . ($lang === 'ar' ? '،' : ',');
     $ff = 'font-family:Arial,Helvetica,sans-serif';
@@ -47,7 +50,7 @@ function review_mail_build(string $lang, string $src, string $url, string $preno
     Reserva sin idioma válido → FR. Reservas de la web → Google Maps ('' si falta el enlace: no se envía). */
 function review_mail_for_booking(array $b): ?array {
     $lang = strtolower(trim((string)($b['lang'] ?? '')));
-    if (!isset(REVIEW_T[$lang])) $lang = 'fr';
+    if (!isset(REVIEW_T[$lang]) && !isset(langx('review')[$lang])) $lang = 'fr';
     $url = review_google_url();
     if ($url === '') return null;
     $name = trim((string)($b['customer_name'] ?? ''));

@@ -1,0 +1,27 @@
+{"flash":[
+ {"id":"m","cat":"acc","item":"coral","unit":"u1","from":"2031-04-01","to":"2031-04-30","mode":"fix","v":500,"until":"","label":"","on":true,"timer":false,"min":2,"pax":5},
+ {"id":"a","cat":"acc","item":"villa","unit":"","from":"2031-01-10","to":"2031-01-14","mode":"pct","v":20,"until":"","label":"","on":true,"timer":false},
+ {"id":"b","cat":"acc","item":"villa","unit":"u1","from":"2031-01-12","to":"2031-01-12","mode":"fix","v":333,"until":"","label":"","on":true,"timer":false},
+ {"id":"c","cat":"exc","item":"quad","unit":"","from":"2031-02-01","to":"2031-02-10","mode":"pct","v":25,"until":"","label":"","on":true,"timer":false},
+ {"id":"d","cat":"exc","item":"balloon","unit":"","from":"2031-02-01","to":"2031-02-10","mode":"fix","v":777,"until":"","label":"","on":true,"timer":false},
+ {"id":"e","cat":"trf","item":"","unit":"","from":"2031-03-01","to":"2031-03-05","mode":"pct","v":12.5,"until":"","label":"","on":true,"timer":false},
+ {"id":"f","cat":"chauf","item":"","unit":"","from":"2031-03-01","to":"2031-03-05","mode":"pct","v":15,"until":"","label":"","on":true,"timer":false}],
+ "stays":[
+  {"acc":"villa","unit":"u1","base":617,"doc":{"days":{"2031-01-11":701}},"a":"2031-01-09","b":"2031-01-16"},
+  {"acc":"villa","unit":"u2","base":403.33,"doc":{},"a":"2031-01-10","b":"2031-01-13"},
+  {"acc":"other","unit":"u1","base":500,"doc":{},"a":"2031-01-10","b":"2031-01-13"},
+  {"acc":"coral","unit":"u1","base":650,"doc":{},"a":"2031-04-10","b":"2031-04-11"},
+  {"acc":"coral","unit":"u1","base":650,"doc":{},"a":"2031-04-10","b":"2031-04-12"},
+  {"acc":"coral","unit":"u1","base":650,"doc":{},"a":"2031-04-10","b":"2031-04-12","guests":6},
+  {"acc":"coral","unit":"u1","base":650,"doc":{},"a":"2031-04-29","b":"2031-05-02","guests":5}],
+ "excs":[
+  {"x":{"id":"quad","p":440,"promo":{"on":true,"pct":10}},"d":"2031-02-03"},
+  {"x":{"id":"quad","p":440,"promo":{"on":true,"pct":30}},"d":"2031-02-03"},
+  {"x":{"id":"quad","p":437},"d":"2031-02-11"},
+  {"x":{"id":"balloon","p":900},"d":"2031-02-05"},
+  {"x":{"id":"balloon","p":700},"d":"2031-02-05"}],
+ "totals":[
+  {"cat":"trf","item":"v1","d":"2031-03-02","price":333},
+  {"cat":"trf","item":"v1","d":"2031-03-09","price":333},
+  {"cat":"chauf","item":"","d":"2031-03-04","price":1190},
+  {"cat":"chauf","item":"","d":"2031-03-06","price":1190}]}

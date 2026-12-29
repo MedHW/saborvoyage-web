@@ -73,3 +73,6 @@
 .cdr-add-go{background:#B3261E;color:#fff;border:0;min-height:48px;font-size:16px}.cdr-add-f.wait .cdr-add-go{opacity:.6;pointer-events:none}.cdr-add-m{color:#a03a2a;font-size:13px;min-height:1em;margin:0}.cdr-gnote{margin:0;color:#6b665c;font-size:13px}
 @media(max-width:640px){.cdr-add-f{grid-template-columns:minmax(0,1fr)}.cdr-add{padding:8px 12px;font-size:13px}}
 .cdr-fab{position:fixed;z-index:60;font:inherit;font-weight:600;font-size:14px;padding:10px 16px;border:0;border-radius:3px;background:#B3261E;color:#fff;cursor:pointer;box-shadow:none;outline:2px solid #fff;white-space:nowrap}.cdr-fab[hidden]{display:none}
+
+.cdr-add-f .cdr-seg button{flex:1 0 auto}
+@media(max-width:640px){.cdr-add-f .cdr-seg button{padding:0 9px;font-size:13px}}

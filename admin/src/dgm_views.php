@@ -21,6 +21,7 @@ function dgm_original(array $b, array $mods): array {
 /** Carte : propriété en bleu, valeur d'origine en noir, valeur modifiée en rouge (l'ancienne reste lisible, barrée). */
 function dgm_card_rows(array $b, array $vals, array $changed = [], array $olds = []): string {
     $d = $b['d'] ?? []; $rows = [['', 'Nom', (string)$b['customer_name']], ['', 'Service', in_array($b['kind'], ['transfer', 'chauf'], true) ? (B_KIND[$b['kind']] ?? '') : (B_KIND[$b['kind']] ?? '') . ' · ' . $b['item_label']]];
+    if ($b['kind'] === 'rent' && !empty($d['days'])) $rows[] = ['', 'Durée', (int)$d['days'] . ' jour(s) · ' . ($d['pick']['name'] ?? '')];
     if ($b['kind'] === 'chauf' && !empty($d['dur'])) $rows[] = ['', 'Durée', chauf_dur_label((string)$d['dur']) . (!empty($d['km_incl']) ? ' · ' . (int)$d['km_incl'] . ' km inclus' : '')];
     foreach (dgm_fields($b, true) as $f => $t) $rows[] = [$f, dgm_label($f, 'fr'), dgm_show($f, (string)($vals[$f] ?? ''))];
     if (!empty($d['vehicle_label'])) $rows[] = ['', 'Véhicule', (string)$d['vehicle_label']];

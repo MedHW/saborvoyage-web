@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -384,6 +384,50 @@ function exc_split(string $t): array {
     $o['s'] = $s;
     return $o;
 }
+/** 28-12 (décision de Mohamed) : toutes les activités qui ont une formule privée ET un prix en groupe passent en privé à prix fixe :
+ *  900 MAD pour 1 à 2 personnes, puis 200 MAD par voyageur supplémentaire. Une seule fois ; ensuite l'équipe règle chaque fiche
+ *  dans « Paramètres de prix ». Les prix privés d'avant (par personne) restent dans meta `bak_exc_fix900` (JSON id → prix). */
+function exc_fix900_migrate(bool $again = false): void {
+    static $done = false;
+    if ($done && !$again) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_fix900_v1'])->fetch()) return;
+        $old = [];
+        foreach (q("SELECT id FROM docs WHERE kind='exc'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $id = (string)$id; $d = doc_get('exc', $id);
+            if (!$d || (float)($d['g'] ?? 0) <= 0 || (float)($d['p'] ?? 0) <= 0 || isset($d['pe'])) continue;
+            $old[$id] = $d['p'];
+            $d['p'] = 900; $d['pn'] = 2; $d['pe'] = 200;
+            doc_put('exc', $id, $d, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_fix900', json_encode($old, JSON_UNESCAPED_UNICODE)]);
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_v1', gmdate('Y-m-d H:i:s') . ' · ' . count($old)]);
+    } catch (Throwable $e) { error_log('exc_fix900_migrate: ' . $e->getMessage()); }
+}
+/** 29-12 (Mohamed) : les attractions reprennent leurs prix d'avant ; le 900 + 200 reste pour les excursions seulement.
+ *  Une attraction que exc_fix900_migrate() a passée à 900 / 2 / 200 et que personne n'a retouchée depuis retrouve son prix privé
+ *  par personne (meta `bak_exc_fix900`). Le prix en groupe n'a jamais changé. Une seule fois. */
+function exc_fix900_att_migrate(bool $again = false): void {
+    static $done = false;
+    if ($done && !$again) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_fix900_att_v1'])->fetch()) return;
+        $r = q('SELECT v FROM meta WHERE k=?', ['bak_exc_fix900'])->fetch();
+        if (!$r) return;   // le passage à 900 n'a pas encore eu lieu sur cette base : on réessaiera
+        $old = json_decode((string)$r['v'], true) ?: []; $n = 0;
+        foreach ($old as $id => $p) {
+            $d = doc_get('exc', (string)$id);
+            if (!$d || ($d['t'] ?? 'exc') !== 'att' || (float)$p <= 0) continue;
+            if ((float)($d['p'] ?? 0) != 900 || (int)($d['pn'] ?? 0) !== 2 || !isset($d['pe']) || (float)$d['pe'] != 200) continue;
+            $d['p'] = $p; unset($d['pn'], $d['pe']);
+            doc_put('exc', (string)$id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_att_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_fix900_att_migrate: ' . $e->getMessage()); }
+}
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -504,6 +548,50 @@ function exc_diner_migrate(): void {
 }
 
 /* Plateau du Kik : minimum 2 personnes (champ « min »), posé une seule fois sur la fiche existante sans toucher au reste (marqueur « kik_min »). */
+/* Trajet spécial demandé le 28-12 : Essaouira (toute la ville) → Le Domaine Limoune (Agadir, lieu Google), 1500 MAD, tous véhicules, sens aller. Posé une seule fois (meta « sp_limoune »). */
+function sp_limoune_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune'])->fetch()) return;
+        $c = doc_get('tarif', 'conf') ?? [];
+        $list = is_array($c['special'] ?? null) ? $c['special'] : [['from' => ['t' => 'city', 'v' => 'Taghazout'], 'to' => ['t' => 'place', 'v' => 'aga'], 'price' => 300, 'both' => true, 'on' => true]];
+        $list[] = ['from' => ['t' => 'city', 'v' => 'Essaouira'], 'to' => ['t' => 'gid', 'v' => 'ChIJlxJY89bZsw0R0bBGBcF3FA4', 'n' => 'Le Domaine Limoune'], 'price' => 1500, 'both' => false, 'on' => true];
+        $c['special'] = $list; doc_put('tarif', 'conf', $c, 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('sp_limoune_migrate: ' . $e->getMessage()); }
+}
+/* Essaouira → Limoune : 1500 seulement pour la berline, les autres véhicules plus chers (29-12). Une seule fois (meta « sp_limoune_pv »). */
+function sp_limoune_pv_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune_pv'])->fetch()) return;
+        $c = doc_get('tarif', 'conf') ?? [];
+        if (is_array($c['special'] ?? null)) {
+            foreach ($c['special'] as &$r) if (is_array($r['to'] ?? null) && ($r['to']['t'] ?? '') === 'gid' && ($r['to']['v'] ?? '') === 'ChIJlxJY89bZsw0R0bBGBcF3FA4') $r['pv'] = ['berline' => 1500, 'minivan' => 1700, 'classev' => 1900, 'landcruiser' => 2200];
+            unset($r); doc_put('tarif', 'conf', $c, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune_pv', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('sp_limoune_pv_migrate: ' . $e->getMessage()); }
+}
+/* Essaouira → Limoune : pendant 50 h (jusqu'au 31-12-2026 03:20 UTC) seule la berline est proposée, à 1500 ; ensuite retour aux quatre véhicules (1500 / 1700 / 1900 / 2200). Une seule fois (meta « sp_limoune_ov »). */
+function sp_limoune_ov_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune_ov'])->fetch()) return;
+        $c = doc_get('tarif', 'conf') ?? [];
+        if (is_array($c['special'] ?? null)) {
+            foreach ($c['special'] as &$r) if (is_array($r['to'] ?? null) && ($r['to']['t'] ?? '') === 'gid' && ($r['to']['v'] ?? '') === 'ChIJlxJY89bZsw0R0bBGBcF3FA4') { $r['pv'] = ['berline' => 1500, 'minivan' => 1700, 'classev' => 1900, 'landcruiser' => 2200]; unset($r['ov']); $r['tmp'] = ['pv' => ['berline' => 1500], 'until' => '2026-12-31T03:20:00Z']; }
+            unset($r); doc_put('tarif', 'conf', $c, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune_ov', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('sp_limoune_ov_migrate: ' . $e->getMessage()); }
+}
 function exc_kikmin_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -580,6 +668,60 @@ function exc_sunset_migrate(): void {
 }
 
 /* Agafay au coucher du soleil : photos propres de l'agence à la place des photos libres (une seule fois, marqueur « exc_sunset_ph »). */
+/* Première offre flash réelle : Coralia, 500 MAD la nuit de janvier à mars 2027 (une seule fois, marqueur « flash_coralia » ; ensuite l'équipe la modifie ou la supprime dans Offres flash). */
+function flash_coralia_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    flash_coralia_run();
+    flash_coralia_fam_run();
+    flash_coralia_img_run();
+    flash_coralia_np_run();
+}
+function flash_coralia_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
+        if (doc_get('flash', 'coralia-2027') === null)
+            doc_put('flash', 'coralia-2027', ['cat' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'from' => '2027-01-01', 'to' => '2027-03-31', 'mode' => 'fix', 'v' => 500.0, 'timer' => true, 'until' => '2026-12-31T23:59',
+                'label' => 'Coralia · Hiver 2027', 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true, 'web' => true, 'fam' => true, 'np' => true, 'img' => 'img/flash-coralia-chambre.jpg', 'o' => time()], 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_coralia_migrate: ' . $e->getMessage()); }
+}
+
+/* Offre Coralia : mention « familles et couples mariés » ajoutée après coup (une seule fois, marqueur « flash_coralia_fam »). */
+function flash_coralia_fam_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia_fam'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
+        $o = doc_get('flash', 'coralia-2027');
+        if ($o !== null && empty($o['fam'])) { $o['fam'] = true; doc_put('flash', 'coralia-2027', $o, 'migration'); }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia_fam', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_coralia_fam_run: ' . $e->getMessage()); }
+}
+
+/* Offre Coralia : photo de la chambre de l'appartement à la place du montage aéroport/gare (une seule fois, marqueur « flash_coralia_img » ; ne touche pas une image choisie ensuite dans l'admin). */
+function flash_coralia_img_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia_img'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
+        $o = doc_get('flash', 'coralia-2027');
+        if ($o !== null && in_array(($o['img'] ?? ''), ['img/flash-coralia.jpg', 'img/p157.jpg'], true)) { $o['img'] = 'img/flash-coralia-chambre.jpg'; doc_put('flash', 'coralia-2027', $o, 'migration'); }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia_img', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_coralia_img_run: ' . $e->getMessage()); }
+}
+
+/* Offre Coralia : non cumulable avec les codes promo (demande de Badr), une seule fois, marqueur « flash_coralia_np ». */
+function flash_coralia_np_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia_np'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
+        $o = doc_get('flash', 'coralia-2027');
+        if ($o !== null && empty($o['np'])) { $o['np'] = true; doc_put('flash', 'coralia-2027', $o, 'migration'); }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia_np', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_coralia_np_run: ' . $e->getMessage()); }
+}
+
 function exc_sunset_ph_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -645,18 +787,25 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    flash_coralia_migrate();
     exc_kikmin_migrate();
+    sp_limoune_migrate();
+    sp_limoune_pv_migrate();
+    sp_limoune_ov_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
+    exc_fix900_migrate();
+    exc_fix900_att_migrate();
     geo_seed_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
         if (!is_array($d)) continue;
+        if ($r['kind'] === 'rent') continue;   // réglages de la location : privés, le site reçoit rent_public()
         if ($r['kind'] === 'site' || $r['kind'] === 'txt' || $r['kind'] === 'sg') { $o[$r['kind']] = $d; continue; }
         if ($r['kind'] === 'cal' || $r['kind'] === 'px') { $o[$r['kind']][$r['id']] = $d; continue; }
         $d['id'] = $r['id']; $d['o'] = (int)$r['ord'];
@@ -689,8 +838,11 @@ function catalogue(): array {
     foreach ((array)$d['cal'] as $k => $c) $cal[$k] = ['blocks' => array_map(fn($b) => ['a' => $b['a'], 'b' => $b['b']], $c['blocks'] ?? [])]; // sin notas ni origen: solo fechas
     $d['cal'] = $cal ?: new stdClass();
     $px = [];
-    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? []]; // sin historial
+    foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
+    $d['rent'] = rent_public();     // location de voitures : prix déjà calculés, sans le nombre de voitures
+    $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
+    foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
     $d['rev'] = array_values(array_filter(array_map(function ($r) {
@@ -777,7 +929,10 @@ function px_clean(array $d): array {
         $h[] = ['at' => mb_substr((string)($e['at'] ?? ''), 0, 20), 'by' => mb_substr((string)($e['by'] ?? ''), 0, 40), 't' => mb_substr((string)($e['t'] ?? ''), 0, 160), 'a' => $dt($e['a'] ?? null) ? $e['a'] : '', 'b' => $dt($e['b'] ?? null) ? $e['b'] : '',
                 'from' => is_numeric($e['from'] ?? null) ? round((float)$e['from'], 2) : null, 'to' => is_numeric($e['to'] ?? null) ? round((float)$e['to'], 2) : null];
     }
-    return ['days' => (object)$days, 'seasons' => $ss, 'hist' => $h];
+    $off = [];   // jours fermés (excursions et attractions)
+    foreach ((array)($d['off'] ?? []) as $k => $v) if ($dt($k) && $k >= $old && !empty($v) && count($off) < 800) $off[$k] = 1;
+    ksort($off);
+    return ['days' => (object)$days, 'seasons' => $ss, 'off' => (object)$off, 'hist' => $h];
 }
 
 /** Limpia un documento de avis recibido del navegador (tipos, largos, enlace solo de booking.com). */

@@ -12,7 +12,7 @@ $root = dirname(__DIR__); $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_es_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
-file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'essai_env' => !getenv('SV_ES_PROD'),
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'gs_fixture' => "$root/tests/gs_fixture", 'essai_env' => !getenv('SV_ES_PROD'),
     'payments' => ['gateway' => 'payzone', 'min_form_ms' => 0, 'ip_hourly' => 999, 'ip_pending_acc' => 999], 'notify_email' => 'test@example.com', 'mail_from' => 'noreply@example.com', 'public_url' => 'https://saborvoyage.test/'], true) . ';');
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis', 'notify', 'reminder', 'teamcal', 'app', 'vehicle', 'tgdrv', 'team_views', 'task', 'bank', 'dcr'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
@@ -37,6 +37,8 @@ ok($ov['payments']['gateway'] === 'sandbox' && $ov['payments']['payzone'] === []
 /* Guesser como botón de la app: solo en el entorno de pruebas; en la app real, ni botón ni permiso (en los dos modos de esta prueba) */
 $mo = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
 ok($mo && app_guesser_ok($mo) === essai_env() && in_array('gs', app_tabs($mo), true) === essai_env(), 'Guesser en la app: ' . (essai_env() ? 'visible para la propiedad en pruebas' : 'ausente en la app real'));
+require_once "$root/src/guesser.php"; $gd = gs_data(); $gon = array_column($gd['sources'], 'on', 'k');
+ok($gon['rail'] === essai_env() && ($gd['units']['rail'] === 'tn') === essai_env() && (essai_env() || (!$gon['flights'] && !$gon['weather'] && !$gon['traffic'] && nt_meta_get('gs:wx') === null)), 'Guesser, fuentes externas: ' . (essai_env() ? 'encendidas en pruebas' : 'ninguna llamada en lo real'));
 /* --- sitio REAL (sin entorno de pruebas): el código es un código cualquiera inexistente y la página no existe --- */
 if (getenv('SV_ES_PROD')) {
     ok(!essai_env() && cfg()['payments']['gateway'] === 'payzone', 'sitio real: no es entorno de pruebas');
@@ -49,6 +51,9 @@ if (getenv('SV_ES_PROD')) {
     $thr = false; try { essai_import_catalogue(['username' => 'x'], '{}'); } catch (BookingError $e) { $thr = true; }
     ok($thr, 'sitio real: la importación de catálogo está bloqueada');
     ok($webSoon() !== '', 'sitio real: el plazo mínimo sigue vigente para la web pública');
+    ensure_tc_schema(); q("INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES ('poli','Poli','x','','view',0,'driver','',?)", [gmdate('Y-m-d H:i:s')]);
+    $pu = q("SELECT * FROM cal_users WHERE username='poli'")->fetch();
+    ok(!poli_active($pu) && !poli_set_role($pu, 'boss') && poli_create('1234567890123') !== null && q("SELECT role FROM cal_users WHERE username='poli'")->fetch()['role'] === 'driver', 'sitio real: «poli» no cambia de rol ni se crea');
     /* un servicio TEST en lo real nunca genera ganancias */
     $tref = 'SV-TREAL02'; $nw = now_utc();
     q('INSERT INTO bookings (ref,kind,status,pay_mode,currency,total_c,due_c,charge_currency,charge_c,customer_name,email,phone,lang,item_id,unit_id,item_label,starts_on,ends_on,details,gateway,note,ip,created_at,updated_at,paid_c,is_test) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tref,'exc','paid','full','MAD',100,100,'MAD',100,'TEST x','a@b.co','+2126','fr','x','','x',gmdate('Y-m-d'),gmdate('Y-m-d'),'{}','sandbox','','1.1.1.1',$nw,$nw,100,1]);
@@ -101,7 +106,7 @@ $cities = array_values(array_filter(loc_base(), fn($l) => ($l['type'] ?? '') !==
 $tn = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+15 minutes'); $tdy = $tn->format('Y-m-d');
 $w1 = booking_create($in(['kind' => 'transfer', 'from' => $pl($cities[0]['id']), 'to' => $pl($cities[1]['id']), 'd' => $tdy, 't' => $tn->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'], ''), null);
 $w2 = booking_create($in(['kind' => 'transfer', 'from' => $pl('rak'), 'to' => $pl($cities[0]['id']), 'd' => $tdy, 't' => $tn->format('H:i'), 'n' => 2, 'vehicle' => essai_vehicle('', 2), 'trip' => 'one'], ''), null);
-$tm = gmdate('Y-m-d', time() + 86400); $yd = gmdate('Y-m-d', time() - 86400);
+$tm = (new DateTime($tdy))->modify('+1 day')->format('Y-m-d'); $yd = (new DateTime($tdy))->modify('-1 day')->format('Y-m-d');
 $w3 = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $tdy, 'b' => $tm, 'arr' => '17:30'], ''), null);
 $w4 = booking_create($in(['kind' => 'acc', 'item' => $acc['id'], 'unit' => $unit['id'], 'a' => $yd, 'b' => $tdy, 'arr' => '17:30'], ''), null);
 $w5 = booking_create($in(['kind' => 'exc', 'item' => $exc['id'], 'd' => $tdy, 'n' => 2, 'hotel' => 'Riad Test'], ''), null);

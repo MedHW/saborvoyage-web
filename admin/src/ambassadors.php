@@ -5,7 +5,7 @@ declare(strict_types=1);
    Tout vient des reservations REELLES et PAYEES liees au code (bookings.promo_code), jamais des tests.
    Commission = taux de la campagne x ce que le client a reellement paye (acompte compris, rembourse deduit). */
 
-const AMB_KINDS = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions', 'att' => 'Attractions', 'chauf' => 'Chauffeur privé'];
+const AMB_KINDS = ['transfer' => 'Transferts', 'acc' => 'Logements', 'exc' => 'Excursions', 'att' => 'Attractions', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voitures'];
 
 function amb_ensure(): void {
     static $done = false;
@@ -50,7 +50,7 @@ function amb_got(array $b): int {
 function amb_dates(array $b): array {
     $a = (string)$b['starts_on']; $z = (string)$b['ends_on'];
     if ($z === '' || $z === $a) return [['Date', ldate($a, 'fr')]];
-    [$x, $y] = $b['kind'] === 'acc' ? ['Arrivée', 'Départ'] : ['Aller', 'Retour'];
+    [$x, $y] = $b['kind'] === 'acc' ? ['Arrivée', 'Départ'] : ($b['kind'] === 'rent' ? ['Livraison', 'Retour'] : ['Aller', 'Retour']);
     return [[$x, ldate($a, 'fr')], [$y, ldate($z, 'fr')]];
 }
 /** Seuls changements communiqués à un tiers. Tout autre libellé (téléphone, e-mail, vol, pancarte…) reste interne : la liste est fermée exprès. */

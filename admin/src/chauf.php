@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/langx.php';
 /* Voiture avec chauffeur privé (à l'heure) : réglages, prix, pages d'administration.
    Les prix sont fixés dans l'admin (doc « tarif/chauf ») par ville et par durée ; aucun prix n'est inventé : sans prix, la durée n'est pas proposée en ligne.
    Même règle que pour les autres services : le serveur recalcule tout, le navigateur n'envoie jamais un prix. */
@@ -7,7 +8,7 @@ declare(strict_types=1);
 const CHAUF_DURS = ['d2' => 50, 'd5' => 100, 'd8' => 200, 'd12' => 500];            // identifiant => kilomètres inclus par défaut
 const CHAUF_HOURS = ['d2' => 2, 'd5' => 5, 'd8' => 8, 'd12' => 12];                  // heures maximum de chaque durée
 const CHAUF_LABEL = ['d2' => 'Jusqu\'à 2 h', 'd5' => '4 à 5 h', 'd8' => '7 à 8 h', 'd12' => 'Jusqu\'à 12 h'];
-const CHAUF_CITIES = ['Marrakech', 'Casablanca', 'Rabat', 'Fès', 'Tanger', 'Agadir', 'Essaouira', 'Ouarzazate'];
+const CHAUF_CITIES = ['Marrakech', 'Casablanca', 'Rabat', 'Fès', 'Tanger', 'Agadir', 'Essaouira', 'Ouarzazate', 'Tétouan', 'Meknès', 'Chefchaouen', 'Errachidia', 'Taghazout', 'Mohammedia'];
 const CHAUF_LEAD_H = 12;        // le chauffeur se réserve au moins 12 h avant la prise en charge
 const CHAUF_KM_EXTRA = 5;       // MAD par kilomètre au-delà du kilométrage inclus
 const CHAUF_CANCEL_DAYS = 5;    // annulation : remboursement intégral au-delà, rien en deçà
@@ -42,7 +43,16 @@ function chauf_conf(): array {
     Repère : tarif Transfers existant (berline : 50 km = 380-410, 100 km = 650-700, 200 km = 1 080-1 130) + temps de chauffeur. */
 const CHAUF_SEED_BASE = ['d2' => 400, 'd5' => 750, 'd8' => 1200, 'd12' => 2400];
 const CHAUF_SEED_COEF = ['Marrakech' => 1.0, 'Agadir' => 1.0, 'Essaouira' => 1.0, 'Ouarzazate' => 1.05, 'Fès' => 1.05, 'Rabat' => 1.1, 'Casablanca' => 1.1, 'Tanger' => 1.1];
-/** Une seule fois (marqueur « chauf_px_v1 » dans meta) : remplit UNIQUEMENT les prix encore vides. Un prix saisi à la main n'est jamais touché. */
+/** Villes ouvertes le 28-12-2026 : même barème que la ville voisine déjà en ligne (Taghazout = Agadir, Meknès = Fès, Errachidia = Ouarzazate, Tétouan et Chefchaouen = Tanger, Mohammedia = Casablanca). */
+const CHAUF_SEED_COEF_V2 = ['Tétouan' => 1.1, 'Meknès' => 1.05, 'Chefchaouen' => 1.1, 'Errachidia' => 1.05, 'Taghazout' => 1.0, 'Mohammedia' => 1.1];
+/** Villes sans repère propre dans le catalogue des lieux : centre et rayon (km à vol d'oiseau). Ne sert qu'au chauffeur privé ; les prix des transferts ne changent pas. */
+const CHAUF_CENTRES = ['Mohammedia' => [33.6861, -7.3830, 9.0]];
+/** Ville d'un point de prise en charge pour le chauffeur privé : toujours calculée par le serveur à partir des coordonnées. */
+function chauf_city_of(float $la, float $ln): string {
+    foreach (CHAUF_CENTRES as $city => [$a, $b, $r]) if (haversine_km([$la, $ln], [$a, $b]) <= $r) return $city;
+    return city_of($la, $ln);
+}
+/** Une seule fois par étape (marqueurs « chauf_px_v1 » et « chauf_px_v2 » dans meta) : remplit UNIQUEMENT les prix encore vides. Un prix saisi à la main n'est jamais touché. */
 function chauf_prices_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -50,22 +60,25 @@ function chauf_prices_migrate(): void {
     try {
         $ai = is_mysql() ? 'MEDIUMTEXT' : 'TEXT';
         db()->exec("CREATE TABLE IF NOT EXISTS meta (k VARCHAR(40) NOT NULL PRIMARY KEY, v $ai NOT NULL)" . (is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
-        if (q('SELECT 1 FROM meta WHERE k=?', ['chauf_px_v1'])->fetch()) return;
         if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;   // base neuve : rien à compléter encore
-        $d = doc_get('tarif', 'chauf') ?? [];
         $empty = fn($v) => chauf_num($v) === null;
-        $n = 0;
-        foreach (CHAUF_SEED_BASE as $id => $v) if ($empty($d['base'][$id] ?? null)) { $d['base'][$id] = $v; $n++; }
-        $rows = is_array($d['cities'] ?? null) ? $d['cities'] : [];
-        foreach (CHAUF_SEED_COEF as $city => $k) {
-            $i = null; foreach ($rows as $j => $r) if (norm_txt((string)($r['city'] ?? '')) === norm_txt($city)) $i = $j;
-            if ($i === null) { $rows[] = ['city' => $city, 'p' => []]; $i = array_key_last($rows); }
-            foreach (CHAUF_SEED_BASE as $id => $v) if ($empty($rows[$i]['p'][$id] ?? null)) { $rows[$i]['p'][$id] = (int)(round($v * $k / 50) * 50); $n++; }
+        /* v1 : les 8 premières villes ; v2 (28-12-2026) : 6 villes de plus. Chaque étape ne passe qu'une fois. */
+        foreach (['chauf_px_v1' => CHAUF_SEED_COEF, 'chauf_px_v2' => CHAUF_SEED_COEF_V2] as $mark => $coef) {
+            if (q('SELECT 1 FROM meta WHERE k=?', [$mark])->fetch()) continue;
+            $d = doc_get('tarif', 'chauf') ?? [];
+            $n = 0;
+            foreach (CHAUF_SEED_BASE as $id => $v) if ($empty($d['base'][$id] ?? null)) { $d['base'][$id] = $v; $n++; }
+            $rows = is_array($d['cities'] ?? null) ? $d['cities'] : [];
+            foreach ($coef as $city => $k) {
+                $i = null; foreach ($rows as $j => $r) if (norm_txt((string)($r['city'] ?? '')) === norm_txt($city)) $i = $j;
+                if ($i === null) { $rows[] = ['city' => $city, 'p' => []]; $i = array_key_last($rows); }
+                foreach (CHAUF_SEED_BASE as $id => $v) if ($empty($rows[$i]['p'][$id] ?? null)) { $rows[$i]['p'][$id] = (int)(round($v * $k / 50) * 50); $n++; }
+            }
+            $d['cities'] = $rows; $d['o'] = $d['o'] ?? 99;
+            if (!isset($d['on'])) $d['on'] = true;
+            doc_put('tarif', 'chauf', $d, 'migration');
+            q('INSERT INTO meta (k,v) VALUES (?,?)', [$mark, gmdate('Y-m-d H:i:s') . ' · ' . $n]);
         }
-        $d['cities'] = $rows; $d['o'] = $d['o'] ?? 99;
-        if (!isset($d['on'])) $d['on'] = true;
-        doc_put('tarif', 'chauf', $d, 'migration');
-        q('INSERT INTO meta (k,v) VALUES (?,?)', ['chauf_px_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
     } catch (Throwable $e) { error_log('chauf_prices_migrate: ' . $e->getMessage()); }
 }
 /** Prix (MAD) d'une durée dans une ville : prix de la ville, sinon prix de base ; null = non proposé. */
@@ -80,7 +93,7 @@ function chauf_price(array $conf, string $city, string $dur): ?int {
 function chauf_dur_label(string $dur, string $lang = 'fr'): string {
     static $L = ['fr' => ['d2' => 'jusqu\'à 2 h', 'd5' => '4 à 5 h', 'd8' => '7 à 8 h', 'd12' => 'jusqu\'à 12 h'], 'en' => ['d2' => 'up to 2 h', 'd5' => '4 to 5 h', 'd8' => '7 to 8 h', 'd12' => 'up to 12 h'],
         'es' => ['d2' => 'hasta 2 h', 'd5' => '4 a 5 h', 'd8' => '7 a 8 h', 'd12' => 'hasta 12 h'], 'ar' => ['d2' => 'حتى ساعتين', 'd5' => 'من 4 إلى 5 ساعات', 'd8' => 'من 7 إلى 8 ساعات', 'd12' => 'حتى 12 ساعة']];
-    return ($L[$lang] ?? $L['fr'])[$dur] ?? $dur;
+    return ($L[$lang] ?? langx('chauf_dur')[$lang] ?? $L['fr'])[$dur] ?? $dur;
 }
 /** Réservation « chauffeur » : ville + durée + point de prise en charge (Google, vérifié par le serveur) + date et heure. */
 function chauf_price_booking(array $in): array {
@@ -92,13 +105,14 @@ function chauf_price_booking(array $in): array {
     $row = null; foreach ($conf['cities'] as $r) if (norm_txt($r['city']) === norm_txt($city)) $row = $r;
     $pick = resolve_place($in['pick'] ?? null, 'pick');
     /* le point de prise en charge doit être dans la ville choisie : la ville vient des coordonnées du serveur, jamais du navigateur */
-    $cz = city_of((float)$pick['lat'], (float)$pick['lng']);
+    $cz = chauf_city_of((float)$pick['lat'], (float)$pick['lng']);
     if ($cz === '' || norm_txt($cz) !== norm_txt($row['city'])) throw new BookingError('Le point de prise en charge doit se trouver à ' . $row['city'] . '. Choisissez-le de nouveau dans la liste.', 400, ['code' => 'place']);
     $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
     $limit = (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->modify('+' . $conf['lead'] . ' minutes')->format('Y-m-d H:i');
     if (!essai_bypass() && $d . ' ' . $t < $limit) throw new BookingError('Le chauffeur se réserve au moins ' . $conf['lead_h'] . ' h à l\'avance. Le plus tôt possible : ' . substr($limit, 8, 2) . '/' . substr($limit, 5, 2) . ' à ' . substr($limit, 11, 5) . '.', 400, ['code' => 'lead', 'lead' => $conf['lead'], 'earliest' => $limit]);
     $sign = s_clean($in['sign'] ?? '', 60);
-    return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $price * 100,
+    [$totC, $fo] = flash_total('chauf', '', $d, $price * 100);   // offre flash : à la date du service
+    return ['kind' => 'chauf', 'item_id' => $dur, 'unit_id' => '', 'label' => 'Chauffeur privé · ' . $row['city'] . ' · ' . chauf_dur_label($dur), 'starts' => $d, 'ends' => $d, 'total_c' => $totC,
         'details' => ['city' => $row['city'], 'dur' => $dur, 'hours' => CHAUF_HOURS[$dur], 'km_incl' => $conf['km'][$dur], 'km_extra' => $conf['km_extra'], 'cancel_days' => $conf['cancel_days'], 'pick' => ['name' => $pick['name'], 'city' => $cz, 'lat' => $pick['lat'], 'lng' => $pick['lng'], 'src' => $pick['src']],
             'date' => $d, 'time' => $t, 'pax' => max(1, min(8, (int)($in['pax'] ?? 1))), 'sign' => $sign, 'notes' => s_clean($in['notes'] ?? '', 500), 'alerts' => $pick['alert'], 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $pick['lat'] . ',' . $pick['lng']]];
 }

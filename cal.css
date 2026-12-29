@@ -80,3 +80,20 @@ html.cal-open{overflow:hidden}
 .k-f .cal-b:focus-visible .cal-v{text-decoration:none}
 .k-f .cal-w{display:block}
 [dir=rtl] .cal-pn svg{transform:scaleX(-1)}
+
+/* Calendrier des excursions : prix du jour sous le chiffre */
+.cal-d .cal-p{display:block;font-style:normal;font-size:10px;font-weight:600;line-height:1;margin-top:2px;opacity:.7;letter-spacing:0}
+.cal-d.sel .cal-p{opacity:.9}
+.cal-d.busy .cal-p{display:none}
+
+/* repères : jours moins chers, dernières places, offre flash */
+.cal-d.cheap:not(.sel){background:#E9F1E4;color:#2F5A2B}
+.cal-d.cheap .cal-p,.cal-d.fl .cal-p{opacity:1}
+.cal-d.low::after{content:"";position:absolute;top:5px;inset-inline-end:5px;width:6px;height:6px;border-radius:50%;background:#B3441E}
+.cal-d.low{position:relative}
+.cal-d.fl:not(.sel){box-shadow:inset 0 0 0 1.5px #C79A3B}
+.cal-keys{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 0;font-size:12.5px;color:var(--mut,#6F655C)}
+.cal-keys span{display:inline-flex;align-items:center;gap:6px}
+.cal-keys span::before{content:"";width:12px;height:12px;border-radius:4px;background:#CFE2C6}
+.cal-keys .ck-low::before{width:7px;height:7px;border-radius:50%;background:#B3441E}
+.cal-keys .ck-fl::before{background:transparent;box-shadow:inset 0 0 0 1.5px #C79A3B}
