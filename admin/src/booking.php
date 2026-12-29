@@ -856,6 +856,16 @@ function booking_collect(array $b, string $how, array $by, string $note = ''): a
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ok' => $ok];
 }
+/** Ce que les chauffeurs ont déclaré à la dernière étape de leur service (espèces, TPE, ou « le client n'a pas payé »), par réservation :
+    [ref => [[who, cat, amount, cur, at, status (run|sent|back|ok), body, ev], …]]. Lu tel quel dans le dossier du service : rien n'est recopié ailleurs. */
+function booking_declared(array $refs): array {
+    $refs = array_values(array_unique(array_filter($refs, fn($r) => is_string($r) && preg_match('/^SV-[A-Z0-9]{7}$/', $r)))); $o = [];
+    if (!$refs || !function_exists('ensure_task_schema')) return $o;
+    ensure_task_schema();
+    foreach (array_chunk($refs, 300) as $ch) foreach (q("SELECT r.ev, r.by_name, r.cat, r.amount, r.cur, r.body, r.created_at, t.status FROM app_rec r JOIN app_task t ON t.ev=r.ev WHERE r.kind='pay' AND r.cat IN ('cash','card','unpaid') AND SUBSTR(r.ev,1,10) IN (" . implode(',', array_fill(0, count($ch), '?')) . ') ORDER BY r.id', $ch)->fetchAll() as $r)
+        $o[substr((string)$r['ev'], 0, 10)][] = ['who' => (string)$r['by_name'], 'cat' => (string)$r['cat'], 'amount' => $r['amount'] === null ? null : (int)$r['amount'], 'cur' => (string)($r['cur'] ?: 'MAD'), 'at' => (string)$r['created_at'], 'status' => (string)$r['status'], 'body' => (string)$r['body'], 'ev' => (string)$r['ev']];
+    return $o;
+}
 /** À la validation d'un service par la direction : si le chauffeur a déclaré avoir encaissé tout le reste (espèces ou TPE), la réservation passe « solde encaissé » sans second geste. */
 function booking_collect_from_task(string $ref, array $by): void {
     if (!preg_match('/^SV-[A-Z0-9]{7}$/', $ref)) return;

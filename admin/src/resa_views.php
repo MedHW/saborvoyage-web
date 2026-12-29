@@ -116,9 +116,11 @@ function resa_list(array $u): never {
     $pg = min($pg, max(1, (int)ceil($tot / $per)));
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($P);
     $rows = '';
-    foreach ($rs->fetchAll() as $b) {
+    $all = $rs->fetchAll(); $decl = booking_declared(array_column(array_filter($all, fn($b) => balance_c($b) > 0), 'ref'));
+    foreach ($all as $b) {
         $b['d'] = json_decode((string)$b['details'], true) ?: [];
         [$sk, , $sn] = rs_state($b);
+        if ($sk === 'due' && ($dx = $decl[$b['ref']] ?? [])) { $lx = end($dx); $sn = $lx['cat'] === 'unpaid' ? 'le chauffeur signale : non payé' : ($lx['status'] === 'ok' ? 'encaissé en partie par le chauffeur' : 'encaissé par le chauffeur, à valider'); }
         $bal = balance_c($b);
         $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
         $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
@@ -268,6 +270,14 @@ function resa_detail(array $u, string $ref): never {
         foreach (B_COLLECT as $ck => $cl) $collect .= '<button class="sv-btn' . ($ck === 'cash' ? '' : ' ghost') . '" name="how" value="' . $ck . '">Encaissé · ' . h($cl) . '</button>';
         $collect .= '</span></form>';
     }
+    // lo que el chófer declaró al cerrar su tarea: se ve aquí en cuanto lo envía, antes incluso de que dirección valide
+    $declH = '';
+    foreach (booking_declared([$ref])[$ref] ?? [] as $x) {
+        $stt = ['ok' => ['validé', 'ok'], 'sent' => ['à valider', 'warn'], 'back' => ['renvoyé au chauffeur', 'warn'], 'run' => ['en cours', 'mute']][$x['status']] ?? [$x['status'], 'mute'];
+        $declH .= '<li><b>' . h($x['who']) . '</b><span>' . ($x['cat'] === 'unpaid' ? 'Le client n\'a pas payé' . ($x['body'] !== '' ? ' : ' . h($x['body']) : '') : h(rs_mad((int)$x['amount'], $x['cur'])) . ' · ' . h(B_COLLECT[$x['cat']] ?? $x['cat'])) . '</span><time>' . h(rs_dt($x['at'])) . '</time>'
+          . ($x['status'] === 'sent' && function_exists('suivi_ok') && suivi_ok($u) ? '<a class="tg warn" href="/suivi?s=sent">à valider</a>' : '<i class="tg ' . $stt[1] . '">' . h($stt[0]) . '</i>') . '</li>';
+    }
+    if ($declH !== '') $declH = '<section class="rs-decl"><h2>Déclaré par le chauffeur</h2><ul>' . $declH . '</ul>' . ($bal > 0 ? '<p>La réservation passe « encaissée » toute seule quand le service est validé et que tout le reste a été encaissé.</p>' : '') . '</section>';
     // lo que hay que hacer, dicho en una frase
     $todo = '';
     if ($sk === 'due') $todo = $ed ? '' : ((int)$b['paid_c'] > 0 ? 'Le client a payé l\'acompte en ligne. ' : '') . 'Il reste <b>' . h(rs_mad($bal)) . '</b> à encaisser sur place.';   // avec le droit de modifier, le bloc d'encaissement le dit déjà
@@ -314,7 +324,7 @@ function resa_detail(array $u, string $ref): never {
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
-      . $collect
+      . $collect . $declH
       . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'

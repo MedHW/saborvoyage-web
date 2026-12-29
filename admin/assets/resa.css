@@ -119,3 +119,9 @@ form.inl:has(.bk-rt) .sv-btn{justify-self:start}
 .rs-col div{grid-row:1/3}.rs-col small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6F6A5E}.rs-col b{font-size:26px;font-weight:600;line-height:1.15;white-space:nowrap}
 .rs-col p{margin:0;font-size:14px;color:#6F6A5E}.rs-col span{display:flex;flex-wrap:wrap;gap:8px}.rs-col .sv-btn{min-height:46px;padding:0 16px}
 @media(max-width:640px){.rs-col{grid-template-columns:1fr}.rs-col div{grid-row:auto}.rs-col span{flex-direction:column}.rs-col .sv-btn{width:100%;justify-content:center}}
+
+/* Ce que le chauffeur a déclaré à la dernière étape de son service */
+.rs-decl{background:#FFFEFB;border:1px solid var(--line);border-left:4px solid #0f5f34;border-radius:3px;padding:12px 16px;margin:12px 0}
+.rs-decl h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6F6A5E;margin:0 0 6px;font-weight:600}
+.rs-decl ul{list-style:none;margin:0;padding:0}.rs-decl li{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}.rs-decl li:first-child{border-top:0}
+.rs-decl li span{font-weight:600}.rs-decl time{color:#6F6A5E;font-size:13px;margin-right:auto}.rs-decl .tg{font-style:normal;text-decoration:none}.rs-decl p{margin:8px 0 0;font-size:13px;color:#6F6A5E}

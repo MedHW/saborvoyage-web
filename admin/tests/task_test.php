@@ -181,6 +181,12 @@ $do("$A2-co", 'send', ['pay' => 'online'], $omar); ok($rec("$A2-co")[0]['cat'] =
 $by2 = ['id' => null, 'name' => 'Jefa T', 'username' => 'cal:tkboss']; task_review($by2, $E1, 'back', 'Falta una foto'); $do($E1, 'photo', ['img' => $img(25)]);
 ok($do($E1, 'send')['status'] === 'sent' && count($rec($E1)) === 1, 'reenviar tras una devolución no repite ni duplica el pago');
 ok(task_get($E1) && (int)q("SELECT COUNT(*) c FROM app_rec WHERE kind='pay' AND ev=?", [$E1])->fetch()['c'] === 1, 'el registro de cobro es único e inmutable');
+/* g0) letra Y: lo que el chófer declara en su última etapa se ve en la reserva en cuanto lo envía */
+$dm = booking_declared([substr($E1, 0, 10), substr($E3, 0, 10), substr($E4, 0, 10), substr($E2, 0, 10), 'x; DROP']); $d1 = $dm[substr($E1, 0, 10)] ?? [];
+ok(count($d1) === 1 && $d1[0]['who'] === 'Ali T' && $d1[0]['cat'] === 'cash' && $d1[0]['amount'] === 33600 && $d1[0]['status'] === 'sent', 'declarado: quién, forma, importe y «por validar»');
+ok(($dm[substr($E3, 0, 10)][0]['cat'] ?? '') === 'card' && ($dm[substr($E4, 0, 10)][0]['cat'] ?? '') === 'unpaid' && !isset($dm[substr($E2, 0, 10)]) && count($dm) === 3, 'declarado: parcial con datáfono, «no pagó» con su motivo; lo pagado online no aparece');
+$svA = array_column(app_services($day, null), null, 'id')[$E1]; $pa = app_public($svA, true, true, false);
+ok(($pa['decl'][0]['who'] ?? '') === 'Ali T' && $pa['decl'][0]['cat'] === 'cash' && !isset(app_public($svA, true, false, false)['decl']) && !isset(app_public($svA, false, false, true)['decl']), 'app: dirección ve lo declarado; recepción, coordinación y chófer no');
 /* g) letra Y: al validar un servicio cobrado del todo en mano, la reserva queda «saldo cobrado»; cobro parcial o impago, no */
 $bal = fn(string $e) => q('SELECT balance_paid_at, balance_how, balance_by FROM bookings WHERE ref=?', [substr($e, 0, 10)])->fetch();
 ensure_collect_columns(); ok($bal($E1)['balance_paid_at'] === null, 'mientras dirección no valida, la reserva sigue con saldo pendiente');

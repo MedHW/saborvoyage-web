@@ -230,6 +230,7 @@ const D = {
   details: ['Voir la fiche', 'Open the card', 'Ver la ficha', 'عرض البطاقة'],
   loading: ['Chargement…', 'Loading…', 'Cargando…', 'جارٍ التحميل…'],
   tk_rev: ['Services à valider', 'Services to approve', 'Servicios por validar', 'خدمات للموافقة'], tk_open: ['Dossier du service', 'Service record', 'Expediente del servicio', 'ملف الخدمة'],
+  col_np: ['le client n’a pas payé', 'the client did not pay', 'el cliente no pagó', 'لم يدفع الزبون'], col_wait: ['à valider', 'to validate', 'por validar', 'في انتظار التأكيد'], col_val: ['validé', 'validated', 'validado', 'تم التأكيد'], col_run: ['en cours', 'in progress', 'en curso', 'جارٍ'],
   col_q: ['Le client a payé sur place ?', 'Did the client pay on site?', '¿El cliente ha pagado en mano?', 'هل دفع الزبون في عين المكان؟'], col_cash: ['Encaissé · Espèces', 'Collected · Cash', 'Cobrado · Efectivo', 'تم التحصيل · نقدًا'], col_card: ['Encaissé · Carte (TPE)', 'Collected · Card terminal', 'Cobrado · Datáfono', 'تم التحصيل · بطاقة'], col_transfer: ['Encaissé · Virement', 'Collected · Bank transfer', 'Cobrado · Transferencia', 'تم التحصيل · تحويل'],
   col_sure: ['Confirmer : %s encaissés ? La facture de solde part au client.', 'Confirm: %s collected? The balance invoice goes to the client.', 'Confirmar: ¿%s cobrados? La factura del saldo se envía al cliente.', 'تأكيد: تم تحصيل %s؟ تُرسل فاتورة الرصيد إلى الزبون.'], col_ok: ['Solde marqué comme encaissé', 'Balance marked as collected', 'Saldo marcado como cobrado', 'تم تسجيل تحصيل الرصيد'], col_no: ['Déjà encaissé, ou action non autorisée', 'Already collected, or not allowed', 'Ya cobrado, o acción no permitida', 'تم التحصيل مسبقًا أو غير مسموح'],
   p_total: ['Total', 'Total', 'Total', 'المجموع'], p_paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], p_rest: ['Reste à encaisser', 'Left to collect', 'Pendiente de cobro', 'المتبقي للتحصيل'],
@@ -634,7 +635,7 @@ function pickHtml() {
 }
 /* Solde encaissé sur place : dans la fiche d'un service, pour la direction. Deux appuis : choisir le mode, puis confirmer. */
 function collectBox(s, d) {
-  return s.rest && s.total !== undefined && s.ref && d.edit ? `<div class="colb"><p>${esc(T('col_q'))}</p>${['cash', 'card', 'transfer'].map((k, i) => `<button class="bt s ${i ? 'alt' : 'go'} full" data-col="${k}" data-ref="${esc(s.ref)}" data-amt="${esc(s.rest)}">${esc(T('col_' + k))}</button>`).join('')}</div>` : '';   // seulement pour qui voit les montants ; le serveur revérifie
+  return s.rest && s.total !== undefined && s.ref && d.edit ? `<div class="colb">${(s.decl || []).map(x => `<p class="dc">${esc(x.who)} · ${esc(x.cat === 'unpaid' ? T('col_np') : x.amount + ' · ' + SVTask.T('pay_' + x.cat, LANG))} · <i>${esc(T(x.status === 'ok' ? 'col_val' : x.status === 'sent' ? 'col_wait' : 'col_run'))}</i></p>`).join('')}<p>${esc(T('col_q'))}</p>${['cash', 'card', 'transfer'].map((k, i) => `<button class="bt s ${i ? 'alt' : 'go'} full" data-col="${k}" data-ref="${esc(s.ref)}" data-amt="${esc(s.rest)}">${esc(T('col_' + k))}</button>`).join('')}</div>` : '';   // seulement pour qui voit les montants ; le serveur revérifie
 }
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
