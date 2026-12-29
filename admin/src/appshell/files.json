@@ -4,6 +4,6 @@
   "extra": ["logo-v2.png", "app-192.png", "app-512.png", "maplibre", "fonts"],
   "native": {
     "min": 19,
-    "plugins": ["@capacitor-community/background-geolocation", "@capacitor/android", "@capacitor/app", "@capacitor/browser", "@capacitor/camera", "@capacitor/core", "@capacitor/geolocation", "@capacitor/preferences"]
+    "plugins": ["@capacitor-community/background-geolocation", "@capacitor/android", "@capacitor/app", "@capacitor/browser", "@capacitor/camera", "@capacitor/core", "@capacitor/geolocation", "@capacitor/preferences", "@capawesome/capacitor-live-update"]
   }
 }

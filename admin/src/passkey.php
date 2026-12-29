@@ -140,7 +140,7 @@ function pk_trust_clear(array $u): void {
 /** Abre la sesión completa (tras contraseña+código, contraseña en dispositivo de confianza, o huella). $long = sesión larga. */
 function pk_open_session(array $u, bool $long): void {
     session_regenerate_id(true);
-    unset($_SESSION['pre']);
+    unset($_SESSION['pre'], $_SESSION['app_dev']);
     $_SESSION['uid'] = (int)$u['id']; $_SESSION['full'] = 1; $_SESSION['pv'] = pw_mark($u); $_SESSION['seen'] = time(); $_SESSION['long'] = $long ? 1 : 0;
     q('UPDATE users SET last_login=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $u['id']]);
 }
