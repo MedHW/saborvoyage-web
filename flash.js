@@ -60,6 +60,9 @@ function night(accId,unitId,p,d){const h=best('acc',accId,unitId,d,p);if(!h)retu
 function notes(accId,unitId,a,b,guests){
   const N=Math.max(1,Math.round((Date.parse(b)-Date.parse(a))/864e5)),seen={},out=[];
   for(let i=0;i<N;i++){const d=new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10),h=best('acc',accId,unitId,d,1e9,N,guests);
+    if(!h){const w=best('acc',accId,unitId,d,1e9);if(w&&!seen['x'+w.o.id]){seen['x'+w.o.id]=1;
+      if(+w.o.min>N)out.push(T('Offre flash')+' : '+w.o.min+' '+T('nuits minimum')+'.');
+      else if(guests!=null&&+w.o.pax>0&&guests>+w.o.pax)out.push(T('Offre flash')+' : '+T("Jusqu'à")+' '+w.o.pax+' '+T('personnes')+'.')}}
     if(h&&!seen[h.o.id]){seen[h.o.id]=1;if(h.o.tr)out.push(T('Transferts inclus')+' : '+T('aéroport ou gare à l’arrivée, aéroport au départ.'));if(h.o.fam)out.push(T('Offre réservée aux familles et aux couples mariés.'))}}
   return out;
 }

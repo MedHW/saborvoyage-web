@@ -115,7 +115,7 @@ function summary(){
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode,B.d).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
   const ex=B.kind==='exc'?etotal(B.item,B.mode,B.d,B.n):null,fx=ex&&ex.fix;
   const rows=fx?(fx.n?'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+money(ex.price)+'</b></div><div class="k-row"><span><span>Frais pour les voyageurs supplémentaires</span><small>'+fx.n+' × '+money(fx.extra)+'</small></span><b>'+money(fx.n*fx.extra)+'</b></div><div class="k-row"><span>Total</span><b>'+payAmt(t)+'</b></div>':'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+payAmt(t)+'</b></div>'):'<div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>';
-  const fn=B.kind==='acc'&&window.Flash&&st&&st.flash?Flash.notes(B.item.id,B.unit.id,B.a,B.b,B.n).map(x=>'<p class="k-note">'+x+'</p>').join(''):'';
+  const fn=B.kind==='acc'&&window.Flash&&st?Flash.notes(B.item.id,B.unit.id,B.a,B.b,B.n).map(x=>'<p class="k-note">'+x+'</p>').join(''):'';
   return '<div class="k-sum">'+rows+fn+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
