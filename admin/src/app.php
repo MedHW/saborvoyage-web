@@ -132,6 +132,11 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
 function app_guesser_ok(?array $u): bool {
     return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
 }
+/** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
+ *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
+function app_feed_ok(?array $u): bool {
+    return $u !== null && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && tc_role($u) === 'boss' && tc_can_edit($u) && (int)($u['active'] ?? 1) === 1;
+}
 function app_role(?array $u): ?string {
     if (!$u) return null;
     $r = tc_role($u);
@@ -154,7 +159,7 @@ function app_driver_tabs(bool $fleet): array { return $fleet ? ['day', 'crew', '
 function app_tabs(array $u): array {
     switch (app_role($u)) {
         case 'driver': return app_driver_tabs(app_is_fleet($u));
-        case 'admin': return array_merge(['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
+        case 'admin': return array_merge(app_feed_ok($u) ? ['home'] : [], ['day', 'cal', 'alerts', 'team'], app_guesser_ok($u) ? ['gs'] : [], app_admin_tab($u) ? ['adm'] : [], ['acc']);
         case 'viewer': return ['day', 'cal', 'acc'];
     }
     return [];
@@ -498,7 +503,8 @@ function app_public(array $s, bool $admin, bool $money = true, bool $cash = fals
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
     if ($cash && ($s['who'] ?? '') !== '') { $o['rest'] = $s['rest'] ?? ''; if (!empty($s['ref'])) { $o['pay'] = task_pay_state((string)$s['ref']); if ($o['pay']['known'] && $o['pay']['due'] === 0) $o['rest'] = ''; } }   // ce qu'il reste à encaisser et si tout est déjà payé en ligne, jamais le total ni le payé   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
-    if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
+    if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }
+    if ($admin && $money && ($s['rest'] ?? '') !== '' && !empty($s['ref']) && function_exists('booking_declared')) { $dx = booking_declared([(string)$s['ref']])[(string)$s['ref']] ?? []; if ($dx) $o['decl'] = array_map(fn($x) => ['who' => $x['who'], 'cat' => $x['cat'], 'amount' => $x['amount'] === null ? '' : money($x['amount'], $x['cur']), 'status' => $x['status']], $dx); }   // ce que le chauffeur a déclaré à sa dernière étape : seulement pour qui voit les montants   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
     return $o;
 }
 /* ---------- Position en direct des chauffeurs (carte de la direction) : seulement tant que leur application est ouverte ---------- */
@@ -589,6 +595,90 @@ function app_day_payload(array $u, string $day): array {
         'unread' => (int)q('SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND read_at IS NULL', [$u['id']])->fetch()['c'],
         'chat_unread' => app_chat_unread($u),
         'push' => (int)q('SELECT COUNT(*) c FROM app_push WHERE user_id=?', [$u['id']])->fetch()['c'] > 0];
+}
+
+
+/* ---------- Accueil : le journal d'un jour ----------
+   Rien de nouveau n'est enregistré : le journal se lit dans ce que l'application garde déjà (réservations, modifications, attributions,
+   services commencés, terminés et validés, messages, alertes). Jour = jour du Maroc. Réservé à la propriété (app_feed_ok, vérifié par l'appelant ET ici).
+   Messages : seulement les conversations de la personne connectée (elles sont individuelles : personne d'autre ne les lit, pas même la propriété). */
+const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq'];
+const APP_FEED_MAX = 400;
+function app_feed(array $u, string $day): array {
+    if (!app_feed_ok($u)) return ['day' => $day, 'today' => today_ma(), 'events' => []];
+    ensure_app_schema(); ensure_tc_schema(); ensure_booking_schema(); if (function_exists('ensure_task_schema')) ensure_task_schema();
+    $utc = new DateTimeZone('UTC'); $d0 = new DateTime($day . ' 00:00:00', app_tz());
+    $a = (clone $d0)->setTimezone($utc)->format('Y-m-d H:i:s'); $b = (clone $d0)->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s');
+    $uid = (int)$u['id']; $me = tc_label($u); $ev = [];
+    $names = []; foreach (q('SELECT id, username, name FROM cal_users')->fetchAll() as $r) { $names['u:' . strtolower((string)$r['username'])] = tc_label($r); $names['i:' . (int)$r['id']] = tc_label($r); }
+    $real = '(' . SV_SQL_REAL . " OR (is_test=1 AND details LIKE '%\"app_demo\":1%'))";
+    $first = fn(array $bk) => $bk['ref'] . (in_array($bk['kind'], ['transfer', 'chauf'], true) ? '-out' : '');
+
+    /* réservations confirmées ce jour-là, et annulées ce jour-là */
+    foreach (q("SELECT ref, kind, total_c, currency, details, COALESCE(paid_at, created_at) t FROM bookings WHERE status='paid' AND $real AND ((paid_at>=? AND paid_at<?) OR (paid_at IS NULL AND created_at>=? AND created_at<?))", [$a, $b, $a, $b])->fetchAll() as $r) {
+        $ext = !empty((json_decode((string)$r['details'], true) ?: [])['ext']);
+        $ev[] = ['at' => (string)$r['t'], 'c' => 'resa', 'a' => $ext ? 'new_ext' : 'new', 'ev' => $first($r), 'ref' => (string)$r['ref'], 'r' => money((int)$r['total_c'], (string)$r['currency'])];
+    }
+    foreach (q("SELECT ref, kind, updated_at FROM bookings WHERE status IN ('cancelled','refunded') AND $real AND updated_at>=? AND updated_at<?", [$a, $b])->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['updated_at'], 'c' => 'resa', 'a' => 'cancel', 'ev' => $first($r), 'ref' => (string)$r['ref']];
+    /* modifications d'une réservation (heure, date, lieu, note…) */
+    foreach (q('SELECT id, ref, ev, field, old_v, new_v, by_name, at_ts FROM bk_log WHERE at_ts>=? AND at_ts<? ORDER BY id', [$a, $b])->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['at_ts'], 'c' => 'resa', 'a' => 'edit', 'ev' => (string)($r['ev'] !== '' ? $r['ev'] : $r['ref']), 'ref' => (string)$r['ref'], 'who' => (string)$r['by_name'], 'f' => (string)$r['field'], 'old' => (string)$r['old_v'], 'new' => (string)$r['new_v'], 'k' => 'l' . $r['id']];
+    /* attribution d'un chauffeur (la dernière de chaque service) */
+    foreach (q("SELECT ev, who, by_user, updated_at FROM cal_assign WHERE who<>'' AND updated_at>=? AND updated_at<?", [$a, $b])->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['updated_at'], 'c' => 'resa', 'a' => 'assign', 'ev' => (string)$r['ev'], 'who' => $names['u:' . strtolower((string)$r['by_user'])] ?? '', 'with' => (string)$r['who']];
+    /* services : commencés, terminés (envoyés à la direction) et validés */
+    $tk = [];
+    try {
+        foreach (q('SELECT ev, who, started_at, sent_at, ok_at, ok_by FROM app_task WHERE (started_at>=? AND started_at<?) OR (sent_at>=? AND sent_at<?) OR (ok_at>=? AND ok_at<?)', [$a, $b, $a, $b, $a, $b])->fetchAll() as $r) {
+            $in = fn($t) => $t !== null && $t >= $a && $t < $b;
+            if ($in($r['started_at'])) $ev[] = ['at' => (string)$r['started_at'], 'c' => 'start', 'a' => 'start', 'ev' => (string)$r['ev'], 'who' => (string)$r['who']];
+            if ($in($r['sent_at'])) $ev[] = ['at' => (string)$r['sent_at'], 'c' => 'end', 'a' => 'end', 'ev' => (string)$r['ev'], 'who' => (string)$r['who'], 'min' => max(0, (int)round((strtotime($r['sent_at'] . ' UTC') - strtotime($r['started_at'] . ' UTC')) / 60))];
+            if ($in($r['ok_at'])) $ev[] = ['at' => (string)$r['ok_at'], 'c' => 'end', 'a' => 'valid', 'ev' => (string)$r['ev'], 'who' => (string)$r['ok_by'], 'with' => (string)$r['who']];
+        }
+        foreach (q('SELECT ev FROM app_task')->fetchAll() as $r) $tk[$r['ev']] = 1;
+    } catch (Throwable $e) {}
+    /* services sans étapes (anciens, ou check-in marqué par la coordination) : leur état simple */
+    foreach (q('SELECT ev, started_at, ended_at, by_user FROM app_svc WHERE (started_at>=? AND started_at<?) OR (ended_at>=? AND ended_at<?)', [$a, $b, $a, $b])->fetchAll() as $r) {
+        if (isset($tk[$r['ev']])) continue;
+        $who = $names['u:' . strtolower((string)$r['by_user'])] ?? (string)$r['by_user'];
+        if ($r['started_at'] !== null && $r['started_at'] >= $a && $r['started_at'] < $b) $ev[] = ['at' => (string)$r['started_at'], 'c' => 'start', 'a' => 'start', 'ev' => (string)$r['ev'], 'who' => $who];
+        if ($r['ended_at'] !== null && $r['ended_at'] >= $a && $r['ended_at'] < $b) $ev[] = ['at' => (string)$r['ended_at'], 'c' => 'end', 'a' => 'end', 'ev' => (string)$r['ev'], 'who' => $who] + ($r['started_at'] !== null ? ['min' => max(0, (int)round((strtotime($r['ended_at'] . ' UTC') - strtotime($r['started_at'] . ' UTC')) / 60))] : []);
+    }
+    /* messages : MES conversations seulement */
+    foreach (q('SELECT id, driver_id, staff_id, from_id, from_name, body, ev, created_at FROM app_chat WHERE created_at>=? AND created_at<? AND (staff_id=? OR driver_id=?) ORDER BY id', [$a, $b, $uid, $uid])->fetchAll() as $r) {
+        $mine = (int)$r['from_id'] === $uid; $other = (int)$r['driver_id'] === $uid ? (int)$r['staff_id'] : (int)$r['driver_id'];
+        $ev[] = ['at' => (string)$r['created_at'], 'c' => 'msg', 'a' => 'msg', 'ev' => (string)$r['ev'], 'who' => $mine ? $me : (string)$r['from_name'], 'with' => $mine ? ($names['i:' . $other] ?? '') : $me, 'txt' => (string)$r['body'], 'th' => (int)$r['driver_id'], 'k' => 'c' . $r['id']];
+    }
+    /* alertes reçues par cette personne (retards, sans chauffeur, sur place, incidents, impayés) */
+    $ph = implode(',', array_fill(0, count(APP_FEED_ALERTS), '?'));
+    foreach (q("SELECT id, kind, title, body, ev, from_name, created_at FROM app_msg WHERE user_id=? AND created_at>=? AND created_at<? AND kind IN ($ph) ORDER BY id", array_merge([$uid, $a, $b], APP_FEED_ALERTS))->fetchAll() as $r)
+        $ev[] = ['at' => (string)$r['created_at'], 'c' => 'alert', 'a' => (string)$r['kind'], 'ev' => (string)$r['ev'], 'who' => (string)$r['from_name'], 'title' => (string)$r['title'], 'txt' => (string)$r['body'], 'k' => 'm' . $r['id']];
+
+    usort($ev, fn($x, $y) => [$y['at'], $y['c']] <=> [$x['at'], $x['c']]);
+    $ev = array_slice($ev, 0, APP_FEED_MAX);
+    /* le service de chaque ligne (type, trajet, client, jour) : ce que la direction voit déjà dans Réservations */
+    $refs = []; foreach ($ev as $e) if (preg_match('/^(SV-[A-Z0-9]{7})/', (string)($e['ev'] ?? ''), $m)) $refs[$m[1]] = 1;
+    $svc = []; $bk = [];
+    foreach (array_chunk(array_keys($refs), 300) as $ch) foreach (q('SELECT ref, kind, status, item_label, customer_name, starts_on, ends_on FROM bookings WHERE ref IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $bk[$r['ref']] = $r;
+    $live = array_filter($bk, fn($r) => $r['status'] === 'paid' && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$r['starts_on']));
+    if ($live) {
+        $lo = min(array_column($live, 'starts_on')); $hi = max(array_map(fn($r) => max((string)$r['starts_on'], (string)$r['ends_on']), $live));
+        $spans = nights_between($lo, $hi) <= 62 ? [[$lo, $hi]] : array_values(array_unique(array_map(fn($r) => [(string)$r['starts_on'], max((string)$r['starts_on'], (string)$r['ends_on'])], $live), SORT_REGULAR));
+        foreach ($spans as [$f, $t]) foreach (app_services_range($f, $t) as $s) if (isset($refs[substr((string)$s['id'], 0, 10)])) $svc[$s['id']] = $s;
+    }
+    $pick = ['id', 'day', 'time', 'type', 'kc', 'from', 'to', 'label', 'hotel', 'client', 'pax', 'ext'];
+    $out = [];
+    foreach ($ev as $i => $e) {
+        $id = (string)($e['ev'] ?? ''); $s = $svc[$id] ?? null; $r = preg_match('/^(SV-[A-Z0-9]{7})/', $id, $m) ? ($bk[$m[1]] ?? null) : null;
+        $t = (new DateTime($e['at'], $utc))->setTimezone(app_tz());
+        $o = ['id' => substr(md5($e['a'] . '|' . ($e['k'] ?? $id) . '|' . $e['at']), 0, 12), 't' => $t->format('H:i'), 'c' => $e['c'], 'a' => $e['a'], 'who' => (string)($e['who'] ?? ''), 'with' => (string)($e['with'] ?? '')];
+        foreach (['r', 'f', 'old', 'new', 'min', 'txt', 'title', 'th', 'ref'] as $k) if (isset($e[$k]) && $e[$k] !== '') $o[$k] = $e[$k];
+        if ($s) $o['s'] = array_intersect_key($s, array_flip($pick));
+        elseif ($r) $o['gone'] = ['label' => (string)$r['item_label'], 'client' => (string)$r['customer_name'], 'kind' => (string)$r['kind']];
+        $out[] = $o;
+    }
+    return ['day' => $day, 'today' => today_ma(), 'me' => $me, 'events' => $out];
 }
 
 

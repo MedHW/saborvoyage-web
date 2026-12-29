@@ -131,6 +131,11 @@ if (str_starts_with($path, '/app/api/')) {
         if (!$okDay($a) || !$okDay($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
         json_out(app_range_payload($au, $a, $b));
     }
+    if ($api === 'feed') {   // Accueil : journal du jour, seulement la propriété ; tout autre compte reçoit 403 sans aucune donnée
+        if (!app_feed_ok($au)) json_out(['error' => 'forbidden'], 403);
+        $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d) || abs(nights_between(today_ma(), $d)) > 400) json_out(['error' => 'date'], 400);
+        json_out(app_feed($au, $d));
+    }
     if ($api === 'search') json_out(app_search_payload($au, (string)($_GET['q'] ?? '')));
     if ($api === 'sync') json_out(['v' => app_sync_ver($au), 'chat' => (int)q('SELECT COALESCE(MAX(id),0) m FROM app_chat WHERE staff_id=? OR driver_id=?', [$au['id'], $au['id']])->fetch()['m']]);
     if ($api === 'loc' && $method === 'POST') { $okl = app_loc_save($au, (float)($in['lat'] ?? 0), (float)($in['lng'] ?? 0), (int)($in['acc'] ?? 0)); json_out(['ok' => $okl]); }

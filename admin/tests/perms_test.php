@@ -97,6 +97,22 @@ foreach (['mohamed' => true, 'recep.app' => false, 'coordi' => false, 'chofer' =
     ok($yes ? ($c2 === 200 && str_contains($t2, 'Intruso')) : ($c2 === 403 && !str_contains($t2, 'days')), "guesser app · $un · alta de evento → $c2");
 }
 ok((new Nav)->go("$C/app/api/guesser")[0] === 401, 'guesser app · sin sesión → 401');
+/* Accueil de la app (journal del día): solo la propiedad. Recepción, coordinación, chóferes y jefe de conductores: ni pestaña ni datos. Los mensajes del journal son SOLO las conversaciones de quien mira. */
+$fu = fn(string $un) => (int)q('SELECT id FROM cal_users WHERE username=?', [$un])->fetch()['id'];
+q('INSERT INTO app_chat (driver_id,staff_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?,?)', [$fu('chofer'), $fu('recep.app'), $fu('chofer'), 'Chofer', 'driver', 'FEEDAJENO solo recepcion', '', $now]);
+q('INSERT INTO app_chat (driver_id,staff_id,from_id,from_name,from_role,body,ev,created_at) VALUES (?,?,?,?,?,?,?,?)', [$fu('chofer'), $fu('mohamed'), $fu('chofer'), 'Chofer', 'driver', 'FEEDPROPIO para mohamed', '', $now]);
+foreach (['mohamed' => true, 'recep.app' => false, 'coordi' => false, 'chofer' => false, 'lidercoch' => false] as $un => $yes) {
+    $g = app($un); [, , $dj] = $g->go("$C/app/api/day"); [$c, $t, $fj] = $g->go("$C/app/api/feed?d=$day");
+    ok(in_array('home', $dj['tabs'] ?? [], true) === $yes, "accueil app · $un · pestaña " . ($yes ? 'sí' : 'NO'));
+    ok($yes ? ($c === 200 && is_array($fj['events'] ?? null)) : ($c === 403 && !str_contains($t, 'events') && !str_contains($t, 'Marca')), "accueil app · $un → $c en /app/api/feed");
+    if ($yes) {
+        ok(str_contains($t, 'FEEDPROPIO') && !str_contains($t, 'FEEDAJENO'), 'accueil app · la propiedad ve sus conversaciones y ninguna ajena');
+        ok(count(array_filter($fj['events'], fn($e) => $e['a'] === 'new')) >= 4 && str_contains($t, 'Marca Dupont'), 'accueil app · las reservas del día aparecen con su cliente');
+        ok($g->go("$C/app/api/feed?d=2026-02-31")[0] === 400 && $g->go("$C/app/api/feed?d=1999-01-01")[0] === 400, 'accueil app · fecha imposible o fuera de rango → 400');
+    }
+}
+ok((new Nav)->go("$C/app/api/feed")[0] === 401, 'accueil app · sin sesión → 401');
+q("DELETE FROM app_chat WHERE body LIKE 'FEED%'");
 ok((int)q("SELECT COUNT(*) c FROM gs_events WHERE title='Intruso'")->fetch()['c'] === 1, 'guesser app · solo la propiedad dejó su evento');
 $g = app('mohamed'); [, , $gj] = $g->go("$C/app/api/guesser"); $eid = (int)(array_values(array_filter($gj['events'], fn($e) => $e['title'] === 'Intruso'))[0]['id'] ?? 0);
 [$c, , $gj] = $g->go("$C/app/api/guesser/event", ['_json' => true, 'do' => 'del', 'id' => $eid]); ok($c === 200 && !array_filter($gj['events'], fn($e) => $e['title'] === 'Intruso'), 'guesser app · la propiedad borra su evento');
