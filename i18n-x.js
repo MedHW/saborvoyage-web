@@ -50,7 +50,7 @@ R(/^dès (.+) \/ nuit$/,m=>p(m[1]+' 起 / 晚',m[1]+'〜 / 泊',m[1]+'부터 / �
 R(/^(\d+) (?:pl\.|places)$/,m=>p(m[1]+' 座',m[1]+'席',m[1]+'석',m[1]+' '+ru(m[1],'место','места','мест'),m[1]+' '+de(m[1],'Platz','Plätze')));
 R(/^(\d+) valises?$/,m=>p(m[1]+' 件行李','スーツケース '+m[1]+'個','캐리어 '+m[1]+'개',m[1]+' '+ru(m[1],'чемодан','чемодана','чемоданов'),m[1]+' Koffer'));
 R(/^(\d+) siège(s?) enfant$/,m=>p(m[1]+' 个儿童座椅','チャイルドシート '+m[1]+'台','카시트 '+m[1]+'개',m[1]+' '+ru(m[1],'детское кресло','детских кресла','детских кресел'),m[1]+' '+de(m[1],'Kindersitz','Kindersitze')));
-R(/^(\d+(?: h(?: \d+)?)?) · départ de (.+?) · prise en charge à votre hôtel$/,m=>{const c=city(m[2]);return m[1]+' · '+p(c+'出发 · 酒店接您',c+'発 · ホテルまでお迎え',c+' 출발 · 호텔 픽업','выезд из: '+c+' · забираем из отеля','ab '+c+' · Abholung am Hotel')});
+R(/^(\d+ à \d+ h|\d+(?: ?h(?: \d+)?)?) · départ de (.+?) · prise en charge à votre hôtel$/,m=>{const c=city(m[2]);return m[1].replace(/(\d)h/,'$1 h').replace(' à ','–')+' · '+p(c+'出发 · 酒店接您',c+'発 · ホテルまでお迎え',c+' 출발 · 호텔 픽업','выезд из: '+c+' · забираем из отеля','ab '+c+' · Abholung am Hotel')});
 R(/^(\d+) km inclus$/,m=>p('含 '+m[1]+' 公里',m[1]+' km 込み',m[1]+'km 포함',m[1]+' км включено',m[1]+' km inklusive'));
 
 /* transferts : recherche, prix, paiement */

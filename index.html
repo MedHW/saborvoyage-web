@@ -2,6 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>/* pendant une mise en ligne, un fichier peut manquer quelques secondes : la page se recharge seule (3 fois au plus) */
+(function(){var K='sv-rl',n=0,on=1;try{n=+sessionStorage.getItem(K)||0}catch(e){on=0}
+addEventListener('error',function(e){var t=e.target,u=t&&(t.src||t.href)||'';if(!on||n>2||!/^(SCRIPT|LINK)$/.test(t&&t.tagName||'')||u.indexOf(location.origin+'/')!==0)return;on=0;try{sessionStorage.setItem(K,n+1)}catch(_){return}setTimeout(function(){location.reload()},4000)},true);
+addEventListener('load',function(){if(on){on=0;try{sessionStorage.removeItem(K)}catch(e){}}})})();</script>
 <script>document.documentElement.classList.add('look')</script>
 <base href="/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -482,9 +486,9 @@ const ROUTE=/^(transferts|logements|excursions|contact|transfert|chauffeur-prive
 const ic={ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>'};
 /* « À partir de » du mois : voir Avail.from (avail.js) */
 const fromInfo=(r,u)=>Avail.from(r,u);
-const frLine=f=>`${f.pct?`<s>${money(f.base)}</s> `:''}<b${f.pct?' class="now"':''}>${money(f.p)}</b> / nuit${f.mo?` <span class="fm notranslate">${esc(f.mo)}</span>`:''}`;
+const frLine=f=>!f.p?'<b>Prix sur demande</b>':`${f.pct?`<s>${money(f.base)}</s> `:''}<b${f.pct?' class="now"':''}>${money(f.p)}</b> / nuit${f.mo?` <span class="fm notranslate">${esc(f.mo)}</span>`:''}`;
 const SSO='Sabor Special Offers';
-const accCard=r=>{const f=fromInfo(r);return `<a class="card" href="${U('logement/'+r.id)}"><div class="ph"><img src="${img(r.cover)}" alt="${esc(r.name)}" loading="lazy">${f.pct?`<span class="off">−${f.pct} %</span><span class="offl notranslate">${SSO}</span>`:''}<span class="pill">${allPhotos(r).length} photos</span></div><h3>${esc(r.name)}</h3><div class="m">${esc(r.loc||'Maroc')} · ${r.units.length} ${r.units.length>1?'logements':'logement'}</div><div class="pr">dès ${frLine(f)}</div></a>`};
+const accCard=r=>{const f=fromInfo(r);return `<a class="card" href="${U('logement/'+r.id)}"><div class="ph"><img src="${img(r.cover)}" alt="${esc(r.name)}" loading="lazy">${f.pct?`<span class="off">−${f.pct} %</span><span class="offl notranslate">${SSO}</span>`:''}<span class="pill">${allPhotos(r).length} photos</span></div><h3>${esc(r.name)}</h3><div class="m">${esc(r.loc||'Maroc')} · ${r.units.length} ${r.units.length>1?'logements':'logement'}</div><div class="pr">${f.p?'dès ':''}${frLine(f)}</div></a>`};
 /* textes courts : 150 caractères au plus sur les cartes, même si la fiche en contient davantage */
 const tr=t=>window.I18N?I18N.t(t):t;
 function shortTxt(s){s=String(s||'').trim().replace(/\s+/g,' ');if(s.length<=150)return s;
@@ -645,21 +649,25 @@ function gmUrl(r,u){
   if(!g&&ok(r.geo))g=r.geo;
   if(!g&&window.StaysMap&&StaysMap.where){const w=StaysMap.where(r);if(w&&w.exact)g=w}
   return g?'https://www.google.com/maps/search/?api=1&query='+(+g.lat)+','+(+g.lng):''}
+/* logement sans prix : on écrit à l'équipe, jamais « 0 MAD » */
+const askBtn=()=>`<a class="btn" href="https://wa.me/${String((SV.site||{}).wa||(SV.site||{}).tel1||'').replace(/\D/g,'')}" target="_blank" rel="noopener">Écrire à Sabor Voyage</a>`;
+/* texte saisi dans l'admin : les ** de mise en forme ne s'affichent pas */
+const plain=s=>esc(String(s||'').replace(/\*+/g,''));
 function acc(r){
   const ph=allPhotos(r),fi=fromInfo(r);
   V.innerHTML=`<div class="wrap"><div class="crumb"><a href="/logements">Logements</a> / ${esc(r.name)}</div>
   <div class="dh"><div><h1>${esc(r.name)}</h1>${(()=>{const u=gmUrl(r),t=esc(r.loc||'Maroc');return u?`<a class="where" href="${esc(u)}" target="_blank" rel="noopener">${GMI}<span>${t}</span><em>Voir sur Google Maps</em></a>`:`<p class="where">${t}</p>`})()}</div></div>
   <div class="mos">${[r.cover,...ph.filter(p=>p!==r.cover)].slice(0,5).map((p,i)=>`<button data-photos="acc:${r.id}" data-start="${Math.max(0,ph.indexOf(p))}" aria-label="Voir la photo"><img src="${img(p)}" alt="" loading="${i?'lazy':'eager'}"></button>`).join('')}<button class="all" data-photos="acc:${r.id}">Voir les ${ph.length} photos</button></div>
   <div class="dgrid"><div>
-   <p style="font-size:17px;margin:0 0 22px">${esc(r.about)}</p>
+   <p style="font-size:17px;margin:0 0 22px">${plain(r.about)}</p>
    <h2 style="font-size:24px;margin:0 0 14px;letter-spacing:-.02em">Choisissez votre logement</h2>
    <div class="units">${r.units.map((u,i)=>`<article class="unit"><div class="strip">${u.ph.map((p,j)=>`<button data-photos="unit:${r.id}:${i}" data-start="${j}" aria-label="Photo ${j+1} de ${esc(u.n)}"><img src="${img(p)}" alt="" loading="lazy"></button>`).join('')}</div>
-     <div class="ub"><div><h3>${esc(u.n)}</h3>${u.about?`<p class="ua">${esc(u.about)}</p>`:''}<p class="bed">${u.b.split(/\s+(?=(?:Chambre|Salon)\b)/).map(x=>'<span>'+esc(x.replace(/^(Chambre|Salon) ?(\d?) ?: ?/,(m,a,n)=>a+(n?' '+n:'')+' : '))+'</span>').join('')}</p>${(()=>{const g=gmUrl(r,u),t=u.loc?esc(u.loc):'';return g?`<a class="uw" href="${esc(g)}" target="_blank" rel="noopener">${GMI}<span>${t||'Voir sur Google Maps'}</span></a>`:(t?`<p class="uw">${t}</p>`:'')})()}</div><div class="r">${u.p?`<span class="upr">dès ${frLine(fromInfo(r,u))}</span>`:''}<button class="btn" data-book="acc:${r.id}:${i}" data-avail>Réserver</button></div></div></article>`).join('')}</div>
+     <div class="ub"><div><h3>${esc(u.n)}</h3>${u.about?`<p class="ua">${plain(u.about)}</p>`:''}<p class="bed">${u.b.split(/\s+(?=(?:Chambre|Salon)\b)/).map(x=>'<span>'+esc(x.replace(/^(Chambre|Salon) ?(\d?) ?: ?/,(m,a,n)=>a+(n?' '+n:'')+' : '))+'</span>').join('')}</p>${(()=>{const g=gmUrl(r,u),t=u.loc?esc(u.loc):'';return g?`<a class="uw" href="${esc(g)}" target="_blank" rel="noopener">${GMI}<span>${t||'Voir sur Google Maps'}</span></a>`:(t?`<p class="uw">${t}</p>`:'')})()}</div><div class="r">${u.p?`<span class="upr">dès ${frLine(fromInfo(r,u))}</span>`:''}${u.p?`<button class="btn" data-book="acc:${r.id}:${i}" data-avail>Réserver</button>`:askBtn()}</div></div></article>`).join('')}</div>
    ${revBlock(r)}${cvSlot('acc',r.id)}
   </div>
-  <aside class="aside">${fi.pct?`<span class="dealtag notranslate">−${fi.pct} % · ${SSO}</span>`:''}<div class="note">À partir de</div><div class="big${fi.pct?' deal':''}">${fi.pct?`<s style="font-size:.55em">${money(fi.base)}</s> `:''}${money(fi.p)} <span class="un">/ nuit</span></div>${fi.mo?`<p class="note notranslate fmo">${esc(fi.mo)}</p>`:''}<p class="note">Payez tout en ligne ou un acompte de 30 %, le reste à l'arrivée.</p><button class="btn" style="width:100%" data-book="acc:${r.id}" data-avail>Voir la disponibilité</button><p class="note" style="margin-top:12px">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p><p class="note">Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.</p></aside>
+  <aside class="aside">${fi.pct?`<span class="dealtag notranslate">−${fi.pct} % · ${SSO}</span>`:''}${fi.p?'<div class="note">À partir de</div>':''}<div class="big${fi.pct?' deal':''}">${fi.pct?`<s style="font-size:.55em">${money(fi.base)}</s> `:''}${fi.p?`${money(fi.p)} <span class="un">/ nuit</span>`:'Prix sur demande'}</div>${fi.mo?`<p class="note notranslate fmo">${esc(fi.mo)}</p>`:''}<p class="note">Payez tout en ligne ou un acompte de 30 %, le reste à l'arrivée.</p>${fi.p?`<button class="btn" style="width:100%" data-book="acc:${r.id}" data-avail>Voir la disponibilité</button>`:askBtn()}<p class="note" style="margin-top:12px">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p><p class="note">Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.</p></aside>
   </div></div>
-  <div class="bar"><span>dès <b>${money(fi.p)}</b> / nuit</span><button class="btn" data-book="acc:${r.id}" data-avail>Voir la disponibilité</button></div>
+  <div class="bar">${fi.p?`<span>dès <b>${money(fi.p)}</b> / nuit</span><button class="btn" data-book="acc:${r.id}" data-avail>Réserver</button>`:`<span><b>Prix sur demande</b></span>${askBtn()}`}</div>
   <section class="band"><div class="wrap"><div class="head"><h2>Autres logements</h2></div><div class="row">${SV.acc.filter(x=>x!==r).slice(0,4).map(accCard).join('')}</div></div></section>`;
   cvLoad();
 }
