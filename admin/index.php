@@ -463,7 +463,7 @@ if (str_starts_with($path, '/api/')) {
             if ($old !== null && $kind !== 'px' && $old != $d) rev_save($kind, $id, 'modification', $old, $u['username']);   // historial
             doc_put($kind, $id, $d, $u['username']);
             audit($old === null ? 'creation' : 'modification', $u, $kind, $id, diff_summary($old, $d));
-            json_out(['ok' => true]);
+            json_out($kind === 'acc' ? ['ok' => true, 'ical' => ical_tokens_for($id, $d)] : ['ok' => true]);   // un logement nuevo recibe aquí sus claves iCal: sin recargar la página
         }
         if ($method === 'DELETE') {
             if ($old !== null) rev_save($kind, $id, 'suppression', $old, $u['username']);   // a la corbeille

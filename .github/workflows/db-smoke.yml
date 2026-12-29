@@ -167,6 +167,8 @@ jobs:
         run: php admin/tests/rent_test.php
       - name: Excursions (minimum de personnes, prix par personne)
         run: php admin/tests/exc_min_test.php
+      - name: Logements nouveaux (clé iCal, lien exporté, lecture automatique)
+        run: php admin/tests/ical_new_unit_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)
         run: php admin/tests/acc_lead_test.php
       - name: Excursions (privée à prix fixe, voyageurs supplémentaires)

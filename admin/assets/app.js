@@ -451,7 +451,7 @@ function calView(){
   let u=r.units.find(x=>x.id===A.cal.unit)||r.units[0];A.cal.unit=u.id;
   if(!A.cal.m)A.cal.m=iso(new Date()).slice(0,7);
   const c=calDoc(),bl=c.blocks.map((b,i)=>({...b,i})).sort((x,y)=>x.a<y.a?-1:1),today=iso(new Date());
-  const tok=((window.SVBOOT||{}).ical||{})[r.id+'--'+u.id]||'',link=pf=>location.origin+'/ical/'+r.id+'-'+u.id+'.ics?t='+tok+(pf?'&for='+pf:'');
+  const tok=((window.SVBOOT||{}).ical||{})[r.id+'--'+u.id]||'',link=pf=>tok?location.origin+'/ical/'+r.id+'-'+u.id+'.ics?t='+tok+(pf?'&for='+pf:''):'Enregistrez d\'abord le logement : le lien apparaîtra ici.';
   const cron=(window.SVBOOT||{}).cron||'';
   const dotL={ok:'lié',ko:'erreur',wait:'à lire',off:'non lié'};
   return '<div class="sv-head"><h2>Calendriers</h2></div>'+
