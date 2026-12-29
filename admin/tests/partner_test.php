@@ -225,11 +225,20 @@ ok($st($rL3) === 'expired,expired' && $mails() === $m4 + 2, 'liste épuisée : l
 [, $b] = admin('lector')->go("$A/reservations/$rL3"); ok(!str_contains($b, 'Fox') && !str_contains($b, 'Golf') && !str_contains($b, 'Aucun partenaire de la liste'), 'liste épuisée · lector : rien, historique compris');
 /* un seul partenaire : pas de délai, comme avant ; une nouvelle liste retire l'ancienne */
 $j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '410', 'partner' => 'Solo', 'contact' => '']);
-$o1 = $offers($rL3)[2]; [, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok((int)$o1['mins'] === 0 && $o1['expires_at'] === null && $s['status'] === 'wait' && !isset($s['left']), 'un seul partenaire : aucun délai');
+$o1 = $offers($rL3)[2]; [, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok((int)$o1['mins'] === 60 && $s['status'] === 'wait' && $s['left'] > 3500 && $s['left'] <= 3600 && !empty($s['until']), 'un seul partenaire : 1 h par défaut, compte à rebours');
+q('UPDATE partner_offers SET expires_at=? WHERE id=?', [$old, $o1['id']]); $m6 = $mails();
+[, $raw, $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok($s['status'] === 'late' && !str_contains($raw, 'Marca') && $offers($rL3)[2]['status'] === 'expired' && $mails() === $m6 + 1, 'un seul partenaire : délai dépassé, lien éteint, l\'agence est prévenue');
+$j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '410', 'mins' => '0', 'partner' => 'Sans limite', 'contact' => '']);
+$o1 = $offers($rL3)[3]; [, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok((int)$o1['mins'] === 0 && $o1['expires_at'] === null && $s['status'] === 'wait' && !isset($s['left']), 'un seul partenaire, « sans délai » choisi : aucun délai');
+/* mise à jour unique des propositions déjà ouvertes sans délai : 1 h à partir de maintenant, une seule fois */
+ok(ptn_migrate_timer() === 0 && (int)$offers($rL3)[3]['mins'] === 0, 'mise à jour déjà faite : une proposition « sans délai » le reste');
+nt_meta_set('ptn_timer_v1', ''); $nb = ptn_migrate_timer(); $o1 = $offers($rL3)[3];
+ok($nb === 1 && (int)$o1['mins'] === 60 && $o1['status'] === 'open' && $o1['expires_at'] > gmdate('Y-m-d H:i:s', time() + 3500) && $st($rL) === 'expired,declined,accepted', 'mise à jour : la proposition ouverte reçoit 1 h à partir de maintenant, les autres ne bougent pas');
+[, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok($s['status'] === 'wait' && $s['left'] > 3500, 'mise à jour : le lien déjà envoyé reste valable et montre le compte à rebours');
 $j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '420', 'mins' => '60', 'partner' => ['Hotel', 'India'], 'contact' => ['', '']]);
-ok($st($rL3) === 'expired,expired,withdrawn,open,queued', 'nouvelle liste : la proposition précédente est retirée');
+ok($st($rL3) === 'expired,expired,expired,withdrawn,open,queued', 'nouvelle liste : la proposition précédente est retirée');
 q("UPDATE bookings SET status='cancelled' WHERE ref=?", [$rL3]); q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rL3]); $m5 = $mails(); ptn_tick_all();
-[, $raw, $s] = $pub->go("$A/api/p/" . $offers($rL3)[4]['token'] . '?l=fr'); ok($s['status'] === 'off' && $mails() === $m5 && !str_contains($raw, 'Liste trois'), 'réservation annulée : la liste se fige, aucun lien ne montre rien, aucun e-mail');
+[, $raw, $s] = $pub->go("$A/api/p/" . $offers($rL3)[5]['token'] . '?l=fr'); ok($s['status'] === 'off' && $mails() === $m5 && !str_contains($raw, 'Liste trois'), 'réservation annulée : la liste se fige, aucun lien ne montre rien, aucun e-mail');
 
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }

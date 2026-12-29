@@ -22,7 +22,7 @@ function draw(){
     root.innerHTML='<div class="gone"><span class="pill off">'+esc(late?t.st_late:t.st_off)+'</span><h1>'+esc(late?t.late_h:t.off_h)+'</h1><p>'+esc(late?t.late_p:t.off_p)+'</p>'+help()+'</div>';return}
   document.title=S.title+' · Sabor Voyage';root.className='pp-wrap two';
   var ok=S.status==='ok',queue=S.status==='queue';
-  var cd=S.left!=null?'<p class="cd'+(queue?' q':'')+'">'+(queue?'':'<span class="lbl">'+esc(t.left)+'</span>')+'<b id="pp-cd" dir="ltr">'+fmt(left())+'</b><small>'+esc(queue?S.note:S.until)+'</small></p>':'';
+  var cd=S.left!=null?'<p class="cd'+(queue?' q':'')+'">'+(queue?'':'<span class="lbl">'+esc(t.left)+'</span>')+'<b class="pp-cd" dir="ltr">'+fmt(left())+'</b><small>'+esc(queue?S.note:S.until)+'</small></p>':'';
   var steps=S.steps.map(function(s){return '<li><time>'+esc(s.t)+'</time><i></i><div><span class="lbl">'+esc(s.k)+'</span><b>'+esc(s.v)+'</b>'+(s.s?'<small>'+esc(s.s)+'</small>':'')+'</div></li>'}).join('');
   var meta=S.meta.map(function(x){var v=x.tel&&x.v?'<a dir="ltr" href="tel:'+esc(x.v.replace(/[^+\d]/g,''))+'">'+esc(x.v)+'</a>':esc(x.v);
     return '<div'+('tel' in x?' class="w"':'')+'><dt class="lbl">'+esc(x.k)+'</dt><dd>'+v+(x.s?'<small>'+esc(x.s)+'</small>':'')+'</dd></div>'}).join('');
@@ -33,7 +33,8 @@ function draw(){
      +(err?'<p class="err" role="alert">'+esc(err)+'</p>':'')
      +'<button class="go"'+(busy?' disabled':'')+'>'+esc(t.accept)+'</button>'
      +'<button type="button" class="no'+(sure?' sure':'')+'" id="pp-no">'+esc(sure?t.decline_ok:t.decline)+'</button></form>';
-  root.innerHTML='<div class="pp-main"><div><p class="kick">'+esc(S.kind)+' · '+esc(S.code)+'</p><h1>'+esc(S.title)+'</h1><p class="lede">'+esc(S.desc)+'</p></div>'
+  var bar=!ok&&!queue&&S.left!=null?'<p class="pp-bar" role="timer"><span>'+esc(t.left)+'</span><b class="pp-cd" dir="ltr">'+fmt(left())+'</b><small>'+esc(S.until)+'</small></p>':'';
+  root.innerHTML=bar+'<div class="pp-main"><div><p class="kick">'+esc(S.kind)+' · '+esc(S.code)+'</p><h1>'+esc(S.title)+'</h1><p class="lede">'+esc(S.desc)+'</p></div>'
     +'<ol class="it">'+steps+'</ol><dl class="meta">'+meta+'</dl>'
     +(S.cond?'<section class="cond"><h2>'+esc(t.cond_h)+'</h2><ol>'+S.cond.map(function(c){return '<li>'+esc(c)+'</li>'}).join('')+'</ol></section>':'')+'</div>'
     +'<aside class="pp-side"><div class="top"><div><span class="lbl">'+esc(t.amount)+'</span><b dir="ltr">'+esc(S.price)+'<i>'+esc(S.cur)+'</i></b></div><span class="pill '+(ok?'ok':queue?'off':'wait')+'">'+esc(ok?t.st_ok:queue?t.st_queue:t.st_wait)+'</span></div><hr>'+acc+'<hr>'+help()+'</aside>';
@@ -42,7 +43,7 @@ function left(){return Math.max(0,Math.round((end-Date.now())/1000))}
 function fmt(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),z=function(n){return (n<10?'0':'')+n};return (h?h+':'+z(m):m)+':'+z(s%60)}
 /* Compte à rebours : l'heure vient du serveur (secondes restantes). À zéro, ou chaque minute en file d'attente, la page relit son état. */
 function arm(){clearInterval(clock);if(!S||S.left==null)return;end=Date.now()+S.left*1000;var n=0;
-  clock=setInterval(function(){var e=document.getElementById('pp-cd'),s=left();if(e)e.textContent=fmt(s);n++;
+  clock=setInterval(function(){var s=left(),f=fmt(s);Array.prototype.forEach.call(document.querySelectorAll('.pp-cd'),function(e){e.textContent=f});n++;
     if(s<=0||(S.status==='queue'&&n%45===0)){clearInterval(clock);snap();load()}},1000)}
 function snap(){var c=document.getElementById('pp-ck'),e=document.getElementById('pp-em');if(c)keep={ck:c.checked,em:e.value}}
 function load(){
