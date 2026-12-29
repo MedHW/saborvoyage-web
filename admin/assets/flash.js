@@ -112,7 +112,7 @@ function calendar() {
 }
 
 /* ---------- éditeur ---------- */
-function blank(cat) { return { id: '', cat, item: '', unit: '', mode: 'pct', v: 20, from: '', to: '', timer: false, until: '', label: '', on: true }; }
+function blank(cat) { return { id: '', cat, item: '', unit: '', mode: 'pct', v: 20, from: '', to: '', timer: false, until: '', label: '', on: true, min: 1, pax: 0, tr: false, web: false, img: '' }; }
 function openEdit(o) { S.edit = Object.assign(blank(S.cat), o || {}); S.err = ''; S.pickOne = ''; S.hov = ''; if (o && o.from) S.cm = o.from.slice(0, 7); else S.cm = S.data.today.slice(0, 7); draw(); calLoad(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function baseOf(e) {
   if (e.cat === 'acc') { const s = svc('acc', e.item); if (!s) return null; const u = (s.units || []).find(x => x.id === e.unit); const ps = u ? [u.p] : (s.units || []).map(x => x.p).filter(x => x > 0); return ps.length ? Math.min(...ps) : null; }
@@ -144,6 +144,10 @@ function editor() {
   F.push(toggle('Compte à rebours', 'Un minuteur apparaît sur le site, jusqu’à la fin de la vente. Passé ce moment, le prix normal revient.', e.timer, v => { e.timer = v; if (v && !e.until) { const t = S.data.now; e.until = addD(t.slice(0, 10), 2) + 'T23:59'; } draw(); }));
   if (e.timer) F.push(field('Fin du compte à rebours (heure du Maroc)', el('input', { type: 'datetime-local', min: S.data.now, value: e.until, onchange: ev => { e.until = ev.target.value; } })));
   F.push(field('Nom court (facultatif)', el('input', { type: 'text', maxlength: '60', value: e.label, placeholder: 'Ex. Week-end d’hiver', oninput: ev => { e.label = ev.target.value; } }), 'Remplace le nom du service dans le bandeau.'));
+  if (e.cat === 'acc') F.push(el('div', { cls: 'fl-num2' }, field('Nuits minimum', el('input', { type: 'number', min: '1', max: '30', value: e.min, oninput: ev => { e.min = ev.target.value; } })), field('Personnes au plus (0 = sans limite)', el('input', { type: 'number', min: '0', max: '20', value: e.pax, oninput: ev => { e.pax = ev.target.value; } }))));
+  F.push(toggle('Transferts inclus', 'Affiché sur l’offre et noté sur la réservation pour l’équipe.', e.tr, v => { e.tr = v; }));
+  F.push(toggle('Exclusif sur le site', 'Un sceau « Exclusif sur le site » apparaît sur l’offre.', e.web, v => { e.web = v; }));
+  F.push(field('Image (facultatif)', el('input', { type: 'text', maxlength: '80', value: e.img, placeholder: 'img/offre.jpg', oninput: ev => { e.img = ev.target.value; } }), 'Chemin d’une image du site. Vide : photo du service.'));
   F.push(toggle('Offre active', 'Désactivée, elle reste ici mais disparaît du site.', e.on, v => { e.on = v; }));
   return el('section', { cls: 'fl-ed', 'aria-label': e.id ? 'Modifier l’offre' : 'Nouvelle offre' },
     el('div', { cls: 'fl-edh' }, el('h2', null, e.id ? 'Modifier l’offre' : 'Nouvelle offre · ' + CATS[e.cat]), el('button', { type: 'button', cls: 'fl-x', 'aria-label': 'Fermer', onclick: () => { S.edit = null; draw(); } }, '×')),
@@ -155,7 +159,7 @@ async function save() {
   const e = S.edit; S.err = '';
   if (!e.from) { S.err = 'Choisissez les dates dans le calendrier.'; draw(); return; }
   S.busy = true; draw();
-  try { await call('/offres-flash/save', { id: e.id, cat: e.cat, item: e.item, unit: e.unit, mode: e.mode, v: +e.v, from: e.from, to: e.to || e.from, timer: e.timer, until: e.until, label: e.label, on: e.on }); S.busy = false; S.edit = null; await load(); note('Offre enregistrée. Le site est à jour.'); }
+  try { await call('/offres-flash/save', { id: e.id, cat: e.cat, item: e.item, unit: e.unit, mode: e.mode, v: +e.v, from: e.from, to: e.to || e.from, timer: e.timer, until: e.until, label: e.label, on: e.on, min: +e.min || 1, pax: +e.pax || 0, tr: e.tr, web: e.web, img: e.img }); S.busy = false; S.edit = null; await load(); note('Offre enregistrée. Le site est à jour.'); }
   catch (x) { S.busy = false; S.err = x.message; draw(); }
 }
 async function remove(id) {

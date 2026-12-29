@@ -37,7 +37,11 @@ function flash_clean(array $in, array $old = []): array {
     if ($timer && !flash_until_dt($until)) return [null, 'Choisissez la fin du compte à rebours.'];
     if (!$timer) $until = '';
     $label = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F<>]+/u', ' ', (string)($in['label'] ?? ''))), 0, 60);
+    $min = max(1, min(30, (int)($in['min'] ?? 1))); $pax = max(0, min(20, (int)($in['pax'] ?? 0)));
+    if ($cat !== 'acc') { $min = 1; $pax = 0; }
+    $img = trim((string)($in['img'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\/.-]{0,80}$/', $img) || str_contains($img, '..')) return [null, 'Image invalide.'];
     $o = ['cat' => $cat, 'item' => $item, 'unit' => $cat === 'acc' ? $unit : '', 'from' => $from, 'to' => $to, 'mode' => $mode, 'v' => $v, 'timer' => $timer, 'until' => $until, 'label' => $label, 'on' => !empty($in['on']),
+          'min' => $min, 'pax' => $pax, 'tr' => !empty($in['tr']), 'web' => !empty($in['web']), 'img' => $img,
           'o' => (int)($old['o'] ?? time())];
     return [$o, null];
 }
@@ -62,12 +66,14 @@ function flash_pct_of(array $o, float $base): float {
     return (float)$o['v'];
 }
 /** Meilleure offre en cours pour un service et un jour (celle qui baisse le plus le prix de base). Liste facultative pour les tests. */
-function flash_best(string $cat, string $item, string $unit, string $date, float $base, ?array $all = null, ?DateTime $now = null): ?array {
+function flash_best(string $cat, string $item, string $unit, string $date, float $base, ?array $all = null, ?DateTime $now = null, ?int $nights = null, ?int $guests = null): ?array {
     $best = null; $bp = 0.0;
     foreach ($all ?? flash_all() as $o) {
         if (($o['cat'] ?? '') !== $cat || !flash_live($o, $now) || $date < ($o['from'] ?? '') || $date > ($o['to'] ?? '')) continue;
         if (($o['item'] ?? '') !== '' && ($o['item'] ?? '') !== $item) continue;
         if ($cat === 'acc' && ($o['unit'] ?? '') !== '' && ($o['unit'] ?? '') !== $unit) continue;
+        if ($nights !== null && $nights < (int)($o['min'] ?? 1)) continue;   // séjour trop court pour l'offre
+        if ($guests !== null && (int)($o['pax'] ?? 0) > 0 && $guests > (int)$o['pax']) continue;   // trop de personnes pour l'offre
         $p = flash_pct_of($o, $base);
         if ($p > $bp + 1e-9) { $best = $o; $bp = $p; }
     }
@@ -76,18 +82,18 @@ function flash_best(string $cat, string $item, string $unit, string $date, float
 /** Prix en centimes après remise : même formule que la web (flash.js). */
 function flash_cents(float $mad, float $pct): int { return (int)round($mad * (100 - $pct)); }
 /** Séjour avec offres : recalcule chaque nuit. Retourne ['total_c', 'nights_c', 'flash' => [[date, id, pct]]]. */
-function flash_stay(array $stay, string $acc, string $unit, string $a, ?array $all = null): array {
-    $all = $all ?? flash_all(); $tot = 0; $L = []; $F = [];
+function flash_stay(array $stay, string $acc, string $unit, string $a, ?array $all = null, ?int $guests = null): array {
+    $all = $all ?? flash_all(); $tot = 0; $L = []; $F = []; $N = count($stay['nights_c']); $tr = false;
     foreach ($stay['nights_c'] as $i => $c) {
         $d = ics_add_days($a, $i); $base = $c / 100;
-        $o = flash_best('acc', $acc, $unit, $d, $base, $all);
+        $o = flash_best('acc', $acc, $unit, $d, $base, $all, null, $N, $guests);
         if ($o) {
             $n = ($o['mode'] === 'fix') ? (int)round((float)$o['v'] * 100) : flash_cents($base, (float)$o['v']);
-            if ($n < $c) { $F[] = ['d' => $d, 'id' => (string)$o['id'], 'pct' => round(100 * (1 - $n / $c), 1)]; $c = $n; }
+            if ($n < $c) { $F[] = ['d' => $d, 'id' => (string)$o['id'], 'pct' => round(100 * (1 - $n / $c), 1)]; $c = $n; if (!empty($o['tr'])) $tr = true; }
         }
         $L[] = $c; $tot += $c;
     }
-    return ['total_c' => $tot, 'nights_c' => $L, 'flash' => $F] + $stay;
+    return ['total_c' => $tot, 'nights_c' => $L, 'flash' => $F, 'flash_tr' => $tr] + $stay;
 }
 /** Remise sur un total de transfert ou de chauffeur, à la date du service. Retourne [centimes, offre|null]. */
 function flash_total(string $cat, string $item, string $date, int $cents, ?array $all = null): array {
@@ -101,7 +107,8 @@ function flash_public(): array {
         if (!flash_live($o, $now) || ($o['to'] ?? '') < $now->format('Y-m-d')) continue;
         $e = flash_until_dt((string)($o['until'] ?? ''));
         $out[] = ['id' => $o['id'], 'cat' => $o['cat'], 'item' => $o['item'], 'unit' => $o['unit'] ?? '', 'from' => $o['from'], 'to' => $o['to'], 'mode' => $o['mode'], 'v' => $o['v'],
-                  'until' => !empty($o['timer']) && $e ? $e->format('c') : '', 'label' => (string)($o['label'] ?? '')];
+                  'until' => !empty($o['timer']) && $e ? $e->format('c') : '', 'label' => (string)($o['label'] ?? ''),
+                  'min' => (int)($o['min'] ?? 1), 'pax' => (int)($o['pax'] ?? 0), 'tr' => !empty($o['tr']), 'web' => !empty($o['web']), 'img' => (string)($o['img'] ?? '')];
     }
     return $out;
 }

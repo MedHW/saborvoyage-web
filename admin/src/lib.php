@@ -653,6 +653,24 @@ function exc_sunset_migrate(): void {
 }
 
 /* Agafay au coucher du soleil : photos propres de l'agence à la place des photos libres (une seule fois, marqueur « exc_sunset_ph »). */
+/* Première offre flash réelle : Coralia, 500 MAD la nuit de janvier à mars 2027 (une seule fois, marqueur « flash_coralia » ; ensuite l'équipe la modifie ou la supprime dans Offres flash). */
+function flash_coralia_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    flash_coralia_run();
+}
+function flash_coralia_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
+        if (doc_get('flash', 'coralia-2027') === null)
+            doc_put('flash', 'coralia-2027', ['cat' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'from' => '2027-01-01', 'to' => '2027-03-31', 'mode' => 'fix', 'v' => 500.0, 'timer' => true, 'until' => '2026-12-31T23:59',
+                'label' => 'Coralia · Hiver 2027', 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true, 'web' => true, 'img' => 'img/flash-coralia.jpg', 'o' => time()], 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_coralia_migrate: ' . $e->getMessage()); }
+}
+
 function exc_sunset_ph_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -718,6 +736,7 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    flash_coralia_migrate();
     exc_kikmin_migrate();
     sp_limoune_migrate();
     sp_limoune_pv_migrate();

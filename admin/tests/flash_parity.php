@@ -12,7 +12,7 @@ create_schema(); ensure_booking_schema();
 $fx = json_decode(file_get_contents(dirname($root) . '/tests/flash-fixtures.json'), true);
 foreach ($fx['flash'] as $o) doc_put('flash', $o['id'], $o, 'test');
 $out = ['stays' => [], 'excs' => [], 'totals' => []];
-foreach ($fx['stays'] as $s) { $st = px_stay($s['doc'], (float)$s['base'], $s['a'], $s['b'], null); $r = flash_stay($st, $s['acc'], $s['unit'], $s['a']); $out['stays'][] = ['total_c' => $r['total_c'], 'nights_c' => $r['nights_c']]; }
+foreach ($fx['stays'] as $s) { $st = px_stay($s['doc'], (float)$s['base'], $s['a'], $s['b'], null); $r = flash_stay($st, $s['acc'], $s['unit'], $s['a'], null, $s['guests'] ?? null); $out['stays'][] = ['total_c' => $r['total_c'], 'nights_c' => $r['nights_c']]; }
 foreach ($fx['excs'] as $e) { $x = $e['x']; $r = exc_price($x, '2031-01-01', '', $e['d']); $out['excs'][] = ['price_c' => $r['price_c'], 'pct' => (float)$r['pct']]; }
 foreach ($fx['totals'] as $t) { [$c] = flash_total($t['cat'], $t['item'], $t['d'], (int)round($t['price'] * 100)); $out['totals'][] = ['price_c' => $c]; }
 echo json_encode($out);

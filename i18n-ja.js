@@ -4,6 +4,11 @@
 I18N.addX({
 "Opportunités flash":"フラッシュセール",
 "Voir tout":"すべて見る",
+"nuits minimum":"泊から",
+"Jusqu'à":"最大",
+"personnes":"名",
+"Transferts inclus":"送迎込み",
+"Exclusif sur le site":"ウェブ限定",
 "Offre flash":"フラッシュ特典",
 "Se termine dans":"終了まで",
 "Voir sur Google Maps":"Google マップで見る",

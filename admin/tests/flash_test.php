@@ -33,6 +33,17 @@ ok(flash_best('acc', 'autre', 'u1', $d1, 500.0, [$A, $B]) === null, 'autre logem
 ok(flash_best('acc', 'villa', 'u1', $d1, 500.0, [$off]) === null, 'offre désactivée : rien');
 ok(flash_best('acc', 'villa', 'u1', ics_add_days($d3, 1), 500.0, [$A]) === null, 'après la période : rien');
 ok(flash_best('acc', 'villa', 'u1', $d1, 200.0, [$B]) === null, 'prix fixe au-dessus du prix de base : aucune remise');
+/* nuits minimum et nombre de personnes */
+$M = ['id' => 'm', 'cat' => 'acc', 'item' => 'coral', 'unit' => 'u1', 'from' => $d1, 'to' => $d3, 'mode' => 'fix', 'v' => 500, 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true];
+ok(flash_best('acc', 'coral', 'u1', $d1, 650.0, [$M], null, 1, 2) === null, 'séjour d\'1 nuit : pas d\'offre (2 nuits minimum)');
+ok(flash_best('acc', 'coral', 'u1', $d1, 650.0, [$M], null, 2, 5)['id'] === 'm', '2 nuits, 5 personnes : offre');
+ok(flash_best('acc', 'coral', 'u1', $d1, 650.0, [$M], null, 2, 6) === null, '6 personnes : pas d\'offre');
+$r = flash_stay(['total_c' => 130000, 'nights_c' => [65000, 65000], 'why' => []], 'coral', 'u1', $d1, [$M], 4);
+ok($r['total_c'] === 100000 && $r['flash_tr'] === true, 'séjour de 2 nuits à 500 : 1000 MAD, transferts notés');
+[$o, $e] = flash_clean(['cat' => 'acc', 'item' => 'coral', 'unit' => 'u1', 'from' => $d1, 'to' => $d3, 'mode' => 'fix', 'v' => 500, 'min' => 2, 'pax' => 5, 'tr' => 1, 'web' => 1, 'img' => 'img/flash-coralia.jpg', 'on' => 1]);
+ok($o && $o['min'] === 2 && $o['pax'] === 5 && $o['tr'] && $o['web'], 'flash_clean garde min, pax, transferts, web');
+[$o, $e] = flash_clean(['cat' => 'acc', 'item' => 'coral', 'from' => $d1, 'to' => $d3, 'v' => 10, 'img' => '../x.jpg']);
+ok($o === null, 'image avec « .. » refusée');
 /* compte à rebours */
 $past = ['timer' => true, 'until' => '2020-01-01T10:00'] + $A; $fut = ['timer' => true, 'until' => '2099-01-01T10:00'] + $A;
 ok(!flash_live($past) && flash_live($fut), 'compte à rebours : fini = fermé, à venir = ouvert');
@@ -62,4 +73,17 @@ ok(count($pub) === 1 && $pub[0]['id'] === 'fx' && !isset($pub[0]['on']) && !isse
 /* droits */
 ok(flash_can(['role' => 'owner']) && flash_can(['role' => 'manager']), 'direction autorisée');
 ok(!flash_can(['role' => 'reception']) && !flash_can(['role' => 'driver']) && !flash_can(['role' => 'support']) && !flash_can([]), 'réception, chauffeur, soutien : refusés');
+/* offre réelle Coralia : créée une seule fois, ensuite respectée */
+if (doc_get('acc', 'coralia') === null) { doc_put('acc', 'coralia', ['name' => 'Coralia', 'units' => [['id' => 'u1', 'n' => 'Coralia', 'p' => 650]]], 'test'); }
+doc_del('flash', 'coralia-2027'); q('DELETE FROM meta WHERE k=?', ['flash_coralia']);
+flash_coralia_run();
+$c = doc_get('flash', 'coralia-2027');
+ok($c && (float)$c['v'] === 500.0 && $c['min'] === 2 && $c['pax'] === 5 && $c['tr'] && $c['web'] && $c['timer'] && $c['until'] === '2026-12-31T23:59', 'migration : offre Coralia créée');
+$st = ['total_c' => 195000, 'nights_c' => [65000, 65000, 65000], 'why' => []];
+$r = flash_stay($st, 'coralia', 'u1', '2027-02-10', [$c + ['id' => 'coralia-2027']], 3);
+ok($r['total_c'] === 150000, '3 nuits à 650 → 3 × 500 = 1 500 MAD');
+$r = flash_stay(['total_c' => 65000, 'nights_c' => [65000], 'why' => []], 'coralia', 'u1', '2027-02-10', [$c + ['id' => 'coralia-2027']], 1);
+ok($r['total_c'] === 65000, '1 nuit : prix normal');
+doc_del('flash', 'coralia-2027'); flash_coralia_run();
+ok(doc_get('flash', 'coralia-2027') === null, 'une seule fois : supprimée ensuite, elle ne revient pas');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n"; exit($fail ? 1 : 0);
