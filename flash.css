@@ -74,3 +74,10 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 }
 .fl-web{display:inline-block;margin:3px 0 0;margin-inline-start:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#8F3B1F;border:1px solid currentColor;border-radius:3px;padding:3px 6px}
 .fl-pk{display:block;font-size:12.5px;color:#5b4a3a;margin-top:2px}
+.k-fl b{display:inline-flex;gap:8px;align-items:baseline;flex-wrap:wrap;justify-content:flex-end}
+.k-fl s,.av-was{opacity:.55;text-decoration-thickness:1.5px;font-weight:500}
+.k-fl .k-now{color:#8F3B1F;font-weight:800}
+.k-fl0 b{color:#8F3B1F}
+.k-fn{color:#5b4a3a}
+.av-fn{display:block;font-size:12px;color:#8F3B1F;margin-top:3px}
+.k-fam{border-color:#C9A24B}

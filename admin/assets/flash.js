@@ -112,7 +112,7 @@ function calendar() {
 }
 
 /* ---------- éditeur ---------- */
-function blank(cat) { return { id: '', cat, item: '', unit: '', mode: 'pct', v: 20, from: '', to: '', timer: false, until: '', label: '', on: true, min: 1, pax: 0, tr: false, web: false, fam: false, img: '' }; }
+function blank(cat) { return { id: '', cat, item: '', unit: '', mode: 'pct', v: 20, from: '', to: '', timer: false, until: '', label: '', on: true, min: 1, pax: 0, tr: false, web: false, fam: false, np: false, img: '' }; }
 function openEdit(o) { S.edit = Object.assign(blank(S.cat), o || {}); S.err = ''; S.pickOne = ''; S.hov = ''; if (o && o.from) S.cm = o.from.slice(0, 7); else S.cm = S.data.today.slice(0, 7); draw(); calLoad(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function baseOf(e) {
   if (e.cat === 'acc') { const s = svc('acc', e.item); if (!s) return null; const u = (s.units || []).find(x => x.id === e.unit); const ps = u ? [u.p] : (s.units || []).map(x => x.p).filter(x => x > 0); return ps.length ? Math.min(...ps) : null; }
@@ -147,6 +147,7 @@ function editor() {
   if (e.cat === 'acc') F.push(el('div', { cls: 'fl-num2' }, field('Nuits minimum', el('input', { type: 'number', min: '1', max: '30', value: e.min, oninput: ev => { e.min = ev.target.value; } })), field('Personnes au plus (0 = sans limite)', el('input', { type: 'number', min: '0', max: '20', value: e.pax, oninput: ev => { e.pax = ev.target.value; } }))));
   F.push(toggle('Transferts inclus', 'Affiché sur l’offre et noté sur la réservation pour l’équipe.', e.tr, v => { e.tr = v; }));
   if (e.cat === 'acc') F.push(toggle('Familles et couples mariés', 'Une mention « réservée aux familles et aux couples mariés » apparaît sur l’offre et à la réservation. Rien n’est bloqué automatiquement.', e.fam, v => { e.fam = v; }));
+  if (e.cat === 'acc') F.push(toggle('Non cumulable avec les codes promo', 'Aucun code promo, partenaires compris, ne fonctionne sur cette offre.', e.np, v => { e.np = v; }));
   F.push(toggle('Exclusif sur le site', 'Un sceau « Exclusif sur le site » apparaît sur l’offre.', e.web, v => { e.web = v; }));
   F.push(field('Image (facultatif)', el('input', { type: 'text', maxlength: '80', value: e.img, placeholder: 'img/offre.jpg', oninput: ev => { e.img = ev.target.value; } }), 'Chemin d’une image du site. Vide : photo du service.'));
   F.push(toggle('Offre active', 'Désactivée, elle reste ici mais disparaît du site.', e.on, v => { e.on = v; }));
@@ -160,7 +161,7 @@ async function save() {
   const e = S.edit; S.err = '';
   if (!e.from) { S.err = 'Choisissez les dates dans le calendrier.'; draw(); return; }
   S.busy = true; draw();
-  try { await call('/offres-flash/save', { id: e.id, cat: e.cat, item: e.item, unit: e.unit, mode: e.mode, v: +e.v, from: e.from, to: e.to || e.from, timer: e.timer, until: e.until, label: e.label, on: e.on, min: +e.min || 1, pax: +e.pax || 0, tr: e.tr, web: e.web, fam: e.fam, img: e.img }); S.busy = false; S.edit = null; await load(); note('Offre enregistrée. Le site est à jour.'); }
+  try { await call('/offres-flash/save', { id: e.id, cat: e.cat, item: e.item, unit: e.unit, mode: e.mode, v: +e.v, from: e.from, to: e.to || e.from, timer: e.timer, until: e.until, label: e.label, on: e.on, min: +e.min || 1, pax: +e.pax || 0, tr: e.tr, web: e.web, fam: e.fam, np: e.np, img: e.img }); S.busy = false; S.edit = null; await load(); note('Offre enregistrée. Le site est à jour.'); }
   catch (x) { S.busy = false; S.err = x.message; draw(); }
 }
 async function remove(id) {

@@ -24,8 +24,8 @@ function splitTxt(now,rest,who){
   return '<small class="k-sp"><span><i>'+payAmt(now)+'</i> maintenant</span><span><i>'+payAmt(rest)+'</i> '+who+'</span></small>';
 }
 /* Conditions non cochées : on amène la case à l'écran et on la met en évidence, sans bouger la mise en page */
-function needOk(){
-  const bx=[...document.querySelectorAll('.tok,.k-cgv')].find(x=>x.offsetParent);if(!bx)return;
+function needOk(sel){
+  const bx=[...document.querySelectorAll(sel||'.tok,.k-cgv')].find(x=>x.offsetParent);if(!bx)return;
   const inp=bx.querySelector('input'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   bx.scrollIntoView({block:'center',behavior:still?'auto':'smooth'});
   bx.classList.remove('need');void bx.offsetWidth;bx.classList.add('need');
@@ -64,7 +64,10 @@ const body=bk.querySelector('.k-bk-body');
 let B={};
 /* Aucun code promo sur les attractions : le bloc n'apparaît pas et aucune remise n'est calculée (le serveur refuse aussi). */
 const noCode=it=>!!it&&(it.nocode!==undefined?!!it.nocode:it.t==='att');
-const PRM=()=>window.Promo&&!(B.item&&noCode(B.item))?window.Promo:null;
+const flNp=()=>B.kind==='acc'&&!!B.unit&&!!window.Flash&&!!stayP().np;   /* offre flash non cumulable : ni bloc ni remise de code promo */
+const flNotes=()=>B.kind==='acc'&&B.unit&&window.Flash?Flash.notes(B.item.id,B.unit.id,B.a,B.b,B.n):[];
+const famReq=()=>flNotes().some(x=>x.k==='fam');
+const PRM=()=>window.Promo&&!(B.item&&noCode(B.item))&&!flNp()?window.Promo:null;
 function closeBk(){bk.hidden=true;document.body.classList.remove('k-lock')}
 bk.querySelector('.k-bk-x').onclick=closeBk;bk.querySelector('.k-bk-bg').onclick=closeBk;
 document.addEventListener('keydown',e=>{
@@ -115,8 +118,9 @@ function summary(){
   const line=B.kind==='acc'?(st.same?money(st.nights[0]?st.nights[0].p:B.unit.p)+' × '+st.n+' nuit'+(st.n>1?'s':''):st.n+' nuit'+(st.n>1?'s':'')+' · moyenne '+money(st.avg)+' / nuit'):money(eprice(B.item,B.mode,B.d).price)+' × '+B.n+' personne'+(B.n>1?'s':'');
   const ex=B.kind==='exc'?etotal(B.item,B.mode,B.d,B.n):null,fx=ex&&ex.fix;
   const rows=fx?(fx.n?'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+money(ex.price)+'</b></div><div class="k-row"><span><span>Frais pour les voyageurs supplémentaires</span><small>'+fx.n+' × '+money(fx.extra)+'</small></span><b>'+money(fx.n*fx.extra)+'</b></div><div class="k-row"><span>Total</span><b>'+payAmt(t)+'</b></div>':'<div class="k-row"><span>'+fixTxt(fx,1)+'</span><b>'+payAmt(t)+'</b></div>'):'<div class="k-row"><span>'+line+'</span><b>'+payAmt(t)+'</b></div>';
-  const fn=B.kind==='acc'&&window.Flash&&st?Flash.notes(B.item.id,B.unit.id,B.a,B.b,B.n).map(x=>'<p class="k-note">'+x+'</p>').join(''):'';
-  return '<div class="k-sum">'+rows+fn+
+  const ft=st&&st.flash?'<div class="k-row k-fl"><span>'+'Offre flash'+'</span><b><s>'+money(st.normal)+'</s> <span class="k-now">'+money(st.total)+'</span></b></div>':'';
+  const fn=flNotes().map(x=>x.k==='tr'?'<div class="k-row k-fl0"><span>'+esc(x.t)+'</span><b>'+money(0)+'</b></div>':'<p class="k-note k-fn">'+esc(x.t)+'</p>').join('');
+  return '<div class="k-sum">'+ft+rows+fn+
    (window.Pay?Pay.methodsHtml():'')+'<fieldset class="k-pay"><legend>Paiement</legend>'+
    '<label class="k-opt'+(B.pay==='full'?' on':'')+'"><input type="radio" name="kpay" value="full"'+(B.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(t)+' par carte</small></span></label>'+
    '<label class="k-opt'+(B.pay==='dep'?' on':'')+'"><input type="radio" name="kpay" value="dep"'+(B.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+splitTxt(dep,t-dep,'sur place')+'</span></label></fieldset>'+curNote()+dueBox(S,'k-duebox','Reste à payer sur place')+'</div>';
@@ -153,13 +157,14 @@ function render(){
     h+='<p class="k-kick">Vos coordonnées</p><h2 id="k-bk-h">'+esc(title)+'</h2>';
     h+=field('Nom complet','k-nm','<input id="k-nm" autocomplete="name" value="'+esc(B.name)+'">')+'<div class="k-f"><span id="k-tl-l">Téléphone (WhatsApp)</span><div class="ttel">'+(window.Phone?Phone.html({name:'kcc',value:B.cc||'+212',iso:B.iso}):'')+'<input id="k-tl" type="tel" autocomplete="tel-national" inputmode="tel" aria-labelledby="k-tl-l" placeholder="6 12 34 56 78" value="'+esc(B.num||'')+'"></div></div>'+field('E-mail','k-ml','<input id="k-ml" type="email" autocomplete="email" value="'+esc(B.mail)+'">');
     const dd=t==null||!PRM()?0:Promo.disc(t,B.kind,B.pay),S2=t==null?null:split(t,dd,B.pay),net=S2&&S2.net,amt=S2&&S2.due;
-    if(t!=null&&PRM()){Promo.attach({kind:B.kind,item:B.item&&B.item.id,email:()=>{const e=body.querySelector('#k-ml');return e?e.value:B.mail},redraw:()=>{readContact();render()}});
+    if(t!=null&&PRM()){Promo.attach({kind:B.kind,item:B.item&&B.item.id,extra:()=>B.kind==='acc'&&B.unit?{unit:B.unit.id,a:B.a,b:B.b,n:B.n}:{},email:()=>{const e=body.querySelector('#k-ml');return e?e.value:B.mail},redraw:()=>{readContact();render()}});
       h+=Promo.html(B.kind,B.pay);
       if(dd)h+='<p class="k-drow"><span>Total</span><b>'+payAmt(t)+'</b></p><p class="k-drow d"><span>Remise (code promo)</span><b>−'+payAmt(dd)+'</b></p><p class="k-drow"><span>Nouveau total</span><b>'+payAmt(net)+'</b></p>'}
     if(S2)h+=dueBox(S2,'k-duebox','Reste à payer sur place');
     if(B.kind==='exc'&&B.item.slots&&B.slot){const sl=B.item.slots.find(x=>x[0]===B.slot);h+='<div class="k-row"><span>Horaire</span><b>'+esc(sl?sl[1]:'')+'</b></div>'}
     if(B.kind==='exc'&&B.item.pick==='geo'&&B.h)h+='<div class="k-row"><span>Prise en charge</span><b class="notranslate">'+esc(B.h)+'</b></div>';
     if(B.kind==='acc')h+='<div class="k-row"><span>Heure d\'arrivée</span><b>'+(B.arr||'15:00').replace(':','h')+'</b></div><p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
+    if(famReq())h+='<label class="k-cgv k-fam"><input type="checkbox" id="k-fam"'+(B.fam?' checked':'')+'><span>Offre réservée aux familles et aux couples mariés : je confirme être concerné(e).</span></label>';
     h+='<label class="k-cgv"><input type="checkbox" id="k-ok"'+(B.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>';
     h+='<p class="k-cd"><a href="/conditions/'+(B.kind==='acc'?'logement':'excursion')+'">Conditions de ce service</a></p>';
     h+='<p class="k-err"'+(B.perr?'':' hidden')+' role="alert">'+esc(B.perr||'')+'</p>';
@@ -173,7 +178,7 @@ function readContact(){
   const g=id=>body.querySelector(id);if(!g('#k-nm'))return;
   B.name=g('#k-nm').value.trim();B.num=g('#k-tl').value.trim();
   {const h=g('[data-c=kcc]');B.cc=h?h.value:'';B.iso=h?h.dataset.iso:'';B.tel=B.num?(B.cc?B.cc+' ':'')+B.num.replace(/^0+/,''):''}
-  B.mail=g('#k-ml').value.trim();const ok=g('#k-ok');if(ok)B.ok=ok.checked;
+  B.mail=g('#k-ml').value.trim();const ok=g('#k-ok');if(ok)B.ok=ok.checked;const fm=g('#k-fam');if(fm)B.fam=fm.checked;
 }
 /* Prise en charge « lieu Google » : liste de propositions (catalogue puis Google), le client doit en choisir une */
 const pkErr=t=>{const e=body.querySelector('#k-pe');if(e){e.textContent=t;e.hidden=!t}};
@@ -239,12 +244,13 @@ body.addEventListener('click',e=>{
     const S=window.Stats;
     if(!B.name||!B.tel){er.textContent='Indiquez votre nom et un téléphone.';er.hidden=false;S&&Stats.err(B.name?'Indiquez un numéro de téléphone.':'Indiquez votre prénom et votre nom.',{x:'contact'});return}
     {const pb=window.Phone?Phone.problem(B.iso||'MA',B.num,B.cc||'+212'):'';if(pb){er.textContent=pb;er.hidden=false;S&&Stats.err(pb,{x:'contact'});return}}
+    if(famReq()&&!B.fam){er.textContent='Cochez la case : offre réservée aux familles et aux couples mariés.';er.hidden=false;S&&Stats.err('offre familles',{x:'contact'});needOk('.k-fam');return}
     if(!B.ok){er.textContent='Cochez la case des conditions générales pour continuer.';er.hidden=false;S&&Stats.err('conditions générales',{x:'contact'});needOk();return}
     if(PRM()&&Promo.unapplied()){er.textContent='Appliquez votre code promo, ou videz le champ.';er.hidden=false;return}
     if(PRM()&&Promo.blocked(B.pay)){er.textContent='Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».';er.hidden=false;return}
     B.perr='';B.step=3;render();S&&Stats.step('go');
     const P={kind:B.kind,pay:B.pay,expect:split(total(),PRM()?Promo.disc(total(),B.kind,B.pay):0,B.pay).net,expect_due:split(total(),PRM()?Promo.disc(total(),B.kind,B.pay):0,B.pay).due,promo:PRM()?Promo.code(B.kind):'',customer:{name:B.name,email:B.mail,phone:B.tel},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(B.t0||Date.now()),website:''};
-    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00'});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||'',...(B.item.slots?{slot:B.slot||''}:{}),...(B.item.pick==='geo'&&B.pk?{pickup:B.pk}:{}),mode:B.mode||''});
+    if(B.kind==='acc')Object.assign(P,{item:B.item.id,unit:B.unit.id,a:B.a,b:B.b,arr:B.arr||'15:00',n:B.n,fam_ok:famReq()&&B.fam?1:0});else Object.assign(P,{item:B.item.id,d:B.d,n:B.n,hotel:B.h||'',...(B.item.slots?{slot:B.slot||''}:{}),...(B.item.pick==='geo'&&B.pk?{pickup:B.pk}:{}),mode:B.mode||''});
     if(S)Stats.pay(P);
     Pay.start(P).then(r=>{if(!r.ok){if(B.kind==='exc')loadSeats(B.item);B.perr=Pay.errText(r);S&&Stats.err(B.perr,{x:'pay'});B.step=2;render();const er=body.querySelector('.k-err');if(er){er.scrollIntoView({block:'center'});er.setAttribute('tabindex','-1');er.focus({preventScroll:true})}}});
     return}
@@ -263,6 +269,7 @@ body.addEventListener('change',e=>{
   if(id==='k-fr'||id==='k-to'){if(id==='k-fr')B.from=e.target.value;else B.to=e.target.value;return}
   if(e.target.name==='kpay')B.pay=e.target.value;
   if(id==='k-ok'){B.ok=e.target.checked;return}
+  if(id==='k-fam'){B.fam=e.target.checked;return}
   if(B.step!==1)return;
   render();
 });

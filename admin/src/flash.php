@@ -11,11 +11,17 @@ const FLASH_CATS = ['acc' => 'Logements', 'exc' => 'Excursions', 'trf' => 'Trans
 const FLASH_MAX_PCT = 80;
 
 function flash_can(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
-function flash_tz(): DateTimeZone { return new DateTimeZone('Africa/Casablanca'); }
+/** Heure du Maroc en décalage fixe : +01 toute l'année, +00 pendant le ramadan. Ne dépend pas de la base de fuseaux du serveur, parfois ancienne. */
+const FLASH_RAMADAN = [['2027-02-08', '2027-03-09'], ['2028-01-28', '2028-02-26'], ['2029-01-16', '2029-02-14'], ['2030-01-05', '2030-02-03'], ['2030-12-26', '2031-01-24']];
+function flash_tz(?string $date = null): DateTimeZone {
+    $d = $date ?? gmdate('Y-m-d');
+    foreach (FLASH_RAMADAN as [$a, $b]) if ($d >= $a && $d <= $b) return new DateTimeZone('+00:00');
+    return new DateTimeZone('+01:00');
+}
 /** Instant de fin à partir d'une heure locale « 2027-01-02T23:59 » (heure du Maroc) ; null si absente ou invalide. */
 function flash_until_dt(string $s): ?DateTime {
     if (!preg_match('/^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):([0-5]\d)$/', $s, $m) || !checkdate((int)substr($m[1], 5, 2), (int)substr($m[1], 8, 2), (int)substr($m[1], 0, 4))) return null;
-    return new DateTime($m[1] . ' ' . $m[2] . ':' . $m[3], flash_tz());
+    return new DateTime($m[1] . ' ' . $m[2] . ':' . $m[3], flash_tz($m[1]));
 }
 /** Nettoie une offre reçue du navigateur. Retourne [offre, null] ou [null, message]. */
 function flash_clean(array $in, array $old = []): array {
@@ -41,7 +47,7 @@ function flash_clean(array $in, array $old = []): array {
     if ($cat !== 'acc') { $min = 1; $pax = 0; }
     $img = trim((string)($in['img'] ?? '')); if (!preg_match('/^[A-Za-z0-9_\/.-]{0,80}$/', $img) || str_contains($img, '..')) return [null, 'Image invalide.'];
     $o = ['cat' => $cat, 'item' => $item, 'unit' => $cat === 'acc' ? $unit : '', 'from' => $from, 'to' => $to, 'mode' => $mode, 'v' => $v, 'timer' => $timer, 'until' => $until, 'label' => $label, 'on' => !empty($in['on']),
-          'min' => $min, 'pax' => $pax, 'tr' => !empty($in['tr']), 'web' => !empty($in['web']), 'fam' => !empty($in['fam']), 'img' => $img,
+          'min' => $min, 'pax' => $pax, 'tr' => !empty($in['tr']), 'web' => !empty($in['web']), 'fam' => !empty($in['fam']), 'np' => !empty($in['np']), 'img' => $img,
           'o' => (int)($old['o'] ?? time())];
     return [$o, null];
 }
@@ -83,17 +89,17 @@ function flash_best(string $cat, string $item, string $unit, string $date, float
 function flash_cents(float $mad, float $pct): int { return (int)round($mad * (100 - $pct)); }
 /** Séjour avec offres : recalcule chaque nuit. Retourne ['total_c', 'nights_c', 'flash' => [[date, id, pct]]]. */
 function flash_stay(array $stay, string $acc, string $unit, string $a, ?array $all = null, ?int $guests = null): array {
-    $all = $all ?? flash_all(); $tot = 0; $L = []; $F = []; $N = count($stay['nights_c']); $tr = false; $fam = false;
+    $all = $all ?? flash_all(); $tot = 0; $L = []; $F = []; $N = count($stay['nights_c']); $tr = false; $fam = false; $np = false;
     foreach ($stay['nights_c'] as $i => $c) {
         $d = ics_add_days($a, $i); $base = $c / 100;
         $o = flash_best('acc', $acc, $unit, $d, $base, $all, null, $N, $guests);
         if ($o) {
             $n = ($o['mode'] === 'fix') ? (int)round((float)$o['v'] * 100) : flash_cents($base, (float)$o['v']);
-            if ($n < $c) { $F[] = ['d' => $d, 'id' => (string)$o['id'], 'pct' => round(100 * (1 - $n / $c), 1)]; $c = $n; if (!empty($o['tr'])) $tr = true; if (!empty($o['fam'])) $fam = true; }
+            if ($n < $c) { $F[] = ['d' => $d, 'id' => (string)$o['id'], 'pct' => round(100 * (1 - $n / $c), 1)]; $c = $n; if (!empty($o['tr'])) $tr = true; if (!empty($o['fam'])) $fam = true; if (!empty($o['np'])) $np = true; }
         }
         $L[] = $c; $tot += $c;
     }
-    return ['total_c' => $tot, 'nights_c' => $L, 'flash' => $F, 'flash_tr' => $tr, 'flash_fam' => $fam] + $stay;
+    return ['total_c' => $tot, 'nights_c' => $L, 'flash' => $F, 'flash_tr' => $tr, 'flash_fam' => $fam, 'flash_np' => $np] + $stay;
 }
 /** Remise sur un total de transfert ou de chauffeur, à la date du service. Retourne [centimes, offre|null]. */
 function flash_total(string $cat, string $item, string $date, int $cents, ?array $all = null): array {
@@ -108,7 +114,7 @@ function flash_public(): array {
         $e = flash_until_dt((string)($o['until'] ?? ''));
         $out[] = ['id' => $o['id'], 'cat' => $o['cat'], 'item' => $o['item'], 'unit' => $o['unit'] ?? '', 'from' => $o['from'], 'to' => $o['to'], 'mode' => $o['mode'], 'v' => $o['v'],
                   'until' => !empty($o['timer']) && $e ? $e->format('c') : '', 'label' => (string)($o['label'] ?? ''),
-                  'min' => (int)($o['min'] ?? 1), 'pax' => (int)($o['pax'] ?? 0), 'tr' => !empty($o['tr']), 'web' => !empty($o['web']), 'fam' => !empty($o['fam']), 'img' => (string)($o['img'] ?? '')];
+                  'min' => (int)($o['min'] ?? 1), 'pax' => (int)($o['pax'] ?? 0), 'tr' => !empty($o['tr']), 'web' => !empty($o['web']), 'fam' => !empty($o['fam']), 'np' => !empty($o['np']), 'img' => (string)($o['img'] ?? '')];
     }
     return $out;
 }

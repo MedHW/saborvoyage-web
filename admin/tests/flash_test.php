@@ -5,7 +5,7 @@ $root = dirname(__DIR__); $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_fl_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
-file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret'], true) . ';');
+file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'rate_limit_off' => true, 'public_url' => 'https://saborvoyage.example', 'admin_url' => 'https://admin.example', 'payments' => ['gateway' => 'payzone', 'ip_hourly' => 1000, 'ip_pending_acc' => 50, 'payzone' => ['paywall_url' => 'https://paywall.example/pay', 'merchant_account' => 'FAKE', 'paywall_secret' => 'x', 'notification_key' => 'y']]], true) . ';');
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify'] as $f) require "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
@@ -95,5 +95,23 @@ ok($r['flash_fam'] === true && $r['flash_tr'] === true, 'le séjour porte les co
 doc_put('flash', 'coralia-2027', ['img' => 'img/flash-coralia.jpg'] + doc_get('flash', 'coralia-2027'), 'test'); q('DELETE FROM meta WHERE k=?', ['flash_coralia_img']);
 flash_coralia_img_run();
 ok(doc_get('flash', 'coralia-2027')['img'] === 'img/flash-coralia-chambre.jpg', 'migration : photo de l\'appartement');
+doc_del('flash', 'coralia-2027');
+/* offre non cumulable et réservée aux familles : le serveur applique, la web n'a pas le dernier mot */
+q('DELETE FROM meta WHERE k=?', ['flash_coralia']); doc_del('flash', 'coralia-2027'); flash_coralia_run();
+$cc = doc_get('flash', 'coralia-2027'); ok(!empty($cc['np']) && !empty($cc['fam']), 'offre Coralia : non cumulable et familles');
+try { $pp = price_booking(['kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-12', 'n' => 3]);
+  ok($pp['total_c'] === 100000 && !empty($pp['details']['flash_nopromo']) && !empty($pp['details']['flash_fam']), '2 nuits : 1 000 MAD, non cumulable, familles');
+  $p1 = price_booking(['kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-11', 'n' => 3]);
+  ok(empty($p1['details']['flash_nopromo']) && empty($p1['details']['flash']),  '1 nuit : prix normal, sans l\'offre');
+  $p6 = price_booking(['kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-12', 'n' => 6]);
+  ok(empty($p6['details']['flash']) && empty($p6['details']['flash_nopromo']), '6 personnes : prix normal, sans l\'offre');
+} catch (Throwable $e) { ok(false, 'price_booking Coralia : ' . $e->getMessage()); }
+$thrown = ''; try { promo_api_check(['code' => 'ABCDEFGH', 'kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-12', 'n' => 2]); } catch (BookingError $e) { $thrown = (string)($e->extra['code'] ?? ''); }
+ok($thrown === 'promo_flash', 'le code promo est refusé sur l\'offre non cumulable (même un code partenaire)');
+$base = ['kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-12', 'n' => 2, 'pay' => 'full', 'accepted' => true, 'customer' => ['name' => 'Test Test', 'email' => 'flash@example.com', 'phone' => '+212600000000'], 'el' => 60000, 'website' => '', 'lang' => 'fr'];
+foreach (['fam' => $base, 'promo_flash' => $base + ['fam_ok' => 1, 'promo' => 'ZZZZ9999AAAA']] as $want => $inp) {
+    $got = ''; try { booking_create($inp); $got = 'ok'; } catch (BookingError $e) { $got = (string)($e->extra['code'] ?? $e->getMessage()); }
+    ok($got === $want, 'réservation : ' . $want . ' refusé par le serveur (obtenu : ' . $got . ')');
+}
 doc_del('flash', 'coralia-2027');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n"; exit($fail ? 1 : 0);
