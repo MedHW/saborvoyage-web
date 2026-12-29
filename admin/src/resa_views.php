@@ -85,6 +85,7 @@ const RS_ACT = [
     'paiement_nouvel_essai' => ['Nouvel essai de paiement', 'info', 'pay'], 'paiement_double' => ['Paiement reçu en double', 'bad', 'pay'], 'paiement_anomalie' => ['Paiement incohérent (montant ou devise)', 'bad', 'pay'],
     'paiement_sur_annulee' => ['Paiement reçu sur une réservation annulée', 'bad', 'pay'], 'passerelle_erreur' => ['Erreur de la passerelle Payzone', 'bad', 'pay'], 'conflit_dates' => ['Dates déjà occupées', 'bad', 'pay'],
     'solde_encaisse' => ['Solde encaissé sur place', 'ok', 'pay'], 'reservation_annulee' => ['Réservation annulée', 'warn', 'pay'], 'remboursement_note' => ['Remboursement enregistré', 'warn', 'pay'],
+    'soustraitance_proposee' => ['Service proposé à un partenaire', 'info', 'pay'], 'soustraitance_acceptee' => ['Mission acceptée par le partenaire', 'ok', 'pay'], 'soustraitance_refusee' => ['Mission déclinée par le partenaire', 'warn', 'pay'], 'soustraitance_retiree' => ['Proposition au partenaire retirée', 'warn', 'pay'],
     'note' => ['Note interne modifiée', 'info', 'pay'], 'export_csv' => ['Export CSV des réservations', 'info', 'pay'],
     'facture_emise' => ['Facture émise', 'ok', 'bill'], 'facture_renvoyee' => ['Facture renvoyée', 'info', 'bill'], 'avoir_emis' => ['Avoir émis', 'warn', 'bill'], 'facture_erreur' => ['Erreur de facturation', 'bad', 'bill'],
     'email_erreur' => ['E-mail non envoyé', 'bad', 'bill'], 'email_test' => ['E-mail de test', 'info', 'bill'], 'bureau_fiscal' => ['Données fiscales modifiées', 'info', 'bill'], 'bureau_emails' => ['Modèles d\'e-mails modifiés', 'info', 'bill'],
@@ -247,10 +248,12 @@ function resa_detail(array $u, string $ref): never {
     $bal = balance_c($b);
     $btn = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post"' . ($conf ? ' data-c="' . h($conf) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
     $acts = '';
+    [$ptnBlk, $ptnBtn] = function_exists('ptn_resa_block') ? ptn_resa_block($u, $b) : ['', ''];   // sous-traitance : direction uniquement (bloc d'état + bouton)
     if ($ed) {
         if ($b['status'] === 'paid') { ensure_done_column(); $dn = q('SELECT done_at FROM bookings WHERE id=?', [$b['id']])->fetch()['done_at'] ?? null; $acts .= $dn === null ? $btn('done', 'Marquer le service comme réalisé', 'sv-btn', 'Confirmer que le service (séjour, excursion ou transfert) a bien été effectué ?') : $btn('undone', 'Service réalisé le ' . h(substr((string)$dn, 0, 10)) . ' · annuler', 'sv-btn ghost', 'Remettre ce service « à réaliser » ?'); }
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
         if (dgm_role_view($u)) $acts .= '<a class="sv-btn ghost" href="/modifications/' . h($ref) . '">' . (dgm_role_manual($u) && $b['status'] === 'paid' ? 'Modifier ou annuler' : 'Modifications') . (($nm = count(dgm_list($ref))) ? ' (' . $nm . ')' : '') . '</a>';
+        $acts .= $ptnBtn;
         if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0 && !dgm_kept($b)) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
         if (!b_test($b)) $acts .= $btn('mark_test', 'Marquer comme TEST', 'sv-btn ghost', 'Marquer cette réservation comme TEST (paiement fait avec les identifiants de test) ? Elle sortira de la comptabilité, des statistiques réelles et des exports.');
         elseif ($b['gateway'] !== 'sandbox') $acts .= $btn('unmark_test', 'Retirer la marque TEST', 'sv-btn ghost', 'Cette réservation redeviendra réelle et comptera dans la comptabilité. Confirmer ?');
@@ -316,6 +319,7 @@ function resa_detail(array $u, string $ref): never {
     }
     $ev = '';
     foreach (q("SELECT * FROM audit WHERE kind='booking' AND ref=? ORDER BY id", [$ref])->fetchAll() as $e) {
+        if (str_starts_with((string)$e['action'], 'soustraitance_') && !(function_exists('ptn_role') && ptn_role($u))) continue;   // partenaire et montant versé : direction uniquement
         [$al, $at] = rs_act($e['action']);
         $ev .= '<li class="t-' . $at . '"><time>' . h(rs_dt($e['ts'])) . '</time><b>' . h($al) . '</b>' . ($e['detail'] && $e['detail'] !== $al ? '<span>' . h($e['detail']) . '</span>' : '') . '<small>' . ($e['username'] ? 'par ' . h($e['username']) : 'automatique') . '</small></li>';
     }
@@ -324,7 +328,7 @@ function resa_detail(array $u, string $ref): never {
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
-      . $collect . $declH
+      . $ptnBlk . $collect . $declH
       . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'

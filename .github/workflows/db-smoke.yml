@@ -179,6 +179,13 @@ jobs:
         run: php admin/tests/surge_test.php
       - name: Publicité (fichier de la plateforme, lien campagne, direction uniquement)
         run: php admin/tests/ads_test.php
+      - name: Sous-traitance (direction uniquement, lien du partenaire, accord, retrait)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: "1"
+        run: php admin/tests/partner_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest
