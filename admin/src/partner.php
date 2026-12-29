@@ -1,0 +1,349 @@
+<?php
+declare(strict_types=1);
+/* Sous-traitance : confier une réservation à un partenaire par un lien secret.
+   - La direction (propriétaire, gestionnaire) crée une proposition depuis la réservation : montant versé au partenaire, nom, texte court.
+   - Le lien public saborvoyage.com/p/<43 caractères au hasard> montre la mission ; le partenaire coche, saisit son e-mail et accepte.
+   - À l'accord : preuve conservée (date, heure, e-mail, IP), un e-mail au partenaire et un à l'agence, le lien affiche « Mission confirmée ».
+   Jamais montré au partenaire : ce que le client a payé, son e-mail ; son téléphone seulement après l'accord. Tout est décidé ici, sur le serveur. */
+
+const PTN_LANGS = ['fr', 'en', 'es', 'ar'];
+const PTN_TOKEN_RE = '[A-Za-z0-9_-]{43}';
+
+function ptn_schema(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    $ai = is_mysql() ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $eng = is_mysql() ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    db()->exec("CREATE TABLE IF NOT EXISTS partner_offers (id $ai, token VARCHAR(64) NOT NULL, ref VARCHAR(20) NOT NULL, partner VARCHAR(80) NOT NULL DEFAULT '', price_c INT NOT NULL, descr VARCHAR(400) NOT NULL DEFAULT '',
+      status VARCHAR(10) NOT NULL, created_by VARCHAR(40) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, closed_at VARCHAR(19) NULL,
+      acc_at VARCHAR(19) NULL, acc_email VARCHAR(190) NULL, acc_ip VARCHAR(45) NULL, acc_ua VARCHAR(200) NULL, acc_lang VARCHAR(5) NULL)$eng");
+    try { db()->exec('CREATE UNIQUE INDEX idx_ptn_token ON partner_offers (token)'); } catch (Throwable $e) {}
+    try { db()->exec('CREATE INDEX idx_ptn_ref ON partner_offers (ref, id)'); } catch (Throwable $e) {}
+}
+
+/** Qui peut sous-traiter et voir les montants versés aux partenaires : la direction (propriétaire, gestionnaire). Vérifié à chaque page et à chaque écriture. */
+function ptn_role(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+
+function ptn_lang(?string $l): string { $l = strtolower(substr((string)$l, 0, 2)); return in_array($l, PTN_LANGS, true) ? $l : 'fr'; }
+function ptn_url(string $token): string { return public_base() . '/p/' . $token; }
+function ptn_code(array $o): string { return 'M-' . str_pad((string)$o['id'], 4, '0', STR_PAD_LEFT); }
+function ptn_mad(int $c): string { return number_format($c / 100, 0, ',', ' '); }
+
+/* ---------- Textes : fr · en · es · ar (page du partenaire et ses e-mails) ---------- */
+function ptn_t(string $lang): array {
+    static $T = [
+    'fr' => ['kick' => 'Proposition de mission', 'st_wait' => 'En attente de votre accord', 'st_ok' => 'Mission confirmée', 'st_off' => 'Proposition retirée',
+        'amount' => 'Montant versé au partenaire', 'cond_h' => 'Conditions de la mission', 'agree' => 'J’accepte cette mission et ses conditions.', 'email' => 'Votre e-mail', 'accept' => 'Accepter la mission',
+        'decline' => 'Je ne peux pas assurer ce service', 'decline_ok' => 'Confirmer : je ne peux pas l’assurer', 'err_agree' => 'Cochez la case pour accepter la mission.', 'err_email' => 'Indiquez une adresse e-mail valide.',
+        'err_net' => 'Connexion impossible. Réessayez dans un instant.', 'err_gone' => 'Cette proposition n’est plus disponible.', 'done_p' => 'Acceptée le {at} par {email}.',
+        'done_m' => 'Un e-mail de confirmation vous a été envoyé, ainsi qu’à Sabor Voyage.', 'help' => 'Une question ? Contactez Sabor Voyage.',
+        'off_h' => 'Cette proposition n’est plus disponible.', 'off_p' => 'Elle a été retirée ou confiée à un autre partenaire. Merci de ne pas en tenir compte.',
+        'pickup' => 'Prise en charge', 'dest' => 'Destination', 'ret' => 'Retour', 'pax' => 'Voyageurs', 'client' => 'Client', 'tel' => 'Téléphone du client', 'tel_after' => 'Communiqué après votre accord',
+        'flight' => 'Vol', 'seats' => 'siège(s) enfant', 'stay' => 'Séjour', 'out' => 'Départ', 'dur' => 'Durée', 'km' => 'km inclus', 'sign' => 'Pancarte', 'at' => 'à', 'date' => 'Date', 'mission' => 'Mission',
+        'kind' => ['transfer' => 'Transfert', 'exc' => 'Excursion', 'chauf' => 'Chauffeur privé', 'acc' => 'Logement'], 'speaks' => ['fr' => 'Parle français', 'en' => 'Parle anglais', 'es' => 'Parle espagnol', 'ar' => 'Parle arabe'],
+        'desc' => ['transfer' => 'Transfert privé, du lieu de prise en charge à la destination indiquée.', 'exc' => 'Excursion pour le compte de Sabor Voyage. Prise en charge et retour à l’hébergement des clients.',
+                   'chauf' => 'Voiture avec chauffeur à la disposition des clients, pour la durée indiquée.', 'acc' => 'Accueil des clients pour le séjour indiqué.'],
+        'cond' => ['Le partenaire assure le service décrit, à la date et à l’heure indiquées, avec un véhicule et un personnel en règle.', 'Le montant indiqué est ferme et tout compris. Il est réglé par Sabor Voyage après le service.',
+                   'Les voyageurs restent clients de Sabor Voyage. Aucun supplément ni autre service ne leur est proposé ou facturé.', 'Tout retard ou empêchement est signalé sans délai à Sabor Voyage, seul interlocuteur du partenaire.',
+                   'Sabor Voyage peut modifier ou annuler la mission si le client modifie ou annule sa réservation.', 'Les informations des clients servent uniquement à cette mission.'],
+        'm_subj' => 'Mission confirmée · {title} · {date}', 'm_h' => 'Votre mission est confirmée.', 'm_p' => 'Merci. Vous avez accepté cette mission le {at}.', 'm_btn' => 'Voir la mission',
+        'x_subj' => 'Mission annulée · {title} · {date}', 'x_h' => 'Cette mission est annulée.', 'x_p' => 'Sabor Voyage a retiré cette mission. Merci de ne plus en tenir compte.'],
+    'en' => ['kick' => 'Assignment proposal', 'st_wait' => 'Awaiting your agreement', 'st_ok' => 'Assignment confirmed', 'st_off' => 'Proposal withdrawn',
+        'amount' => 'Amount paid to the partner', 'cond_h' => 'Terms of the assignment', 'agree' => 'I accept this assignment and its terms.', 'email' => 'Your email', 'accept' => 'Accept the assignment',
+        'decline' => 'I cannot provide this service', 'decline_ok' => 'Confirm: I cannot provide it', 'err_agree' => 'Tick the box to accept the assignment.', 'err_email' => 'Enter a valid email address.',
+        'err_net' => 'Connection failed. Please try again in a moment.', 'err_gone' => 'This proposal is no longer available.', 'done_p' => 'Accepted on {at} by {email}.',
+        'done_m' => 'A confirmation email has been sent to you and to Sabor Voyage.', 'help' => 'Any question? Contact Sabor Voyage.',
+        'off_h' => 'This proposal is no longer available.', 'off_p' => 'It has been withdrawn or given to another partner. Please disregard it.',
+        'pickup' => 'Pick-up', 'dest' => 'Destination', 'ret' => 'Return', 'pax' => 'Travellers', 'client' => 'Client', 'tel' => 'Client’s phone', 'tel_after' => 'Shared once you have agreed',
+        'flight' => 'Flight', 'seats' => 'child seat(s)', 'stay' => 'Stay', 'out' => 'Check-out', 'dur' => 'Duration', 'km' => 'km included', 'sign' => 'Name board', 'at' => 'at', 'date' => 'Date', 'mission' => 'Assignment',
+        'kind' => ['transfer' => 'Transfer', 'exc' => 'Excursion', 'chauf' => 'Private driver', 'acc' => 'Accommodation'], 'speaks' => ['fr' => 'Speaks French', 'en' => 'Speaks English', 'es' => 'Speaks Spanish', 'ar' => 'Speaks Arabic'],
+        'desc' => ['transfer' => 'Private transfer from the pick-up point to the destination shown.', 'exc' => 'Excursion on behalf of Sabor Voyage. Pick-up and return at the clients’ accommodation.',
+                   'chauf' => 'Car with driver at the clients’ disposal for the duration shown.', 'acc' => 'Welcoming the clients for the stay shown.'],
+        'cond' => ['The partner provides the service described, on the date and at the time shown, with a compliant vehicle and staff.', 'The amount shown is firm and all-inclusive. Sabor Voyage pays it after the service.',
+                   'The travellers remain clients of Sabor Voyage. No extra charge or other service is offered or billed to them.', 'Any delay or impediment is reported to Sabor Voyage without delay, the partner’s only contact.',
+                   'Sabor Voyage may change or cancel the assignment if the client changes or cancels the booking.', 'Client information is used for this assignment only.'],
+        'm_subj' => 'Assignment confirmed · {title} · {date}', 'm_h' => 'Your assignment is confirmed.', 'm_p' => 'Thank you. You accepted this assignment on {at}.', 'm_btn' => 'View the assignment',
+        'x_subj' => 'Assignment cancelled · {title} · {date}', 'x_h' => 'This assignment is cancelled.', 'x_p' => 'Sabor Voyage has withdrawn this assignment. Please disregard it.'],
+    'es' => ['kick' => 'Propuesta de servicio', 'st_wait' => 'A la espera de su conformidad', 'st_ok' => 'Servicio confirmado', 'st_off' => 'Propuesta retirada',
+        'amount' => 'Importe abonado al colaborador', 'cond_h' => 'Condiciones del servicio', 'agree' => 'Acepto este servicio y sus condiciones.', 'email' => 'Su correo electrónico', 'accept' => 'Aceptar el servicio',
+        'decline' => 'No puedo realizar este servicio', 'decline_ok' => 'Confirmar: no puedo realizarlo', 'err_agree' => 'Marque la casilla para aceptar el servicio.', 'err_email' => 'Indique un correo electrónico válido.',
+        'err_net' => 'No hay conexión. Inténtelo de nuevo en un momento.', 'err_gone' => 'Esta propuesta ya no está disponible.', 'done_p' => 'Aceptado el {at} por {email}.',
+        'done_m' => 'Se le ha enviado un correo de confirmación, y otro a Sabor Voyage.', 'help' => '¿Alguna duda? Contacte con Sabor Voyage.',
+        'off_h' => 'Esta propuesta ya no está disponible.', 'off_p' => 'Se ha retirado o se ha confiado a otro colaborador. Le rogamos que no la tenga en cuenta.',
+        'pickup' => 'Recogida', 'dest' => 'Destino', 'ret' => 'Regreso', 'pax' => 'Viajeros', 'client' => 'Cliente', 'tel' => 'Teléfono del cliente', 'tel_after' => 'Se comunica tras su conformidad',
+        'flight' => 'Vuelo', 'seats' => 'silla(s) infantil(es)', 'stay' => 'Estancia', 'out' => 'Salida', 'dur' => 'Duración', 'km' => 'km incluidos', 'sign' => 'Cartel', 'at' => 'a las', 'date' => 'Fecha', 'mission' => 'Servicio',
+        'kind' => ['transfer' => 'Traslado', 'exc' => 'Excursión', 'chauf' => 'Conductor privado', 'acc' => 'Alojamiento'], 'speaks' => ['fr' => 'Habla francés', 'en' => 'Habla inglés', 'es' => 'Habla español', 'ar' => 'Habla árabe'],
+        'desc' => ['transfer' => 'Traslado privado, del punto de recogida al destino indicado.', 'exc' => 'Excursión por cuenta de Sabor Voyage. Recogida y regreso en el alojamiento de los clientes.',
+                   'chauf' => 'Coche con conductor a disposición de los clientes durante el tiempo indicado.', 'acc' => 'Recepción de los clientes para la estancia indicada.'],
+        'cond' => ['El colaborador realiza el servicio descrito, en la fecha y a la hora indicadas, con vehículo y personal en regla.', 'El importe indicado es firme y con todo incluido. Sabor Voyage lo abona después del servicio.',
+                   'Los viajeros siguen siendo clientes de Sabor Voyage. No se les ofrece ni se les cobra ningún suplemento ni otro servicio.', 'Cualquier retraso o impedimento se comunica de inmediato a Sabor Voyage, único interlocutor del colaborador.',
+                   'Sabor Voyage puede modificar o anular el servicio si el cliente modifica o anula su reserva.', 'Los datos de los clientes se usan únicamente para este servicio.'],
+        'm_subj' => 'Servicio confirmado · {title} · {date}', 'm_h' => 'Su servicio está confirmado.', 'm_p' => 'Gracias. Aceptó este servicio el {at}.', 'm_btn' => 'Ver el servicio',
+        'x_subj' => 'Servicio anulado · {title} · {date}', 'x_h' => 'Este servicio queda anulado.', 'x_p' => 'Sabor Voyage ha retirado este servicio. Le rogamos que no lo tenga en cuenta.'],
+    'ar' => ['kick' => 'عرض مهمة', 'st_wait' => 'في انتظار موافقتكم', 'st_ok' => 'المهمة مؤكدة', 'st_off' => 'تم سحب العرض',
+        'amount' => 'المبلغ المدفوع للشريك', 'cond_h' => 'شروط المهمة', 'agree' => 'أوافق على هذه المهمة وشروطها.', 'email' => 'بريدكم الإلكتروني', 'accept' => 'قبول المهمة',
+        'decline' => 'لا أستطيع تأمين هذه الخدمة', 'decline_ok' => 'تأكيد: لا أستطيع تأمينها', 'err_agree' => 'ضعوا علامة في الخانة لقبول المهمة.', 'err_email' => 'أدخلوا بريدا إلكترونيا صحيحا.',
+        'err_net' => 'تعذر الاتصال. حاولوا مرة أخرى بعد لحظات.', 'err_gone' => 'هذا العرض لم يعد متاحا.', 'done_p' => 'تم القبول يوم {at} من طرف {email}.',
+        'done_m' => 'أُرسلت رسالة تأكيد إليكم وإلى Sabor Voyage.', 'help' => 'هل لديكم سؤال؟ تواصلوا مع Sabor Voyage.',
+        'off_h' => 'هذا العرض لم يعد متاحا.', 'off_p' => 'تم سحبه أو إسناده إلى شريك آخر. المرجو عدم أخذه بعين الاعتبار.',
+        'pickup' => 'نقطة الانطلاق', 'dest' => 'الوجهة', 'ret' => 'العودة', 'pax' => 'المسافرون', 'client' => 'الزبون', 'tel' => 'هاتف الزبون', 'tel_after' => 'يُرسل بعد موافقتكم',
+        'flight' => 'الرحلة الجوية', 'seats' => 'مقعد أطفال', 'stay' => 'الإقامة', 'out' => 'المغادرة', 'dur' => 'المدة', 'km' => 'كلم مشمولة', 'sign' => 'اللافتة', 'at' => 'الساعة', 'date' => 'التاريخ', 'mission' => 'المهمة',
+        'kind' => ['transfer' => 'نقل', 'exc' => 'رحلة', 'chauf' => 'سائق خاص', 'acc' => 'إقامة'], 'speaks' => ['fr' => 'يتحدث الفرنسية', 'en' => 'يتحدث الإنجليزية', 'es' => 'يتحدث الإسبانية', 'ar' => 'يتحدث العربية'],
+        'desc' => ['transfer' => 'نقل خاص من نقطة الانطلاق إلى الوجهة المحددة.', 'exc' => 'رحلة لحساب Sabor Voyage. الانطلاق والعودة من مكان إقامة الزبناء.',
+                   'chauf' => 'سيارة مع سائق رهن إشارة الزبناء طيلة المدة المحددة.', 'acc' => 'استقبال الزبناء خلال الإقامة المحددة.'],
+        'cond' => ['يؤمّن الشريك الخدمة الموصوفة في التاريخ والساعة المحددين، بسيارة وطاقم في وضعية قانونية.', 'المبلغ المحدد نهائي وشامل. تؤديه Sabor Voyage بعد الخدمة.',
+                   'يبقى المسافرون زبناء Sabor Voyage. لا تُقترح عليهم ولا تُحتسب لهم أي إضافة أو خدمة أخرى.', 'يُبلَّغ أي تأخير أو مانع فورا إلى Sabor Voyage، المخاطَب الوحيد للشريك.',
+                   'يمكن لـ Sabor Voyage تعديل المهمة أو إلغاؤها إذا عدّل الزبون حجزه أو ألغاه.', 'تُستعمل معلومات الزبناء لهذه المهمة فقط.'],
+        'm_subj' => 'المهمة مؤكدة · {title} · {date}', 'm_h' => 'تم تأكيد مهمتكم.', 'm_p' => 'شكرا. لقد قبلتم هذه المهمة يوم {at}.', 'm_btn' => 'عرض المهمة',
+        'x_subj' => 'المهمة ملغاة · {title} · {date}', 'x_h' => 'هذه المهمة ملغاة.', 'x_p' => 'سحبت Sabor Voyage هذه المهمة. المرجو عدم أخذها بعين الاعتبار.'],
+    ];
+    return $T[$lang] ?? $T['fr'];
+}
+function ptn_fill(string $s, array $v): string { foreach ($v as $k => $x) $s = str_replace('{' . $k . '}', (string)$x, $s); return $s; }
+
+/* ---------- Lecture ---------- */
+function ptn_by_token(string $token): ?array {
+    if (!preg_match('/^' . PTN_TOKEN_RE . '$/', $token)) return null;
+    ptn_schema();
+    $o = q('SELECT * FROM partner_offers WHERE token=?', [$token])->fetch();
+    return $o && hash_equals((string)$o['token'], $token) ? $o : null;
+}
+/** Proposition en cours d'une réservation (ouverte ou acceptée), sinon null. */
+function ptn_active(string $ref): ?array {
+    ptn_schema();
+    return q("SELECT * FROM partner_offers WHERE ref=? AND status IN ('open','accepted') ORDER BY id DESC LIMIT 1", [$ref])->fetch() ?: null;
+}
+function ptn_last(string $ref): ?array { ptn_schema(); return q('SELECT * FROM partner_offers WHERE ref=? ORDER BY id DESC LIMIT 1', [$ref])->fetch() ?: null; }
+/** Jour du service (AAAA-MM-JJ) ; une proposition non acceptée s'éteint toute seule le lendemain. */
+function ptn_day(array $b): string { return (string)(($b['d']['date'] ?? '') ?: $b['starts_on']); }
+/** État vu par le partenaire : wait · ok · off. « off » ne montre plus aucune donnée. */
+function ptn_public_status(array $o, ?array $b): string {
+    if (!$b || !in_array($b['status'], ['paid'], true)) return 'off';
+    if ($o['status'] === 'accepted') return 'ok';
+    if ($o['status'] !== 'open') return 'off';
+    return ptn_day($b) < today_ma() ? 'off' : 'wait';
+}
+function ptn_local(string $utc, string $lang): string {
+    try { $dt = (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca')); return ldatetime($dt->format('Y-m-d'), $dt->format('H:i'), $lang); } catch (Throwable $e) { return $utc; }
+}
+
+/** La mission telle que le partenaire la voit : étapes du parcours et informations utiles. Aucun montant du client, aucun e-mail. */
+function ptn_mission(array $b, string $lang): array {
+    $t = ptn_t($lang); $d = $b['d'] ?? []; $k = (string)$b['kind']; $steps = []; $meta = [];
+    $day = fn(string $ymd) => $ymd !== '' ? ldate($ymd, $lang) : '';
+    $date = ptn_day($b); $time = '';
+    if ($k === 'transfer') {
+        $time = (string)($d['time'] ?? '');
+        $steps[] = ['t' => $time, 'k' => $day($date), 'v' => (string)($d['from']['name'] ?? ''), 's' => trim((string)($d['from']['city'] ?? '') . (!empty($d['flight']) ? ' · ' . $t['flight'] . ' ' . $d['flight'] : ''), ' ·')];
+        $steps[] = ['t' => '', 'k' => $t['dest'], 'v' => (string)($d['to']['name'] ?? ''), 's' => (string)($d['to']['city'] ?? '')];
+        if (($d['trip'] ?? '') === 'ret' && !empty($d['rdate'])) $steps[] = ['t' => (string)($d['rtime'] ?? ''), 'k' => $t['ret'] . ' · ' . $day((string)$d['rdate']), 'v' => (string)($d['to']['name'] ?? ''), 's' => '→ ' . (string)($d['from']['name'] ?? '')];
+        $pax = (int)($d['passengers'] ?? 0);
+        $meta[] = ['k' => $t['pax'], 'v' => $pax ? (string)$pax : '—', 's' => trim((string)($d['vehicle_label'] ?? '') . (!empty($d['child_seats']) ? ' · ' . (int)$d['child_seats'] . ' ' . $t['seats'] : ''), ' ·')];
+    } elseif ($k === 'chauf') {
+        $time = (string)($d['time'] ?? '');
+        $steps[] = ['t' => $time, 'k' => $day($date), 'v' => (string)($d['pick']['name'] ?? ''), 's' => (string)($d['city'] ?? '')];
+        $steps[] = ['t' => '', 'k' => $t['dur'], 'v' => (function_exists('chauf_dur_label') ? chauf_dur_label((string)($d['dur'] ?? ''), $lang) : (string)($d['dur'] ?? '')), 's' => !empty($d['km_incl']) ? $d['km_incl'] . ' ' . $t['km'] : ''];
+        $meta[] = ['k' => $t['pax'], 'v' => !empty($d['pax']) ? (string)(int)$d['pax'] : '—', 's' => !empty($d['sign']) ? $t['sign'] . ' : ' . $d['sign'] : ''];
+    } elseif ($k === 'acc') {
+        $time = (string)($d['arr'] ?? '15:00');
+        $steps[] = ['t' => $time, 'k' => $day((string)$b['starts_on']), 'v' => (string)$b['item_label'], 's' => ''];
+        $steps[] = ['t' => '11:00', 'k' => $t['out'], 'v' => $day((string)$b['ends_on']), 's' => ''];
+        $meta[] = ['k' => $t['pax'], 'v' => !empty($d['guests']) ? (string)(int)$d['guests'] : '—', 's' => ''];
+    } else {
+        $time = (string)($d['time'] ?? '');
+        $slot = ''; try { if (!empty($d['slot_label']) && function_exists('slot_text')) $slot = slot_text($d, $lang); } catch (Throwable $e) {}
+        $steps[] = ['t' => $time, 'k' => $day($date), 'v' => (string)(($d['hotel'] ?? '') ?: $b['item_label']), 's' => $slot !== '' ? $slot : (!empty($d['hotel']) ? $t['pickup'] : '')];
+        if (!empty($d['hotel'])) $steps[] = ['t' => '', 'k' => $t['dest'], 'v' => (string)$b['item_label'], 's' => ''];
+        $meta[] = ['k' => $t['pax'], 'v' => !empty($d['people']) ? (string)(int)$d['people'] : '—', 's' => ''];
+    }
+    $cl = ptn_lang((string)($b['lang'] ?? 'fr'));
+    $meta[] = ['k' => $t['client'], 'v' => (string)$b['customer_name'], 's' => in_array($b['lang'] ?? '', PTN_LANGS, true) ? $t['speaks'][$cl] : ''];
+    return ['kind' => $t['kind'][$k] ?? '', 'title' => (string)$b['item_label'], 'date' => $day($date), 'time' => $time, 'steps' => $steps, 'meta' => $meta];
+}
+function ptn_contact(): array {
+    $site = []; try { $site = doc_get('site', 'main') ?? []; } catch (Throwable $e) {}
+    return ['mail' => company_mail(), 'wa' => trim((string)($site['wa'] ?? ''))];
+}
+/** Réponse de l'API publique. Sans jeton valable, ou proposition éteinte : uniquement le message « plus disponible » et le contact. */
+function ptn_state(?array $o, string $lang): array {
+    $t = ptn_t($lang); $ui = array_diff_key($t, array_flip(['kind', 'speaks', 'desc', 'cond', 'm_subj', 'm_h', 'm_p', 'm_btn', 'x_subj', 'x_h', 'x_p']));
+    $base = ['lang' => $lang, 'dir' => $lang === 'ar' ? 'rtl' : 'ltr', 't' => $ui, 'contact' => ptn_contact()];
+    $b = $o ? booking_get((string)$o['ref']) : null; $st = $o ? ptn_public_status($o, $b) : 'off';
+    if ($st === 'off') return $base + ['status' => 'off'];
+    $m = ptn_mission($b, $lang);
+    $m['meta'][] = ['k' => $t['tel'], 'v' => $st === 'ok' ? (string)$b['phone'] : '', 's' => $st === 'ok' ? '' : $t['tel_after'], 'tel' => $st === 'ok'];
+    $out = $base + ['status' => $st, 'code' => ptn_code($o), 'desc' => trim((string)$o['descr']) !== '' ? (string)$o['descr'] : ($t['desc'][$b['kind']] ?? ''), 'price' => ptn_mad((int)$o['price_c']), 'cur' => 'MAD', 'cond' => $t['cond']] + $m;
+    if ($st === 'ok') $out['accepted'] = ptn_fill($t['done_p'], ['at' => ptn_local((string)$o['acc_at'], $lang), 'email' => (string)$o['acc_email']]);
+    return $out;
+}
+
+/* ---------- Écritures de la direction ---------- */
+/** Crée la proposition d'une réservation payée. Retire celle qui était ouverte ; refuse s'il y en a une acceptée (il faut d'abord la retirer). */
+function ptn_create(array $b, array $u, $price, string $partner, string $descr): array {
+    if (!ptn_role($u)) return ['err' => 'Seule la direction peut sous-traiter un service.'];
+    if ($b['status'] !== 'paid') return ['err' => 'Seule une réservation payée peut être sous-traitée.'];
+    $p = (int)preg_replace('/\D/', '', (string)$price);
+    if ($p < 1 || $p > 1000000) return ['err' => 'Indiquez le montant versé au partenaire, en dirhams.'];
+    ptn_schema(); $cur = ptn_active((string)$b['ref']);
+    if ($cur && $cur['status'] === 'accepted') return ['err' => 'Un partenaire a déjà accepté ce service. Retirez d\'abord sa mission.'];
+    $now = now_utc();
+    if ($cur) q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE id=? AND status='open'", [$now, $cur['id']]);
+    $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    $partner = s_clean($partner, 80); $descr = s_clean($descr, 400);
+    if ($descr === ptn_t('fr')['desc'][$b['kind']]) $descr = '';   // texte par défaut : il suivra la langue du partenaire
+    q('INSERT INTO partner_offers (token,ref,partner,price_c,descr,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?)', [$token, $b['ref'], $partner, $p * 100, $descr, 'open', (string)($u['username'] ?? ''), $now]);
+    audit('soustraitance_proposee', $u, 'booking', (string)$b['ref'], ($partner !== '' ? $partner . ' · ' : '') . ptn_mad($p * 100) . ' MAD');
+    return ['ok' => 'Lien créé. Envoyez-le au partenaire.', 'token' => $token];
+}
+/** Retire la proposition en cours. Si le partenaire avait accepté, il reçoit un e-mail d'annulation. */
+function ptn_withdraw(array $b, array $u): array {
+    if (!ptn_role($u)) return ['err' => 'Seule la direction peut retirer une proposition.'];
+    $o = ptn_active((string)$b['ref']); if (!$o) return ['err' => 'Aucune proposition en cours.'];
+    $n = q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE id=? AND status IN ('open','accepted')", [now_utc(), $o['id']])->rowCount();
+    if (!$n) return ['err' => 'Aucune proposition en cours.'];
+    audit('soustraitance_retiree', $u, 'booking', (string)$b['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . ($o['status'] === 'accepted' ? 'mission acceptée annulée' : 'proposition retirée'));
+    if ($o['status'] === 'accepted') { try { ptn_mail_partner($o, $b, 'x'); } catch (Throwable $e) {} return ['ok' => 'Mission retirée. Le partenaire est prévenu par e-mail.']; }
+    return ['ok' => 'Proposition retirée : le lien n\'affiche plus aucune donnée.'];
+}
+
+/* ---------- Gestes du partenaire (public) ---------- */
+function ptn_accept(array $o, string $email, bool $agree, string $lang): array {
+    $t = ptn_t($lang); $b = booking_get((string)$o['ref']);
+    if (ptn_public_status($o, $b) === 'ok') return ['ok' => true];   // déjà acceptée : la page l'affiche
+    if (ptn_public_status($o, $b) !== 'wait') return ['error' => $t['err_gone'], 'http' => 410];
+    if (!$agree) return ['error' => $t['err_agree'], 'http' => 422];
+    $email = strtolower(trim($email));
+    if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => $t['err_email'], 'http' => 422];
+    $n = q("UPDATE partner_offers SET status='accepted', acc_at=?, acc_email=?, acc_ip=?, acc_ua=?, acc_lang=? WHERE id=? AND status='open'",
+        [now_utc(), $email, client_ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), $lang, $o['id']])->rowCount();
+    if (!$n) return ['error' => $t['err_gone'], 'http' => 410];
+    $o = q('SELECT * FROM partner_offers WHERE id=?', [$o['id']])->fetch();
+    audit('soustraitance_acceptee', null, 'booking', (string)$o['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . $email . ' · ' . ptn_mad((int)$o['price_c']) . ' MAD · IP ' . $o['acc_ip']);
+    try { ptn_mail_partner($o, $b, 'm'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', (string)$o['ref'], 'Sous-traitance (partenaire) : ' . mb_substr($e->getMessage(), 0, 200)); }
+    try { ptn_mail_company($o, $b, true); } catch (Throwable $e) { audit('email_erreur', null, 'booking', (string)$o['ref'], 'Sous-traitance (agence) : ' . mb_substr($e->getMessage(), 0, 200)); }
+    if (function_exists('app_rev_bump')) { try { app_rev_bump(); } catch (Throwable $e) {} }
+    return ['ok' => true];
+}
+function ptn_decline(array $o): array {
+    $b = booking_get((string)$o['ref']);
+    if (ptn_public_status($o, $b) !== 'wait') return ['ok' => true];
+    $n = q("UPDATE partner_offers SET status='declined', closed_at=? WHERE id=? AND status='open'", [now_utc(), $o['id']])->rowCount();
+    if ($n) {
+        audit('soustraitance_refusee', null, 'booking', (string)$o['ref'], ($o['partner'] !== '' ? $o['partner'] : 'Le partenaire') . ' ne peut pas assurer le service');
+        try { ptn_mail_company($o, $b, false); } catch (Throwable $e) {}
+    }
+    return ['ok' => true];
+}
+
+/* ---------- E-mails ---------- */
+function ptn_rows(array $o, array $b, string $lang): array {
+    $t = ptn_t($lang); $m = ptn_mission($b, $lang); $s0 = $m['steps'][0] ?? ['v' => '', 's' => ''];
+    return [[$t['mission'], $m['title']], [$t['date'], $m['date'] . ($m['time'] !== '' ? ' ' . $t['at'] . ' ' . $m['time'] : '')], [$t['pickup'], trim($s0['v'] . ($s0['s'] !== '' && $b['kind'] === 'transfer' ? ', ' . $s0['s'] : ''))],
+            [$t['pax'], $m['meta'][0]['v']], [$t['amount'], ptn_mad((int)$o['price_c']) . ' MAD']];
+}
+/** $what : 'm' mission confirmée · 'x' mission annulée. Dans la langue où le partenaire a accepté. */
+function ptn_mail_partner(array $o, array $b, string $what): bool {
+    $lang = ptn_lang((string)($o['acc_lang'] ?? 'fr')); $t = ptn_t($lang); $m = ptn_mission($b, $lang); $c = ptn_contact();
+    $v = ['title' => $m['title'], 'date' => $m['date'], 'at' => ptn_local((string)$o['acc_at'], $lang)];
+    $subj = ptn_fill($t[$what . '_subj'], $v); $rows = ptn_rows($o, $b, $lang);
+    $p = ptn_fill($t[$what . '_p'], $v); $url = ptn_url((string)$o['token']);
+    $inner = '<p style="margin:0 0 6px">' . h($p) . '</p>' . mail_table($rows) . ($what === 'm' ? mail_button($url, $t['m_btn']) : '');
+    $closing = $t['help'] . ' ' . $c['mail'] . ($c['wa'] !== '' ? ' · WhatsApp ' . $c['wa'] : '');
+    $text = $p . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n"; $text .= ($what === 'm' ? "\n" . $url . "\n" : '') . "\n" . $closing;
+    return mailer_send((string)$o['acc_email'], $subj, $text, mail_layout($t[$what . '_h'], $inner, $lang, [], false, null, $closing), ['replyTo' => $c['mail']]);
+}
+/** À l'agence (toujours en français) : le partenaire a accepté, ou ne peut pas assurer le service. */
+function ptn_mail_company(array $o, array $b, bool $accepted): bool {
+    $who = $o['partner'] !== '' ? (string)$o['partner'] : 'Le partenaire'; $url = admin_base() . '/reservations/' . $b['ref'];
+    $title = $accepted ? $who . ' a accepté la mission.' : $who . ' ne peut pas assurer le service.';
+    $rows = ptn_rows($o, $b, 'fr'); array_unshift($rows, ['Réservation', (string)$b['ref']]);
+    if ($accepted) { $rows[] = ['Accord', ptn_local((string)$o['acc_at'], 'fr') . ' · ' . $o['acc_email']]; $rows[] = ['Preuve', 'IP ' . $o['acc_ip']]; }
+    $p = $accepted ? 'L\'accord est enregistré dans la réservation, avec la date, l\'heure, l\'e-mail et l\'adresse IP.' : 'La proposition est fermée. Vous pouvez confier le service à un autre partenaire depuis la réservation.';
+    $inner = '<p style="margin:0 0 6px">' . h($p) . '</p>' . mail_table($rows) . mail_button($url, 'Ouvrir la réservation');
+    $text = $title . "\n" . $p . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . "\n"; $text .= "\n" . $url;
+    return mailer_send(company_mail(), (b_test($b) ? '[TEST] ' : '') . ($accepted ? $who . ' a accepté ' : $who . ' décline ') . $b['ref'], $text, mail_layout($title, $inner, 'fr', [], false, null, 'Message automatique de l\'administration.'));
+}
+
+/* ---------- API publique : /api/p/<jeton> ---------- */
+function ptn_api(string $token, string $method, array $in): never {
+    header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow');
+    $lang = ptn_lang((string)($in['l'] ?? ($_GET['l'] ?? 'fr')));
+    $o = ptn_by_token($token);
+    if (!$o) json_out(ptn_state(null, $lang), 404);
+    if ($method === 'POST') {
+        $do = (string)($in['do'] ?? '');
+        $r = $do === 'accept' ? ptn_accept($o, (string)($in['email'] ?? ''), !empty($in['agree']), $lang) : ($do === 'decline' ? ptn_decline($o) : ['error' => 'action', 'http' => 400]);
+        if (isset($r['error'])) json_out(['error' => $r['error']], (int)($r['http'] ?? 400));
+        $o = ptn_by_token($token);
+    }
+    json_out(ptn_state($o, $lang));
+}
+
+/* ---------- Administration ---------- */
+const PTN_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6 1 0 2 .3 2.8.7"/><path d="M14 17h7"/><path d="M18 14l3 3-3 3"/></svg>';
+
+/** Bloc d'état dans la fiche de la réservation et bouton « Sous-traiter ». Rien pour qui n'est pas de la direction. */
+function ptn_resa_block(array $u, array $b): array {
+    if (!ptn_role($u)) return ['', ''];
+    $ref = (string)$b['ref']; $o = ptn_active($ref); $blk = ''; $btn = '';
+    $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
+    if ($o) {
+        $who = $o['partner'] !== '' ? $o['partner'] : 'un partenaire'; $ok = $o['status'] === 'accepted';
+        $late = !$ok && ptn_day($b) < today_ma();
+        $blk = '<section class="ptn-st ' . ($ok ? 'g' : 'w') . '"><span class="tg ' . ($ok ? 'ok' : 'warn') . '">' . ($ok ? 'Confirmée' : ($late ? 'Sans réponse' : 'En attente')) . '</span>'
+          . '<b>' . ($ok ? h(ucfirst($who)) . ' a accepté' : 'Proposée à ' . h($who)) . '</b>'
+          . '<p>' . h(ptn_mad((int)$o['price_c'])) . ' MAD · ' . ($ok ? 'le ' . h(ptn_local((string)$o['acc_at'], 'fr')) . ' · ' . h((string)$o['acc_email']) : 'envoyée le ' . h(ptn_local((string)$o['created_at'], 'fr')) . ($late ? ' · la date du service est passée' : '')) . '</p>'
+          . '<div><a class="sv-btn ghost" href="/reservations/' . h($ref) . '/sous-traiter">' . ($ok ? 'Voir le lien' : 'Renvoyer le lien') . '</a>'
+          . '<form method="post" action="/reservations/' . h($ref) . '/sous-traiter" data-c="' . h($ok ? 'Retirer cette mission ? Le partenaire sera prévenu par e-mail.' : 'Retirer la proposition ? Le lien n\'affichera plus rien.') . '">' . $csrf . '<input type="hidden" name="do" value="withdraw"><button class="sv-btn ghost">Retirer</button></form></div></section>';
+    } elseif ($b['status'] === 'paid') {
+        $l = ptn_last($ref);
+        if ($l && $l['status'] === 'declined') $blk = '<section class="ptn-st n"><span class="tg mute">Déclinée</span><b>' . h($l['partner'] !== '' ? ucfirst((string)$l['partner']) : 'Le partenaire') . ' ne peut pas assurer le service</b><p>Vous pouvez le proposer à un autre partenaire.</p></section>';
+        $btn = '<a class="sv-btn ptn-go" href="/reservations/' . h($ref) . '/sous-traiter">' . PTN_ICON . 'Sous-traiter à un partenaire</a>';
+    }
+    return [$blk, $btn];
+}
+
+/** /reservations/<ref>/sous-traiter : le montant (seul champ obligatoire), puis le lien, l'image avec QR et les boutons d'envoi. */
+function ptn_page(array $u, string $ref, string $method): never {
+    if (!ptn_role($u)) { http_response_code(403); shell($u, 'resa', 'Accès refusé', '<div class="rs"><h1>Accès refusé</h1><p>Seule la direction peut sous-traiter un service.</p><p><a href="/reservations/' . h($ref) . '">← Retour à la réservation</a></p></div>'); }
+    ensure_booking_schema(); ptn_schema();
+    $b = booking_get($ref);
+    if (!$b) { http_response_code(404); shell($u, 'resa', 'Introuvable', '<div class="rs"><h1>Réservation introuvable</h1><p><a href="/reservations">← Retour aux réservations</a></p></div>'); }
+    $back = '/reservations/' . $ref; $self = $back . '/sous-traiter';
+    if ($method === 'POST') {
+        $do = (string)($_POST['do'] ?? '');
+        if (!csrf_ok($_POST['csrf'] ?? null)) { rs_flash(null, 'Session expirée : rechargez la page et recommencez.'); header('Location: ' . $self, true, 303); exit; }
+        if ($do === 'create') { $r = ptn_create($b, $u, $_POST['price'] ?? '', (string)($_POST['partner'] ?? ''), (string)($_POST['descr'] ?? '')); rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $self, true, 303); exit; }
+        if ($do === 'withdraw') { $r = ptn_withdraw($b, $u); rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $back, true, 303); exit; }
+        http_response_code(400); exit('Action inconnue');
+    }
+    $fl = rs_flash_take(); $o = ptn_active($ref); $m = ptn_mission($b, 'fr');
+    $note = ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '');
+    $sum = '<div class="ptn-sum"><b>' . h($m['title']) . '</b><span>' . h($m['date'] . ($m['time'] !== '' ? ', ' . $m['time'] : '')) . ' · ' . h($m['meta'][0]['v']) . ' ' . h(mb_strtolower($m['meta'][0]['k'])) . '</span></div>';
+    $head = fn(string $t) => '<div class="rs ptn"><p class="rs-back"><a href="' . h($back) . '">← ' . h($ref) . '</a></p><h1>' . $t . '</h1>' . $note . rs_js();
+    if (!$o) {
+        if ($b['status'] !== 'paid') shell($u, 'resa', 'Sous-traiter', $head('Sous-traiter à un partenaire') . '<p class="rs-note warn">Seule une réservation payée peut être sous-traitée.</p></div>');
+        $paid = (int)round((int)$b['total_c'] / 100);
+        shell($u, 'resa', 'Sous-traiter', $head('Sous-traiter à un partenaire') . $sum
+          . '<form method="post" class="ptn-f"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="create">'
+          . '<label class="ptn-l"><span>Montant pour le partenaire</span><div class="ptn-amt"><input name="price" id="ptn-price" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" required autocomplete="off" data-total="' . $paid . '"><b>MAD</b></div></label>'
+          . '<p class="ptn-rest" id="ptn-rest">Total de la réservation : ' . h(number_format($paid, 0, ',', ' ')) . ' MAD.</p>'
+          . '<label class="ptn-l"><span>Nom du partenaire</span><input name="partner" maxlength="80" autocomplete="off"></label>'
+          . '<details class="ptn-d"><summary>Texte montré au partenaire</summary><textarea name="descr" rows="3" maxlength="400">' . h(ptn_t('fr')['desc'][$b['kind']]) . '</textarea><small>Court et factuel. Le partenaire ne voit jamais le prix payé par le client ni son e-mail ; son téléphone seulement après son accord.</small></details>'
+          . '<button class="sv-btn ptn-go ptn-big">Créer le lien</button></form>'
+          . '<script src="/assets/ptn.js?v=' . av('ptn.js') . '"></script></div>');
+    }
+    $url = ptn_url((string)$o['token']); $s0 = $m['steps'][0] ?? ['v' => '', 's' => '']; $ok = $o['status'] === 'accepted';
+    $msg = 'Sabor Voyage vous propose une mission : ' . $m['title'] . ', ' . $m['date'] . '. Détails et accord : ' . $url;
+    $card = ['title' => $m['title'], 'when' => $m['date'] . ($m['time'] !== '' ? ', ' . $m['time'] : ''), 'where' => trim($s0['v'] . ($s0['s'] !== '' && $b['kind'] === 'transfer' ? ', ' . $s0['s'] : '')),
+             'pax' => $m['meta'][0]['v'] . ' ' . mb_strtolower($m['meta'][0]['k']), 'kind' => $m['kind'] . ' · ' . ptn_code($o), 'price' => ptn_mad((int)$o['price_c']), 'qr' => qr_matrix($url), 'url' => $url, 'msg' => $msg,
+             'file' => 'mission-' . strtolower(ptn_code($o)) . '.png', 'mail' => 'mailto:?subject=' . rawurlencode('Proposition de mission · ' . $m['title']) . '&body=' . rawurlencode($msg)];
+    shell($u, 'resa', 'Sous-traiter', $head($ok ? 'Mission acceptée' : 'Lien prêt à envoyer')
+      . ($ok ? '<p class="rs-note ok">' . h(($o['partner'] !== '' ? ucfirst((string)$o['partner']) : 'Le partenaire') . ' a accepté le ' . ptn_local((string)$o['acc_at'], 'fr') . ' (' . $o['acc_email'] . ').') . '</p>' : '')
+      . '<canvas id="ptn-cv" class="ptn-cv" width="1080" height="1350" aria-label="Image de la proposition avec code QR"></canvas>'
+      . '<button type="button" class="sv-btn ptn-wa ptn-big" id="ptn-wa">Envoyer par WhatsApp</button>'
+      . '<button type="button" class="sv-btn ptn-big" id="ptn-cp">Copier le lien</button>'
+      . '<a class="sv-btn ghost ptn-big" id="ptn-ml" href="' . h($card['mail']) . '">Envoyer par e-mail</a>'
+      . '<p class="ptn-more"><a href="#" id="ptn-dl">Télécharger l\'image</a> · <a href="' . h($url) . '" target="_blank" rel="noopener">Voir la page du partenaire</a></p>'
+      . '<form method="post" class="ptn-wd" data-c="' . h($ok ? 'Retirer cette mission ? Le partenaire sera prévenu par e-mail.' : 'Retirer la proposition ? Le lien n\'affichera plus rien.') . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="withdraw"><button class="sv-btn ghost">Retirer la proposition</button></form>'
+      . '<script>window.PTN=' . json_encode($card, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/ptn.js?v=' . av('ptn.js') . '"></script></div>');
+}

@@ -38,6 +38,7 @@ require __DIR__ . '/src/clean_views.php';
 require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
+require __DIR__ . '/src/partner.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
 register_shutdown_function('rcp_rename_khadija');   // crea «admin2» (Mohamed) una sola vez
@@ -179,6 +180,11 @@ if ($path === '/api/promo/check' && in_array($method, ['POST', 'OPTIONS'], true)
     rate_limit('promo', 30, 600);
     ensure_booking_schema();
     try { header('Cache-Control: no-store'); json_out(promo_api_check(book_json_in())); } catch (BookingError $e) { book_fail($e); }
+}
+/* ---------- Sous-traitance : page du partenaire (public ; jeton de 43 caractères ; le serveur décide de ce qui est montré) ---------- */
+if (preg_match('#^/api/p/(' . PTN_TOKEN_RE . ')$#', $path, $m)) {
+    public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'ptnpost' : 'ptn', $method === 'POST' ? 12 : 90, 600); ensure_booking_schema();
+    ptn_api($m[1], $method, $method === 'POST' ? book_json_in() : []);
 }
 /* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
 if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
@@ -586,6 +592,7 @@ if ($path === '/stats/export') { if (!can_edit($u)) json_out(['error' => 'forbid
 if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tables' => st_dictionary()]);
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
 if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {
     ensure_booking_schema();
     if ($path === '/reservations.csv') resa_csv($u);
