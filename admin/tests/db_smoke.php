@@ -213,7 +213,9 @@ must(function () {
     ok(special_fare($c, 31.5125, -9.7700, 30.4005, -9.2005) === 1500, 'limoune : Essaouira → Domaine Limoune = 1500');
     ok(special_fare($c, 31.5125, -9.7700, 30.4202, -9.5982) === null, 'limoune : Essaouira → centre d\'Agadir non concerné');
     ok(special_fare($c, 30.4005, -9.2005, 31.5125, -9.7700) === null, 'limoune : sens retour non concerné');
-    sp_limoune_migrate();
+    sp_limoune_migrate(); q("DELETE FROM meta WHERE k='sp_limoune_pv'"); sp_limoune_pv_migrate(); $c = tarif_conf();
+    $ti = transfer_info(31.5125, -9.7700, 30.4005, -9.2005);
+    ok(($ti['pv']['berline'] ?? 0) === 1500 && ($ti['pv']['minivan'] ?? 0) === 1700 && ($ti['pv']['classev'] ?? 0) === 1900 && ($ti['pv']['landcruiser'] ?? 0) === 2200, 'limoune : prix par véhicule 1500 / 1700 / 1900 / 2200');
     q("DELETE FROM docs WHERE kind='tarif' AND id='conf'"); q("DELETE FROM geo_cache WHERE k='g:ChIJlxJY89bZsw0R0bBGBcF3FA4'");
 }, 'trajets spéciaux');
 
