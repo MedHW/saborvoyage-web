@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -562,6 +562,21 @@ function sp_limoune_migrate(): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune', gmdate('Y-m-d H:i:s')]);
     } catch (Throwable $e) { error_log('sp_limoune_migrate: ' . $e->getMessage()); }
 }
+/* Essaouira → Limoune : 1500 seulement pour la berline, les autres véhicules plus chers (29-12). Une seule fois (meta « sp_limoune_pv »). */
+function sp_limoune_pv_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune_pv'])->fetch()) return;
+        $c = doc_get('tarif', 'conf') ?? [];
+        if (is_array($c['special'] ?? null)) {
+            foreach ($c['special'] as &$r) if (is_array($r['to'] ?? null) && ($r['to']['t'] ?? '') === 'gid' && ($r['to']['v'] ?? '') === 'ChIJlxJY89bZsw0R0bBGBcF3FA4') $r['pv'] = ['berline' => 1500, 'minivan' => 1700, 'classev' => 1900, 'landcruiser' => 2200];
+            unset($r); doc_put('tarif', 'conf', $c, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune_pv', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('sp_limoune_pv_migrate: ' . $e->getMessage()); }
+}
 function exc_kikmin_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -705,6 +720,7 @@ function doc_all(): array {
     exc_sunset_migrate();
     exc_kikmin_migrate();
     sp_limoune_migrate();
+    sp_limoune_pv_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
     exc_soldout_migrate();
@@ -752,6 +768,7 @@ function catalogue(): array {
     $px = [];
     foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
+    $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
     foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */

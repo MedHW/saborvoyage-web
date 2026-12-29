@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='ja')return;
 I18N.addX({
+"Opportunités flash":"フラッシュセール",
+"Voir tout":"すべて見る",
+"Offre flash":"フラッシュ特典",
+"Se termine dans":"終了まで",
 "Voir sur Google Maps":"Google マップで見る",
 "Complet":"満席",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"ただいま満席です。まもなく新しい枠をご用意します。",
@@ -421,6 +425,9 @@ I18N.addX({
 "Calendrier à jour":"カレンダーは最新です",
 "mis à jour il y a":"更新：",
 "minutes":"分前",
+"Première arrivée possible :":"最短のチェックイン日：",
+"Plus tôt, écrivez-nous sur WhatsApp.":"それより早い日程は WhatsApp でご連絡ください。",
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":"このチェックイン日はオンライン予約を受け付けていません。WhatsApp でご連絡ください。",
 "Calendrier indisponible, réessayez dans un instant.":"カレンダーを表示できません。しばらくしてからもう一度お試しください。",
 "Choisir mes dates":"日程を選ぶ",
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":"アパートメントでお出迎え、清掃込み。空港送迎はオプション。",

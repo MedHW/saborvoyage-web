@@ -3,6 +3,10 @@
    Les textes avec des nombres passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N||I18N.L!=='ar')return;const {addAr,ruleAr}=I18N;
 addAr({
+"Opportunités flash":"عروض فلاش",
+"Voir tout":"عرض الكل",
+"Offre flash":"عرض فلاش",
+"Se termine dans":"ينتهي خلال",
 "Avis de nos clients":"آراء عملائنا",
 "Réservation vérifiée":"حجز مؤكد",
 "Ponctuel":"في الموعد",
@@ -413,6 +417,9 @@ addAr({
 "Calendrier à jour":"التقويم محدّث",
 "mis à jour il y a":"تم التحديث منذ",
 "minutes":"دقيقة",
+"Première arrivée possible :":"أقرب موعد وصول ممكن:",
+"Plus tôt, écrivez-nous sur WhatsApp.":"لموعد أقرب، راسلنا على واتساب.",
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":"تاريخ الوصول هذا غير متاح للحجز عبر الإنترنت. راسلنا على واتساب.",
 "Calendrier indisponible, réessayez dans un instant.":"التقويم غير متاح، حاول مجددًا بعد قليل.",
 "Choisir mes dates":"اختر تواريخي",
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":"استقبال في الشقة، والتنظيف مشمول. الترانسفير من المطار اختياري.",

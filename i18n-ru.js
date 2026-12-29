@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='ru')return;
 I18N.addX({
+"Opportunités flash":"Флеш-предложения",
+"Voir tout":"Смотреть все",
+"Offre flash":"Флеш-предложение",
+"Se termine dans":"Заканчивается через",
 "Voir sur Google Maps":"Открыть в Google Картах",
 "Complet":"Мест нет",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"Временно нет мест. Скоро появятся новые.",
@@ -421,6 +425,9 @@ I18N.addX({
 "Calendrier à jour":"Календарь актуален",
 "mis à jour il y a":"обновлено",
 "minutes":"мин назад",
+"Première arrivée possible :":"Самый ранний заезд:",
+"Plus tôt, écrivez-nous sur WhatsApp.":"Нужна более ранняя дата? Напишите нам в WhatsApp.",
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":"Эта дата заезда недоступна для онлайн-бронирования. Напишите нам в WhatsApp.",
 "Calendrier indisponible, réessayez dans un instant.":"Календарь недоступен, повторите чуть позже.",
 "Choisir mes dates":"Выбрать даты",
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":"Встреча в апартаментах, уборка включена. Трансфер из аэропорта по желанию.",

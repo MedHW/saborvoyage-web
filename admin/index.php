@@ -16,6 +16,7 @@ require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
 require_once __DIR__ . '/src/ads.php';
+require_once __DIR__ . '/src/flash.php';
 require __DIR__ . '/src/avis.php';
 require __DIR__ . '/src/cv.php';
 require __DIR__ . '/src/guesser.php';
@@ -422,6 +423,7 @@ if (str_starts_with($path, '/api/')) {
     if (preg_match('#^/api/doc/([a-z]+)/([a-z0-9_-]{1,64})$#i', $path, $m)) {
         [, $kind, $id] = $m;
         if (!in_array($kind, KINDS, true)) json_out(['error' => 'kind'], 400);
+        if ($kind === 'flash') json_out(['error' => 'forbidden'], 403);   // les offres flash passent seulement par /offres-flash (direction, champs vérifiés)
         $old = doc_get($kind, $id);
         if ($method === 'PUT') {
             $raw = file_get_contents('php://input');
@@ -436,7 +438,7 @@ if (str_starts_with($path, '/api/')) {
                     if (!is_array($un)) continue;
                     $ug = geo_clean($un['geo'] ?? null); if ($ug) $un['geo'] = $ug; else unset($un['geo']);
                     foreach (['about' => 220, 'loc' => 90] as $f => $mx) { $t = trim((string)($un[$f] ?? '')); if ($t === '') unset($un[$f]); else $un[$f] = mb_substr($t, 0, $mx); }
-                    $d['units'][$i] = $un;
+                    $d['units'][$i] = acc_rule_clean($un);
                 }
             }   // posición Google Maps: solo Marruecos
             if ($kind === 'cal') { // solo se aceptan los enlaces; las fechas las gestionan la sync, las reservas y /api/ical/*
@@ -603,6 +605,8 @@ if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ens
 
 /* ---------- Publicité : étude et résultats réels des annonces (direction uniquement, contrôlé dans ads_route) ---------- */
 if ($path === '/ads' || str_starts_with($path, '/ads/')) ads_route($u, $path, $method);
+/* ---------- Offres flash (direction : propriétaire et gérant, contrôlé dans flash_route) ---------- */
+if ($path === '/offres-flash' || str_starts_with($path, '/offres-flash/')) flash_route($u, $path, $method);
 
 if ($path === '/gains' || str_starts_with($path, '/gains/')) { ensure_booking_schema(); bank_route($u, $path, $method); }
 

@@ -3,6 +3,10 @@
    Les textes avec des nombres (prix, photos, dates) passent par les règles en bas du fichier. */
 (()=>{if(!window.I18N)return;const {add,rule}=I18N;
 add({
+"Opportunités flash":["Flash deals", "Ofertas flash"],
+"Voir tout":["See all", "Ver todo"],
+"Offre flash":["Flash offer", "Oferta flash"],
+"Se termine dans":["Ends in", "Termina en"],
 "Voir sur Google Maps":["View on Google Maps", "Ver en Google Maps"],
 "Précédentes":["Previous", "Anteriores"],
 "Suivantes":["Next", "Siguientes"],
@@ -427,6 +431,9 @@ add({
 "Calendrier à jour":["Calendar up to date","Calendario al día"],
 "mis à jour il y a":["updated","actualizado hace"],
 "minutes":["minutes ago","minutos"],
+"Première arrivée possible :":["Earliest arrival:","Primera llegada posible:"],
+"Plus tôt, écrivez-nous sur WhatsApp.":["For an earlier date, message us on WhatsApp.","Para antes, escríbenos por WhatsApp."],
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":["This arrival date is not open for online booking. Message us on WhatsApp.","Esta fecha de llegada no está abierta a la reserva en línea. Escríbenos por WhatsApp."],
 "Calendrier indisponible, réessayez dans un instant.":["Calendar unavailable, please try again shortly.","Calendario no disponible, inténtalo de nuevo en un momento."],
 "Choisir mes dates":["Choose my dates","Elegir mis fechas"],
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":["Welcome at the apartment, cleaning included. Airport transfer optional.","Recibimiento en el apartamento, limpieza incluida. Traslado desde el aeropuerto opcional."],

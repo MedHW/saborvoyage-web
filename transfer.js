@@ -36,6 +36,15 @@ const rateFor=(city,c)=>{const v=num(cityRow(city,c).rate);return v>0?v:c.rate};
 /* special routes (admin: Transferts > Trajets spéciaux): one fixed price, both ends are a whole city or one catalogue place; same rule as special_fare() on the server (estimate only, the server decides) */
 /* prix au km dégressif entre villes : 7,0 jusqu'à 100 km, 5,5 jusqu'à 200, 3,5 au-delà (même règle que km_equiv() du serveur) */
 function kmEq(k){return (Math.min(k,100)*7+Math.max(0,Math.min(k,200)-100)*5.5+Math.max(0,k-200)*3.5)/7.7}
+/* prix propres à chaque véhicule d'un trajet spécial (règle avec « pv »), sinon null */
+function specialPv(A,B,c){
+  const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
+  for(const r of c.special||[]){
+    if(r.on===false||r.on==='off'||!(num(r.price)>0))continue;
+    if((at(r.from,A)&&at(r.to,B))||(r.both!==false&&at(r.from,B)&&at(r.to,A)))return r.pv&&typeof r.pv==='object'?r.pv:null;
+  }
+  return null;
+}
 function specialFare(A,B,c){
   const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
   for(const r of c.special||[]){
@@ -76,7 +85,7 @@ function vmult(v){
 function one(v,t,back){
   t=t||trip();
   const x=+t.lux||0;
-  if(t.short!=null)return t.short+x;
+  if(t.short!=null){const q=t.pv&&+t.pv[v.id];return (q>0?q:t.short)+x}
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b){const p=+((b.p||{})[v.id])||0;return p?p+x:0}}
   const p=Math.round(kmEq(t.k)*(back?t.rb:t.r)*vmult(v));return p?p+x:0;
 }
@@ -87,7 +96,7 @@ function estimate(){
   const area=x=>{x=nrm(x);return ['agafay','ourika','imlil','oukaimeden','lalla takerkoust'].includes(x)?'marrakech':x},na=area(A.city),nb=area(B.city),pr=na&&nb&&na!==nb&&c.pairs.find(p=>(nrm(p.a)===na&&nrm(p.b)===nb)||(nrm(p.a)===nb&&nrm(p.b)===na));
   if(pr)k=+pr.km;
   const inter=!na||!nb||na!==nb,rak=A.id==='rak'||B.id==='rak';
-  return {k,lux:luxFare(A,B,c),short:specialFare(A,B,c)??shortFare(A,B,k,c),m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
+  return {k,lux:luxFare(A,B,c),short:specialFare(A,B,c)??shortFare(A,B,k,c),pv:specialPv(A,B,c),m:Loc.minutes(k),r:rateFor(A.city,c),rb:rateFor(B.city,c),out:inter,lead:rak?c.lead_air:inter||k>=c.out_km?(num(cityRow(A.city,c).lead_out)??c.lead_out):(num(cityRow(A.city,c).lead_city)??c.lead_city),est:true};
 }
 function trip(){
   const key=tripKey();if(T.dist&&T.dist.key===key)return T.dist;
@@ -97,7 +106,7 @@ function trip(){
 function dist(){
   const key=tripKey();if(!key||(T.dist&&T.dist.key===key))return Promise.resolve();
   return fetch(API+'/api/distance?a='+T.from.lat+','+T.from.lng+'&b='+T.to.lat+','+T.to.lng,{credentials:'omit'})
-   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!(+d.km>0))throw 0;T.dist={key,k:+d.km,m:+d.min,r:+d.rate||conf().rate,rb:+d.rate_back||conf().rate,out:!!d.out,lead:+d.lead,short:d.short==null?null:+d.short,lux:+d.lux||0}})
+   .then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(!(+d.km>0))throw 0;T.dist={key,k:+d.km,m:+d.min,r:+d.rate||conf().rate,rb:+d.rate_back||conf().rate,out:!!d.out,lead:+d.lead,short:d.short==null?null:+d.short,pv:d.pv||null,lux:+d.lux||0}})
    .catch(()=>{T.dist={...estimate(),key}});
 }
 function road(){
@@ -106,7 +115,10 @@ function road(){
   T.pend=key;dist().finally(()=>{T.pend='';if(document.querySelector('.wrap.tp'))page()});
   return true;
 }
-function total(v){return one(v)+(T.trip==='ret'?one(v,null,true):0)}
+/* offre flash (flash.js) : remise sur chaque trajet à sa date ; le serveur applique la même règle */
+const fl1=(v,x,d)=>window.Flash&&d&&x>0?Flash.total('trf',v.id,d,x).price:x;
+function total(v){return fl1(v,one(v),T.date)+(T.trip==='ret'?fl1(v,one(v,null,true),T.rdate):0)}
+function flashOff(v){return Math.round(((one(v)+(T.trip==='ret'?one(v,null,true):0))-total(v))*100)/100}
 /* Sabor Voyage numbers: tel1 = phone (calls), wa = the number dedicated to WhatsApp (falls back to tel1 if empty) */
 function manager(){const s=SV.site||{},tel=String(s.tel1||''),wa=String(s.wa||tel);return {n:'Sabor Voyage',tel,watel:wa,wa:'https://wa.me/'+wa.replace(/\D/g,'')}}
 /* minimum notice before pick-up, in Morocco time (the server applies the same rule when you pay) */
@@ -244,7 +256,8 @@ function mount(el){
 /* Lignes du récapitulatif latéral : remise et montant dû selon la formule choisie (même calcul que l'étape paiement) */
 function sideDue(){
   const t0=total(T.veh),dd=window.Promo?Promo.disc(t0,'transfer',T.pay):0,S=K.split(t0,dd,T.pay);
-  return (dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+K.dueBox(S,'k-duebox','Reste à payer au chauffeur');
+  const fo=flashOff(T.veh);
+  return (fo>0?'<p class="trow"><span>Offre flash</span><span>−'+payAmt(fo)+'</span></p>':'')+(dd?'<p class="trow"><span>Remise (code promo)</span><span>−'+payAmt(dd)+'</span></p><p class="trow"><span>Nouveau total</span><span>'+payAmt(S.net)+'</span></p>':'')+K.dueBox(S,'k-duebox','Reste à payer au chauffeur');
 }
 function journey(){
   const {k,m}=trip(),leg=(d,t,a,b)=>'<ol class="tl"><li><small>'+dfr(d)+' · '+t+'</small><b>'+esc(a.name)+'</b><span>'+esc(sub(a))+'</span></li><li><small>'+dfr(d)+' · '+plus(t,m)+'</small><b>'+esc(b.name)+'</b><span>'+esc(sub(b))+'</span></li></ol>';

@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='de')return;
 I18N.addX({
+"Opportunités flash":"Flash-Angebote",
+"Voir tout":"Alle ansehen",
+"Offre flash":"Flash-Angebot",
+"Se termine dans":"Endet in",
 "Voir sur Google Maps":"Auf Google Maps ansehen",
 "Complet":"Ausgebucht",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"Vorübergehend ausgebucht. Neue Plätze folgen in Kürze.",
@@ -421,6 +425,9 @@ I18N.addX({
 "Calendrier à jour":"Kalender aktuell",
 "mis à jour il y a":"aktualisiert",
 "minutes":"Minuten her",
+"Première arrivée possible :":"Früheste Anreise:",
+"Plus tôt, écrivez-nous sur WhatsApp.":"Für einen früheren Termin schreiben Sie uns auf WhatsApp.",
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":"Dieses Anreisedatum ist online nicht buchbar. Schreiben Sie uns auf WhatsApp.",
 "Calendrier indisponible, réessayez dans un instant.":"Kalender nicht verfügbar, bitte versuchen Sie es gleich noch einmal.",
 "Choisir mes dates":"Meine Daten wählen",
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":"Empfang im Apartment, Reinigung inklusive. Flughafentransfer optional.",

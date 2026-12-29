@@ -43,6 +43,8 @@ jobs:
         run: php admin/tests/transfer_places.php
       - name: Supplément hôtels de luxe (transferts)
         run: php admin/tests/lux_test.php && node tests/lux-parity.js
+      - name: Offres flash (prix du serveur, droits, même prix que le site)
+        run: php admin/tests/flash_test.php && node tests/flash-parity.js
       - name: Permisos y cruces de permisos, con cada rol
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -156,6 +158,8 @@ jobs:
         run: php admin/tests/chauf_prices_test.php
       - name: Excursions (minimum de personnes, prix par personne)
         run: php admin/tests/exc_min_test.php
+      - name: Logements (avance minimum et date d'ouverture par appartement)
+        run: php admin/tests/acc_lead_test.php
       - name: Excursions (privée à prix fixe, voyageurs supplémentaires)
         run: php admin/tests/exc_fix_test.php
       - name: Promo (aucun code sur les attractions)

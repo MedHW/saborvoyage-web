@@ -319,6 +319,21 @@ foreach (['chofer', 'coordi', 'mohamed'] as $w) { $x = app($w); [$c] = $x->go("$
 ok(!str_contains($sso->go("$A/contenu")[1], 'href="/ads"'), 'app · pestaña Admin de recepción: Publicité no está en su menú');
 foreach (['chofer', 'coordi', 'mohamed', 'recep'] as $w) { $x = app($w); [$c, $t] = $x->go("$A/ads"); [$c2, , $j2] = $x->go("$A/ads/data"); ok($c !== 200 && $c2 !== 200 && !isset($j2['camps']), "app · sesión de $w: Publicité cerrada ($c/$c2)"); }
 foreach (['gestor' => true, 'lector' => false] as $w => $may) { $x = admin($w); [$c] = $x->go("$A/ads"); [$c2, , $j2] = $x->go("$A/ads/data"); ok($may ? ($c === 200 && isset($j2['camps'])) : ($c === 403 && $c2 === 403 && !isset($j2['camps'])), "admin · $w · Publicité → $c/$c2"); }
+/* Offres flash (/offres-flash): precios y fechas, solo dirección (propietario y gerente). Ni lectura, ni recepción, ni la app, ni la API genérica de documentos las abren o escriben */
+doc_put('flash', 'fzz', ['cat' => 'exc', 'item' => 'agafay', 'unit' => '', 'from' => '2099-01-01', 'to' => '2099-01-05', 'mode' => 'pct', 'v' => 21, 'timer' => false, 'until' => '', 'label' => 'OFERTASECRETA', 'on' => true, 'o' => 1], 'install');
+foreach (['jefe' => true, 'gestor' => true, 'lector' => false, 'recep' => false, 'soloresa' => false, 'nada' => false] as $as => $may) {
+    $x = admin($as); [$c, $t] = $x->go("$A/offres-flash"); [$c2, , $j2] = $x->go("$A/offres-flash/data");
+    ok($may ? ($c === 200 && str_contains($t, 'id="fl"') && isset($j2['offers'])) : ($c !== 200 && $c2 !== 200 && !isset($j2['offers']) && !str_contains($t, 'OFERTASECRETA')), "flash · admin $as · página y datos → $c/$c2");
+    [$c3] = $x->go("$A/offres-flash/save", ['_json' => true, 'cat' => 'exc', 'item' => 'agafay', 'from' => '2099-02-01', 'to' => '2099-02-02', 'mode' => 'pct', 'v' => 10, 'on' => true]);
+    ok(!$may ? $c3 !== 200 : true, "flash · admin $as · guardar sin CSRF no pasa ($c3)");
+    [$c4] = $x->go("$A/api/doc/flash/fzz"); ok($c4 === 403 || $c4 === 404, "flash · admin $as · la API genérica de documentos no sirve flash ($c4)");
+}
+ok(!str_contains($sso->go("$A/contenu")[1], 'href="/offres-flash"'), 'flash · pestaña Admin de recepción: no está en su menú');
+[$c, $t] = $sso->go("$A/offres-flash"); [$c2] = $sso->go("$A/offres-flash/data"); ok($c !== 200 && $c2 !== 200 && !str_contains($t, 'OFERTASECRETA'), "flash · app · pestaña Admin de recepción cerrada ($c/$c2)");
+foreach (['chofer', 'coordi', 'mohamed', 'recep'] as $w) { $x = app($w); [$c] = $x->go("$A/offres-flash"); [$c2] = $x->go("$A/offres-flash/data"); ok($c !== 200 && $c2 !== 200, "flash · app · sesión de $w cerrada ($c/$c2)"); }
+[$c, $t] = (new Nav)->go("$A/offres-flash/data"); ok($c !== 200 && !str_contains($t, 'OFERTASECRETA'), "flash · sin sesión → $c");
+[$c, $raw] = (new Nav)->go("$A/api/catalogue"); $fj = json_decode($raw, true)['flash'][0] ?? []; ok($c === 200 && ($fj['v'] ?? 0) == 21 && ($fj['id'] ?? '') === 'fzz' && !array_key_exists('on', $fj) && !array_key_exists('o', $fj) && !array_key_exists('updated_by', $fj), 'flash · API pública: la oferta sale sin campos internos (activada, orden, autor)');
+doc_del('flash', 'fzz');
 /* hausses automatiques des logements (doc sg) : el motivo solo lo ve y lo edita dirección; la web pública y recepción solo reciben fechas y porcentaje */
 doc_put('sg', 'main', ['rules' => [['id' => 'zz1', 'n' => 'MOTIVOSECRETO', 'a' => '2099-07-01', 'b' => '2099-08-31', 'pct' => 70, 'yr' => false, 'k' => 'ete', 'est' => false, 'from' => '']]], 'install');
 [$c, $raw] = (new Nav)->go("$A/api/catalogue"); ok($c === 200 && !str_contains($raw, 'MOTIVOSECRETO') && str_contains($raw, '"pct":70'), 'hausses · API pública: porcentaje sí, motivo no');
@@ -728,6 +743,7 @@ $accDoc = fn() => doc_get('acc', 'majorelle');
 $base = $accDoc(); $u0 = $base['units'][0]; $ph0 = $u0['ph']; $p0 = $u0['p'];
 $edit = $base; $edit['units'][0]['about'] = str_repeat('é', 300); $edit['units'][0]['loc'] = ' Corail 27 '; $edit['units'][0]['geo'] = ['lat' => 31.6, 'lng' => -8.0, 'url' => 'https://evil.test/x'];
 $edit['units'][1]['geo'] = ['lat' => 48.8, 'lng' => 2.3, 'url' => ''];   // fuera de Marruecos
+$edit['units'][0] += ['lead' => 99, 'cut' => 12, 'from' => '2031-02-31', 'ahead' => 6];   // regla de reserva del apartamento (pestaña Disponibilité): el servidor la limpia
 foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) {
     $b = admin($as); preg_match('/"csrf":"([^"]+)"/', $b->go("$A/logements")[1] . $b->go("$A/contenu")[1], $m);
     $payload = $edit; $payload['units'][0]['n'] = "U-$as";
@@ -739,9 +755,32 @@ foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'na
         ok(mb_strlen($u['about']) === 220 && $u['loc'] === 'Corail 27', "ficha de apartamento · $as: descripción y repère limpiados");
         ok(($u['geo']['lat'] ?? 0) == 31.6 && $u['geo']['url'] === '', "ficha de apartamento · $as: posición con URL ajena descartada");
         ok(!isset($d['units'][1]['geo']), "ficha de apartamento · $as: posición fuera de Marruecos descartada");
+        ok(($u['lead'] ?? 0) === 30 && !isset($u['cut']) && !isset($u['from']) && ($u['ahead'] ?? 0) === 6, "disponibilidad · $as: regla guardada y limpiada (30 días máx., fecha imposible descartada)");
     } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
 }
 doc_put('acc', 'majorelle', $base, 'test');
+/* ---------- Disponibilité (règle de réservation par appartement) : chófer, coordinación y pestaña Admin de la app ---------- */
+$rule = $base; $rule['units'][0] += ['lead' => 5, 'ahead' => 3]; $ruleSet = fn() => isset($accDoc()['units'][0]['lead']) || isset($accDoc()['units'][0]['ahead']);
+foreach (['chofer', 'lidercoch', 'coordi'] as $w) {   // sesión de la app: ni abre el admin ni guarda la regla
+    $x = app($w); [$c] = $x->put("$A/api/doc/acc/majorelle", $rule, 'x'); [$c2, $t2] = $x->go("$A/contenu"); [$c3, , $lk] = $x->go("$C/app/api/admin/link", ['_json' => true]);
+    ok($c !== 200 && !$ruleSet(), "disponibilidad · app, sesión de $w: no guarda la regla ($c)");
+    ok(!str_contains((string)$t2, 'dispo.js') && !str_contains((string)$t2, 'sv-tabs'), "disponibilidad · app, sesión de $w: no abre Contenu ($c2)");
+    ok($c3 !== 200 || empty($lk['url']), "disponibilidad · app, $w: sin enlace a la pestaña Admin ($c3)");
+}
+foreach (['chofer', 'lidercoch'] as $w) {   // un chófer que prueba su clave en el admin web
+    $b = new Nav; $b->go("$A/login", ['csrf' => $b->csrf("$A/login"), 'username' => $w, 'password' => PW]); [$c] = $b->put("$A/api/doc/acc/majorelle", $rule, 'x');
+    ok($c !== 200 && !$ruleSet(), "disponibilidad · admin web, $w: no guarda la regla ($c)");
+}
+foreach (['recep'] as $w) {   // pestaña Admin de la app (recepción limitada): abre la pestaña y guarda; el servidor limpia. La del propietario abre su propia cuenta del admin, ya probada arriba como «jefe»
+    $ap = app($w); [, , $lk] = $ap->go("$C/app/api/admin/link", ['_json' => true]); $sso = new Nav;
+    $sso->go("$A/sso?t=" . (preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] : ''));
+    [$c, $t] = $sso->go("$A/contenu"); preg_match('/"csrf":"([^"]+)"/', (string)$t, $m);
+    ok($c === 200 && str_contains((string)$t, '/assets/dispo.js'), "disponibilidad · app, pestaña Admin de $w: la pantalla carga ($c)");
+    $pl = $base; $pl['units'][0] += ['lead' => 77, 'from' => 'mañana', 'ahead' => 3]; [$c] = $sso->put("$A/api/doc/acc/majorelle", $pl, $m[1] ?? ''); $u = $accDoc()['units'][0];
+    ok($c === 200 && ($u['lead'] ?? 0) === 30 && !isset($u['from']) && ($u['ahead'] ?? 0) === 3 && $u['ph'] === $ph0 && $u['p'] === $p0, "disponibilidad · app, pestaña Admin de $w: guarda la regla limpiada, fotos y precio intactos ($c)");
+    if ($w === 'recep') { [$c] = $sso->go("$A/api/doc/sg/main"); [$c2] = $sso->go("$A/reservations"); ok($c === 403, "disponibilidad · app, pestaña Admin de recepción: sigue sin ver nada más ($c/$c2)"); }
+    doc_put('acc', 'majorelle', $base, 'test');
+}
 
 /* ---------- Nombre de usuario de un chófer: solo lo cambian los propietarios (26-dic) ---------- */
 $cu('viejo', 'driver'); $vid = $uid('cal_users', 'viejo'); $vu = "$A/users/c/$vid"; $un = fn() => (string)q('SELECT username FROM cal_users WHERE id=?', [$vid])->fetch()['username'];

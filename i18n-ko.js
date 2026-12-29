@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='ko')return;
 I18N.addX({
+"Opportunités flash":"플래시 특가",
+"Voir tout":"전체 보기",
+"Offre flash":"플래시 특가",
+"Se termine dans":"종료까지",
 "Voir sur Google Maps":"Google 지도에서 보기",
 "Complet":"마감",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"일시적으로 마감되었습니다. 곧 새 자리가 열립니다.",
@@ -421,6 +425,9 @@ I18N.addX({
 "Calendrier à jour":"캘린더 최신 상태",
 "mis à jour il y a":"업데이트:",
 "minutes":"분 전",
+"Première arrivée possible :":"가장 빠른 체크인:",
+"Plus tôt, écrivez-nous sur WhatsApp.":"더 이른 날짜는 WhatsApp으로 문의해 주세요.",
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":"이 체크인 날짜는 온라인 예약이 불가합니다. WhatsApp으로 문의해 주세요.",
 "Calendrier indisponible, réessayez dans un instant.":"캘린더를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
 "Choisir mes dates":"날짜 선택하기",
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":"아파트에서 맞이해 드리며 청소 포함. 공항 트랜스퍼는 선택 사항.",

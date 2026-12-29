@@ -2,6 +2,10 @@
    Un texte absent d'ici s'affiche en anglais (i18n-dict.js). Les textes avec des nombres passent par les règles de i18n-x.js. */
 (()=>{if(!window.I18N||I18N.L!=='zh')return;
 I18N.addX({
+"Opportunités flash":"限时特惠",
+"Voir tout":"查看全部",
+"Offre flash":"限时优惠",
+"Se termine dans":"距结束",
 "Voir sur Google Maps":"在 Google 地图中查看",
 "Complet":"已订满",
 "Temporairement complet. De nouvelles places arrivent bientôt.":"暂时订满，新名额即将开放。",
@@ -421,6 +425,9 @@ I18N.addX({
 "Calendrier à jour":"日历已更新",
 "mis à jour il y a":"更新于",
 "minutes":"分钟前",
+"Première arrivée possible :":"最早可入住日期：",
+"Plus tôt, écrivez-nous sur WhatsApp.":"如需更早入住，请通过 WhatsApp 联系我们。",
+"Cette date d'arrivée n'est pas ouverte à la réservation en ligne. Écrivez-nous sur WhatsApp.":"该入住日期暂不支持在线预订，请通过 WhatsApp 联系我们。",
 "Calendrier indisponible, réessayez dans un instant.":"日历暂时无法显示，请稍后再试。",
 "Choisir mes dates":"选择日期",
 "Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.":"公寓内接待，含清洁。机场接送可选。",
