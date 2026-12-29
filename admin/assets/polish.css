@@ -1,0 +1,91 @@
+/* Retouche commune de l'administration (29-dic) : chaque bloc est une feuille avec ses marges, rien ne colle au bord.
+   Chargé après ui.css (voir ui_css()). Uniquement de l'apparence : aucune logique, aucun droit.
+   Les onglets de « Argent des chauffeurs » gardent leur propre feuille (.ag-*). */
+
+/* ---------- Brique commune : la feuille ---------- */
+body.ui .pl-card,
+body.ui .sy-sec,
+body.ui .cv-set,
+body.ui .rs section.amb-wrap{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--rl);
+  padding:22px 24px;margin:0 0 16px;
+}
+body.ui .pl-card>:first-child{margin-top:0}
+body.ui .pl-card>:last-child{margin-bottom:0}
+body.ui .pl-card h2{font-size:17px;font-weight:600;margin:0 0 10px}
+body.ui .pl-card p{margin:0 0 12px}
+body.ui .pl-card .ul{margin:10px 0 0}
+body.ui .pl-chips{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Synchronisation : sections en feuilles, plus de filet-titre flottant */
+body.ui .sy-sec{border-top:1px solid var(--line);padding-top:22px}
+body.ui .sy-sec h2{font-size:17px;font-weight:600;margin:0 0 8px}
+body.ui .sy-sec>p,body.ui .sy-sec .hint{margin:0 0 14px;max-width:70ch}
+body.ui .sy-sec .sy-f,body.ui .sy-sec .sy-j{padding:14px 0;border-top:1px solid var(--line2)}
+body.ui .sy-sec .sy-sum{margin:0 0 4px}
+body.ui .sy-sec pre,body.ui .sy-sec code,body.ui .sy-sec input[readonly]{overflow-wrap:anywhere}
+
+/* Avis clients : réglage de la demande d'avis */
+body.ui .cv-set{display:grid;gap:14px}
+body.ui .cv-set>*{margin:0}
+body.ui .cv-set h2,body.ui .cv-set h3{font-size:17px;font-weight:600}
+body.ui .cv-ks{display:flex;flex-wrap:wrap;gap:10px 22px}
+body.ui .cv-ks label{display:inline-flex;align-items:center;gap:8px}
+body.ui .cv-t{margin:4px 0 16px}
+
+/* ---------- Paiements du lundi (feuille par chauffeur) ---------- */
+body.ui .rs section.amb-wrap{display:grid;gap:14px;overflow:visible}
+body.ui .rs section.amb-wrap>*{margin:0;min-width:0}
+body.ui .rs section.amb-wrap h3.pr-h{font-size:18px;font-weight:600;letter-spacing:0}
+body.ui .rs section.amb-wrap>p{line-height:1.5;color:var(--ink)}
+body.ui .rs section.amb-wrap>p b{font-size:1.15em}
+body.ui .rs section.amb-wrap form.inl{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+body.ui .rs section.amb-wrap form.inl label{display:flex;flex-direction:column;gap:6px;flex:1 1 220px;max-width:340px;font-size:13px;font-weight:600;color:var(--mute)}
+body.ui .rs section.amb-wrap form.inl label input{width:100%;font-weight:400;color:var(--ink)}
+body.ui .rs section.amb-wrap form.inl .sv-btn{flex:none;white-space:nowrap}
+body.ui .rs section.amb-wrap details{border-top:1px solid var(--line2);padding-top:12px;overflow-x:auto}
+body.ui .rs section.amb-wrap details>summary{cursor:pointer;font-weight:600;font-size:14.5px;padding:4px 0}
+body.ui .rs section.amb-wrap details[open]>summary{margin-bottom:10px}
+body.ui .rs section.amb-wrap details table.amb{margin:0;min-width:640px}
+body.ui .rs h2.pr-h{font-size:17px;margin:26px 0 10px}
+body.ui .rs>p.hint{margin:0 0 12px;color:var(--mute)}
+
+/* ---------- Mises à jour en attente ---------- */
+body.ui .pn-b{padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px}
+body.ui .pn-b>*{margin:0}
+body.ui .pn-b form{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+body.ui .pn-b form.pn-act{flex-direction:row;flex-wrap:wrap;gap:8px}
+body.ui .pn-b .sv-btn{min-height:40px;padding:0 16px;font-size:14px}
+body.ui .pn-b h3{font-size:17px;margin:0}
+body.ui details.sv-card.flat[open]{padding:20px 22px}
+body.ui details.sv-card.flat[open] form{display:grid;gap:14px;max-width:520px}
+
+/* ---------- Pages à formulaire simple : champs étiquetés avec de l'air ---------- */
+body.ui :not(.ag) .sv-f{display:flex;flex-direction:column;gap:6px;margin:0}
+body.ui :not(.ag) .sv-f>span{font-size:13px;font-weight:600;color:var(--mute)}
+
+/* mobile : feuilles un peu plus serrées, boutons faciles à toucher */
+@media(max-width:640px){
+  body.ui .pl-card,body.ui .sy-sec,body.ui .cv-set,body.ui .rs section.amb-wrap{padding:18px 16px;border-radius:14px}
+  body.ui .rs section.amb-wrap form.inl label{flex-basis:100%;max-width:none}
+  body.ui .rs section.amb-wrap form.inl .sv-btn{width:100%}
+}
+
+/* ---------- Barres de filtres (Clients, Factures) : une feuille, des champs alignés ---------- */
+body.ui form.cl-f,body.ui form.flt{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 12px;align-items:end;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--rl);padding:18px 20px;margin:14px 0 18px;
+}
+body.ui form.cl-f .sv-f{justify-content:flex-end;min-width:0}
+body.ui form.cl-f input,body.ui form.cl-f select,body.ui form.flt input,body.ui form.flt select{width:100%;min-width:0;box-sizing:border-box}
+body.ui form.cl-f .sv-btn,body.ui form.flt .sv-btn,body.ui form.flt button{width:100%;margin:0}
+body.ui form.flt label{display:flex;align-items:center;gap:8px;min-height:42px}
+body.ui form.flt label input{width:auto}
+@media(max-width:640px){body.ui form.cl-f,body.ui form.flt{padding:16px;grid-template-columns:1fr 1fr}body.ui form.cl-f .sv-f:first-of-type,body.ui form.flt input[name=q],body.ui form.flt input[name=client]{grid-column:1/-1}}
+
+body.ui .cv-set>label.cv-k{display:block;line-height:1.5}
+body.ui .cv-set>label.cv-k input{margin-inline-end:8px;vertical-align:-2px}
+body.ui .cv-set>.sv-btn,body.ui .cv-set>button{justify-self:start}
+body.ui form.sui-dc{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--rl);padding:14px 18px;margin:0 0 16px}
+body.ui form.sui-dc button{min-height:38px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font:inherit;font-weight:600;cursor:pointer}
+@media(max-width:480px){body.ui form.flt{grid-template-columns:1fr}}

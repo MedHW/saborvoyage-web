@@ -107,7 +107,7 @@ function handle_trash(array $u, string $method): never {
     }
     shell($u, 'trash', 'Corbeille', '<h1>Corbeille et historique</h1><p class="hint">Rien n\'est perdu : tout ce qui est supprimé arrive ici, et chaque modification garde la version précédente. Une restauration est visible sur le site en moins d\'une minute.</p>'
       . ($err ? '<p class="sv-err">' . h($err) . '</p>' : '') . ($msg ? '<p class="sv-ok">' . h($msg) . '</p>' : '')
-      . '<h2>Supprimés</h2>' . ($rows ? '<ul class="ul">' . $rows . '</ul>' : '<p class="hint">La corbeille est vide.</p>')
-      . ($seed ? '<h2>Données d\'origine manquantes</h2><p class="hint">Fiches de l\'installation qui ne sont plus dans la base (supprimées avant la corbeille). On peut les remettre à leur état d\'origine.</p><ul class="ul">' . $seed . '</ul>' : '')
-      . '<h2>Historique des modifications</h2>' . ($hist ? '<ul class="ul">' . $hist . '</ul>' : '<p class="hint">Aucune modification enregistrée pour l\'instant.</p>'));
+      . '<section class="pl-card"><h2>Supprimés</h2>' . ($rows ? '<ul class="ul">' . $rows . '</ul>' : '<p class="hint">La corbeille est vide.</p>') . '</section>'
+      . ($seed ? '<section class="pl-card"><h2>Données d\'origine manquantes</h2><p class="hint">Fiches de l\'installation qui ne sont plus dans la base (supprimées avant la corbeille). On peut les remettre à leur état d\'origine.</p><ul class="ul">' . $seed . '</ul></section>' : '')
+      . '<section class="pl-card"><h2>Historique des modifications</h2>' . ($hist ? '<ul class="ul">' . $hist . '</ul>' : '<p class="hint">Aucune modification enregistrée pour l\'instant.</p>') . '</section>');
 }
