@@ -500,7 +500,7 @@ const moreTxt=x=>x.more||(k=>k.endsWith('…')?'':String(x.s||'').trim().replace
    Une phrase sur le prix (« Prix par personne. ») passe en note sous la liste. */
 function items(t){
   t=String(t||'').trim();if(!t)return {li:[],nt:''};
-  let L=t.split(/\n+/).map(x=>x.trim()).filter(Boolean),nt=[];
+  let L=t.split(/\n+/).map(x=>x.replace(/^\s*[*•]\s*/,'').trim()).filter(Boolean),nt=[];
   if(L.length>1)L=L.map(tr);
   else{const S=tr(L[0]).split(/(?<=\.)\s+/);nt=S.slice(1);
     L=S[0].replace(/\.$/,'').split(/[,،]\s*/);
@@ -650,7 +650,7 @@ function gmUrl(r,u){
   if(!g&&window.StaysMap&&StaysMap.where){const w=StaysMap.where(r);if(w&&w.exact)g=w}
   return g?'https://www.google.com/maps/search/?api=1&query='+(+g.lat)+','+(+g.lng):''}
 /* logement sans prix : on écrit à l'équipe, jamais « 0 MAD » */
-const askBtn=()=>`<a class="btn" href="https://wa.me/${String((SV.site||{}).wa||(SV.site||{}).tel1||'').replace(/\D/g,'')}" target="_blank" rel="noopener">Écrire à Sabor Voyage</a>`;
+const askBtn=t=>`<a class="btn" href="https://wa.me/${String((SV.site||{}).wa||(SV.site||{}).tel1||'').replace(/\D/g,'')}" target="_blank" rel="noopener">${t||'Écrire à Sabor Voyage'}</a>`;
 /* texte saisi dans l'admin : les ** de mise en forme ne s'affichent pas */
 const plain=s=>esc(String(s||'').replace(/\*+/g,''));
 function acc(r){
@@ -662,12 +662,12 @@ function acc(r){
    <p style="font-size:17px;margin:0 0 22px">${plain(r.about)}</p>
    <h2 style="font-size:24px;margin:0 0 14px;letter-spacing:-.02em">Choisissez votre logement</h2>
    <div class="units">${r.units.map((u,i)=>`<article class="unit"><div class="strip">${u.ph.map((p,j)=>`<button data-photos="unit:${r.id}:${i}" data-start="${j}" aria-label="Photo ${j+1} de ${esc(u.n)}"><img src="${img(p)}" alt="" loading="lazy"></button>`).join('')}</div>
-     <div class="ub"><div><h3>${esc(u.n)}</h3>${u.about?`<p class="ua">${plain(u.about)}</p>`:''}<p class="bed">${u.b.split(/\s+(?=(?:Chambre|Salon)\b)/).map(x=>'<span>'+esc(x.replace(/^(Chambre|Salon) ?(\d?) ?: ?/,(m,a,n)=>a+(n?' '+n:'')+' : '))+'</span>').join('')}</p>${(()=>{const g=gmUrl(r,u),t=u.loc?esc(u.loc):'';return g?`<a class="uw" href="${esc(g)}" target="_blank" rel="noopener">${GMI}<span>${t||'Voir sur Google Maps'}</span></a>`:(t?`<p class="uw">${t}</p>`:'')})()}</div><div class="r">${u.p?`<span class="upr">dès ${frLine(fromInfo(r,u))}</span>`:''}${u.p?`<button class="btn" data-book="acc:${r.id}:${i}" data-avail>Réserver</button>`:askBtn()}</div></div></article>`).join('')}</div>
+     <div class="ub"><div><h3>${esc(u.n)}</h3>${u.about?`<p class="ua">${plain(u.about)}</p>`:''}<p class="bed">${String(u.b||'').replace(/\*+/g,'').split(/\s+(?=(?:Chambre|Salon)\b)/).map(x=>'<span>'+esc(x.replace(/^(Chambre|Salon) ?(\d?) ?: ?/,(m,a,n)=>a+(n?' '+n:'')+' : '))+'</span>').join('')}</p>${(()=>{const g=gmUrl(r,u),t=u.loc?esc(u.loc):'';return g?`<a class="uw" href="${esc(g)}" target="_blank" rel="noopener">${GMI}<span>${t||'Voir sur Google Maps'}</span></a>`:(t?`<p class="uw">${t}</p>`:'')})()}</div><div class="r">${u.p?`<span class="upr">dès ${frLine(fromInfo(r,u))}</span>`:''}${u.p?`<button class="btn" data-book="acc:${r.id}:${i}" data-avail>Réserver</button>`:askBtn()}</div></div></article>`).join('')}</div>
    ${revBlock(r)}${cvSlot('acc',r.id)}
   </div>
-  <aside class="aside">${fi.pct?`<span class="dealtag notranslate">−${fi.pct} % · ${SSO}</span>`:''}${fi.p?'<div class="note">À partir de</div>':''}<div class="big${fi.pct?' deal':''}">${fi.pct?`<s style="font-size:.55em">${money(fi.base)}</s> `:''}${fi.p?`${money(fi.p)} <span class="un">/ nuit</span>`:'Prix sur demande'}</div>${fi.mo?`<p class="note notranslate fmo">${esc(fi.mo)}</p>`:''}<p class="note">Payez tout en ligne ou un acompte de 30 %, le reste à l'arrivée.</p>${fi.p?`<button class="btn" style="width:100%" data-book="acc:${r.id}" data-avail>Voir la disponibilité</button>`:askBtn()}<p class="note" style="margin-top:12px">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p><p class="note">Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.</p></aside>
+  <aside class="aside">${fi.pct?`<span class="dealtag notranslate">−${fi.pct} % · ${SSO}</span>`:''}${fi.p?'<div class="note">À partir de</div>':''}<div class="big${fi.pct?' deal':''}">${fi.pct?`<s style="font-size:.55em">${money(fi.base)}</s> `:''}${fi.p?`${money(fi.p)} <span class="un">/ nuit</span>`:'Prix sur demande'}</div>${fi.mo?`<p class="note notranslate fmo">${esc(fi.mo)}</p>`:''}${fi.p?`<p class="note">Payez tout en ligne ou un acompte de 30 %, le reste à l'arrivée.</p>`:''}${fi.p?`<button class="btn" style="width:100%" data-book="acc:${r.id}" data-avail>Voir la disponibilité</button>`:askBtn()}<p class="note" style="margin-top:12px">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p><p class="note">Accueil à l'appartement, ménage compris. Transfert depuis l'aéroport en option.</p></aside>
   </div></div>
-  <div class="bar">${fi.p?`<span>dès <b>${money(fi.p)}</b> / nuit</span><button class="btn" data-book="acc:${r.id}" data-avail>Réserver</button>`:`<span><b>Prix sur demande</b></span>${askBtn()}`}</div>
+  <div class="bar">${fi.p?`<span>dès <b>${money(fi.p)}</b> / nuit</span><button class="btn" data-book="acc:${r.id}" data-avail>Réserver</button>`:`<span><b>Prix sur demande</b></span>${askBtn('WhatsApp')}`}</div>
   <section class="band"><div class="wrap"><div class="head"><h2>Autres logements</h2></div><div class="row">${SV.acc.filter(x=>x!==r).slice(0,4).map(accCard).join('')}</div></div></section>`;
   cvLoad();
 }
