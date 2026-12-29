@@ -130,9 +130,9 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
 /** Empreinte de départ, écrite dans le code (dépôt public) : tant que le mot de passe n'a pas été changé, elle n'ouvre jamais l'application sans le code à 6 chiffres. */
 function app_seed_hash(string $h): bool { defined('PK_ADMIN2_HASH') || require_once __DIR__ . '/passkey.php'; return hash_equals(PK_ADMIN2_HASH, $h); }
 /** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
- *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+ *  Dans l'essai et dans l'app réelle (décision de Mohamed, 29-déc). */
 function app_guesser_ok(?array $u): bool {
-    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+    return $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
 }
 /** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
  *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
