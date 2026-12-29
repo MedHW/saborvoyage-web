@@ -151,6 +151,27 @@ $tO = $offers($rOld)[0]['token'];
 $tC = $offers($rT)[2]['token']; q("UPDATE bookings SET status='cancelled' WHERE ref=?", [$rT]);
 [, $raw, $s] = $pub->go("$A/api/p/$tC?l=fr"); ok($s['status'] === 'off' && !str_contains($raw, 'Marca'), 'réservation annulée : le lien ne montre plus rien');
 
+/* ---------- 6. Transfert arrivé par un autre canal (saisi à la main) : même parcours, mêmes données, mêmes droits ---------- */
+require_once "$root/src/dcr.php";
+$own = q("SELECT * FROM users WHERE username='jefe'")->fetch();
+$rX = dcr_create(['kind' => 'transfer', 'name' => 'Externa Lopez', 'phone' => '+34611222333', 'email' => 'externa@leakmail.test', 'date' => $day, 'time' => '10:30', 'pax' => 3, 'flight' => 'IB3300',
+    'from' => ['id' => 'rak', 'name' => 'x'], 'to' => json_encode(['id' => 'mk-jemaa', 'name' => 'x', 'lat' => 0, 'lng' => 0]), 'price' => '300', 'src' => 'WhatsApp'], $own);
+$bX = booking_get($rX); $fromX = (string)$bX['d']['from']['name']; $toX = (string)$bX['d']['to']['name'];
+[$c, $b] = $j->go("$A/reservations/$rX"); ok($c === 200 && str_contains($b, 'Sous-traiter à un partenaire'), 'réservation externe : la direction voit le bouton');
+foreach (['lector', 'recep'] as $who) { $nv = admin($who); [, $b] = $nv->go("$A/reservations/$rX"); [$c2] = $nv->go("$A/reservations/$rX/sous-traiter", ['do' => 'create', 'price' => '200']);
+    ok(!str_contains($b, 'sous-traiter') && $c2 === 403 && !$offers($rX), "réservation externe · $who : ni bouton ni création"); }
+[$c, $b] = $j->go("$A/reservations/$rX/sous-traiter"); ok($c === 200 && str_contains($b, 'name="price"') && str_contains($b, 'data-total="300"'), 'réservation externe : formulaire du montant');
+$j->go("$A/reservations/$rX/sous-traiter", ['do' => 'create', 'price' => '220', 'partner' => 'Canal Autre']);
+$oX = $offers($rX); ok(count($oX) === 1 && $oX[0]['status'] === 'open' && (int)$oX[0]['price_c'] === 22000, 'réservation externe : proposition créée');
+$tX = $oX[0]['token'];
+[$c, $raw, $s] = $pub->go("$A/api/p/$tX?l=fr");
+ok($c === 200 && $s['status'] === 'wait' && str_contains($raw, $fromX) && str_contains($raw, $toX) && str_contains($raw, '10:30') && str_contains($raw, 'IB3300') && str_contains($raw, 'Externa'), 'réservation externe : le partenaire voit le trajet, l\'heure, le vol et le client');
+ok(!str_contains($raw, 'externa@') && !str_contains($raw, '611222333') && !str_contains($raw, '"300') && !str_contains($raw, $rX) && !str_contains($raw, 'WhatsApp'), 'réservation externe : ni e-mail, ni téléphone, ni prix du client, ni référence, ni canal d\'origine');
+[, $raw, $s] = $pub->go("$A/api/p/$tX", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'canal@partner.test', 'l' => 'fr']);
+ok($s['status'] === 'ok' && $offers($rX)[0]['status'] === 'accepted' && str_contains($raw, '611222333'), 'réservation externe : accord enregistré, téléphone du client montré ensuite');
+dcr_cancel($rX, $own);
+[, $raw, $s] = $pub->go("$A/api/p/$tX?l=fr"); ok($s['status'] === 'off' && !str_contains($raw, 'Externa'), 'réservation externe annulée : le lien ne montre plus rien');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);
