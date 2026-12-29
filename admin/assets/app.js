@@ -487,8 +487,8 @@ function draw(){
   root.classList.toggle('ro',!canStore());
   const y=scrollY,old=root.querySelector('.sv-tabs'),tx=old?old.scrollLeft:0,view=A.tab+(A.ed?'/'+A.ed.kind+'/'+(A.ed.id||'new'):''),fresh=draw.view!==view;draw.view=view;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
-   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['dp','Disponibilité'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px','dp'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<div class="sv-body'+((A.tab==='px'||A.tab==='dp')&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='dp'?DSP.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.ed&&A.ed.snap==null)A.ed.snap=JSON.stringify(A.ed.d);
   const tabs=root.querySelector('.sv-tabs'),on=tabs.querySelector('.on');tabs.scrollLeft=tx;   // l'onglet actif reste visible sur téléphone
   if(fresh&&on&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollTo({left:on.offsetLeft-(tabs.clientWidth-on.offsetWidth)/2,behavior:old?'smooth':'auto'});
@@ -517,7 +517,7 @@ async function save(){
     if(String(d.about||'').trim().length>320){toast('La présentation est trop longue : 320 caractères au maximum. Deux phrases suffisent.');return}
     if(d.units.some(u=>!String(u.n||'').trim())){toast('Chaque appartement a besoin d\'un nom.');return}
     const all=d.units.flatMap(u=>u.ph);
-    data={o,...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),ph:u.ph}))};
+    data={o,...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),name:d.name.trim(),loc:(d.loc||'').trim(),about:(d.about||'').trim(),cover:all.includes(d.cover)?d.cover:all[0]||'',units:d.units.map(u=>({id:u.id,n:u.n.trim(),p:+u.p||0,b:(u.b||'').trim(),...((u.about||'').trim()?{about:u.about.trim().slice(0,220)}:{}),...((u.loc||'').trim()?{loc:u.loc.trim().slice(0,90)}:{}),...(u.geo&&inMA(+u.geo.lat,+u.geo.lng)?{geo:{lat:+(+u.geo.lat).toFixed(6),lng:+(+u.geo.lng).toFixed(6),url:String(u.geo.url||'').slice(0,300)}}:{}),...(+u.lead?{lead:+u.lead}:+u.cut&&+u.cut<24?{cut:+u.cut}:{}),...(u.from?{from:u.from}:{}),...(+u.ahead?{ahead:+u.ahead}:{}),ph:u.ph}))};
     if(d.geo&&inMA(+d.geo.lat,+d.geo.lng))data.geo={lat:+(+d.geo.lat).toFixed(6),lng:+(+d.geo.lng).toFixed(6),url:String(d.geo.url||'').slice(0,300)};
     id=id||freeId('acc',d.name);
   }else if(e.kind==='exc'){

@@ -438,7 +438,7 @@ if (str_starts_with($path, '/api/')) {
                     if (!is_array($un)) continue;
                     $ug = geo_clean($un['geo'] ?? null); if ($ug) $un['geo'] = $ug; else unset($un['geo']);
                     foreach (['about' => 220, 'loc' => 90] as $f => $mx) { $t = trim((string)($un[$f] ?? '')); if ($t === '') unset($un[$f]); else $un[$f] = mb_substr($t, 0, $mx); }
-                    $d['units'][$i] = $un;
+                    $d['units'][$i] = acc_rule_clean($un);
                 }
             }   // posición Google Maps: solo Marruecos
             if ($kind === 'cal') { // solo se aceptan los enlaces; las fechas las gestionan la sync, las reservas y /api/ical/*
