@@ -925,7 +925,8 @@ q("UPDATE users SET active=0 WHERE username='recep'"); ok($hd("/app/api/day?d=$d
 /* Todo este bloque se pasa DOS veces: en el entorno de pruebas y como sitio real (essai_env = false) */
 $modo = function (bool $e) use ($conf): void { file_put_contents($conf, str_replace("'essai_env' => " . ($e ? 'false' : 'true'), "'essai_env' => " . ($e ? 'true' : 'false'), (string)file_get_contents($conf))); usleep(2500000); };   // el servidor de pruebas relee la configuración cada 2 s
 foreach ([true, false] as $essai) { $modo($essai); db()->exec('DELETE FROM attempts'); $f0 = $fail;
-[$gc] = app('mohamed')->go("$C/app/api/guesser"); ok($essai ? $gc !== 403 && $gc !== 404 : $gc === 403, 'modo · el servidor está en ' . ($essai ? 'pruebas' : 'lo real') . " ($gc)");
+[$gc, , $gj] = app('mohamed')->go("$C/app/api/guesser"); ok($gc === 200 && ($gj['demo'] ?? null) === $essai, 'modo · el servidor está en ' . ($essai ? 'pruebas' : 'lo real') . " ($gc)");   // las curvas de ejemplo de Guesser solo existen en pruebas
+foreach (['recep.app', 'coordi', 'chofer'] as $un) ok(app($un)->go("$C/app/api/guesser")[0] === 403, "modo · Guesser cerrado para $un en " . ($essai ? 'pruebas' : 'lo real'));
 /* ---------- Propietarios: Admin directo desde la app, sin clave ni código (28-dic). Solo ellos, cada uno a SU cuenta ---------- */
 foreach (['admin2', 'admin'] as $an) { if (!q('SELECT 1 FROM users WHERE username=?', [$an])->fetch()) $adm($an, 'owner'); q("UPDATE users SET role='owner', active=1 WHERE username=?", [$an]); }
 if (!q("SELECT 1 FROM cal_users WHERE username='badr'")->fetch()) $cu('badr', 'boss', 'tr,ex,ac', 'edit'); q("UPDATE cal_users SET pass_hash=?, role='boss', active=1 WHERE username='badr'", [pw_hash(PW)]);
