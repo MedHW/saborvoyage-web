@@ -56,7 +56,14 @@ function eprice(base,date,id,promoPct,price){   /* excursion : renvoie null si l
 }
 /* nuit à partir de (cartes) : le prix d'une nuit à la date d, remisé s'il y a une offre */
 function night(accId,unitId,p,d){const h=best('acc',accId,unitId,d,p);if(!h)return p;const q=h.o.mode==='fix'?+h.o.v:cut(p,+h.o.v);return q<p?q:p}
-g.Flash={of,stay,total,eprice,night,list:()=>list().filter(live),live};
+/* notes de réservation : conditions des offres qui s'appliquent au séjour (texte court, traduit) */
+function notes(accId,unitId,a,b,guests){
+  const N=Math.max(1,Math.round((Date.parse(b)-Date.parse(a))/864e5)),seen={},out=[];
+  for(let i=0;i<N;i++){const d=new Date(Date.parse(a)+i*864e5).toISOString().slice(0,10),h=best('acc',accId,unitId,d,1e9,N,guests);
+    if(h&&!seen[h.o.id]){seen[h.o.id]=1;if(h.o.tr)out.push(T('Transferts inclus')+' : '+T('aéroport ou gare à l’arrivée, aéroport au départ.'));if(h.o.fam)out.push(T('Offre réservée aux familles et aux couples mariés.'))}}
+  return out;
+}
+g.Flash={of,stay,total,eprice,night,notes,list:()=>list().filter(live),live};
 
 /* ---------- affichage : bandeau qui défile + tiroir par catégorie ---------- */
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -84,7 +91,7 @@ function offer(o){   /* prix ou pourcentage : un prix fixe annonce « dès », u
   return o.mode==='fix'?'<b class="fl-p">'+K.money(+o.v)+'</b>':'<b class="fl-p">−'+(+o.v)+' %</b>';
 }
 function perks(o){   /* conditions de l'offre : courtes, traduites */
-  const a=[];if(+o.min>1)a.push(o.min+' '+T('nuits minimum'));if(+o.pax>0)a.push(T("Jusqu'à")+' '+o.pax+' '+T('personnes'));if(o.tr)a.push(T('Transferts inclus'));
+  const a=[];if(+o.min>1)a.push(o.min+' '+T('nuits minimum'));if(+o.pax>0)a.push(T("Jusqu'à")+' '+o.pax+' '+T('personnes'));if(o.tr)a.push(T('Transferts inclus'));if(o.fam)a.push(T('Familles et couples mariés'));
   return a.join(' · ');
 }
 const web=o=>o.web?'<span class="fl-web">'+T('Exclusif sur le site')+'</span>':'';

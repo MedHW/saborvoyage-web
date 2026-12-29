@@ -86,4 +86,11 @@ $r = flash_stay(['total_c' => 65000, 'nights_c' => [65000], 'why' => []], 'coral
 ok($r['total_c'] === 65000, '1 nuit : prix normal');
 doc_del('flash', 'coralia-2027'); flash_coralia_run();
 ok(doc_get('flash', 'coralia-2027') === null, 'une seule fois : supprimée ensuite, elle ne revient pas');
+q('DELETE FROM meta WHERE k=?', ['flash_coralia']); flash_coralia_run(); $c0 = doc_get('flash', 'coralia-2027');   // ancienne offre sans la mention : la migration l'ajoute une fois
+doc_put('flash', 'coralia-2027', ['fam' => false] + $c0 + ['fam' => false], 'test'); q('DELETE FROM meta WHERE k=?', ['flash_coralia_fam']);
+flash_coralia_fam_run();
+ok(!empty(doc_get('flash', 'coralia-2027')['fam']), 'migration : mention familles et couples mariés ajoutée');
+$r = flash_stay(['total_c' => 130000, 'nights_c' => [65000, 65000], 'why' => []], 'coralia', 'u1', '2027-02-10', [doc_get('flash', 'coralia-2027') + ['id' => 'coralia-2027']], 2);
+ok($r['flash_fam'] === true && $r['flash_tr'] === true, 'le séjour porte les conditions (familles, transferts)');
+doc_del('flash', 'coralia-2027');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n"; exit($fail ? 1 : 0);

@@ -674,6 +674,7 @@ function flash_coralia_migrate(): void {
     if ($done) return;
     $done = true;
     flash_coralia_run();
+    flash_coralia_fam_run();
 }
 function flash_coralia_run(): void {
     try {
@@ -681,9 +682,20 @@ function flash_coralia_run(): void {
         if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
         if (doc_get('flash', 'coralia-2027') === null)
             doc_put('flash', 'coralia-2027', ['cat' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'from' => '2027-01-01', 'to' => '2027-03-31', 'mode' => 'fix', 'v' => 500.0, 'timer' => true, 'until' => '2026-12-31T23:59',
-                'label' => 'Coralia · Hiver 2027', 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true, 'web' => true, 'img' => 'img/flash-coralia.jpg', 'o' => time()], 'migration');
+                'label' => 'Coralia · Hiver 2027', 'on' => true, 'min' => 2, 'pax' => 5, 'tr' => true, 'web' => true, 'fam' => true, 'img' => 'img/flash-coralia.jpg', 'o' => time()], 'migration');
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia', gmdate('Y-m-d H:i:s')]);
     } catch (Throwable $e) { error_log('flash_coralia_migrate: ' . $e->getMessage()); }
+}
+
+/* Offre Coralia : mention « familles et couples mariés » ajoutée après coup (une seule fois, marqueur « flash_coralia_fam »). */
+function flash_coralia_fam_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_coralia_fam'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='acc' AND id=?", ['coralia'])->fetch()) return;
+        $o = doc_get('flash', 'coralia-2027');
+        if ($o !== null && empty($o['fam'])) { $o['fam'] = true; doc_put('flash', 'coralia-2027', $o, 'migration'); }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_coralia_fam', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_coralia_fam_run: ' . $e->getMessage()); }
 }
 
 function exc_sunset_ph_migrate(): void {
