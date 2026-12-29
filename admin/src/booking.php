@@ -58,6 +58,46 @@ function exc_closed(array $x, string $date): bool {
     if ($date === '') return false;
     try { $d = doc_get('px', exc_px_key((string)$x['id'], 'priv')); return !empty($d['off'][$date]); } catch (Throwable $e) { return false; }
 }
+/* ---------- Places par jour (champ `cap` de la fiche ; vide = sans limite) ----------
+   Toutes les personnes réservées ce jour-là comptent, en groupe ou en privé, y compris les réservations externes saisies par l'équipe. */
+function exc_cap(array $x): int { return max(0, min(500, (int)($x['cap'] ?? 0))); }
+/** Personnes déjà réservées par jour : ['2027-01-10' => 6, …]. Comptent les réservations payées et celles dont le paiement est en cours (délai hold_minutes).
+ *  $exceptRef : la réservation que l'on modifie ; $exceptMail : le même client qui recommence un paiement abandonné ; $before : seulement les réservations plus anciennes que cet id. */
+function exc_taken(string $id, string $from, string $to, string $exceptRef = '', string $exceptMail = '', int $before = 0): array {
+    ensure_booking_schema();
+    $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']); $o = [];
+    $rows = q("SELECT id, ref, status, email, starts_on, details FROM bookings WHERE kind='exc' AND item_id=? AND starts_on>=? AND starts_on<=? AND (status='paid' OR (status='pending' AND updated_at>?))" . (essai_env() ? '' : ' AND is_test=0'), [$id, $from, $to, $hold])->fetchAll();
+    foreach ($rows as $r) {
+        if ($r['ref'] === $exceptRef || ($before && (int)$r['id'] >= $before)) continue;
+        if ($exceptMail !== '' && $r['status'] === 'pending' && mb_strtolower((string)$r['email']) === mb_strtolower($exceptMail)) continue;
+        $d = json_decode((string)$r['details'], true) ?: [];
+        $o[$r['starts_on']] = ($o[$r['starts_on']] ?? 0) + max(1, (int)($d['people'] ?? 1));
+    }
+    return $o;
+}
+/** Places encore libres ce jour-là, ou null si la fiche n'a pas de limite. */
+function exc_left(array $x, string $date, string $exceptRef = '', string $exceptMail = '', int $before = 0): ?int {
+    $cap = exc_cap($x); if (!$cap) return null;
+    return max(0, $cap - (exc_taken((string)$x['id'], $date, $date, $exceptRef, $exceptMail, $before)[$date] ?? 0));
+}
+/** Refuse une réservation qui dépasse les places du jour. */
+function exc_seat_check(?int $left, int $n, int $min = 1): void {
+    if ($left === null || $n <= $left) return;
+    if ($left < max(1, $min)) throw new BookingError('Complet ce jour-là. Choisissez une autre date.', 409, ['code' => 'full', 'left' => 0]);
+    throw new BookingError($left === 1 ? 'Plus qu\'une place ce jour-là.' : 'Plus que ' . $left . ' places ce jour-là.', 409, ['code' => 'seats', 'left' => $left]);
+}
+/** Ce que le site public a le droit de savoir : le nombre exact seulement quand il limite le choix du client (20 places ou moins), sinon un pourcentage arrondi. */
+function exc_seat_state(int $cap, int $taken): array {
+    $left = max(0, $cap - $taken); $o = [];
+    if ($left <= 20) $o['l'] = $left;
+    if ($left >= 10 && $left * 2 <= $cap) $o['p'] = max(10, (int)round($left / $cap * 10) * 10);
+    return $o;
+}
+function exc_places_public(array $x): array {
+    $cap = exc_cap($x); if (!$cap) return ['z' => new stdClass(), 'd' => new stdClass()];
+    $d = []; foreach (exc_taken((string)$x['id'], today_ma(), gmdate('Y-m-d', time() + 460 * 86400)) as $k => $n) $d[$k] = (object)exc_seat_state($cap, $n);
+    return ['z' => (object)exc_seat_state($cap, 0), 'd' => (object)$d];
+}
 /** Prix d'une excursion ou attraction, par personne, en centimes. La promotion fixe (sans code) s'applique à tous les clients
  *  quand elle est activée et que la date du jour est dans sa période (début et fin facultatifs). Même règle que K.eprice (kit.js). */
 function exc_price(array $x, string $today, string $mode = '', string $date = ''): array {
@@ -237,7 +277,9 @@ function tarif_conf(): array {
     $special = [];
     $sp0 = is_array($c['special'] ?? null) ? $c['special'] : array_map(fn($p) => ['from' => ['t' => $p[0], 'v' => $p[1]], 'to' => ['t' => $p[2], 'v' => $p[3]], 'price' => $p[4], 'both' => $p[5], 'on' => true], TARIF_DEFAULT_SPECIAL);
     foreach ($sp0 as $r) {
-        $end = function ($e) { $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
+        $end = function ($e) {
+            if (($e['t'] ?? '') === 'gid') { $v = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($e['v'] ?? '')); return strlen($v) < 8 ? null : ['t' => 'gid', 'v' => substr($v, 0, 200), 'n' => mb_substr(trim((string)($e['n'] ?? '')), 0, 80)]; }   /* un lieu Google précis (identifiant Google, rayon 400 m) */
+            $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
         $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $pr = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
         if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
     }
@@ -297,6 +339,7 @@ function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airpo
 /** Un extrémité de trajet (ville entière ou lieu du catalogue) correspond-elle à ce point ? $city = ville du point (city_of). */
 function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
     if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
+    if ($e['t'] === 'gid') { $ll = google_place_lookup($e['v']); return is_array($ll) && count($ll) === 2 && meters_between($la, $ln, $ll[0], $ll[1]) <= 400; }   /* coordonnées vérifiées par le serveur (cache puis Google) */
     $b = loc_base()[$e['v']] ?? null;
     return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
 }
@@ -406,11 +449,13 @@ function vehicle_mult(array $conf, array $fleet, array $tarifs, string $vid): fl
     foreach ($tarifs as $bands) foreach ($bands as $b) { $a = (float)($b['p'][$ref] ?? 0); $c = (float)($b['p'][$vid] ?? 0); if ($a > 0 && $c > 0) { $sum += $c / $a; $n++; } }
     return $n ? round($sum / $n * 20) / 20 : 1.0;
 }
+/** Trajets entre villes : prix au km DÉGRESSIF (7,0 jusqu'à 100 km, 5,5 jusqu'à 200 km, 3,5 au-delà), avec le tarif au km de la ville comme échelle (7,7 = tarif de base). Renvoie des « km équivalents au tarif au km ». */
+function km_equiv(float $km): float { $a = min($km, 100); $b = max(0, min($km, 200) - 100); $c = max(0, $km - 200); return ($a * 7.0 + $b * 5.5 + $c * 3.5) / 7.7; }
 function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate, ?int $short = null, float $mult = 1.0): int {
     if ($short !== null) return $short;   /* court trajet dans une ville : prix fixe, prioritaire sur les tranches */
     usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
     if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
-    return (int)round($km * $rate * $mult);
+    return (int)round(km_equiv($km) * $rate * $mult);
 }
 function norm_txt(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s))); }
 function km_between(array $a, array $b): float { return haversine_km([$a['lat'], $a['lng']], [$b['lat'], $b['lng']]) / 1.3; }
@@ -551,9 +596,9 @@ function transfer_sanity(array $from, array $to, int $km, int $price, float $rat
     if ($raw >= 20 && $src !== 'pair' && $km < $raw * 0.85) return ['reject' => $mal, 'alerts' => []];                    /* la route ne peut pas être plus courte que la ligne droite */
     if ($raw >= 20 && $km > $raw * 2.6) $res['alerts'][] = 'Distance par la route (' . $km . ' km) très supérieure à la ligne droite (' . round($raw) . ' km) : vérifier l\'itinéraire.';
     if ($km >= 40) {                                                                                      /* prix plancher : au moins la moitié du tarif au km */
-        $floor = $km * $rate * $mult * 0.5;
+        $floor = km_equiv($km) * $rate * $mult * 0.5;
         if ($price < $floor) return ['reject' => $mal, 'alerts' => []];
-        if ($price < $km * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
+        if ($price < km_equiv($km) * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
     }
     return $res;
 }
@@ -595,6 +640,7 @@ function price_booking(array $in): array {
         $min = max(1, min($max, (int)($x['min'] ?? 1)));
         if ($n < $min) throw new BookingError('Cette sortie se réserve à partir de ' . $min . ' personnes.', 400, ['code' => 'min']);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
+        exc_seat_check(exc_left($x, $d, '', (string)(is_array($in['customer'] ?? null) && is_string($in['customer']['email'] ?? null) ? trim($in['customer']['email']) : '')), $n, $min);
         $e = exc_total($x, $today, $mode, $d, $n);
         $det = ['people' => $n, 'mode' => $mode, 'unit_price' => $e['price_c'] / 100, 'list_price' => $e['base_c'] / 100, 'promo_pct' => $e['pct'], 'hotel' => s_clean($in['hotel'] ?? '', 160)];
         /* prix fixe : `unit_price` est le prix pour les personnes incluses ; les voyageurs supplémentaires sont comptés à part */
@@ -714,6 +760,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
         if ((int)q("SELECT COUNT(*) c FROM bookings WHERE kind='acc' AND status='pending' AND ip=? AND created_at>?", [$ip, $hold])->fetch()['c'] >= (int)$pc['ip_pending_acc'])
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
+    if ($p['kind'] === 'exc' && !$essai && exc_cap((array)doc_get('exc', (string)$p['item_id']))) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='exc' AND status='pending' AND LOWER(email)=? AND item_id=? AND starts_on=?", [now_utc(), mb_strtolower($mail), $p['item_id'], $p['starts']]);   // le même client qui recommence ne retient pas deux fois ses places
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
         throw new BookingError('Le montant à payer a changé.', 409, ['code' => 'price', 'total' => $p['total_c'] / 100]);
@@ -730,6 +777,12 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     if ($promo) q('UPDATE bookings SET promo_code=?, promo_c=? WHERE ref=?', [$pcode, $disc, $ref]);
     if (gw_is_test()) q('UPDATE bookings SET is_test=1 WHERE ref=?', [$ref]);   // claves de TEST de Payzone: nace marcada como prueba
     } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
+    /* deux clients au même instant : celui dont la réservation est la plus récente laisse la place */
+    if ($p['kind'] === 'exc') {
+        $xs = doc_get('exc', (string)$p['item_id']); $me = booking_get($ref);
+        try { if ($xs && $me) exc_seat_check(exc_left(['id' => $p['item_id']] + $xs, $p['starts'], $ref, '', (int)$me['id']), (int)$p['details']['people']); }
+        catch (BookingError $e) { q("UPDATE bookings SET status='expired', note='Places prises au même moment', updated_at=? WHERE ref=?", [now_utc(), $ref]); if ($promo) promo_release($ref); throw $e; }
+    }
     stats_link_booking($ref, $in);
     if (function_exists('ads_tag_booking')) ads_tag_booking($ref, $in);   // campagne publicitaire d'où vient la visite (code connu uniquement)
     $b = booking_get($ref);
@@ -819,6 +872,7 @@ function booking_retry(array $b): array {
         if ($r === null || empty($r['final'])) throw new BookingError("Un paiement est peut-être en cours. Patientez $wait minutes avant de réessayer, ou écrivez-nous : nous vérifions pour vous.", 409, ['code' => 'wait']);
     }
     if ($b['kind'] === 'acc' && acc_clash($b['item_id'], $b['unit_id'], $b['starts_on'], $b['ends_on'], $b['ref'])) throw new BookingError('Ces dates ne sont plus disponibles.', 409, ['code' => 'dates']);
+    if ($b['kind'] === 'exc' && ($xs = doc_get('exc', (string)$b['item_id']))) exc_seat_check(exc_left(['id' => $b['item_id']] + $xs, (string)$b['starts_on'], (string)$b['ref']), (int)($b['d']['people'] ?? 1));
     if (!empty($b['promo_code']) && promo_is_att($b['kind'], (string)$b['item_id'])) throw new BookingError('Les codes promo ne s\'appliquent pas à cette fiche. Faites une nouvelle réservation.', 409, ['code' => 'promo_att']);
     if (!empty($b['promo_code'])) { // la remise reste liee a cette reserva : on retient de nouveau le code, ou on refuse si quelqu'un d'autre l'a pris entre-temps
         $pr = promo_find($b['promo_code'], $b['ref']);
@@ -881,8 +935,15 @@ function booking_apply_result(array $b, array $r): string {
         q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['CONFLIT DE DATES : ces dates sont aussi bloquées par une autre réservation. Contacter le client (relogement ou remboursement).', now_utc(), $b['id']]);
         audit('conflit_dates', null, 'booking', $ref, 'Paiement reçu mais dates déjà occupées.');
     }
+    /* paiement terminé après le délai de retenue alors que le jour s'est rempli : l'argent est là, on prévient l'équipe */
+    $over = false;
+    if ($b['kind'] === 'exc' && (!b_test($b) || essai_env()) && ($xs = doc_get('exc', (string)$b['item_id'])) && ($lf = exc_left(['id' => $b['item_id']] + $xs, (string)$b['starts_on'], $ref)) !== null && $lf < (int)($b['d']['people'] ?? 1)) {
+        $over = true;
+        q('UPDATE bookings SET note=?, updated_at=? WHERE id=?', ['PLACES DÉPASSÉES : ce jour était déjà complet. Ajouter des places ou contacter le client.', now_utc(), $b['id']]);
+        audit('places_depassees', null, 'booking', $ref, 'Paiement reçu mais jour déjà complet.');
+    }
     try { ensure_bureau_schema(); $b = booking_get($ref); invoice_after_payment($b, 'pay'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', $ref, mb_substr($e->getMessage(), 0, 300)); }
-    try { notify_manager(booking_get($ref), $conflict ? 'Réservation payée (CONFLIT DE DATES)' : 'Nouvelle réservation payée', ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : '') . 'Détails dans l\'administration.', $conflict ? 'alert' : 'booking'); } catch (Throwable $e) {}
+    try { notify_manager(booking_get($ref), $conflict ? 'Réservation payée (CONFLIT DE DATES)' : ($over ? 'Réservation payée (PLACES DÉPASSÉES)' : 'Nouvelle réservation payée'), ($conflict ? "ATTENTION : dates déjà occupées, contactez le client.\n" : ($over ? "ATTENTION : ce jour était déjà complet.\n" : '')) . 'Détails dans l\'administration.', $conflict || $over ? 'alert' : 'booking'); } catch (Throwable $e) {}
     try { tg_notify_booking('pay', booking_get($ref)); } catch (Throwable $e) {}   // aviso Telegram: nunca afecta al pago
     try { amb_notify(booking_get($ref), 'pay'); } catch (Throwable $e) {}   // aviso al embajador: nunca afecta al pago
     return 'paid';

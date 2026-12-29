@@ -131,14 +131,15 @@ function openCal(o){
         if(sA&&e&&d>sA&&d<e)c+=' mid';
       }else if(d===sA)c+=' sel';
       if(o.price&&!range){const pr=ok&&!occ?o.price(d):'';const k=pr?pr:'';if(b.dataset.p!==String(k)){b.dataset.p=k;b.innerHTML=(+d.slice(8))+(k?'<i class="cal-p">'+esc(k)+'</i>':'')}}
+      if(o.mark&&ok&&!occ)c+=o.mark(d);
       b.className=c;b.setAttribute('aria-disabled',ok?'false':'true');
       b.setAttribute('aria-pressed',(d===sA||(range&&d===sB))?'true':'false');
-      b.setAttribute('aria-label',fLong.format(parse(d))+(occ?', '+T('busy'):''));
+      b.setAttribute('aria-label',fLong.format(parse(d))+(occ?', '+T('busy'):'')+(o.keys&&ok&&!occ?o.keys.filter(k=>(' '+c+' ').includes(' '+k[0]+' ')).map(k=>', '+(window.I18N&&I18N.t?I18N.t(k[1]):k[1])).join(''):''));
     });
     foot();
   }
   function foot(){
-    if(!range){ft.innerHTML=o.note?'<p class="cal-hint">'+esc(o.note)+'</p>':blocked&&o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'';return}
+    if(!range){ft.innerHTML=(o.keys&&o.keys.length?'<p class="cal-keys">'+o.keys.map(k=>'<span class="ck-'+k[0]+'">'+esc(k[1])+'</span>').join('')+'</p>':'')+(o.note?'<p class="cal-hint">'+esc(o.note)+'</p>':blocked&&o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'');return}
     const n=sA&&sB?Math.round((parse(sB)-parse(sA))/864e5):0;
     const msg=!sA?T('selA'):!sB?T('selB'):fmt(sA)+' → '+fmt(sB)+' · '+n+' '+(n>1?T('nn'):T('n1'));
     ft.innerHTML='<p class="cal-sum">'+esc(msg)+'</p>'+(o.blocked?'<p class="cal-hint">'+esc(T('free'))+'</p>':'')+(mob?'<button type="button" class="cal-ok" '+(sA&&sB?'':'disabled')+'>'+esc(T('ok'))+'</button>':'');
@@ -218,7 +219,7 @@ document.addEventListener('click',e=>{
   };
   if(b.dataset.cal==='time')openTime({anchor:b,title:b.dataset.label||T('time'),value:inp.value,back,onDone:set});
   else{const sc=b.dataset.src&&window.CalSrc?window.CalSrc(b.dataset.src):null;
-    openCal({mode:'one',anchor:b,title:b.dataset.label||T('date'),a:inp.value,min:b.dataset.min||'',back,onDone:set,...(sc?{blocked:sc.closed,price:sc.price,note:sc.note}:{})})}
+    openCal({mode:'one',anchor:b,title:b.dataset.label||T('date'),a:inp.value,min:b.dataset.min||'',back,onDone:set,...(sc?{blocked:sc.closed,price:sc.price,note:sc.note,mark:sc.mark,keys:sc.keys}:{})})}
 });
 window.Cal={date,time,fmt,esc,range:o=>openCal(Object.assign({mode:'range'},o)),close,btnRange:(role,value,label)=>'<div class="k-f cal-k"><span>'+esc(label)+'</span>'+btn('range',0,fmt(value),' data-role="'+role+'" aria-label="'+esc(label+(value?' : '+fLong.format(parse(value)):''))+'"')+'</div>'};
 })();

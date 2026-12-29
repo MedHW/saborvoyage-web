@@ -122,7 +122,7 @@ function citiesTable(c){
 }
 function tconf(){const c=(SV().tarif||[]).find(x=>x.id==='conf')||{};return {lead_air:30,lead_city:30,lead_out:60,out_km:10,rate:7.7,short_on:'on',short_km:5,short_price:50,...c,cities:citiesTable(c),pairs:Array.isArray(c.pairs)?c.pairs:PAIRS0.map(p=>({...p})),special:Array.isArray(c.special)?c.special:SPECIAL0.map(r=>({...r}))}}
 /* trajets spéciaux : une extrémité = une ville entière (« c:Taghazout ») ou un lieu précis du catalogue (« p:aga ») */
-const spKey=e=>e&&e.v?(e.t==='place'?'p:':'c:')+e.v:'';
+const spKey=e=>e&&e.v?(e.t==='gid'?'g:':e.t==='place'?'p:':'c:')+e.v:'';
 function spOpts(cur){
   const P=Loc.list(),by={};P.forEach(l=>{(by[l.city]=by[l.city]||[]).push(l)});
   const cities=Loc.cities().map(x=>x.city).sort((a,b)=>a.localeCompare(b));
@@ -130,19 +130,20 @@ function spOpts(cur){
   return '<option value=""'+(cur?'':' selected')+'>Choisir…</option><optgroup label="Toute la ville">'+cities.map(c=>o('c:'+c,c+' (toute la ville)')).join('')+'</optgroup>'+
    '<optgroup label="Un lieu précis seulement">'+Object.keys(by).sort((a,b)=>a.localeCompare(b)).flatMap(c=>by[c].filter(l=>l.type!=='autre').map(l=>o('p:'+l.id,l.name+' · '+c))).join('')+'</optgroup>';
 }
-const spName=e=>e?(e.t==='place'?((Loc.list().find(l=>l.id===e.v)||{}).name||e.v):e.v):'';
+const gname=v=>{for(const r of (rawConf().special||[]))for(const e of [r.from,r.to])if(e&&e.t==='gid'&&e.v===v&&e.n)return e.n;return 'Lieu Google'};
+const spName=e=>e?(e.t==='gid'?(e.n||'Lieu Google'):e.t==='place'?((Loc.list().find(l=>l.id===e.v)||{}).name||e.v):e.v):'';
 /* Trajets spéciaux : une carte par trajet ; on en ouvre une pour la modifier (A.spOpen). Chaque extrémité : « Toute la ville » ou « Un lieu précis », avec recherche. */
 const nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const spTxt=k=>{const m=/^([cp]):(.+)$/.exec(k||'');return m?(m[1]==='p'?spName({t:'place',v:m[2]}):m[2]):''};
+const spTxt=k=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?gname(m[2]):m[1]==='p'?spName({t:'place',v:m[2]}):m[2]):''};
 function spRes(i,w){
-  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(cur.startsWith('p:')?'p':'c')),q=nz((A.spQ||{})[i+w]||'');
+  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(/^[pg]:/.test(cur)?'p':'c')),q=nz((A.spQ||{})[i+w]||'');
   const L=ty==='c'?Loc.cities().map(x=>x.city).sort((a,b)=>a.localeCompare(b)).filter(c=>!q||nz(c).includes(q)).map(c=>['c:'+c,c,'Tous les lieux de la ville'])
     :Loc.list().filter(l=>l.type!=='autre'&&(!q||nz(l.name+' '+l.city).includes(q))).sort((a,b)=>(a.type==='air'?0:1)-(b.type==='air'?0:1)||a.city.localeCompare(b.city)).map(l=>['p:'+l.id,l.name,l.city]);
   return L.slice(0,q?8:5).map(x=>'<li><button type="button" class="rr'+(x[0]===cur?' on':'')+'" data-act="sp-pick" data-i="'+i+'" data-w="'+w+'" data-v="'+esc(x[0])+'"><span>'+esc(x[1])+'</span><small>'+esc(x[2])+'</small></button></li>').join('')||'<li class="sp-none">Aucun résultat</li>';
 }
 function spEnd(i,w,lab){
-  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(cur.startsWith('p:')?'p':'c'));
-  return '<div class="sp-end rr"><div class="sp-el">'+lab+(cur&&cur.startsWith(ty+':')?' · <b>'+esc(spTxt(cur))+'</b>':'')+'</div><div class="sp-seg rr" role="group" aria-label="'+lab+'"><button type="button" class="rr'+(ty==='c'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="c">Toute la ville</button><button type="button" class="rr'+(ty==='p'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="p">Un lieu précis</button></div>'+
+  const r=A.ed.d.special[i],cur=r[w+'k']||'',ty=(r[w+'t']||(/^[pg]:/.test(cur)?'p':'c'));
+  return '<div class="sp-end rr"><div class="sp-el">'+lab+(cur&&(cur.startsWith(ty+':')||(ty==='p'&&cur.startsWith('g:')))?' · <b>'+esc(spTxt(cur))+'</b>':'')+'</div><div class="sp-seg rr" role="group" aria-label="'+lab+'"><button type="button" class="rr'+(ty==='c'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="c">Toute la ville</button><button type="button" class="rr'+(ty==='p'?' on':'')+'" data-act="sp-type" data-i="'+i+'" data-w="'+w+'" data-v="p">Un lieu précis</button></div>'+
    '<input class="sp-q rr" data-spq="'+i+w+'" type="search" autocomplete="off" placeholder="'+(ty==='c'?'Chercher une ville':'Chercher un aéroport, une gare, un quartier')+'" value="'+esc((A.spQ||{})[i+w]||'')+'"><ul class="sp-res" id="spr-'+i+w+'">'+spRes(i,w)+'</ul></div>';
 }
 function specialSec(d){
@@ -341,7 +342,7 @@ function editor(){
       '<section class="sv-sec"><h3>Paramètres de prix</h3><div class="sv-2">'+fld('En groupe, par personne (MAD)','g',d.g||'',{num:1,ph:'Facultatif',hint:'Si rempli, le client choisit Privée ou En groupe.'})+fld('Privée, prix (MAD)','p',d.p||'',{num:1,hint:'Prix fixe pour les personnes incluses. Sans frais par voyageur supplémentaire, c\'est un prix par personne.'})+
       fld('Personnes incluses dans le prix privé','pn',d.pn||'',{num:1,ph:'2',hint:'De 1 à ce nombre de personnes, le client paie le prix privé.'})+fld('Frais par voyageur supplémentaire (MAD)','pe',d.pe??'',{num:1,ph:'200',hint:'Pour chaque personne au-delà. Vide : le prix privé se compte par personne.'})+'</div></section>'+
       '<section class="sv-sec"><h3>Places</h3><div class="sv-2">'+
-      fld('Personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'En dessous, la réservation est refusée et le client voit une phrase d\'explication.'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div></section>'+
+      fld('Personnes minimum','min',d.min||'',{num:1,ph:'1',hint:'En dessous, la réservation est refusée et le client voit une phrase d\'explication.'})+fld('Personnes maximum','max',d.max||'',{num:1,ph:'20'})+'</div>'+fld('Places par jour','cap',d.cap||'',{num:1,ph:'Sans limite',hint:'Total de personnes acceptées chaque jour, en groupe et en privé. Le jour se ferme seul quand il est complet, et le site annonce les dernières places. Vide : sans limite.'})+'</section>'+
       '<section class="sv-sec"><h3>Réservation et fiche</h3>'+
       sel('Prise en charge','pick',d.pick||'',[['','Libre : le client écrit l\'hôtel ou l\'adresse'],['geo','Lieu Google : le client choisit son hébergement dans la liste, retour au même endroit']])+
       fld('Horaires proposés','slots',slotTxt(d.slots),{area:2,hint:'Un horaire par ligne (par exemple « Au lever du soleil »). Vide : pas de choix d\'horaire. Le client en choisit un à la réservation.'})+
@@ -535,7 +536,7 @@ async function save(){
     const sl=slotTxt(d.slots).split('\n').map(x=>x.trim()).filter(Boolean).slice(0,4).map((t,i)=>[(old.find(x=>x[1]===t)||[])[0]||'h'+(i+1),t]);
     const fx=String(d.pe??'').trim()!==''&&+d.pe>=0;
     if(fx&&!(Math.round(+d.pn)>=1)){toast('Indiquez combien de personnes sont incluses dans le prix privé.');return}
-    data={o,t:d.t==='att'?'att':'exc',...(fx?{pn:Math.min(20,Math.round(+d.pn)),pe:Math.round(+d.pe)}:{}),...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
+    data={o,t:d.t==='att'?'att':'exc',...(fx?{pn:Math.min(20,Math.round(+d.pn)),pe:Math.round(+d.pe)}:{}),...(d.nocode!==undefined?{nocode:!!d.nocode}:{}),...so,...(d.special?{special:true}:{}),...(mx>=1&&mx<20?{max:mx}:{}),...(Math.round(+d.cap)>=1?{cap:Math.min(500,Math.round(+d.cap))}:{}),...(mn>=2?{min:Math.min(mn,mx>=1?mx:20)}:{}),...(+d.g>0?{g:Math.round(+d.g)}:{}),...(dt(d.w)?{w:dt(d.w)}:{}),...(d.pick==='geo'?{pick:'geo'}:{}),...(sl.length?{slots:sl}:{}),
       ...(pr.on||pct?{promo:{on:!!pr.on,pct,label:dt(pr.label),from:dt(pr.from),to:dt(pr.to)}}:{}),
       n:d.n.trim(),d:(d.d||'').trim(),p:+d.p||0,s:(d.s||'').trim(),...((d.more||'').trim()?{more:d.more.trim()}:{}),inc:(d.inc||'').trim(),...((d.ninc||'').trim()?{ninc:d.ninc.trim()}:{}),ph:d.ph,prog:d.prog.filter(p=>(p[0]||p[1]||'').trim()).map(p=>[String(p[0]||'').trim(),String(p[1]||'').trim()])};
     id=id||freeId('exc',d.n);
@@ -544,7 +545,7 @@ async function save(){
       const nn=(v,df,lo,hi)=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?Math.max(lo,Math.min(hi,x)):df};
     const rate=nn(d.rate,7.7,0,1000);if(!(rate>0)){toast('Le prix par km doit être supérieur à 0.');return}
     data={rate,short_on:d.short_on==='off'?'off':'on',short_km:nn(d.short_km,5,1,50),short_price:Math.round(nn(d.short_price,50,1,100000)),cities:(d.cities||[]).filter(r=>String(r.rate??'')!==''||String(r.short??'')!==''||String(r.lead_city??'')!==''||String(r.lead_out??'')!=='').map(r=>({city:r.city,short:String(r.short??'')===''?'':Math.round(nn(r.short,50,1,100000)),rate:String(r.rate??'')===''?'':nn(r.rate,0,0,1000),lead_city:String(r.lead_city??'')===''?'':Math.round(nn(r.lead_city,30,0,10080)),lead_out:String(r.lead_out??'')===''?'':Math.round(nn(r.lead_out,60,0,10080))})),lead_air:Math.round(nn(d.lead_air,30,0,10080)),lead_city:Math.round(nn(d.lead_city,30,0,10080)),lead_out:Math.round(nn(d.lead_out,60,0,10080)),out_km:Math.round(nn(d.out_km,10,1,500)),
-      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=k=>{const m=/^([cp]):(.+)$/.exec(k||'');return m?{t:m[1]==='p'?'place':'city',v:m[2]}:null};return {from:e(r.fk),to:e(r.tk),price:Math.round(nn(r.price,0,0,99999)),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
+      pairs:(d.pairs||[]).map(p=>({a:String(p.a||'').trim(),b:String(p.b||'').trim(),km:Math.round(nn(p.km,0,0,5000))})).filter(p=>p.a&&p.b&&p.km>0),special:(d.special||[]).map(r=>{const e=k=>{const m=/^([cpg]):(.+)$/.exec(k||'');return m?(m[1]==='g'?{t:'gid',v:m[2],n:gname(m[2])}:{t:m[1]==='p'?'place':'city',v:m[2]}):null};return {from:e(r.fk),to:e(r.tk),price:Math.round(nn(r.price,0,0,99999)),both:String(r.both)!=='0'&&r.both!==false,on:String(r.on)!=='0'&&r.on!==false}}).filter(r=>r.from&&r.to&&r.price>0),places:d.places==='google'?'google':'',mult:Object.fromEntries(Object.entries(d.mult||{}).map(([k,v])=>[k,nn(v,0,0,20)]).filter(x=>x[1]>0))};
     }else{
       const bands=d.bands.map(b=>({km:Math.round(+b.km)||0,p:Object.fromEntries(Object.entries(b.p||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0))})).filter(b=>b.km>0).sort((x,y)=>x.km-y.km);
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}

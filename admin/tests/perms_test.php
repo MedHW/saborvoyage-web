@@ -283,10 +283,17 @@ $b = admin('recep'); [$c, $t] = $b->go("$A/contenu"); ok(!str_contains($t, 'x-at
 [$c] = $b->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "recepción: no lee el calendario de precios de una atracción ($c)");
 foreach (['jefe', 'gestor'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(str_contains($t, 'x-att-px--u') && str_contains($t, '77777'), "calendrier des attractions · $as lo recibe en Contenu"); }
 foreach (['lector', 'soloresa', 'nada'] as $as) { [$c, $raw] = admin($as)->go("$A/api/doc/px/x-att-px--u"); ok(!str_contains($raw, '77777'), "calendrier des attractions · $as sin precios ($c)"); }
+/* places réservées par jour : direction et lecture du contenu, jamais la réception ni un compte limité ; le site public ne reçoit ni noms ni total */
+$pxd = doc_get('exc', 'att-px'); doc_put('exc', 'att-px', ['cap' => 47] + $pxd, 'install');
+foreach (['jefe' => true, 'gestor' => true, 'lector' => true, 'soloresa' => false, 'nada' => false, 'recep' => false] as $as => $y) { [$c, $raw] = admin($as)->go("$A/api/exc-places?exc=att-px"); ok(($c === 200) === $y && str_contains($raw, '"cap":47') === $y && leaks($raw) === '', "places par jour · $as ($c)"); }
+[$c] = (new Nav)->go("$A/api/exc-places?exc=att-px"); ok($c === 401, "places par jour · sans session ($c)");
+[$c, $raw] = (new Nav)->go("$A/api/places?exc=att-px"); ok($c === 200 && !str_contains($raw, '47') && leaks($raw) === '' && !str_contains($raw, 'Dupont'), "places par jour · site public sans total ni noms ($c)");
+[$c, $raw] = (new Nav)->go("$A/api/catalogue"); if ($c === 200) ok(!str_contains($raw, '"cap":47'), 'catalogue public sans total de places');
 /* pestaña Admin de la app: el enlace de la recepción abre la administración limitada, y ahí tampoco ve ni toca los precios */
 $ap = app('recep'); [, , $lk] = $ap->go("$C/app/api/admin/link", ['_json' => true]); $sso = new Nav;
 $tok = preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] : ''; $sso->go("$A/sso?t=$tok");
 [$c, $t] = $sso->go("$A/contenu"); ok($c === 200 && !str_contains($t, '77777') && !str_contains($t, 'x-att-px'), 'app · pestaña Admin de recepción: Contenu sin precios de atracciones');
+[$c] = $sso->go("$A/api/exc-places?exc=att-px"); ok($c === 403, "app · pestaña Admin de recepción: plazas por día denegadas ($c)");
 [$c] = $sso->go("$A/api/doc/px/x-att-px--u"); ok($c === 403, "app · pestaña Admin de recepción: API de precios de atracciones denegada ($c)");
 [$c, $t] = $sso->go("$A/calendriers"); ok($c !== 200 || !str_contains((string)$t, 'id="cdr-plan"'), "app · pestaña Admin de recepción: sin planning ($c)");
 [$c, $t] = $sso->go("$A/calendriers/occ.json"); ok($c !== 200 && !str_contains((string)$t, '"blocks"'), "app · pestaña Admin de recepción: sin ocupación ($c)");
