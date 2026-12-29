@@ -406,6 +406,28 @@ function exc_fix900_migrate(bool $again = false): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_v1', gmdate('Y-m-d H:i:s') . ' · ' . count($old)]);
     } catch (Throwable $e) { error_log('exc_fix900_migrate: ' . $e->getMessage()); }
 }
+/** 29-12 (Mohamed) : les attractions reprennent leurs prix d'avant ; le 900 + 200 reste pour les excursions seulement.
+ *  Une attraction que exc_fix900_migrate() a passée à 900 / 2 / 200 et que personne n'a retouchée depuis retrouve son prix privé
+ *  par personne (meta `bak_exc_fix900`). Le prix en groupe n'a jamais changé. Une seule fois. */
+function exc_fix900_att_migrate(bool $again = false): void {
+    static $done = false;
+    if ($done && !$again) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_fix900_att_v1'])->fetch()) return;
+        $r = q('SELECT v FROM meta WHERE k=?', ['bak_exc_fix900'])->fetch();
+        if (!$r) return;   // le passage à 900 n'a pas encore eu lieu sur cette base : on réessaiera
+        $old = json_decode((string)$r['v'], true) ?: []; $n = 0;
+        foreach ($old as $id => $p) {
+            $d = doc_get('exc', (string)$id);
+            if (!$d || ($d['t'] ?? 'exc') !== 'att' || (float)$p <= 0) continue;
+            if ((float)($d['p'] ?? 0) != 900 || (int)($d['pn'] ?? 0) !== 2 || !isset($d['pe']) || (float)$d['pe'] != 200) continue;
+            $d['p'] = $p; unset($d['pn'], $d['pe']);
+            doc_put('exc', (string)$id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_att_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_fix900_att_migrate: ' . $e->getMessage()); }
+}
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -526,6 +548,20 @@ function exc_diner_migrate(): void {
 }
 
 /* Plateau du Kik : minimum 2 personnes (champ « min »), posé une seule fois sur la fiche existante sans toucher au reste (marqueur « kik_min »). */
+/* Trajet spécial demandé le 28-12 : Essaouira (toute la ville) → Le Domaine Limoune (Agadir, lieu Google), 1500 MAD, tous véhicules, sens aller. Posé une seule fois (meta « sp_limoune »). */
+function sp_limoune_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['sp_limoune'])->fetch()) return;
+        $c = doc_get('tarif', 'conf') ?? [];
+        $list = is_array($c['special'] ?? null) ? $c['special'] : [['from' => ['t' => 'city', 'v' => 'Taghazout'], 'to' => ['t' => 'place', 'v' => 'aga'], 'price' => 300, 'both' => true, 'on' => true]];
+        $list[] = ['from' => ['t' => 'city', 'v' => 'Essaouira'], 'to' => ['t' => 'gid', 'v' => 'ChIJlxJY89bZsw0R0bBGBcF3FA4', 'n' => 'Le Domaine Limoune'], 'price' => 1500, 'both' => false, 'on' => true];
+        $c['special'] = $list; doc_put('tarif', 'conf', $c, 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['sp_limoune', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('sp_limoune_migrate: ' . $e->getMessage()); }
+}
 function exc_kikmin_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -668,12 +704,14 @@ function doc_all(): array {
     exc_diner_migrate();
     exc_sunset_migrate();
     exc_kikmin_migrate();
+    sp_limoune_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
     exc_fix900_migrate();
+    exc_fix900_att_migrate();
     geo_seed_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
     $o = array_fill_keys(KINDS, []);

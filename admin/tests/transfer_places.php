@@ -49,6 +49,6 @@ $s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 
 ok($s['reject'] !== null, 'distance 3 km pour 140 km de ligne droite : refusé');
 $s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 31.63, 'lng' => -7.98, 'name' => 'B'], 170, 300, 7.7, 1.0);
 ok($s['reject'] !== null, 'prix 300 MAD pour 170 km : refusé');
-$s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 31.63, 'lng' => -7.98, 'name' => 'B'], 170, 1000, 7.7, 1.0);
+$s = transfer_sanity(['lat' => 30.92, 'lng' => -6.89, 'name' => 'A'], ['lat' => 31.63, 'lng' => -7.98, 'name' => 'B'], 170, 800, 7.7, 1.0);
 ok($s['reject'] === null && $s['alerts'], 'prix bas mais plausible : créé avec alerte rouge');
 echo $fail ? "\n$fail échec(s)\n" : "\nOK\n"; exit($fail ? 1 : 0);

@@ -192,17 +192,6 @@ if (str_starts_with($path, '/app/api/')) {
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''), (string)($in['role'] ?? 'driver'));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
-    if ($api === 'team/pw' && $method === 'POST') {   // direction: nouveau mot de passe d'un compte, sauf propriétaire et soi-même (contrôlé dans app_acct_target)
-        [$ok, $err] = app_acct_pw($au, (int)($in['id'] ?? 0), (string)($in['password'] ?? ''));
-        $ok ? json_out(['ok' => true, 'accts' => app_acct_list($au)]) : json_out(['error' => $err], $err === 'forbidden' ? 403 : 400);
-    }
-    if ($api === 'team/rank' && $method === 'POST') {   // changement de rang : seulement vers le bas, vérifié dans app_acct_rank
-        [$ok, $err] = app_acct_rank($au, (int)($in['id'] ?? 0), (string)($in['rank'] ?? ''));
-        $ok ? json_out(['ok' => true, 'accts' => app_acct_list($au)]) : json_out(['error' => $err], $err === 'forbidden' ? 403 : 400);
-    }
-    if ($api === 'team/del' && $method === 'POST') {   // retirer = désactiver ; l'historique reste
-        app_acct_del($au, (int)($in['id'] ?? 0)) ? json_out(['ok' => true, 'accts' => app_acct_list($au)]) : json_out(['error' => 'forbidden'], 403);
-    }
     if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
@@ -255,6 +244,15 @@ if (str_starts_with($path, '/app/api/')) {
         } catch (TaskError $e) { json_out(['error' => $e->getMessage()], $e->http); }
     }
     if ($api === 'reviews' && $method === 'GET') { if (!tc_sees_money($au)) json_out(['error' => 'forbidden'], 403); json_out(['tasks' => task_list('sent')]); }
+    /* --- solde encaissé sur place : direction seulement (ceux qui voient les montants), jamais réception, coordination ni chauffeur --- */
+    if ($api === 'collect') {
+        if ($method !== 'POST') json_out(['error' => 'method'], 405);
+        if (!tc_sees_money($au) || !tc_can_edit($au)) json_out(['error' => 'forbidden'], 403);
+        $ref = (string)($in['ref'] ?? ''); $b = preg_match('/^SV-[A-Z0-9]{7}$/', $ref) ? booking_get($ref) : null;
+        if (!$b) json_out(['error' => 'notfound'], 404);
+        $res = booking_collect($b, (string)($in['how'] ?? ''), ['id' => null, 'username' => 'cal:' . $au['username'], 'name' => tc_label($au)], 'depuis l\'application');
+        isset($res['ok']) ? json_out(['ok' => true]) : json_out(['error' => $res['err']], isset(B_COLLECT[(string)($in['how'] ?? '')]) ? 409 : 400);
+    }
     /* --- actions sur un service --- */
     if (in_array($api, ['start', 'finish', 'ping', 'assign', 'time', 'msg', 'issue', 'note', 'cico'], true) && $method === 'POST') {
         $ev = (string)($in['ev'] ?? '');

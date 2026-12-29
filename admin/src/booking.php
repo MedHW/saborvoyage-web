@@ -237,9 +237,25 @@ function tarif_conf(): array {
     $special = [];
     $sp0 = is_array($c['special'] ?? null) ? $c['special'] : array_map(fn($p) => ['from' => ['t' => $p[0], 'v' => $p[1]], 'to' => ['t' => $p[2], 'v' => $p[3]], 'price' => $p[4], 'both' => $p[5], 'on' => true], TARIF_DEFAULT_SPECIAL);
     foreach ($sp0 as $r) {
-        $end = function ($e) { $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
+        $end = function ($e) {
+            if (($e['t'] ?? '') === 'gid') { $v = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($e['v'] ?? '')); return strlen($v) < 8 ? null : ['t' => 'gid', 'v' => substr($v, 0, 200), 'n' => mb_substr(trim((string)($e['n'] ?? '')), 0, 80)]; }   /* un lieu Google précis (identifiant Google, rayon 400 m) */
+            $t = ($e['t'] ?? '') === 'place' ? 'place' : 'city'; $v = $t === 'place' ? preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($e['v'] ?? ''))) : trim((string)($e['v'] ?? '')); return $v === '' ? null : ['t' => $t, 'v' => mb_substr($v, 0, 60)]; };
         $f = $end($r['from'] ?? []); $t = $end($r['to'] ?? []); $pr = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
         if ($f && $t && $pr > 0 && $pr < 100000) $special[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => !in_array($r['both'] ?? true, [false, 0, '0', 'off', 'non'], true), 'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
+    }
+    /* Supplément « hôtels de luxe » (admin : Transferts > Hôtels de luxe) : un montant ajouté à chaque trajet dont le départ OU l'arrivée est l'un de ces lieux.
+       Chaque lieu = un point (lat, lng) et un rayon en mètres ; 'ref' = le même hôtel dans le catalogue du site (ses coordonnées comptent aussi). */
+    $lx = is_array($c['lux'] ?? null) ? $c['lux'] : [];
+    $lxp = (int)round((float)str_replace(',', '.', (string)($lx['price'] ?? 50)));
+    $lux = ['on' => !in_array($lx['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'price' => $lxp > 0 && $lxp < 100000 ? $lxp : 50, 'list' => []];
+    foreach (is_array($lx['list'] ?? null) ? array_slice($lx['list'], 0, 200) : [] as $r) {
+        if (!is_array($r)) continue;
+        $la = (float)($r['lat'] ?? 0); $ln = (float)($r['lng'] ?? 0); $nm = s_clean($r['n'] ?? '', 80);
+        if ($nm === '' || !($la > 20 && $la < 37 && $ln > -18 && $ln < 0)) continue;
+        $own = (int)round((float)str_replace(',', '.', (string)($r['price'] ?? 0)));
+        $lux['list'][] = ['n' => $nm, 'lat' => round($la, 6), 'lng' => round($ln, 6), 'r' => max(50, min(1000, (int)round((float)($r['r'] ?? 200)) ?: 200)),
+                          'price' => $own > 0 && $own < 100000 ? $own : null, 'ref' => preg_replace('/[^a-z0-9_-]/', '', strtolower((string)($r['ref'] ?? ''))),
+                          'on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true)];
     }
     /* coefficient par véhicule appliqué au prix au km (1 = le tarif de base) ; vide = calculé d'après les tranches fixes */
     $mult = [];
@@ -256,7 +272,7 @@ function tarif_conf(): array {
                         'lead_city' => $lc !== null && $lc >= 0 ? (int)min(10080, round($lc)) : null, 'lead_out' => $lo !== null && $lo >= 0 ? (int)min(10080, round($lo)) : null];
     }
     return ['cities' => $cities, 'lead_air' => $n('lead_air', 30, 0, 10080), 'lead_city' => $n('lead_city', 30, 0, 10080), 'lead_out' => $n('lead_out', 60, 0, 10080), 'out_km' => $n('out_km', 10, 1, 500),
-            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs, 'special' => $special, 'mult' => $mult,
+            'rate' => $rate > 0 && $rate < 1000 ? $rate : 7.7, 'pairs' => $pairs, 'special' => $special, 'lux' => $lux, 'mult' => $mult,
             /* trajet très court dans une même ville (hors aéroport) : prix fixe unique, tous véhicules */
             'short_on' => !in_array($c['short_on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'short_km' => max(1, min(50, (float)str_replace(',', '.', (string)($c['short_km'] ?? 5)) ?: 5)),
             'short_price' => (int)max(1, min(100000, round((float)str_replace(',', '.', (string)($c['short_price'] ?? 50)) ?: 50)))];
@@ -283,6 +299,7 @@ function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airpo
 /** Un extrémité de trajet (ville entière ou lieu du catalogue) correspond-elle à ce point ? $city = ville du point (city_of). */
 function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
     if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
+    if ($e['t'] === 'gid') { $ll = google_place_lookup($e['v']); return is_array($ll) && count($ll) === 2 && meters_between($la, $ln, $ll[0], $ll[1]) <= 400; }   /* coordonnées vérifiées par le serveur (cache puis Google) */
     $b = loc_base()[$e['v']] ?? null;
     return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
 }
@@ -295,6 +312,28 @@ function special_fare(array $conf, float $la1, float $ln1, float $la2, float $ln
         if ($r['both'] && tarif_end_at($r['from'], $la2, $ln2, $c2) && tarif_end_at($r['to'], $la1, $ln1, $c1)) return $r['price'];
     }
     return null;
+}
+/** Distance à vol d'oiseau, en mètres. */
+function meters_between(float $la1, float $ln1, float $la2, float $ln2): float {
+    $r = fn($x) => $x * M_PI / 180; $h = sin($r($la2 - $la1) / 2) ** 2 + cos($r($la1)) * cos($r($la2)) * sin($r($ln2 - $ln1) / 2) ** 2;
+    return 2 * 6371000 * asin(min(1, sqrt($h)));
+}
+/** Supplément « hôtel de luxe » d'un trajet : ['c' => dirhams, 'n' => nom de l'hôtel] ou null. Compté UNE fois par trajet, même si les deux bouts sont dans la liste (le plus élevé des deux).
+ *  Décidé d'après les coordonnées que le serveur a vérifiées, jamais d'après le nom envoyé par le navigateur. */
+function lux_fare(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?array {
+    $lx = $conf['lux'] ?? null; if (!$lx || !$lx['on'] || !$lx['list']) return null;
+    $best = null; $base = null;
+    foreach ($lx['list'] as $h) {
+        if (!$h['on']) continue;
+        $pts = [[$h['lat'], $h['lng']]];
+        if ($h['ref'] !== '') { $base ??= loc_base(); if (isset($base[$h['ref']])) $pts[] = [$base[$h['ref']]['lat'], $base[$h['ref']]['lng']]; }
+        $hit = false;
+        foreach ($pts as $p) foreach ([[$la1, $ln1], [$la2, $ln2]] as $e) if (meters_between($p[0], $p[1], $e[0], $e[1]) <= $h['r']) { $hit = true; break 2; }
+        if (!$hit) continue;
+        $c = $h['price'] ?? $lx['price'];
+        if ($best === null || $c > $best['c']) $best = ['c' => $c, 'n' => $h['n']];
+    }
+    return $best;
 }
 function near_rak_airport(float $la, float $ln): bool { $r = loc_base()['rak'] ?? null; return $r && haversine_km([$la, $ln], [$r['lat'], $r['lng']]) / 1.3 <= 3; }
 /** Kilomètres par la route. Ordre : tarif entre deux villes fixé dans l'admin, cache, Google/openrouteservice (clés), OSRM public, estimation sur la carte. Retourne [km, minutes, source]. */
@@ -355,7 +394,9 @@ function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $lead = near_rak_airport($la1, $ln1) || near_rak_airport($la2, $ln2) ? $conf['lead_air']
           : ($inter || $km >= $conf['out_km'] ? ($own['lead_out'] ?? $conf['lead_out']) : ($own['lead_city'] ?? $conf['lead_city']));
     $sp = special_fare($conf, $la1, $ln1, $la2, $ln2);
-    return ['rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
+    $lux = lux_fare($conf, $la1, $ln1, $la2, $ln2);
+    return ['lux' => $lux ? $lux['c'] : 0, 'lux_n' => $lux ? $lux['n'] : '',   /* supplément hôtel de luxe, par trajet, en plus de n'importe quel tarif */
+            'rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
             'special' => $sp !== null,   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
             'short' => $sp ?? short_fare($conf, $c1, $inter, $km, near_airport($la1, $ln1) || near_airport($la2, $ln2))];
 }
@@ -368,11 +409,13 @@ function vehicle_mult(array $conf, array $fleet, array $tarifs, string $vid): fl
     foreach ($tarifs as $bands) foreach ($bands as $b) { $a = (float)($b['p'][$ref] ?? 0); $c = (float)($b['p'][$vid] ?? 0); if ($a > 0 && $c > 0) { $sum += $c / $a; $n++; } }
     return $n ? round($sum / $n * 20) / 20 : 1.0;
 }
+/** Trajets entre villes : prix au km DÉGRESSIF (7,0 jusqu'à 100 km, 5,5 jusqu'à 200 km, 3,5 au-delà), avec le tarif au km de la ville comme échelle (7,7 = tarif de base). Renvoie des « km équivalents au tarif au km ». */
+function km_equiv(float $km): float { $a = min($km, 100); $b = max(0, min($km, 200) - 100); $c = max(0, $km - 200); return ($a * 7.0 + $b * 5.5 + $c * 3.5) / 7.7; }
 function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate, ?int $short = null, float $mult = 1.0): int {
     if ($short !== null) return $short;   /* court trajet dans une ville : prix fixe, prioritaire sur les tranches */
     usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
     if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
-    return (int)round($km * $rate * $mult);
+    return (int)round(km_equiv($km) * $rate * $mult);
 }
 function norm_txt(string $s): string { return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s))); }
 function km_between(array $a, array $b): float { return haversine_km([$a['lat'], $a['lng']], [$b['lat'], $b['lng']]) / 1.3; }
@@ -513,9 +556,9 @@ function transfer_sanity(array $from, array $to, int $km, int $price, float $rat
     if ($raw >= 20 && $src !== 'pair' && $km < $raw * 0.85) return ['reject' => $mal, 'alerts' => []];                    /* la route ne peut pas être plus courte que la ligne droite */
     if ($raw >= 20 && $km > $raw * 2.6) $res['alerts'][] = 'Distance par la route (' . $km . ' km) très supérieure à la ligne droite (' . round($raw) . ' km) : vérifier l\'itinéraire.';
     if ($km >= 40) {                                                                                      /* prix plancher : au moins la moitié du tarif au km */
-        $floor = $km * $rate * $mult * 0.5;
+        $floor = km_equiv($km) * $rate * $mult * 0.5;
         if ($price < $floor) return ['reject' => $mal, 'alerts' => []];
-        if ($price < $km * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
+        if ($price < km_equiv($km) * $rate * $mult * 0.8) $res['alerts'][] = 'Prix (' . $price . ' MAD) bas pour ' . $km . ' km : vérifier le trajet.';
     }
     return $res;
 }
@@ -609,12 +652,13 @@ function price_booking(array $in): array {
         $san = $ti['special'] ? ['reject' => null, 'alerts' => []] : transfer_sanity($from, $to, $km, $p, $ti['rate'], $vm, (string)$ti['src']);   /* prix fixé à la main dans l'admin : pas de contrôle au km */
         if ($san['reject']) throw new BookingError($san['reject'], 400, ['code' => 'place']);
         $from['alert'] = array_merge($from['alert'], $san['alerts']);
-        $one = (int)round($p * 100); $back = (int)round($pb * 100);
+        $lux = (int)$ti['lux'];   /* supplément hôtel de luxe : ajouté après les contrôles de prix, une fois par trajet (donc deux fois pour un aller-retour) */
+        $one = (int)round(($p + $lux) * 100); $back = (int)round(($pb + $lux) * 100);
         return ['kind' => 'transfer', 'item_id' => $v['id'], 'unit_id' => '', 'label' => $from['name'] . ' → ' . $to['name'] . ($ret ? ' (aller-retour)' : ''), 'starts' => $d, 'ends' => $ret ? $rd : $d,
                 'total_c' => $one + ($ret ? $back : 0),
                 'details' => ['tkind' => $tk, 'from' => ['name' => $from['name'], 'city' => $from['city'], 'lat' => $from['lat'], 'lng' => $from['lng'], 'src' => $from['src']], 'to' => ['name' => $to['name'], 'city' => $to['city'], 'lat' => $to['lat'], 'lng' => $to['lng'], 'src' => $to['src']], 'date' => $d, 'time' => $t, 'trip' => $ret ? 'ret' : 'one', 'rdate' => $rd, 'rtime' => $rt, 'passengers' => $n,
                               'alerts' => array_merge($from['alert'], $to['alert']), 'notes' => array_merge($from['note'], $to['note']), 'map' => map_link($from, $to),
-                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back]];
+                              'vehicle' => $v['id'], 'vehicle_label' => $v['n'], 'flight' => s_clean($in['flight'] ?? '', 20), 'child_seats' => max(0, min(4, (int)($in['seat'] ?? 0))), 'km' => $km, 'km_src' => $dsrc, 'one_way_c' => $one, 'back_c' => $back] + ($lux > 0 ? ['lux_c' => $lux * 100, 'lux_n' => (string)$ti['lux_n']] : [])];
     }
     throw new BookingError('Type de réservation inconnu.');
 }
@@ -727,6 +771,41 @@ function booking_get(string $ref): ?array {
     $b['d'] = json_decode((string)$b['details'], true) ?: [];
     return $b;
 }
+/* ---------- Solde encaissé sur place (espèces, TPE, virement) ----------
+   Une seule porte pour l'administration, l'application et la validation d'un service : la règle est ici, sur le serveur. */
+const B_COLLECT = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement'];
+function ensure_collect_columns(): void {
+    static $ok = false; if ($ok) return; $ok = true;
+    try { db()->query('SELECT balance_how FROM bookings LIMIT 1'); } catch (Throwable $e) {
+        foreach (['balance_how VARCHAR(10) NULL', 'balance_by VARCHAR(80) NULL'] as $c) { try { db()->exec('ALTER TABLE bookings ADD COLUMN ' . $c); } catch (Throwable $e2) {} }
+    }
+}
+/** Marque le reste d'une réservation comme encaissé sur place. $by : ['id','username','name'] de la personne de la direction. $note : précision pour l'historique.
+    Retourne ['ok' => message] ou ['err' => message]. N'encaisse jamais deux fois (UPDATE conditionnel). */
+function booking_collect(array $b, string $how, array $by, string $note = ''): array {
+    if (!isset(B_COLLECT[$how])) return ['err' => 'Choisissez le mode d\'encaissement.'];
+    ensure_collect_columns(); $now = now_utc(); $rest = max(0, (int)$b['total_c'] - (int)$b['paid_c']);
+    $who = mb_substr((string)(($by['name'] ?? '') ?: ($by['username'] ?? '')), 0, 80);
+    $n = q("UPDATE bookings SET balance_paid_at=?, balance_how=?, balance_by=?, updated_at=? WHERE id=? AND status='paid' AND balance_paid_at IS NULL AND paid_c<total_c", [$now, $how, $who, $now, $b['id']])->rowCount();
+    if (!$n) return ['err' => 'Rien à encaisser : le solde est déjà marqué comme encaissé.'];
+    audit('solde_encaisse', ['id' => $by['id'] ?? null, 'username' => (string)($by['username'] ?? '')], 'booking', (string)$b['ref'], money($rest, (string)($b['currency'] ?: 'MAD')) . ' encaissés sur place · ' . B_COLLECT[$how] . ($note !== '' ? ' · ' . $note : ''));
+    $ok = 'Solde marqué comme encaissé.';
+    try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
+    if (function_exists('app_rev_bump')) app_rev_bump();
+    return ['ok' => $ok];
+}
+/** À la validation d'un service par la direction : si le chauffeur a déclaré avoir encaissé tout le reste (espèces ou TPE), la réservation passe « solde encaissé » sans second geste. */
+function booking_collect_from_task(string $ref, array $by): void {
+    if (!preg_match('/^SV-[A-Z0-9]{7}$/', $ref)) return;
+    $b = booking_get($ref); if (!$b || $b['status'] !== 'paid' || !empty($b['balance_paid_at'])) return;
+    $rest = (int)$b['total_c'] - (int)$b['paid_c']; if ($rest <= 0) return;
+    $rows = q("SELECT r.cat, r.amount, r.by_name FROM app_rec r JOIN app_task t ON t.ev=r.ev WHERE r.kind='pay' AND r.cat IN ('cash','card') AND t.status='ok' AND (r.ev=? OR r.ev LIKE ?) ORDER BY r.id", [$ref, $ref . '-%'])->fetchAll();
+    $got = 0; $how = ''; $drv = '';
+    foreach ($rows as $r) { $got += (int)$r['amount']; $how = (string)$r['cat']; $drv = (string)$r['by_name']; }
+    if ($got < $rest) return;   // encaissement partiel ou « n'a pas payé » : la direction tranche à la main
+    booking_collect($b, $how, $by, 'déclaré par ' . ($drv !== '' ? $drv : 'le chauffeur') . ', validé au suivi');
+}
+
 function booking_view_status(array $b): string {
     if ($b['status'] === 'pending' && strtotime($b['created_at'] . ' UTC') < time() - 60 * (int)pay_cfg()['expire_minutes']) return 'expired';
     return $b['status'];
