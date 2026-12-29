@@ -1,26 +1,27 @@
 /* Offres flash : bandeau d'or qui défile sous l'en-tête, tiroir par catégorie, pastilles sur les cartes.
    Or de l'offre : #C49A47, ombre #8A6A24, lumière #E6C77E. Il vit avec le papier, l'encre et l'argile du look « sobre ». */
 :root{--fl:#C49A47;--fl-d:#8A6A24;--fl-l:#E6C77E}
-#flashband{position:relative;z-index:30;display:flex;align-items:stretch;height:40px;background:linear-gradient(90deg,#8A6A24,#C49A47 22%,#E6C77E 50%,#C49A47 78%,#8A6A24);background-size:200% 100%;animation:fl-sh 14s linear infinite;color:#1A1512;font:600 13.5px/1 var(--k-font,'Plus Jakarta Sans',system-ui,sans-serif);overflow:hidden}
+#flashband{position:relative;z-index:30;display:flex;align-items:stretch;height:40px;background:#C9A24B;color:#1A1512;font:600 13.5px/1 var(--k-font,'Plus Jakarta Sans',system-ui,sans-serif);overflow:hidden}
 #flashband[hidden]{display:none}
 @keyframes fl-sh{to{background-position:-200% 0}}
-.fl-l,.fl-r{flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;background:rgba(26,21,18,.9);color:#E6C77E;font:700 11.5px/1 inherit;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;border:0;transition:background .2s}
-.fl-l:hover,.fl-r:hover,.fl-l:focus-visible,.fl-r:focus-visible{background:#000}
-.fl-r em{font-style:normal;background:#C49A47;color:#1A1512;border-radius:99px;min-width:20px;height:20px;display:grid;place-items:center;font-size:11.5px;letter-spacing:0}
+.fl-l,.fl-r{flex:none;display:flex;align-items:center;gap:8px;padding:0 18px;background:transparent;color:#1A1512;font:700 11.5px/1 inherit;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;border:0;transition:background .2s}
+.fl-l{border-inline-end:1px solid rgba(26,21,18,.28)}.fl-r{border-inline-start:1px solid rgba(26,21,18,.28)}
+.fl-l:hover,.fl-r:hover,.fl-l:focus-visible,.fl-r:focus-visible{background:rgba(26,21,18,.09)}
+.fl-r em{font-style:normal;background:#1A1512;color:#C9A24B;border-radius:99px;min-width:20px;height:20px;display:grid;place-items:center;font-size:11.5px;letter-spacing:0}
 .fl-r{letter-spacing:.08em}
 .fl-tw{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
 .fl-st{position:relative;height:100%;--fl-dx:90px}
 html.rtl .fl-st{--fl-dx:-90px}
 html.rtl .fl-l,html.rtl .fl-r{line-height:1.6}
-.fl-i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px;color:inherit;text-decoration:none;white-space:nowrap;opacity:0;visibility:hidden;transform:translateX(var(--fl-dx));transition:transform .9s cubic-bezier(.22,.8,.24,1),opacity .7s ease,visibility 0s .9s}
+.fl-i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 14px;color:inherit;font-size:13px;text-decoration:none;white-space:nowrap;opacity:0;visibility:hidden;transform:translateX(var(--fl-dx));transition:transform .9s cubic-bezier(.22,.8,.24,1),opacity .7s ease,visibility 0s .9s}
 .fl-i.on{opacity:1;visibility:visible;transform:none;transition:transform .9s cubic-bezier(.22,.8,.24,1),opacity .7s ease .15s,visibility 0s}
 .fl-i.gone{opacity:0;visibility:visible;transform:translateX(calc(var(--fl-dx) * -1));transition:transform .9s cubic-bezier(.55,0,.8,.4),opacity .6s ease,visibility 0s 1s}
 .fl-i .fl-t{overflow:hidden;text-overflow:ellipsis;max-width:34vw}
 .fl-i:hover .fl-t{text-decoration:underline;text-underline-offset:3px}
 .fl-ic{display:grid;place-items:center;opacity:.8}
-.fl-t{font-weight:700}.fl-w{opacity:.75;font-weight:500}
+.fl-t{font-weight:700}.fl-w{opacity:.8;font-weight:500}
 .fl-p{font-weight:800}
-.fl-i .fl-p{background:#1A1512;color:#E6C77E;border-radius:3px;padding:4px 7px;font-size:12px}
+.fl-i .fl-p{background:#1A1512;color:#E6C77E;border-radius:3px;padding:5px 8px;font-size:12.5px;line-height:1}
 .fl-cd{font-variant-numeric:tabular-nums;font-weight:700;opacity:.9}
 /* tiroir */
 .fl-dr{position:fixed;inset:0;z-index:80;pointer-events:none;visibility:hidden}
@@ -65,7 +66,7 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
   .fl-dw header{padding-top:12px}
 }
 @media(prefers-reduced-motion:reduce){
-  #flashband,.fl-badge{animation:none}
+  .fl-badge{animation:none}
   .fl-i,.fl-i.on,.fl-i.gone{transition:none;transform:none}
   .fl-dw,.fl-sc{transition:none}.fl-o{animation:none}
 }
