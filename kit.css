@@ -151,3 +151,10 @@
 
 .k-ac{position:relative}.k-list{left:0;right:0;width:100%;max-height:260px}.k-list li{align-items:flex-start}.k-slots .k-opt b{font-weight:600}
 .k-meth-note{font-size:14px;margin:-2px 0 12px;opacity:.8}
+
+/* places restantes et offre flash du jour choisi */
+.k-cn{margin:6px 0 0}
+.k-seat,.k-flash{margin:0 0 14px;padding:10px 12px;border-radius:calc(var(--k-r,16px) / 2);background:#F3EDE3;color:#4A4038;font-size:14px;line-height:1.4}
+.k-seat.few{background:#F8E6DD;color:#8F3B1F;font-weight:600}
+.k-flash{background:#F7EED8;color:#6B4E12}
+.k-flash time{font-variant-numeric:tabular-nums;font-weight:600}

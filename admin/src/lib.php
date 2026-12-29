@@ -752,6 +752,7 @@ function catalogue(): array {
     $px = [];
     foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
+    foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
     $d['rev'] = array_values(array_filter(array_map(function ($r) {

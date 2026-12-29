@@ -157,6 +157,8 @@ jobs:
         run: php admin/tests/promo_att_test.php
       - name: Attractions (calendrier de prix, réception exclue)
         run: php admin/tests/exc_px_test.php
+      - name: Excursions (places par jour, fermeture automatique)
+        run: php admin/tests/exc_places_test.php
       - name: Logements (hausses automatiques été et fêtes, parité px.js)
         run: php admin/tests/surge_test.php
       - name: Publicité (fichier de la plateforme, lien campagne, direction uniquement)
