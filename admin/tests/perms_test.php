@@ -1006,8 +1006,8 @@ $old = function (string $u, string $path, string $ref = 'https://localhost/') us
     $t = $rq('login', ['username' => $u, 'password' => PW, 'native' => true], [])['tok'] ?? ''; return $rq($path, null, ["X-SV-Token: $t"]);
 };
 $modo(false); db()->exec('DELETE FROM attempts');
-foreach (['mohamed', 'hamza'] as $w) {
-    $r = $old($w, 'day'); $bz = $w === 'hamza' && appshell_busy(q("SELECT * FROM cal_users WHERE username='hamza'")->fetch());
+foreach (['mohamed', 'recep', 'chofer', 'otro'] as $w) {
+    $r = $old($w, 'day'); $bz = appshell_busy(q('SELECT * FROM cal_users WHERE username=?', [$w === 'recep' ? 'recep.app' : $w])->fetch());
     ok($bz ? $r['role'] === 'driver' : ($r['tabs'] === ['day'] && array_column($r['services'], 'id') === ['maj'] && $r['drivers'] === [] && $r['admin_url'] === ''), "versión obligatoria · $w con el paquete antiguo: " . ($bz ? 'tiene un servicio entre manos y sigue trabajando' : 'solo la tarjeta, sin datos'));
     ok(($old($w, 'day', 'https://app.saborvoyage.com/')['tabs'] ?? []) !== ['day'] && ($old($w, 'day', "$C/app")['tabs'] ?? []) !== ['day'], "versión obligatoria · $w con la app nueva o en la web: nada cambia");
 }
