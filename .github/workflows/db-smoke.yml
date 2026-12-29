@@ -128,6 +128,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/teamcal_test.php
+      - name: Attribuer un chauffeur depuis la réservation (interne et externe)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/assign_test.php
       - name: Application chauffeurs et direction (services, avis, alertes, VAPID)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4

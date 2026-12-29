@@ -27,10 +27,7 @@ function dcr_assign(string $ref, string $who, array $u): bool {
     $b = booking_get($ref); if (!$b || $who === '') return false; $d = json_decode((string)$b['details'], true) ?: [];
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac']; $ok = true;
     foreach (dcr_events($ref, $b['kind'], ($d['trip'] ?? '') === 'ret') as $ev) {
-        [$done] = tc_assign($as, $ev, $who); $ok = $ok && $done;
-        if ($done && ($dr = app_driver_user($who)) && ($sv = array_values(array_filter(app_services(str_ends_with($ev, '-back') ? (string)$d['rdate'] : (string)$b['starts_on']), fn($x) => $x['id'] === $ev)))) {
-            $x = $sv[0]; app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($as));
-        }
+        [$done] = svc_assign($as, $ev, $who); $ok = $ok && $done;
     }
     return $ok;
 }
