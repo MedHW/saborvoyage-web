@@ -487,8 +487,8 @@ function draw(){
   root.classList.toggle('ro',!canStore());
   const y=scrollY,old=root.querySelector('.sv-tabs'),tx=old?old.scrollLeft:0,view=A.tab+(A.ed?'/'+A.ed.kind+'/'+(A.ed.id||'new'):''),fresh=draw.view!==view;draw.view=view;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
-   '<div class="sv-body'+(A.tab==='px'&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['dp','Disponibilité'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px','dp'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<div class="sv-body'+((A.tab==='px'||A.tab==='dp')&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='dp'?DSP.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.ed&&A.ed.snap==null)A.ed.snap=JSON.stringify(A.ed.d);
   const tabs=root.querySelector('.sv-tabs'),on=tabs.querySelector('.on');tabs.scrollLeft=tx;   // l'onglet actif reste visible sur téléphone
   if(fresh&&on&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollTo({left:on.offsetLeft-(tabs.clientWidth-on.offsetWidth)/2,behavior:old?'smooth':'auto'});

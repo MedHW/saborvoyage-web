@@ -705,6 +705,7 @@ $accDoc = fn() => doc_get('acc', 'majorelle');
 $base = $accDoc(); $u0 = $base['units'][0]; $ph0 = $u0['ph']; $p0 = $u0['p'];
 $edit = $base; $edit['units'][0]['about'] = str_repeat('é', 300); $edit['units'][0]['loc'] = ' Corail 27 '; $edit['units'][0]['geo'] = ['lat' => 31.6, 'lng' => -8.0, 'url' => 'https://evil.test/x'];
 $edit['units'][1]['geo'] = ['lat' => 48.8, 'lng' => 2.3, 'url' => ''];   // fuera de Marruecos
+$edit['units'][0] += ['lead' => 99, 'cut' => 12, 'from' => '2031-02-31', 'ahead' => 6];   // regla de reserva del apartamento (pestaña Disponibilité): el servidor la limpia
 foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) {
     $b = admin($as); preg_match('/"csrf":"([^"]+)"/', $b->go("$A/logements")[1] . $b->go("$A/contenu")[1], $m);
     $payload = $edit; $payload['units'][0]['n'] = "U-$as";
@@ -716,6 +717,7 @@ foreach (['jefe' => 200, 'recep' => 200, 'lector' => 403, 'soloresa' => 403, 'na
         ok(mb_strlen($u['about']) === 220 && $u['loc'] === 'Corail 27', "ficha de apartamento · $as: descripción y repère limpiados");
         ok(($u['geo']['lat'] ?? 0) == 31.6 && $u['geo']['url'] === '', "ficha de apartamento · $as: posición con URL ajena descartada");
         ok(!isset($d['units'][1]['geo']), "ficha de apartamento · $as: posición fuera de Marruecos descartada");
+        ok(($u['lead'] ?? 0) === 30 && !isset($u['cut']) && !isset($u['from']) && ($u['ahead'] ?? 0) === 6, "disponibilidad · $as: regla guardada y limpiada (30 días máx., fecha imposible descartada)");
     } else ok(($u['n'] ?? '') !== "U-$as", "ficha de apartamento · $as no cambia nada");
 }
 doc_put('acc', 'majorelle', $base, 'test');

@@ -12,11 +12,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fMonth=new Intl.DateTimeFormat(TAG,{month:'long',year:'numeric'}),fLong=new Intl.DateTimeFormat(TAG,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),fShort=new Intl.DateTimeFormat(TAG,{day:'numeric',month:'short'}),fDay=new Intl.DateTimeFormat(TAG,{weekday:'long',day:'numeric',month:'long'});
 const wd=[...Array(7)].map((_,i)=>new Intl.DateTimeFormat(TAG,{weekday:L==='ar'?'narrow':'short'}).format(new Date(2024,0,1+i,12)).replace(/\.$/,'').slice(0,3));
 const MONTHS=12,CACHE={};
-<<<<<<< HEAD
-const WD={fr:['libre','occupé'],en:['free','unavailable'],es:['libre','ocupado'],ar:['متاح','محجوز']}[L]||['libre','occupé'];
-=======
-const W={fr:['libre','occupé'],en:['free','unavailable'],es:['libre','ocupado'],ar:['متاح','محجوز'],de:['frei','belegt'],ru:['свободно','занято'],zh:['可订','已订'],ja:['空室','満室'],ko:['예약 가능','예약 불가']}[L]||['libre','occupé'];
->>>>>>> origin/main
+const WD={fr:['libre','occupé'],en:['free','unavailable'],es:['libre','ocupado'],ar:['متاح','محجوز'],de:['frei','belegt'],ru:['свободно','занято'],zh:['可订','已订'],ja:['空室','満室'],ko:['예약 가능','예약 불가']}[L]||['libre','occupé'];
 function load(acc,unit,fallback){
   const k=acc+'--'+unit,api=window.SV_API||'';
   const now=Date.now();
@@ -28,7 +24,6 @@ function load(acc,unit,fallback){
 const pxDoc=(r,u)=>(SV.px||{})[r.id+'--'+u.id]||{};
 const nightP=(r,u,d)=>window.PX&&+u.p?PX.night(pxDoc(r,u),+u.p,d).p:+u.p||0;
 const taken=(L,d)=>L.some(k=>k.a<=d&&d<k.b);
-<<<<<<< HEAD
 /* Règle de l'appartement (admin) : avance minimum, date d'ouverture, mois d'avance. Même calcul que acc_window() du serveur, à l'heure du Maroc ;
    le serveur renvoie aussi first/last avec le calendrier et refuse toute arrivée hors règle. */
 function win(u){
@@ -39,10 +34,7 @@ function win(u){
   let last=null;if(+u.ahead>0){const d=parse(t);d.setMonth(d.getMonth()+Math.min(24,+u.ahead));last=iso(d)}
   return {first,last};
 }
-const IN={fr:'en ',en:'in ',es:'en ',ar:'في '}[L]||'en ';
-=======
 const IN={fr:'en ',en:'in ',es:'en ',ar:'في ',de:'im ',ru:'',zh:'',ja:'',ko:''}[L]??'en ';
->>>>>>> origin/main
 /* « À partir de » : la nuit LIBRE la moins chère du mois en cours, ou du premier mois où il reste une nuit libre.
    p = prix, base = prix habituel du même appartement, pct = remise réelle sur ce prix (0 s'il n'y en a pas), mo = « en décembre ». */
 function from(r,only){
