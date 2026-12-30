@@ -127,8 +127,8 @@ function resa_list(array $u): never {
         $bal = balance_c($b);
         $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
         $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
-        $rows .= '<a class="rs-row s-' . h($sk) . '" href="/reservations/' . h($b['ref']) . '">'
-          . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
+        $rows .= '<a class="rs-row wph k-' . h($b['kind']) . ' s-' . h($sk) . '" href="/reservations/' . h($b['ref']) . '">'
+          . '' . ph_i(bk_photo($b)) . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
           . '<div class="c-cli"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></div>'
           . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b>' . ($b['status'] === 'paid' && in_array($b['kind'], ['transfer', 'chauf', 'exc'], true) && empty($b['done_at']) && $b['starts_on'] >= today_ma() ? (isset($asg[$b['ref']]) ? '<small>Chauffeur : ' . h($asg[$b['ref']]) . '</small>' : '<small style="color:#B5532F">À attribuer</small>') : '') . '</div>'
           . '<div class="c-dat"><b>' . h(fr_day($b['starts_on'], $b['ends_on'] === $b['starts_on'])) . '</b>' . ($b['ends_on'] !== $b['starts_on'] ? '<small>→ ' . h(fr_day($b['ends_on'])) . '</small>' : '') . '</div>'
@@ -327,7 +327,7 @@ function resa_detail(array $u, string $ref): never {
         $ev .= '<li class="t-' . $at . '"><time>' . h(rs_dt($e['ts'])) . '</time><b>' . h($al) . '</b>' . ($e['detail'] && $e['detail'] !== $al ? '<span>' . h($e['detail']) . '</span>' : '') . '<small>' . ($e['username'] ? 'par ' . h($e['username']) : 'automatique') . '</small></li>';
     }
     shell($u, 'resa', $ref, '<div class="rs"><p class="rs-back"><a href="/reservations">← Toutes les réservations</a></p>'
-      . '<header class="rs-top"><div><h1>' . h($ref) . '</h1><p>' . h(B_KIND[$b['kind']] ?? '') . ' · ' . h($b['item_label']) . '<br><small>Créée le ' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · code ' . h($b['code']) : '') . '</small></p></div><div class="rs-stt">' . badge($b) . '</div></header>'
+      . '<header class="rs-top wph k-' . h($b['kind']) . '"' . (($ph = bk_photo($b)) !== '' ? ' style="background-image:linear-gradient(#0003,#000b 55%,#000d),url(\'' . h($ph) . '\')"' : '') . '><div><h1>' . h($ref) . '</h1><p>' . h(B_KIND[$b['kind']] ?? '') . ' · ' . h($b['item_label']) . '<br><small>Créée le ' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · code ' . h($b['code']) : '') . '</small></p></div><div class="rs-stt">' . badge($b) . '</div></header>'
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')

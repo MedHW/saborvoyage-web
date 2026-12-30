@@ -42,6 +42,7 @@ require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/partner.php';
 require_once __DIR__ . '/src/quote.php';
+require __DIR__ . '/src/day.php';
 require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
@@ -423,7 +424,9 @@ if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     if ($path === '/passkey/delete') { pk_schema(); q('DELETE FROM adm_passkey WHERE id=? AND user_id=?', [(int)($in['id'] ?? 0), $u['id']]); audit('passkey_retiree', $u); json_out(['ok' => true]); }
     json_out(['error' => 'not found'], 404);
 }
-if ($path === '/') home_page($u);
+if ($path === '/aujourdhui' || ($path === '/' && day_role($u))) day_page($u);   // direction et gestion : la journée d'abord
+if ($path === '/accueil' && !sup_allows($u, '#dir')) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée à la direction.</p>'); }
+if ($path === '/' || $path === '/accueil') home_page($u);
 if ($path === '/contenu') { ical_lazy(); panel_page($u); }
 
 /* Diccionario de textos de la web publica (para la pestana «Textes»): se lee del sitio, no se duplica */
@@ -631,11 +634,8 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 if ($path === '/clients') clients_page($u);
 if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
-<<<<<<< HEAD
 if ($path === '/sur-mesure') quo_page($u, $method);   // direction et gestion uniquement (vérifié dedans)
-=======
 if ($path === '/prix') prix_route($u, $path, $method);
->>>>>>> 4e672d88feb1b87243fbb2d04ce0fd12196a671a
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);

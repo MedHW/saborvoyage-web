@@ -142,8 +142,9 @@ $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb
 $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:99:berline', 'price' => 10, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:inventado', 'price' => 10, 'csrf' => $gtk]); ok(!isset(doc_get('tarif', 'air')['bands'][99]) && !isset(doc_get('tarif', 'air')['bands'][0]['p']['inventado']), 'precios · una clave inventada no crea nada');
 app('gest'); ok($code === 401 || $code === 403, "gestion · no entra en la app con su cuenta web ($code)"); ok((new Nav)->go("$C/app/api/day")[0] === 401, 'gestion · app sin sesión 401');
 $chp = doc_get('tarif', 'chauf'); $gg->go("$A/prix", ['do' => 'price', 'key' => 'ch:Marrakech:d2', 'price' => 400, 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf') == $chp, 'precios · el chófer privado no se toca');
-[$ct, $tt] = $gg->go("$A/aujourdhui"); ok($ct === 200 && str_contains($tt, 'À venir') && str_contains($tt, 'En cours') && str_contains($tt, 'Terminés') && leaks($tt) === '', 'hoy · gestion ve pendientes, en curso y acabados, sin importes ni correos');
-foreach (['gestor', 'jefe', 'recep', 'lector', 'nada'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] !== 200, "hoy · $as no tiene esta página");
+[$ct, $tt] = $gg->go("$A/aujourdhui"); ok($ct === 200 && str_contains($tt, 'À faire') && str_contains($tt, 'En cours') && str_contains($tt, 'Terminés') && !str_contains(leaks($tt), 'correo') && !preg_match('/7771(?!\d)|777100/', $tt), 'hoy · gestion ve pendientes, en curso y acabados; solo lo que queda por pagar, sin totales ni correos');
+foreach (['gestor', 'jefe'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] === 200, "hoy · $as la abre");
+foreach (['recep', 'lector', 'nada'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] !== 200, "hoy · $as no tiene esta página");
 /* Apartamento: limpio / por limpiar / problema en un gesto */
 $fk = "$A/appartements/fiche?k=majorelle--u1"; $ftk = $gg->csrf($fk); ok($ftk !== '', 'apartamento · gestion abre la ficha');
 $gg->go($fk, ['do' => 'issue', 'note' => 'Grifo roto', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_issue WHERE apt='majorelle--u1' AND note='Grifo roto' AND solved_at='' AND block=0")->fetch()['c'] === 1, 'apartamento · gestion señala un problema (no bloquea)');

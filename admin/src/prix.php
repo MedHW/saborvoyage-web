@@ -82,22 +82,38 @@ function prix_route(array $u, string $path, string $method): never {
         else $err = 'Action impossible.';
         if ($err === '') { header('Location: /prix?m=ok', true, 303); exit; }
     }
-    $pct = gp_pct(); $refs = gp_refs(); $o = '<h1>Prix et pauses</h1>';
-    if ($msg === 'ok') $o .= '<p class="ok" role="status">Enregistré.</p>';
-    if ($err !== '') $o .= '<p class="er" role="alert">' . h($err) . '</p>';
-    $o .= $pct > 100 ? '<p class="hint">Chaque prix peut varier entre ' . (int)round(10000 / $pct) . ' % et ' . $pct . ' % du prix de référence.</p>' : '<p class="hint">Les prix ne peuvent pas être changés ici pour l\'instant : le propriétaire doit d\'abord fixer la fourchette.</p>';
-    if ($own) $o .= '<form method="post" class="sv-card flat"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="pct"><label class="sv-f"><span>Fourchette autorisée à l\'équipe de gestion (100 = aucun changement ; 200 = de moitié à double)</span><input type="number" name="pct" min="100" max="' . GP_PCT_MAX . '" value="' . $pct . '"></label><button class="sv-btn">Enregistrer</button></form>'
-        . '<form method="post" class="sv-card flat" onsubmit="return confirm(\'Prendre les prix actuels comme nouvelle référence ?\')"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="ref"><p class="hint">Après avoir changé un prix vous-même, remettez la référence aux prix actuels.</p><button class="sv-btn ghost">Prendre les prix actuels comme référence</button></form>';
-    $g = ''; $rows = '<h2>Prix</h2>';
-    foreach (gp_items() as $i) {
-        if ($i['g'] !== $g) { $rows .= '<h3>' . h($i['g']) . '</h3>'; $g = $i['g']; }
-        $ref = (int)($refs[$i['key']] ?? $i['p']); [$lo, $hi] = gp_range($ref, $pct); $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="key" value="' . h($i['key']) . '">';
-        $rows .= '<div class="sv-card flat"><b>' . h($i['n']) . '</b><form method="post" class="inl"><input type="hidden" name="do" value="price">' . $csrf . '<input type="number" name="price" value="' . $i['p'] . '" min="' . $lo . '" max="' . $hi . '" aria-label="Prix en MAD"' . ($pct > 100 ? '' : ' disabled') . '> MAD <small>(' . $lo . ' à ' . $hi . ')</small> <button class="sv-btn"' . ($pct > 100 ? '' : ' disabled') . '>Changer</button></form></div>';
-    }
-    $rows .= '<h2>Mettre en pause</h2>'; $g = '';
-    foreach (gp_pauses() as $i) {
-        if ($i['g'] !== $g) { $rows .= '<h3>' . h($i['g']) . '</h3>'; $g = $i['g']; }
-        $rows .= '<div class="sv-card flat"><b>' . h($i['n']) . '</b>' . ($i['off'] ? ' <span class="sv-tm-b">En pause</span>' : '') . '<form method="post" class="inl"><input type="hidden" name="do" value="' . ($i['off'] ? 'resume' : 'pause') . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="key" value="' . h($i['key']) . '"><button class="sv-btn ghost">' . ($i['off'] ? 'Remettre en vente' : 'Mettre en pause') . '</button></form></div>';
-    }
-    shell($u, 'prix', 'Prix et pauses', $o . $rows);
+    prix_view($u, $own, $msg, $err);
+}
+
+/** Une carte par service : photo, prix, en vente ou non, et l'état de l'appartement. Une touche ouvre la fiche (day.css). */
+function prix_view(array $u, bool $own, string $msg, string $err): never {
+    ensure_clean_schema(); $pct = gp_pct(); $refs = gp_refs(); $S = [];
+    foreach (gp_items() as $i) { $p = explode(':', $i['key']); $id = $p[0] . ':' . $p[1] . ($p[0] === 'acc' ? ':' . $p[2] : '');
+        $S[$id] ??= ['g' => $i['g'], 'n' => $i['n'], 'p' => [], 'ph' => $p[0] === 'rc' ? rent_photo($p[1]) : svc_photo($p[0], $p[1], $p[2] ?? ''), 'pause' => $p[0] === 'rc' ? '' : 'ps:' . $id, 'apt' => $p[0] === 'acc' ? $p[1] . '--' . $p[2] : '', 'k' => ['acc' => 'acc', 'exc' => 'exc', 'rc' => 'rent'][$p[0]], 'off' => false];
+        if ($p[0] === 'rc') { $S[$id]['n'] = RENT_CATS[$p[1]]['n']; $S[$id]['g'] = 'Location de voitures'; }
+        if ($p[0] === 'exc' && (doc_get('exc', $p[1])['t'] ?? '') === 'att') $S[$id]['g'] = 'Attractions';
+        $S[$id]['p'][] = ['key' => $i['key'], 'v' => $i['p'], 'l' => $p[0] === 'rc' ? ($p[2] === 'auto' ? 'Boîte automatique, par 24 h' : 'Boîte manuelle, par 24 h') : ($p[0] === 'acc' ? 'Prix par nuit' : 'Prix')]; }
+    $glob = []; foreach (gp_pauses() as $x) { $id = substr($x['key'], 3); if (isset($S[$id])) $S[$id]['off'] = $x['off']; elseif ($x['g'] === 'Logements' || $x['g'] === 'Excursions') $S[$id] = ['g' => $x['g'], 'n' => $x['n'], 'p' => [], 'ph' => svc_photo(...array_pad(explode(':', $id), 3, '')), 'pause' => $x['key'], 'apt' => str_starts_with($id, 'acc:') ? substr(strtr($id, [':' => '--']), 5) : '', 'k' => substr($id, 0, 3), 'off' => $x['off']]; else $glob[] = $x; }
+    $tok = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'; $f = fn(string $do, string $key, string $in) => '<form method="post" action="/prix">' . $tok . '<input type="hidden" name="do" value="' . $do . '"><input type="hidden" name="key" value="' . h($key) . '">' . $in . '</form>';
+    $sw = fn(string $key, bool $off, string $name) => $f($off ? 'resume' : 'pause', $key, '<button class="prx-sw" role="switch" aria-checked="' . ($off ? 'false' : 'true') . '" aria-label="' . h($name) . ' : en vente"><i></i></button>');
+    $G = ['Excursions' => [], 'Attractions' => [], 'Logements' => [], 'Location de voitures' => []]; foreach ($S as $id => $s) $G[$s['g']][$id] = $s;
+    $o = ''; $tpl = '';
+    foreach ($G as $g => $l) { if (!$l) continue; $o .= '<section class="prx-g"><h2>' . h($g === 'Logements' ? 'Appartements' : $g) . '</h2><div class="prx-l">';
+        foreach ($l as $id => $s) { $lo = $s['p'] ? min(array_column($s['p'], 'v')) : 0; $st = $s['apt'] !== '' ? cl_state($s['apt'])['state'] : ''; $iss = $s['apt'] !== '' ? count(cl_open_issues($s['apt'])) : 0;
+            $tag = $iss ? 'Problème' : ($st === 'clean' ? 'À nettoyer' : '');
+            $o .= '<button type="button" class="prx-t k-' . $s['k'] . ($s['off'] ? ' off' : '') . '" data-o="' . h($id) . '"' . ($s['ph'] !== '' ? ' style="background-image:linear-gradient(#0001 8%,#0009 52%,#000e),url(\'' . h($s['ph']) . '\')"' : '') . '>' . ($tag ? '<em>' . $tag . '</em>' : '') . '<b class="notranslate">' . h($s['n']) . '</b><span>' . ($s['off'] ? 'En pause' : ($lo ? h(quo_mad($lo * 100)) . ' MAD' : 'En vente')) . '</span></button>';
+            $c = '<div class="dy-fh k-' . $s['k'] . '"' . ($s['ph'] !== '' ? ' style="background-image:linear-gradient(#0002,#000b 62%,#000d),url(\'' . h($s['ph']) . '\')"' : '') . '><button type="button" class="dy-x" data-x aria-label="Fermer">' . n3_i('x', 22) . '</button><h2 class="notranslate">' . h($s['n']) . '</h2><p>' . h($g === 'Logements' ? 'Appartements' : $g) . '</p></div><div class="dy-fb">';
+            if ($s['pause'] !== '') $c .= '<div class="prx-on"><div><b>En vente sur le site</b><small>' . ($s['off'] ? 'En pause : personne ne peut réserver.' : 'Les clients peuvent réserver.') . '</small></div>' . $sw($s['pause'], $s['off'], $s['n']) . '</div>';
+            foreach ($s['p'] as $x) { $ref = (int)($refs[$x['key']] ?? $x['v']); [$a, $b] = gp_range($ref, $pct); $ok = $pct > 100; $step = $x['v'] >= 1000 ? 50 : 10;
+                $c .= $f('price', $x['key'], '<p>' . $x['l'] . '</p><div class="prx-p"><button type="button" data-d="-' . $step . '" aria-label="Baisser"' . ($ok ? '' : ' disabled') . '>−</button><input name="price" type="number" inputmode="numeric" value="' . $x['v'] . '" min="' . $a . '" max="' . $b . '" aria-label="Prix en MAD"' . ($ok ? '' : ' disabled') . '><span>MAD</span><button type="button" data-d="' . $step . '" aria-label="Monter"' . ($ok ? '' : ' disabled') . '>+</button></div>' . ($ok ? '<small class="prx-r"><span>Entre</span> ' . quo_mad($a * 100) . ' <span>et</span> ' . quo_mad($b * 100) . ' MAD</small><button class="prx-go">Enregistrer le prix</button>' : '')); }
+            if ($s['p'] && $pct <= 100) $c .= '<p class="prx-r">' . ($own ? 'Fixez d\'abord la fourchette, en bas de la page.' : 'Le propriétaire n\'a pas encore ouvert les changements de prix.') . '</p>';
+            if ($s['apt'] !== '') $c .= '<div class="dy-ac"><a href="/appartements/fiche?k=' . h(rawurlencode($s['apt'])) . '">État de l\'appartement</a></div>';
+            $tpl .= '<template data-f="' . h($id) . '">' . $c . '</div></template>'; }
+        $o .= '</div></section>'; }
+    $sl = ''; foreach ($glob as $x) $sl .= '<div class="prx-on"><div><b>' . h($x['n']) . '</b><small>' . ($x['off'] ? 'En pause' : 'En vente') . '</small></div>' . $sw($x['key'], $x['off'], $x['n']) . '</div>';
+    if ($sl !== '') $o .= '<section class="prx-g"><h2>Tout arrêter, tout reprendre</h2><p class="hint">Les prix des trajets viennent du site et ne se changent pas ici.</p><div class="prx-s">' . $sl . '</div></section>';
+    if ($own) $o .= '<section class="prx-g"><h2>Fourchette de l\'équipe</h2><div class="prx-s prx-w"><form method="post" action="/prix">' . $tok . '<input type="hidden" name="do" value="pct"><label class="sv-f"><span>100 : aucun changement. 200 : de la moitié au double.</span><input type="number" name="pct" min="100" max="' . GP_PCT_MAX . '" value="' . $pct . '"></label><button class="sv-btn">Enregistrer</button></form>'
+        . '<form method="post" action="/prix" data-c="Prendre les prix actuels comme nouvelle référence ?">' . $tok . '<input type="hidden" name="do" value="ref"><p>La fourchette se calcule à partir d\'un prix de référence.</p><button class="sv-btn ghost">Repartir des prix actuels</button></form></div></section>';
+    shell($u, 'prix', 'Prix', '<link rel="stylesheet" href="/assets/day.css?v=' . av('day.css') . '"><link rel="stylesheet" href="/assets/prix.css?v=' . av('prix.css') . '"><div class="prx"><h1>Prix</h1>'
+        . ($msg === 'ok' ? '<p class="rs-note ok" role="status">Enregistré.</p>' : '') . ($err !== '' ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '') . $o . $tpl . '</div><script src="/assets/prix.js?v=' . av('prix.js') . '"></script>');
 }
