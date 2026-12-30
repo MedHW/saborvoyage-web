@@ -30,7 +30,7 @@ function n3_tree(array $u): array {
         ['ventes', 'Ventes', [
             ['Réservations', [$t('/reservations', 'Toutes', $rcp ? 0 : $n('/reservations', 'nav_todo')),
                 $t('/modifications', 'Modifications', $n('/modifications', fn() => function_exists('dgm_pending_count') ? dgm_pending_count() : 0), function_exists('dgm_page')),
-                $t('/reservations-externes', 'Externes', 0, function_exists('dcr_page')), $t('/essais', 'Essais', 0, $own && essai_env())]],
+                $t('/reservations-externes', 'Externes', 0, function_exists('dcr_page')), $t('/sur-mesure', 'Sur mesure', 0, function_exists('quo_role') && quo_role($u)), $t('/essais', 'Essais', 0, $own && essai_env())]],
             ['Clients', [$t('/clients', 'Fiches'), $t('/avis-clients', 'Avis', $n('/avis-clients', fn() => function_exists('cv_counts') ? cv_counts()['hold'] : 0))]],
         ]],
         ['offre', 'Offre', [
@@ -89,7 +89,7 @@ function topbar(array $u, string $cur = ''): string {
     $nb = fn(int $n) => $n ? '<em>' . ($n > 99 ? '99+' : $n) . '</em>' : '';
     $sum = fn(array $tabs) => array_sum(array_column($tabs, 2));
     $gs = $bot = $menu = ''; $nbot = 0;
-    $long = ['/reservations' => 'Réservations', '/reservations-externes' => 'Réservations externes', '/clients' => 'Clients', '/avis-clients' => 'Avis clients', '/synchronisation' => 'Synchronisation', '/moyens-paiement' => 'Moyens de paiement'];   // hors de sa section, l'onglet porte son nom complet
+    $long = ['/reservations' => 'Réservations', '/reservations-externes' => 'Réservations externes', '/sur-mesure' => 'Trajet sur mesure', '/clients' => 'Clients', '/avis-clients' => 'Avis clients', '/synchronisation' => 'Synchronisation', '/moyens-paiement' => 'Moyens de paiement'];   // hors de sa section, l'onglet porte son nom complet
     foreach ($tree as $g => [$id, $name, $secs]) {
         $on = $at && $at[0] === $g; $href = $secs[0][1][0][0]; $dot = array_sum(array_map(fn($s) => $sum($s[1]), $secs));
         $gs .= '<a href="' . $href . '"' . ($on ? ' class="on"' : '') . '>' . $name . ($dot && !$on ? '<b class="n3-dot" aria-hidden="true"></b>' : '') . '</a>';

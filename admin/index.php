@@ -40,6 +40,7 @@ require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/partner.php';
+require_once __DIR__ . '/src/quote.php';
 require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
@@ -188,6 +189,8 @@ if (preg_match('#^/api/p/(' . PTN_TOKEN_RE . ')$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'ptnpost' : 'ptn', $method === 'POST' ? 12 : 90, 600); ensure_booking_schema();
     ptn_api($m[1], $method, $method === 'POST' ? book_json_in() : []);
 }
+/* ---------- Trajet sur mesure : le lien du client (public ; jeton de 22 caractères ; prix décidé par le serveur) ---------- */
+if (preg_match('#^/api/t/(' . QUO_TOKEN_RE . ')$#', $path, $m)) { public_cors('GET, OPTIONS'); rate_limit('quo', 90, 600); ensure_booking_schema(); quo_api($m[1]); }
 /* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
 if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS'); if ($method === 'POST') rate_limit('dgmfind', 20, 600); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
@@ -626,6 +629,7 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 if ($path === '/clients') clients_page($u);
 if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/sur-mesure') quo_page($u, $method);   // direction et gestion uniquement (vérifié dedans)
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
