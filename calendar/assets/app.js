@@ -1029,7 +1029,7 @@ root.addEventListener('click', async e => {
   else if (g('trip') !== undefined) { closeCard(); trip.open(g('trip')); }
   else if (g('task') !== undefined) { if (S.data.role === 'driver') trip.open(g('task')); else revS.open(g('task'), b); }
   else if (g('rev') !== undefined) revS.open(g('rev'), b);
-  else if (g('finish') !== undefined) { const pos = await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
+  else if (g('finish') !== undefined) { const pos = g('force') ? null : await geoOnce(); await act('finish', Object.assign({ ev: g('finish') }, pos || {})); }
   else if (g('day') !== undefined) { const n = +g('day'), to = n === 0 ? S.data.today : addDays(S.want || S.day, n); S.dir = n || (to > S.day ? 1 : -1); S.want = to; await load(to); if (S.want === to) S.want = null; }
   else if (g('tab') !== undefined) { const same = S.tab === g('tab'); S.tab = g('tab'); S.th = null; S.cw = null; if (S.tab !== 'cal' && !same) S.cv = null; if (S.tab === 'team' && same) S.map = false; closeCard(); if (S.tab === 'day' && same && S.day !== S.data.today) load(S.data.today); render(); if (S.tab === 'msg') openChat(); if (S.tab === 'team') loadThreads(); if (S.tab === 'bank') SVBank.load(); }
   else if (g('vchk') !== undefined) { const [k, n] = g('vchk').split(':'); S.vf = S.vf || {}; S.vf[k] = +n; S.vf.touched = true; S.vmsg = ''; render(); }

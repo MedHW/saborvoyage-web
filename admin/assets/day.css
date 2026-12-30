@@ -36,3 +36,5 @@ body.ui .dy-pk button{min-height:56px;padding:8px 14px;border:1.5px solid var(--
 }
 @media(prefers-reduced-motion:reduce){.dy-d{animation:none!important}}
 .dy-tb{margin:0;padding:12px 14px;border-radius:12px;background:#fdf3d0;font-size:15px;line-height:1.4}
+
+body.ui .dy-pk button.rm{grid-column:1/-1;min-height:48px;border:0;background:#fbeceb;color:#9c1c14;text-align:center}

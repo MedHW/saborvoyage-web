@@ -384,10 +384,10 @@ function svc_assign(array $u, string $ev, string $who): array {
     $b = booking_get($m[1]); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
     $day = ($m[2] ?? '') === '-back' ? (string)($d['rdate'] ?? $b['starts_on']) : (($m[2] ?? '') === '-co' ? (string)$b['ends_on'] : (string)$b['starts_on']);
     $x = array_values(array_filter(app_services($day), fn($z) => $z['id'] === $ev))[0] ?? null;
-    if ($x) {
+    if ($x) after_reply(function () use ($x, $r, $old, $ev, $u) {
         if ($r !== '' && ($dr = app_driver_user($r))) app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
         if ($old !== '' && ($dr = app_driver_user($old))) app_notify((int)$dr['id'], 'unassign', app_t('unassign', app_lang_of($dr), app_summary($x)), '', $ev, 'uas:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
-    }
+    });
     if (function_exists('app_rev_bump')) app_rev_bump();
     return [true, $r];
 }

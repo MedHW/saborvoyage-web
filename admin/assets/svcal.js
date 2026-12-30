@@ -67,7 +67,7 @@
       + '<span class="svc-ref">' + esc(e.ref || '') + '</span></header>';
     if (e.ext) h += '<p class="svc-extb">' + esc(tr('extb', l)) + '</p>';
     h += ptnTag(e, l, 'p');
-    h += '<div class="svc-when"><b>' + esc(e.time || tr('notime', l)) + '</b><span>' + esc(when) + '</span></div>';
+    h += '<div class="svc-when"><b' + (!e.time && e.slot ? ' class="tx"' : '') + '>' + esc(e.time || e.slot || tr('notime', l)) + '</b><span>' + esc(when) + '</span></div>';
     if (e.mod && e.mod.st === 'wait' && e.mod.ask && e.mod.ask.date) h += '<div class="svc-swap"><div><small>' + esc(tr('now', l)) + '</small><b>' + esc(cap(fmt(e.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.time ? '<b class="t">' + esc(e.time) + '</b>' : '') + '</div><i aria-hidden="true">→</i><div class="ask"><small>' + esc(tr('ask', l)) + '</small><b>' + esc(cap(fmt(e.mod.ask.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.mod.ask.time ? '<b class="t">' + esc(e.mod.ask.time) + '</b>' : '') + '</div></div>';
     if (isRide(e)) h += '<ol class="svc-route"><li>' + esc(e.from || '') + '</li><li>' + esc(e.to || '') + '</li></ol>';
     else if (k === 'chauf') h += '<ol class="svc-route one"><li>' + esc(e.from || '') + '</li></ol>' + (e.to ? '<p class="svc-sub">' + esc(String(e.to).replace(/^Chauffeur privé · /, '')) + '</p>' : '');
@@ -77,7 +77,7 @@
     var tel = String(e.phone || '').replace(/[^\d+]/g, '');
     h += '<dl class="svc-dl">' + row('client', esc(e.client || ''), l) + row('pax', e.pax ? esc(e.pax) : '', l)
       + row('phone', tel ? '<a href="tel:' + esc(tel) + '" dir="ltr">' + esc(e.phone) + '</a>' : '', l) + row('email', e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : '', l)
-      + (stay ? row('nights', e.nights ? esc(e.nights) : '', l) : row('pick', k === 'exc' ? esc(e.hotel || '') : '', l) + row('slot', esc(e.slot || ''), l) + row('vehicle', esc(e.vehicle || ''), l) + row('flight', esc(e.flight || ''), l) + row('seats', e.seats ? esc(e.seats) : '', l) + row('sign', esc(e.sign || ''), l))
+      + (stay ? row('nights', e.nights ? esc(e.nights) : '', l) : row('pick', k === 'exc' ? esc(e.hotel || '') : '', l) + row('slot', e.time ? esc(e.slot || '') : '', l) + row('vehicle', esc(e.vehicle || ''), l) + row('flight', esc(e.flight || ''), l) + row('seats', e.seats ? esc(e.seats) : '', l) + row('sign', esc(e.sign || ''), l))
       + row('lang', e.lang ? esc(String(e.lang).toUpperCase()) : '', l)
       + (o.who === false ? '' : whoRow(e, o, stay, l)) + '</dl>';
     if (e.total || e.paid || e.rest) h += '<dl class="svc-money">' + row('total', esc(e.total || ''), l) + row('paid', esc(e.paid || ''), l) + (e.rest ? '<div class="due"><dt>' + esc(tr('rest', l)) + '</dt><dd>' + esc(e.rest) + '</dd></div>' : '') + '</dl>';

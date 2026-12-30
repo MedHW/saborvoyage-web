@@ -993,6 +993,17 @@ function rev_clean(array $d): array {
         'synced' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $sy) ? $sy : '', 'items' => $items];
 }
 
+/** À faire une fois la réponse partie (avis aux téléphones, Telegram) : personne n'attend un serveur extérieur devant un bouton. En ligne de commande : tout de suite. */
+function after_reply(callable $f): void {
+    static $todo = null;
+    if (PHP_SAPI === 'cli') { try { $f(); } catch (Throwable $e) {} return; }
+    if ($todo === null) { $todo = []; register_shutdown_function(function () use (&$todo) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request(); elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+        foreach ($todo as $g) { try { $g(); } catch (Throwable $e) { error_log('after_reply: ' . $e->getMessage()); } }
+    }); }
+    $todo[] = $f;
+}
 function json_out($v, int $code = 200): never {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');

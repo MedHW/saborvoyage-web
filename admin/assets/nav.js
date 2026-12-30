@@ -1,4 +1,29 @@
 /* Menu de l'administration : panneau « Menu », recherche rapide (touche /), compte, et annonce d'un nouveau paiement (propriétaire). Aucun droit ne se décide ici. */
+/* Demander avant d'agir. Dans l'application, l'administration est dans un cadre d'une autre adresse : le navigateur y bloque confirm() sans rien dire,
+   et le bouton semblait mort. La question est donc posée dans la page, pour tout formulaire data-c ou « return confirm(...) ». */
+(function () {
+  var d = document, tr = function (s) { return window.ADM && ADM.t ? ADM.t(s) : s; };
+  window.svAsk = function (msg, yes) {
+    return new Promise(function (ok) {
+      var g = d.createElement('dialog'), p = d.createElement('p'), r = d.createElement('div'), n = d.createElement('button'), y = d.createElement('button'), res = false;
+      g.className = 'n3-ask'; p.textContent = tr(msg); n.type = y.type = 'button'; n.textContent = tr('Retour'); y.textContent = tr(yes || 'Confirmer'); y.className = 'y';
+      n.onclick = function () { g.close(); }; y.onclick = function () { res = true; g.close(); }; g.addEventListener('close', function () { g.remove(); ok(res); });
+      r.append(n, y); g.append(p, r); d.body.appendChild(g); g.showModal(); y.focus();
+    });
+  };
+  var msgOf = function (x, at) { var c = x.getAttribute('data-c'), m; if (at === 'onsubmit' && c) return c; m = /^\s*return confirm\('((?:[^'\\]|\\.)*)'\);?\s*$/.exec(x.getAttribute(at) || ''); return m ? m[1].replace(/\\(.)/g, '$1') : ''; };
+  function gate(e, x, at, go) {
+    if (x._ok) return; var m = msgOf(x, at); if (!m) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (x._ask) return; x._ask = 1;
+    var b = e.submitter || x, lbl = b.tagName === 'BUTTON' ? b.textContent.trim() : '';
+    svAsk(m, lbl.length > 1 && lbl.length < 32 ? lbl : '').then(function (r) {
+      x._ask = 0; if (!r) return; var c = x.getAttribute('data-c'), h = x.getAttribute(at); x._ok = 1; x.removeAttribute('data-c'); x.removeAttribute(at);
+      try { go(b); } finally { x._ok = 0; if (c !== null) x.setAttribute('data-c', c); if (h !== null) x.setAttribute(at, h); }
+    });
+  }
+  addEventListener('submit', function (e) { var f = e.target; gate(e, f, 'onsubmit', function (b) { if (b !== f && b.form === f) f.requestSubmit(b); else f.requestSubmit(); }); }, true);
+  addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[onclick*="return confirm("]'); if (b) gate(e, b, 'onclick', function () { b.click(); }); }, true);
+})();
 (function () {
   var d = document, $ = function (s, r) { return (r || d).querySelector(s); }, me = d.currentScript;
   ['pagereveal', 'pageswap'].forEach(function (n) { addEventListener(n, function (e) { var t = e.viewTransition; if (t) [t.ready, t.finished, t.updateCallbackDone].forEach(function (q) { if (q) q.catch(function () {}); }); }); });
