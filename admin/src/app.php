@@ -288,7 +288,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
     if (!$out) return [];
     $st = [];
     foreach (array_chunk(array_column($out, 'id'), 400) as $ch) foreach (q('SELECT * FROM app_svc WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $st[$r['ev']] = $r;
-    $now = app_now();
+    $now = app_now(); $th = third_map(array_column($out, 'id'));
     foreach ($out as &$e) {
         $r = $st[$e['id']] ?? null;
         $tset = (string)($r['t_set'] ?? '');
@@ -296,6 +296,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
         $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
         $e['cb'] = ($r['end_how'] ?? '') === 'cico' ? (string)($r['by_user'] ?? '') : ''; $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
+        if (isset($th[$e['id']])) { $e['state'] = 'done'; $e['end_how'] = 'third'; $e['ended_at'] = (string)$th[$e['id']]['at_ts']; }   // assuré par un tiers : ni chauffeur, ni retard, ni alerte
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
         $e['city'] = app_city($e);
         $e['at_pickup'] = false;
@@ -435,17 +436,22 @@ function app_vapid_header(string $endpoint): string {
     return 'vapid t=' . $h . '.' . b64u(app_der_to_raw($sig)) . ', k=' . app_vapid_pub();
 }
 /** Réveille les appareils d'une personne (push sans contenu). Retourne le nombre d'appareils joints. */
-function app_push_wake(int $uid): int {
-    $n = 0;
+function app_push_wake(int $uid): int {   // tous les appareils à la fois, 6 s au plus en tout
+    if (!function_exists('curl_multi_init')) return 0;
+    $n = 0; $mh = curl_multi_init(); $hs = [];
     foreach (q('SELECT * FROM app_push WHERE user_id=?', [$uid])->fetchAll() as $sub) {
-        $ep = (string)$sub['endpoint'];
-        if (!preg_match('#^https://#', $ep) || !function_exists('curl_init')) continue;
+        $ep = (string)$sub['endpoint']; if (!preg_match('#^https://#', $ep)) continue;
         $ch = curl_init($ep);
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_HTTPHEADER => ['Authorization: ' . app_vapid_header($ep), 'TTL: 7200', 'Urgency: high', 'Content-Length: 0']]);
-        curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
-        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $sub['id']]); }
-        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$sub['id']]);
+        curl_multi_add_handle($mh, $ch); $hs[] = [$ch, $sub['id']];
+    }
+    if (!$hs) return 0;
+    do { $st = curl_multi_exec($mh, $run); if ($run && curl_multi_select($mh, 1.0) === -1) usleep(50000); } while ($run && $st === CURLM_OK);
+    foreach ($hs as [$ch, $id]) {
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_multi_remove_handle($mh, $ch);
+        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $id]); }
+        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$id]);
     }
     return $n;
 }

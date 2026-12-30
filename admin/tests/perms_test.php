@@ -267,6 +267,12 @@ if ($tev) {
     [, , $cj2] = admin('jefe')->go("$A/calendriers/cal.json?from=$day&to=$day"); $got = array_values(array_filter($cj2['ev'] ?? [], fn($e) => $e['id'] === $tev['id']))[0]['who'] ?? ''; ok($got === 'Otro', 'asignar · el calendario lo refleja');
     [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => '']); ok($c === 200 && (q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === '', 'asignar · se puede retirar');
     [$c] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer']); ok($c === 200, 'asignar · el gestor (dirección con edición) también puede');
+    /* servicio en manos de un tercero: la app no lo deja bloqueado, pero solo la dirección lo recupera al elegir chófer */
+    third_schema(); $t3 = fn() => (bool)third_map([$tev['id']]); q('INSERT INTO svc_third (ev,ref,how,took,drv,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [$tev['id'], substr($tev['id'], 0, 10), '', 0, '', 'x', gmdate('Y-m-d H:i:s')]); q('DELETE FROM cal_assign WHERE ev=?', [$tev['id']]);
+    $ap = fn(string $w, array $b) => app($w)->go("$C/app/api/assign", ['_json' => true, 'ev' => $tev['id'], 'who' => 'Chofer', 'd' => $day] + $b)[0];
+    foreach (['chofer', 'coordi', 'recep.app'] as $w) { $c = $ap($w, ['back' => 1]); ok($c !== 200 && $t3(), "tercero · app · $w no lo recupera ($c)"); }
+    $c = $ap('mohamed', []); ok($c === 400 && $t3(), "tercero · app · sin confirmarlo no cambia nada ($c)");
+    $c = $ap('mohamed', ['back' => 1]); ok($c === 200 && !$t3() && (q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === 'Chofer', "tercero · app · dirección lo recupera eligiendo chófer ($c)");
     /* importe del chófer al asignar: solo el propietario lo ve, lo fija y lo recibe; el gestor asigna pero ni lo ve ni lo guarda */
     $gv = fn() => (function () use ($tev) { try { $r = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$tev['id']])->fetch(); return $r ? (int)$r['amount_c'] : null; } catch (Throwable $e) { return null; } })();
     [$c, , $r] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => '777']); ok($c === 200 && $gv() === null, 'gain · el gestor asigna pero no puede fijar el importe');
@@ -377,6 +383,9 @@ foreach (['gestor', 'recep', 'lector', 'soloresa', 'nada'] as $as) { $nv = admin
     foreach ([['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00'], ['do' => 'mode', 'min' => '60'], ['do' => 'purge_all'], ['do' => 'purge', 'ref' => $rT]] as $post) { $nv->go("$A/essais", $post + ['csrf' => 'x']); } }
 ok((int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $tot0, 'essais · ningún no-propietario crea ni borra nada');
 ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · una reserva real sobrevive a los intentos de borrado');
+foreach (['jefe' => true, 'gestor' => true, 'lector' => false, 'recep' => false] as $w => $yes) {   // elegir chófer desde la lista: solo quien puede atribuir ve el botón
+    [, $t] = admin($w)->go("$A/reservations"); ok($yes || !str_contains($t, 'class="rs-who'), "lista · $w " . ($yes ? 'puede' : 'NO') . ' elegir chófer');
+}
 [, $t] = admin('gestor')->go("$A/reservations"); ok(!str_contains($t, 'href="/essais"'), 'essais · el gestor ni siquiera ve el enlace del menú');
 [, $t] = admin('jefe')->go("$A/reservations"); ok(str_contains($t, 'href="/essais"'), 'essais · el propietario sí lo ve');
 $jb = admin('jefe'); $tk = $jb->csrf("$A/essais");
@@ -992,7 +1001,7 @@ app_revoke_all($uidOf('coordi')); ok($hd("/app/api/day?d=$day", $toks['coordi'])
 q('UPDATE cal_users SET active=0 WHERE username=?', ['chofer']); ok($hd("/app/api/day?d=$day", $toks['chofer'])[0] === 401, 'sesión · cuenta desactivada: fuera aunque el jeton siga guardado'); q('UPDATE cal_users SET active=1 WHERE username=?', ['chofer']);
 q("UPDATE users SET active=0 WHERE username='recep'"); ok($hd("/app/api/day?d=$day", $toks['recep'])[0] === 401, 'sesión · recepción desactivada en el admin: su app se cierra'); q("UPDATE users SET active=1 WHERE username='recep'");
 /* Todo este bloque se pasa DOS veces: en el entorno de pruebas y como sitio real (essai_env = false) */
-$modo = function (bool $e) use ($conf): void { file_put_contents($conf, str_replace("'essai_env' => " . ($e ? 'false' : 'true'), "'essai_env' => " . ($e ? 'true' : 'false'), (string)file_get_contents($conf))); usleep(2500000); };   // el servidor de pruebas relee la configuración cada 2 s
+$modo = function (bool $e) use ($conf): void { file_put_contents($conf, str_replace("'essai_env' => " . ($e ? 'false' : 'true'), "'essai_env' => " . ($e ? 'true' : 'false'), (string)file_get_contents($conf))); usleep(3100000); };   // OPcache relee el archivo cuando han pasado MÁS de 2 s enteros: con 2,5 s fallaba a ratos
 foreach ([true, false] as $essai) { $modo($essai); db()->exec('DELETE FROM attempts'); $f0 = $fail;
 [$gc, , $gj] = app('mohamed')->go("$C/app/api/guesser"); ok($gc === 200 && ($gj['demo'] ?? null) === $essai, 'modo · el servidor está en ' . ($essai ? 'pruebas' : 'lo real') . " ($gc)");   // las curvas de ejemplo de Guesser solo existen en pruebas
 foreach (['recep.app', 'coordi', 'chofer'] as $un) ok(app($un)->go("$C/app/api/guesser")[0] === 403, "modo · Guesser cerrado para $un en " . ($essai ? 'pruebas' : 'lo real'));
@@ -1013,6 +1022,12 @@ foreach (['coordi', 'chofer', 'otro'] as $w) { [$c, $nv] = $sso($w); ok($c === 4
 [$c, $nv] = $sso('recep'); ok($c === 200 && $inAs($nv) === 'limited', 'propietario · recepción sigue entrando solo a su parte limitada');
 $dm = json_decode((string)app('mohamed')->go("$C/app/api/day?d=$day")[1], true); $dc = json_decode((string)app('coordi')->go("$C/app/api/day?d=$day")[1], true); $dr = json_decode((string)app('chofer')->go("$C/app/api/day?d=$day")[1], true);
 ok(!empty($dm['admin_sso']) && empty($dc['admin_sso']) && empty($dc['admin_url']) && empty($dr['admin_sso']) && empty($dr['admin_url']), 'propietario · solo a él le dice la app que el Admin entra directo');
+/* «Toda la reserva» desde la ficha de la app: la referencia viaja con el enlace; nunca una dirección libre y nunca para recepción */
+$rf = (string)q("SELECT ref FROM bookings ORDER BY id DESC LIMIT 1")->fetch()['ref'];
+$adm1 = function (string $lg, array $in) use ($C): array { [$c, , $j] = app($lg)->go("$C/app/api/admin/link", ['_json' => true] + $in); $u = (string)($j['url'] ?? ''); $nb = new Nav; if ($u === '') return [$c, '', $u]; $h = curl_init($u); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true]); $r = (string)curl_exec($h); return [$c, preg_match('/^Location: (\S+)/mi', $r, $m) ? $m[1] : '', $u]; };
+ok($adm1('mohamed', ['r' => $rf])[1] === "/reservations/$rf", 'ficha · el propietario llega a su reserva'); ok($adm1('mohamed', ['r' => $rf, 'at' => 'd'])[1] === "/reservations/$rf/sous-traiter", 'ficha · el propietario llega a delegar');
+foreach (['//evil.example', '../users', 'SV-ABC', "$rf/../../users", "$rf\n", ['x']] as $bad) ok($adm1('mohamed', ['r' => $bad])[1] === '/', 'ficha · referencia rara → inicio');
+ok($adm1('recep', ['r' => $rf])[1] === '/contenu', 'ficha · recepción sigue yendo solo a su parte'); foreach (['coordi', 'chofer'] as $w) ok($adm1($w, ['r' => $rf])[0] === 403, "ficha · $w sin enlace");
 /* una dirección con poder de dirección pero que no es propietaria: nada */
 if ($essai) $cu('mohamed2', 'boss', 'tr,ex,ac', 'edit'); [$c, $nv] = $sso('mohamed2'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · otra cuenta de dirección no hereda la entrada directa');
 /* la cuenta de administración manda: desactivada o sin rango de propietario, no hay entrada */
@@ -1091,6 +1106,22 @@ $zf = "$tmp/www.zip"; file_put_contents($zf, $zb); $z = new ZipArchive(); $z->op
 ok(in_array('assets/app.js', $zn, true) && !preg_grep('/\.php|config|storage|uploads|\.\./i', $zn), 'app instalada · dentro solo hay pantallas, ningún código del servidor ni archivo subido');
 foreach (['0000000000000000.zip', '..%2f..%2fconfig.local.php', $uj['id'] . '.zip/x', ''] as $bad) { [$c, $b] = (new Nav)->go("$C/app/www/$bad"); ok(!str_starts_with($b, 'PK') && !str_contains($b, 'test-secret') && !str_contains($b, '<?php'), "app instalada · «/app/www/{$bad}» no entrega nada ($c)"); }
 foreach (['mohamed', 'hamza'] as $w) { $a = app($w); ok($a->go("$C/app/www.json")[1] === $ub, "app instalada · $w recibe la misma versión que cualquiera"); }
+
+require_once "$root/src/appshell.php";
+/* Versión obligatoria: el paquete antiguo (se sirve desde https://localhost) recibe solo la tarjeta de actualizar; nunca más datos de los que ya tenía */
+$old = function (string $u, string $path, string $ref = 'https://localhost/') use ($C): array {
+    $rq = function (string $p, ?array $body, array $h) use ($C, $ref) { $x = curl_init("$C/app/api/$p"); curl_setopt_array($x, [CURLOPT_RETURNTRANSFER => true, CURLOPT_PROXY => '', CURLOPT_REFERER => $ref, CURLOPT_HTTPHEADER => array_merge(['X-SV-App: 1', 'Content-Type: application/json'], $h)] + ($body ? [CURLOPT_POSTFIELDS => json_encode($body)] : [])); return json_decode((string)curl_exec($x), true) ?: []; };
+    $t = $rq('login', ['username' => $u, 'password' => PW, 'native' => true], [])['tok'] ?? ''; return $rq($path, null, ["X-SV-Token: $t"]);
+};
+$modo(false); db()->exec('DELETE FROM attempts');
+foreach (['mohamed', 'recep', 'chofer', 'otro'] as $w) {
+    $r = $old($w, 'day'); $bz = appshell_busy(q('SELECT * FROM cal_users WHERE username=?', [$w === 'recep' ? 'recep.app' : $w])->fetch());
+    ok($bz ? $r['role'] === 'driver' : ($r['tabs'] === ['day'] && array_column($r['services'], 'id') === ['maj'] && $r['drivers'] === [] && $r['admin_url'] === ''), "versión obligatoria · $w con el paquete antiguo: " . ($bz ? 'tiene un servicio entre manos y sigue trabajando' : 'solo la tarjeta, sin datos'));
+    ok(($old($w, 'day', 'https://app.saborvoyage.com/')['tabs'] ?? []) !== ['day'] && ($old($w, 'day', "$C/app")['tabs'] ?? []) !== ['day'], "versión obligatoria · $w con la app nueva o en la web: nada cambia");
+}
+ok($old('mohamed', 'search?q=Marca') === ['events' => []], 'versión obligatoria · el buscador del paquete antiguo tampoco contesta');
+$modo(true); ok(($old('mohamed', 'day')['tabs'] ?? []) !== ['day'], 'versión obligatoria · en pruebas no se aplica');
+ok(!appshell_old('https://localhost.evil.test/') && !appshell_old('') && appshell_old('https://localhost/index.html'), 'versión obligatoria · solo el paquete antiguo se reconoce como tal');
 
 /* Opiniones de clientes: moderar es solo de la dirección (propietario y gestor); recepción, lectura y chófer, no; y el público solo ve lo publicado */
 cv_schema(); db()->exec('DELETE FROM cv_rev');

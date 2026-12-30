@@ -352,7 +352,8 @@ function tc_assign(array $u, string $ev, string $who): array {
     ensure_tc_schema(); ensure_booking_schema();
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $b = booking_get($m[1]);
-    if (!$b || $b['status'] !== 'paid' || (b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false)) return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
+    if ($b && b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false) return [false, 'Réservation de TEST : aucun chauffeur à attribuer.'];
+    if (!$b || $b['status'] !== 'paid') return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
     if (!tc_can_edit($u)) return [false, 'Lecture seule : vous ne pouvez pas attribuer.'];
     $co = ($m[2] ?? '') === '-co'; if ($co && $b['kind'] !== 'acc') return [false, 'Événement inconnu.'];
     if (function_exists('task_get') && ($tk = task_get($ev)) && $tk['status'] !== 'run') return [false, 'Service déjà réalisé : le chauffeur ne change plus.'];
@@ -377,15 +378,16 @@ function tc_assign(array $u, string $ev, string $who): array {
 function svc_assign(array $u, string $ev, string $who): array {
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
+    if ($who !== '' && third_map([$ev])) return [false, 'Service géré par un tiers : remettez-le d\'abord à faire.'];
     [$ok, $r] = tc_assign($u, $ev, $who);
     if (!$ok || $r === $old || !function_exists('app_services')) return [$ok, $r];
     $b = booking_get($m[1]); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
     $day = ($m[2] ?? '') === '-back' ? (string)($d['rdate'] ?? $b['starts_on']) : (($m[2] ?? '') === '-co' ? (string)$b['ends_on'] : (string)$b['starts_on']);
     $x = array_values(array_filter(app_services($day), fn($z) => $z['id'] === $ev))[0] ?? null;
-    if ($x) {
+    if ($x) after_reply(function () use ($x, $r, $old, $ev, $u) {
         if ($r !== '' && ($dr = app_driver_user($r))) app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
         if ($old !== '' && ($dr = app_driver_user($old))) app_notify((int)$dr['id'], 'unassign', app_t('unassign', app_lang_of($dr), app_summary($x)), '', $ev, 'uas:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
-    }
+    });
     if (function_exists('app_rev_bump')) app_rev_bump();
     return [true, $r];
 }

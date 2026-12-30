@@ -140,8 +140,11 @@ function ptn_by_token(string $token): ?array {
 /** Proposition en cours d'une réservation (ouverte ou acceptée), sinon null. */
 function ptn_active(string $ref): ?array {
     ptn_tick($ref);
-    return q("SELECT * FROM partner_offers WHERE ref=? AND status IN ('open','accepted') ORDER BY id DESC LIMIT 1", [$ref])->fetch() ?: null;
+    return q("SELECT * FROM partner_offers WHERE ref=? AND status='accepted' ORDER BY id DESC LIMIT 1", [$ref])->fetch()
+        ?: (q("SELECT * FROM partner_offers WHERE ref=? AND status='open' ORDER BY seq, id LIMIT 1", [$ref])->fetch() ?: null);
 }
+/** Tous les liens ouverts en ce moment pour une réservation (plusieurs partenaires peuvent l'avoir en même temps : le premier qui accepte l'emporte). */
+function ptn_open(string $ref): array { return q("SELECT * FROM partner_offers WHERE ref=? AND status='open' ORDER BY seq, id", [$ref])->fetchAll(); }
 function ptn_last(string $ref): ?array { ptn_schema(); return q('SELECT * FROM partner_offers WHERE ref=? ORDER BY id DESC LIMIT 1', [$ref])->fetch() ?: null; }
 /** Jour du service (AAAA-MM-JJ) ; une proposition non acceptée s'éteint toute seule le lendemain. */
 function ptn_day(array $b): string { return (string)(($b['d']['date'] ?? '') ?: $b['starts_on']); }
@@ -168,12 +171,9 @@ function ptn_short(string $utc, string $lang = 'fr'): string {
 function ptn_secs(?string $utc): int { return $utc ? max(0, (int)strtotime($utc . ' UTC') - time()) : 0; }
 /** Heure au plus tard où le tour d'un partenaire en file commencera (si personne n'accepte avant). */
 function ptn_turn_at(array $o): string {
-    $t = time();
-    foreach (ptn_chain($o) as $x) {
-        if ((int)$x['id'] === (int)$o['id']) break;
-        if ($x['status'] === 'open') $t = max($t, (int)strtotime($x['expires_at'] . ' UTC'));
-        elseif ($x['status'] === 'queued') $t += (int)$x['mins'] * 60;
-    }
+    $t = time(); $ch = ptn_chain($o);
+    foreach ($ch as $x) if ($x['status'] === 'open' && (int)$x['mins'] > 0) $t = max($t, (int)strtotime($x['expires_at'] . ' UTC'));
+    foreach ($ch as $x) { if ((int)$x['id'] === (int)$o['id']) break; if ($x['status'] === 'queued') $t += (int)$x['mins'] * 60; }
     return gmdate('Y-m-d H:i:s', $t);
 }
 /** Ouvre le tour du partenaire suivant de la liste. Retourne sa ligne, ou null s'il n'y en a plus. */
@@ -190,21 +190,22 @@ function ptn_open_next(string $ref, array $b): ?array {
 function ptn_tick(string $ref): void {
     static $busy = []; if (isset($busy[$ref])) return; $busy[$ref] = 1;
     try {
-        ptn_schema(); $b = null;
-        for ($i = 0; $i < PTN_MAX + 2; $i++) {
-            $cur = q("SELECT * FROM partner_offers WHERE ref=? AND status IN ('open','accepted') ORDER BY id DESC LIMIT 1", [$ref])->fetch();
-            if ($cur && ($cur['status'] === 'accepted' || (int)$cur['mins'] < 1 || (string)$cur['expires_at'] > now_utc())) return;
-            if (!$cur && !q("SELECT id FROM partner_offers WHERE ref=? AND status='queued' LIMIT 1", [$ref])->fetch()) return;
-            $b ??= booking_get($ref);
-            if (!$b || $b['status'] !== 'paid' || ptn_day($b) < today_ma()) return;   // réservation annulée ou passée : la liste reste figée, les liens sont éteints
-            if ($cur) {
-                if (!q("UPDATE partner_offers SET status='expired', closed_at=? WHERE id=? AND status='open'", [$cur['expires_at'], $cur['id']])->rowCount()) return;
-                audit('soustraitance_expiree', null, 'booking', $ref, ($cur['partner'] !== '' ? $cur['partner'] : 'Le partenaire') . ' n\'a pas répondu dans le délai');
-                $next = ptn_open_next($ref, $b);
-                try { ptn_mail_pass($cur, $b, 'expired', $next); } catch (Throwable $e) {}
-                if (function_exists('app_rev_bump')) { try { app_rev_bump(); } catch (Throwable $e) {} }
-            } elseif (!ptn_open_next($ref, $b)) return;
+        ptn_schema(); $b = null; $now = now_utc();
+        if (q("SELECT id FROM partner_offers WHERE ref=? AND status='accepted' LIMIT 1", [$ref])->fetch()) return;
+        $open = ptn_open($ref); $late = array_filter($open, fn($x) => (int)$x['mins'] > 0 && (string)$x['expires_at'] <= $now);
+        if (!$late && ($open || !q("SELECT id FROM partner_offers WHERE ref=? AND status='queued' LIMIT 1", [$ref])->fetch())) return;
+        $b = booking_get($ref);
+        if (!$b || $b['status'] !== 'paid' || ptn_day($b) < today_ma()) return;   // réservation annulée ou passée : la liste reste figée, les liens sont éteints
+        $left = count($open);
+        foreach ($late as $cur) {
+            if (!q("UPDATE partner_offers SET status='expired', closed_at=? WHERE id=? AND status='open'", [$cur['expires_at'], $cur['id']])->rowCount()) continue;
+            $left--;
+            audit('soustraitance_expiree', null, 'booking', $ref, ($cur['partner'] !== '' ? $cur['partner'] : 'Le partenaire') . ' n\'a pas répondu dans le délai');
+            $next = $left < 1 ? ptn_open_next($ref, $b) : null; if ($next) $left++;   // le suivant ne prend son tour que si plus personne n'a le lien ouvert
+            try { ptn_mail_pass($cur, $b, 'expired', $next, $left); } catch (Throwable $e) {}
         }
+        if ($left < 1) ptn_open_next($ref, $b);
+        if ($late && function_exists('app_rev_bump')) { try { app_rev_bump(); } catch (Throwable $e) {} }
     } finally { unset($busy[$ref]); }
 }
 /** Tâche planifiée : fait avancer toutes les listes dont un délai vient de passer. */
@@ -287,6 +288,7 @@ function ptn_state(?array $o, string $lang): array {
 function ptn_create(array $b, array $u, $price, array $partners, string $descr, int $mins = 60): array {
     if (!ptn_role($u)) return ['err' => 'Seule la direction peut sous-traiter un service.'];
     if ($b['status'] !== 'paid') return ['err' => 'Seule une réservation payée peut être sous-traitée.'];
+    if (third_of((string)$b['ref'])) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
     $p = (int)preg_replace('/\D/', '', (string)$price);
     if ($p < 1 || $p > 1000000) return ['err' => 'Indiquez le montant versé au partenaire, en dirhams.'];
     $list = [];
@@ -322,12 +324,46 @@ function ptn_create(array $b, array $u, $price, array $partners, string $descr, 
 function ptn_withdraw(array $b, array $u): array {
     if (!ptn_role($u)) return ['err' => 'Seule la direction peut retirer une proposition.'];
     $o = ptn_active((string)$b['ref']); if (!$o) return ['err' => 'Aucune proposition en cours.'];
-    $n = q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE id=? AND status IN ('open','accepted')", [now_utc(), $o['id']])->rowCount();
+    $n = q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE ref=? AND status IN ('open','accepted','queued')", [now_utc(), $b['ref']])->rowCount();   // tous les liens s'éteignent
     if (!$n) return ['err' => 'Aucune proposition en cours.'];
-    q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE ref=? AND status='queued'", [now_utc(), $b['ref']]);   // toute la liste s'éteint
     audit('soustraitance_retiree', $u, 'booking', (string)$b['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . ($o['status'] === 'accepted' ? 'mission acceptée annulée' : 'proposition retirée'));
     if ($o['status'] === 'accepted') { try { ptn_mail_partner($o, $b, 'x'); } catch (Throwable $e) {} return ['ok' => 'Mission retirée. Le partenaire est prévenu par e-mail.']; }
     return ['ok' => 'Proposition retirée : le lien n\'affiche plus aucune donnée.'];
+}
+/** Ajoute du temps au compte à rebours d'un lien ouvert. */
+function ptn_extend(array $b, array $u, int $id, int $add): array {
+    if (!ptn_role($u)) return ['err' => 'Seule la direction peut prolonger un délai.'];
+    if (!in_array($add, [15, 30, 60, 120], true)) return ['err' => 'Durée inconnue.'];
+    ptn_tick((string)$b['ref']);
+    $o = q("SELECT * FROM partner_offers WHERE id=? AND ref=? AND status='open' AND mins>0", [$id, $b['ref']])->fetch();
+    if (!$o) return ['err' => 'Ce lien n\'est plus ouvert : son délai est passé ou il a été retiré. Ajoutez de nouveau ce partenaire.'];
+    $exp = gmdate('Y-m-d H:i:s', max(time(), (int)strtotime($o['expires_at'] . ' UTC')) + $add * 60);
+    if (!q("UPDATE partner_offers SET expires_at=? WHERE id=? AND status='open'", [$exp, $o['id']])->rowCount()) return ['err' => 'Ce lien n\'est plus ouvert.'];
+    audit('soustraitance_prolongee', $u, 'booking', (string)$b['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . '+' . PTN_MINS[$add] . ', jusqu\'au ' . ptn_local($exp, 'fr'));
+    return ['ok' => ($o['partner'] !== '' ? $o['partner'] : 'Le partenaire') . ' a maintenant jusqu\'au ' . ptn_local($exp, 'fr') . '.'];
+}
+/** Ajoute un partenaire à une proposition en cours, sans la retirer. $now = vrai : son lien s'ouvre tout de suite, en même temps que les autres
+    (le premier qui accepte l'emporte, tous les autres liens s'éteignent) ; faux : il attend son tour à la fin de la liste. */
+function ptn_add(array $b, array $u, string $name, string $contact, string $lang, bool $now): array {
+    if (!ptn_role($u)) return ['err' => 'Seule la direction peut sous-traiter un service.'];
+    if ($b['status'] !== 'paid') return ['err' => 'Seule une réservation payée peut être sous-traitée.'];
+    $cur = ptn_active((string)$b['ref']);
+    if (!$cur) return ['err' => 'Aucune proposition en cours.'];
+    if ($cur['status'] === 'accepted') return ['err' => 'Un partenaire a déjà accepté ce service.'];
+    $nm = s_clean($name, 80); $ct = ptn_contact_clean(s_clean($contact, 190));
+    if ($nm === '') return ['err' => 'Donnez un nom au partenaire.'];
+    if ($ct === null) return ['err' => 'Contact illisible pour ' . $nm . ' : un numéro WhatsApp ou un e-mail.'];
+    $grp = (string)$cur['grp'];
+    if ($grp === '') { $grp = bin2hex(random_bytes(6)); q('UPDATE partner_offers SET grp=? WHERE id=?', [$grp, $cur['id']]); }   // ancienne proposition isolée : elle devient une liste
+    $live = q("SELECT COUNT(*) c, MAX(seq) m FROM partner_offers WHERE ref=? AND grp=?", [$b['ref'], $grp])->fetch();
+    if ((int)q("SELECT COUNT(*) c FROM partner_offers WHERE ref=? AND status IN ('open','queued')", [$b['ref']])->fetch()['c'] >= PTN_MAX) return ['err' => 'Pas plus de ' . PTN_MAX . ' partenaires à la fois.'];
+    $mins = (int)$cur['mins']; if (!$now && $mins < 1) $mins = 60;
+    $t = now_utc(); $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    q('INSERT INTO partner_offers (token,ref,partner,price_c,descr,status,created_by,created_at,grp,seq,mins,contact,opens_at,expires_at,lang) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [$token, $b['ref'], $nm, (int)$cur['price_c'], (string)$cur['descr'], $now ? 'open' : 'queued', (string)($u['username'] ?? ''), $t, $grp, (int)$live['m'] + 1, $mins, $ct, $now ? $t : null, $now && $mins > 0 ? gmdate('Y-m-d H:i:s', time() + $mins * 60) : null, ptn_lang($lang)]);
+    audit('soustraitance_proposee', $u, 'booking', (string)$b['ref'], $nm . ' ajouté · ' . ptn_mad((int)$cur['price_c']) . ' MAD · ' . ($now ? 'en même temps' : 'à la suite'));
+    if ($now) { $o = ptn_by_token($token); if ($o) { try { ptn_mail_turn($o, $b); } catch (Throwable $e) {} } }
+    return ['ok' => $nm . ' ajouté. ' . ($now ? 'Son lien est ouvert : le premier qui accepte garde le service.' : 'Son lien s\'ouvrira à son tour.')];
 }
 
 /* ---------- Gestes du partenaire (public) ---------- */
@@ -339,10 +375,17 @@ function ptn_accept(array $o, string $email, bool $agree, string $lang): array {
     if (!$agree) return ['error' => $t['err_agree'], 'http' => 422];
     $email = strtolower(trim($email));
     if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => $t['err_email'], 'http' => 422];
-    $n = q("UPDATE partner_offers SET status='accepted', acc_at=?, acc_email=?, acc_ip=?, acc_ua=?, acc_lang=? WHERE id=? AND status='open' AND (mins<1 OR expires_at>?)",
-        [now_utc(), $email, client_ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), $lang, $o['id'], now_utc()])->rowCount();
+    /* Un seul gagnant, même si deux partenaires valident au même instant : verrou par réservation, puis contrôle qu'aucun accord n'existe déjà. */
+    $lock = 'ptn:' . $o['ref']; $locked = false;
+    if (is_mysql()) { try { $locked = (int)q('SELECT GET_LOCK(?, 8) l', [$lock])->fetch()['l'] === 1; } catch (Throwable $e) {} if (!$locked) return ['error' => $t['err_net'], 'http' => 503]; }
+    try {
+        $n = 0;
+        if (!q("SELECT id FROM partner_offers WHERE ref=? AND status='accepted' LIMIT 1", [$o['ref']])->fetch())
+            $n = q("UPDATE partner_offers SET status='accepted', acc_at=?, acc_email=?, acc_ip=?, acc_ua=?, acc_lang=? WHERE id=? AND status='open' AND (mins<1 OR expires_at>?)",
+                [now_utc(), $email, client_ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200), $lang, $o['id'], now_utc()])->rowCount();
+        if ($n) q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE ref=? AND status IN ('open','queued') AND id<>?", [now_utc(), $o['ref'], $o['id']]);   // tous les autres liens s'éteignent, ouverts ou en file
+    } finally { if ($locked) { try { q('SELECT RELEASE_LOCK(?)', [$lock]); } catch (Throwable $e) {} } }
     if (!$n) return ['error' => $t['err_gone'], 'http' => 410];
-    q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE ref=? AND status='queued'", [now_utc(), $o['ref']]);   // les suivants de la liste ne sont plus sollicités
     $o = q('SELECT * FROM partner_offers WHERE id=?', [$o['id']])->fetch();
     audit('soustraitance_acceptee', null, 'booking', (string)$o['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . $email . ' · ' . ptn_mad((int)$o['price_c']) . ' MAD · IP ' . $o['acc_ip']);
     try { ptn_mail_partner($o, $b, 'm'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', (string)$o['ref'], 'Sous-traitance (partenaire) : ' . mb_substr($e->getMessage(), 0, 200)); }
@@ -357,8 +400,9 @@ function ptn_decline(array $o): array {
     $n = q("UPDATE partner_offers SET status='declined', closed_at=? WHERE id=? AND status='open'", [now_utc(), $o['id']])->rowCount();
     if ($n) {
         audit('soustraitance_refusee', null, 'booking', (string)$o['ref'], ($o['partner'] !== '' ? $o['partner'] : 'Le partenaire') . ' ne peut pas assurer le service');
-        $next = ptn_open_next((string)$o['ref'], $b);   // le suivant de la liste prend son tour tout de suite
-        try { ptn_mail_pass($o, $b, 'declined', $next); } catch (Throwable $e) {}
+        $left = count(ptn_open((string)$o['ref']));
+        $next = $left < 1 ? ptn_open_next((string)$o['ref'], $b) : null;   // le suivant de la liste prend son tour tout de suite, si plus personne n'a le lien ouvert
+        try { ptn_mail_pass($o, $b, 'declined', $next, $left + ($next ? 1 : 0)); } catch (Throwable $e) {}
     }
     return ['ok' => true];
 }
@@ -400,7 +444,7 @@ function ptn_mail_turn(array $o, array $b): bool {
     return mailer_send($to, ptn_fill($t['t_subj'], ['title' => $m['title'], 'date' => $m['date']]), $text, mail_layout($t['t_h'], '<p style="margin:0 0 6px">' . h($p) . '</p>' . mail_table($rows) . mail_button($url, $t['t_btn']), $l, [], false, null, $closing), ['replyTo' => $c['mail']]);
 }
 /** À l'agence : un partenaire n'a pas répondu à temps ($why = expired) ou décline (declined) ; à qui le service passe, ou plus personne. */
-function ptn_mail_pass(array $o, array $b, string $why, ?array $next): bool {
+function ptn_mail_pass(array $o, array $b, string $why, ?array $next, int $left = 0): bool {
     $who = $o['partner'] !== '' ? (string)$o['partner'] : 'Le partenaire'; $ref = (string)$b['ref'];
     $title = $why === 'expired' ? $who . ' n\'a pas répondu à temps.' : $who . ' ne peut pas assurer le service.';
     $rows = ptn_rows($o, $b, 'fr'); array_unshift($rows, ['Réservation', $ref]);
@@ -409,6 +453,9 @@ function ptn_mail_pass(array $o, array $b, string $why, ?array $next): bool {
         $p = 'Le service est maintenant proposé à ' . $nw . ((int)$next['mins'] > 0 ? ', jusqu\'au ' . ptn_local((string)$next['expires_at'], 'fr') : '') . '. '
            . (ptn_email($next) !== '' ? 'Son lien lui a été envoyé par e-mail.' : 'Envoyez-lui son lien.');
         $btn = mail_button(admin_base() . '/reservations/' . $ref . '/sous-traiter', 'Ouvrir les liens') . (ptn_wa($next) !== '' ? mail_button('https://wa.me/' . ptn_wa($next) . '?text=' . rawurlencode(ptn_msg($next, $b)), 'Écrire à ' . $nw . ' sur WhatsApp', false) : '');
+    } elseif ($left > 0) {
+        $p = 'D\'autres partenaires ont encore leur lien ouvert.';
+        $btn = mail_button(admin_base() . '/reservations/' . $ref . '/sous-traiter', 'Ouvrir les liens');
     } else {
         $p = 'Il n\'y a plus de partenaire sur la liste. Vous pouvez confier le service à d\'autres depuis la réservation.';
         $btn = mail_button(admin_base() . '/reservations/' . $ref, 'Ouvrir la réservation');
@@ -456,8 +503,10 @@ function ptn_resa_block(array $u, array $b): array {
     $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
     if ($o) {
         $who = $o['partner'] !== '' ? $o['partner'] : 'un partenaire'; $ok = $o['status'] === 'accepted';
+        $ops = $ok ? [] : ptn_open($ref); $both = count($ops) > 1;
+        if ($both) $who = implode(', ', array_map(fn($x) => $x['partner'] !== '' ? (string)$x['partner'] : 'un partenaire', $ops));
         $late = !$ok && ptn_day($b) < today_ma(); $ch = ptn_chain($o); $n = count($ch); $timed = !$ok && !$late && (int)$o['mins'] > 0;
-        $pos = $n > 1 ? ' · ' . (int)$o['seq'] . ' sur ' . $n : '';
+        $pos = $both ? ' · le premier qui accepte' : ($n > 1 ? ' · ' . (int)$o['seq'] . ' sur ' . $n : '');
         $blk = '<section class="ptn-st ' . ($ok ? 'g' : 'w') . '"><span class="tg ' . ($ok ? 'ok' : 'warn') . '">' . ($ok ? 'Confirmée' : ($late ? 'Sans réponse' : 'En attente')) . '</span>'
           . '<b>' . ($ok ? h(ucfirst($who)) . ' a accepté' : 'Proposée à ' . h($who) . h($pos)) . '</b>'
           . '<p>' . h(ptn_mad((int)$o['price_c'])) . ' MAD · ' . ($ok ? 'le ' . h(ptn_local((string)$o['acc_at'], 'fr')) . ' · ' . h((string)$o['acc_email']) : ($timed ? 'réponse avant le ' . h(ptn_local((string)$o['expires_at'], 'fr')) . ($n > (int)$o['seq'] ? ', puis au suivant' : '') : 'envoyée le ' . h(ptn_local((string)$o['created_at'], 'fr')) . ($late ? ' · la date du service est passée' : ''))) . '</p>'
@@ -499,6 +548,11 @@ function ptn_page(array $u, string $ref, string $method): never {
             $nm = (array)($_POST['partner'] ?? []); $ct = array_values((array)($_POST['contact'] ?? [])); $lg = array_values((array)($_POST['lang'] ?? [])); $list = [];
             foreach (array_slice(array_values($nm), 0, PTN_MAX + 1) as $i => $x) $list[] = [is_string($x) ? $x : '', is_string($ct[$i] ?? null) ? $ct[$i] : '', is_string($lg[$i] ?? null) ? $lg[$i] : 'fr'];
             $r = ptn_create($b, $u, $_POST['price'] ?? '', $list, is_string($_POST['descr'] ?? null) ? $_POST['descr'] : '', (int)($_POST['mins'] ?? 60));
+            rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $self, true, 303); exit;
+        }
+        if ($do === 'extend') { $r = ptn_extend($b, $u, (int)($_POST['id'] ?? 0), (int)($_POST['add'] ?? 0)); rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $self, true, 303); exit; }
+        if ($do === 'add') {
+            $r = ptn_add($b, $u, is_string($_POST['partner'] ?? null) ? $_POST['partner'] : '', is_string($_POST['contact'] ?? null) ? $_POST['contact'] : '', is_string($_POST['lang'] ?? null) ? $_POST['lang'] : 'fr', ($_POST['mode'] ?? 'now') !== 'queue');
             rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $self, true, 303); exit;
         }
         if ($do === 'withdraw') { $r = ptn_withdraw($b, $u); rs_flash($r['ok'] ?? null, $r['err'] ?? null); header('Location: ' . $back, true, 303); exit; }
@@ -549,13 +603,21 @@ function ptn_page(array $u, string $ref, string $method): never {
           . '<button type="button" class="sv-btn ptn-wa ptn-big" data-a="wa">Envoyer par WhatsApp</button>'
           . '<button type="button" class="sv-btn ptn-big" data-a="cp">Copier le lien</button>'
           . '<a class="sv-btn ghost ptn-big" href="' . h($mail) . '">Envoyer par e-mail</a>'
-          . '<p class="ptn-more"><a href="#" data-a="dl">Télécharger l\'image</a> · <a href="' . h($url) . '" target="_blank" rel="noopener">Voir la page du partenaire</a></p>';
+          . '<p class="ptn-more"><a href="#" data-a="dl">Télécharger l\'image</a> · <a href="' . h($url) . '" target="_blank" rel="noopener">Voir la page du partenaire</a></p>'
+          . ($timed ? '<form method="post" class="ptn-ext"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="extend"><input type="hidden" name="id" value="' . (int)$x['id'] . '"><span>Ajouter du temps</span>'
+              . '<button class="sv-btn ghost" name="add" value="15">+15 min</button><button class="sv-btn ghost" name="add" value="30">+30 min</button><button class="sv-btn ghost" name="add" value="60">+1 h</button></form>' : '');
         $html .= $many ? '<details class="ptn-card" data-i="' . $i . '"' . ($x['status'] !== 'queued' ? ' open' : '') . '><summary class="ptn-top">' . $top . '</summary><div class="ptn-body">' . $body . '</div></details>'
                        : '<div class="ptn-card one" data-i="' . $i . '">' . ($timed || $x['partner'] !== '' ? '<div class="ptn-top">' . $top . '</div>' : '') . '<div class="ptn-body">' . $body . '</div></div>';
     }
     $acc = $ok ? '<p class="rs-note ok">' . h(($o['partner'] !== '' ? ucfirst((string)$o['partner']) : 'Le partenaire') . ' a accepté le ' . ptn_local((string)$o['acc_at'], 'fr') . ' (' . $o['acc_email'] . ').') . '</p>' : '';
-    $tip = $many && !$ok ? '<p class="ptn-tip">Chaque partenaire a son lien et son image. Vous pouvez tout envoyer maintenant : le lien de chacun ne s\'ouvre qu\'à son tour.</p>' : '';
-    shell($u, 'resa', 'Sous-traiter', $head($ok ? 'Mission acceptée' : ($many ? 'Liens prêts à envoyer' : 'Lien prêt à envoyer')) . $acc . $tip . '<div class="ptn-list">' . $html . '</div>'
+    $tip = $many && !$ok ? '<p class="ptn-tip">Chaque partenaire a son lien et son image. Le premier qui accepte garde le service ; les autres liens s\'éteignent.</p>' : '';
+    $addf = $ok ? '' : '<details class="ptn-card ptn-addp"><summary class="ptn-top"><span class="ptn-n">+</span><b>Ajouter un autre partenaire</b></summary><form method="post" class="ptn-body"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="add">'
+      . '<div class="ptn-row"><input name="partner" maxlength="80" autocomplete="off" required placeholder="Nom du partenaire" list="ptn-known" aria-label="Nom du partenaire"><input name="contact" maxlength="190" autocomplete="off" inputmode="email" placeholder="WhatsApp ou e-mail (facultatif)" aria-label="WhatsApp ou e-mail">'
+      . '<label class="ptn-lg"><span>Langue de son lien</span><select name="lang"><option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option><option value="es">Español</option></select></label>'
+      . '<label class="ptn-lg"><span>Son lien s\'ouvre</span><select name="mode"><option value="now">Tout de suite, en même temps</option><option value="queue">À son tour, après les autres</option></select></label></div>'
+      . '<datalist id="ptn-known">' . implode('', array_map(fn($k) => '<option value="' . h($k['n']) . '">', ptn_known())) . '</datalist>'
+      . '<button class="sv-btn ptn-go ptn-big">Ajouter et créer son lien</button></form></details>';
+    shell($u, 'resa', 'Sous-traiter', $head($ok ? 'Mission acceptée' : ($many ? 'Liens prêts à envoyer' : 'Lien prêt à envoyer')) . $acc . $tip . '<div class="ptn-list">' . $html . $addf . '</div>'
       . '<form method="post" class="ptn-wd" data-c="' . h($ok ? 'Retirer cette mission ? Le partenaire sera prévenu par e-mail.' : 'Retirer la proposition ? ' . ($many ? 'Les liens n\'afficheront plus rien.' : 'Le lien n\'affichera plus rien.')) . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="withdraw"><button class="sv-btn ghost">Retirer la proposition</button></form>'
-      . $js(['cards' => $cards]));
+      . $js(['cards' => $cards, 'known' => $ok ? [] : ptn_known()]));
 }

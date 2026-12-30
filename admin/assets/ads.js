@@ -253,7 +253,7 @@ function entry(c) {
       res.rows ? el('div', { cls: 'ad-row' }, el('button', { type: 'button', cls: 'sv-btn', onclick: () => preview(true) }, 'Enregistrer ces chiffres'), el('small', {}, 'Un jour déjà saisi est remplacé par celui du fichier.')) : null) : null);
   const days = c && c.days.length ? el('div', { cls: 'ad-tw' }, el('table', { cls: 'ad-t' }, el('thead', {}, el('tr', {}, ['Jour', 'Dépense', 'Clics', 'Affichages', 'Origine', ''].map((t, i) => el('th', { cls: i && i < 4 ? 'n' : '' }, t)))),
     el('tbody', {}, c.days.slice(0, 60).map(d => el('tr', {}, el('th', { scope: 'row', translate: 'no' }, dayLbl(d.d)), el('td', { cls: 'n', translate: 'no' }, cur(d.spend, c.cur)), el('td', { cls: 'n', translate: 'no' }, nf(d.clicks)), el('td', { cls: 'n', translate: 'no' }, nf(d.imp)),
-      el('td', {}, d.src === 'csv' ? 'Fichier' : 'Saisie'), el('td', {}, el('button', { type: 'button', cls: 'ad-lk', onclick: () => { if (confirm(dayLbl(d.d) + ' ?')) post('/ads/day', { id: c.id, d: d.d, delete: true }, 'Journée effacée.'); } }, 'Effacer'))))))) : null;
+      el('td', {}, d.src === 'csv' ? 'Fichier' : 'Saisie'), el('td', {}, el('button', { type: 'button', cls: 'ad-lk', onclick: async () => { if (await svAsk(dayLbl(d.d) + ' ?', 'Effacer')) post('/ads/day', { id: c.id, d: d.d, delete: true }, 'Journée effacée.'); } }, 'Effacer'))))))) : null;
   return el('section', { cls: 'ad-card' }, el('h2', {}, 'Entrer les chiffres de la plateforme'),
     el('p', { cls: 'ad-note' }, 'La dépense, les clics et les affichages viennent de la plateforme. Les visites et les réservations, elles, se comptent toutes seules.'),
     el('h3', {}, 'À la main, un jour'), manual, el('h3', {}, 'Avec le fichier de la plateforme'),
@@ -282,7 +282,7 @@ function viewCamps() {
     el('div', { cls: 'ad-act' }, el('button', { type: 'button', cls: 'sv-btn ghost', onclick: () => { S.edit = Object.assign({}, c); draw(); document.getElementById('ad-form').scrollIntoView({ behavior: 'smooth' }); } }, 'Modifier'),
       el('button', { type: 'button', cls: 'sv-btn ghost', onclick: () => { S.study = studyFor(c); S.view = 'study'; draw(); } }, 'Faire l\'étude'),
       el('button', { type: 'button', cls: 'sv-btn ghost', onclick: () => { S.camp = c.id; S.view = 'real'; draw(); } }, 'Voir le réel'),
-      el('button', { type: 'button', cls: 'ad-lk bad', onclick: () => { if (confirm(c.name + ' ?')) post('/ads/camp/delete', { id: c.id }, 'Campagne supprimée.'); } }, 'Supprimer'))));
+      el('button', { type: 'button', cls: 'ad-lk bad', onclick: async () => { if (await svAsk(c.name + ' ?', 'Supprimer')) post('/ads/camp/delete', { id: c.id }, 'Campagne supprimée.'); } }, 'Supprimer'))));
   const e = S.edit, f = {};
   const fld = (k, l, node) => el('label', { cls: 'ad-f' }, el('span', {}, l), f[k] = node);
   const form = e ? el('form', { cls: 'ad-card ad-form wide', id: 'ad-form', onsubmit: ev => { ev.preventDefault();

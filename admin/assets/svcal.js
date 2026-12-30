@@ -29,6 +29,7 @@
     note: ['Note', 'Note', 'Nota', 'ملاحظة'], log: ['Modifications', 'Changes', 'Cambios', 'التعديلات'], total: ['Total', 'Total', 'Total', 'المجموع'], paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], rest: ['À encaisser', 'To collect', 'Por cobrar', 'للتحصيل'],
     now: ['Date actuelle', 'Current date', 'Fecha actual', 'التاريخ الحالي'], ask: ['Date demandée', 'Requested date', 'Fecha pedida', 'التاريخ المطلوب'], asked: ['Demandé', 'Requested', 'Pedido', 'مطلوب'],
     l_addr: ['Adresse', 'Address', 'Dirección', 'العنوان'], l_day: ['Jour', 'Day', 'Día', 'اليوم'], l_time: ['Heure', 'Time', 'Hora', 'الوقت'], l_pax: ['Personnes', 'People', 'Personas', 'الأشخاص'], l_note: ['Note', 'Note', 'Nota', 'ملاحظة'],
+    third: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
     s_doing: ['En cours', 'In progress', 'En curso', 'جارية'], s_done: ['Terminé', 'Finished', 'Terminado', 'منتهية']
   };
   var LOC = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', ar: 'ar-MA-u-nu-latn' };
@@ -51,29 +52,36 @@
 
   /* ---------- Fiche d'une réservation ---------- */
   function row(k, v, l) { return v || v === 0 ? '<div><dt>' + esc(tr(k, l)) + '</dt><dd>' + v + '</dd></div>' : ''; }
+  /* Chauffeur : toute la ligne s'ouvre d'un doigt quand la personne peut attribuer (o.assign) ; sinon, simple texte. Le serveur revérifie. */
+  function whoRow(e, o, stay, l) {
+    var can = typeof o.assign === 'function' ? o.assign(e) : o.assign;
+    var v = e.who ? '<span class="svc-who" style="--w:' + esc(e.whoc || '#555') + '">' + esc(e.who) + '</span>' : stay && !can ? '' : '<span class="svc-un">' + esc(tr(e.end_how === 'third' ? 'third' : 'nowho', l)) + '</span>';
+    return can ? '<div class="svc-wr"><dt>' + esc(tr('who', l)) + '</dt><dd><button type="button" class="svc-wb" data-act="assign">' + v + '<i aria-hidden="true">' + (e.who ? '···' : '+') + '</i></button></dd></div>' : row('who', v, l);
+  }
   function card(e, o) {
     o = o || {}; var l = o.lang || 'fr', k = kc(e), stay = k === 'ci' || k === 'co', h;
     var when = e.date ? cap(fmt(e.date, l, { weekday: 'long', day: 'numeric', month: 'long' })) : '';
     h = '<article class="svc-card" style="--k:' + KINDS[k] + '"><header><span class="svc-tag">' + esc(tr(k, l)) + '</span>' + (e.ext ? '<span class="svc-dcr">' + esc(tr('ext', l)) + '</span>' : '')
-      + (e.mod ? '<span class="svc-st st-' + esc(e.mod.st) + '">' + esc(e.mod.label || '') + '</span>' : e.state === 'doing' || e.state === 'done' ? '<span class="svc-st st-' + (e.state === 'done' ? 'done' : 'on') + '">' + esc(tr('s_' + e.state, l)) + '</span>' : '')
+      + (e.mod ? '<span class="svc-st st-' + esc(e.mod.st) + '">' + esc(e.mod.label || '') + '</span>' : e.state === 'doing' || e.state === 'done' ? '<span class="svc-st st-' + (e.state === 'done' ? 'done' : 'on') + '">' + esc(tr(e.end_how === 'third' ? 'third' : 's_' + e.state, l)) + '</span>' : '')
       + '<span class="svc-ref">' + esc(e.ref || '') + '</span></header>';
     if (e.ext) h += '<p class="svc-extb">' + esc(tr('extb', l)) + '</p>';
-    h += '<div class="svc-when"><b>' + esc(e.time || tr('notime', l)) + '</b><span>' + esc(when) + '</span></div>';
+    h += '<div class="svc-when"><b' + (!e.time && e.slot ? ' class="tx"' : '') + '>' + esc(e.time || e.slot || tr('notime', l)) + '</b><span>' + esc(when) + '</span></div>';
     if (e.mod && e.mod.st === 'wait' && e.mod.ask && e.mod.ask.date) h += '<div class="svc-swap"><div><small>' + esc(tr('now', l)) + '</small><b>' + esc(cap(fmt(e.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.time ? '<b class="t">' + esc(e.time) + '</b>' : '') + '</div><i aria-hidden="true">→</i><div class="ask"><small>' + esc(tr('ask', l)) + '</small><b>' + esc(cap(fmt(e.mod.ask.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.mod.ask.time ? '<b class="t">' + esc(e.mod.ask.time) + '</b>' : '') + '</div></div>';
     if (isRide(e)) h += '<ol class="svc-route"><li>' + esc(e.from || '') + '</li><li>' + esc(e.to || '') + '</li></ol>';
     else if (k === 'chauf') h += '<ol class="svc-route one"><li>' + esc(e.from || '') + '</li></ol>' + (e.to ? '<p class="svc-sub">' + esc(String(e.to).replace(/^Chauffeur privé · /, '')) + '</p>' : '');
     else h += '<h3 class="svc-h">' + esc(e.label || '') + '</h3>';
+    var a = typeof o.actions === 'function' ? o.actions(e) : (o.actions || ''), acts = a ? '<footer class="svc-acts">' + a + '</footer>' : '';
+    if (o.top) h += acts;   // direction : les gestes tout de suite sous le trajet, le détail ensuite
     var tel = String(e.phone || '').replace(/[^\d+]/g, '');
     h += '<dl class="svc-dl">' + row('client', esc(e.client || ''), l) + row('pax', e.pax ? esc(e.pax) : '', l)
       + row('phone', tel ? '<a href="tel:' + esc(tel) + '" dir="ltr">' + esc(e.phone) + '</a>' : '', l) + row('email', e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : '', l)
-      + (stay ? row('nights', e.nights ? esc(e.nights) : '', l) : row('pick', k === 'exc' ? esc(e.hotel || '') : '', l) + row('slot', esc(e.slot || ''), l) + row('vehicle', esc(e.vehicle || ''), l) + row('flight', esc(e.flight || ''), l) + row('seats', e.seats ? esc(e.seats) : '', l) + row('sign', esc(e.sign || ''), l))
+      + (stay ? row('nights', e.nights ? esc(e.nights) : '', l) : row('pick', k === 'exc' ? esc(e.hotel || '') : '', l) + row('slot', e.time ? esc(e.slot || '') : '', l) + row('vehicle', esc(e.vehicle || ''), l) + row('flight', esc(e.flight || ''), l) + row('seats', e.seats ? esc(e.seats) : '', l) + row('sign', esc(e.sign || ''), l))
       + row('lang', e.lang ? esc(String(e.lang).toUpperCase()) : '', l)
-      + (o.who === false ? '' : row('who', e.who ? '<span class="svc-who" style="--w:' + esc(e.whoc || '#555') + '">' + esc(e.who) + '</span>' : stay ? '' : '<span class="svc-un">' + esc(tr('nowho', l)) + '</span>', l)) + '</dl>';
+      + (o.who === false ? '' : whoRow(e, o, stay, l)) + '</dl>';
     if (e.total || e.paid || e.rest) h += '<dl class="svc-money">' + row('total', esc(e.total || ''), l) + row('paid', esc(e.paid || ''), l) + (e.rest ? '<div class="due"><dt>' + esc(tr('rest', l)) + '</dt><dd>' + esc(e.rest) + '</dd></div>' : '') + '</dl>';
     if (e.note) h += '<p class="svc-note"><small>' + esc(tr('note', l)) + '</small>' + esc(e.note) + '</p>';
     if ((e.log || []).length) h += '<section class="svc-log"><small>' + esc(tr('log', l)) + '</small><ul>' + e.log.map(function (x) { return '<li><b>' + esc(tr('l_' + x.f, l)) + '</b> ' + (x.old ? '<s>' + esc(x.old) + '</s> → ' : '') + '<em>' + esc(x.new) + '</em><span>' + esc(x.by || '') + (x.at ? ' · ' + esc(String(x.at).slice(8, 10) + '/' + String(x.at).slice(5, 7) + ' ' + String(x.at).slice(11, 16)) : '') + '</span></li>'; }).join('') + '</ul></section>';
-    var a = typeof o.actions === 'function' ? o.actions(e) : (o.actions || '');
-    return h + (a ? '<footer class="svc-acts">' + a + '</footer>' : '') + '</article>';
+    return h + (o.top ? '' : acts) + '</article>';
   }
 
   function stCls(e) { return (e.ext ? ' ext' : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
@@ -337,7 +345,7 @@
     }
 
     /* ---------- fiche ---------- */
-    function cardOf(e) { return card(e, { lang: o.lang, who: o.who, actions: o.actions }); }
+    function cardOf(e) { return card(e, { lang: o.lang, who: o.who, actions: o.actions, assign: o.assign }); }
     function repaint(force) { if (!S.open || !sh) return; var e = find(S.open); if (e) sh.set(cardOf(e), force); else sh.hide(); }
     function open(i, from) {
       var e = find(i); if (!e) return false;
