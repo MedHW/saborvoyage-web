@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/langx.php';
+require_once __DIR__ . '/rent_terms.php';
 /* Location de voitures (type de réservation « rent », référence SV-V…). Livraison et retour dans un aéroport.
    Le client choisit une CATÉGORIE (« ou similaire »), jamais un modèle précis. Prix par tranche de 24 heures entamée.
    Une seule règle entre les deux boîtes : la manuelle vaut l'automatique moins 20 % ; quand seule la manuelle a un prix (Compacte), l'automatique vaut la manuelle plus 20 %.
@@ -16,7 +17,7 @@ const RENT_CATS = [
     'van' => ['n' => 'Minibus',    'models' => ['Hyundai Staria', 'Fiat Scudo'], 'seats' => 8, 'auto' => 1200, 'man' => '', 'fr' => 1000],
 ];
 const RENT_AIR = ['rak', 'cmn', 'aga', 'esu', 'fez', 'rba', 'tng', 'oz'];
-const RENT_DEF = ['off_pct' => 20, 'grace_min' => 60, 'min_days' => 1, 'max_days' => 60, 'lead_h' => 24, 'max_seats' => 2, 'min_age' => 23, 'lic_years' => 2];
+const RENT_DEF = ['off_pct' => 20, 'grace_min' => 60, 'min_days' => 1, 'max_days' => 60, 'lead_h' => 24, 'max_seats' => 2, 'min_age' => 23, 'lic_years' => 2, 'wait_min' => 60, 'report_h' => 24, 'guar' => 0, 'fine_fee' => 0];
 const RENT_CANCEL_DAYS = 5;     // annulation : remboursement intégral au-delà, rien en deçà (comme le chauffeur privé)
 
 function rent_num($v): ?float {
@@ -30,7 +31,8 @@ function rent_conf(): array {
     $c = doc_get('rent', 'conf') ?? [];
     $i = fn(string $k, int $lo, int $hi) => max($lo, min($hi, (int)round((float)str_replace(',', '.', (string)($c[$k] ?? RENT_DEF[$k])))));
     $o = ['on' => !in_array($c['on'] ?? true, [false, 0, '0', ''], true), 'off_pct' => $i('off_pct', 0, 80), 'grace_min' => $i('grace_min', 0, 720), 'min_days' => $i('min_days', 1, 30), 'max_days' => $i('max_days', 1, 365),
-          'lead_h' => $i('lead_h', 0, 336), 'max_seats' => $i('max_seats', 0, 4), 'min_age' => $i('min_age', 18, 80), 'lic_years' => $i('lic_years', 0, 20)];
+          'lead_h' => $i('lead_h', 0, 336), 'max_seats' => $i('max_seats', 0, 4), 'min_age' => $i('min_age', 18, 80), 'lic_years' => $i('lic_years', 0, 20),
+          'wait_min' => $i('wait_min', 0, 720), 'report_h' => $i('report_h', 1, 168), 'guar' => $i('guar', 0, 20000), 'fine_fee' => $i('fine_fee', 0, 5000), 'lessor' => s_clean($c['lessor'] ?? '', 160)];
     $o['max_days'] = max($o['min_days'], $o['max_days']);
     $all = rent_airports(); $o['air'] = array_values(array_filter(is_array($c['air'] ?? null) ? $c['air'] : RENT_AIR, fn($a) => is_string($a) && isset($all[$a])));
     foreach (RENT_CATS as $id => $def) {
@@ -58,7 +60,7 @@ function rent_days(array $conf, string $d1, string $t1, string $d2, string $t2):
 function rent_public(): array {
     $c = rent_conf(); $cats = [];
     foreach ($c['cats'] as $id => $x) { if (!$x['on']) continue; $cats[] = ['id' => $id, 'a' => rent_rate($c, $id, 'a'), 'm' => rent_rate($c, $id, 'm'), 'ga' => $x['ga'], 'gm' => $x['gm'], 'seats' => $x['seats'], 'fr' => $x['fr']]; }
-    return array_intersect_key($c, array_flip(['on', 'grace_min', 'min_days', 'max_days', 'lead_h', 'max_seats', 'min_age', 'lic_years', 'air'])) + ['cats' => $cats];
+    return array_intersect_key($c, array_flip(['on', 'grace_min', 'min_days', 'max_days', 'lead_h', 'max_seats', 'min_age', 'lic_years', 'air'])) + ['cats' => $cats, 'terms_v' => rent_terms_v($c)];
 }
 /** Voitures déjà prises dans la catégorie sur la période (payées, ou en cours de paiement). $before : seulement les réservations plus anciennes que cet id. */
 function rent_taken(string $cat, string $from, string $to, string $exceptRef = '', int $before = 0): int {
@@ -161,6 +163,7 @@ function rent_upcoming(int $days = 30): array {
 function rent_save(array $p, array $u): string {
     $d = ['on' => !empty($p['on']), 'cats' => [], 'air' => [], 'o' => 98];
     foreach (array_keys(RENT_DEF) as $k) $d[$k] = (int)round((float)str_replace(',', '.', (string)($p[$k] ?? RENT_DEF[$k])));
+    $d['lessor'] = s_clean($p['lessor'] ?? '', 160);
     $all = rent_airports(); foreach ((array)($p['air'] ?? []) as $a) if (is_string($a) && isset($all[$a])) $d['air'][] = $a;
     foreach (RENT_CATS as $id => $def) {
         $r = is_array($p['c'][$id] ?? null) ? $p['c'][$id] : [];
@@ -208,6 +211,10 @@ function rent_admin_page(array $u): never {
       . '<h2>Règles</h2><div class="sv-sec sv-2">' . $f('off_pct', 'Écart entre manuelle et automatique (%)', 'Manuelle = automatique moins cet écart. Si seule la manuelle a un prix, automatique = manuelle plus cet écart.')
       . $f('grace_min', 'Retard de courtoisie au retour (minutes)', 'Au-delà, une journée de plus est comptée.') . $f('min_days', 'Durée minimum (jours)') . $f('max_days', 'Durée maximum en ligne (jours)')
       . $f('lead_h', 'Délai minimum avant la livraison (heures)') . $f('max_seats', 'Sièges bébé, au maximum') . $f('min_age', 'Âge minimum du conducteur') . $f('lic_years', 'Années de permis') . '</div>'
+      . '<h2>Conditions et contrat</h2><p><small>Le client accepte ces conditions à la réservation et les reçoit dans son contrat. <a href="' . h(public_base()) . '/conditions/location" target="_blank" rel="noopener">Lire les conditions</a></small></p><div class="sv-sec sv-2">'
+      . $f('guar', 'Garantie à la remise des clés (€)', '0 = aucune garantie, et rien n\'en est dit au client.') . $f('fine_fee', 'Frais par amende traitée (MAD)', '0 = aucun frais.')
+      . $f('wait_min', 'Attente du client à l\'aéroport (minutes)') . $f('report_h', 'Délai pour déclarer un accident (heures)')
+      . '<label class="sv-f"><span>Société qui fournit les voitures</span><input name="lessor" maxlength="160" value="' . h($c['lessor']) . '"' . $ro . '><small>À remplir si les voitures sont à une autre société. Elle figure sur le contrat.</small></label></div>'
       . '<h2>Aéroports</h2><div class="rn-air">' . $air . '</div>'
       . ($edit ? '<div class="sv-save"><button class="sv-btn">Enregistrer</button></div>' : '') . '</form>'
       . '<style>.rn{margin-top:26px}.rn .mx td{vertical-align:top}.rn .mx input[inputmode]{width:92px}.rn .chk{white-space:nowrap;font-size:13px;margin-top:6px;display:inline-flex;gap:6px;align-items:center}.rn-air{display:flex;flex-wrap:wrap;gap:6px 20px}</style>';

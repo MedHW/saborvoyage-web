@@ -35,7 +35,7 @@ async function api(method,url,body,raw){
 S.save=async function(kind,id,data){
   
   local(kind,id,data);emit();
-  try{const d=clone(data);delete d.id;delete d.from;const r=await api('PUT','/api/doc/'+kind+'/'+encodeURIComponent(id),d);if(kind==='cal'&&r.doc){local(kind,id,r.doc);emit()}return true}
+  try{const d=clone(data);delete d.id;delete d.from;const r=await api('PUT','/api/doc/'+kind+'/'+encodeURIComponent(id),d);if(kind==='cal'&&r.doc){local(kind,id,r.doc);emit()}if(r&&r.ical){B.ical=Object.assign(B.ical||{},r.ical);emit()}return true}
   catch(e){return false}
 };
 S.patch=S.save;

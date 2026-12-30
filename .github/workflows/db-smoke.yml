@@ -116,6 +116,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/exc_short_test.php
+      - name: Excursions, Ourika, photos et étapes
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/exc_ourika_test.php
       - name: Excursions complètes (refus côté serveur)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -134,6 +140,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/app_test.php
+      - name: Attribuer un chauffeur depuis la réservation (interne et externe)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/assign_test.php
       - name: Servicio por etapas del chófer (orden, fotos, visto bueno, permisos)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -167,6 +179,8 @@ jobs:
         run: php admin/tests/rent_test.php
       - name: Excursions (minimum de personnes, prix par personne)
         run: php admin/tests/exc_min_test.php
+      - name: Logements nouveaux (clé iCal, lien exporté, lecture automatique)
+        run: php admin/tests/ical_new_unit_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)
         run: php admin/tests/acc_lead_test.php
       - name: Excursions (privée à prix fixe, voyageurs supplémentaires)
@@ -188,6 +202,20 @@ jobs:
           SV_PASS: root
           SV_RESET: "1"
         run: php admin/tests/partner_test.php
+      - name: Trajet sur mesure et page du jour (lien de paiement, rôles)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: "1"
+        run: php admin/tests/quote_test.php
+      - name: Répertoire des partenaires (direction uniquement, filtres, archivage)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: "1"
+        run: php admin/tests/partners_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

@@ -12,6 +12,7 @@ require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
+require __DIR__ . '/src/prix.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
@@ -40,6 +41,10 @@ require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/partner.php';
+require_once __DIR__ . '/src/quote.php';
+require __DIR__ . '/src/day.php';
+require __DIR__ . '/src/partners.php';
+require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
 register_shutdown_function('rcp_rename_khadija');   // crea «admin2» (Mohamed) una sola vez
@@ -187,6 +192,8 @@ if (preg_match('#^/api/p/(' . PTN_TOKEN_RE . ')$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'ptnpost' : 'ptn', $method === 'POST' ? 12 : 90, 600); ensure_booking_schema();
     ptn_api($m[1], $method, $method === 'POST' ? book_json_in() : []);
 }
+/* ---------- Trajet sur mesure : le lien du client (public ; jeton de 22 caractères ; prix décidé par le serveur) ---------- */
+if (preg_match('#^/api/t/(' . QUO_TOKEN_RE . ')$#', $path, $m)) { public_cors('GET, OPTIONS'); rate_limit('quo', 90, 600); ensure_booking_schema(); quo_api($m[1]); }
 /* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
 if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS'); if ($method === 'POST') rate_limit('dgmfind', 20, 600); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
@@ -208,6 +215,17 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4
     if (!$b || !$inv || (int)$inv['booking_id'] !== (int)$b['id'] || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
     send_pdf(invoice_pdf(invoice_snap($inv)), invoice_filename($inv));
 }
+/* Location de voitures : conditions en vigueur (publiques) et contrat du client (avec la clé de sa réservation, une fois payée) */
+if ($path === '/api/rent/terms') {
+    public_cors('GET, OPTIONS'); rate_limit('rterms', 120, 600); header('Cache-Control: public, max-age=60');
+    json_out(rent_terms_public(site_lang(is_string($_GET['l'] ?? null) ? $_GET['l'] : 'fr')));
+}
+if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/contrat\.pdf$#', $path, $m)) {
+    rate_limit('bkref', 60, 600); ensure_booking_schema(); ensure_bureau_schema();
+    $b = booking_get($m[1]);
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? '')) || $b['kind'] !== 'rent' || $b['status'] !== 'paid') { http_response_code(404); exit('Introuvable'); }
+    send_pdf(rent_contract_pdf($b), rent_contract_name($b));
+}
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
     rate_limit('bkref', 60, 600);
     public_cors();
@@ -222,7 +240,7 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
     if ($st === 'pending') { try { booking_reconcile($b); $b = booking_get($b['ref']); $st = booking_view_status($b); } catch (Throwable $e) {} }
     json_out(['ref' => $b['ref'], 'status' => $st, 'kind' => $b['kind'], 'label' => $b['item_label'], 'name' => $b['customer_name'], 'email' => $b['email'],
               'total' => $b['total_c'] / 100, 'paid' => $b['paid_c'] / 100, 'balance' => ($b['paid_c'] ? $b['total_c'] - $b['paid_c'] : 0) / 100, 'due' => $b['due_c'] / 100,
-              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on'], 'code' => (string)($b['code'] ?? ''), 'invoices' => $st === 'paid' || $st === 'refunded' || $st === 'cancelled' ? book_invoice_links($b) : []]);
+              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on'], 'code' => (string)($b['code'] ?? ''), 'contract' => $st === 'paid' && $b['kind'] === 'rent' ? rent_contract_url($b) : '', 'invoices' => $st === 'paid' || $st === 'refunded' || $st === 'cancelled' ? book_invoice_links($b) : []]);
 }
 /* Pagina que firma y envia el pago al paywall de Payzone (el navegador solo recibe payload + firma, nunca la clave) */
 if (preg_match('#^/pay/go/(SV-[A-Z0-9]{7})$#', $path, $m) && $method === 'GET') {
@@ -398,6 +416,7 @@ if ($path === '/live.json') {
 team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);
+gst_gate($u, $path, $method);
 if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
     if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'Session expirée.'], 403);
@@ -406,7 +425,9 @@ if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     if ($path === '/passkey/delete') { pk_schema(); q('DELETE FROM adm_passkey WHERE id=? AND user_id=?', [(int)($in['id'] ?? 0), $u['id']]); audit('passkey_retiree', $u); json_out(['ok' => true]); }
     json_out(['error' => 'not found'], 404);
 }
-if ($path === '/') home_page($u);
+if ($path === '/aujourdhui' || ($path === '/' && day_role($u))) day_page($u);   // direction et gestion : la journée d'abord
+if ($path === '/accueil' && !sup_allows($u, '#dir')) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée à la direction.</p>'); }
+if ($path === '/' || $path === '/accueil') home_page($u);
 if ($path === '/contenu') { ical_lazy(); panel_page($u); }
 
 /* Diccionario de textos de la web publica (para la pestana «Textes»): se lee del sitio, no se duplica */
@@ -464,7 +485,7 @@ if (str_starts_with($path, '/api/')) {
             if ($old !== null && $kind !== 'px' && $old != $d) rev_save($kind, $id, 'modification', $old, $u['username']);   // historial
             doc_put($kind, $id, $d, $u['username']);
             audit($old === null ? 'creation' : 'modification', $u, $kind, $id, diff_summary($old, $d));
-            json_out(['ok' => true]);
+            json_out($kind === 'acc' ? ['ok' => true, 'ical' => ical_tokens_for($id, $d)] : ['ok' => true]);   // un logement nuevo recibe aquí sus claves iCal: sin recargar la página
         }
         if ($method === 'DELETE') {
             if ($old !== null) rev_save($kind, $id, 'suppression', $old, $u['username']);   // a la corbeille
@@ -596,6 +617,13 @@ if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tab
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/tiers$#', $path, $pm) && $method === 'POST') third_api($u, $pm[1]);   // direction et gestion (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/chauffeur$#', $path, $pm) && $method === 'POST') svc_api($u, $pm[1]);   // direction uniquement (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/contrat\.pdf$#', $path, $pm) && $method === 'GET') {   // mêmes droits que la réservation
+    ensure_booking_schema(); ensure_bureau_schema(); $b = booking_get($pm[1]);
+    if (!$b || $b['kind'] !== 'rent') { http_response_code(404); exit('Introuvable'); }
+    send_pdf(rent_contract_pdf($b), rent_contract_name($b), true);
+}
 if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {
     ensure_booking_schema();
     if ($path === '/reservations.csv') resa_csv($u);
@@ -608,10 +636,13 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 if ($path === '/clients') clients_page($u);
 if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/sur-mesure') quo_page($u, $method);   // direction et gestion uniquement (vérifié dedans)
+if ($path === '/prix') prix_route($u, $path, $method);
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 if ($path === '/appartements' || str_starts_with($path, '/appartements/')) clean_route($u, $path, $method);
+if ($path === '/partenaires' || str_starts_with($path, '/partenaires/')) pd_route($u, $path, $method);   // direction uniquement (contrôlé dans pd_route et par sup_section_of)
 if ($path === '/avis-clients') cv_page($u, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }

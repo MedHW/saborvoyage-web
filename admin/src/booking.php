@@ -136,6 +136,10 @@ function exc_total(array $x, string $today, string $mode, string $date, int $n):
     return $e + ['fix' => ['incl' => $f['incl'], 'extra_n' => $ex, 'extra_c' => $ec], 'total_c' => $e['price_c'] + $ex * $ec];
 }
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
+/** Pause décidée par la gestion (acc, transferts) : gardée dans `meta`, hors des documents, pour qu'un enregistrement de l'éditeur complet ne la lève jamais. */
+function svc_paused(string $key): bool {
+    try { $r = q('SELECT v FROM meta WHERE k=?', ['gst_off'])->fetch(); $j = $r ? json_decode((string)$r['v'], true) : []; return is_array($j) && in_array($key, $j, true); } catch (Throwable $e) { return false; }
+}
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
 
 /* ---------- Esquema ---------- */
@@ -649,6 +653,7 @@ function price_booking(array $in): array {
         if (!$r) throw new BookingError('Logement introuvable.', 404);
         $u = null; foreach ($r['units'] ?? [] as $x) if (($x['id'] ?? '') === ($in['unit'] ?? '')) $u = $x;
         if (!$u || (float)($u['p'] ?? 0) <= 0) throw new BookingError('Appartement introuvable.', 404);
+        if (svc_paused('ps:acc:' . $r['id'] . ':' . $u['id'])) throw new BookingError('Cet appartement est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $a = ok_date($in['a'] ?? ''); $b = ok_date($in['b'] ?? '');
         $n = nights_between($a, $b);
         if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
@@ -697,10 +702,12 @@ function price_booking(array $in): array {
         return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'] . ($mode === 'priv' ? ' · Privée' : ($mode === 'grp' ? ' · En groupe' : '')), 'starts' => $d, 'ends' => $d,
                 'total_c' => $e['total_c'], 'details' => $det];
     }
+    if ($kind === 'quote') return quo_price_booking($in);   // trajet sur mesure : trajet et prix fixés par l'équipe
     if ($kind === 'chauf') return chauf_price_booking($in);
     if ($kind === 'rent') return rent_price_booking($in);
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
+        if (svc_paused('ps:tf:' . $tk)) throw new BookingError('Ce service est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
         $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
         $ret = ($in['trip'] ?? '') === 'ret';
@@ -779,6 +786,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     try { $p = price_booking($in); } finally { essai_bypass(false); }
     $p['details']['pay_method'] = $meth;
+    if (!empty($p['details']['quote'])) { $mode = 'full'; $in['promo'] = ''; }   // lien sur mesure : tout se règle en ligne, sans code promo
     /* offre flash non cumulable : aucun code promo, partenaire compris ; offre réservée aux familles : la case doit avoir été cochée */
     if ($essaiBy === null && !empty($p['details']['flash_nopromo']) && ($pc0 = promo_norm($in['promo'] ?? '')) !== '' && !essai_is_code($pc0))
         throw new BookingError('Cette offre n\'est pas cumulable avec les codes promo.', 422, ['code' => 'promo_flash']);
@@ -786,6 +794,8 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
         if ($essaiBy === null && empty($in['fam_ok'])) throw new BookingError('Cochez la mention réservée aux familles et aux couples mariés pour continuer.', 422, ['code' => 'fam']);
         $p['details']['fam_ok'] = $essaiBy === null ? 1 : 0;
     }
+    /* location de voitures : conditions propres, acceptées à part ; la réservation garde la version, la langue et l'heure (l'IP est déjà sur la réservation) */
+    if ($p['kind'] === 'rent' && $essaiBy === null) $p['details'] += rent_terms_accept($in, site_lang(is_string($in['lang'] ?? null) ? $in['lang'] : ''));
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
     if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }
@@ -808,6 +818,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
     if ($p['kind'] === 'exc' && !$essai && exc_cap((array)doc_get('exc', (string)$p['item_id']))) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='exc' AND status='pending' AND LOWER(email)=? AND item_id=? AND starts_on=?", [now_utc(), mb_strtolower($mail), $p['item_id'], $p['starts']]);   // le même client qui recommence ne retient pas deux fois ses places
+    if (!empty($p['details']['quote']) && !$essai) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE item_id=? AND status='pending'", [now_utc(), $p['item_id']]);   // un lien sur mesure n'a qu'un paiement ouvert à la fois
     if ($p['kind'] === 'rent' && !$essai) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='rent' AND status='pending' AND LOWER(email)=? AND item_id=?", [now_utc(), mb_strtolower($mail), $p['item_id']]);   // un client qui recommence ne retient pas deux voitures
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
@@ -872,6 +883,7 @@ function booking_get(string $ref): ?array {
 }
 /* ---------- Solde encaissé sur place (espèces, TPE, virement) ----------
    Une seule porte pour l'administration, l'application et la validation d'un service : la règle est ici, sur le serveur. */
+require_once __DIR__ . '/third.php';
 const B_COLLECT = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement'];
 function ensure_collect_columns(): void {
     static $ok = false; if ($ok) return; $ok = true;
@@ -881,7 +893,7 @@ function ensure_collect_columns(): void {
 }
 /** Marque le reste d'une réservation comme encaissé sur place. $by : ['id','username','name'] de la personne de la direction. $note : précision pour l'historique.
     Retourne ['ok' => message] ou ['err' => message]. N'encaisse jamais deux fois (UPDATE conditionnel). */
-function booking_collect(array $b, string $how, array $by, string $note = ''): array {
+function booking_collect(array $b, string $how, array $by, string $note = '', bool $bill = true): array {
     if (!isset(B_COLLECT[$how])) return ['err' => 'Choisissez le mode d\'encaissement.'];
     ensure_collect_columns(); $now = now_utc(); $rest = max(0, (int)$b['total_c'] - (int)$b['paid_c']);
     $who = mb_substr((string)(($by['name'] ?? '') ?: ($by['username'] ?? '')), 0, 80);
@@ -889,13 +901,14 @@ function booking_collect(array $b, string $how, array $by, string $note = ''): a
     if (!$n) return ['err' => 'Rien à encaisser : le solde est déjà marqué comme encaissé.'];
     audit('solde_encaisse', ['id' => $by['id'] ?? null, 'username' => (string)($by['username'] ?? '')], 'booking', (string)$b['ref'], money($rest, (string)($b['currency'] ?: 'MAD')) . ' encaissés sur place · ' . B_COLLECT[$how] . ($note !== '' ? ' · ' . $note : ''));
     $ok = 'Solde marqué comme encaissé.';
-    try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
+    if ($bill) try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ok' => $ok];
 }
 /** Les DEUX comptes de l'argent, toujours séparés (30-dic, demande de Mohamed) :
     - Payzone : ce qui est passé par la passerelle (gateway = payzone), net des remboursements, daté par paid_at. C'est ce qui doit coller avec le relevé Payzone.
     - Hors Payzone : tout le reste, c'est-à-dire les soldes encaissés sur place (espèces, TPE, virement), datés par balance_paid_at, plus tout paiement en ligne d'une autre passerelle.
+    Un solde gardé par un tiers (balance_how = third) n'est jamais entré chez nous : dans aucun des deux comptes.
     Les réservations externes (Airbnb, Booking, iCal) ne portent aucun montant ici : elles ne comptent dans aucun des deux comptes.
     $kind : '' ou acc|exc|transfer. $test : true compte aussi les réservations TEST. Montants en centimes. */
 function money_split(string $from, string $to, string $kind = '', bool $test = false): array {
@@ -906,7 +919,7 @@ function money_split(string $from, string $to, string $kind = '', bool $test = f
     $pz = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND $pzc AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
     $oth = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
     $hand = array_fill_keys(array_keys(B_COLLECT), 0); $handN = 0;
-    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
+    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
         $h = isset(B_COLLECT[$r['h']]) ? $r['h'] : 'cash'; $hand[$h] += (int)$r['s']; $handN += (int)$r['n'];
     }
     return ['payzone' => $pz, 'other_online' => $oth, 'hand' => $hand, 'hand_total' => array_sum($hand), 'hand_n' => $handN, 'outside' => $oth + array_sum($hand)];

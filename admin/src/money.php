@@ -8,13 +8,13 @@ function pay_rows(string $acc = '', ?string $from = null, ?string $to = null, in
     ensure_collect_columns();
     $pzc = essai_env() ? "gateway IN ('payzone','sandbox')" : "gateway='payzone'"; $real = SV_SQL_REAL; $o = [];
     $w = fn(string $col) => $from !== null ? " AND SUBSTR($col,1,10) BETWEEN ? AND ?" : ''; $p = $from !== null ? [$from, (string)$to] : [];
-    $base = fn(array $b) => ['ref' => (string)$b['ref'], 'who' => (string)$b['customer_name'], 'what' => (string)$b['item_label'], 'kind' => (string)$b['kind']];
+    $base = fn(array $b) => ['ref' => (string)$b['ref'], 'who' => (string)$b['customer_name'], 'what' => (string)$b['item_label'], 'kind' => (string)$b['kind'], 'ph' => bk_photo($b)];
     if ($acc !== 'hand') foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND $pzc AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
         $o[] = $base($b) + ['id' => $b['ref'] . '|1', 'at' => (string)$b['paid_at'], 'c' => (int)$b['paid_c'] - (int)$b['refunded_c'], 'acc' => 'pz', 'how' => 'Payzone'];
     if ($acc !== 'pz') {
         foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
             $o[] = $base($b) + ['id' => $b['ref'] . '|1', 'at' => (string)$b['paid_at'], 'c' => (int)$b['paid_c'] - (int)$b['refunded_c'], 'acc' => 'hand', 'how' => 'Autre paiement'];
-        foreach (q("SELECT * FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND total_c>paid_c AND $real" . $w('balance_paid_at') . " ORDER BY balance_paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
+        foreach (q("SELECT * FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND $real" . $w('balance_paid_at') . " ORDER BY balance_paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
             $o[] = $base($b) + ['id' => $b['ref'] . '|2', 'at' => (string)$b['balance_paid_at'], 'c' => (int)$b['total_c'] - (int)$b['paid_c'], 'acc' => 'hand', 'how' => B_COLLECT[$b['balance_how'] ?? ''] ?? B_COLLECT['cash']];
     }
     usort($o, fn($a, $b) => strcmp($b['at'], $a['at']));
@@ -32,7 +32,7 @@ function pay_list(array $rows, string $empty, ?string $seen = null): string {
     $o = '';
     foreach ($days as $d => $l) {
         $o .= '<section class="v3-sh"><header><h2>' . h(pay_day($d)) . '</h2><b>' . h(rs_mad(array_sum(array_column($l, 'c')))) . '</b></header><div class="v3-pay">';
-        foreach ($l as $r) $o .= '<a href="/reservations/' . h($r['ref']) . '" class="k-' . h($r['kind']) . ($seen !== null && $r['at'] > $seen ? ' new' : '') . '"><time>' . h(pay_when($r['at'])[1]) . '</time><span><b class="notranslate">' . h($r['who']) . '</b><small>' . h($r['what']) . '</small></span><em class="' . $r['acc'] . '">' . h($r['how']) . '</em><b>' . h(rs_mad($r['c'])) . '</b></a>';
+        foreach ($l as $r) $o .= '<a href="/reservations/' . h($r['ref']) . '" class="k-' . h($r['kind']) . ' wph' . ($seen !== null && $r['at'] > $seen ? ' new' : '') . '">' . ph_i($r['ph']) . '<time>' . h(pay_when($r['at'])[1]) . '</time><span><b class="notranslate">' . h($r['who']) . '</b><small>' . h($r['what']) . '</small></span><em class="' . $r['acc'] . '">' . h($r['how']) . '</em><b>' . h(rs_mad($r['c'])) . '</b></a>';
         $o .= '</div></section>';
     }
     return $o;
@@ -46,7 +46,7 @@ function money_page(array $u, string $path): never {
         foreach ([['En retard', $past], ['À venir', array_filter($rows, fn($b) => $b['starts_on'] >= $t)]] as [$name, $l]) {
             if (!$l) continue;
             $o .= '<section class="v3-sh"><header><h2>' . $name . '</h2><b>' . h($sum($l)) . '</b></header><div class="v3-pay">';
-            foreach ($l as $b) $o .= '<a href="/reservations/' . h($b['ref']) . '" class="k-' . h($b['kind']) . '"><time>' . h(fr_day((string)$b['starts_on'], false)) . '</time><span><b class="notranslate">' . h($b['customer_name']) . '</b><small>' . h($b['item_label']) . '</small></span><em>' . ((int)$b['paid_c'] ? 'Acompte reçu' : 'Rien reçu') . '</em><b>' . h(rs_mad(balance_c($b))) . '</b></a>';
+            foreach ($l as $b) $o .= '<a href="/reservations/' . h($b['ref']) . '" class="wph k-' . h($b['kind']) . '">' . ph_i(bk_photo($b)) . '<time>' . h(fr_day((string)$b['starts_on'], false)) . '</time><span><b class="notranslate">' . h($b['customer_name']) . '</b><small>' . h($b['item_label']) . '</small></span><em>' . ((int)$b['paid_c'] ? 'Acompte reçu' : 'Rien reçu') . '</em><b>' . h(rs_mad(balance_c($b))) . '</b></a>';
             $o .= '</div></section>';
         }
         shell($u, 'enc', 'À encaisser', '<header class="v3-h"><h1>À encaisser</h1></header><div class="kpi">'

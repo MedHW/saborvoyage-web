@@ -130,9 +130,12 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
 /** Empreinte de départ, écrite dans le code (dépôt public) : tant que le mot de passe n'a pas été changé, elle n'ouvre jamais l'application sans le code à 6 chiffres. */
 function app_seed_hash(string $h): bool { defined('PK_ADMIN2_HASH') || require_once __DIR__ . '/passkey.php'; return hash_equals(PK_ADMIN2_HASH, $h); }
 /** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
- *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+ *  Dans l'essai et dans l'app réelle (décision de Mohamed, 29-déc). */
 function app_guesser_ok(?array $u): bool {
-    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+    if (!$u || rcp_locked_cal($u) || app_role($u) !== 'admin') return false;
+    if (in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true)) return true;
+    // Coordination avec la case « Guesser » cochée par un propriétaire dans Équipe (30-déc, Khadija et Yassine) : rien d'autre ne s'ouvre pour autant.
+    return tc_role($u) === 'coord' && !empty($u['gs']) && (int)($u['active'] ?? 1) === 1 && tc_can_edit($u);
 }
 /** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
  *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
@@ -285,7 +288,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
     if (!$out) return [];
     $st = [];
     foreach (array_chunk(array_column($out, 'id'), 400) as $ch) foreach (q('SELECT * FROM app_svc WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $st[$r['ev']] = $r;
-    $now = app_now();
+    $now = app_now(); $th = third_map(array_column($out, 'id'));
     foreach ($out as &$e) {
         $r = $st[$e['id']] ?? null;
         $tset = (string)($r['t_set'] ?? '');
@@ -293,6 +296,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
         $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
         $e['cb'] = ($r['end_how'] ?? '') === 'cico' ? (string)($r['by_user'] ?? '') : ''; $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
+        if (isset($th[$e['id']])) { $e['state'] = 'done'; $e['end_how'] = 'third'; $e['ended_at'] = (string)$th[$e['id']]['at_ts']; }   // assuré par un tiers : ni chauffeur, ni retard, ni alerte
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
         $e['city'] = app_city($e);
         $e['at_pickup'] = false;
@@ -874,7 +878,7 @@ function app_acct_rank_apply(array $by, array $c, string $new): array {
     }
     [$cals, $lv, $tk] = $new === 'boss' ? ['tr,ex,ac', 'edit', 1] : ($new === 'coord' ? ['tr', 'view', 0] : ['', 'view', 0]);
     $cico = 0; if ($old === 'reception' && $new === 'coord') { $cals = 'tr,ex,ac'; $lv = 'edit'; $cico = 1; }   // la réceptionniste devenue coordination garde ce qu'elle faisait côté calendriers : trajets, logements, excursions, attribuer, confirmer check-in/out
-    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
+    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', gs=0, cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
     if ($new === 'driver') tc_colors([$name]);
     app_revoke_all($id); q('DELETE FROM app_push WHERE user_id=?', [$id]); app_rev_bump();
     audit('cal_user_rang', ['id' => $by['id'] ?? null, 'username' => ($by['username'] ?? 'admin')], 'user', 'cal:' . $un, $old . ' → ' . $new);

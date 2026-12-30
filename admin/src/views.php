@@ -69,7 +69,7 @@ function nav_todo(): int {
     try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
 }
 function shell(array $u, string $cur, string $title, string $inner): never {
-    page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>' . ($cur === 'home' || $title === 'Réservations' ? '<script src="/assets/live.js?v=' . av('live.js') . '"></script>' : ''), 'pn-page');
+    page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>' . ($cur === 'home' || $cur === 'today' || $title === 'Réservations' ? '<script src="/assets/live.js?v=' . av('live.js') . '"></script>' : ''), 'pn-page');
 }
 function panel_page(array $u): never {
     if (function_exists('cal_ext_tag_once')) cal_ext_tag_once();
@@ -79,7 +79,7 @@ function panel_page(array $u): never {
     if ($rcp) $data['sg'] = ['rules' => sg_public((array)(doc_all()['sg']['rules'] ?? []))];   // la réception voit les prix majorés, pas le motif des hausses
     if ($rcp && is_array($data['px'] ?? null)) $data['px'] = array_filter($data['px'], fn($k) => !str_starts_with((string)$k, 'x-'), ARRAY_FILTER_USE_KEY) ?: new stdClass();   // ni les prix des attractions
     $tk = [];
-    foreach ($data['acc'] as $r) foreach ($r['units'] ?? [] as $un) { $k = $r['id'] . '--' . ($un['id'] ?? ''); $tk[$k] = ical_token($k); }
+    foreach ($data['acc'] as $r) $tk += ical_tokens_for((string)$r['id'], $r);
     $boot = json_encode(['ical' => $tk, 'cron' => !can_edit($u) || $rcp ? '' : admin_base() . '/ical/sync?t=' . ical_token('cron'), 'avis' => !can_edit($u) || $rcp ? ['u' => '', 't' => ''] : ['u' => admin_base() . '/api/avis/import', 't' => avis_token()], 'SV' => $data, 'role' => $u['role'], 'user' => $u['username'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     header('Content-Type: text/html; charset=utf-8');
