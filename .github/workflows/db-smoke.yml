@@ -238,4 +238,4 @@ jobs:
           sleep 1
           PORT=8081 node tests/places.test.js
       - name: Idiomas nuevos (alemán, ruso, chino, japonés, coreano) sin textos por traducir
-        run: node tests/lang.test.js
+        run: node tests/lang.test.js && node tests/js-names.test.js

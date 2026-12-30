@@ -22,27 +22,27 @@ function svc_block(array $u, array $b): string {
     ensure_tc_schema(); $drv = array_values(array_filter(tc_drivers(), fn($x) => empty($x['legacy'])));
     $cur = []; foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($legs), '?')) . ')', array_column($legs, 0))->fetchAll() as $r) $cur[$r['ev']] = (string)$r['who'];
     $ptn = function_exists('ptn_active') ? ptn_active((string)$b['ref']) : null;
-    $h = '<section class="rs-card svc-as" data-ref="' . h((string)$b['ref']) . '" data-csrf="' . h(csrf()) . '"><h2>Chauffeur</h2>';
+    $h = '<section class="rs-card svc-as" id="chauffeur" data-ref="' . h((string)$b['ref']) . '" data-csrf="' . h(csrf()) . '"><h2>Chauffeur</h2>';
     if ($ptn) $h .= '<p class="rs-note warn">Ce trajet est ' . ($ptn['status'] === 'accepted' ? 'cédé à <b>' . h($ptn['partner'] !== '' ? $ptn['partner'] : 'un partenaire') . '</b>' : 'proposé à un partenaire') . '. Attribuer un chauffeur maison reste possible, mais pensez à retirer la sous-traitance.</p>';
     foreach ($legs as [$ev, $lbl, $day, $tm]) {
-        $w = $cur[$ev] ?? '';
+        $w = $cur[$ev] ?? ''; $open = $w === '' && $day >= today_ma();   // rien de choisi : la liste est déjà ouverte
         $h .= '<div class="svc-leg"><div><b>' . h($lbl) . '</b><small>' . h(rs_d($day) . ($tm !== '' ? ' · ' . $tm : '')) . '</small></div>'
-          . '<button type="button" class="sv-btn' . ($w === '' ? '' : ' ghost') . '" data-ev="' . h($ev) . '">' . ($w === '' ? 'Attribuer un chauffeur' : h($w) . ' · changer') . '</button>'
-          . '<ul class="svc-pick" hidden>';
+          . '<button type="button" class="svc-ch' . ($w === '' ? ' need' : '') . '" data-ev="' . h($ev) . '" aria-expanded="' . ($open ? 'true' : 'false') . '">' . ($w === '' ? '<span>Choisir le chauffeur</span>' : '<span class="notranslate">' . h($w) . '</span>') . '<i aria-hidden="true">' . ($w === '' ? '+' : '···') . '</i></button>'
+          . '<ul class="svc-pick"' . ($open ? '' : ' hidden') . '>';
         foreach ($drv as $x) {
             $busy = svc_busy($x['name'], $ev, $day, $tm);
-            $h .= '<li><button type="button" data-who="' . h($x['name']) . '"' . ($x['name'] === $w ? ' class="cur"' : '') . '><i style="background:' . h((string)($x['color'] ?? '#555')) . '"></i>' . h($x['name'])
-              . ($busy ? '<em>déjà un service' . ($busy[0]['time'] !== '' ? ' à ' . h($busy[0]['time']) : '') . '</em>' : '') . '</button></li>';
+            $h .= '<li><button type="button" data-who="' . h($x['name']) . '"' . ($x['name'] === $w ? ' class="cur" aria-pressed="true"' : '') . '><span class="notranslate">' . h($x['name']) . '</span>'
+              . ($busy ? '<em>' . ($busy[0]['time'] !== '' ? 'Déjà pris à ' . h($busy[0]['time']) : 'Déjà un service') . '</em>' : '') . '</button></li>';
         }
+        if (!$drv) $h .= '<li>Aucun chauffeur actif.</li>';
         if ($w !== '') $h .= '<li><button type="button" data-who="" class="rm">Retirer le chauffeur</button></li>';
         $h .= '</ul></div>';
     }
-    return $h . '<p class="svc-m rs-sub" role="status"></p></section>' . svc_js();
+    return $h . '<p class="svc-m" role="alert"></p></section>' . svc_js();
 }
 function svc_js(): string {
-    return '<style>.svc-leg{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.svc-leg small{display:block;color:#777}.svc-pick{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:6px}.svc-pick[hidden]{display:none}.svc-pick button{width:100%;min-height:48px;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:3px;background:#fff;font:inherit;padding:0 14px;text-align:left}.svc-pick button.cur{border-color:#B5532F}.svc-pick i{width:12px;height:12px;border-radius:50%}.svc-pick em{margin-left:auto;font-style:normal;font-size:13px;color:#B5532F}</style>'
-      . '<script>(function(){document.querySelectorAll(".svc-as").forEach(function(s){var m=s.querySelector(".svc-m");s.addEventListener("click",function(e){var t=e.target.closest("button");if(!t)return;var l=t.closest(".svc-leg");if(t.dataset.ev){var u=l.querySelector(".svc-pick");u.hidden=!u.hidden;return}if(t.dataset.who===undefined)return;'
-      . 'var ev=l.querySelector("button[data-ev]").dataset.ev;m.textContent="…";fetch("/reservations/"+s.dataset.ref+"/chauffeur",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({csrf:s.dataset.csrf,ev:ev,who:t.dataset.who})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else m.textContent=j.error||"Erreur"}).catch(function(){m.textContent="Erreur réseau"})})})})()</script>';
+    return '<script>(function(){var tr=function(s){return window.ADM&&ADM.t?ADM.t(s):s};document.querySelectorAll(".svc-as").forEach(function(s){var m=s.querySelector(".svc-m");s.addEventListener("click",function(e){var t=e.target.closest("button");if(!t)return;var l=t.closest(".svc-leg"),c=l.querySelector(".svc-ch");if(t===c){var u=l.querySelector(".svc-pick");u.hidden=!u.hidden;c.setAttribute("aria-expanded",String(!u.hidden));return}if(t.dataset.who===undefined)return;'
+      . 'm.textContent="";s.classList.add("w");var no=function(x){s.classList.remove("w");m.textContent=tr(x)};fetch("/reservations/"+s.dataset.ref+"/chauffeur",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({csrf:s.dataset.csrf,ev:c.dataset.ev,who:t.dataset.who})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else no(j.error||"Erreur")}).catch(function(){no("Pas de réseau. Réessayez.")})})})})()</script>';
 }
 /** POST /reservations/<ref>/chauffeur : JSON {csrf, ev, who}. */
 function svc_api(array $u, string $ref): never {

@@ -142,7 +142,7 @@
   cal = SVCal.mount(root, {
     lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, filterVeils: true,
     onClearFilters: function () { F = { g: 'all', p: '', q: '' }; bar._built = null; setTimeout(function () { tools(); refresh(); }, 0); }, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
-    actions: actions, onAction: function (n, e) { if (n === 'assign') chooser(e); else if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
+    actions: actions, assign: !!B.assign, onAction: function (n, e) { if (n === 'assign') chooser(e); else if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
     onNav: function () { nxKey = ''; setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
   });
   lb.className = 'cdr-lb'; lb.hidden = true; root.appendChild(lb);
@@ -294,12 +294,12 @@
   if (plEl && window.AdmPlan) { if (md) md.addEventListener('click', function (x) { var b = x.target.closest('[data-mode]'); if (b && b.dataset.mode !== view) setView(b.dataset.mode); }); setView(view); }
   else if (md) md.hidden = true;
   /* Temps réel léger : toutes les 3 s une empreinte minuscule ; le calendrier ne se recharge que si quelque chose a changé. Onglet en arrière-plan : pause. */
-  var ver = null, busy = false;
+  var ver = null, polling = false;
   function tick() {
-    if (document.hidden || busy) return; busy = true;
+    if (document.hidden || polling) return; polling = true;
     fetch('/calendriers/ver.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (j && j.v) { if (ver !== null && j.v !== ver) { cal.refresh(); if (plan && view === 'plan') plan.reload(); } ver = j.v; }
-    }).catch(function () {}).then(function () { busy = false; });
+    }).catch(function () {}).then(function () { polling = false; });
   }
   setInterval(tick, 3000); document.addEventListener('visibilitychange', tick); tick();
 })();

@@ -155,12 +155,12 @@ function dcr_page(array $u): never {
     $ok = $_SESSION['dcr_ok'] ?? null; unset($_SESSION['dcr_ok']);
     $tabs = ''; foreach (DCR_KINDS as $c => $l) $tabs .= '<a href="/reservations-externes?k=' . $c . '"' . ($c === $k ? ' class="on" aria-current="page"' : '') . '>' . h($l) . '</a>';
     $rows = ''; $all = q("SELECT * FROM bookings WHERE gateway='manual' ORDER BY CASE WHEN ends_on>=? THEN 0 ELSE 1 END, CASE WHEN ends_on>=? THEN starts_on END, starts_on DESC, id DESC LIMIT 60", [today_ma(), today_ma()])->fetchAll();
-    $evs = []; foreach ($all as $b) { $evs[] = $b['ref']; $evs[] = $b['ref'] . '-out'; } $as = tc_assignments($evs);
+    $evs = []; foreach ($all as $b) { array_push($evs, $b['ref'], ...array_column(svc_legs($b), 0)); } $as = tc_assignments($evs); $th = $evs ? third_map($evs) : []; $can = admcal_can_assign($u);
     foreach ($all as $b) {
         $d = json_decode((string)$b['details'], true) ?: []; $on = $b['status'] === 'paid'; $ref = h($b['ref']); $n = bk_pax((string)$b['kind'], $d); $dw = $as[$b['ref'] . '-out'] ?? $as[$b['ref']] ?? '';
         $tm = (string)($d['time'] ?? $d['slot_label'] ?? $d['arr'] ?? '');
         $meta = array_filter([$b['customer_name'], $n ? $n . ' pers.' : '', $dw, $rcp ? '' : money((int)$b['total_c'])]);
-        $rows .= '<li class="dc-r' . ($on ? '' : ' off') . '"><div class="dc-w"><b>' . h(date('d/m', strtotime((string)$b['starts_on']))) . '</b><span>' . h($tm) . '</span></div><div class="dc-m"><b>' . h($b['item_label']) . '</b><span>' . h(implode(' · ', $meta)) . '</span><small>' . ($rcp ? $ref : '<a href="/reservations/' . $ref . '">' . $ref . '</a>') . '</small></div>'
+        $rows .= '<li class="dc-r' . ($on ? '' : ' off') . '"><div class="dc-w"><b>' . h(date('d/m', strtotime((string)$b['starts_on']))) . '</b><span>' . h($tm) . '</span></div><div class="dc-m"><b>' . h($b['item_label']) . '</b><span>' . h(implode(' · ', $meta)) . '</span><small>' . ($rcp ? $ref : '<a href="/reservations/' . $ref . '">' . $ref . '</a>') . '</small>' . ($can ? resa_who($b, $as, $th, true) : '') . '</div>'
             . ($on && $edit && $b['ends_on'] >= today_ma() ? '<form method="post" action="' . $self . '" class="dc-x" data-n="' . h($b['customer_name']) . '" data-l="' . h($b['item_label']) . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="cancel"><input type="hidden" name="ref" value="' . $ref . '"><button class="sv-btn ghost">Annuler</button></form>' : ($on ? '' : '<span class="dc-off">Annulée</span>')) . '</li>';
     }
     $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><link rel="stylesheet" href="/assets/route.css?v=' . av('route.css') . '"><div class="dc"><h1>Réservations externes</h1><p class="dc-ban">Réservations prises hors du site. Elles portent un cadre jaune dans les calendriers et l\'application. Avec un e-mail, le client reçoit seulement le rappel de la veille.</p>'

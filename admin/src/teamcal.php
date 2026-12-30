@@ -352,7 +352,8 @@ function tc_assign(array $u, string $ev, string $who): array {
     ensure_tc_schema(); ensure_booking_schema();
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $b = booking_get($m[1]);
-    if (!$b || $b['status'] !== 'paid' || (b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false)) return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
+    if ($b && b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false) return [false, 'Réservation de TEST : aucun chauffeur à attribuer.'];
+    if (!$b || $b['status'] !== 'paid') return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
     if (!tc_can_edit($u)) return [false, 'Lecture seule : vous ne pouvez pas attribuer.'];
     $co = ($m[2] ?? '') === '-co'; if ($co && $b['kind'] !== 'acc') return [false, 'Événement inconnu.'];
     if (function_exists('task_get') && ($tk = task_get($ev)) && $tk['status'] !== 'run') return [false, 'Service déjà réalisé : le chauffeur ne change plus.'];

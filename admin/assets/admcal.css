@@ -61,7 +61,7 @@
 .cdr-pk-i:hover,.cdr-pk-i:focus-visible{background:#F1F2F4}
 .cdr-pk-i .svc-av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:13px;background:var(--w,#555)}
 .cdr-pk-i span{flex:1}.cdr-pk-i em{font-style:normal;font-size:12px;color:#80858C}
-.cdr-pk-i.cur{font-weight:600}
+.cdr-pk-i.cur{font-weight:600}.svc .cdr-pk .cdr-pk-i,.cdr-pk .cdr-pk-i{display:flex;min-height:56px;padding:8px 4px;border-bottom:1px solid #E4E6E8;border-radius:0;font-size:16px}
 .cdr-pk-rm{margin-top:14px;border:0;background:none;color:#a03a2a;font:inherit;font-size:13px;cursor:pointer;padding:6px 0}
 .cdr-pk-m{color:#a03a2a;font-size:13px;min-height:1em}
 .svc-in.busy{opacity:.55;pointer-events:none}

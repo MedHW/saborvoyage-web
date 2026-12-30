@@ -51,6 +51,12 @@
 
   /* ---------- Fiche d'une réservation ---------- */
   function row(k, v, l) { return v || v === 0 ? '<div><dt>' + esc(tr(k, l)) + '</dt><dd>' + v + '</dd></div>' : ''; }
+  /* Chauffeur : toute la ligne s'ouvre d'un doigt quand la personne peut attribuer (o.assign) ; sinon, simple texte. Le serveur revérifie. */
+  function whoRow(e, o, stay, l) {
+    var can = typeof o.assign === 'function' ? o.assign(e) : o.assign;
+    var v = e.who ? '<span class="svc-who" style="--w:' + esc(e.whoc || '#555') + '">' + esc(e.who) + '</span>' : stay && !can ? '' : '<span class="svc-un">' + esc(tr('nowho', l)) + '</span>';
+    return can ? '<div class="svc-wr"><dt>' + esc(tr('who', l)) + '</dt><dd><button type="button" class="svc-wb" data-act="assign">' + v + '<i aria-hidden="true">' + (e.who ? '···' : '+') + '</i></button></dd></div>' : row('who', v, l);
+  }
   function card(e, o) {
     o = o || {}; var l = o.lang || 'fr', k = kc(e), stay = k === 'ci' || k === 'co', h;
     var when = e.date ? cap(fmt(e.date, l, { weekday: 'long', day: 'numeric', month: 'long' })) : '';
@@ -68,7 +74,7 @@
       + row('phone', tel ? '<a href="tel:' + esc(tel) + '" dir="ltr">' + esc(e.phone) + '</a>' : '', l) + row('email', e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : '', l)
       + (stay ? row('nights', e.nights ? esc(e.nights) : '', l) : row('pick', k === 'exc' ? esc(e.hotel || '') : '', l) + row('slot', esc(e.slot || ''), l) + row('vehicle', esc(e.vehicle || ''), l) + row('flight', esc(e.flight || ''), l) + row('seats', e.seats ? esc(e.seats) : '', l) + row('sign', esc(e.sign || ''), l))
       + row('lang', e.lang ? esc(String(e.lang).toUpperCase()) : '', l)
-      + (o.who === false ? '' : row('who', e.who ? '<span class="svc-who" style="--w:' + esc(e.whoc || '#555') + '">' + esc(e.who) + '</span>' : stay ? '' : '<span class="svc-un">' + esc(tr('nowho', l)) + '</span>', l)) + '</dl>';
+      + (o.who === false ? '' : whoRow(e, o, stay, l)) + '</dl>';
     if (e.total || e.paid || e.rest) h += '<dl class="svc-money">' + row('total', esc(e.total || ''), l) + row('paid', esc(e.paid || ''), l) + (e.rest ? '<div class="due"><dt>' + esc(tr('rest', l)) + '</dt><dd>' + esc(e.rest) + '</dd></div>' : '') + '</dl>';
     if (e.note) h += '<p class="svc-note"><small>' + esc(tr('note', l)) + '</small>' + esc(e.note) + '</p>';
     if ((e.log || []).length) h += '<section class="svc-log"><small>' + esc(tr('log', l)) + '</small><ul>' + e.log.map(function (x) { return '<li><b>' + esc(tr('l_' + x.f, l)) + '</b> ' + (x.old ? '<s>' + esc(x.old) + '</s> → ' : '') + '<em>' + esc(x.new) + '</em><span>' + esc(x.by || '') + (x.at ? ' · ' + esc(String(x.at).slice(8, 10) + '/' + String(x.at).slice(5, 7) + ' ' + String(x.at).slice(11, 16)) : '') + '</span></li>'; }).join('') + '</ul></section>';
@@ -337,7 +343,7 @@
     }
 
     /* ---------- fiche ---------- */
-    function cardOf(e) { return card(e, { lang: o.lang, who: o.who, actions: o.actions }); }
+    function cardOf(e) { return card(e, { lang: o.lang, who: o.who, actions: o.actions, assign: o.assign }); }
     function repaint(force) { if (!S.open || !sh) return; var e = find(S.open); if (e) sh.set(cardOf(e), force); else sh.hide(); }
     function open(i, from) {
       var e = find(i); if (!e) return false;

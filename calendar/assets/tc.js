@@ -52,7 +52,7 @@
       lang: 'fr', date: day, view: h[1] || undefined, kinds: B.kinds, who: B.driver ? false : undefined,
       load: function (a, b) { return get('/api/range?from=' + a + '&to=' + b).then(function (j) { S.drivers = j.drivers || []; return j.events; }); },
       people: B.edit ? function () { return S.drivers.filter(function (d) { return !d.legacy; }); } : null,
-      actions: actions, onAction: function (n, e, b) { if (n === 'who') assign(e, b.dataset.n); }, onNav: hash, onClose: function () { state = { id: '', txt: '', ko: false }; }
+      actions: actions, assign: function (e) { return B.edit && e.state !== 'done'; }, onAction: function (n, e, b) { if (n === 'who') assign(e, b.dataset.n); else if (n === 'assign') { var g = app.querySelector('.svc-acts .dvs') || app.querySelector('.svc-acts'); if (g) { g.scrollIntoView({ block: 'center', behavior: 'smooth' }); var f = g.querySelector('button'); if (f) f.focus({ preventScroll: true }); } } }, onNav: hash, onClose: function () { state = { id: '', txt: '', ko: false }; }
     });
     return function () { cal.refresh(); };
   }
