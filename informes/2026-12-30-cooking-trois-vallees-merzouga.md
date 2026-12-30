@@ -12,9 +12,9 @@ Lo pidió Mohamed el 30-12. No dio precios ni duraciones: dijo que se estimaran 
 
 ## Cambios de contenido (fotos, textos y precios)
 Valores ESTIMADOS, provisionales. En la web real y en essai se crean al publicar (pantalla Admin > Contenu > Excursions). Antes: no existían.
-- Cooking class: 3 h, 400 MAD por persona, foto provisional del campamento.
-- Trois Vallées: 12 h, en grupo 350 MAD por persona o privada 900 MAD fijos para 1-2 personas y 200 MAD por viajero de más (como Ourika y Ouzoud); fotos del Atlas y de Ourika.
-- Merzouga: 3 días y 2 noches (hotel en el Sur la primera, tienda en las dunas la segunda), 2 200 MAD por persona en un solo precio; fotos provisionales del desierto de Agafay (no son de Merzouga).
+- Cooking class: 3 h, 400 MAD por persona, 4 fotos (té a la menta, tajine, especias y zoco de Marrakech).
+- Trois Vallées: 12 h, en grupo 350 MAD por persona o privada 900 MAD fijos para 1-2 personas y 200 MAD por viajero de más (como Ourika y Ouzoud); 4 fotos de pueblos y montañas del Alto Atlas.
+- Merzouga: 3 días y 2 noches (hotel en el Sur la primera, tienda en las dunas la segunda), 2 200 MAD por persona en un solo precio; 4 fotos reales de las dunas del Erg Chebbi.
 Qué incluye cada una también es una suposición: Badr debe confirmarlo.
 
 ## Cómo se ha comprobado
@@ -23,5 +23,16 @@ Prueba nueva `admin/tests/exc_new3_test.php` (añadida a CI): las tres se crean 
 ## Cómo deshacerlo
 Admin > Contenu > Excursions: borrar las tres fichas. No se vuelven a crear solas (queda un marcador interno).
 
-## Pendiente
-Precios, duración, horario y lo incluido reales (Badr). Fotos propias: las provisionales no son del sitio. Cooking class: confirmar lugar y si hay recogida. Merzouga: confirmar itinerario y alojamiento. Las traducciones a los cinco idiomas nuevos y al árabe siguen pendientes de revisión nativa. Con precios estimados no conviene publicar: un cliente podría reservar y pagar.
+## Fotos y créditos
+Fotos de Flickr con licencia Creative Commons que permite uso comercial (CC BY 2.0 o CC BY-SA 2.0), reducidas a 1 000 px. El crédito (autor y licencia) sale al pie de cada ficha, en el campo `cr` de la ficha del admin: no hay que quitarlo mientras se usen esas fotos. Si Badr las sustituye por fotos propias, se borra ese campo.
+Cooking class: Thibaut Démare, Donna McNiel, patrick janicek, cattan2011. Trois Vallées: macchi, John Fielding, G M Hampshire. Merzouga: cattan2011, Julio Gago, Dimitry B.
+Las fotos de los valles son del Alto Atlas en general, no de un valle concreto; las de cocina no son de una escuela concreta.
+
+## Pendiente: lista corta para Badr
+1. Precios, duraciones y qué incluye cada actividad (todo estimado).
+2. Cooking class: lugar, si hay recogida y mínimo de personas. El programa (té, tajine, comida) es el que pidió Mohamed.
+3. Trois Vallées: cuáles son las tres vallées y el programa real (ahora es genérico).
+4. Merzouga: ruta propuesta Marrakech, Tichka y Aït-Ben-Haddou, noche en el valle del Dadès, gargantas del Todra, Merzouga con noche en tienda, vuelta el tercer día. Confirmar la ruta y que el último día (unos 550 km) es aceptable; confirmar dónde se duerme la primera noche.
+5. Cambiar las fotos por propias cuando las haya.
+6. Las traducciones a los cinco idiomas nuevos y al árabe siguen pendientes de revisión nativa.
+Con precios estimados no conviene publicar: un cliente podría reservar y pagar.
