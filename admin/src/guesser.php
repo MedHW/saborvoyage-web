@@ -16,7 +16,7 @@ const GS_RAIL = [1 => [0, 1, 9, 11, 14, 16, 18, 19, 20, 23], 2 => [0, 1, 9, 14, 
 const GS_RAK = [31.6069, -8.0363];      // aéroport Marrakech-Ménara
 const GS_CENTRE = [31.6258, -7.9891];   // place Jemaa el-Fna
 
-function gs_allowed(array $u): bool { return ($u['role'] ?? '') === 'owner'; }
+function gs_allowed(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'gestion'], true); }
 
 function gs_ensure(): void {
     static $done = false; if ($done) return; $done = true;

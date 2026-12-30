@@ -27,7 +27,7 @@ doc_put('exc', 'att-px', ['n' => 'Attraction PX', 'p' => 321, 't' => 'att', 'o' 
 const PW = 'clave-de-prueba-1'; $now = gmdate('Y-m-d H:i:s');
 $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$u, ucfirst($u), $role, pw_hash(PW), $now, $scope]); };
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
-$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
+$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception'); $adm('gestion', 'gestion');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
 $cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('vehdrv', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Servidores ---------- */
@@ -63,13 +63,13 @@ function admin(string $as): Nav { global $A; $n = new Nav; $n->go("$A/__in?as=$a
 /* ---------- Pruebas ---------- */
 pd_schema();
 $cust = 'secreto-de-cliente@leakmail.test';
-foreach (['jefe' => true, 'gestor' => true, 'recep' => false, 'lector' => false, 'soloresa' => false, 'nada' => false] as $as => $yes) {
+foreach (['jefe' => true, 'gestor' => true, 'recep' => false, 'gestion' => false, 'lector' => false, 'soloresa' => false, 'nada' => false] as $as => $yes) {
     $b = admin($as); foreach (['/partenaires', '/partenaires/fiche'] as $p) { [$c, $x] = $b->go($A . $p); ok($yes ? $c === 200 : ($c !== 200 && !str_contains($x, 'Ajouter un partenaire')), "admin · $as · $p → $c"); } }
 foreach (['/partenaires', '/partenaires/fiche'] as $p) { [$c] = (new Nav)->go($A . $p); ok($c !== 200, "admin · sin sesión · $p → $c"); }
 $o = admin('gestor'); $tok = $o->csrf("$A/partenaires/fiche");
 ok($tok !== '', 'admin · la ficha da un token CSRF');
 [$c] = $o->go("$A/partenaires/fiche", ['csrf' => 'malo', 'do' => 'save', 'name' => 'Intruso']); ok($c === 403 && !q("SELECT 1 FROM pd_partners WHERE name='Intruso'")->fetch(), "admin · sin CSRF válido no se guarda ($c)");
-foreach (['recep', 'lector', 'soloresa', 'nada'] as $as) { $b = admin($as); [$c] = $b->go("$A/partenaires/fiche", ['csrf' => 'x', 'do' => 'save', 'name' => 'Colado ' . $as]); ok($c !== 200 && $c !== 303 && !q('SELECT 1 FROM pd_partners WHERE name=?', ['Colado ' . $as])->fetch(), "admin · $as no puede escribir ($c)"); }
+foreach (['recep', 'gestion', 'lector', 'soloresa', 'nada'] as $as) { $b = admin($as); [$c] = $b->go("$A/partenaires/fiche", ['csrf' => 'x', 'do' => 'save', 'name' => 'Colado ' . $as]); ok($c !== 200 && $c !== 303 && !q('SELECT 1 FROM pd_partners WHERE name=?', ['Colado ' . $as])->fetch(), "admin · $as no puede escribir ($c)"); }
 [$c] = $o->go("$A/partenaires/fiche", ['csrf' => $tok, 'do' => 'save', 'name' => '', 'city' => 'Marrakech']); ok(!q("SELECT 1 FROM pd_partners WHERE city='Marrakech'")->fetch(), 'admin · el nombre es obligatorio');
 [$c] = $o->go("$A/partenaires/fiche", ['csrf' => $tok, 'do' => 'save', 'name' => 'Atlas Bus', 'city' => 'Marrakech', 'person' => 'Karim', 'phone' => '+212 661 00 00 00', 'email' => 'atlas@example.com', 'caps' => ['50', '999'], 'vehs' => ['bus', 'tanque'], 'hosts' => 'Groupes, groupes, Familles', 'acts' => 'Quad, Cuisine', 'note' => 'Bon']);
 $r = q("SELECT * FROM pd_partners WHERE name='Atlas Bus'")->fetch();
@@ -86,7 +86,7 @@ $id = (int)$r['id']; $o->go("$A/partenaires/fiche", ['csrf' => $tok, 'do' => 'ar
 [, $x] = $o->go("$A/partenaires"); ok(!str_contains($x, 'Atlas Bus'), 'archivar la saca de la lista'); [, $x] = $o->go("$A/partenaires?arch=1"); ok(str_contains($x, 'Atlas Bus'), 'y la deja en archivadas');
 $o->go("$A/partenaires/fiche", ['csrf' => $tok, 'do' => 'restore', 'id' => $id]); ok((int)q('SELECT active FROM pd_partners WHERE id=?', [$id])->fetch()['active'] === 1, 'rétablir la devuelve');
 $o->go("$A/partenaires/fiche", ['csrf' => $tok, 'do' => 'save', 'id' => $id, 'name' => 'Atlas Bus 2', 'city' => 'Marrakech']); ok(q('SELECT name FROM pd_partners WHERE id=?', [$id])->fetch()['name'] === 'Atlas Bus 2' && (int)q("SELECT COUNT(*) c FROM pd_partners WHERE name LIKE 'Atlas%'")->fetch()['c'] === 1, 'editar actualiza la misma ficha');
-foreach (['recep', 'lector', 'soloresa', 'nada'] as $as) { [, $x] = admin($as)->go("$A/partenaires?q=Atlas"); ok(!str_contains($x, 'Atlas') && !str_contains($x, 'atlas@example.com'), "admin · $as no ve datos de partners"); }
-[, $x] = admin('gestor')->go("$A/"); ok(str_contains($x, '/partenaires'), 'menú · la dirección ve la entrada Partenaires'); [, $x] = admin('recep')->go("$A/"); ok(!str_contains($x, '/partenaires'), 'menú · recepción no la ve');
+foreach (['recep', 'gestion', 'lector', 'soloresa', 'nada'] as $as) { [, $x] = admin($as)->go("$A/partenaires?q=Atlas"); ok(!str_contains($x, 'Atlas') && !str_contains($x, 'atlas@example.com'), "admin · $as no ve datos de partners"); }
+[, $x] = admin("gestor")->go("$A/"); ok(str_contains($x, "/partenaires"), 'menú · la dirección ve la entrada Partenaires'); [, $x] = admin("recep")->go("$A/reservations"); ok(!str_contains($x, "/partenaires"), 'menú · recepción no la ve');
 [$c, $x] = (new Nav)->go("$C/partenaires"); ok(!str_contains($x, "Ajouter un partenaire"), "calendario/app · no expone la ruta ($c)");
 echo $fail ? "\n$fail/$n FALLOS\n" : "\nOK: $n comprobaciones\n"; exit($fail ? 1 : 0);

@@ -25,6 +25,7 @@ function ensure_tc_schema(): void {
     try { $p->query('SELECT photo FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT removed_at FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN removed_at VARCHAR(19) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT cico FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN cico TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
+    try { $p->query('SELECT gs FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN gs TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT tasks FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN tasks TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT photo FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT role FROM cal_users LIMIT 1'); } catch (Throwable $e) {
