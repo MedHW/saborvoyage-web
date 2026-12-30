@@ -37,7 +37,7 @@ $bk = booking_get($r1); $ev = $r1 . '-out';
 ok(str_contains(resa_who($bk, [], [], true), 'rs-who need') && str_contains(resa_who($bk, [], [], true), "/reservations/$r1#chauffeur"), 'lista: sin chófer, botón que lleva a elegirlo');
 ok(str_contains(resa_who($bk, [$ev => 'Karim'], [], true), 'Karim') && !str_contains(resa_who($bk, [$ev => 'Karim'], [], true), 'need'), 'lista: con chófer, su nombre y se puede cambiar');
 ok(!str_contains(resa_who($bk, [], [], false), 'href'), 'lista: sin permiso, solo texto');
-ok(resa_who($bk, [], [$ev => ['ev' => $ev]], true) === '', 'lista: gestionada por terceros, nada que elegir');
+$tx = resa_who($bk, [], [$ev => ['ev' => $ev]], true); ok(str_contains($tx, 'Géré par un tiers') && str_contains($tx, '#chauffeur') && !str_contains($tx, 'need'), 'lista: gestionada por terceros, lo dice y se puede recuperar');
 [$bad] = svc_assign($boss, $r1 . '-out', 'Inventado'); ok(!$bad, 'un nombre fuera de la lista se rechaza');
 db()->exec("DELETE FROM cal_users WHERE username IN ('asg_karim','asg_samir')"); db()->exec('DELETE FROM cal_assign'); db()->exec('DELETE FROM bookings');
 echo $fail ? "\n$fail fallo(s)\n" : "\nTodo bien\n"; exit($fail ? 1 : 0);

@@ -89,6 +89,10 @@ const D = {
   f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
   f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
+  th_v: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
+  pk_th: ['Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l’encaissement noté est annulé.', 'Handled by a third party. If you choose a driver, it comes back to your team and the recorded payment is cancelled.', 'Gestionada por terceros. Si eliges un conductor, vuelve a tu equipo y se anula el cobro apuntado.', 'يتولاها طرف ثالث. إذا اخترت سائقًا، تعود إلى فريقك ويُلغى التحصيل المسجل.'],
+  pk_dir: ['Gérée par un tiers. Seule la direction peut la reprendre.', 'Handled by a third party. Only management can take it back.', 'Gestionada por terceros. Solo la dirección puede recuperarla.', 'يتولاها طرف ثالث. الإدارة وحدها يمكنها استرجاعها.'],
+  pk_done: ['Service déjà réalisé : le chauffeur ne change plus.', 'Service already done: the driver can no longer change.', 'Servicio ya realizado: el conductor no se puede cambiar.', 'أُنجزت الخدمة: لا يمكن تغيير السائق.'],
   gain_l: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)', 'ربح السائق (درهم)'], gain_p: ['À fixer à la validation', 'Set at approval', 'Se fija al validar', 'يُحدَّد عند الموافقة'],
   choose: ['Choisir', 'Choose', 'Elegir', 'اختيار'],
   remove: ['Retirer le chauffeur', 'Remove driver', 'Quitar conductor', 'إزالة السائق'],
@@ -526,7 +530,7 @@ function cardHtml() {
   let a = '';
   if (s && d.role === 'admin') a = pickBtn(s, d) + collectBox(s, d) + adminActions(s, d) + (d.edit ? noteForm(s) : '');
   else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
-  else if (!s && d.role !== 'viewer') a = `<p class="mt">${esc(T('loading'))}</p>`;
+  else if (!s && d.role !== 'viewer') a = (d.role === 'admin' && c.ev ? pickBtn(c.ev, d) : '') + `<p class="mt">${esc(T('loading'))}</p>`;
   return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
 }
 async function openCard(id, day, from, ev) {
@@ -639,8 +643,10 @@ function pickHtml() {
   const d = S.data, s = S.pickId && d && d.edit ? d.services.find(v => v.id === S.pickId) : null; if (!s) return '';
   const fl = {}; (S.fleet || []).forEach(x => { fl[x.id] = x; });
   const busy = n => d.services.filter(v => v.who === n && v.id !== s.id && v.type !== 'acc' && v.state !== 'done').map(v => v.time).filter(Boolean).slice(0, 4);
+  const lock = s.task && s.task.status !== 'run' ? T('pk_done') : s.end_how === 'third' && d.review === null ? T('pk_dir') : '';   // le serveur refuserait : le dire, ne pas laisser un bouton sans effet
+  if (lock) return `<h3 class="ph3">${esc(T('drv_l'))}</h3><p class="mt pkw">${esc(lock)}</p>`;
   const gn = d.review !== null && s.type !== 'acc' && s.gain !== undefined ? `<label class="gn">${esc(T('gain_l'))}<input id="gain" inputmode="decimal" value="${s.gain != null ? esc(String(s.gain / 100).replace('.', ',')) : ''}" placeholder="${esc(T('gain_p'))}"></label>` : '';
-  return `<h3 class="ph3">${esc(T('drv_l'))}</h3><p class="mt">${esc([s.time, SVCal.title(toEv(s, d))].filter(Boolean).join(' · '))}</p>${gn}<div class="pos">` + d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, bs = busy(x.name);
+  return `<h3 class="ph3">${esc(T('drv_l'))}</h3><p class="mt">${esc([s.time, SVCal.title(toEv(s, d))].filter(Boolean).join(' · '))}</p>${s.end_how === 'third' ? `<p class="mt pkw">${esc(T('pk_th'))}</p>` : ''}${gn}<div class="pos">` + d.drivers.map(x => { const f = fl[x.id] || {}, on = s.who === x.name, bs = busy(x.name);
     return `<button class="po ${on ? 'on' : ''}" data-assign="${esc(s.id)}" data-who="${esc(x.name)}" aria-pressed="${on}"><span class="av" style="background:${esc(d.colors[x.name] || '#555')}">${esc(x.name[0])}</span><span class="m"><b>${esc(x.name)}</b><small class="${f.live ? 'lv' : ''}">${esc([f.live ? T('f_live') : '', bs.join(', ')].filter(Boolean).join(' · ') || T('f_free'))}</small></span>${on ? I('check') : ''}</button>`; }).join('')
     + (d.drivers.length ? '' : `<p class="no">${esc(T('none'))}</p>`) + (s.who ? `<button class="po rm" data-assign="${esc(s.id)}" data-who="">${esc(T('remove'))}</button>` : '') + '</div>';
 }
@@ -650,8 +656,9 @@ function collectBox(s, d) {
 }
 /* Le chauffeur d'abord : c'est ce qu'on vient faire le plus souvent */
 function pickBtn(s, d) {
-  if (s.state === 'done' || !d.edit || (s.task && s.task.status !== 'run')) return '';
-  const c = s.who ? (d.colors[s.who] || '#555') : ''; return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+  if (!d.edit || (s.type === 'acc' && s.state === 'done')) return '';
+  const c = s.who ? (d.colors[s.who] || '#555') : '', v = s.who || T(s.end_how === 'third' ? 'th_v' : 'choose');
+  return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
 }
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
@@ -1050,8 +1057,8 @@ root.addEventListener('click', async e => {
   else if (g('go') !== undefined) { await openCard(g('go'), S.day, b); }
   else if (g('card') !== undefined) { await openCard(g('card'), S.day, b); }
   else if (b.classList.contains('svc-i')) { const u = S.tab === 'day' && S.up && S.up.events.find(x => x.id === g('ev')); if (u && u.date !== S.day) await openCard(u.id, u.date, b, u); else await openCard(g('ev'), S.day, b); }
-  else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
-  else if (g('assign') !== undefined) { const s0 = S.data.services.find(v => v.id === g('assign')), gi = document.getElementById('gain'), gv = gi ? gi.value : undefined; S.pickId = null; pickS.hide(true); if (s0 && s0.who === g('who') && (gv === undefined || gv === (s0.gain != null ? String(s0.gain / 100).replace('.', ',') : ''))) return; await act('assign', gv !== undefined && g('who') ? { ev: g('assign'), who: g('who'), gain: gv } : { ev: g('assign'), who: g('who') }); }
+  else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); if (S.card && !S.data.services.some(v => v.id === S.pickId)) { const id = S.pickId; await load(S.card.day); if (!S.data.services.some(v => v.id === id)) { S.pickId = null; toast(T('err')); return; } S.pickId = id; } render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
+  else if (g('assign') !== undefined) { const s0 = S.data.services.find(v => v.id === g('assign')), gi = document.getElementById('gain'), gv = gi ? gi.value : undefined; S.pickId = null; pickS.hide(true); if (s0 && s0.who === g('who') && (gv === undefined || gv === (s0.gain != null ? String(s0.gain / 100).replace('.', ',') : ''))) return; await act('assign', Object.assign({ ev: g('assign'), who: g('who') }, gv !== undefined && g('who') ? { gain: gv } : {}, s0 && s0.end_how === 'third' ? { back: 1 } : {})); }
   else if (g('thread') !== undefined) { closeCard(); await openThread(+g('thread')); }
   else if (b.hasAttribute('data-cw')) { S.cw = +g('cw'); S.chat = []; render(); openChat(); }
   else if (b.hasAttribute('data-back') && S.data.role === 'driver') { S.cw = null; S.chat = []; render(); openChat(); }

@@ -114,7 +114,8 @@ function rs_flash_take(): array { start_session(); $f = $_SESSION['rs_flash'] ??
 /** Chauffeur d'une ligne de la liste : bouton jaune s'il manque quelqu'un, son nom sinon. Le bouton mène au choix, dans la fiche ; sans droit d'attribuer, simple texte. */
 function resa_who(array $b, array $asg, array $th, bool $can): string {
     if ($b['status'] !== 'paid' || !empty($b['done_at']) || b_test($b)) return '';
-    $legs = array_values(array_filter(svc_legs($b), fn($l) => $l[2] >= today_ma() && !isset($th[$l[0]]))); if (!$legs) return '';
+    $legs = array_values(array_filter(svc_legs($b), fn($l) => $l[2] >= today_ma())); if (!$legs) return '';
+    if (array_filter($legs, fn($l) => isset($th[$l[0]]))) return $can ? '<a class="rs-who" href="/reservations/' . h($b['ref']) . '#chauffeur"><span>Géré par un tiers</span><i aria-hidden="true">···</i></a>' : '<small>Géré par un tiers</small>';
     $names = array_values(array_unique(array_filter(array_map(fn($l) => $asg[$l[0]] ?? '', $legs)))); $miss = count(array_filter($legs, fn($l) => ($asg[$l[0]] ?? '') === '')) > 0;
     $n = $names ? '<span class="notranslate">' . h(implode(', ', $names)) . '</span>' : '';
     if (!$can) return '<small>' . ($n !== '' ? '<span>Chauffeur</span> : ' . $n : 'À attribuer') . '</small>';
@@ -346,7 +347,7 @@ function resa_detail(array $u, string $ref): never {
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
-      . third_block($u, $b) . $ptnBlk . (third_of($ref) ? '' : svc_block($u, $b)) . $collect . $declH
+      . third_block($u, $b) . $ptnBlk . svc_block($u, $b) . $collect . $declH
       . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed && !$gst ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'

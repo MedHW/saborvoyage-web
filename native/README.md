@@ -20,7 +20,9 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
   firma `native/adresse.json` con la clave de los paquetes; al fusionarlo, los teléfonos que llevan 20 minutos sin servidor lo leen de GitHub (o de jsDelivr),
   comprueban la firma y que el servidor nuevo responde, y siguen con la misma cuenta. El servidor nuevo debe aceptar su dominio en `appshell_base()`, enseñar Admin a
   `https://app.saborvoyage.com` y dar a sus cookies `SameSite=None; Secure`, porque Admin pasa a ser de otro dominio.
-- **Paquete demasiado antiguo**: si `native.min` sube, los teléfonos con Google Play proponen instalar el paquete nuevo dentro de la app, una vez al día y nunca en servicio.
+- **Versión obligatoria**: `native.must` en `files.json` es el número de paquete mínimo. Con uno menor, la app se cierra detrás de «Actualiza la aplicación», pero solo
+  si Google Play ya ofrece la nueva a ese teléfono y sin servicio en curso, envío pendiente ni texto a medias. Al publicar un paquete, súbelo a su número.
+  La 9.1 y la 9.2 no saben hacerlo: el servidor les entrega una sola tarjeta con ese aviso (`appshell_old_day`). `must: 0` lo apaga todo. En pruebas no se aplica a las antiguas.
 - **Complementos ya dentro y todavía sin usar**, para no necesitar otro paquete: avisos con la app cerrada, recordatorios, huella, archivos, compartir, vibración,
   estado de la red, pantalla encendida y abrir otras apps. `SvNative.firebase({ appId, apiKey, projectId, senderId })` enciende los avisos con los datos públicos que dé el servidor;
   llamar a `PushNotifications.register()` antes de que responda `ok` cierra la app.

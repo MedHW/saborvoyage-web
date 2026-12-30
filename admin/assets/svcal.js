@@ -30,6 +30,7 @@
     note: ['Note', 'Note', 'Nota', 'ملاحظة'], log: ['Modifications', 'Changes', 'Cambios', 'التعديلات'], total: ['Total', 'Total', 'Total', 'المجموع'], paid: ['Payé', 'Paid', 'Pagado', 'المدفوع'], rest: ['À encaisser', 'To collect', 'Por cobrar', 'للتحصيل'],
     now: ['Date actuelle', 'Current date', 'Fecha actual', 'التاريخ الحالي'], ask: ['Date demandée', 'Requested date', 'Fecha pedida', 'التاريخ المطلوب'], asked: ['Demandé', 'Requested', 'Pedido', 'مطلوب'],
     l_addr: ['Adresse', 'Address', 'Dirección', 'العنوان'], l_day: ['Jour', 'Day', 'Día', 'اليوم'], l_time: ['Heure', 'Time', 'Hora', 'الوقت'], l_pax: ['Personnes', 'People', 'Personas', 'الأشخاص'], l_note: ['Note', 'Note', 'Nota', 'ملاحظة'],
+    third: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
     s_doing: ['En cours', 'In progress', 'En curso', 'جارية'], s_done: ['Terminé', 'Finished', 'Terminado', 'منتهية']
   };
   var LOC = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', ar: 'ar-MA-u-nu-latn' };
@@ -55,14 +56,14 @@
   /* Chauffeur : toute la ligne s'ouvre d'un doigt quand la personne peut attribuer (o.assign) ; sinon, simple texte. Le serveur revérifie. */
   function whoRow(e, o, stay, l) {
     var can = typeof o.assign === 'function' ? o.assign(e) : o.assign;
-    var v = e.who ? '<span class="svc-who" style="--w:' + esc(e.whoc || '#555') + '">' + esc(e.who) + '</span>' : stay && !can ? '' : '<span class="svc-un">' + esc(tr('nowho', l)) + '</span>';
+    var v = e.who ? '<span class="svc-who" style="--w:' + esc(e.whoc || '#555') + '">' + esc(e.who) + '</span>' : stay && !can ? '' : '<span class="svc-un">' + esc(tr(e.end_how === 'third' ? 'third' : 'nowho', l)) + '</span>';
     return can ? '<div class="svc-wr"><dt>' + esc(tr('who', l)) + '</dt><dd><button type="button" class="svc-wb" data-act="assign">' + v + '<i aria-hidden="true">' + (e.who ? '···' : '+') + '</i></button></dd></div>' : row('who', v, l);
   }
   function card(e, o) {
     o = o || {}; var l = o.lang || 'fr', k = kc(e), stay = k === 'ci' || k === 'co', h;
     var when = e.date ? cap(fmt(e.date, l, { weekday: 'long', day: 'numeric', month: 'long' })) : '';
     h = '<article class="svc-card" style="--k:' + KINDS[k] + '"><header><span class="svc-tag">' + esc(tr(k, l)) + '</span>' + (e.ext ? '<span class="svc-dcr">' + esc(tr('ext', l)) + '</span>' : '')
-      + (e.mod ? '<span class="svc-st st-' + esc(e.mod.st) + '">' + esc(e.mod.label || '') + '</span>' : e.state === 'doing' || e.state === 'done' ? '<span class="svc-st st-' + (e.state === 'done' ? 'done' : 'on') + '">' + esc(tr('s_' + e.state, l)) + '</span>' : '')
+      + (e.mod ? '<span class="svc-st st-' + esc(e.mod.st) + '">' + esc(e.mod.label || '') + '</span>' : e.state === 'doing' || e.state === 'done' ? '<span class="svc-st st-' + (e.state === 'done' ? 'done' : 'on') + '">' + esc(tr(e.end_how === 'third' ? 'third' : 's_' + e.state, l)) + '</span>' : '')
       + '<span class="svc-ref">' + esc(e.ref || '') + '</span></header>';
     if (e.ext) h += '<p class="svc-extb">' + esc(tr('extb', l)) + '</p>';
     h += ptnTag(e, l, 'p');

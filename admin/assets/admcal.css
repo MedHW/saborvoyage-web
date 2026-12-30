@@ -76,3 +76,4 @@
 
 .cdr-add-f .cdr-seg button{flex:1 0 auto}
 @media(max-width:640px){.cdr-add-f .cdr-seg button{padding:0 9px;font-size:13px}}
+.svc .cdr-pk .cdr-pk-y,.cdr-pk .cdr-pk-y{display:block;width:100%;min-height:52px;margin-top:10px;padding:0 16px;border-radius:12px;background:#F2B705;color:#0c0c0d;font-weight:650;text-align:center}
