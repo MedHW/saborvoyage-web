@@ -70,6 +70,8 @@
     if (isRide(e)) h += '<ol class="svc-route"><li>' + esc(e.from || '') + '</li><li>' + esc(e.to || '') + '</li></ol>';
     else if (k === 'chauf') h += '<ol class="svc-route one"><li>' + esc(e.from || '') + '</li></ol>' + (e.to ? '<p class="svc-sub">' + esc(String(e.to).replace(/^Chauffeur privé · /, '')) + '</p>' : '');
     else h += '<h3 class="svc-h">' + esc(e.label || '') + '</h3>';
+    var a = typeof o.actions === 'function' ? o.actions(e) : (o.actions || ''), acts = a ? '<footer class="svc-acts">' + a + '</footer>' : '';
+    if (o.top) h += acts;   // direction : les gestes tout de suite sous le trajet, le détail ensuite
     var tel = String(e.phone || '').replace(/[^\d+]/g, '');
     h += '<dl class="svc-dl">' + row('client', esc(e.client || ''), l) + row('pax', e.pax ? esc(e.pax) : '', l)
       + row('phone', tel ? '<a href="tel:' + esc(tel) + '" dir="ltr">' + esc(e.phone) + '</a>' : '', l) + row('email', e.email ? '<a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' : '', l)
@@ -79,8 +81,7 @@
     if (e.total || e.paid || e.rest) h += '<dl class="svc-money">' + row('total', esc(e.total || ''), l) + row('paid', esc(e.paid || ''), l) + (e.rest ? '<div class="due"><dt>' + esc(tr('rest', l)) + '</dt><dd>' + esc(e.rest) + '</dd></div>' : '') + '</dl>';
     if (e.note) h += '<p class="svc-note"><small>' + esc(tr('note', l)) + '</small>' + esc(e.note) + '</p>';
     if ((e.log || []).length) h += '<section class="svc-log"><small>' + esc(tr('log', l)) + '</small><ul>' + e.log.map(function (x) { return '<li><b>' + esc(tr('l_' + x.f, l)) + '</b> ' + (x.old ? '<s>' + esc(x.old) + '</s> → ' : '') + '<em>' + esc(x.new) + '</em><span>' + esc(x.by || '') + (x.at ? ' · ' + esc(String(x.at).slice(8, 10) + '/' + String(x.at).slice(5, 7) + ' ' + String(x.at).slice(11, 16)) : '') + '</span></li>'; }).join('') + '</ul></section>';
-    var a = typeof o.actions === 'function' ? o.actions(e) : (o.actions || '');
-    return h + (a ? '<footer class="svc-acts">' + a + '</footer>' : '') + '</article>';
+    return h + (o.top ? '' : acts) + '</article>';
   }
 
   function stCls(e) { return (e.ext ? ' ext' : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }

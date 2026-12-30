@@ -158,3 +158,7 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 /* Chauffeur : le rond dit qu'on peut toucher (+ à choisir, ··· à changer) */
 .pick i.more,#lay .pick i.more{flex:none;width:36px;height:36px;margin-inline-start:auto;border-radius:50%;display:grid;place-items:center;background:#F2B705;color:#0c0c0d;font:600 22px/1 system-ui,sans-serif}.pick.has i.more,#lay .pick.has i.more{background:var(--line);color:inherit;font-size:15px;letter-spacing:1px}
 p.mt.pkw,#lay p.mt.pkw{margin:10px 0;padding:12px 14px;border-radius:12px;background:#fdf3d0;color:#0c0c0d;font-size:15px;line-height:1.4}
+/* Fiche : quatre gestes au plus, un panneau à la fois */
+#lay .qts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}#lay .qts:empty{display:none}#lay .qt{display:grid;justify-items:center;align-content:center;gap:6px;min-height:76px;padding:8px 4px;border:0;border-radius:14px;background:var(--well,#eceff3);color:inherit;font:inherit;font-size:13.5px;font-weight:600}#lay .qt .ico{width:24px;height:24px}#lay .qt.on{background:#0c0c0d;color:#fff}
+#lay .qp{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--well,#eceff3)}#lay .qp h4{margin:0;font-size:14px;font-weight:650}#lay .qp .colb{margin:0;padding:0;border:0;background:none}
+#lay .svc-acts+.svc-dl{margin-top:12px}
