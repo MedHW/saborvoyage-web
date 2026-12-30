@@ -37,6 +37,7 @@ function n3_tree(array $u): array {
             [$rcp ? 'Logements' : 'Contenu du site', [$t('/contenu', $rcp ? 'Logements' : 'Contenu du site')]],
             ['Chauffeur privé', [$t('/chauffeur', 'Chauffeur privé')]],
             ['Location de voitures', [$t('/location', 'Location de voitures')]],
+            ['Prix rapides', [$t('/prix', 'Prix et pauses', 0, $role === 'gestion' || $own)]],
             ['Promotions', [$t('/offres-flash', 'Offres flash', 0, $own || $role === 'manager'), $t('/promos', 'Codes promo')]],
         ]],
         ['terrain', 'Terrain', [

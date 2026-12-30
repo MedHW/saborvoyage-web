@@ -104,6 +104,24 @@ foreach (['/users/new', '/api/upload', '/api/doc/exc/agafay', '/promos', '/burea
 ok($gg->put("$A/api/doc/exc/agafay", ['n' => 'x'], $tkg)[0] === 403, 'gestion · PUT de documentos cerrado');
 [$cg1, $tg1] = $gg->go("$A/guesser/data"); ok($cg1 === 200 && str_contains($tg1, 'days'), 'gestion · Guesser abre');
 ok(admin('gestor')->go("$A/guesser/data")[0] === 403, 'gestion · el gestor normal sigue sin Guesser');
+/* Prix et pauses: fourchette fijada por el propietario, comprobada en el servidor */
+$pu = fn() => (int)doc_get('acc', 'majorelle')['units'][0]['p']; $p0 = $pu(); $gtk = $gg->csrf("$A/prix");
+ok($gg->go("$A/prix")[0] === 200 && $gtk !== '', 'precios · gestion abre /prix');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 + 10, 'csrf' => $gtk]); ok($pu() === $p0, 'precios · sin porcentaje fijado no cambia nada');
+$jt = admin('jefe')->csrf("$A/prix"); $jb = admin('jefe'); $jt = $jb->csrf("$A/prix");
+foreach (['gest' => $gg, 'gestor' => admin('gestor')] as $w => $nv) $nv->go("$A/prix", ['do' => 'pct', 'pct' => 500, 'csrf' => $nv->csrf("$A/prix") ?: 'x']);
+$jb->go("$A/prix", ['do' => 'pct', 'pct' => 200, 'csrf' => $jt]);
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 * 3, 'csrf' => $gtk]); ok($pu() === $p0, 'precios · fuera de la fourchette (x3) rechazado');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => intdiv($p0, 3), 'csrf' => $gtk]); ok($pu() === $p0, 'precios · por debajo de la fourchette rechazado');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 + 100, 'csrf' => 'malo']); ok($pu() === $p0, 'precios · sin token no cambia');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 + 100, 'csrf' => $gtk]); ok($pu() === $p0 + 100, 'precios · dentro de la fourchette (200 %) cambia');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 * 2 + 1, 'csrf' => $gtk]); ok($pu() === $p0 + 100, 'precios · la referencia es el precio original, no el último');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'site:main', 'price' => 5, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'pct', 'pct' => 500, 'csrf' => $gtk]);
+$pp = (int)(q("SELECT v FROM meta WHERE k='gst_pct'")->fetch()['v'] ?? 0); ok($pp === 200, 'precios · solo el propietario cambia el porcentaje');
+ok(q("SELECT 1 FROM audit WHERE action='prix_gestion'")->fetch() !== false, 'precios · queda en el registro de actividad');
+$exs = doc_get('exc', 'agafay'); $sold0 = !empty($exs['soldout']);
+$gg->go("$A/prix", ['do' => $sold0 ? 'resume' : 'pause', 'key' => 'exc:agafay', 'csrf' => $gtk]); ok(!empty(doc_get('exc', 'agafay')['soldout']) === !$sold0, 'pausas · gestion pone o quita la pausa de una excursión');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['soldout']), 'pausas · un logement no se pausa por aquí');
 foreach (['jefe' => '/', 'gestor' => '/', 'lector' => '/', 'soloresa' => '/', 'nada' => '/account', 'recep' => '/contenu'] as $as => $from) {
     $b = admin($as); $links = $menu($b, $from); ok(count($links) > 0, "menú · $as tiene menú");
     foreach ($links as $l) if ($l !== '/logout' && !($as === 'nada' && $l === '/')) ok(($c = $b->go($A . $l)[0]) === 200 || ($l === '/trajets' && $c === 302), "menú · $as · $l se abre ($c)");

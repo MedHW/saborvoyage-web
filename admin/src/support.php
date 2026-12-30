@@ -4,7 +4,7 @@ declare(strict_types=1);
 const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendrier et synchronisation', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
-    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/location' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/appartements' => '#dir', '/encaissements' => '#dir', '/notifications' => '#owner', '/ads' => '#dir', '/avis-clients' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/location' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/prix' => '#dir', '/appartements' => '#dir', '/encaissements' => '#dir', '/notifications' => '#owner', '/ads' => '#dir', '/avis-clients' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
         '/calendriers' => 'calendriers', '/synchronisation' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/recherche' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
@@ -104,12 +104,13 @@ function sup_gate(array $u, string $path): void {
 function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
     static $get = ['/', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
-        '/guesser', '/guesser/data', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/account', '/logout'];
+        '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/account', '/logout'];
     if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
     if ($method !== 'POST') return false;
     $do = (string)($_POST['do'] ?? '');
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path)) return $do === 'note';
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/chauffeur$#', $path)) return true;
+    if ($path === '/prix') return in_array($do, ['price', 'pause', 'resume'], true);
     if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;
     if ($path === '/appartements/fiche') return in_array($do, ['solve', 'task', 'block'], true);
     if ($path === '/appartements/tache') return in_array($do, ['assign', 'void'], true);
@@ -124,6 +125,7 @@ function gst_home(array $u): never {
         . $c('/calendriers', 'Calendrier', 'Les services du jour et les chauffeurs.')
         . $c('/appartements', 'Appartements', 'Propre, prêt, à nettoyer, problèmes.')
         . $c('/vehicules', 'Véhicules', 'L\'état de chaque voiture.')
+        . $c('/prix', 'Prix et pauses', 'Ajuster un prix dans la fourchette permise, mettre une excursion en pause.')
         . $c('/guesser', 'Guesser', 'L\'affluence touristique, jour par jour.') . '</div>');
 }
 function gst_gate(array $u, string $path, string $method): void {
