@@ -49,6 +49,7 @@ function n3_tree(array $u): array {
         ['reglages', 'Bureau', $role === 'gestion' ? [] : [
             ['Vue d\'ensemble', [$t('/accueil', 'Vue d\'ensemble'), $t('/notifications', 'Notifications', 0, $own), $t('/suivi', 'Services', $n('/suivi', fn() => function_exists('task_counts') ? task_counts()['sent'] : 0), function_exists('suivi_route')), $t('/taches', 'Tâches'), $t('/a-venir', 'Mises à jour en attente')]],
             ['Équipe', [$t('/users', 'Équipe', 0, $own)]],
+            ['Partenaires', [$t('/partenaires', 'Partenaires', 0, function_exists('pd_route'))]],
             ['Le site', [$t('/contenu', 'Contenu du site'), $t('/chauffeur', 'Chauffeur privé'), $t('/location', 'Location de voitures')]],
             ['Vendre plus', [$t('/offres-flash', 'Offres flash'), $t('/promos', 'Codes promo'), $t('/ads', 'Publicité'), $t('/ambassadeurs', 'Ambassadeurs')]],
             ['Résultats', [$t('/stats', 'Ventes et visites'), $t('/guesser', 'Guesser', 0, $own)]],
@@ -77,6 +78,7 @@ function n3_tree(array $u): array {
         ['terrain', 'Terrain', [
             ['Services', [$t('/suivi', 'Services', $n('/suivi', fn() => function_exists('task_counts') ? task_counts()['sent'] : 0), function_exists('suivi_route'))]],
             ['Appartements', [$t('/appartements', 'Appartements', 0, function_exists('clean_route'))]],
+            ['Partenaires', [$t('/partenaires', 'Partenaires', 0, function_exists('pd_route'))]],
             ['Véhicules', [$t('/vehicules', 'Véhicules', 0, $own)]],
             ['Trajets et alertes', [$rcp ? ['/trajets', 'Trajets et alertes', 0] : null]],
         ]],
