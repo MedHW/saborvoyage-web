@@ -151,6 +151,109 @@ $tO = $offers($rOld)[0]['token'];
 $tC = $offers($rT)[2]['token']; q("UPDATE bookings SET status='cancelled' WHERE ref=?", [$rT]);
 [, $raw, $s] = $pub->go("$A/api/p/$tC?l=fr"); ok($s['status'] === 'off' && !str_contains($raw, 'Marca'), 'réservation annulée : le lien ne montre plus rien');
 
+/* ---------- 6. Transfert arrivé par un autre canal (saisi à la main) : même parcours, mêmes données, mêmes droits ---------- */
+require_once "$root/src/dcr.php";
+$own = q("SELECT * FROM users WHERE username='jefe'")->fetch();
+$rX = dcr_create(['kind' => 'transfer', 'name' => 'Externa Lopez', 'phone' => '+34611222333', 'email' => 'externa@leakmail.test', 'date' => $day, 'time' => '10:30', 'pax' => 3, 'flight' => 'IB3300',
+    'from' => ['id' => 'rak', 'name' => 'x'], 'to' => json_encode(['id' => 'mk-jemaa', 'name' => 'x', 'lat' => 0, 'lng' => 0]), 'price' => '300', 'src' => 'WhatsApp'], $own);
+$bX = booking_get($rX); $fromX = (string)$bX['d']['from']['name']; $toX = (string)$bX['d']['to']['name'];
+[$c, $b] = $j->go("$A/reservations/$rX"); ok($c === 200 && str_contains($b, 'Sous-traiter à un partenaire'), 'réservation externe : la direction voit le bouton');
+foreach (['lector', 'recep'] as $who) { $nv = admin($who); [, $b] = $nv->go("$A/reservations/$rX"); [$c2] = $nv->go("$A/reservations/$rX/sous-traiter", ['do' => 'create', 'price' => '200']);
+    ok(!str_contains($b, 'sous-traiter') && $c2 === 403 && !$offers($rX), "réservation externe · $who : ni bouton ni création"); }
+[$c, $b] = $j->go("$A/reservations/$rX/sous-traiter"); ok($c === 200 && str_contains($b, 'name="price"') && str_contains($b, 'data-total="300"'), 'réservation externe : formulaire du montant');
+$j->go("$A/reservations/$rX/sous-traiter", ['do' => 'create', 'price' => '220', 'partner' => 'Canal Autre']);
+$oX = $offers($rX); ok(count($oX) === 1 && $oX[0]['status'] === 'open' && (int)$oX[0]['price_c'] === 22000, 'réservation externe : proposition créée');
+$tX = $oX[0]['token'];
+[$c, $raw, $s] = $pub->go("$A/api/p/$tX?l=fr");
+ok($c === 200 && $s['status'] === 'wait' && str_contains($raw, $fromX) && str_contains($raw, $toX) && str_contains($raw, '10:30') && str_contains($raw, 'IB3300') && str_contains($raw, 'Externa'), 'réservation externe : le partenaire voit le trajet, l\'heure, le vol et le client');
+ok(!str_contains($raw, 'externa@') && !str_contains($raw, '611222333') && !str_contains($raw, '"300') && !str_contains($raw, $rX) && !str_contains($raw, 'WhatsApp'), 'réservation externe : ni e-mail, ni téléphone, ni prix du client, ni référence, ni canal d\'origine');
+[, $raw, $s] = $pub->go("$A/api/p/$tX", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'canal@partner.test', 'l' => 'fr']);
+ok($s['status'] === 'ok' && $offers($rX)[0]['status'] === 'accepted' && str_contains($raw, '611222333'), 'réservation externe : accord enregistré, téléphone du client montré ensuite');
+dcr_cancel($rX, $own);
+[, $raw, $s] = $pub->go("$A/api/p/$tX?l=fr"); ok($s['status'] === 'off' && !str_contains($raw, 'Externa'), 'réservation externe annulée : le lien ne montre plus rien');
+
+/* ---------- 7. Liste de partenaires : chacun son lien, son tour et son délai ; le service passe seul au suivant ---------- */
+$rL = $mk('transfer', $T($day), 'Liste Aéroport', $day); $rL2 = $mk('transfer', $T($day), 'Liste deux', $day); $rL3 = $mk('transfer', $T($day), 'Liste trois', $day);
+$st = fn(string $ref) => implode(',', array_column($offers($ref), 'status'));
+$three = ['do' => 'create', 'price' => '640', 'mins' => '60', 'partner' => ['Alfa Cars', 'Bravo Trans', 'Charlie'], 'contact' => ['alfa@partner.test', '0661 22 33 44', '']];
+foreach (['lector', 'soloresa', 'nada', 'recep'] as $who) { [$c] = admin($who)->go("$A/reservations/$rL/sous-traiter", $three); ok($c === 403 && !$offers($rL), "liste · $who : création refusée"); }
+$j->go("$A/reservations/$rL/sous-traiter", ['do' => 'create', 'price' => '640', 'partner' => ['Alfa', 'Bravo'], 'contact' => ['pas un contact', '']]); ok(!$offers($rL), 'liste : contact illisible refusé');
+$j->go("$A/reservations/$rL/sous-traiter", ['do' => 'create', 'price' => '640', 'partner' => ['Alfa', ''], 'contact' => ['', '+212661000000']]); ok(!$offers($rL), 'liste : chaque partenaire doit avoir un nom');
+$j->go("$A/reservations/$rL/sous-traiter", ['do' => 'create', 'price' => '640', 'partner' => array_fill(0, 9, 'P'), 'contact' => array_fill(0, 9, '')]); ok(!$offers($rL), 'liste : pas plus de 8 partenaires');
+$m0 = $mails();
+$g->go("$A/reservations/$rL/sous-traiter", $three);
+$os = $offers($rL); $tk = array_column($os, 'token');
+ok(count($os) === 3 && $st($rL) === 'open,queued,queued' && count(array_unique($tk)) === 3 && count(array_unique(array_column($os, 'grp'))) === 1 && (int)$os[0]['mins'] === 60 && $os[1]['contact'] === '+212661223344', 'gestionnaire : trois liens différents, le premier ouvert, les autres en file');
+ok($mails() === $m0 + 1, 'liste : le premier partenaire, dont l\'e-mail est connu, reçoit son lien');
+[$c, $b] = $g->go("$A/reservations/$rL/sous-traiter"); ok($c === 200 && substr_count($b, '<canvas') === 3 && str_contains($b, $tk[0]) && str_contains($b, $tk[2]) && str_contains($b, 'data-left='), 'direction : une image et un lien par partenaire, compte à rebours');
+[, $b] = $g->go("$A/reservations/$rL"); ok(str_contains($b, 'Alfa Cars') && str_contains($b, '1 sur 3'), 'direction : la réservation dit à qui c\'est proposé');
+foreach (['lector', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations/$rL"); ok(!str_contains($b, 'Alfa Cars') && !str_contains($b, 'Bravo') && !str_contains($b, $tk[0]), "liste · $who : aucun nom de partenaire ni lien dans la réservation"); }
+[$c, $raw, $s] = $pub->go("$A/api/p/{$tk[0]}?l=fr");
+ok($s['status'] === 'wait' && $s['left'] > 3500 && $s['left'] <= 3600 && !empty($s['until']) && str_contains($raw, 'Marca'), 'premier partenaire : mission complète et temps restant');
+[$c, $raw, $s] = $pub->go("$A/api/p/{$tk[1]}?l=fr");
+ok($s['status'] === 'queue' && $s['left'] > 3500 && $s['price'] === '640' && !str_contains($raw, 'Marca') && !str_contains($raw, '698765432') && !str_contains($raw, 'leakmail') && !isset($s['cond']), 'deuxième partenaire : pas encore son tour, ni nom ni téléphone du client');
+[, , $s] = $pub->go("$A/api/p/{$tk[2]}?l=ar"); ok($s['status'] === 'queue' && $s['left'] > 7100 && $s['dir'] === 'rtl', 'troisième partenaire : son tour au plus tard deux délais après');
+[$c] = $pub->go("$A/api/p/{$tk[1]}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'bravo@partner.test', 'l' => 'fr']); ok($c === 410 && $st($rL) === 'open,queued,queued', 'en file : impossible d\'accepter avant son tour');
+$pub->go("$A/api/p/{$tk[1]}", ['_json' => true, 'do' => 'decline', 'l' => 'fr']); ok($st($rL) === 'open,queued,queued', 'en file : décliner avant son tour ne change rien');
+/* le délai du premier passe */
+$m1 = $mails(); q('UPDATE partner_offers SET expires_at=? WHERE token=?', [gmdate('Y-m-d H:i:s', time() - 5), $tk[0]]);
+[$c, $raw, $s] = $pub->go("$A/api/p/{$tk[0]}?l=fr");
+ok($c === 200 && $s['status'] === 'late' && !str_contains($raw, 'Marca') && !str_contains($raw, 'Menara') && !isset($s['price']), 'délai dépassé : le lien du premier ne montre plus rien');
+$os = $offers($rL); ok($st($rL) === 'expired,open,queued' && $os[1]['expires_at'] > gmdate('Y-m-d H:i:s', time() + 3500) && $mails() === $m1 + 1, 'délai dépassé : le deuxième prend son tour avec son propre délai, l\'agence est prévenue');
+[$c] = $pub->go("$A/api/p/{$tk[0]}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'alfa@partner.test', 'l' => 'fr']); ok($c === 410 && $st($rL) === 'expired,open,queued', 'délai dépassé : l\'accord tardif est refusé');
+[, $raw, $s] = $pub->go("$A/api/p/{$tk[1]}?l=fr"); ok($s['status'] === 'wait' && str_contains($raw, 'Marca') && $s['left'] > 3500, 'deuxième partenaire : c\'est son tour, mission complète');
+/* le deuxième décline : le troisième prend son tour tout de suite */
+$m2 = $mails(); $pub->go("$A/api/p/{$tk[1]}", ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
+ok($st($rL) === 'expired,declined,open' && $mails() === $m2 + 1, 'refus : le troisième prend son tour sans attendre, l\'agence est prévenue');
+[, $raw, $s] = $pub->go("$A/api/p/{$tk[2]}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'charlie@partner.test', 'l' => 'fr']);
+ok($s['status'] === 'ok' && $st($rL) === 'expired,declined,accepted' && str_contains($raw, '698765432'), 'troisième partenaire : accord enregistré');
+/* le premier accepte : les suivants ne sont plus sollicités */
+$j->go("$A/reservations/$rL2/sous-traiter", ['do' => 'create', 'price' => '500', 'mins' => '30', 'partner' => ['Delta', 'Echo'], 'contact' => ['', '']]);
+$t2 = array_column($offers($rL2), 'token'); ok((int)$offers($rL2)[0]['mins'] === 30, 'liste : délai choisi par la direction');
+$pub->go("$A/api/p/{$t2[0]}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'delta@partner.test', 'l' => 'fr']);
+[, $raw, $s] = $pub->go("$A/api/p/{$t2[1]}?l=fr"); ok($st($rL2) === 'accepted,withdrawn' && $s['status'] === 'off' && !str_contains($raw, 'Liste deux'), 'premier accord : le lien du suivant s\'éteint');
+$m3 = $mails(); $j->go("$A/reservations/$rL2/sous-traiter", ['do' => 'withdraw']); ok($st($rL2) === 'withdrawn,withdrawn' && $mails() === $m3 + 1, 'retrait d\'une liste : tout est fermé, le partenaire qui avait accepté est prévenu');
+/* personne ne répond : la liste s'épuise ; la tâche planifiée suffit, sans que personne n'ouvre rien */
+$j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '410', 'mins' => '15', 'partner' => ['Fox', 'Golf'], 'contact' => ['', '']]);
+$m4 = $mails(); $old = gmdate('Y-m-d H:i:s', time() - 5);
+q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rL3]); ptn_tick_all();
+ok($st($rL3) === 'expired,open' && $mails() === $m4 + 1, 'tâche planifiée : le tour passe sans que personne n\'ouvre de page');
+ptn_tick_all(); ok($st($rL3) === 'expired,open', 'tâche planifiée : un tour en cours n\'est pas touché');
+q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rL3]); ptn_tick_all();
+ok($st($rL3) === 'expired,expired' && $mails() === $m4 + 2, 'liste épuisée : l\'agence est prévenue');
+[, $b] = $j->go("$A/reservations/$rL3"); ok(str_contains($b, 'Aucun partenaire de la liste') && str_contains($b, 'Sous-traiter à un partenaire'), 'liste épuisée : la réservation le dit et propose de recommencer');
+[, $b] = admin('lector')->go("$A/reservations/$rL3"); ok(!str_contains($b, 'Fox') && !str_contains($b, 'Golf') && !str_contains($b, 'Aucun partenaire de la liste'), 'liste épuisée · lector : rien, historique compris');
+/* un seul partenaire : pas de délai, comme avant ; une nouvelle liste retire l'ancienne */
+$j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '410', 'partner' => 'Solo', 'contact' => '']);
+$o1 = $offers($rL3)[2]; [, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok((int)$o1['mins'] === 60 && $s['status'] === 'wait' && $s['left'] > 3500 && $s['left'] <= 3600 && !empty($s['until']), 'un seul partenaire : 1 h par défaut, compte à rebours');
+q('UPDATE partner_offers SET expires_at=? WHERE id=?', [$old, $o1['id']]); $m6 = $mails();
+[, $raw, $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok($s['status'] === 'late' && !str_contains($raw, 'Marca') && $offers($rL3)[2]['status'] === 'expired' && $mails() === $m6 + 1, 'un seul partenaire : délai dépassé, lien éteint, l\'agence est prévenue');
+$j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '410', 'mins' => '0', 'partner' => 'Sans limite', 'contact' => '']);
+$o1 = $offers($rL3)[3]; [, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok((int)$o1['mins'] === 0 && $o1['expires_at'] === null && $s['status'] === 'wait' && !isset($s['left']), 'un seul partenaire, « sans délai » choisi : aucun délai');
+/* mise à jour unique des propositions déjà ouvertes sans délai : 1 h à partir de maintenant, une seule fois */
+ok(ptn_migrate_timer() === 0 && (int)$offers($rL3)[3]['mins'] === 0, 'mise à jour déjà faite : une proposition « sans délai » le reste');
+nt_meta_set('ptn_timer_v1', ''); $nb = ptn_migrate_timer(); $o1 = $offers($rL3)[3];
+ok($nb === 1 && (int)$o1['mins'] === 60 && $o1['status'] === 'open' && $o1['expires_at'] > gmdate('Y-m-d H:i:s', time() + 3500) && $st($rL) === 'expired,declined,accepted', 'mise à jour : la proposition ouverte reçoit 1 h à partir de maintenant, les autres ne bougent pas');
+[, , $s] = $pub->go("$A/api/p/{$o1['token']}?l=fr"); ok($s['status'] === 'wait' && $s['left'] > 3500, 'mise à jour : le lien déjà envoyé reste valable et montre le compte à rebours');
+$j->go("$A/reservations/$rL3/sous-traiter", ['do' => 'create', 'price' => '420', 'mins' => '60', 'partner' => ['Hotel', 'India'], 'contact' => ['', '']]);
+ok($st($rL3) === 'expired,expired,expired,withdrawn,open,queued', 'nouvelle liste : la proposition précédente est retirée');
+q("UPDATE bookings SET status='cancelled' WHERE ref=?", [$rL3]); q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rL3]); $m5 = $mails(); ptn_tick_all();
+[, $raw, $s] = $pub->go("$A/api/p/" . $offers($rL3)[5]['token'] . '?l=fr'); ok($s['status'] === 'off' && $mails() === $m5 && !str_contains($raw, 'Liste trois'), 'réservation annulée : la liste se fige, aucun lien ne montre rien, aucun e-mail');
+
+/* ---------- 8. Langue du lien, choisie par la direction pour chaque partenaire ---------- */
+$j->go("$A/reservations/$rL2/sous-traiter", ['do' => 'create', 'price' => '500', 'mins' => '60', 'partner' => ['Arabe', 'Espagnol', 'Bizarre'], 'contact' => ['', 'es@partner.test', ''], 'lang' => ['ar', 'es', 'xx']]);
+$ol = array_slice($offers($rL2), -3); ok(array_column($ol, 'lang') === ['ar', 'es', 'fr'], 'langue : enregistrée pour chaque partenaire, valeur inconnue = français');
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}"); ok($s['lang'] === 'ar' && $s['dir'] === 'rtl' && $s['status'] === 'wait', 'langue : le lien s\'ouvre dans la langue choisie, sans rien demander');
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}?n=en"); ok($s['lang'] === 'ar', 'langue : celle du lien passe avant celle du navigateur');
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}?l=en"); ok($s['lang'] === 'en' && $s['dir'] === 'ltr', 'langue : le partenaire peut toujours en changer sur la page');
+[, , $s] = $pub->go("$A/api/p/{$ol[1]['token']}"); ok($s['lang'] === 'es' && $s['status'] === 'queue', 'langue : chaque partenaire de la liste a la sienne');
+[, $b] = $j->go("$A/reservations/$rL2/sous-traiter"); ok(str_contains($b, 'تعرض عليكم') && str_contains($b, 'Sabor Voyage le propone un servicio') && str_contains($b, '"rtl":true'), 'langue : message et image de chacun dans sa langue');
+q("UPDATE partner_offers SET lang='' WHERE id=?", [$ol[0]['id']]);
+[, , $s] = $pub->go("$A/api/p/{$ol[0]['token']}?n=es"); [, , $s2] = $pub->go("$A/api/p/{$ol[0]['token']}"); ok($s['lang'] === 'es' && $s2['lang'] === 'fr', 'ancien lien sans langue : celle du navigateur, sinon français');
+$m7 = $mails(); $pub->go("$A/api/p/{$ol[0]['token']}", ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
+$lm = q("SELECT detail FROM audit WHERE action='mail_send' ORDER BY id DESC LIMIT 2")->fetchAll();
+ok($mails() === $m7 + 2 && str_contains(json_encode($lm, JSON_UNESCAPED_UNICODE), 'Servicio propuesto'), 'langue : l\'e-mail du tour suivant part dans la langue du partenaire');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);

@@ -13,6 +13,20 @@
     },
     "CapacitorCookies": {
       "enabled": true
+    },
+    "LiveUpdate": {
+      "autoUpdateStrategy": "none",
+      "autoDeleteBundles": false,
+      "autoBlockRolledBackBundles": true,
+      "readyTimeout": 20000
     }
+  },
+  "server": {
+    "hostname": "app.saborvoyage.com",
+    "androidScheme": "https",
+    "allowNavigation": [
+      "admin.saborvoyage.com",
+      "admin-essai.saborvoyage.com"
+    ]
   }
 }

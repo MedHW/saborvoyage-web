@@ -34,7 +34,7 @@ ok(err(['d' => plus(0), 't' => '23:59', 'rd' => plus(3)]) === 'lead', 'menos de 
 ok(err(['cat' => 'zzz']) === 'rent' && err(['gear' => 'z']) === 'rent', 'categoría o caja inventada');
 
 /* 4. reserva completa: 30 % y total, precio del navegador ignorado */
-$mk = fn(array $x) => booking_create(req($x) + ['accepted' => true, 'el' => 9000, 'lang' => 'es', 'customer' => ['name' => 'Ana Cliente', 'email' => 'ana' . random_int(1, 1 << 30) . '@x.com', 'phone' => '+34 600111222']]);
+$mk = fn(array $x) => booking_create(req($x) + ['accepted' => true, 'rent_ok' => true, 'terms' => rent_public()['terms_v'], 'el' => 9000, 'lang' => 'es', 'customer' => ['name' => 'Ana Cliente', 'email' => 'ana' . random_int(1, 1 << 30) . '@x.com', 'phone' => '+34 600111222']]);
 $o = $mk(['pay' => 'dep', 'expect' => 1400, 'expect_due' => 420]); $b = booking_get($o['ref']);
 ok(str_starts_with($o['ref'], 'SV-V') && (int)$b['total_c'] === 140000 && (int)$b['due_c'] === 42000, '30 %: 420 de 1 400 MAD');
 try { $mk(['pay' => 'full', 'expect' => 10, 'expect_due' => 10]); ok(false, 'precio trucado'); } catch (BookingError $e) { ok(($e->extra['code'] ?? '') === 'price', 'precio trucado: rechazado'); }
@@ -63,4 +63,23 @@ $b4 = $b; $b4['d']['date'] = plus(4); $b4['starts_on'] = plus(4); ok(!dgm_cancel
 foreach (SITE_LANGS as $l) { $b['lang'] = $l; $t = json_encode(voucher_lines($b, $l), JSON_UNESCAPED_UNICODE);
     ok(str_contains($t, 'Dacia Sandero') && !preg_match('/%s|null/', $t) && ($l === 'fr' || !preg_match('/Sièges bébé|Tous risques|manuelle|Kilométrage/u', $t)), "bono $l"); }
 ok(str_contains(inv_description($b, 'es', 'pay', 30), 'Alquiler de coche'), 'factura en español');
+
+/* 9. condiciones propias: aceptación aparte, prueba guardada y contrato */
+$code = function (array $x) use ($mk) { try { $mk($x + ['pay' => 'full']); return ''; } catch (BookingError $e) { return ($e->extra['code'] ?? '') . $e->http; } };
+ok($code(['rent_ok' => false]) === 'terms422', 'sin aceptar las condiciones de alquiler no se reserva, aunque acepte las generales');
+ok($code(['terms' => 'vieja']) === 'terms409' && $code(['terms' => '']) === 'terms409', 'condiciones cambiadas: hay que releerlas');
+$d = $b['d']; $v = rent_terms_v(); ok($d['terms_v'] === $v && $d['terms_lang'] === 'es' && strlen($d['terms_at']) === 19 && $b['ip'] === '127.0.0.1', 'la reserva guarda versión, idioma, hora e IP');
+ok(count(array_unique(array_map(fn($l) => json_encode(array_map(fn($a) => count($a[1]), RENT_TERMS[$l])), array_keys(RENT_TERMS)))) === 1, 'mismos artículos y párrafos en los cuatro idiomas');
+$full = ['guar' => 700, 'fine_fee' => 50, 'min_age' => 25] + rent_conf();
+foreach (['fr', 'en', 'es', 'ar'] as $l) { $t = json_encode(rent_terms($l, $full), JSON_UNESCAPED_UNICODE); ok(!preg_match('/\{[a-z]+\}/', $t) && str_contains($t, '700') && str_contains($t, '25'), "condiciones $l: valores del admin insertados"); }
+ok(!str_contains(json_encode(rent_terms('fr')), 'Garantie'), 'sin garantía fijada, no se menciona');
+$l1 = rent_terms_public('de'); ok($l1['lang'] === 'en' && $l1['v'] === $v, 'alemán lee el inglés, misma versión');
+$old = json_encode(doc_get('rent', "t-$v-fr")['a']); $p2 = $post; $p2['min_age'] = 25; $p2['guar'] = 700; $p2['lessor'] = 'Loueur Test'; rent_save($p2, $adm);
+ok(rent_terms_v() !== $v && json_encode(doc_get('rent', "t-$v-fr")['a']) === $old && !str_contains($old, '25 ans'), 'cambiar un ajuste crea otra versión y no toca lo ya aceptado');
+ok(!str_contains(json_encode(rent_public()), 'Loueur Test'), 'la empresa que presta los coches no sale en el catálogo');
+foreach (SITE_LANGS as $l) { $b['lang'] = $l; $pdf = rent_contract_pdf($b); ok(str_starts_with($pdf, '%PDF') && strlen($pdf) > 5000, "contrato $l"); }
+$b['lang'] = 'fr'; ok(count(rent_contract_attach($b)) === 1 && rent_contract_attach(['kind' => 'acc'] + $b) === [], 'el contrato se adjunta solo a los alquileres');
+ok(rcp_feature_ok(['role' => 'reception', 'scope' => 'resa'], '/reservations/SV-V123456/contrat.pdf') && !rcp_page(['role' => 'reception', 'scope' => ''], '/reservations/SV-V123456/contrat.pdf'), 'recepción: contrato solo con la opción Reservas');
+if ($dir = getenv('SV_PDF_OUT')) { foreach (['fr', 'en', 'es'] as $l) { $b['lang'] = $l; file_put_contents("$dir/c-$l.pdf", rent_contract_pdf($b)); } }
+
 echo $fail ? "$fail fallo(s)\n" : "OK\n"; exit($fail ? 1 : 0);

@@ -20,16 +20,8 @@ function admcal_assign_api(array $u): never {
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
     if (array_key_exists('gain', $in) && function_exists('bank_plan_set') && function_exists('bank_allowed') && bank_allowed($u) && $who !== '' && ($ge = bank_plan_set($ev, (string)$in['gain'], (string)$u['username']))) json_out(['error' => $ge], 400);   // el importe lo fija solo quien ve los gains (owner)
-    [$ok, $r] = tc_assign($as, $ev, $who);
+    [$ok, $r] = svc_assign($as, $ev, $who);
     if (!$ok) json_out(['error' => $r], 400);
-    if ($r !== $old) {   // avis au nouveau chauffeur, et à l'ancien s'il est retiré (comme dans l'application)
-        $sv = array_values(array_filter(app_services($day), fn($x) => $x['id'] === $ev)); $x = $sv[0] ?? null;
-        if ($x) {
-            if ($r !== '' && ($dr = app_driver_user($r))) app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($as));
-            if ($old !== '' && ($dr = app_driver_user($old))) app_notify((int)$dr['id'], 'unassign', app_t('unassign', app_lang_of($dr), app_summary($x)), '', $ev, 'uas:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($as));
-        }
-        if (function_exists('app_rev_bump')) app_rev_bump();
-    }
     $col = $r !== '' ? (tc_colors([$r])[$r] ?? '') : '';
     json_out(['ok' => true, 'who' => $r, 'whoc' => $col]);
 }

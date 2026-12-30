@@ -115,9 +115,9 @@ function app_admin_tab(?array $u): bool {
    Décision de Mohamed (28-dic-2026), en connaissance du risque : qui tient le téléphone déverrouillé d'un propriétaire a toute l'administration.
    Seulement les deux accès propriétaires de l'application, chacun vers SON compte d'administration, qui doit être actif et « owner ».
    Personne d'autre : ni direction, ni coordination, ni réception (qui garde son lien limité), ni chauffeur. Tout est décidé ici, côté serveur.
-   D'abord sur l'environnement d'essai ; pour l'ouvrir aussi sur le vrai site : APP_OWNER_SSO_REAL = true. */
+   Ouvert sur l'environnement d'essai le 28-déc et sur le vrai site le 29-déc (« Publica todo »). Pour le refermer sur le vrai site : APP_OWNER_SSO_REAL = false. */
 const APP_OWNER_ADMIN = ['mohamed' => 'admin2', 'badr' => 'admin'];
-const APP_OWNER_SSO_REAL = false;
+const APP_OWNER_SSO_REAL = true;
 function app_owner_sso_on(): bool { return APP_OWNER_SSO_REAL || essai_env(); }
 /** Compte d'administration propriétaire lié à cet accès de l'application, ou null. */
 function app_owner_admin(?array $u, ?bool $on = null): ?array {
@@ -127,10 +127,12 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
     $a = q("SELECT * FROM users WHERE username=? AND active=1 AND role='owner'", [$an])->fetch();
     return $a ?: null;
 }
+/** Empreinte de départ, écrite dans le code (dépôt public) : tant que le mot de passe n'a pas été changé, elle n'ouvre jamais l'application sans le code à 6 chiffres. */
+function app_seed_hash(string $h): bool { defined('PK_ADMIN2_HASH') || require_once __DIR__ . '/passkey.php'; return hash_equals(PK_ADMIN2_HASH, $h); }
 /** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
- *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+ *  Dans l'essai et dans l'app réelle (décision de Mohamed, 29-déc). */
 function app_guesser_ok(?array $u): bool {
-    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+    return $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
 }
 /** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
  *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
@@ -233,7 +235,7 @@ function app_login_name(string $un, string $pw): string {
         if ($cn !== '' && $cn !== $ul && q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch()) $cn = '';   // un accès qui porte déjà ce nom garde la priorité
         if ($cn !== '' && ($ca = q("SELECT * FROM cal_users WHERE username=? AND role='boss' AND active=1", [$cn])->fetch())) {
             if ($cn !== $ul) $un = $cn;
-            if ($pw !== '' && !throttled(mb_substr('tc:' . $cn, 0, 40)) && ($ra = app_owner_admin($ca)) && !password_verify($pw, (string)$ca['pass_hash']) && password_verify($pw, (string)$ra['pass_hash'])) {
+            if ($pw !== '' && !throttled(mb_substr('tc:' . $cn, 0, 40)) && ($ra = app_owner_admin($ca)) && !app_seed_hash((string)$ra['pass_hash']) && !password_verify($pw, (string)$ca['pass_hash']) && password_verify($pw, (string)$ra['pass_hash'])) {
                 q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
             }
         }
@@ -248,6 +250,7 @@ function app_login(string $un, string $pw, bool $keep = true): array {
     if (!$u) return [null, str_starts_with($err, 'Trop') ? 'wait' : 'bad'];
     if (mb_strlen($pw) < PW_MIN) return [null, 'weak'];   // clave corta: no se abre nada; la dirección genera una nueva en Équipe   // códigos: la app los traduce a su idioma
     if (app_role($u) === null) return [null, 'noaccess'];
+    app_logout();   // l'accès précédent de cet appareil s'arrête ici, avec l'administration qu'il avait ouverte
     $tok = app_issue($u, $keep);
     audit('app_connexion', ['id' => null, 'username' => 'cal:' . $u['username']], 'user', 'cal:' . $u['username']);
     return [$u, '', $tok];

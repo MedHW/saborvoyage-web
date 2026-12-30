@@ -4,7 +4,7 @@ declare(strict_types=1);
 const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendrier et synchronisation', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
-    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/location' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/appartements' => '#dir', '/ads' => '#dir', '/avis-clients' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/location' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/appartements' => '#dir', '/encaissements' => '#dir', '/notifications' => '#owner', '/ads' => '#dir', '/avis-clients' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
         '/calendriers' => 'calendriers', '/synchronisation' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/recherche' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
@@ -62,7 +62,7 @@ function rcp_features(array $u): array {
 }
 function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
     $f = rcp_features($u); if ($method !== 'GET') return false;
-    if (in_array('resa', $f, true) && (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || in_array($path, ['/reservations', '/clients'], true))) return true;
+    if (in_array('resa', $f, true) && (preg_match('#^/reservations/SV-[A-Z0-9]{7}(/contrat\.pdf)?$#', $path) || in_array($path, ['/reservations', '/clients'], true))) return true;
     if (in_array('stats', $f, true) && in_array($path, ['/stats', '/stats/data'], true)) return true;
     return false;
 }

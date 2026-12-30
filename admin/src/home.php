@@ -12,9 +12,10 @@ function home_page(array $u): never {
     $real = SV_SQL_REAL;   // sin sandbox ni reservas marcadas TEST
 
     $c = fn(string $sql, array $p = []) => (int)(q($sql, $p)->fetch(PDO::FETCH_NUM)[0] ?? 0);
-    $paidToday = $c("SELECT COALESCE(SUM(paid_c),0) FROM bookings WHERE status='paid' AND $real AND paid_at>=?", [$utc($d0)]);
+    $mT = money_split($today, $today);
+    $paidToday = $mT['payzone'];
     $newToday = $c("SELECT COUNT(*) FROM bookings WHERE $real AND created_at>=?", [$utc($d0)]);
-    $paid7 = $c("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE status='paid' AND $real AND paid_at>=?", [$utc((clone $d0)->modify('-6 days'))]);
+    $m7 = money_split((clone $d0)->modify('-6 days')->format('Y-m-d'), $today);
     $bal = $c("SELECT COALESCE(SUM(total_c-paid_c),0) FROM bookings WHERE $real AND " . RS_BAL_SQL);
     $nBal = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . RS_BAL_SQL);
     $nChk = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . RS_CHECK_SQL);
@@ -32,14 +33,26 @@ function home_page(array $u): never {
     foreach ($todo as [$tone, $t, $s, $href]) $todoH .= '<li class="' . $tone . '"><a href="' . $href . '"><b>' . h($t) . '</b><small>' . h($s) . '</small><span aria-hidden="true">→</span></a></li>';
     if (!$todoH) $todoH = '<li class="ok"><b>Rien à traiter.</b><small>Aucun paiement à vérifier ni solde en attente.</small></li>';
 
-    $row = function (array $b) {
-        [$sk, $sl] = rs_state($b);
-        return '<tr><td><a href="/reservations/' . h($b['ref']) . '"><b>' . h($b['customer_name']) . '</b></a><small>' . h(B_KIND[$b['kind']] ?? $b['kind']) . ' · ' . h($b['item_label']) . '</small></td>'
-          . '<td class="nw">' . h(fr_day($b['starts_on'], false)) . '</td><td class="num nw">' . h(rs_mad((int)$b['total_c'])) . '</td><td><span class="stt stt-' . h($sk) . '">' . h($sl) . '</span></td></tr>';
-    };
-    $up = ''; foreach (q("SELECT * FROM bookings WHERE $real AND status='paid' AND starts_on BETWEEN ? AND ? ORDER BY starts_on, id LIMIT 8", [$today, $in7])->fetchAll() as $b) $up .= $row($b);
-    $last = ''; foreach (q("SELECT * FROM bookings WHERE $real ORDER BY id DESC LIMIT 6")->fetchAll() as $b) $last .= $row($b);
-    $tbl = fn(string $rows, string $empty) => $rows ? '<table class="hp-t"><tbody>' . $rows . '</tbody></table>' : '<p class="hp-empty">' . $empty . '</p>';
+    /* La semaine : tous les services, comme dans le calendrier (sans montant). */
+    $week = array_fill_keys(array_map(fn($i) => (clone $d0)->modify("+$i days")->format('Y-m-d'), range(0, 6)), []);
+    try { ensure_tc_schema(); dgm_schema(); foreach (dgm_cal_events($today, (string)array_key_last($week)) as $e) if (isset($week[$e['date'] ?? ''])) $week[$e['date']][] = $e; } catch (Throwable $e) {}
+    static $JC = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+    $kc = fn(array $e) => 'k-' . preg_replace('/[^a-z]/', '', (string)($e['kc'] ?? ''));
+    $what = fn(array $e) => match ($e['kc'] ?? '') { 'ci' => 'Arrivée', 'co' => 'Départ', default => (string)(($e['label'] ?? '') !== '' ? $e['label'] : trim(($e['from'] ?? '') . ' → ' . ($e['to'] ?? ''), ' →')) };
+    $strip = ''; $tom = $fil = '';
+    $cal = sup_allows($u, 'calendriers');   // le lien n'apparaît que si la page s'ouvre
+    $slip = fn(array $e) => '<a href="/reservations/' . h((string)$e['ref']) . '" class="' . $kc($e) . '"><time>' . h((string)($e['time'] ?? '') ?: '—') . '</time><span><b class="notranslate">' . h((string)($e['client'] ?? '')) . '</b><small>' . h($what($e)) . '</small></span></a>';
+    foreach (array_keys($week) as $i => $d) {
+        $l = $week[$d]; usort($l, fn($x, $y) => strcmp((string)($x['time'] ?? ''), (string)($y['time'] ?? ''))); $n = count($l);
+        $strip .= '<div><header><b>' . ($i ? $JC[(int)date('w', strtotime($d))] . ' ' . (int)substr($d, 8) : 'Aujourd\'hui') . '</b><span>' . ($n ?: '') . '</span></header>';
+        foreach (array_slice($l, 0, 5) as $e) $strip .= '<a href="/reservations/' . h((string)$e['ref']) . '" class="' . $kc($e) . '" title="' . h($what($e)) . '"><span>' . h((string)($e['time'] ?? '')) . '</span><b class="notranslate">' . h((string)($e['client'] ?? '')) . '</b></a>';
+        $strip .= $n > 5 ? ($cal ? '<a class="more" href="/calendriers">+ ' . ($n - 5) . '</a></div>' : '<small>+ ' . ($n - 5) . '</small></div>') : ($n ? '</div>' : '<small>Rien de prévu</small></div>');
+        if ($i === 0) $fil = implode('', array_map($slip, $l)); if ($i === 1) $tom = implode('', array_map($slip, $l));
+    }
+    $sheet = fn(string $t, string $in, string $more = '', string $cls = '') => '<section class="v3-sh ' . $cls . '"><header><h2>' . $t . '</h2>' . $more . '</header>' . $in . '</section>';
+    $none = fn(string $t) => '<p class="v3-no">' . $t . '</p>'; $last = '';
+    foreach (pay_rows('', null, null, 5) as $r) $last .= '<a href="/reservations/' . h($r['ref']) . '" class="k-' . h($r['kind']) . '"><span><b class="notranslate">' . h($r['who']) . '</b><small>' . h($r['what']) . '</small></span><em class="' . $r['acc'] . '">' . h($r['how']) . '</em><b>' . h(rs_mad($r['c'])) . '</b></a>';
+    $all = ($u['role'] ?? '') === 'owner' ? '/notifications' : '/reservations?s=paid';
 
     // visites : 7 derniers jours (mesure anonyme)
     $vis = $go = 0;
@@ -53,12 +66,14 @@ function home_page(array $u): never {
     static $J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $date = $J[(int)$now->format('w')] . ' ' . fr_day($today);
     $kp = fn(string $l, string $v, string $s = '', string $cls = '') => '<div class="' . $cls . '"><small>' . $l . '</small><b>' . $v . '</b>' . ($s ? '<span>' . $s . '</span>' : '') . '</div>';
-    shell($u, 'home', 'Accueil', '<div class="hp"><header class="pg-h"><p class="pg-k">' . h(ucfirst($date)) . '</p><h1>Accueil</h1></header>'
-      . '<div class="kpi">' . $kp('Encaissé aujourd\'hui', h(rs_mad($paidToday)), $newToday . ' nouvelle' . ($newToday > 1 ? 's' : '') . ' réservation' . ($newToday > 1 ? 's' : ''))
-      . $kp('Encaissé · 7 jours', h(rs_mad($paid7)), '<a href="/reservations?s=paid">Voir les paiements</a>')
-      . $kp('Soldes à encaisser', h(rs_mad($bal)), $nBal . ' réservation' . ($nBal > 1 ? 's' : ''), $bal ? 'hot' : '')
-      . $kp('Visiteurs · 7 jours', number_format($vis, 0, ',', "\u{202F}"), $go . ' ont commencé à réserver · <a href="/stats">Statistiques</a>') . '</div>'
-      . '<section class="blk"><h2>À traiter</h2><ul class="todo">' . $todoH . '</ul></section>'
-      . '<div class="two"><section class="blk"><h2>Prochains services <small>7 jours</small></h2>' . $tbl($up, 'Aucun service payé dans les 7 prochains jours.') . '</section>'
-      . '<section class="blk"><h2>Dernières réservations <a href="/reservations">Tout voir</a></h2>' . $tbl($last, 'Aucune réservation pour l\'instant.') . '</section></div></div>');
+    shell($u, 'home', 'Accueil', '<div class="hp"><header class="v3-h"><h1>' . h(ucfirst($date)) . '</h1></header>'
+      . '<div class="v3-wk">' . $strip . '</div>'
+      . '<div class="v3-fil">' . $sheet('Le fil du jour', $fil !== '' ? '<div class="v3-slip">' . $fil . '</div>' : $none('Aucun service aujourd\'hui.'), $cal ? '<a href="/calendriers">Calendrier</a>' : '') . '</div>'
+      . '<div class="kpi">' . $kp('Payzone · aujourd\'hui', h(rs_mad($paidToday)), $newToday . ' nouvelle' . ($newToday > 1 ? 's' : '') . ' réservation' . ($newToday > 1 ? 's' : ''))
+      . $kp('Payzone · 7 jours', h(rs_mad($m7['payzone'])))
+      . $kp('Hors Payzone · 7 jours', h(rs_mad($m7['outside'])), 'Espèces, TPE, virement')
+      . $kp('Soldes à encaisser', h(rs_mad($bal)), $nBal . ' réservation' . ($nBal > 1 ? 's' : ''))
+      . $kp('Visiteurs · 7 jours', number_format($vis, 0, ',', "\u{202F}"), $go . ' ont commencé à réserver') . '</div>'
+      . '<div class="v3-g2">' . $sheet('À traiter', '<ul class="todo">' . $todoH . '</ul>') . $sheet('Derniers paiements', $last !== '' ? '<div class="v3-pay nt">' . $last . '</div>' : $none('Aucun paiement reçu pour l\'instant.'), '<a href="' . $all . '">Tout voir</a>') . '</div>'
+      . '<div class="v3-fil">' . $sheet('Demain', $tom !== '' ? '<div class="v3-slip">' . $tom . '</div>' : $none('Aucun service demain.')) . '</div></div>');
 }

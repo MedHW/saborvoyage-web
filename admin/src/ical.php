@@ -139,6 +139,12 @@ function ical_clean_url(string $u): string {
 }
 
 /* ---------- Sincronizacion ---------- */
+/** Claves del enlace iCal de cada apartamento de una residencia: {"<res>--<apto>": clave}. El panel las usa para los enlaces «Enviar a Airbnb/Booking». */
+function ical_tokens_for(string $accId, array $acc): array {
+    $o = [];
+    foreach ($acc['units'] ?? [] as $un) { $uid = (string)($un['id'] ?? ''); if ($uid === '') continue; $k = $accId . '--' . $uid; $o[$k] = ical_token($k); }
+    return $o;
+}
 function ical_age(?string $at): int { return $at ? max(0, time() - (int)strtotime($at . ' UTC')) : PHP_INT_MAX; }
 
 /** Lee los enlaces de un apartamento. $minAge>0: no vuelve a leer un enlace probado hace menos de $minAge segundos. */

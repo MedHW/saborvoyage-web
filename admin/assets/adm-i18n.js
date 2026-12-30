@@ -40,26 +40,18 @@ function start(){
     else if(mu.type==='attributes')el(mu.target)}})
    .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title','alt']});
   const ti=document.querySelector('title');if(ti)ti.textContent=t(ti.textContent)}
-/* sélecteur : à droite du logo, très discret ; flottant sur la page de connexion */
+/* sélecteur : dans le menu du compte et le panneau « Menu » ; flottant sur la page de connexion */
 function switcher(){
   if(document.querySelector('.adm-lang'))return;
   const names={fr:['FR','Français'],en:['EN','English'],es:['ES','Español']};
   const h='<div class="adm-lang notranslate" role="group" aria-label="Langue">'+['fr','en','es'].map(l=>'<button type="button" data-l="'+l+'" title="'+names[l][1]+'"'+(l===L?' aria-pressed="true"':'')+'>'+names[l][0]+'</button>').join('')+'</div>';
-  const br=document.querySelector('.sv-top .brand');
-  if(br)br.insertAdjacentHTML('afterend',h);
+  const at=document.querySelectorAll('.adm-langs');
+  if(at.length)at.forEach(e=>e.innerHTML=h);
   else document.body.insertAdjacentHTML('beforeend','<div class="adm-lang-f">'+h+'</div>');
   document.querySelectorAll('.adm-lang button').forEach(b=>b.onclick=()=>{
     document.cookie='adm_lang='+b.dataset.l+'; path=/; max-age=31536000; samesite=lax'+(location.protocol==='https:'?'; secure':'');
     location.reload()})}
 window.ADM={L,t,add,rule};
-/* menu latéral : ordre alphabétique dans la langue active (Accueil toujours en premier) */
-function sortNav(){
-  const c=new Intl.Collator(L,{sensitivity:'base'});
-  document.querySelectorAll('#nv .g').forEach(g=>{
-    const items=[...g.children].filter(e=>e.tagName==='A'&&!e.classList.contains('out'));
-    const out=g.querySelector('.out');
-    items.sort((a,b)=>(a.getAttribute('href')==='/'?-1:b.getAttribute('href')==='/'?1:c.compare(a.textContent.trim(),b.textContent.trim())));
-    items.forEach(e=>out?g.insertBefore(e,out):g.appendChild(e))})}
-const go=()=>{switcher();start();sortNav()};
+const go=()=>{switcher();start()};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
 })();
