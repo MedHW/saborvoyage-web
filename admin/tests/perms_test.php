@@ -1095,6 +1095,22 @@ ok(in_array('assets/app.js', $zn, true) && !preg_grep('/\.php|config|storage|upl
 foreach (['0000000000000000.zip', '..%2f..%2fconfig.local.php', $uj['id'] . '.zip/x', ''] as $bad) { [$c, $b] = (new Nav)->go("$C/app/www/$bad"); ok(!str_starts_with($b, 'PK') && !str_contains($b, 'test-secret') && !str_contains($b, '<?php'), "app instalada · «/app/www/{$bad}» no entrega nada ($c)"); }
 foreach (['mohamed', 'hamza'] as $w) { $a = app($w); ok($a->go("$C/app/www.json")[1] === $ub, "app instalada · $w recibe la misma versión que cualquiera"); }
 
+require_once "$root/src/appshell.php";
+/* Versión obligatoria: el paquete antiguo (se sirve desde https://localhost) recibe solo la tarjeta de actualizar; nunca más datos de los que ya tenía */
+$old = function (string $u, string $path, string $ref = 'https://localhost/') use ($C): array {
+    $rq = function (string $p, ?array $body, array $h) use ($C, $ref) { $x = curl_init("$C/app/api/$p"); curl_setopt_array($x, [CURLOPT_RETURNTRANSFER => true, CURLOPT_PROXY => '', CURLOPT_REFERER => $ref, CURLOPT_HTTPHEADER => array_merge(['X-SV-App: 1', 'Content-Type: application/json'], $h)] + ($body ? [CURLOPT_POSTFIELDS => json_encode($body)] : [])); return json_decode((string)curl_exec($x), true) ?: []; };
+    $t = $rq('login', ['username' => $u, 'password' => PW, 'native' => true], [])['tok'] ?? ''; return $rq($path, null, ["X-SV-Token: $t"]);
+};
+$modo(false); db()->exec('DELETE FROM attempts');
+foreach (['mohamed', 'recep', 'chofer', 'otro'] as $w) {
+    $r = $old($w, 'day'); $bz = appshell_busy(q('SELECT * FROM cal_users WHERE username=?', [$w === 'recep' ? 'recep.app' : $w])->fetch());
+    ok($bz ? $r['role'] === 'driver' : ($r['tabs'] === ['day'] && array_column($r['services'], 'id') === ['maj'] && $r['drivers'] === [] && $r['admin_url'] === ''), "versión obligatoria · $w con el paquete antiguo: " . ($bz ? 'tiene un servicio entre manos y sigue trabajando' : 'solo la tarjeta, sin datos'));
+    ok(($old($w, 'day', 'https://app.saborvoyage.com/')['tabs'] ?? []) !== ['day'] && ($old($w, 'day', "$C/app")['tabs'] ?? []) !== ['day'], "versión obligatoria · $w con la app nueva o en la web: nada cambia");
+}
+ok($old('mohamed', 'search?q=Marca') === ['events' => []], 'versión obligatoria · el buscador del paquete antiguo tampoco contesta');
+$modo(true); ok(($old('mohamed', 'day')['tabs'] ?? []) !== ['day'], 'versión obligatoria · en pruebas no se aplica');
+ok(!appshell_old('https://localhost.evil.test/') && !appshell_old('') && appshell_old('https://localhost/index.html'), 'versión obligatoria · solo el paquete antiguo se reconoce como tal');
+
 /* Opiniones de clientes: moderar es solo de la dirección (propietario y gestor); recepción, lectura y chófer, no; y el público solo ve lo publicado */
 cv_schema(); db()->exec('DELETE FROM cv_rev');
 $cvc = function (string $ref, string $state, string $code, string $txt) { q('INSERT INTO cv_rev (booking_ref,kind,item_id,tok,lang,svc_date,sent_at,exp_at,state,score,txt,shown,done_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
