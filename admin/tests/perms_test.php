@@ -120,8 +120,25 @@ $gg->go("$A/prix", ['do' => 'price', 'key' => 'site:main', 'price' => 5, 'csrf' 
 $pp = (int)(q("SELECT v FROM meta WHERE k='gst_pct'")->fetch()['v'] ?? 0); ok($pp === 200, 'precios · solo el propietario cambia el porcentaje');
 ok(q("SELECT 1 FROM audit WHERE action='prix_gestion'")->fetch() !== false, 'precios · queda en el registro de actividad');
 $exs = doc_get('exc', 'agafay'); $sold0 = !empty($exs['soldout']);
-$gg->go("$A/prix", ['do' => $sold0 ? 'resume' : 'pause', 'key' => 'exc:agafay', 'csrf' => $gtk]); ok(!empty(doc_get('exc', 'agafay')['soldout']) === !$sold0, 'pausas · gestion pone o quita la pausa de una excursión');
-$gg->go("$A/prix", ['do' => 'pause', 'key' => 'acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['soldout']), 'pausas · un logement no se pausa por aquí');
+$gg->go("$A/prix", ['do' => $sold0 ? 'resume' : 'pause', 'key' => 'ps:exc:agafay', 'csrf' => $gtk]); ok(!empty(doc_get('exc', 'agafay')['soldout']) === !$sold0, 'pausas · gestion pone o quita la pausa de una excursión');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · una clave de precio no sirve para pausar');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(!empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · gestion pausa un apartamento');
+$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · y lo remite en venta');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(!empty(doc_get('tarif', 'air')['off']), 'pausas · transferts aéroport en pausa');
+$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(empty(doc_get('tarif', 'air')['off']), 'pausas · transferts reanudados');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:../x', 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:chauf', 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf')['on'] === false, 'pausas · chófer privado en pausa'); $gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:chauf', 'csrf' => $gtk]);
+$pb0 = (int)doc_get('tarif', 'air')['bands'][0]['p']['berline'];
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 * 3, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0, 'precios · transfer fuera de la fourchette rechazado');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 + 20, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0 + 20, 'precios · transfer dentro de la fourchette cambia');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:99:berline', 'price' => 10, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:inventado', 'price' => 10, 'csrf' => $gtk]); ok(!isset(doc_get('tarif', 'air')['bands'][99]) && !isset(doc_get('tarif', 'air')['bands'][0]['p']['inventado']), 'precios · una clave inventada no crea nada');
+app('gest'); ok($code === 401 || $code === 403, "gestion · no entra en la app con su cuenta web ($code)"); ok((new Nav)->go("$C/app/api/day")[0] === 401, 'gestion · app sin sesión 401');
+/* Apartamento: limpio / por limpiar / problema en un gesto */
+$fk = "$A/appartements/fiche?k=majorelle--u1"; $ftk = $gg->csrf($fk); ok($ftk !== '', 'apartamento · gestion abre la ficha');
+$gg->go($fk, ['do' => 'issue', 'note' => 'Grifo roto', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_issue WHERE apt='majorelle--u1' AND note='Grifo roto' AND solved_at='' AND block=0")->fetch()['c'] === 1, 'apartamento · gestion señala un problema (no bloquea)');
+$gg->go($fk, ['do' => 'mark_clean', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_task WHERE apt='majorelle--u1' AND state='todo'")->fetch()['c'] >= 1, 'apartamento · «por limpiar» crea el ménage de hoy');
+$gg->go($fk, ['do' => 'mark_ready', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_task WHERE apt='majorelle--u1' AND state IN ('todo','doing')")->fetch()['c'] === 0 && (int)q("SELECT COUNT(*) c FROM cl_task WHERE apt='majorelle--u1' AND state='done'")->fetch()['c'] >= 1, 'apartamento · «propre et prêt» cierra los pendientes');
+$gg->go($fk, ['do' => 'mark_ready', 'csrf' => 'malo']); $gg->go("$A/appartements/fiche?k=inventado", ['do' => 'mark_ready', 'csrf' => $ftk]); ok(!q("SELECT 1 FROM cl_task WHERE apt='inventado'")->fetch(), 'apartamento · apartamento inventado no crea nada');
+foreach (['recep', 'lector', 'nada'] as $as) { $x = admin($as); $x->go($fk, ['do' => 'issue', 'note' => "intruso $as", 'csrf' => 'x']); ok(!q("SELECT 1 FROM cl_issue WHERE note=?", ["intruso $as"])->fetch(), "apartamento · $as no señala problemas"); }
 foreach (['jefe' => '/', 'gestor' => '/', 'lector' => '/', 'soloresa' => '/', 'nada' => '/account', 'recep' => '/contenu'] as $as => $from) {
     $b = admin($as); $links = $menu($b, $from); ok(count($links) > 0, "menú · $as tiene menú");
     foreach ($links as $l) if ($l !== '/logout' && !($as === 'nada' && $l === '/')) ok(($c = $b->go($A . $l)[0]) === 200 || ($l === '/trajets' && $c === 302), "menú · $as · $l se abre ($c)");

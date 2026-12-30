@@ -649,6 +649,7 @@ function price_booking(array $in): array {
         if (!$r) throw new BookingError('Logement introuvable.', 404);
         $u = null; foreach ($r['units'] ?? [] as $x) if (($x['id'] ?? '') === ($in['unit'] ?? '')) $u = $x;
         if (!$u || (float)($u['p'] ?? 0) <= 0) throw new BookingError('Appartement introuvable.', 404);
+        if (!empty($u['off'])) throw new BookingError('Cet appartement est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $a = ok_date($in['a'] ?? ''); $b = ok_date($in['b'] ?? '');
         $n = nights_between($a, $b);
         if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
@@ -701,6 +702,7 @@ function price_booking(array $in): array {
     if ($kind === 'rent') return rent_price_booking($in);
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
+        if (!empty((doc_get('tarif', $tk) ?? [])['off'])) throw new BookingError('Ce service est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
         $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
         $ret = ($in['trip'] ?? '') === 'ret';
