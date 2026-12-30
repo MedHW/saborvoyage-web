@@ -601,6 +601,15 @@ function noticeStrip() {
   if (!n.length) return '';
   return `<div class="notes">${n.map(m => `<div class="nc" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}>${I('bell')}<span><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span></div>`).join('')}<button class="lk" data-readall>${esc(T('mark_read'))}</button></div>`;
 }
+/* Un partenaire vient de répondre : l'avis reste en haut des réservations jusqu'à « lu », et s'annonce une fois à l'arrivée. */
+function ptnStrip() {
+  const n = (S.msgs || []).filter(m => !m.read && m.kind === 'ptn').slice(0, 3); if (!n.length) return '';
+  return `<div class="notes ptn">${n.map(m => `<div class="nc" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}>${I('bell')}<span><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span></div>`).join('')}<button class="lk" data-readall>${esc(T('mark_read'))}</button></div>`;
+}
+function ptnSay() {
+  const l = (S.msgs || []).filter(m => m.kind === 'ptn'); if (!l.length) return; const top = Math.max(...l.map(m => m.id)); let seen = 0; try { seen = +localStorage.getItem('sv_ptn_m') || 0; } catch (e) {}
+  if (top > seen) { try { localStorage.setItem('sv_ptn_m', String(top)); } catch (e) {} const m = l.find(x => x.id === top); if ((seen || Date.now() - Date.parse(String(m.at).replace(' ', 'T') + 'Z') < 60000) && m && !m.read) toast(m.title + ' · ' + String(m.body).split(' · ')[0]); }
+}
 function geoStrip() {
   if (S.geo === 'granted' && locOk()) return '';
   if (S.geo === 'denied') return `<p class="bn off">${esc(T('geo_blocked'))}</p>`;
@@ -721,10 +730,11 @@ function adminDay(d) {
   if (nal) h += `<button class="alert" data-tab="alerts">${I('warn')}<span>${nal} · ${esc(T('alerts'))}</span>${I('chev')}</button>`;
   const pwr = d.drivers.filter(x => x.pwreq);
   if (pwr.length) h += `<button class="alert" data-tab="team">${I('bell')}<span>${esc(T('pwa_b'))} · ${esc(pwr.map(x => x.name).join(', '))}</span>${I('chev')}</button>`;
+  h += ptnStrip();
   h += filterBar(d, false, tdy.concat(next));
   const dayH = (day, n) => `<div class="dayh"><b>${esc(day === d.today ? T('today') : day === tom ? T('tomorrow') : fmtDay(day))}</b>${day === d.today || day === tom ? `<span>${esc(fmtDay(day))}</span>` : ''}<em>${n}</em></div>`;
   const list = tdy.filter(fl).sort(byT).filter(s => S.f.st === 'all' || (s.type !== 'acc' && s.state === S.f.st));
-  const doing = list.filter(s => s.state === 'doing' && s.type !== 'acc'), rest = list.filter(s => !(s.state === 'doing' && s.type !== 'acc') && s.state !== 'done'), done = list.filter(s => s.state === 'done');
+  const doing = list.filter(s => s.state === 'doing' && s.type !== 'acc'), dlg = s => !!(s.ptn && s.end_how === 'third'), rest = list.filter(s => !(s.state === 'doing' && s.type !== 'acc') && (s.state !== 'done' || dlg(s))), done = list.filter(s => s.state === 'done' && !dlg(s));   /* déléguée et acceptée : elle reste visible dans la journée, pas repliée avec les terminés */
   h += dayH(d.today, list.length);
   if (doing.length) h += `<div class="sec">${esc(T('doing'))}</div>` + groupRows(doing, d);
   if (rest.length) h += (doing.length ? `<div class="sec">${esc(T('upcoming'))}</div>` : '') + groupRows(rest, d);
@@ -763,7 +773,7 @@ function hRow(e) {
   else if (e.a === 'assign') { ti = T('ha_assign'); sub = [e.with, sub, e.who].filter(Boolean).join(' · '); }
   else if (e.a === 'edit') { ti = T('ha_edit'); sub = [(e.old ? e.old + ' → ' : '') + (e.new || ''), sub, e.who].filter(Boolean).join(' · '); }
   else { ti = T('ha_' + e.a); rt = e.r || ''; if (e.a === 'cancel') rc = 'bad'; }
-  const go = hGo(e), warn = (e.c === 'alert' && e.a !== 'arrive') || e.a === 'cancel', col = warn ? 'var(--bad)' : e.s ? kcol(e.s) : '', tag = go ? 'button' : 'div';
+  const go = hGo(e), warn = (e.c === 'alert' && e.a !== 'arrive' && e.a !== 'ptn') || e.a === 'cancel', col = warn ? 'var(--bad)' : e.s ? kcol(e.s) : '', tag = go ? 'button' : 'div';
   return `<${tag} class="hv${rc ? ' ' + rc : ''}" ${go ? `type="button" data-hv="${esc(e.id)}"` : ''} ${col ? `style="--k:${esc(col)}${!warn && e.s && kcOf(e.s) === 'ci' ? ';--kt:#1a1208' : ''}"` : ''}><time>${esc(e.t)}</time><i class="hic">${I(HI[e.c] || 'day')}</i><span class="htx"><b>${esc(ti)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${rt ? `<span class="hrt">${esc(rt)}</span>` : ''}</${tag}>`;
 }
 function homeTab(d) {
@@ -972,6 +982,7 @@ function render(dir) {
 }
 async function aux() {
   const d = S.data; if (!d) return;
+  if (d.role !== 'driver' && d.role !== 'clean') { await loadMsgs(); ptnSay(); }   /* direction : la réponse d'un partenaire arrive comme un avis */
   if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (!locOk()) locAsk(); else if (S.geo === 'prompt') askGeo(); else trackSync(); } }
   else if (S.tab === 'team') loadThreads();
   if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }

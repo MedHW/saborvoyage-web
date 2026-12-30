@@ -390,6 +390,42 @@ ok(!q('SELECT 1 FROM svc_third WHERE ref=?', [$rR])->fetch() && !isset(ptn_marks
 $tiers($j, $rR, 'set'); ok((ptn_marks([$rR])[$rR]['st'] ?? '') === 'th', 'tiers à la main : marquée déléguée');
 $j->go("$A/reservations/$rR/sous-traiter", ['do' => 'release']); ok(!q('SELECT 1 FROM svc_third WHERE ref=?', [$rR])->fetch(), 'tiers à la main : « Retirer la délégation » la rend à l\'équipe');
 
+/* ---------- 15. En direct : le partenaire répond, la direction et la gestion le savent tout de suite ---------- */
+$rV = $mk('transfer', $T($day), 'Direct Live', $day);
+$live = function (Nav $nv, int $since) use ($A) { [$c, $raw] = $nv->go("$A/reservations/delegations.json?since=$since"); return [$c, json_decode((string)$raw, true) ?: [], (string)$raw]; };
+[$c, $l0] = $live($j, -1); ok($c === 200 && isset($l0['v']) && ($l0['ev'] ?? []) === [], 'direction : première lecture, un simple repère, aucun avis ancien');
+$v0 = (int)$l0['v']; $msg0 = (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='ptn'")->fetch()['c'];
+$j->go("$A/reservations/$rV/sous-traiter", ['do' => 'create', 'price' => '777', 'mins' => '60', 'partner' => ['Zagora Live'], 'contact' => ['0661 00 55 66'], 'lang' => ['fr']]);
+$ov = $offers($rV); $tv = (string)end($ov)['token'];
+[, $h0] = $j->go("$A/reservations/$rV"); preg_match('/id="ptn-v" data-v="([a-f0-9]+)"/', $h0, $m0);
+ok(!empty($m0[1]) && str_contains($h0, 'ptn-live.js'), 'fiche : empreinte et script des avis en direct');
+$pub->go("$A/api/p/$tv", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'zagora@partner.test', 'l' => 'fr']);
+[$c, $l1, $raw] = $live($j, $v0); $e1 = $l1['ev'][0] ?? [];
+ok($c === 200 && count($l1['ev']) === 1 && $e1['ref'] === $rV && $e1['k'] === 'acc' && $e1['who'] === 'Zagora Live' && !str_contains($raw, '777') && !str_contains($raw, $tv) && !str_contains($raw, 'zagora@'), 'direction : l\'accord arrive, avec le nom du partenaire, sans montant, sans lien, sans e-mail');
+[, $h1] = $j->go("$A/reservations/$rV"); preg_match('/id="ptn-v" data-v="([a-f0-9]+)"/', $h1, $m1);
+ok(!empty($m1[1]) && $m1[1] !== $m0[1] && str_contains($h1, '>Acceptée<'), 'fiche : l\'empreinte change, l\'état passe à « Acceptée »');
+[$c, $l2, $raw] = $live($g, $v0); ok($c === 200 && ($l2['ev'][0]['who'] ?? '') === 'Zagora Live', 'gestionnaire : comme la direction');
+if (q("SELECT 1 FROM users WHERE username='gestion1'")->fetch() === false) q("INSERT INTO users (username,name,role,pass_hash,created_at) VALUES ('gestion1','Gestion Un','gestion',?,?)", [pw_hash('clave-larga-gestion-1'), gmdate('Y-m-d H:i:s')]);
+$gs = admin('gestion1'); [$c, $l3, $raw] = $live($gs, $v0);
+ok($c === 200 && count($l3['ev'] ?? []) === 1 && $l3['ev'][0]['ref'] === $rV && $l3['ev'][0]['who'] === '' && !str_contains($raw, 'Zagora') && !str_contains($raw, '777'), 'gestion : prévenue de la réservation acceptée, sans nom du partenaire ni montant');
+[, $hg] = $gs->go("$A/reservations/$rV"); ok(!str_contains($hg, 'Zagora') && !str_contains($hg, 'sous-traiter') && str_contains($hg, 'ptn-v'), 'gestion : la fiche se relit seule, sans partenaire ni lien');
+foreach (['lector', 'soloresa', 'recep', 'nada'] as $who) { [$c, , $raw] = $live(admin($who), 0); ok($c !== 200 && !str_contains($raw, 'Zagora') && !str_contains($raw, $rV), "$who : aucun avis en direct ($c)"); }
+[$c, , $raw] = $live($pub, 0); ok($c !== 200 && !str_contains($raw, 'Zagora'), 'sans session : rien');
+for ($w8 = 0; $w8 < 40 && !q("SELECT 1 FROM app_msg WHERE dkey LIKE ?", ['ptn:' . end($ov)['id'] . ':%'])->fetch(); $w8++) usleep(100000);   // l'avis part après la réponse au partenaire
+$mm = q("SELECT m.title,m.body,u.username,u.role FROM app_msg m JOIN cal_users u ON u.id=m.user_id WHERE m.kind='ptn' AND m.dkey LIKE ?", ['ptn:' . end($ov)['id'] . ':%'])->fetchAll();
+ok(count($mm) === count(array_filter(app_bosses(), 'tc_sees_money')) && !array_filter($mm, fn($x) => $x['role'] !== 'boss') && (!$mm || (str_contains($mm[0]['body'], 'Zagora Live') && !str_contains($mm[0]['body'], '777'))), 'application : un avis par membre de la direction qui voit les montants, personne d\'autre');
+/* refus : aussi vite */
+$rW = $mk('transfer', $T($day), 'Direct Refus', $day);
+$j->go("$A/reservations/$rW/sous-traiter", ['do' => 'create', 'price' => '300', 'mins' => '60', 'partner' => ['Refus Live'], 'contact' => ['0661 00 77 88'], 'lang' => ['fr']]);
+$ow = $offers($rW); $v1 = (int)$live($j, -1)[1]['v'];
+$pub->go("$A/api/p/" . end($ow)['token'], ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
+[, $l4] = $live($j, $v1); ok(($l4['ev'][0]['k'] ?? '') === 'dec' && $l4['ev'][0]['ref'] === $rW, 'refus : l\'avis arrive de la même façon');
+/* délai dépassé : constaté par la lecture en direct elle-même */
+$rX = $mk('transfer', $T($day), 'Direct Délai', $day);
+$j->go("$A/reservations/$rX/sous-traiter", ['do' => 'create', 'price' => '300', 'mins' => '60', 'partner' => ['Délai Live'], 'contact' => ['0661 00 99 00'], 'lang' => ['fr']]);
+$v2 = (int)$live($j, -1)[1]['v']; q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [gmdate('Y-m-d H:i:s', time() - 5), $rX]);
+[, $l5] = $live($j, $v2); ok(($l5['ev'][0]['k'] ?? '') === 'exp' && $l5['ev'][0]['ref'] === $rX, 'délai dépassé : l\'avis arrive dès la lecture suivante');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);
