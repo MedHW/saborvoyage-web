@@ -91,6 +91,9 @@ const D = {
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
   q_del: ['Déléguer', 'Delegate', 'Delegar', 'تفويض'], q_col: ['Encaisser', 'Collect', 'Cobrar', 'تحصيل'], q_ct: ['Contacter', 'Contact', 'Contactar', 'اتصال'], q_more: ['Plus', 'More', 'Más', 'المزيد'],
   q_all: ['Toute la réservation', 'Full booking', 'Toda la reserva', 'الحجز كاملاً'], q_cli: ['Client', 'Customer', 'Cliente', 'الزبون'],
+  tp_see: ['Voir le lien', 'See the link', 'Ver el enlace', 'عرض الرابط'], tp_chg: ['Changer ou retirer', 'Change or remove', 'Cambiar o quitar', 'تغيير أو إزالة'], tp_add: ['Assigner un partenaire', 'Assign a partner', 'Asignar un partner', 'إسناد إلى شريك'], tp_p: ['Partenaire', 'Partner', 'Partner', 'شريك'],
+  tp_d: ['Déléguée', 'Delegated', 'Delegada', 'مُفوَّضة'], tp_out: ['Retirer la délégation', 'Remove the delegation', 'Quitar la delegación', 'إلغاء التفويض'], tp_out_sure: ['Confirmer : retour à mon équipe ?', 'Confirm: back to my team?', 'Confirmar: ¿vuelve a mi equipo?', 'تأكيد: إعادته إلى فريقي؟'], tp_out_ok: ['Délégation retirée. Le service revient à votre équipe.', 'Delegation removed. The service is back with your team.', 'Delegación quitada. El servicio vuelve a tu equipo.', 'أُلغي التفويض. عادت الخدمة إلى فريقك.'],
+  tp_l: ['Tiers', 'Third party', 'Tercero', 'الطرف الثالث'], tp_none: ['À indiquer', 'To be named', 'Por indicar', 'يُحدَّد'], tp_ok: ['acceptée', 'accepted', 'aceptada', 'مقبولة'], tp_wait: ['en attente', 'waiting', 'en espera', 'في الانتظار'], tp_th: ['à un tiers', 'to a third party', 'a un tercero', 'لطرف ثالث'], tp_back: ['Reprendre avec mon équipe', 'Take it back to my team', 'Volver a mi equipo', 'إعادته إلى فريقي'],
   th_v: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
   pk_th: ['Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l’encaissement noté est annulé.', 'Handled by a third party. If you choose a driver, it comes back to your team and the recorded payment is cancelled.', 'Gestionada por terceros. Si eliges un conductor, vuelve a tu equipo y se anula el cobro apuntado.', 'يتولاها طرف ثالث. إذا اخترت سائقًا، تعود إلى فريقك ويُلغى التحصيل المسجل.'],
   pk_dir: ['Gérée par un tiers. Seule la direction peut la reprendre.', 'Handled by a third party. Only management can take it back.', 'Gestionada por terceros. Solo la dirección puede recuperarla.', 'يتولاها طرف ثالث. الإدارة وحدها يمكنها استرجاعها.'],
@@ -598,6 +601,15 @@ function noticeStrip() {
   if (!n.length) return '';
   return `<div class="notes">${n.map(m => `<div class="nc" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}>${I('bell')}<span><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span></div>`).join('')}<button class="lk" data-readall>${esc(T('mark_read'))}</button></div>`;
 }
+/* Un partenaire vient de répondre : l'avis reste en haut des réservations jusqu'à « lu », et s'annonce une fois à l'arrivée. */
+function ptnStrip() {
+  const n = (S.msgs || []).filter(m => !m.read && m.kind === 'ptn').slice(0, 3); if (!n.length) return '';
+  return `<div class="notes ptn">${n.map(m => `<div class="nc" ${m.ev ? `data-go="${esc(m.ev)}"` : ''}>${I('bell')}<span><b>${esc(m.title)}</b>${m.body ? `<small>${esc(m.body)}</small>` : ''}</span></div>`).join('')}<button class="lk" data-readall>${esc(T('mark_read'))}</button></div>`;
+}
+function ptnSay() {
+  const l = (S.msgs || []).filter(m => m.kind === 'ptn'); if (!l.length) return; const top = Math.max(...l.map(m => m.id)); let seen = 0; try { seen = +localStorage.getItem('sv_ptn_m') || 0; } catch (e) {}
+  if (top > seen) { try { localStorage.setItem('sv_ptn_m', String(top)); } catch (e) {} const m = l.find(x => x.id === top); if ((seen || Date.now() - Date.parse(String(m.at).replace(' ', 'T') + 'Z') < 60000) && m && !m.read) toast(m.title + ' · ' + String(m.body).split(' · ')[0]); }
+}
 function geoStrip() {
   if (S.geo === 'granted' && locOk()) return '';
   if (S.geo === 'denied') return `<p class="bn off">${esc(T('geo_blocked'))}</p>`;
@@ -660,7 +672,17 @@ function collectBox(s, d) {
 function pickBtn(s, d) {
   if (!d.edit || (s.type === 'acc' && s.state === 'done')) return '';
   const c = s.who ? (d.colors[s.who] || '#555') : '', v = s.who || T(s.end_how === 'third' ? 'th_v' : 'choose');
-  return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+  /* Confiée à un tiers ou proposée à un partenaire : la ligne dit qui et où en est son lien ; le chauffeur maison devient le geste secondaire. */
+  const tp = s.ptn && s.ptn.st !== 'no' ? s.ptn : null, own = d.admin_sso && s.ref && d.review !== null;
+  if (tp) {   /* Déléguée, dès que le lien existe : à qui, où en est son lien, et le geste pour la reprendre en interne. */
+    const line = `<button class="pick has tp" ${own ? `data-adm="${esc(s.ref)}" data-at="d"` : 'disabled'} style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_d'))} · ${esc(T('tp_' + tp.st))}</small><b>${esc(tp.who || T('tp_l'))}</b></span>${own ? `<i class="more" aria-hidden="true">···</i>` : ''}</button>`;
+    if (own) return line + `<div class="tpa"><button type="button" class="bt" data-adm="${esc(s.ref)}" data-at="d">${esc(T(tp.who || tp.st !== 'th' ? 'tp_see' : 'tp_add'))}</button><button type="button" class="bt out" data-ptnout="${esc(s.ref)}">${esc(T('tp_out'))}</button></div>`;
+    if (s.end_how === 'third' || tp.st === 'ok') return line + `<button type="button" class="lk tpb" data-pick="${esc(s.id)}">${esc(T('tp_back'))}</button>`;
+    return line + `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+  }
+  /* Pas encore de partenaire : le propriétaire peut en assigner un d'ici, sous la ligne du chauffeur. */
+  const addp = own && s.type !== 'acc' && s.state !== 'done' && s.state !== 'doing' ? `<button class="pick tp add" data-adm="${esc(s.ref)}" data-at="d" style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_p'))}</small><b>${esc(T('tp_add'))}</b></span><i class="more" aria-hidden="true">+</i></button>` : '';
+  return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>` + addp;
 }
 /* Fiche côté direction : le chauffeur, quatre gestes au plus, puis « Toute la réservation ». Un seul panneau ouvert à la fois. L'administration revérifie chaque droit. */
 function cardMenu(s, d) {
@@ -708,10 +730,11 @@ function adminDay(d) {
   if (nal) h += `<button class="alert" data-tab="alerts">${I('warn')}<span>${nal} · ${esc(T('alerts'))}</span>${I('chev')}</button>`;
   const pwr = d.drivers.filter(x => x.pwreq);
   if (pwr.length) h += `<button class="alert" data-tab="team">${I('bell')}<span>${esc(T('pwa_b'))} · ${esc(pwr.map(x => x.name).join(', '))}</span>${I('chev')}</button>`;
+  h += ptnStrip();
   h += filterBar(d, false, tdy.concat(next));
   const dayH = (day, n) => `<div class="dayh"><b>${esc(day === d.today ? T('today') : day === tom ? T('tomorrow') : fmtDay(day))}</b>${day === d.today || day === tom ? `<span>${esc(fmtDay(day))}</span>` : ''}<em>${n}</em></div>`;
   const list = tdy.filter(fl).sort(byT).filter(s => S.f.st === 'all' || (s.type !== 'acc' && s.state === S.f.st));
-  const doing = list.filter(s => s.state === 'doing' && s.type !== 'acc'), rest = list.filter(s => !(s.state === 'doing' && s.type !== 'acc') && s.state !== 'done'), done = list.filter(s => s.state === 'done');
+  const doing = list.filter(s => s.state === 'doing' && s.type !== 'acc'), dlg = s => !!(s.ptn && s.end_how === 'third'), rest = list.filter(s => !(s.state === 'doing' && s.type !== 'acc') && (s.state !== 'done' || dlg(s))), done = list.filter(s => s.state === 'done' && !dlg(s));   /* déléguée et acceptée : elle reste visible dans la journée, pas repliée avec les terminés */
   h += dayH(d.today, list.length);
   if (doing.length) h += `<div class="sec">${esc(T('doing'))}</div>` + groupRows(doing, d);
   if (rest.length) h += (doing.length ? `<div class="sec">${esc(T('upcoming'))}</div>` : '') + groupRows(rest, d);
@@ -750,7 +773,7 @@ function hRow(e) {
   else if (e.a === 'assign') { ti = T('ha_assign'); sub = [e.with, sub, e.who].filter(Boolean).join(' · '); }
   else if (e.a === 'edit') { ti = T('ha_edit'); sub = [(e.old ? e.old + ' → ' : '') + (e.new || ''), sub, e.who].filter(Boolean).join(' · '); }
   else { ti = T('ha_' + e.a); rt = e.r || ''; if (e.a === 'cancel') rc = 'bad'; }
-  const go = hGo(e), warn = (e.c === 'alert' && e.a !== 'arrive') || e.a === 'cancel', col = warn ? 'var(--bad)' : e.s ? kcol(e.s) : '', tag = go ? 'button' : 'div';
+  const go = hGo(e), warn = (e.c === 'alert' && e.a !== 'arrive' && e.a !== 'ptn') || e.a === 'cancel', col = warn ? 'var(--bad)' : e.s ? kcol(e.s) : '', tag = go ? 'button' : 'div';
   return `<${tag} class="hv${rc ? ' ' + rc : ''}" ${go ? `type="button" data-hv="${esc(e.id)}"` : ''} ${col ? `style="--k:${esc(col)}${!warn && e.s && kcOf(e.s) === 'ci' ? ';--kt:#1a1208' : ''}"` : ''}><time>${esc(e.t)}</time><i class="hic">${I(HI[e.c] || 'day')}</i><span class="htx"><b>${esc(ti)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${rt ? `<span class="hrt">${esc(rt)}</span>` : ''}</${tag}>`;
 }
 function homeTab(d) {
@@ -959,6 +982,7 @@ function render(dir) {
 }
 async function aux() {
   const d = S.data; if (!d) return;
+  if (d.role !== 'driver' && d.role !== 'clean') { await loadMsgs(); ptnSay(); }   /* direction : la réponse d'un partenaire arrive comme un avis */
   if (d.role === 'driver') { await loadMsgs(); if (S.geo === undefined) { await geoState(); if (!locOk()) locAsk(); else if (S.geo === 'prompt') askGeo(); else trackSync(); } }
   else if (S.tab === 'team') loadThreads();
   if (d.review) { try { S.revs = (await api('reviews')).tasks; } catch (e) {} }
@@ -1012,7 +1036,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-cp],[data-adm],[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-hday],[data-hc],[data-hv],[data-upmore],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-cp],[data-ptnout],[data-adm],[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-hday],[data-hc],[data-hv],[data-upmore],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -1058,7 +1082,7 @@ root.addEventListener('click', async e => {
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); tokSet(''); inSet(false); if (window.SVBank) SVBank.reset(); if (window.SVClean) SVClean.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
-  else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
+  else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', S.admTo || {})).url; S.admTo = null; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }
@@ -1080,6 +1104,7 @@ root.addEventListener('click', async e => {
   else if (b.hasAttribute('data-map')) { S.map = true; render(); }
   else if (b.hasAttribute('data-mapback')) { S.map = false; render(); }
   else if (b.hasAttribute('data-fly')) { const x = (S.fleet || []).find(v => v.id === +b.dataset.fly); if (x && x.lat !== null && fleetMap) fleetMap.flyTo({ center: [x.lng, x.lat], zoom: 15 }); }
+  else if (b.hasAttribute('data-ptnout')) { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = T('tp_out_sure'); return; } b.disabled = true; try { await api('ptn/release', { ref: b.dataset.ptnout }); toast(T('tp_out_ok')); } catch (x) { toast(T('err')); } await load(undefined, true); }
   else if (b.hasAttribute('data-col')) { if (b.dataset.armed !== '1') { document.querySelectorAll('[data-col][data-armed]').forEach(o => { o.removeAttribute('data-armed'); o.textContent = T('col_' + o.dataset.col); }); b.dataset.armed = '1'; b.textContent = T('col_sure', b.dataset.amt); return; } b.disabled = true; try { await api('collect', { ref: b.dataset.ref, how: b.dataset.col }); toast(T('col_ok')); } catch (x) { toast(x.http === 409 || x.http === 403 ? T('col_no') : T('err')); } await load(undefined, true); }
   else if (b.hasAttribute('data-cico')) { try { await api('cico', { ev: b.dataset.cico, d: b.dataset.d }); await load(undefined, true); } catch (x) { toast(T('err')); } }
   else if (b.hasAttribute('data-addt')) { S.add = !S.add; S.err = ''; render(); }

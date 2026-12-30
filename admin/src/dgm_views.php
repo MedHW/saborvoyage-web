@@ -180,9 +180,11 @@ function dgm_cal_events(string $from, string $to, bool $money = false): array {
         if ($in && $cal !== '') foreach (tc_events($cal, (string)$b['starts_on'], (string)$b['ends_on']) as $e) if ($e['ref'] === $ref) $raw[$cal . '|' . $e['id']] = [$cal, $e];
     }
     $col = tc_colors(array_values(array_unique(array_filter(array_merge(array_map(fn($x) => (string)($x[1]['who'] ?? ''), $raw), array_map(fn($x) => (string)($x[1]['who_co'] ?? ''), $raw)))))); $out = [];
+    $ptn = $money && function_exists('ptn_marks') ? ptn_marks(array_map(fn($x) => (string)$x[1]['ref'], $raw)) : [];   // sous-traitance : direction uniquement
     foreach ($raw as [$cal, $e]) {
         $m = $mods[$e['ref']] ?? null; $ch = $m ? array_column($m['ch'], 'new', 'f') : [];
         $v = array_intersect_key($e, array_flip(array_merge(['id', 'ref', 'kc', 'ext', 'date', 'min', 'client', 'phone', 'email', 'pax', 'from', 'to', 'label', 'vehicle', 'flight', 'note', 'who', 'lang', 'hotel', 'nights', 'sign', 'item', 'slot', 'seats'], $money ? ['total', 'paid', 'rest'] : []))) + ['ext' => false, 'time' => (string)($e['time'] ?? ''), 'kc' => 'exc'];
+        if (isset($ptn[$e['ref']]) && $cal !== 'ac') $v['ptn'] = $ptn[$e['ref']];
         $v['whoc'] = $col[$e['who'] ?? ''] ?? ''; $v['log'] = array_map(fn($l) => ['f' => $l['f'], 'old' => $l['old'], 'new' => $l['new'], 'by' => $l['by'], 'at' => $l['at']], $e['log'] ?? []);
         $put = function (array $v, string $fd, string $ft) use ($m, $ch, &$out, $col): void {
             $v['whoc'] = $col[$v['who'] ?? ''] ?? '';

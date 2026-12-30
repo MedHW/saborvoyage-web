@@ -90,7 +90,7 @@ ok($o && preg_match('/^[A-Za-z0-9_-]{43}$/', $tok) === 1 && (int)$o['price_c'] =
 [$c, $b] = $g->go("$A/reservations/$rT/sous-traiter");
 ok($c === 200 && str_contains($b, 'ptn-cv') && str_contains($b, "saborvoyage.test\\/p\\/$tok") === false && str_contains($b, "/p/$tok"), 'gestionnaire : écran du lien avec image et QR');
 [, $b] = $j->go("$A/reservations/$rT");
-ok(str_contains($b, 'Proposée à Atlas Découverte') && str_contains($b, '4 321 MAD'), 'propriétaire : la réservation montre « En attente »');
+ok(str_contains($b, 'Déléguée à') && str_contains($b, 'Atlas Découverte') && str_contains($b, 'En attente de réponse') && str_contains($b, '4 321 MAD'), 'propriétaire : la réservation montre « En attente »');
 foreach (['lector', 'soloresa', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations/$rT"); ok(!str_contains($b, 'Atlas') && !str_contains($b, '4 321') && !str_contains($b, $tok), "$who : ni partenaire, ni montant, ni lien dans la réservation"); }
 
 [$c, $raw, $s, $hd] = $pub->go("$A/api/p/$tok?l=fr", null, ['Origin: https://saborvoyage.test']);
@@ -121,7 +121,7 @@ ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='soustraitance_acceptee' AN
 [$c, , $s] = $pub->go("$A/api/p/$tok", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'autre@partner.test', 'l' => 'fr']);
 ok($c === 200 && $s['status'] === 'ok' && $offers($rT)[0]['acc_email'] === 'atlas@partner.test' && $mails() === $m0 + 2, 'second accord : sans effet, pas de nouvel e-mail');
 [, , $s] = $pub->go("$A/api/p/$tok", ['_json' => true, 'do' => 'decline', 'l' => 'fr']); ok($s['status'] === 'ok' && $offers($rT)[0]['status'] === 'accepted', 'refus après accord : sans effet');
-[, $b] = $j->go("$A/reservations/$rT"); ok(str_contains($b, 'Atlas Découverte a accepté') && str_contains($b, 'atlas@partner.test'), 'propriétaire : la réservation montre « Confirmée »');
+[, $b] = $j->go("$A/reservations/$rT"); ok(str_contains($b, '>Acceptée<') && str_contains($b, 'Atlas Découverte') && str_contains($b, 'atlas@partner.test') && str_contains($b, 'Réservation déléguée'), 'propriétaire : la réservation montre le tiers et son accord');
 $g->go("$A/reservations/$rT/sous-traiter", ['do' => 'create', 'price' => '100', 'partner' => 'Autre']);
 ok(count($offers($rT)) === 1, 'mission acceptée : pas de seconde proposition sans retrait');
 
@@ -290,6 +290,141 @@ ok($st($rN) === 'expired,queued,open' && $mails() === $m8 + 1, 'un délai passe 
 $j->go("$A/reservations/$rN/sous-traiter", ['do' => 'extend', 'id' => $offers($rN)[0]['id'], 'add' => '60']); ok($st($rN) === 'expired,queued,open', 'temps en plus sur un lien déjà éteint : refusé');
 $pub->go("$A/api/p/" . $offers($rN)[2]['token'], ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
 ok($st($rN) === 'expired,open,declined', 'plus aucun lien ouvert : le suivant de la file prend son tour');
+
+/* ---------- 10. Réservation marquée « sous-traitée » (liste, calendrier, application) et lien rouvert ---------- */
+$mk0 = ptn_marks([$rM, $rN, $rPend]);
+ok(($mk0[$rM] ?? null) === ['st' => 'ok', 'who' => 'Rapide', 'th' => true] && ($mk0[$rN]['st'] ?? '') === 'wait' && $mk0[$rN]['who'] === 'File' && !isset($mk0[$rPend]), 'marque : acceptée avec son nom, en attente avec le sien, rien sans proposition');
+[, $b] = $j->go("$A/reservations/$rM"); ok(str_contains($b, 'ptn-st fr g') && str_contains($b, 'Gérée par un tiers') && str_contains($b, 'Rapide'), 'direction : la fiche porte le cadre du tiers');
+[, $b] = $j->go("$A/reservations/$rN"); ok(str_contains($b, 'ptn-st fr w') && str_contains($b, 'Réservation déléguée') && str_contains($b, 'Retirer la délégation'), 'direction : cadre « en attente » tant que personne n\'a accepté');
+[, $b] = $j->go("$A/reservations"); ok(str_contains($b, 'ptn-chip ok') && str_contains($b, 'Rapide') && str_contains($b, 'ptn-chip wait') && str_contains($b, '<span>Déléguée</span>'), 'direction : la liste marque les réservations sous-traitées');
+foreach (['lector', 'soloresa', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations"); [, $b2] = admin($who)->go("$A/reservations/$rM");
+    ok(!str_contains($b . $b2, 'ptn-chip') && !str_contains($b . $b2, 'ptn-rib') && !str_contains($b . $b2, 'Rapide') && !str_contains($b . $b2, 'sous-traiter') && !str_contains($b . $b2, 'rapide@partner.test'), "$who : ni marque, ni nom, ni lien du partenaire"); }
+$cf = gmdate('Y-m-d', time() + 86400); $ct = gmdate('Y-m-d', time() + 20 * 86400);
+[$c, $raw] = $j->go("$A/calendriers/cal.json?from=$cf&to=$ct"); [$cg, $rawg] = $g->go("$A/calendriers/cal.json?from=$cf&to=$ct");
+ok($c === 200 && str_contains($raw, '"ptn":{"st":"ok","who":"Rapide"') && str_contains($rawg, '"ptn":{"st":"ok"'), 'calendrier de la direction : la marque suit le service');
+foreach (['lector', 'recep'] as $who) { [, $raw] = admin($who)->go("$A/calendriers/cal.json?from=$cf&to=$ct"); ok(!str_contains($raw, '"ptn"') && !str_contains($raw, 'Rapide'), "$who : calendrier sans la marque"); }
+$sv = array_values(array_filter(app_services_range($cf, $ct, null, null), fn($x) => ($x['ref'] ?? '') === $rM));
+ok($sv && ($sv[0]['ptn']['st'] ?? '') === 'ok' && (app_public($sv[0], true, true)['ptn']['who'] ?? '') === 'Rapide', 'application, direction : le service porte la marque');
+ok($sv && !isset(app_public($sv[0], true, false)['ptn']) && !isset(app_public($sv[0], false, false, true)['ptn']) && !isset(app_public($sv[0], false)['ptn']), 'application : ni la réception, ni un chauffeur, ni un lecteur ne la reçoivent');
+/* personne n'a répondu : la tentative reste visible et le lien se rouvre, le même */
+q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rN]); ptn_tick_all(); $on = $offers($rN);
+ok($st($rN) === 'expired,expired,declined' && (ptn_marks([$rN])[$rN]['st'] ?? '') === 'no', 'plus personne : la marque devient « sans réponse »');
+[, $b] = $j->go("$A/reservations/$rN/sous-traiter"); ok(str_contains($b, 'Rouvrir son lien') && str_contains($b, 'name="do" value="create"') && str_contains($b, 'Sans réponse'), 'direction : la tentative reste affichée, avec le formulaire dessous');
+foreach (['lector', 'recep', 'nada'] as $who) { [$c] = admin($who)->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id']]); ok($c === 403 && $st($rN) === 'expired,expired,declined', "$who : ne rouvre aucun lien"); }
+$j->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[2]['id']]); $j->go("$A/reservations/$rM/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id']]);
+ok($st($rN) === 'expired,expired,declined', 'rouvrir : ni un lien décliné, ni depuis une autre réservation');
+$g->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id']]); $o2 = $offers($rN)[0]; [, , $s] = $pub->go("$A/api/p/{$on[0]['token']}?l=fr");
+ok($st($rN) === 'open,expired,declined' && $o2['token'] === $on[0]['token'] && $o2['closed_at'] === null && $s['status'] === 'wait' && $s['left'] > 3500 && $s['left'] <= 3600, 'gestionnaire : le même lien revit, avec une heure');
+[, $b] = $j->go("$A/reservations/$rN/sous-traiter"); ok(str_contains($b, 'ptn-url') && str_contains($b, $on[0]['token']) && str_contains($b, 'Envoyer par WhatsApp'), 'le lien est écrit sur la page, avec son bouton d\'envoi');
+
+/* ---------- 11. « Gérée par un tiers » et sous-traitance : un seul cadre ---------- */
+$tiers = fn(Nav $nv, string $ref, string $do) => $nv->go("$A/reservations/$ref/tiers", ['do' => $do, 'how' => 'none', 'j' => '1']);
+$nth = fn(string $ref) => (int)q('SELECT COUNT(*) c FROM svc_third WHERE ref=?', [$ref])->fetch()['c'];
+[$c] = $tiers($j, $rN, 'set'); ok($c === 200 && $nth($rN) > 0 && $st($rN) === 'open,expired,declined', 'marquer « gérée par un tiers » garde le lien déjà envoyé');
+[, $b] = $j->go("$A/reservations/$rN"); ok(substr_count($b, 'class="ptn-st') === 1 && str_contains($b, 'Réservation déléguée') && str_contains($b, '>Un<') && str_contains($b, 'Voir les liens') && str_contains($b, 'Retirer la délégation') && str_contains($b, 'Encaissement'), 'direction : un seul cadre, avec le tiers, son lien et l\'encaissement');
+[, $raw] = $j->go("$A/calendriers/cal.json?from=$cf&to=$ct"); ok(str_contains($raw, '"ptn":{"st":"wait","who":"Un","th":true}'), 'calendrier : tiers et partenaire sur la même marque');
+[$c] = $tiers($j, $rE, 'set'); $m11 = ptn_marks([$rE])[$rE] ?? [];
+ok($c === 200 && ($m11['st'] ?? '') === 'th', 'tiers marqué à la main, sans partenaire : la marque le dit');
+[, $b] = $j->go("$A/reservations/$rE"); ok(str_contains($b, 'Déléguée à') && str_contains($b, 'Sans lien') && str_contains($b, 'Indiquer le tiers et son lien') && substr_count($b, 'class="ptn-st') === 1, 'direction : la fiche propose d\'indiquer le tiers');
+foreach (['lector', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations/$rE"); ok(!str_contains($b, 'Indiquer le tiers') && !str_contains($b, 'sous-traiter') && !str_contains($b, 'Ourika Tours'), "$who : ni lien ni nom du tiers"); }
+$k0 = q('SELECT how,took,at_ts FROM svc_third WHERE ref=? ORDER BY ev', [$rE])->fetchAll();
+$j->go("$A/reservations/$rE/sous-traiter", ['do' => 'create', 'price' => '650', 'mins' => '60', 'partner' => ['Atlas Tiers'], 'contact' => ['0661 00 11 22'], 'lang' => ['fr']]);
+$oe = $offers($rE); $le = end($oe);
+ok($le['status'] === 'open' && $le['partner'] === 'Atlas Tiers' && q('SELECT how,took,at_ts FROM svc_third WHERE ref=? ORDER BY ev', [$rE])->fetchAll() === $k0, 'réservation déjà chez un tiers : on ajoute son nom et son lien, l\'encaissement noté ne bouge pas');
+[, $b] = $j->go("$A/reservations/$rE"); ok(str_contains($b, 'Atlas Tiers') && str_contains($b, '650 MAD') && str_contains($b, 'En attente de réponse'), 'la fiche montre alors le tiers, son montant et l\'état du lien');
+foreach (['lector', 'recep'] as $who) { [$c] = $tiers(admin($who), $rE, 'undo'); ok($c === 403 && $nth($rE) > 0, "$who : ne reprend pas un service confié à un tiers"); }
+[$c] = $tiers($j, $rE, 'undo'); $oe = $offers($rE); ok($c === 200 && $nth($rE) === 0 && end($oe)['status'] === 'open', 'reprendre avec son équipe : le service revient, la proposition reste à retirer à part');
+
+/* ---------- 12. Un partenaire accepte : la réservation passe seule « gérée par un tiers », sans encaissement ---------- */
+$la = end($oe); $bal0 = q('SELECT balance_paid_at,balance_how,paid_c FROM bookings WHERE ref=?', [$rE])->fetch();
+ensure_tc_schema(); q('DELETE FROM cal_assign WHERE ev=?', [$rE]); try { svc_assign(third_as(['username' => 'jefe', 'name' => 'Jefe']), $rE, 'Chofer Casa'); } catch (Throwable $e) {}
+$had = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$rE])->fetch()['who'] ?? '');
+[, , $s] = $pub->go("$A/api/p/{$la['token']}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'atlas@partner.test', 'l' => 'fr']);
+$t12 = q('SELECT * FROM svc_third WHERE ref=?', [$rE])->fetchAll();
+ok($s['status'] === 'ok' && count($t12) === 1 && (int)$t12[0]['took'] === 0 && in_array($t12[0]['how'], ['', 'none'], true) && str_starts_with($t12[0]['by_name'], 'Partenaire · Atlas Tiers'), 'accord du partenaire : la réservation passe « gérée par un tiers »');
+ok(q('SELECT balance_paid_at,balance_how,paid_c FROM bookings WHERE ref=?', [$rE])->fetch() === $bal0, 'aucun encaissement n\'est noté');
+ok((string)(q('SELECT who FROM cal_assign WHERE ev=?', [$rE])->fetch()['who'] ?? '') === '' && $t12[0]['drv'] === $had, 'le service ne demande plus de chauffeur ; celui qui était prévu est retenu');
+[, $b] = $j->go("$A/reservations/$rE"); ok(substr_count($b, 'class="ptn-st') === 1 && str_contains($b, '>Acceptée<') && str_contains($b, 'Atlas Tiers'), 'fiche : un seul cadre, tiers et lien accepté');
+$j->go("$A/reservations/$rE/sous-traiter", ['do' => 'withdraw']);
+ok($nth($rE) === 0 && (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$rE])->fetch()['who'] ?? '') === $had, 'mission retirée : le service revient à l\'équipe, avec son chauffeur');
+/* marquée à la main avec un encaissement : retirer la mission n'y touche pas */
+$rH = $mk('transfer', $T($day), 'Tiers main', $day); $tiers($j, $rH, 'set');
+$j->go("$A/reservations/$rH/sous-traiter", ['do' => 'create', 'price' => '200', 'mins' => '60', 'partner' => ['Main'], 'contact' => [''], 'lang' => ['fr']]); $oh = $offers($rH);
+$pub->go("$A/api/p/{$oh[0]['token']}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'main@partner.test', 'l' => 'fr']); $n0 = $nth($rH);
+$j->go("$A/reservations/$rH/sous-traiter", ['do' => 'withdraw']); ok($n0 > 0 && $nth($rH) === $n0, 'tiers marqué à la main : retirer la mission ne défait pas la marque');
+
+/* ---------- 13. Sans partenaire : « Assigner un partenaire » en haut de la fiche, avant les chauffeurs ---------- */
+$rQ = $mk('transfer', $T($day), 'Sans partenaire', $day);
+[, $b] = $j->go("$A/reservations/$rQ"); $pp = strpos($b, 'class="ptn-pick"'); $pc = strpos($b, 'id="chauffeur"');
+ok($pp !== false && ($pc === false || $pp < $pc) && str_contains($b, "/reservations/$rQ/sous-traiter"), 'direction : la porte du partenaire est au-dessus de la liste des chauffeurs');
+[, $b] = $g->go("$A/reservations/$rQ"); ok(str_contains($b, 'class="ptn-pick"'), 'gestionnaire : aussi');
+foreach (['lector', 'soloresa', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations/$rQ"); ok(!str_contains($b, 'ptn-pick') && !str_contains($b, 'sous-traiter'), "$who : pas de porte vers le partenaire"); }
+[, $b] = $j->go("$A/reservations/$rOld"); ok(!str_contains($b, 'class="ptn-pick"'), 'service passé : pas de porte');
+
+/* ---------- 14. « Retirer la délégation » : un geste, le lien s'éteint, la marque tombe partout, le service revient à l'équipe ---------- */
+$rR = $mk('transfer', $T($day), 'Reprise Interne', $day);
+$j->go("$A/reservations/$rR/sous-traiter", ['do' => 'create', 'price' => '500', 'mins' => '60', 'partner' => ['Sahara Reprise'], 'contact' => ['0661 00 33 44'], 'lang' => ['fr']]);
+$or = $offers($rR); $tr = (string)end($or)['token'];
+ok((ptn_marks([$rR])[$rR]['st'] ?? '') === 'wait', 'dès la création du lien, la réservation est marquée déléguée');
+[, $b] = $j->go("$A/reservations"); ok((bool)preg_match('/rs-row[^"]* ptn-wait.{0,1500}Déléguée<\/span> · <span class="notranslate">Sahara Reprise<\/span> · <span>en attente/s', $b), 'liste des réservations : « Déléguée · nom · en attente » dès le lien');
+$lastSt = function (string $r) use ($offers) { $x = $offers($r); return (string)(end($x)['status'] ?? ''); };
+$dayUrl = $day === today_ma() ? "$A/aujourdhui" : ($day === ics_add_days(today_ma(), 1) ? "$A/aujourdhui?j=demain" : '');
+foreach (['lector', 'soloresa', 'recep'] as $who) {
+    [$c] = admin($who)->go("$A/reservations/$rR/sous-traiter", ['do' => 'release']); ok($c === 403 && $lastSt($rR) === 'open', "$who : retirer la délégation est refusé");
+    [, $b] = admin($who)->go("$A/reservations"); ok(!str_contains($b, 'Sahara Reprise') && !str_contains($b, 'ptn-chip'), "$who : liste sans marque ni nom");
+    [, $b] = admin($who)->go("$A/"); ok(!str_contains($b, 'Sahara Reprise') && !str_contains($b, 'ptn-chip'), "$who : accueil sans marque ni nom");
+}
+[$c, $b] = $j->go("$A/reservations/$rR/sous-traiter", ['do' => 'release']);
+ok($lastSt($rR) === 'withdrawn' && !isset(ptn_marks([$rR])[$rR]), 'direction : délégation retirée, plus de marque');
+[, , $s] = $pub->go("$A/api/p/$tr"); ok(($s['status'] ?? '') !== 'open' && !str_contains(json_encode($s), 'Reprise Interne'), 'le lien retiré ne montre plus rien');
+[, $b] = $j->go("$A/reservations/$rR"); ok(!str_contains($b, 'Réservation déléguée') && str_contains($b, 'class="ptn-pick"'), 'la fiche redevient interne et propose de nouveau un partenaire');
+[$c] = $j->go("$A/reservations/$rR/sous-traiter", ['do' => 'release']); ok(!q('SELECT 1 FROM svc_third WHERE ref=?', [$rR])->fetch(), 'retirer deux fois ne casse rien');
+/* acceptée (donc passée « tiers » toute seule) puis retirée : tout revient */
+$j->go("$A/reservations/$rR/sous-traiter", ['do' => 'create', 'price' => '500', 'mins' => '60', 'partner' => ['Sahara Reprise'], 'contact' => ['0661 00 33 44'], 'lang' => ['fr']]);
+$or = $offers($rR); $tr = (string)end($or)['token'];
+$pub->go("$A/api/p/$tr", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'sahara@partner.test', 'l' => 'fr']);
+ok((bool)q('SELECT 1 FROM svc_third WHERE ref=?', [$rR])->fetch() && (ptn_marks([$rR])[$rR]['st'] ?? '') === 'ok', 'acceptée : déléguée et tenue par le tiers');
+$j->go("$A/reservations/$rR/sous-traiter", ['do' => 'release']);
+ok(!q('SELECT 1 FROM svc_third WHERE ref=?', [$rR])->fetch() && !isset(ptn_marks([$rR])[$rR]) && $lastSt($rR) === 'withdrawn', 'retirer une délégation acceptée : lien éteint, plus de tiers, service interne');
+/* tiers noté à la main, sans partenaire : le même bouton la rend à l'équipe */
+$tiers($j, $rR, 'set'); ok((ptn_marks([$rR])[$rR]['st'] ?? '') === 'th', 'tiers à la main : marquée déléguée');
+$j->go("$A/reservations/$rR/sous-traiter", ['do' => 'release']); ok(!q('SELECT 1 FROM svc_third WHERE ref=?', [$rR])->fetch(), 'tiers à la main : « Retirer la délégation » la rend à l\'équipe');
+
+/* ---------- 15. En direct : le partenaire répond, la direction et la gestion le savent tout de suite ---------- */
+$rV = $mk('transfer', $T($day), 'Direct Live', $day);
+$live = function (Nav $nv, int $since) use ($A) { [$c, $raw] = $nv->go("$A/reservations/delegations.json?since=$since"); return [$c, json_decode((string)$raw, true) ?: [], (string)$raw]; };
+[$c, $l0] = $live($j, -1); ok($c === 200 && isset($l0['v']) && ($l0['ev'] ?? []) === [], 'direction : première lecture, un simple repère, aucun avis ancien');
+$v0 = (int)$l0['v']; $msg0 = (int)q("SELECT COUNT(*) c FROM app_msg WHERE kind='ptn'")->fetch()['c'];
+$j->go("$A/reservations/$rV/sous-traiter", ['do' => 'create', 'price' => '777', 'mins' => '60', 'partner' => ['Zagora Live'], 'contact' => ['0661 00 55 66'], 'lang' => ['fr']]);
+$ov = $offers($rV); $tv = (string)end($ov)['token'];
+[, $h0] = $j->go("$A/reservations/$rV"); preg_match('/id="ptn-v" data-v="([a-f0-9]+)"/', $h0, $m0);
+ok(!empty($m0[1]) && str_contains($h0, 'ptn-live.js'), 'fiche : empreinte et script des avis en direct');
+$pub->go("$A/api/p/$tv", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'zagora@partner.test', 'l' => 'fr']);
+[$c, $l1, $raw] = $live($j, $v0); $e1 = $l1['ev'][0] ?? [];
+ok($c === 200 && count($l1['ev']) === 1 && $e1['ref'] === $rV && $e1['k'] === 'acc' && $e1['who'] === 'Zagora Live' && !str_contains($raw, '777') && !str_contains($raw, $tv) && !str_contains($raw, 'zagora@'), 'direction : l\'accord arrive, avec le nom du partenaire, sans montant, sans lien, sans e-mail');
+[, $h1] = $j->go("$A/reservations/$rV"); preg_match('/id="ptn-v" data-v="([a-f0-9]+)"/', $h1, $m1);
+ok(!empty($m1[1]) && $m1[1] !== $m0[1] && str_contains($h1, '>Acceptée<'), 'fiche : l\'empreinte change, l\'état passe à « Acceptée »');
+[$c, $l2, $raw] = $live($g, $v0); ok($c === 200 && ($l2['ev'][0]['who'] ?? '') === 'Zagora Live', 'gestionnaire : comme la direction');
+if (q("SELECT 1 FROM users WHERE username='gestion1'")->fetch() === false) q("INSERT INTO users (username,name,role,pass_hash,created_at) VALUES ('gestion1','Gestion Un','gestion',?,?)", [pw_hash('clave-larga-gestion-1'), gmdate('Y-m-d H:i:s')]);
+$gs = admin('gestion1'); [$c, $l3, $raw] = $live($gs, $v0);
+ok($c === 200 && count($l3['ev'] ?? []) === 1 && $l3['ev'][0]['ref'] === $rV && $l3['ev'][0]['who'] === '' && !str_contains($raw, 'Zagora') && !str_contains($raw, '777'), 'gestion : prévenue de la réservation acceptée, sans nom du partenaire ni montant');
+[, $hg] = $gs->go("$A/reservations/$rV"); ok(!str_contains($hg, 'Zagora') && !str_contains($hg, 'sous-traiter') && str_contains($hg, 'ptn-v'), 'gestion : la fiche se relit seule, sans partenaire ni lien');
+foreach (['lector', 'soloresa', 'recep', 'nada'] as $who) { [$c, , $raw] = $live(admin($who), 0); ok($c !== 200 && !str_contains($raw, 'Zagora') && !str_contains($raw, $rV), "$who : aucun avis en direct ($c)"); }
+[$c, , $raw] = $live($pub, 0); ok($c !== 200 && !str_contains($raw, 'Zagora'), 'sans session : rien');
+for ($w8 = 0; $w8 < 40 && !q("SELECT 1 FROM app_msg WHERE dkey LIKE ?", ['ptn:' . end($ov)['id'] . ':%'])->fetch(); $w8++) usleep(100000);   // l'avis part après la réponse au partenaire
+$mm = q("SELECT m.title,m.body,u.username,u.role FROM app_msg m JOIN cal_users u ON u.id=m.user_id WHERE m.kind='ptn' AND m.dkey LIKE ?", ['ptn:' . end($ov)['id'] . ':%'])->fetchAll();
+ok(count($mm) === count(array_filter(app_bosses(), 'tc_sees_money')) && !array_filter($mm, fn($x) => $x['role'] !== 'boss') && (!$mm || (str_contains($mm[0]['body'], 'Zagora Live') && !str_contains($mm[0]['body'], '777'))), 'application : un avis par membre de la direction qui voit les montants, personne d\'autre');
+/* refus : aussi vite */
+$rW = $mk('transfer', $T($day), 'Direct Refus', $day);
+$j->go("$A/reservations/$rW/sous-traiter", ['do' => 'create', 'price' => '300', 'mins' => '60', 'partner' => ['Refus Live'], 'contact' => ['0661 00 77 88'], 'lang' => ['fr']]);
+$ow = $offers($rW); $v1 = (int)$live($j, -1)[1]['v'];
+$pub->go("$A/api/p/" . end($ow)['token'], ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
+[, $l4] = $live($j, $v1); ok(($l4['ev'][0]['k'] ?? '') === 'dec' && $l4['ev'][0]['ref'] === $rW, 'refus : l\'avis arrive de la même façon');
+/* délai dépassé : constaté par la lecture en direct elle-même */
+$rX = $mk('transfer', $T($day), 'Direct Délai', $day);
+$j->go("$A/reservations/$rX/sous-traiter", ['do' => 'create', 'price' => '300', 'mins' => '60', 'partner' => ['Délai Live'], 'contact' => ['0661 00 99 00'], 'lang' => ['fr']]);
+$v2 = (int)$live($j, -1)[1]['v']; q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [gmdate('Y-m-d H:i:s', time() - 5), $rX]);
+[, $l5] = $live($j, $v2); ok(($l5['ev'][0]['k'] ?? '') === 'exp' && $l5['ev'][0]['ref'] === $rX, 'délai dépassé : l\'avis arrive dès la lecture suivante');
 
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }

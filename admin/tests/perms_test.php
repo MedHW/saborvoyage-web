@@ -416,6 +416,7 @@ $tok = preg_match('/t=([a-f0-9]+)/', (string)($lk['url'] ?? ''), $mm) ? $mm[1] :
 [$c, $t] = $sso->go("$A/calendriers"); ok($c !== 200 || !str_contains((string)$t, 'id="cdr-plan"'), "app · pestaña Admin de recepción: sin planning ($c)");
 [$c, $t] = $sso->go("$A/calendriers/occ.json"); ok($c !== 200 && !str_contains((string)$t, '"blocks"'), "app · pestaña Admin de recepción: sin ocupación ($c)");
 foreach (['chofer', 'coordi', 'mohamed'] as $w) { $x = app($w); [$c] = $x->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "app · $w no obtiene enlace a la administración ($c)"); }
+foreach (['chofer', 'coordi', 'mohamed', 'recep'] as $w) { [$c] = app($w)->go("$C/app/api/ptn/release", ['_json' => true, 'ref' => 'SV-TAAAAAA']); ok($c === 403, "app · $w no puede quitar una delegación ($c)"); }   // solo un propietario enlazado a su cuenta de administración (aquí nadie lo es)
 /* Publicité (/ads) : importes y gasto, solo dirección. Ni la pestaña Admin de recepción ni una sesión de la app (chófer, coordinación, dirección de la app) abren la página o sus datos */
 [$c, $t] = $sso->go("$A/ads"); [$c2, , $j2] = $sso->go("$A/ads/data"); ok($c === 403 && $c2 === 403 && !isset($j2['camps']) && !str_contains($t, 'id="ad"'), "app · pestaña Admin de recepción: Publicité denegada ($c/$c2)");
 ok(!str_contains($sso->go("$A/contenu")[1], 'href="/ads"'), 'app · pestaña Admin de recepción: Publicité no está en su menú');

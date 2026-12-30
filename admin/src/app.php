@@ -289,12 +289,14 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
     $st = [];
     foreach (array_chunk(array_column($out, 'id'), 400) as $ch) foreach (q('SELECT * FROM app_svc WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $st[$r['ev']] = $r;
     $now = app_now(); $th = third_map(array_column($out, 'id'));
+    $pm = []; try { require_once __DIR__ . '/partner.php'; $pm = ptn_marks(array_filter(array_map(fn($x) => ($x['cal'] ?? '') === 'ac' ? '' : (string)($x['ref'] ?? ''), $out))); } catch (Throwable $x) {}
     foreach ($out as &$e) {
         $r = $st[$e['id']] ?? null;
         $tset = (string)($r['t_set'] ?? '');
         $time = $tset !== '' ? $tset : (string)($e['time'] ?? ($e['arr'] ?? ''));
         $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
+        if (isset($pm[$e['ref'] ?? ''])) $e['ptn'] = $pm[$e['ref']];
         $e['cb'] = ($r['end_how'] ?? '') === 'cico' ? (string)($r['by_user'] ?? '') : ''; $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
         if (isset($th[$e['id']])) { $e['state'] = 'done'; $e['end_how'] = 'third'; $e['ended_at'] = (string)$th[$e['id']]['at_ts']; }   // assuré par un tiers : ni chauffeur, ni retard, ni alerte
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
@@ -516,6 +518,7 @@ function app_public(array $s, bool $admin, bool $money = true, bool $cash = fals
     $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'cb', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
+    if ($admin && $money && !empty($s['ptn'])) $o['ptn'] = $s['ptn'];   // sous-traitée à un partenaire (nom compris) : direction uniquement
     if ($cash && ($s['who'] ?? '') !== '') { $o['rest'] = $s['rest'] ?? ''; if (!empty($s['ref'])) { $o['pay'] = task_pay_state((string)$s['ref']); if ($o['pay']['known'] && $o['pay']['due'] === 0) $o['rest'] = ''; } }   // ce qu'il reste à encaisser et si tout est déjà payé en ligne, jamais le total ni le payé   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
     if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }
     if ($admin && $money && ($s['rest'] ?? '') !== '' && !empty($s['ref']) && function_exists('booking_declared')) { $dx = booking_declared([(string)$s['ref']])[(string)$s['ref']] ?? []; if ($dx) $o['decl'] = array_map(fn($x) => ['who' => $x['who'], 'cat' => $x['cat'], 'amount' => $x['amount'] === null ? '' : money($x['amount'], $x['cur']), 'status' => $x['status']], $dx); }   // ce que le chauffeur a déclaré à sa dernière étape : seulement pour qui voit les montants   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
@@ -616,7 +619,7 @@ function app_day_payload(array $u, string $day): array {
    Rien de nouveau n'est enregistré : le journal se lit dans ce que l'application garde déjà (réservations, modifications, attributions,
    services commencés, terminés et validés, messages, alertes). Jour = jour du Maroc. Réservé à la propriété (app_feed_ok, vérifié par l'appelant ET ici).
    Messages : seulement les conversations de la personne connectée (elles sont individuelles : personne d'autre ne les lit, pas même la propriété). */
-const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq'];
+const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq', 'ptn'];   // ptn : réponse d'un partenaire (direction qui voit les montants, voir ptn_event)
 const APP_FEED_MAX = 400;
 function app_feed(array $u, string $day): array {
     if (!app_feed_ok($u)) return ['day' => $day, 'today' => today_ma(), 'events' => []];

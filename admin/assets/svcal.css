@@ -200,3 +200,9 @@
 .svc[data-fxs] .svc-mo,.svc[data-fxs] .svc-e.more{color:var(--s-mute)}
 .svc[data-fxs] .svc-main.v-grid{padding-top:0}
 .svc-vl{align-self:center}
+
+/* Sous-traitée à un partenaire : cadre bleu (plein = acceptée, pointillé = on attend sa réponse, gris = personne n'a répondu) */
+.svc .svc-i.ptn{border-color:#2F6FB0;box-shadow:inset 0 0 0 1.5px #2F6FB0}.svc .svc-i.ptn-no{border-color:#9a9da3;box-shadow:none}
+i.svc-ptn{font-style:normal;font-size:11.5px;font-weight:700;color:#fff;background:#2F6FB0;border:1px solid #2F6FB0;border-radius:5px;padding:1px 6px}i.svc-ptn.wait{background:#fff;color:#1F5488}i.svc-ptn.no{background:#fff;color:#55585e;border-color:#9a9da3}
+p.svc-ptn{background:#EAF2FA;border:2px solid #2F6FB0;border-radius:9px;padding:8px 12px!important;font-weight:700;font-size:14px;color:#1F5488;margin:8px 0 0!important}p.svc-ptn.wait{background:#fff}p.svc-ptn.no{border-color:#9a9da3;background:#fff;color:#55585e}
+.svc .svc-p.ptn-ok,.svc .svc-e.ptn-ok,.svc .svc-p.ptn-wait,.svc .svc-e.ptn-wait,.svc .svc-p.ptn-th,.svc .svc-e.ptn-th{box-shadow:0 0 0 2px #2F6FB0}

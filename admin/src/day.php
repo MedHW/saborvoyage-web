@@ -67,8 +67,8 @@ function day_rows(string $day): array {
 function day_bar(array $r): string { $i = ''; foreach ($r['steps'] as $k => $x) $i .= '<i' . ($k <= $r['e'] ? ' class="x"' : '') . '></i>'; return '<span class="dy-pr" aria-hidden="true">' . $i . '</span>'; }
 function day_item(array $r): string {
     $ask = isset($r['task']) ? 'Choisir la personne' : 'Choisir le chauffeur';
-    return '<button type="button" class="dy-it k-' . $r['k'] . '" data-o="' . h($r['id']) . '">' . ph_i($r['ph']) . '<span class="dy-tx"><b class="notranslate">' . h($r['n']) . '</b><small>' . ($r['t'] !== '' ? '<strong>' . h($r['t']) . '</strong> ' : '') . h($r['w']) . '</small>'
-        . ($r['s'] === 'doing' && $r['steps'] ? '<span class="dy-st">' . day_bar($r) . '<span>' . h($r['steps'][$r['e']]) . '</span></span>' : '') . ($r['s'] === 'done' ? '<small class="dy-ok">' . (!empty($r['th']) ? 'Par un tiers' : ($r['end'] !== '' ? '<span>Terminé à</span> ' . h($r['end']) : 'Terminé')) . '</small>' : '') . '</span>'
+    return '<button type="button" class="dy-it k-' . $r['k'] . (!empty($r['ptn']) ? ' ptn' : '') . '" data-o="' . h($r['id']) . '">' . ph_i($r['ph']) . '<span class="dy-tx"><b class="notranslate">' . h($r['n']) . '</b><small>' . ($r['t'] !== '' ? '<strong>' . h($r['t']) . '</strong> ' : '') . h($r['w']) . '</small>'
+        . ($r['s'] === 'doing' && $r['steps'] ? '<span class="dy-st">' . day_bar($r) . '<span>' . h($r['steps'][$r['e']]) . '</span></span>' : '') . (!empty($r['ptn']) ? '<small class="ptn-chip ' . $r['ptn'][0] . '">' . $r['ptn'][1] . '</small>' : '') . ($r['s'] === 'done' ? '<small class="dy-ok">' . (!empty($r['th']) ? 'Par un tiers' : ($r['end'] !== '' ? '<span>Terminé à</span> ' . h($r['end']) : 'Terminé')) . '</small>' : '') . '</span>'
         . '<span class="dy-r">' . ($r['need'] ? '<em class="need">' . $ask . '</em>' : ($r['who'] !== '' ? '<em class="notranslate">' . h($r['who']) . '</em>' : '')) . ($r['late'] ? '<em class="late">En retard</em>' : '') . ($r['s'] === 'done' && $r['rest'] !== '' ? '<em class="due">À encaisser</em>' : '') . '</span></button>';
 }
 /** Fiche ouverte au toucher. Les boutons ne font qu'appeler les pages existantes, qui vérifient le droit. */
@@ -107,6 +107,7 @@ function day_page(array $u): never {
     ensure_booking_schema();
     if (($u['role'] ?? '') !== 'gestion') { try { invoices_sweep(5); } catch (Throwable $e) {} }   // comme l'ancien accueil : une facture restée en route part ici
     $tm = ($_GET['j'] ?? '') === 'demain'; $t0 = today_ma(); $day = $tm ? ics_add_days($t0, 1) : $t0; $rows = day_rows($day);
+    if (function_exists('ptn_marks') && ptn_role($u)) { $pm = ptn_marks(array_column($rows, 'ref')); foreach ($rows as &$r0) if ($r0['ref'] !== '' && isset($pm[$r0['ref']]) && $pm[$r0['ref']]['st'] !== 'no') $r0['ptn'] = ptn_label($pm[$r0['ref']]); unset($r0); }   // déléguée à un partenaire : direction uniquement
     $drv = array_values(array_filter(tc_drivers(), fn($x) => empty($x['legacy']))); $ppl = cl_people();
     static $J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $chk = 0; try { $chk = (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND ' . RS_CHECK_SQL)->fetch()['c']; } catch (Throwable $e) {}

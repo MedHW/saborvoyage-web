@@ -63,7 +63,7 @@ if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($
 if ($path === '/cron/app') {
     if (!hash_equals(ical_token('cron-app'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
-    try { require_once $A . '/src/partner.php'; ptn_tick_all(); } catch (Throwable $e) {}   // sous-traitance : un délai dépassé passe le service au partenaire suivant
+    try { require_once $A . '/src/partner.php'; require_once $A . '/src/third.php'; ptn_tick_all(); } catch (Throwable $e) {}   // sous-traitance : un délai dépassé passe le service au partenaire suivant
     $r = app_tick(true); nt_meta_set('app_last', gmdate('Y-m-d H:i:s')); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
 if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
@@ -201,6 +201,13 @@ if (str_starts_with($path, '/app/api/')) {
         if (!app_can_add($au)) json_out(['error' => 'forbidden'], 403);
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''), (string)($in['role'] ?? 'driver'));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
+    }
+    if ($api === 'ptn/release' && $method === 'POST') {   // « Retirer la délégation » depuis la fiche de l'application : seulement un propriétaire lié à son compte d'administration, vérifié ici
+        $ad = app_owner_admin($au); if (!$ad) json_out(['error' => 'forbidden'], 403);
+        require_once $A . '/src/partner.php'; require_once $A . '/src/third.php'; if (!ptn_role($ad)) json_out(['error' => 'forbidden'], 403);
+        $ref = is_string($in['ref'] ?? null) && preg_match('/^SV-[A-Z0-9]{7}$/D', $in['ref']) ? $in['ref'] : ''; ensure_booking_schema();
+        $b = $ref !== '' ? booking_get($ref) : null; if (!$b) json_out(['error' => 'not_found'], 404);
+        $r = ptn_release($b, $ad); isset($r['err']) ? json_out(['error' => $r['err']], 409) : json_out(['ok' => true]);
     }
     if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
