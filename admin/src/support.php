@@ -110,6 +110,7 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     $do = (string)($_POST['do'] ?? '');
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path)) return $do === 'note';
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/chauffeur$#', $path)) return true;
+    if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/tiers$#', $path)) return in_array($do, ['set', 'undo'], true);   // géré par un tiers : vérifié dans third_api()
     if ($path === '/sur-mesure') return true;   // créer ou retirer un lien : vérifié dans quo_page()
     if ($path === '/prix') return in_array($do, ['price', 'pause', 'resume'], true);
     if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;

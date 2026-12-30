@@ -44,7 +44,7 @@ function amb_campaign_of(array $b): ?array {
 /** Encaissé réellement, en centimes : même règle que le tableau des ambassadeurs (solde sur place compris, remboursé déduit). */
 function amb_got(array $b): int {
     $base = max(0, (int)$b['total_c'] - (int)$b['refunded_c']);
-    return min($base, !empty($b['balance_paid_at']) ? $base : max(0, (int)$b['paid_c'] - (int)$b['refunded_c']));
+    return min($base, !empty($b['balance_paid_at']) && ($b['balance_how'] ?? '') !== 'third' ? $base : max(0, (int)$b['paid_c'] - (int)$b['refunded_c']));
 }
 /** Une ligne pour un jour, deux pour un séjour ou un aller-retour. */
 function amb_dates(array $b): array {
@@ -124,6 +124,7 @@ function amb_key(array $camp): string { return $camp['partner'] !== '' ? (string
 
 /** Tableau des ambassadeurs : [lignes, totaux]. Chaque ligne : montants en centimes. */
 function amb_report(): array {
+    ensure_collect_columns();
     amb_ensure();
     $camps = promo_comm_camps('unlimited=1 OR partner<>\'\' OR comm_bp>0');
     $exc = []; foreach (doc_all()['exc'] ?? [] as $x) $exc[$x['id']] = ($x['t'] ?? 'exc') === 'att' ? 'att' : 'exc';
@@ -134,7 +135,7 @@ function amb_report(): array {
         $r ??= ['name' => $k, 'codes' => [], 'bps' => [], 'clients' => [], 'n' => 0, 'by' => array_fill_keys(array_keys(AMB_KINDS), 0), 'paid_c' => 0, 'rest_c' => 0, 'saved_c' => 0, 'comm_c' => 0, 'last' => ''];
         $r['bps'][(int)$c['comm_bp']] = 1; $r['camp'] = (int)$c['id']; if ((string)$c['partner_email'] !== '') $r['mail'] = (string)$c['partner_email'];
         foreach (promo_codes_of((int)$c['id']) as $cd) $r['codes'][] = promo_show((string)$cd);
-        foreach (q("SELECT b.kind, b.item_id, b.email, b.total_c, b.paid_c, b.refunded_c, b.promo_c, b.balance_paid_at, b.paid_at FROM bookings b
+        foreach (q("SELECT b.kind, b.item_id, b.email, b.total_c, b.paid_c, b.refunded_c, b.promo_c, b.balance_paid_at, b.balance_how, b.paid_at FROM bookings b
                     WHERE b.status='paid' AND " . sql_real('b') . " AND b.promo_code IN (" . PROMO_CODES_OF_SQL . ")", [$c['id'], $c['id']])->fetchAll() as $b) {
             $base = max(0, (int)$b['total_c'] - (int)$b['refunded_c']);
             $got = amb_got($b);

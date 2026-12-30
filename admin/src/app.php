@@ -288,7 +288,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
     if (!$out) return [];
     $st = [];
     foreach (array_chunk(array_column($out, 'id'), 400) as $ch) foreach (q('SELECT * FROM app_svc WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $st[$r['ev']] = $r;
-    $now = app_now();
+    $now = app_now(); $th = third_map(array_column($out, 'id'));
     foreach ($out as &$e) {
         $r = $st[$e['id']] ?? null;
         $tset = (string)($r['t_set'] ?? '');
@@ -296,6 +296,7 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
         $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
         $e['cb'] = ($r['end_how'] ?? '') === 'cico' ? (string)($r['by_user'] ?? '') : ''; $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
+        if (isset($th[$e['id']])) { $e['state'] = 'done'; $e['end_how'] = 'third'; $e['ended_at'] = (string)$th[$e['id']]['at_ts']; }   // assuré par un tiers : ni chauffeur, ni retard, ni alerte
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
         $e['city'] = app_city($e);
         $e['at_pickup'] = false;

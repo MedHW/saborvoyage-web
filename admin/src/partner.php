@@ -287,6 +287,7 @@ function ptn_state(?array $o, string $lang): array {
 function ptn_create(array $b, array $u, $price, array $partners, string $descr, int $mins = 60): array {
     if (!ptn_role($u)) return ['err' => 'Seule la direction peut sous-traiter un service.'];
     if ($b['status'] !== 'paid') return ['err' => 'Seule une réservation payée peut être sous-traitée.'];
+    if (third_of((string)$b['ref'])) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
     $p = (int)preg_replace('/\D/', '', (string)$price);
     if ($p < 1 || $p > 1000000) return ['err' => 'Indiquez le montant versé au partenaire, en dirhams.'];
     $list = [];

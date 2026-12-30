@@ -883,6 +883,7 @@ function booking_get(string $ref): ?array {
 }
 /* ---------- Solde encaissé sur place (espèces, TPE, virement) ----------
    Une seule porte pour l'administration, l'application et la validation d'un service : la règle est ici, sur le serveur. */
+require_once __DIR__ . '/third.php';
 const B_COLLECT = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement'];
 function ensure_collect_columns(): void {
     static $ok = false; if ($ok) return; $ok = true;
@@ -892,7 +893,7 @@ function ensure_collect_columns(): void {
 }
 /** Marque le reste d'une réservation comme encaissé sur place. $by : ['id','username','name'] de la personne de la direction. $note : précision pour l'historique.
     Retourne ['ok' => message] ou ['err' => message]. N'encaisse jamais deux fois (UPDATE conditionnel). */
-function booking_collect(array $b, string $how, array $by, string $note = ''): array {
+function booking_collect(array $b, string $how, array $by, string $note = '', bool $bill = true): array {
     if (!isset(B_COLLECT[$how])) return ['err' => 'Choisissez le mode d\'encaissement.'];
     ensure_collect_columns(); $now = now_utc(); $rest = max(0, (int)$b['total_c'] - (int)$b['paid_c']);
     $who = mb_substr((string)(($by['name'] ?? '') ?: ($by['username'] ?? '')), 0, 80);
@@ -900,13 +901,14 @@ function booking_collect(array $b, string $how, array $by, string $note = ''): a
     if (!$n) return ['err' => 'Rien à encaisser : le solde est déjà marqué comme encaissé.'];
     audit('solde_encaisse', ['id' => $by['id'] ?? null, 'username' => (string)($by['username'] ?? '')], 'booking', (string)$b['ref'], money($rest, (string)($b['currency'] ?: 'MAD')) . ' encaissés sur place · ' . B_COLLECT[$how] . ($note !== '' ? ' · ' . $note : ''));
     $ok = 'Solde marqué comme encaissé.';
-    try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
+    if ($bill) try { ensure_bureau_schema(); invoice_after_payment(booking_get((string)$b['ref']), 'balance'); $ok .= ' La facture de solde est émise et envoyée au client.'; } catch (Throwable $e) { $ok .= ' La facture de solde n\'a pas pu être émise : voir Bureaucratie.'; }
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ok' => $ok];
 }
 /** Les DEUX comptes de l'argent, toujours séparés (30-dic, demande de Mohamed) :
     - Payzone : ce qui est passé par la passerelle (gateway = payzone), net des remboursements, daté par paid_at. C'est ce qui doit coller avec le relevé Payzone.
     - Hors Payzone : tout le reste, c'est-à-dire les soldes encaissés sur place (espèces, TPE, virement), datés par balance_paid_at, plus tout paiement en ligne d'une autre passerelle.
+    Un solde gardé par un tiers (balance_how = third) n'est jamais entré chez nous : dans aucun des deux comptes.
     Les réservations externes (Airbnb, Booking, iCal) ne portent aucun montant ici : elles ne comptent dans aucun des deux comptes.
     $kind : '' ou acc|exc|transfer. $test : true compte aussi les réservations TEST. Montants en centimes. */
 function money_split(string $from, string $to, string $kind = '', bool $test = false): array {
@@ -917,7 +919,7 @@ function money_split(string $from, string $to, string $kind = '', bool $test = f
     $pz = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND $pzc AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
     $oth = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
     $hand = array_fill_keys(array_keys(B_COLLECT), 0); $handN = 0;
-    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
+    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
         $h = isset(B_COLLECT[$r['h']]) ? $r['h'] : 'cash'; $hand[$h] += (int)$r['s']; $handN += (int)$r['n'];
     }
     return ['payzone' => $pz, 'other_online' => $oth, 'hand' => $hand, 'hand_total' => array_sum($hand), 'hand_n' => $handN, 'outside' => $oth + array_sum($hand)];
