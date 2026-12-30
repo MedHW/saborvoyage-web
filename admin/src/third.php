@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
 /* « Gérée par un tiers » (30-déc, demande de Mohamed) : le service a été assuré hors de la maison. Il quitte « À faire », ne demande plus de chauffeur,
-   et on note comment il a été encaissé. Réservé au propriétaire et au gestionnaire, vérifié ici.
+   et on note comment il a été encaissé. Ouvert au propriétaire, au gestionnaire et au rôle « gestion » (choix de Mohamed, 30-déc), vérifié ici ; les autres encaissements restent fermés à la gestion.
    L'argent ne compte qu'une fois : espèces, carte et virement passent par booking_collect() ; « third » (le tiers garde l'argent) solde la réservation
    sans rien ajouter à nos comptes ni émettre de facture. La facture de solde attend THIRD_WAIT minutes : jusque-là, l'annulation remet tout en place. */
 
 const THIRD_WAIT = 30;
 const THIRD_HOW = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement', 'third' => 'Le tiers garde l\'argent', 'none' => 'Pas encore encaissée'];
-function third_role(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function third_role(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function third_schema(): void {
     static $ok = false; if ($ok) return; $ok = true;
     db()->exec("CREATE TABLE IF NOT EXISTS svc_third (ev VARCHAR(64) NOT NULL PRIMARY KEY, ref VARCHAR(12) NOT NULL, how VARCHAR(10) NOT NULL DEFAULT '', took INT NOT NULL DEFAULT 0, drv VARCHAR(80) NOT NULL DEFAULT '', by_name VARCHAR(80) NOT NULL DEFAULT '', at_ts VARCHAR(19) NOT NULL)"

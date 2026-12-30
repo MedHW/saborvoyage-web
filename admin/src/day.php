@@ -91,7 +91,7 @@ function day_card(array $r, array $all, array $drv, array $ppl, bool $dir = fals
     $tel = preg_replace('/[^+\d]/', '', $r['phone']);
     return $o . '<div class="dy-ac"><a class="dy-go" href="/reservations/' . h($r['ref']) . '">Ouvrir la réservation</a>' . (strlen((string)$tel) > 6 ? '<a href="tel:' . h($tel) . '">Appeler</a><a href="https://wa.me/' . h(ltrim($tel, '+')) . '" target="_blank" rel="noopener">WhatsApp</a>' : '') . ($r['map'] !== '' ? '<a href="' . h($r['map']) . '" target="_blank" rel="noopener">Itinéraire</a>' : '') . '</div>' . ($dir ? day_third($r) : '') . '</div>';
 }
-/** « Gérée par un tiers » : direction seulement. Rien à payer : une touche. Sinon, comment elle a été encaissée. */
+/** « Gérée par un tiers » : direction et gestion. Rien à payer : une touche. Sinon, comment elle a été encaissée. */
 function day_third(array $r): string {
     if (!empty($r['th'])) return '<div class="dy-th"><button type="button" data-th="undo" data-ref="' . h($r['ref']) . '">Remettre à faire</button></div>';
     if (empty($r['can'])) return '';
