@@ -13,11 +13,7 @@ function gp_items(): array {
     $o = []; $all = doc_all();
     foreach ($all['acc'] ?? [] as $a) foreach ($a['units'] ?? [] as $un) if (isset($un['id'], $un['p']) && is_numeric($un['p'])) $o[] = ['key' => 'acc:' . $a['id'] . ':' . $un['id'], 'g' => 'Logements', 'n' => trim((string)($a['name'] ?? $a['id'])) . ' · ' . trim((string)($un['n'] ?? $un['id'])), 'p' => (int)$un['p']];
     foreach ($all['exc'] ?? [] as $e) if (isset($e['id']) && is_numeric($e['p'] ?? null)) $o[] = ['key' => 'exc:' . $e['id'], 'g' => 'Excursions', 'n' => trim((string)($e['n'] ?? $e['id'])), 'p' => (int)$e['p']];
-    foreach (['air' => 'Transfert aéroport', 'city' => 'Transfert ville'] as $tk => $tl) {
-        $d = doc_get('tarif', $tk); if (!is_array($d)) continue;
-        foreach ($d['bands'] ?? [] as $i => $bd) foreach (GP_VEH as $v => $vl) if (is_numeric($bd['p'][$v] ?? null) && (float)$bd['p'][$v] > 0) $o[] = ['key' => "tb:$tk:$i:$v", 'g' => 'Transferts', 'n' => $tl . ' · jusqu\'à ' . (int)($bd['km'] ?? 0) . ' km · ' . $vl, 'p' => (int)round((float)$bd['p'][$v])];
-    }
-    if (function_exists('chauf_conf')) foreach (chauf_conf()['cities'] as $r) foreach (CHAUF_LABEL as $dur => $dl) if ($r['p'][$dur] !== null) $o[] = ['key' => 'ch:' . $r['city'] . ':' . $dur, 'g' => 'Chauffeur privé', 'n' => $r['city'] . ' · ' . $dl, 'p' => (int)round($r['p'][$dur])];
+    // Transferts et chauffeur privé : leurs prix ne se changent pas ici (décision de Mohamed, 30-déc). Seule la pause est permise.
     if (function_exists('rent_conf')) foreach (rent_conf()['cats'] as $id => $c) foreach (['auto' => 'automatique', 'man' => 'manuelle'] as $f => $fl) if ($c[$f] !== null) $o[] = ['key' => "rc:$id:$f", 'g' => 'Location de voitures', 'n' => $c['n'] . ' · boîte ' . $fl . ' (par 24 h)', 'p' => (int)round($c[$f])];
     return $o;
 }

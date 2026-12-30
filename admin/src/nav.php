@@ -23,6 +23,7 @@ function n3_tree(array $u): array {
     $tree = [
         ['jour', 'Jour', [
             ['Accueil', [$t('/', 'Accueil')]],
+            ['Aujourd\'hui', [$t('/aujourdhui', 'Aujourd\'hui', 0, $role === 'gestion')]],
             ['Calendrier', [$t('/calendriers', 'Calendrier')]],
             ['Notifications', [$t('/notifications', 'Notifications', 0, $own)]],
             ['À faire', [$t('/taches', 'Tâches'), $t('/a-venir', 'Mises à jour en attente')]],
