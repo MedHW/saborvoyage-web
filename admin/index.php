@@ -12,6 +12,7 @@ require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
+require __DIR__ . '/src/prix.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
@@ -413,6 +414,7 @@ if ($path === '/live.json') {
 team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);
+gst_gate($u, $path, $method);
 if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
     if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'Session expirée.'], 403);
@@ -629,7 +631,11 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 if ($path === '/clients') clients_page($u);
 if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+<<<<<<< HEAD
 if ($path === '/sur-mesure') quo_page($u, $method);   // direction et gestion uniquement (vérifié dedans)
+=======
+if ($path === '/prix') prix_route($u, $path, $method);
+>>>>>>> 4e672d88feb1b87243fbb2d04ce0fd12196a671a
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);

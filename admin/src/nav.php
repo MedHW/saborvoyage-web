@@ -17,12 +17,13 @@ function n3_i(string $k, int $s = 20): string { return '<svg viewBox="0 0 24 24"
 /** Arbre du menu pour CE compte : [id, nom, [[section, [[href, onglet, pastille], …]], …]]. Rien d'interdit n'y figure. */
 function n3_tree(array $u): array {
     $role = (string)($u['role'] ?? ''); $own = $role === 'owner'; $rcp = $role === 'reception';
-    $can = fn(string $p) => sup_allows($u, sup_section_of($p)) && rcp_page($u, $p);
+    $can = fn(string $p) => sup_allows($u, sup_section_of($p)) && rcp_page($u, $p) && gst_page($u, $p);
     $n = function (string $p, callable $f) use ($can) { if (!$can($p)) return 0; try { return (int)$f(); } catch (Throwable $e) { return 0; } };
     $t = fn(string $href, string $label, int $badge = 0, bool $ok = true) => $ok && $can($href) ? [$href, $label, $badge] : null;
     $tree = [
         ['jour', 'Jour', [
             ['Accueil', [$t('/', 'Accueil')]],
+            ['Aujourd\'hui', [$t('/aujourdhui', 'Aujourd\'hui', 0, $role === 'gestion')]],
             ['Calendrier', [$t('/calendriers', 'Calendrier')]],
             ['Notifications', [$t('/notifications', 'Notifications', 0, $own)]],
             ['À faire', [$t('/taches', 'Tâches'), $t('/a-venir', 'Mises à jour en attente')]],
@@ -37,6 +38,7 @@ function n3_tree(array $u): array {
             [$rcp ? 'Logements' : 'Contenu du site', [$t('/contenu', $rcp ? 'Logements' : 'Contenu du site')]],
             ['Chauffeur privé', [$t('/chauffeur', 'Chauffeur privé')]],
             ['Location de voitures', [$t('/location', 'Location de voitures')]],
+            ['Prix rapides', [$t('/prix', 'Prix et pauses', 0, $role === 'gestion' || $own)]],
             ['Promotions', [$t('/offres-flash', 'Offres flash', 0, $own || $role === 'manager'), $t('/promos', 'Codes promo')]],
         ]],
         ['terrain', 'Terrain', [
@@ -108,7 +110,7 @@ function topbar(array $u, string $cur = ''): string {
     return '<script>if(self!==top)document.body.classList.add("emb")</script>'
       . '<header class="n3"><div class="n3-b"><a class="n3-logo" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a>'
       . '<button type="button" class="n3-mb" data-n3menu aria-label="Menu">' . n3_i('menu') . '</button>'
-      . '<nav class="n3-g" aria-label="Groupes">' . $gs . '</nav><div class="n3-u"><button type="button" class="n3-ib" data-n3find aria-label="Rechercher">' . n3_i('s') . '</button>'
+      . '<nav class="n3-g" aria-label="Groupes">' . $gs . '</nav><div class="n3-u">' . (($u['role'] ?? '') === 'gestion' ? '' : '<button type="button" class="n3-ib" data-n3find aria-label="Rechercher">' . n3_i('s') . '</button>')
       . ($own ? '<a class="n3-ib" id="n3-bell" href="/notifications" aria-label="Notifications">' . n3_i('bell') . $nb($new) . '</a>' : '') . n3_who($u) . '</div></div>'
       . ($sec !== '' ? '<nav class="n3-s" aria-label="Sections">' . $sec . '</nav>' : '') . '</header>'
       . ($tab !== '' ? '<nav class="n3-t" aria-label="Onglets"><div>' . $tab . '</div></nav>' : '')

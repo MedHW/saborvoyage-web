@@ -42,6 +42,21 @@ function clean_route(array $u, string $path, string $method): never {
                 q("UPDATE cl_issue SET solved_at=?, solved_by=? WHERE id=? AND apt=? AND solved_at=''", [cl_now(), $by['username'], (int)($_POST['id'] ?? 0), $k]);
                 audit('apt_probleme_resolu', $by, 'cl_issue', $k, (string)(int)($_POST['id'] ?? 0)); app_rev_bump(); cl_back('/appartements/fiche?k=' . rawurlencode($k), 'Problème marqué résolu.');
             }
+            if ($do === 'mark_ready' || $do === 'mark_clean' || $do === 'issue') {   // Gestion : un geste (30-déc). L'état reste CALCULÉ par cl_state(), on ajoute seulement ce qui le fait changer.
+                $day = today_ma(); $now = cl_now();
+                if ($do === 'mark_ready') {
+                    q("UPDATE cl_task SET state='done', stage='issues', end_at=? WHERE apt=? AND day=? AND state IN ('todo','doing')", [$now, $k, $day]);
+                    if (!q("SELECT 1 FROM cl_task WHERE apt=? AND day=? AND state='done'", [$k, $day])->fetch()) q("INSERT INTO cl_task (apt,day,t_from,t_to,uid,state,stage,end_at,by_user,created_at) VALUES (?,?,?,?,0,'done','issues',?,?,?)", [$k, $day, '', '', $now, $by['username'], $now]);
+                    audit('apt_pret', $by, 'cl_task', $k, 'Marqué propre et prêt'); app_rev_bump(); cl_back('/appartements/fiche?k=' . rawurlencode($k), 'Marqué propre et prêt.');
+                }
+                if ($do === 'mark_clean') {
+                    if (!q("SELECT 1 FROM cl_task WHERE apt=? AND day=? AND state IN ('todo','doing')", [$k, $day])->fetch()) cl_task_create($by, $k, $day, '08:00', '20:00', 0);
+                    cl_back('/appartements/fiche?k=' . rawurlencode($k), 'Marqué à nettoyer.');
+                }
+                $n = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 400); if ($n === '') cl_back('/appartements/fiche?k=' . rawurlencode($k), 'Écrivez quelques mots.');
+                q('INSERT INTO cl_issue (task_id,apt,kinds,note,block,by_user,created_at) VALUES (0,?,?,?,0,?,?)', [$k, 'other', $n, $by['username'], $now]);
+                audit('apt_probleme', $by, 'cl_issue', $k, $n); app_rev_bump(); cl_back('/appartements/fiche?k=' . rawurlencode($k), 'Problème signalé.');
+            }
             if ($do === 'block') {
                 $n = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 400);
                 q('INSERT INTO cl_issue (task_id,apt,kinds,note,block,by_user,created_at) VALUES (0,?,?,?,1,?,?)', [$k, 'other', $n !== '' ? $n : 'Désactivé par la direction', $by['username'], cl_now()]);
@@ -90,6 +105,8 @@ function clean_route(array $u, string $path, string $method): never {
         if (!isset($apts[$k])) { http_response_code(404); page('Introuvable', '<main class="pn"><p>Appartement inconnu.</p></main>'); }
         $a = $apts[$k]; $st = cl_state($k); $row = cl_apt_row($k); $cfg = cl_cfg(); $to = '/appartements/fiche?k=' . rawurlencode($k);
         $h = cl_css() . '<p><a href="/appartements">‹ Appartements</a></p>' . $msg . '<div class="cl-l"><div class="r" style="display:flex;align-items:center;gap:14px;margin:0 0 12px">' . $ph($a) . '<div><h1 style="margin:0">' . h($a['res'] . ' · ' . $a['name']) . '</h1><span class="st st-' . h($st['state']) . '">' . h(CL_STATE_LBL[$st['state']]) . '</span> <small>' . ($st['state'] === 'occupied' ? 'Départ le ' . h(cl_fdate($st['until'])) : ($st['next'] !== '' ? 'Prochaine arrivée le ' . h(cl_fdate($st['next'])) : 'Aucune arrivée prévue')) . '</small></div></div></div>';
+        $h .= '<style>.cl-big button{all:revert;font:inherit;font-size:17px;font-weight:600;padding:14px 18px;border-radius:12px;border:1px solid #1b1a17;background:#1b1a17;color:#fff;min-height:48px;cursor:pointer}.cl-big button.alt{background:#fff;color:#1b1a17}.cl-big input{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid #cfc6b6;margin:6px 0}.cl-big form{display:block;margin:10px 0}</style><div class="cl-card cl-big"><h2>État de l\'appartement</h2><div class="cl-row">' . cl_form('mark_ready', '', '<button>Propre et prêt</button>', $to) . cl_form('mark_clean', '', '<button class="alt">À nettoyer</button>', $to) . '</div>'
+            . cl_form('issue', '', '<input name="note" maxlength="400" placeholder="Quel problème ? (quelques mots)" required><button>Signaler un problème</button>', $to) . '</div>';
         $eqH = ''; foreach ($cfg['equipment'] as $e) $eqH .= '<label><input type="checkbox" name="eq[]" value="' . h($e['k']) . '"' . (in_array($e['k'], $row['eq'], true) ? ' checked' : '') . '> ' . h($e['l'][0]) . '</label>';
         $h .= '<form method="post" action="' . h($to) . '" class="cl-card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="save"><h2>Ce que contient cet appartement</h2><p><small>Chaque équipement coché ajoute son contrôle au ménage.</small></p><div class="cl-g">' . $eqH . '</div>'
             . '<div class="cl-row"><label class="cl-w">Accès (visible par la personne de ménage le jour du ménage)<input class="cl-w" name="access" maxlength="300" value="' . h($row['access']) . '"></label></div>'
@@ -123,7 +140,7 @@ function clean_route(array $u, string $path, string $method): never {
         shell($u, 'apt', 'Réglages du ménage', $h);
     }
     /* liste */
-    $stL = cl_stage_lbl(); $h = cl_css() . '<h1>Appartements</h1>' . $msg . '<div class="cl-top"><a href="/appartements/reglages">Réglages</a>' . cl_form('plan', '', '<button>Proposer les ménages de la semaine</button>', '/appartements/planifier') . '</div><div class="cl-l">';
+    $stL = cl_stage_lbl(); $h = cl_css() . '<h1>Appartements</h1>' . $msg . '<div class="cl-top">' . (($u['role'] ?? '') === 'gestion' ? '' : '<a href="/appartements/reglages">Réglages</a>') . cl_form('plan', '', '<button>Proposer les ménages de la semaine</button>', '/appartements/planifier') . '</div><div class="cl-l">';
     foreach ($apts as $key => $a) {
         $st = cl_state($key);
         $line = $st['state'] === 'occupied' ? 'Sort le ' . cl_fdate($st['until']) : ($st['next'] !== '' ? 'Libre · prochaine entrée le ' . cl_fdate($st['next']) : 'Libre');

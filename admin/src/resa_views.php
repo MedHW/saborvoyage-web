@@ -166,7 +166,7 @@ function resa_list(array $u): never {
       . '<form class="rs-flt" method="get">' . ($f['s'] !== '' ? '<input type="hidden" name="s" value="' . h($f['s']) . '">' : '')
       . '<input class="q" type="search" name="q" placeholder="Rechercher : nom, référence, téléphone, e-mail…" value="' . h($f['q']) . '"><select name="k" aria-label="Type">' . $opt(B_KIND, $f['k'], 'Tous les services') . '</select>'
       . '<button class="sv-btn">Filtrer</button>'
-      . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '')
+      . (can_edit($u) && ($u['role'] ?? '') !== 'gestion' ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '')
       . '<details class="rs-more"' . ($f['from'] !== '' || $f['to'] !== '' || $f['test'] ? ' open' : '') . '><summary>Plus de filtres</summary><div class="rs-dates"><label>Créée du <input type="date" name="from" value="' . h($f['from']) . '"></label><label>au <input type="date" name="to" value="' . h($f['to']) . '"></label><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label></div></details></form>'
       . '<p class="rs-count">' . $tot . ' réservation' . ($tot > 1 ? 's' : '') . '</p>'
       . ($tot ? '<div class="rs-list"><div class="rs-hd"><span>Réservation</span><span>Client</span><span>Service</span><span>Date</span><span>Montant</span><span>État</span></div>' . $rows . '</div>' : $empty) . $pager . '</div>' . rs_js());
@@ -245,7 +245,7 @@ function resa_detail(array $u, string $ref): never {
         header('Location: /reservations/' . $ref, true, 303); exit;
     }
     $fl = rs_flash_take();
-    $ed = can_edit($u); $d = $b['d'];
+    $gst = ($u['role'] ?? '') === 'gestion'; $ed = can_edit($u) && !$gst; $d = $b['d'];   // Gestion : lit, laisse une note, attribue ; ni encaissement ni annulation ni remboursement
     [$sk, $slbl, $snote] = rs_state($b);
     $bal = balance_c($b);
     $btn = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post"' . ($conf ? ' data-c="' . h($conf) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
@@ -332,13 +332,13 @@ function resa_detail(array $u, string $ref): never {
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
       . $ptnBlk . svc_block($u, $b) . $collect . $declH
-      . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
+      . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed && !$gst ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'
       . '<i class="rs-bar big"><u style="width:' . $pct . '%"></u></i>' . $dl($pay) . '</section>'
       . '<section class="rs-card"><h2>Réservation</h2>' . $dl($svc) . '</section>'
       . '<section class="rs-card"><h2>Client</h2>' . $dl($cli) . '</section></div>'
-      . ($ed ? '<form method="post" class="rs-card rs-notef"><h2>Note interne</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><textarea name="note" rows="3" maxlength="1000" placeholder="Visible seulement par l\'équipe">' . h($b['note']) . '</textarea><button class="sv-btn ghost">Enregistrer la note</button></form>'
+      . ($ed || $gst ? '<form method="post" class="rs-card rs-notef"><h2>Note interne</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><textarea name="note" rows="3" maxlength="1000" placeholder="Visible seulement par l\'équipe">' . h($b['note']) . '</textarea><button class="sv-btn ghost">Enregistrer la note</button></form>'
         : ($b['note'] ? '<section class="rs-card"><h2>Note interne</h2><p>' . nl2br(h($b['note'])) . '</p></section>' : ''))
       . '<section class="rs-card"><h2>Ce que la passerelle a renvoyé</h2><div class="tw"><table class="rs-tx"><thead><tr><th>Date</th><th>Résultat</th><th class="num">Montant</th><th>Transaction</th></tr></thead><tbody>' . ($tx ?: '<tr><td colspan="4" class="mute">Aucun retour de la passerelle pour l\'instant.</td></tr>') . '</tbody></table></div></section>'
       . '<section class="rs-card"><h2>Historique</h2><ol class="rs-tl">' . ($ev ?: '<li><span>Aucun événement.</span></li>') . '</ol></section></div>' . rs_js());
