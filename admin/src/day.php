@@ -81,6 +81,7 @@ function day_card(array $r, array $all, array $drv, array $ppl, bool $dir = fals
         else foreach ($drv as $x) { $any = true; $busy = '';
             foreach ($all as $z) if ($z['id'] !== $r['id'] && $z['who'] === $x['name'] && $z['s'] !== 'done' && preg_match('/^\d\d:\d\d$/', $z['t']) && preg_match('/^\d\d:\d\d$/', $r['t']) && abs((int)substr($z['t'], 0, 2) * 60 + (int)substr($z['t'], 3) - (int)substr($r['t'], 0, 2) * 60 - (int)substr($r['t'], 3)) < 180) { $busy = $z['t']; break; }
             $o .= '<button type="button" class="' . ($x['name'] === $r['who'] ? 'on' : '') . '" data-ev="' . h($r['id']) . '" data-ref="' . h($r['ref']) . '" data-who="' . h($x['name']) . '" data-old="' . h($r['who']) . '"' . (!empty($r['th']) ? ' data-back="1"' : '') . '><b class="notranslate">' . h($x['name']) . '</b>' . ($busy !== '' && $x['name'] !== $r['who'] ? '<small>Déjà pris à ' . h($busy) . '</small>' : '') . '</button>'; }
+        if (!$task && $r['who'] !== '') $o .= '<button type="button" class="rm" data-ev="' . h($r['id']) . '" data-ref="' . h($r['ref']) . '" data-who="" data-old="' . h($r['who']) . '">Retirer le chauffeur</button>';
         $o .= ($any ? '' : '<span>' . ($task ? 'Aucun compte Ménage.' : 'Aucun chauffeur enregistré.') . '</span>') . '</div></div>';
     } elseif ($r['who'] !== '') $o .= '<div class="dy-ln"><small>' . (isset($r['task']) ? 'Ménage' : 'Chauffeur') . '</small><b class="notranslate">' . h($r['who']) . '</b></div>';
     if (!empty($r['th'])) $o .= '<div class="dy-ln"><small>Service</small><b>Géré par un tiers</b></div>';

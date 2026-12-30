@@ -203,3 +203,6 @@ body.ui .rs-top.wph{min-height:190px;box-sizing:border-box;padding:24px;border:0
 @media(max-width:899px){body.ui .n3-mb.up{display:grid}body.ui .n3-logo~.n3-mb.up{order:3;margin-right:-2px}
   .rs-h p,.rs-sub:has(+.rs-tabs),.rs-kp>div:nth-child(n+3){display:none}body.ui .rs-row.wph .c-cli{order:0;grid-column:1/-1}body.ui .rs-row.wph .c-cli b{font-size:16.5px}body.ui .rs-row.wph :is(.c-cli small,.c-svc .k,.c-ref){display:none}}
 body.emb .n3-mb.up{order:0}
+
+dialog.n3-ask{box-sizing:border-box;margin:auto;width:min(400px,calc(100vw - 32px));padding:24px;border:0;border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 24px 60px #0005}dialog.n3-ask::backdrop{background:#0008}
+.n3-ask p{margin:0 0 20px;font-size:17px;line-height:1.45;font-weight:600}.n3-ask div{display:grid;grid-template-columns:1fr 1fr;gap:8px}body.ui .n3-ask button{min-height:52px;padding:8px 12px;border:0;border-radius:12px;background:#eceff3;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}body.ui .n3-ask button.y{background:var(--ink);color:#fff}

@@ -19,7 +19,7 @@
   function assign(ref, ev, who, old, back, own) {
     dlg.classList.add('w');
     return fetch('/reservations/' + ref + '/chauffeur', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: root().dataset.csrf, ev: ev, who: who, back: own ? 1 : 0 }) }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j.ok) return say('', j.error || 'Erreur'); return reload().then(function () { back ? say('', 'Changement annulé') : say(who, 'est prévenu', function () { assign(ref, ev, old, who, true); }); });
+      if (!j.ok) return say('', j.error || 'Erreur'); return reload().then(function () { back ? say('', 'Changement annulé') : say(who, who ? 'est prévenu' : 'Chauffeur retiré', function () { assign(ref, ev, old, who, true); }); });
     }).catch(function () { say('', 'Pas de réseau. Réessayez.'); }).then(function () { dlg.classList.remove('w'); });
   }
   function post(url, o, ok) {
