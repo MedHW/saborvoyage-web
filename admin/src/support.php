@@ -104,7 +104,7 @@ function sup_gate(array $u, string $path): void {
 function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
     static $get = ['/', '/aujourdhui', '/sur-mesure', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
-        '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/account', '/logout'];
+        '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
     if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
     if ($method !== 'POST') return false;
     $do = (string)($_POST['do'] ?? '');

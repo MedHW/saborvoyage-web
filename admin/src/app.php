@@ -619,7 +619,7 @@ function app_day_payload(array $u, string $day): array {
    Rien de nouveau n'est enregistré : le journal se lit dans ce que l'application garde déjà (réservations, modifications, attributions,
    services commencés, terminés et validés, messages, alertes). Jour = jour du Maroc. Réservé à la propriété (app_feed_ok, vérifié par l'appelant ET ici).
    Messages : seulement les conversations de la personne connectée (elles sont individuelles : personne d'autre ne les lit, pas même la propriété). */
-const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq'];
+const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq', 'ptn'];   // ptn : réponse d'un partenaire (direction qui voit les montants, voir ptn_event)
 const APP_FEED_MAX = 400;
 function app_feed(array $u, string $day): array {
     if (!app_feed_ok($u)) return ['day' => $day, 'today' => today_ma(), 'events' => []];

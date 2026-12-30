@@ -617,6 +617,7 @@ if ($path === '/stats/export') { if (!can_edit($u)) json_out(['error' => 'forbid
 if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tables' => st_dictionary()]);
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
+if ($path === '/reservations/delegations.json' && $method === 'GET') ptn_live_api($u);   // avis en direct : direction et gestion (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/tiers$#', $path, $pm) && $method === 'POST') third_api($u, $pm[1]);   // direction et gestion (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/chauffeur$#', $path, $pm) && $method === 'POST') svc_api($u, $pm[1]);   // direction uniquement (vérifié dedans)

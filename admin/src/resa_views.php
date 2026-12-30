@@ -361,7 +361,7 @@ function resa_detail(array $u, string $ref): never {
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
-      . $ptnBlk . third_block($u, $b) . svc_block($u, $b)
+      . $ptnBlk . (function_exists('ptn_live_tag') ? ptn_live_tag($u, $ref) : '') . third_block($u, $b) . svc_block($u, $b)
       . ($tiles !== '' ? '<nav class="rs-qs" aria-label="Actions">' . $tiles . '</nav>' . $pans : '') . $declH
        . (!$ed && !$gst ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-fold"><details class="rs-card" open><summary>Réservation</summary>' . $dl($svc) . '</details>'
