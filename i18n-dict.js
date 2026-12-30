@@ -712,6 +712,7 @@ const rules=[
 /* excursions et attractions */
  [/^De (\d+) à (\d+) personnes\.?$/,m=>["From "+m[1]+" to "+m[2]+" people"+(m[0].endsWith('.')?'.':''),"De "+m[1]+" a "+m[2]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^Jusqu'à (\d+) personnes\.?$/,m=>["Up to "+m[1]+" people"+(m[0].endsWith('.')?'.':''),"Hasta "+m[1]+" personas"+(m[0].endsWith('.')?'.':'')]],
+ [/^Minimum (\d+) personnes\.?$/,m=>["Minimum "+m[1]+" people"+(m[0].endsWith('.')?'.':''),"Mínimo "+m[1]+" personas"+(m[0].endsWith('.')?'.':'')]],
  [/^(Prix )?pour 1 (?:à (\d+) personnes|personne)$/,m=>[(m[1]?'Price for ':'for ')+(m[2]?'1 to '+m[2]+' people':'1 person'),(m[1]?'Precio para ':'para ')+(m[2]?'1 a '+m[2]+' personas':'1 persona')]],
  [/^Plus que (\d+) places ce jour-là\.$/,m=>['Only '+m[1]+' places left that day.','Quedan '+m[1]+' plazas ese día.']],
  [/^Il reste environ (\d+) % des places ce jour-là\.$/,m=>['About '+m[1]+'% of places left that day.','Queda alrededor del '+m[1]+' % de las plazas ese día.']],
