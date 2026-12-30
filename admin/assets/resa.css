@@ -211,3 +211,13 @@ body.ui .svc-as .svc-pick button{width:100%;min-height:56px;padding:8px 14px;bor
 .ptn-h2{font-size:15px;font-weight:600;color:#55585e;margin:16px 0 0}
 .ptn-d .ptn-mins{margin:8px 0}
 .ptn-body>*,.ptn-opt>div>*{min-width:0;max-width:100%;box-sizing:border-box}.ptn-card{min-width:0}.ptn-list{grid-template-columns:minmax(0,1fr)}
+/* Fiche : quatre gestes, un panneau à la fois, le détail replié */
+.rs-qs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:0 0 14px}
+body.ui .rs-qs .rs-q{display:grid;justify-items:center;align-content:center;gap:6px;min-height:84px;padding:8px 4px;border:0;border-radius:16px;background:#fff;color:var(--ink);font-size:14.5px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}body.ui .rs-qs .rs-q[aria-expanded=true]{background:#0c0c0d;color:#fff}
+.rs-p{margin:0 0 14px;padding:14px;border-radius:16px;background:#fff}.rs-p[hidden]{display:none}.rs-p .rs-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin:0}.rs-p .rs-acts form,.rs-p .rs-acts .sv-btn{width:100%}
+body.ui .rs-p .sv-btn{min-height:52px;justify-content:flex-start;padding:0 16px;border:0;border-radius:12px;background:#eceff3;color:var(--ink);font-size:16px;font-weight:600;text-align:left}body.ui .rs-p .rs-col{border:0;margin:0;padding:0;background:none}body.ui .rs-p .rs-col .sv-btn{justify-content:center}body.ui .rs-p .rs-col .sv-btn:first-child{background:#F2B705;color:#0c0c0d}
+.rs-t3{grid-column:1/-1}.rs-t3 p{margin:8px 0;font-weight:600}.rs-t3 span{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rs-fold>.rs-card>summary{cursor:pointer;min-height:32px;display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:650;list-style:none}.rs-fold>.rs-card>summary::-webkit-details-marker{display:none}.rs-fold>.rs-card>summary::after{content:"";width:9px;height:9px;margin-right:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}.rs-fold>.rs-card[open]>summary::after{transform:rotate(225deg)}.rs-fold>.rs-card[open]>summary{margin-bottom:10px}
+.rs-top .rs-w{display:block;font-size:16px;font-weight:600}
+body.ui .rs-p .sv-btn,body.ui .rs-p .sv-btn:not(.ghost){color:var(--ink)!important}
+.rs-top.wph{margin-bottom:14px}body.ui .rs-qs .rs-q{box-sizing:border-box;margin:0;line-height:1.25;height:100%}

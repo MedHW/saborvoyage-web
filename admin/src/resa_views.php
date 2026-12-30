@@ -187,6 +187,10 @@ function resa_list(array $u): never {
       . '<p class="rs-count">' . $tot . ' réservation' . ($tot > 1 ? 's' : '') . '</p>'
       . ($tot ? '<div class="rs-list"><div class="rs-hd"><span>Réservation</span><span>Client</span><span>Service</span><span>Date</span><span>Montant</span><span>État</span></div>' . $rows . '</div>' : $empty) . $pager . '</div>' . rs_js());
 }
+function rs_ic(string $k): string {
+    $p = ['send' => '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>', 'pay' => '<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/>', 'msg' => '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z"/>', 'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>'][$k] ?? '';
+    return '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p . '</svg>';
+}
 function rs_js(): string {
     return '<script>document.addEventListener("submit",function(e){var f=e.target,c=f.getAttribute("data-c");if(c&&!confirm(c)){e.preventDefault();return}var b=f.querySelector("button");if(b&&!e.defaultPrevented)setTimeout(function(){b.disabled=true},0)});</script>';
 }
@@ -265,24 +269,23 @@ function resa_detail(array $u, string $ref): never {
     [$sk, $slbl, $snote] = rs_state($b);
     $bal = balance_c($b);
     $btn = fn(string $do, string $label, string $cls = 'sv-btn ghost', string $conf = '') => '<form method="post"' . ($conf ? ' data-c="' . h($conf) . '"' : '') . '><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . $do . '"><button class="' . $cls . '">' . $label . '</button></form>';
-    $acts = '';
+    $acts = $ctc = '';
     [$ptnBlk, $ptnBtn] = function_exists('ptn_resa_block') ? ptn_resa_block($u, $b) : ['', ''];   // sous-traitance : direction uniquement (bloc d'état + bouton)
     if ($ed) {
         if ($b['status'] === 'paid') { ensure_done_column(); $dn = q('SELECT done_at FROM bookings WHERE id=?', [$b['id']])->fetch()['done_at'] ?? null; $acts .= $dn === null ? $btn('done', 'Marquer le service comme réalisé', 'sv-btn', 'Confirmer que le service (séjour, excursion ou transfert) a bien été effectué ?') : $btn('undone', 'Service réalisé le ' . h(substr((string)$dn, 0, 10)) . ' · annuler', 'sv-btn ghost', 'Remettre ce service « à réaliser » ?'); }
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('check', 'Vérifier auprès de Payzone');
         if (dgm_role_view($u)) $acts .= '<a class="sv-btn ghost" href="/modifications/' . h($ref) . '">' . (dgm_role_manual($u) && $b['status'] === 'paid' ? 'Modifier ou annuler' : 'Modifications') . (($nm = count(dgm_list($ref))) ? ' (' . $nm . ')' : '') . '</a>';
-        $acts .= $ptnBtn;
         if (in_array($b['status'], ['paid', 'cancelled'], true) && (int)$b['paid_c'] > 0 && !dgm_kept($b)) $acts .= $btn('refund', 'J\'ai remboursé le client', 'sv-btn ghost', 'Confirmer que le remboursement a bien été fait dans l\'espace Payzone ? Un avoir sera émis.');
         if (!b_test($b)) $acts .= $btn('mark_test', 'Marquer comme TEST', 'sv-btn ghost', 'Marquer cette réservation comme TEST (paiement fait avec les identifiants de test) ? Elle sortira de la comptabilité, des statistiques réelles et des exports.');
         elseif ($b['gateway'] !== 'sandbox') $acts .= $btn('unmark_test', 'Retirer la marque TEST', 'sv-btn ghost', 'Cette réservation redeviendra réelle et comptera dans la comptabilité. Confirmer ?');
         if (b_test($b)) { try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) if ($i0['type'] === 'FA' && !$i0['test'] && (int)$i0['ttc_c'] - invoice_credited($i0['number']) > 0) { $acts .= $btn('test_credit', 'Annuler les factures par avoir', 'sv-btn', 'Émettre un avoir pour la facture de la série réelle de cette réservation de test ? La facture et l\'avoir resteront dans la numérotation, sans trou. Action définitive.'); break; } } catch (Throwable $e) {} }
         if ($b['status'] === 'paid') { $nInv = 0; try { ensure_bureau_schema(); $nInv = count(invoices_of($b)); } catch (Throwable $e) {} $acts .= $btn('invoice', $nInv ? 'Renvoyer / vérifier la facture' : 'Émettre la facture', $nInv ? 'sv-btn ghost' : 'sv-btn', $nInv ? '' : 'Émettre maintenant la facture de cette réservation payée et l\'envoyer au client ?'); }
-        if ($b['status'] === 'paid') $acts .= $btn('remind_test', 'Rappel de la veille : m\'envoyer un test', 'sv-btn ghost') . $btn('remind', 'Envoyer le rappel au client maintenant', 'sv-btn ghost', 'Envoyer maintenant le rappel de la veille à ' . $b['email'] . ' ?');
+        if ($b['status'] === 'paid') $ctc .= $btn('remind_test', 'Rappel de la veille : m\'envoyer un test', 'sv-btn ghost') . $btn('remind', 'Envoyer le rappel au client maintenant', 'sv-btn ghost', 'Envoyer maintenant le rappel de la veille à ' . $b['email'] . ' ?');
         if (in_array($b['status'], ['pending', 'failed'], true)) $acts .= $btn('cancel', 'Annuler la réservation', 'sv-btn danger-o', 'Annuler cette réservation et libérer les dates ?');
     }
     if ($b['status'] === 'paid') { $wc = wa_link($b, wa_confirm_text($b)); $lg = rem_legs($b); $wr = $lg ? wa_link($b, rem_text_plain(rem_content($b, (string)reset($lg)), $b, true)) : null;
-        if ($wc) $acts .= '<a class="sv-btn ghost" href="' . h($wc) . '" target="_blank" rel="noopener">Confirmation par WhatsApp</a>';
-        if ($wr) $acts .= '<a class="sv-btn ghost" href="' . h($wr) . '" target="_blank" rel="noopener">Rappel par WhatsApp</a>'; }
+        if ($wc) $ctc .= '<a class="sv-btn ghost" href="' . h($wc) . '" target="_blank" rel="noopener">Confirmation par WhatsApp</a>';
+        if ($wr) $ctc .= '<a class="sv-btn ghost" href="' . h($wr) . '" target="_blank" rel="noopener">Rappel par WhatsApp</a>'; }
     // cobro en mano: importe a la vista y un botón por forma de cobro (un solo gesto, con confirmación)
     $collect = '';
     if ($ed && $bal > 0) {
@@ -299,6 +302,17 @@ function resa_detail(array $u, string $ref): never {
           . ($x['status'] === 'sent' && function_exists('suivi_ok') && suivi_ok($u) ? '<a class="tg warn" href="/suivi?s=sent">à valider</a>' : '<i class="tg ' . $stt[1] . '">' . h($stt[0]) . '</i>') . '</li>';
     }
     if ($declH !== '') $declH = '<section class="rs-decl"><h2>Déclaré par le chauffeur</h2><ul>' . $declH . '</ul>' . ($bal > 0 ? '<p>La réservation passe « encaissée » toute seule quand le service est validé et que tout le reste a été encaissé.</p>' : '') . '</section>';
+    /* Gestes : quatre au plus, le reste rangé dans « Plus ». Chaque panneau n'existe que si la personne y a droit ; le serveur revérifie à l'envoi. */
+    $tl = preg_replace('/[^+\d]/', '', (string)$b['phone']);
+    $ctc = (strlen((string)$tl) > 6 ? '<a class="sv-btn ghost" href="tel:' . h($tl) . '">Appeler</a><a class="sv-btn ghost" href="' . h((string)strtok((string)wa_link($b, ''), '?')) . '" target="_blank" rel="noopener">WhatsApp</a>' : '') . (filter_var($b['email'], FILTER_VALIDATE_EMAIL) ? '<a class="sv-btn ghost" href="mailto:' . h($b['email']) . '">E-mail</a>' : '') . $ctc;
+    $t3 = '';
+    if (third_role($u) && $b['status'] === 'paid' && !third_of($ref) && third_legs($b) && !b_test($b)) {
+        $t3 = '<form method="post" action="/reservations/' . h($ref) . '/tiers" class="rs-t3"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="set">' . ($bal > 0 ? '<p>Déjà gérée par un tiers : comment a-t-elle été encaissée ?</p><span>' : '');
+        if ($bal > 0) { foreach (THIRD_HOW as $k3 => $l3) $t3 .= '<button class="sv-btn ghost" name="how" value="' . h($k3) . '">' . h($l3) . '</button>'; $t3 .= '</span></form>'; } else $t3 .= '<button class="sv-btn ghost">Déjà gérée par un tiers</button></form>';
+    }
+    $tiles = $pans = ''; $tile = function (string $k, string $ic, string $l, string $body) use (&$tiles, &$pans): void { if ($body === '') return; $tiles .= '<button type="button" class="rs-q" data-p="' . $k . '" aria-expanded="false" aria-controls="rs-p-' . $k . '">' . rs_ic($ic) . '<span>' . $l . '</span></button>'; $pans .= '<div class="rs-p" id="rs-p-' . $k . '" hidden>' . $body . '</div>'; };
+    if ($ptnBtn !== '') $tiles .= '<a class="rs-q" href="/reservations/' . h($ref) . '/sous-traiter" aria-label="Sous-traiter à un partenaire">' . rs_ic('send') . '<span>Déléguer</span></a>';
+    $tile('col', 'pay', 'Encaisser', $collect); $tile('ct', 'msg', 'Contacter', $ctc !== '' ? '<div class="rs-acts">' . $ctc . '</div>' : ''); $tile('more', 'more', 'Plus', $acts . $t3 !== '' ? '<div class="rs-acts">' . $acts . $t3 . '</div>' : '');
     // lo que hay que hacer, dicho en una frase
     $todo = '';
     if ($sk === 'due') $todo = $ed ? '' : ((int)$b['paid_c'] > 0 ? 'Le client a payé l\'acompte en ligne. ' : '') . 'Il reste <b>' . h(rs_mad($bal)) . '</b> à encaisser sur place.';   // avec le droit de modifier, le bloc d'encaissement le dit déjà
@@ -343,21 +357,23 @@ function resa_detail(array $u, string $ref): never {
         $ev .= '<li class="t-' . $at . '"><time>' . h(rs_dt($e['ts'])) . '</time><b>' . h($al) . '</b>' . ($e['detail'] && $e['detail'] !== $al ? '<span>' . h($e['detail']) . '</span>' : '') . '<small>' . ($e['username'] ? 'par ' . h($e['username']) : 'automatique') . '</small></li>';
     }
     shell($u, 'resa', $ref, '<div class="rs"><p class="rs-back"><a href="/reservations">← Toutes les réservations</a></p>'
-      . '<header class="rs-top wph k-' . h($b['kind']) . '"' . (($ph = bk_photo($b)) !== '' ? ' style="background-image:linear-gradient(#0003,#000b 55%,#000d),url(\'' . h($ph) . '\')"' : '') . '><div><h1>' . h($ref) . '</h1><p>' . h(B_KIND[$b['kind']] ?? '') . ' · ' . h($b['item_label']) . '<br><small>Créée le ' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · code ' . h($b['code']) : '') . '</small></p></div><div class="rs-stt">' . badge($b) . '</div></header>'
+      . '<header class="rs-top wph k-' . h($b['kind']) . '"' . (($ph = bk_photo($b)) !== '' ? ' style="background-image:linear-gradient(#0003,#000b 55%,#000d),url(\'' . h($ph) . '\')"' : '') . '><div><small class="rs-w">' . h(fr_day($b['starts_on'], true) . (($tm0 = (string)($d['time'] ?? '')) !== '' ? ' · ' . $tm0 : '')) . '</small><h1 class="notranslate">' . h($b['customer_name']) . '</h1><p>' . h($b['item_label']) . '<br><small>' . h($ref) . '</small></p></div><div class="rs-stt">' . badge($b) . '</div></header>'
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
-      . third_block($u, $b) . $ptnBlk . svc_block($u, $b) . $collect . $declH
-      . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed && !$gst ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
-      . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
+      . $ptnBlk . third_block($u, $b) . svc_block($u, $b)
+      . ($tiles !== '' ? '<nav class="rs-qs" aria-label="Actions">' . $tiles . '</nav>' . $pans : '') . $declH
+       . (!$ed && !$gst ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
+      . '<div class="rs-fold"><details class="rs-card" open><summary>Réservation</summary>' . $dl($svc) . '</details>'
+      . '<details class="rs-card"><summary>Paiement</summary>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'
-      . '<i class="rs-bar big"><u style="width:' . $pct . '%"></u></i>' . $dl($pay) . '</section>'
-      . '<section class="rs-card"><h2>Réservation</h2>' . $dl($svc) . '</section>'
-      . '<section class="rs-card"><h2>Client</h2>' . $dl($cli) . '</section></div>'
-      . ($ed || $gst ? '<form method="post" class="rs-card rs-notef"><h2>Note interne</h2><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><textarea name="note" rows="3" maxlength="1000" placeholder="Visible seulement par l\'équipe">' . h($b['note']) . '</textarea><button class="sv-btn ghost">Enregistrer la note</button></form>'
+      . '<i class="rs-bar big"><u style="width:' . $pct . '%"></u></i>' . $dl($pay) . '</details>'
+      . '<details class="rs-card"><summary>Client</summary>' . $dl($cli) . '</details>'
+      . ($ed || $gst ? '<details class="rs-card"' . ($b['note'] ? ' open' : '') . '><summary>Note interne</summary><form method="post" class="rs-notef"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="note"><textarea name="note" rows="3" maxlength="1000" placeholder="Visible seulement par l\'équipe">' . h($b['note']) . '</textarea><button class="sv-btn ghost">Enregistrer la note</button></form></details>'
         : ($b['note'] ? '<section class="rs-card"><h2>Note interne</h2><p>' . nl2br(h($b['note'])) . '</p></section>' : ''))
-      . '<section class="rs-card"><h2>Ce que la passerelle a renvoyé</h2><div class="tw"><table class="rs-tx"><thead><tr><th>Date</th><th>Résultat</th><th class="num">Montant</th><th>Transaction</th></tr></thead><tbody>' . ($tx ?: '<tr><td colspan="4" class="mute">Aucun retour de la passerelle pour l\'instant.</td></tr>') . '</tbody></table></div></section>'
-      . '<section class="rs-card"><h2>Historique</h2><ol class="rs-tl">' . ($ev ?: '<li><span>Aucun événement.</span></li>') . '</ol></section></div>' . rs_js());
+      . '<details class="rs-card"><summary>Ce que la passerelle a renvoyé</summary><div class="tw"><table class="rs-tx"><thead><tr><th>Date</th><th>Résultat</th><th class="num">Montant</th><th>Transaction</th></tr></thead><tbody>' . ($tx ?: '<tr><td colspan="4" class="mute">Aucun retour de la passerelle pour l\'instant.</td></tr>') . '</tbody></table></div></details>'
+      . '<details class="rs-card"><summary>Historique</summary><ol class="rs-tl">' . ($ev ?: '<li><span>Aucun événement.</span></li>') . '</ol><p class="rs-sub">Créée le ' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · code ' . h($b['code']) : '') . '</p></details></div></div>' . rs_js()
+      . '<script>document.querySelectorAll(".rs-q[data-p]").forEach(function(q){q.addEventListener("click",function(){var on=q.getAttribute("aria-expanded")!=="true";document.querySelectorAll(".rs-q[data-p]").forEach(function(o){var y=on&&o===q;o.setAttribute("aria-expanded",String(y));document.getElementById("rs-p-"+o.dataset.p).hidden=!y});if(on)document.getElementById("rs-p-"+q.dataset.p).scrollIntoView({block:"nearest"})})});</script>');
 }
 
 /** Pagina de pago simulada. Rotulada TEST de forma imposible de confundir con una real. */

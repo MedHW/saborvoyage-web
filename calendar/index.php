@@ -208,7 +208,8 @@ if (str_starts_with($path, '/app/api/')) {
         if (!$ur) $ur = app_owner_admin($au);   // propriétaire : son propre compte d'administration, sans mot de passe ni code (voir app_owner_admin)
         if (!$ur) json_out(['error' => 'forbidden'], 403);
         $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60) . '|' . hash('sha256', app_tok()));   // lié à cet appareil : quand l'application se ferme, l'administration aussi
-        json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
+        $r = is_string($in['r'] ?? null) && preg_match('/^SV-[A-Z0-9]{7}$/D', $in['r']) ? '&r=' . $in['r'] . (($in['at'] ?? '') === 'd' ? '&at=d' : '') : '';
+        json_out(['url' => app_admin_url() . 'sso?t=' . $t . $r]);
     }
     /* Conversations individuelles : seuls le chauffeur et la personne de la direction concernés les voient (même la propriété n'a pas accès aux autres). */
     if (str_starts_with($api, 'chat') && !in_array(app_role($au), ['admin', 'driver'], true)) json_out(['error' => 'forbidden'], 403);   // mensajería: solo chóferes y dirección
