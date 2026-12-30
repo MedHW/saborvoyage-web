@@ -348,6 +348,10 @@ function ptn_withdraw(array $b, array $u): array {
     $n = q("UPDATE partner_offers SET status='withdrawn', closed_at=? WHERE ref=? AND status IN ('open','accepted','queued')", [now_utc(), $b['ref']])->rowCount();   // tous les liens s'éteignent
     if (!$n) return ['err' => 'Aucune proposition en cours.'];
     audit('soustraitance_retiree', $u, 'booking', (string)$b['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . ($o['status'] === 'accepted' ? 'mission acceptée annulée' : 'proposition retirée'));
+    if ($o['status'] === 'accepted' && function_exists('third_of')) {   // marquée « tiers » par son accord, sans encaissement : le service revient à l'équipe, avec son chauffeur
+        $t0 = third_of((string)$b['ref'])[0] ?? null;
+        if ($t0 && !(int)$t0['took'] && str_starts_with((string)$t0['by_name'], PTN_THIRD_BY)) { try { third_undo($u, $b); } catch (Throwable $e) {} }
+    }
     if ($o['status'] === 'accepted') { try { ptn_mail_partner($o, $b, 'x'); } catch (Throwable $e) {} return ['ok' => 'Mission retirée. Le partenaire est prévenu par e-mail.']; }
     return ['ok' => 'Proposition retirée : le lien n\'affiche plus aucune donnée.'];
 }
@@ -402,6 +406,24 @@ function ptn_add(array $b, array $u, string $name, string $contact, string $lang
 }
 
 /* ---------- Gestes du partenaire (public) ---------- */
+const PTN_THIRD_BY = 'Partenaire · ';
+/** Un partenaire vient d'accepter : la réservation passe « gérée par un tiers » (third.php), sans noter aucun encaissement.
+    Les services déjà commencés ou terminés ne bougent pas ; le chauffeur maison éventuel est libéré et prévenu, et retenu pour un retour en arrière. */
+function ptn_third_auto(array $b, array $o): void {
+    if (!function_exists('third_legs') || $b['status'] !== 'paid') return;
+    $ref = (string)$b['ref']; third_schema(); if (third_of($ref)) return;
+    $legs = third_legs($b); if (!$legs) return;
+    ensure_tc_schema(); ensure_app_schema(); $in = implode(',', array_fill(0, count($legs), '?')); $st = [];
+    foreach (q("SELECT ev,state FROM app_svc WHERE ev IN ($in)", $legs)->fetchAll() as $r) $st[$r['ev']] = $r['state'];
+    $legs = array_values(array_filter($legs, fn($e) => !in_array($st[$e] ?? '', ['doing', 'done'], true))); if (!$legs) return;
+    $old = []; foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($legs), '?')) . ')', $legs)->fetchAll() as $r) $old[$r['ev']] = (string)$r['who'];
+    $by = mb_substr(PTN_THIRD_BY . ($o['partner'] !== '' ? (string)$o['partner'] : 'lien accepté'), 0, 80); $now = now_utc(); $how = balance_c($b) > 0 ? 'none' : '';
+    foreach ($legs as $e) q('INSERT INTO svc_third (ev,ref,how,took,drv,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [$e, $ref, $how, 0, $old[$e] ?? '', $by, $now]);
+    audit('tiers', null, 'booking', $ref, 'Un partenaire a accepté · aucun encaissement noté');   // sans son nom : cette ligne de l'historique est lue par tous les rôles
+    $sys = third_as(['username' => 'partenaire', 'name' => 'Partenaire']);
+    foreach ($old as $e => $w) if ($w !== '') { try { svc_assign($sys, (string)$e, ''); } catch (Throwable $x) {} }
+    if (function_exists('app_rev_bump')) app_rev_bump();
+}
 function ptn_accept(array $o, string $email, bool $agree, string $lang): array {
     $t = ptn_t($lang); $b = booking_get((string)$o['ref']);
     ptn_tick((string)$o['ref']); $o = q('SELECT * FROM partner_offers WHERE id=?', [$o['id']])->fetch();
@@ -423,6 +445,7 @@ function ptn_accept(array $o, string $email, bool $agree, string $lang): array {
     if (!$n) return ['error' => $t['err_gone'], 'http' => 410];
     $o = q('SELECT * FROM partner_offers WHERE id=?', [$o['id']])->fetch();
     audit('soustraitance_acceptee', null, 'booking', (string)$o['ref'], ($o['partner'] !== '' ? $o['partner'] . ' · ' : '') . $email . ' · ' . ptn_mad((int)$o['price_c']) . ' MAD · IP ' . $o['acc_ip']);
+    try { ptn_third_auto($b, $o); } catch (Throwable $e) {}   // le service quitte « à faire » : il est chez le partenaire
     try { ptn_mail_partner($o, $b, 'm'); } catch (Throwable $e) { audit('email_erreur', null, 'booking', (string)$o['ref'], 'Sous-traitance (partenaire) : ' . mb_substr($e->getMessage(), 0, 200)); }
     try { ptn_mail_company($o, $b, true); } catch (Throwable $e) { audit('email_erreur', null, 'booking', (string)$o['ref'], 'Sous-traitance (agence) : ' . mb_substr($e->getMessage(), 0, 200)); }
     if (function_exists('app_rev_bump')) { try { app_rev_bump(); } catch (Throwable $e) {} }
@@ -543,7 +566,7 @@ function ptn_resa_block(array $u, array $b): array {
         $blk = '<section class="ptn-st fr g"><p class="ptn-rib">' . PTN_ICON . '<span>Gérée par un tiers</span></p>'
           . '<span class="tg ' . ($ok ? 'ok' : ($o ? 'warn' : 'mute')) . '">' . ($ok ? 'Lien accepté' : ($o ? 'Lien envoyé, en attente' : 'Tiers à indiquer')) . '</span>'
           . '<b class="notranslate">' . ($o ? h($who !== '' ? $who : 'Partenaire sans nom') : 'Tiers non renseigné') . '</b>'
-          . '<p>' . ($o ? h(ptn_mad((int)$o['price_c'])) . ' MAD pour lui · ' : '') . 'Encaissement : ' . h($how) . ' · ' . h(ptn_local((string)$th['at_ts'], 'fr')) . '</p>'
+          . '<p>' . ($o ? h(ptn_mad((int)$o['price_c'])) . ' MAD pour lui · ' : '') . ($ok ? 'accepté le ' . h(ptn_local((string)$o['acc_at'], 'fr')) . ' · ' . h((string)$o['acc_email']) . ' · ' : '') . 'Encaissement : ' . h($how) . ' · ' . h(ptn_local((string)$th['at_ts'], 'fr')) . '</p>'
           . '<div>' . ($o ? '<a class="sv-btn ghost" href="/reservations/' . h($ref) . '/sous-traiter">Voir le lien</a>' : '<a class="sv-btn ptn-go" href="/reservations/' . h($ref) . '/sous-traiter">Indiquer le tiers et son lien</a>')
           . '<form method="post" action="/reservations/' . h($ref) . '/tiers" data-c="Reprendre ce service avec votre équipe ?">' . $csrf . '<input type="hidden" name="do" value="undo"><button class="sv-btn ghost">Reprendre avec mon équipe</button></form></div></section>';
     } elseif ($o) {

@@ -121,7 +121,7 @@ ok((int)q("SELECT COUNT(*) c FROM audit WHERE action='soustraitance_acceptee' AN
 [$c, , $s] = $pub->go("$A/api/p/$tok", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'autre@partner.test', 'l' => 'fr']);
 ok($c === 200 && $s['status'] === 'ok' && $offers($rT)[0]['acc_email'] === 'atlas@partner.test' && $mails() === $m0 + 2, 'second accord : sans effet, pas de nouvel e-mail');
 [, , $s] = $pub->go("$A/api/p/$tok", ['_json' => true, 'do' => 'decline', 'l' => 'fr']); ok($s['status'] === 'ok' && $offers($rT)[0]['status'] === 'accepted', 'refus après accord : sans effet');
-[, $b] = $j->go("$A/reservations/$rT"); ok(str_contains($b, 'Atlas Découverte a accepté') && str_contains($b, 'atlas@partner.test'), 'propriétaire : la réservation montre « Confirmée »');
+[, $b] = $j->go("$A/reservations/$rT"); ok(str_contains($b, 'Lien accepté') && str_contains($b, 'Atlas Découverte') && str_contains($b, 'atlas@partner.test') && str_contains($b, 'Gérée par un tiers'), 'propriétaire : la réservation montre le tiers et son accord');
 $g->go("$A/reservations/$rT/sous-traiter", ['do' => 'create', 'price' => '100', 'partner' => 'Autre']);
 ok(count($offers($rT)) === 1, 'mission acceptée : pas de seconde proposition sans retrait');
 
@@ -293,15 +293,15 @@ ok($st($rN) === 'expired,open,declined', 'plus aucun lien ouvert : le suivant de
 
 /* ---------- 10. Réservation marquée « sous-traitée » (liste, calendrier, application) et lien rouvert ---------- */
 $mk0 = ptn_marks([$rM, $rN, $rPend]);
-ok(($mk0[$rM] ?? null) === ['st' => 'ok', 'who' => 'Rapide'] && ($mk0[$rN]['st'] ?? '') === 'wait' && $mk0[$rN]['who'] === 'File' && !isset($mk0[$rPend]), 'marque : acceptée avec son nom, en attente avec le sien, rien sans proposition');
-[, $b] = $j->go("$A/reservations/$rM"); ok(str_contains($b, 'ptn-st fr g') && str_contains($b, 'Sous-traitée'), 'direction : la fiche porte le cadre « Sous-traitée »');
+ok(($mk0[$rM] ?? null) === ['st' => 'ok', 'who' => 'Rapide', 'th' => true] && ($mk0[$rN]['st'] ?? '') === 'wait' && $mk0[$rN]['who'] === 'File' && !isset($mk0[$rPend]), 'marque : acceptée avec son nom, en attente avec le sien, rien sans proposition');
+[, $b] = $j->go("$A/reservations/$rM"); ok(str_contains($b, 'ptn-st fr g') && str_contains($b, 'Gérée par un tiers') && str_contains($b, 'Rapide'), 'direction : la fiche porte le cadre du tiers');
 [, $b] = $j->go("$A/reservations/$rN"); ok(str_contains($b, 'ptn-st fr w') && str_contains($b, 'Sous-traitance en attente'), 'direction : cadre « en attente » tant que personne n\'a accepté');
-[, $b] = $j->go("$A/reservations"); ok(str_contains($b, 'ptn-chip ok') && str_contains($b, 'Rapide') && str_contains($b, 'ptn-chip wait'), 'direction : la liste marque les réservations sous-traitées');
+[, $b] = $j->go("$A/reservations"); ok(str_contains($b, 'ptn-chip th') && str_contains($b, 'Rapide') && str_contains($b, 'ptn-chip wait'), 'direction : la liste marque les réservations sous-traitées');
 foreach (['lector', 'soloresa', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations"); [, $b2] = admin($who)->go("$A/reservations/$rM");
-    ok(!str_contains($b . $b2, 'ptn-chip') && !str_contains($b . $b2, 'ptn-st') && !str_contains($b . $b2, 'Rapide') && !str_contains($b . $b2, 'Sous-trait'), "$who : ni marque ni nom du partenaire"); }
+    ok(!str_contains($b . $b2, 'ptn-chip') && !str_contains($b . $b2, 'ptn-rib') && !str_contains($b . $b2, 'Rapide') && !str_contains($b . $b2, 'sous-traiter') && !str_contains($b . $b2, 'rapide@partner.test'), "$who : ni marque, ni nom, ni lien du partenaire"); }
 $cf = gmdate('Y-m-d', time() + 86400); $ct = gmdate('Y-m-d', time() + 20 * 86400);
 [$c, $raw] = $j->go("$A/calendriers/cal.json?from=$cf&to=$ct"); [$cg, $rawg] = $g->go("$A/calendriers/cal.json?from=$cf&to=$ct");
-ok($c === 200 && str_contains($raw, '"ptn":{"st":"ok","who":"Rapide"}') && str_contains($rawg, '"ptn":{"st":"ok"'), 'calendrier de la direction : la marque suit le service');
+ok($c === 200 && str_contains($raw, '"ptn":{"st":"ok","who":"Rapide"') && str_contains($rawg, '"ptn":{"st":"ok"'), 'calendrier de la direction : la marque suit le service');
 foreach (['lector', 'recep'] as $who) { [, $raw] = admin($who)->go("$A/calendriers/cal.json?from=$cf&to=$ct"); ok(!str_contains($raw, '"ptn"') && !str_contains($raw, 'Rapide'), "$who : calendrier sans la marque"); }
 $sv = array_values(array_filter(app_services_range($cf, $ct, null, null), fn($x) => ($x['ref'] ?? '') === $rM));
 ok($sv && ($sv[0]['ptn']['st'] ?? '') === 'ok' && (app_public($sv[0], true, true)['ptn']['who'] ?? '') === 'Rapide', 'application, direction : le service porte la marque');
@@ -334,6 +334,24 @@ ok($le['status'] === 'open' && $le['partner'] === 'Atlas Tiers' && q('SELECT how
 [, $b] = $j->go("$A/reservations/$rE"); ok(str_contains($b, 'Atlas Tiers') && str_contains($b, '650 MAD') && str_contains($b, 'Lien envoyé, en attente'), 'la fiche montre alors le tiers, son montant et l\'état du lien');
 foreach (['lector', 'recep'] as $who) { [$c] = $tiers(admin($who), $rE, 'undo'); ok($c === 403 && $nth($rE) > 0, "$who : ne reprend pas un service confié à un tiers"); }
 [$c] = $tiers($j, $rE, 'undo'); $oe = $offers($rE); ok($c === 200 && $nth($rE) === 0 && end($oe)['status'] === 'open', 'reprendre avec son équipe : le service revient, la proposition reste à retirer à part');
+
+/* ---------- 12. Un partenaire accepte : la réservation passe seule « gérée par un tiers », sans encaissement ---------- */
+$la = end($oe); $bal0 = q('SELECT balance_paid_at,balance_how,paid_c FROM bookings WHERE ref=?', [$rE])->fetch();
+ensure_tc_schema(); q('DELETE FROM cal_assign WHERE ev=?', [$rE]); try { svc_assign(third_as(['username' => 'jefe', 'name' => 'Jefe']), $rE, 'Chofer Casa'); } catch (Throwable $e) {}
+$had = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$rE])->fetch()['who'] ?? '');
+[, , $s] = $pub->go("$A/api/p/{$la['token']}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'atlas@partner.test', 'l' => 'fr']);
+$t12 = q('SELECT * FROM svc_third WHERE ref=?', [$rE])->fetchAll();
+ok($s['status'] === 'ok' && count($t12) === 1 && (int)$t12[0]['took'] === 0 && in_array($t12[0]['how'], ['', 'none'], true) && str_starts_with($t12[0]['by_name'], 'Partenaire · Atlas Tiers'), 'accord du partenaire : la réservation passe « gérée par un tiers »');
+ok(q('SELECT balance_paid_at,balance_how,paid_c FROM bookings WHERE ref=?', [$rE])->fetch() === $bal0, 'aucun encaissement n\'est noté');
+ok((string)(q('SELECT who FROM cal_assign WHERE ev=?', [$rE])->fetch()['who'] ?? '') === '' && $t12[0]['drv'] === $had, 'le service ne demande plus de chauffeur ; celui qui était prévu est retenu');
+[, $b] = $j->go("$A/reservations/$rE"); ok(substr_count($b, 'class="ptn-st') === 1 && str_contains($b, 'Lien accepté') && str_contains($b, 'Atlas Tiers'), 'fiche : un seul cadre, tiers et lien accepté');
+$j->go("$A/reservations/$rE/sous-traiter", ['do' => 'withdraw']);
+ok($nth($rE) === 0 && (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$rE])->fetch()['who'] ?? '') === $had, 'mission retirée : le service revient à l\'équipe, avec son chauffeur');
+/* marquée à la main avec un encaissement : retirer la mission n'y touche pas */
+$rH = $mk('transfer', $T($day), 'Tiers main', $day); $tiers($j, $rH, 'set');
+$j->go("$A/reservations/$rH/sous-traiter", ['do' => 'create', 'price' => '200', 'mins' => '60', 'partner' => ['Main'], 'contact' => [''], 'lang' => ['fr']]); $oh = $offers($rH);
+$pub->go("$A/api/p/{$oh[0]['token']}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'main@partner.test', 'l' => 'fr']); $n0 = $nth($rH);
+$j->go("$A/reservations/$rH/sous-traiter", ['do' => 'withdraw']); ok($n0 > 0 && $nth($rH) === $n0, 'tiers marqué à la main : retirer la mission ne défait pas la marque');
 
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
