@@ -290,6 +290,10 @@ if (str_starts_with($path, '/app/api/')) {
             if (!tc_can_edit($au)) json_out(['error' => 'Lecture seule.'], 403);
             $who = (string)($in['who'] ?? ''); $old = (string)($s['who'] ?? '');
             if (array_key_exists('gain', $in) && $who !== '' && tc_sees_money($au) && ($s['type'] ?? '') !== 'acc' && ($ge = bank_plan_set($ev, (string)$in['gain'], 'cal:' . $au['username']))) json_out(['error' => $ge], 400);
+            if ($who !== '' && !empty($in['back']) && third_map([$ev])) {   // service chez un tiers : seule la direction le reprend, car l'encaissement noté est annulé
+                if (!tc_sees_money($au)) json_out(['error' => 'Seule la direction peut reprendre un service géré par un tiers.'], 403);
+                if (in_array($who, tc_people(), true) && ($te = third_back(['id' => null, 'username' => 'cal:' . $au['username'], 'name' => tc_label($au), 'role' => 'owner'], $ev))) json_out(['error' => $te], 409);
+            }
             [$ok, $r] = svc_assign($au, $ev, $who);
             if (!$ok) json_out(['error' => $r], 400);
             json_out(['ok' => true]);

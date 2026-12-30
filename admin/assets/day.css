@@ -35,3 +35,4 @@ body.ui .dy-pk button{min-height:56px;padding:8px 14px;border:1.5px solid var(--
   .dy-fb{padding:18px 16px calc(24px + env(safe-area-inset-bottom,0px))}.dy-fh{padding:64px 16px 18px}.dy-t{right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}.dy-d .dy-t{bottom:16px}
 }
 @media(prefers-reduced-motion:reduce){.dy-d{animation:none!important}}
+.dy-tb{margin:0;padding:12px 14px;border-radius:12px;background:#fdf3d0;font-size:15px;line-height:1.4}

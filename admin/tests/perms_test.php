@@ -267,6 +267,12 @@ if ($tev) {
     [, , $cj2] = admin('jefe')->go("$A/calendriers/cal.json?from=$day&to=$day"); $got = array_values(array_filter($cj2['ev'] ?? [], fn($e) => $e['id'] === $tev['id']))[0]['who'] ?? ''; ok($got === 'Otro', 'asignar · el calendario lo refleja');
     [$c, , $r] = $asg('jefe', ['csrf' => $tk, 'ev' => $tev['id'], 'who' => '']); ok($c === 200 && (q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === '', 'asignar · se puede retirar');
     [$c] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer']); ok($c === 200, 'asignar · el gestor (dirección con edición) también puede');
+    /* servicio en manos de un tercero: la app no lo deja bloqueado, pero solo la dirección lo recupera al elegir chófer */
+    third_schema(); $t3 = fn() => (bool)third_map([$tev['id']]); q('INSERT INTO svc_third (ev,ref,how,took,drv,by_name,at_ts) VALUES (?,?,?,?,?,?,?)', [$tev['id'], substr($tev['id'], 0, 10), '', 0, '', 'x', gmdate('Y-m-d H:i:s')]); q('DELETE FROM cal_assign WHERE ev=?', [$tev['id']]);
+    $ap = fn(string $w, array $b) => app($w)->go("$C/app/api/assign", ['_json' => true, 'ev' => $tev['id'], 'who' => 'Chofer', 'd' => $day] + $b)[0];
+    foreach (['chofer', 'coordi', 'recep.app'] as $w) { $c = $ap($w, ['back' => 1]); ok($c !== 200 && $t3(), "tercero · app · $w no lo recupera ($c)"); }
+    $c = $ap('mohamed', []); ok($c === 400 && $t3(), "tercero · app · sin confirmarlo no cambia nada ($c)");
+    $c = $ap('mohamed', ['back' => 1]); ok($c === 200 && !$t3() && (q('SELECT who FROM cal_assign WHERE ev=?', [$tev['id']])->fetch()['who'] ?? '') === 'Chofer', "tercero · app · dirección lo recupera eligiendo chófer ($c)");
     /* importe del chófer al asignar: solo el propietario lo ve, lo fija y lo recibe; el gestor asigna pero ni lo ve ni lo guarda */
     $gv = fn() => (function () use ($tev) { try { $r = q('SELECT amount_c FROM bank_vals WHERE ev=?', [$tev['id']])->fetch(); return $r ? (int)$r['amount_c'] : null; } catch (Throwable $e) { return null; } })();
     [$c, , $r] = $asg('gestor', ['csrf' => $cdc('gestor'), 'ev' => $tev['id'], 'who' => 'Chofer', 'gain' => '777']); ok($c === 200 && $gv() === null, 'gain · el gestor asigna pero no puede fijar el importe');

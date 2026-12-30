@@ -24,10 +24,12 @@ function svc_block(array $u, array $b): string {
     $ptn = function_exists('ptn_active') ? ptn_active((string)$b['ref']) : null;
     $h = '<section class="rs-card svc-as" id="chauffeur" data-ref="' . h((string)$b['ref']) . '" data-csrf="' . h(csrf()) . '"><h2>Chauffeur</h2>';
     if ($ptn) $h .= '<p class="rs-note warn">Ce trajet est ' . ($ptn['status'] === 'accepted' ? 'cédé à <b>' . h($ptn['partner'] !== '' ? $ptn['partner'] : 'un partenaire') . '</b>' : 'proposé à un partenaire') . '. Attribuer un chauffeur maison reste possible, mais pensez à retirer la sous-traitance.</p>';
+    $th = third_map(array_column($legs, 0)); if ($th) $h .= '<p class="rs-note">' . THIRD_BACK . '</p>';
     foreach ($legs as [$ev, $lbl, $day, $tm]) {
-        $w = $cur[$ev] ?? ''; $open = $w === '' && $day >= today_ma();   // rien de choisi : la liste est déjà ouverte
+        $t3 = isset($th[$ev]);
+        $w = $cur[$ev] ?? ''; $open = $w === '' && $day >= today_ma() && !$t3;   // rien de choisi : la liste est déjà ouverte
         $h .= '<div class="svc-leg"><div><b>' . h($lbl) . '</b><small>' . h(rs_d($day) . ($tm !== '' ? ' · ' . $tm : '')) . '</small></div>'
-          . '<button type="button" class="svc-ch' . ($w === '' ? ' need' : '') . '" data-ev="' . h($ev) . '" aria-expanded="' . ($open ? 'true' : 'false') . '">' . ($w === '' ? '<span>Choisir le chauffeur</span>' : '<span class="notranslate">' . h($w) . '</span>') . '<i aria-hidden="true">' . ($w === '' ? '+' : '···') . '</i></button>'
+          . '<button type="button" class="svc-ch' . ($w === '' ? ' need' : '') . '" data-ev="' . h($ev) . '"' . ($t3 ? ' data-back="1"' : '') . ' aria-expanded="' . ($open ? 'true' : 'false') . '">' . ($w === '' ? '<span>Choisir le chauffeur</span>' : '<span class="notranslate">' . h($w) . '</span>') . '<i aria-hidden="true">' . ($w === '' ? '+' : '···') . '</i></button>'
           . '<ul class="svc-pick"' . ($open ? '' : ' hidden') . '>';
         foreach ($drv as $x) {
             $busy = svc_busy($x['name'], $ev, $day, $tm);
@@ -42,7 +44,7 @@ function svc_block(array $u, array $b): string {
 }
 function svc_js(): string {
     return '<script>(function(){var tr=function(s){return window.ADM&&ADM.t?ADM.t(s):s};document.querySelectorAll(".svc-as").forEach(function(s){var m=s.querySelector(".svc-m");s.addEventListener("click",function(e){var t=e.target.closest("button");if(!t)return;var l=t.closest(".svc-leg"),c=l.querySelector(".svc-ch");if(t===c){var u=l.querySelector(".svc-pick");u.hidden=!u.hidden;c.setAttribute("aria-expanded",String(!u.hidden));return}if(t.dataset.who===undefined)return;'
-      . 'm.textContent="";s.classList.add("w");var no=function(x){s.classList.remove("w");m.textContent=tr(x)};fetch("/reservations/"+s.dataset.ref+"/chauffeur",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({csrf:s.dataset.csrf,ev:c.dataset.ev,who:t.dataset.who})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else no(j.error||"Erreur")}).catch(function(){no("Pas de réseau. Réessayez.")})})})})()</script>';
+      . 'm.textContent="";s.classList.add("w");var no=function(x){s.classList.remove("w");m.textContent=tr(x)};fetch("/reservations/"+s.dataset.ref+"/chauffeur",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({csrf:s.dataset.csrf,ev:c.dataset.ev,who:t.dataset.who,back:c.dataset.back?1:0})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else no(j.error||"Erreur")}).catch(function(){no("Pas de réseau. Réessayez.")})})})})()</script>';
 }
 /** POST /reservations/<ref>/chauffeur : JSON {csrf, ev, who}. */
 function svc_api(array $u, string $ref): never {
@@ -51,6 +53,7 @@ function svc_api(array $u, string $ref): never {
     if (!admcal_can_assign($u)) json_out(['error' => 'Votre rôle ne permet pas d\'attribuer.'], 403);
     $ev = (string)($in['ev'] ?? ''); if (!preg_match('/^' . preg_quote($ref, '/') . '(-out|-back)?$/', $ev)) json_out(['error' => 'Service inconnu.'], 400);
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
+    if (!empty($in['back']) && in_array((string)($in['who'] ?? ''), tc_people(), true) && ($e = third_back($u, $ev))) json_out(['error' => $e], 409);
     [$ok, $r] = svc_assign($as, $ev, (string)($in['who'] ?? ''));
     $ok ? json_out(['ok' => true, 'who' => $r]) : json_out(['error' => $r], 400);
 }

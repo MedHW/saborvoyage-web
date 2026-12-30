@@ -157,3 +157,4 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .colb .dc{font-weight:500;font-size:14px}.colb .dc i{font-style:normal;font-weight:700}
 /* Chauffeur : le rond dit qu'on peut toucher (+ à choisir, ··· à changer) */
 .pick i.more,#lay .pick i.more{flex:none;width:36px;height:36px;margin-inline-start:auto;border-radius:50%;display:grid;place-items:center;background:#F2B705;color:#0c0c0d;font:600 22px/1 system-ui,sans-serif}.pick.has i.more,#lay .pick.has i.more{background:var(--line);color:inherit;font-size:15px;letter-spacing:1px}
+p.mt.pkw,#lay p.mt.pkw{margin:10px 0;padding:12px 14px;border-radius:12px;background:#fdf3d0;color:#0c0c0d;font-size:15px;line-height:1.4}
