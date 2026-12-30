@@ -343,7 +343,8 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
     /* propriétaire : seulement si l'entrée directe est ouverte ici et si ce compte est bien l'un des deux liés à l'application (revérifié à l'arrivée) */
     if ($ur && $ur['role'] === 'owner' && !(app_owner_sso_on() && in_array($ur['username'], APP_OWNER_ADMIN, true))) $ur = null;
     if (!$ur) { header('Location: /login'); exit; }
-    start_session(); pk_open_session($ur, true); $_SESSION['app_dev'] = $dev; audit('login', $ur, '', '', 'depuis l\'application'); header('Location: ' . ($ur['role'] === 'owner' ? '/' : '/contenu')); exit;
+    start_session(); pk_open_session($ur, true); $_SESSION['app_dev'] = $dev; audit('login', $ur, '', '', 'depuis l\'application'); $to = $ur['role'] === 'owner' && is_string($_GET['r'] ?? null) && preg_match('/^SV-[A-Z0-9]{7}$/D', $_GET['r']) ? '/reservations/' . $_GET['r'] . (($_GET['at'] ?? '') === 'd' ? '/sous-traiter' : '') : '';   // depuis une fiche de l'application : jamais une adresse libre
+    header('Location: ' . ($to ?: ($ur['role'] === 'owner' ? '/' : '/contenu'))); exit;
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');

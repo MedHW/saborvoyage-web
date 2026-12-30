@@ -89,6 +89,8 @@ const D = {
   f_btn: ['Carte en direct', 'Live map', 'Mapa en vivo', 'الخريطة المباشرة'],
   f_sub: ['Où sont les chauffeurs', 'Where the drivers are', 'Dónde están los conductores', 'أين السائقون'],
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
+  q_del: ['Déléguer', 'Delegate', 'Delegar', 'تفويض'], q_col: ['Encaisser', 'Collect', 'Cobrar', 'تحصيل'], q_ct: ['Contacter', 'Contact', 'Contactar', 'اتصال'], q_more: ['Plus', 'More', 'Más', 'المزيد'],
+  q_all: ['Toute la réservation', 'Full booking', 'Toda la reserva', 'الحجز كاملاً'], q_cli: ['Client', 'Customer', 'Cliente', 'الزبون'],
   th_v: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
   pk_th: ['Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l’encaissement noté est annulé.', 'Handled by a third party. If you choose a driver, it comes back to your team and the recorded payment is cancelled.', 'Gestionada por terceros. Si eliges un conductor, vuelve a tu equipo y se anula el cobro apuntado.', 'يتولاها طرف ثالث. إذا اخترت سائقًا، تعود إلى فريقك ويُلغى التحصيل المسجل.'],
   pk_dir: ['Gérée par un tiers. Seule la direction peut la reprendre.', 'Handled by a third party. Only management can take it back.', 'Gestionada por terceros. Solo la dirección puede recuperarla.', 'يتولاها طرف ثالث. الإدارة وحدها يمكنها استرجاعها.'],
@@ -528,13 +530,13 @@ function cardHtml() {
   const d = S.data, c = S.card; if (!d || !c) return '';
   const s = d.day === c.day ? d.services.find(v => v.id === c.id) : null, e = s ? toEv(s, d) : c.ev; if (!e) return '';
   let a = '';
-  if (s && d.role === 'admin') a = pickBtn(s, d) + collectBox(s, d) + adminActions(s, d) + (d.edit ? noteForm(s) : '');
+  if (s && d.role === 'admin') a = pickBtn(s, d) + cardMenu(s, d);
   else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
   else if (!s && d.role !== 'viewer') a = (d.role === 'admin' && c.ev ? pickBtn(c.ev, d) : '') + `<p class="mt">${esc(T('loading'))}</p>`;
-  return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
+  return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, top: d.role === 'admin', actions: a });
 }
 async function openCard(id, day, from, ev) {
-  S.card = { id, day, ev: ev || null }; S.nf = null; const h = cardHtml(); if (!h) { S.card = null; return; }
+  S.card = { id, day, ev: ev || null }; S.nf = null; S.cp = ''; const h = cardHtml(); if (!h) { S.card = null; return; }
   cardS.show(h, '', from); if (S.data.day !== day) await load(day);
 }
 /* Direction : la liste part toujours d'aujourd'hui ; une fiche d'un autre jour charge ce jour-là, on revient à aujourd'hui en la fermant. */
@@ -660,20 +662,30 @@ function pickBtn(s, d) {
   const c = s.who ? (d.colors[s.who] || '#555') : '', v = s.who || T(s.end_how === 'third' ? 'th_v' : 'choose');
   return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
 }
+/* Fiche côté direction : le chauffeur, quatre gestes au plus, puis « Toute la réservation ». Un seul panneau ouvert à la fois. L'administration revérifie chaque droit. */
+function cardMenu(s, d) {
+  const own = d.admin_sso && s.ref && d.review !== null, n = waNum(s.phone || ''), box = { col: collectBox(s, d), ct: contactBox(s, d, n), more: adminActions(s, d) + (d.edit ? noteForm(s) : '') };
+  const tile = (k, ic, l) => box[k] ? `<button type="button" class="qt ${S.cp === k ? 'on' : ''}" data-cp="${k}" aria-expanded="${S.cp === k}">${I(ic)}<span>${esc(T(l))}</span></button>` : '';
+  const go = own && s.type !== 'acc' ? `<button type="button" class="qt" data-adm="${esc(s.ref)}" data-at="d">${I('send')}<span>${esc(T('q_del'))}</span></button>` : '';
+  return `<div class="qts">${go}${tile('col', 'wallet', 'q_col')}${tile('ct', 'msg', 'q_ct')}${tile('more', 'gear', 'q_more')}</div>` + (box[S.cp] ? `<div class="qp">${box[S.cp]}</div>` : '')
+    + (own ? `<button type="button" class="bt full" data-adm="${esc(s.ref)}">${esc(T('q_all'))}</button>` : '');
+}
+function contactBox(s, d, n) {
+  const drvo = d.drivers.find(x => x.name === s.who); let h = '';
+  if (n) h += `<h4>${esc(T('q_cli'))}</h4><div class="act">` + capLink('phone', T('call_s'), T('call_s') + ' ' + (s.client || ''), 'tel:' + tel(s.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + (s.client || ''), 'https://wa.me/' + n, 1) + '</div>';
+  if (drvo) h += `<h4>${esc(drvo.name)}</h4><div class="act">` + (drvo.phone ? capLink('phone', T('call_s'), T('call_drv'), 'tel:' + tel(drvo.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + drvo.name, 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1) : '') + `<button class="ib cap" data-thread="${drvo.id}">${I('msg')}<span>${esc(T('msg'))}</span></button></div>`;
+  return h;
+}
 function adminActions(s, d) {
-  const drvo = d.drivers.find(x => x.name === s.who);
-  let h = '';
+  let h = '', a = '';
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
   if (isProxy() && s.who && ((!s.task && s.state !== 'done') || (s.task && ['run', 'back'].includes(s.task.status)))) h += `<button class="bt s ghost full" data-trip="${esc(s.id)}">${esc(trip.T('proxy_btn', s.who))}</button>`;
   if (s.task && d.review !== null) h += `<button class="bt s ghost full" data-rev="${esc(s.id)}">${esc(T('tk_open'))} · ${esc(SVTask.T(s.task.status, LANG))}</button>`;
-  h += '<div class="act">';
-  if (drvo && drvo.phone) h += capLink('phone', T('call_s'), T('call_drv'), 'tel:' + tel(drvo.phone)) + capLink('wa', T('wa'), T('wa') + ' ' + drvo.name, 'https://wa.me/' + waNum(drvo.wa || drvo.phone), 1);
-  if (drvo) h += `<button class="ib cap" data-thread="${drvo.id}">${I('msg')}<span>${esc(T('msg'))}</span></button>`;
-  if (s.pos) { const m = Math.max(0, Math.round((Date.now() - Date.parse(s.pos.at + 'Z')) / 60000)); h += `<a class="bt s ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${s.pos.lat},${s.pos.lng}">${I('map')} ${esc(T('ago', m))}</a>`; }
-  if (d.cico && s.type === 'acc' && s.state !== 'done') h += `<button class="bt s go full" data-cico="${esc(s.id)}" data-d="${esc(s.day || d.day)}">${esc(T(s.kc === 'co' ? 'cico_out' : 'cico_in'))}</button>`;
-  if (s.type === 'acc' && s.state === 'done' && s.cb) h += `<p class="mt">${esc(T('cico_by'))} ${esc(s.cb)} · ${esc(fmtAt ? fmtAt(s.ended_at) : '')}</p>`;
-  if (s.state === 'doing') h += `<button class="bt s ghost" data-finish="${esc(s.id)}" data-force="1">${esc(T('force_done'))}</button>`;
-  return h + '</div>';
+  if (s.pos) { const m = Math.max(0, Math.round((Date.now() - Date.parse(s.pos.at + 'Z')) / 60000)); a += `<a class="bt s ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${s.pos.lat},${s.pos.lng}">${I('map')} ${esc(T('ago', m))}</a>`; }
+  if (d.cico && s.type === 'acc' && s.state !== 'done') a += `<button class="bt s go full" data-cico="${esc(s.id)}" data-d="${esc(s.day || d.day)}">${esc(T(s.kc === 'co' ? 'cico_out' : 'cico_in'))}</button>`;
+  if (s.type === 'acc' && s.state === 'done' && s.cb) a += `<p class="mt">${esc(T('cico_by'))} ${esc(s.cb)} · ${esc(fmtAt ? fmtAt(s.ended_at) : '')}</p>`;
+  if (s.state === 'doing') a += `<button class="bt s ghost" data-finish="${esc(s.id)}" data-force="1">${esc(T('force_done'))}</button>`;
+  return h + (a ? '<div class="act">' + a + '</div>' : '');
 }
 /* ---- Réservations (direction et réception) : une seule liste qui descend, aujourd'hui puis demain et les jours suivants ; le calendrier s'ouvre avec le bouton en haut à droite ---- */
 async function loadUp(quiet) {
@@ -935,7 +947,7 @@ function render(dir) {
   put($('.nav'), tabs.filter(k => k !== 'adm' && !(admin && k === 'cal')).map(k => `<button class="${S.tab === k || (k === 'acc' && S.tab === 'veh' && !chief) || (k === 'day' && (S.tab === 'adm' || (admin && isCal))) ? 'on' : ''}" ${S.tab === k ? 'aria-current="page"' : ''} data-tab="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TI[k] || 'user']}</svg>${esc(T(k === 'veh' && chief ? 'n_vehs' : k === 'day' && admin ? 'n_resa' : 'n_' + k))}${badge(k)}</button>`).join(''));
   const shown = [S.tab, S.tab === 'day' ? (admin ? '' : d.day) : S.tab === 'home' ? hd : '', S.th ? S.th.id : '', S.cw || '', S.map ? 1 : ''].join('|');
   if (S.shown !== shown) { const first = S.shown === null; S.shown = shown; if (!isCal) { mb.scrollTop = 0; if (S.tab !== 'adm' && !first) enter(mb, dir); } }
-  if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', {}).then(r => { const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
+  if (S.tab === 'adm' && d.admin_sso) { const fr = $('#admf'); if (fr && !fr.getAttribute('src') && !fr._go) { fr._go = 1; api('admin/link', S.admTo || {}).then(r => { S.admTo = null; const f2 = $('#admf'); if (f2 && !f2.getAttribute('src')) f2.src = r.url; }).catch(() => { fr._go = 0; }); } }
   if (S.tab === 'gs') mountGs();
   if (S.tab === 'home' && (!S.feed || S.feed.day !== hd)) loadFeed();
   if (admin && S.tab === 'day' && (!S.up || S.up.from !== d.today || S.up.n !== (S.upN || 14))) loadUp();
@@ -1000,7 +1012,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-hday],[data-hc],[data-hv],[data-upmore],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-cp],[data-adm],[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-hday],[data-hc],[data-hv],[data-upmore],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -1057,6 +1069,8 @@ root.addEventListener('click', async e => {
   else if (g('go') !== undefined) { await openCard(g('go'), S.day, b); }
   else if (g('card') !== undefined) { await openCard(g('card'), S.day, b); }
   else if (b.classList.contains('svc-i')) { const u = S.tab === 'day' && S.up && S.up.events.find(x => x.id === g('ev')); if (u && u.date !== S.day) await openCard(u.id, u.date, b, u); else await openCard(g('ev'), S.day, b); }
+  else if (g('cp') !== undefined) { S.cp = S.cp === g('cp') ? '' : g('cp'); S.nf = null; render(); const q = $('#lay .qp'); if (q) q.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  else if (g('adm') !== undefined) { S.admTo = { r: g('adm'), at: g('at') || '' }; S.tab = 'adm'; S.th = null; S.cw = null; closeCard(); render(); }
   else if (b.hasAttribute('data-pick')) { S.pickId = g('pick'); if (S.card && !S.data.services.some(v => v.id === S.pickId)) { const id = S.pickId; await load(S.card.day); if (!S.data.services.some(v => v.id === id)) { S.pickId = null; toast(T('err')); return; } S.pickId = id; } render(); try { S.fleet = (await api('fleet')).drivers; if (S.pickId) render(); } catch (e) {} }
   else if (g('assign') !== undefined) { const s0 = S.data.services.find(v => v.id === g('assign')), gi = document.getElementById('gain'), gv = gi ? gi.value : undefined; S.pickId = null; pickS.hide(true); if (s0 && s0.who === g('who') && (gv === undefined || gv === (s0.gain != null ? String(s0.gain / 100).replace('.', ',') : ''))) return; await act('assign', Object.assign({ ev: g('assign'), who: g('who') }, gv !== undefined && g('who') ? { gain: gv } : {}, s0 && s0.end_how === 'third' ? { back: 1 } : {})); }
   else if (g('thread') !== undefined) { closeCard(); await openThread(+g('thread')); }

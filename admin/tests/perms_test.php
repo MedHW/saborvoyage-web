@@ -1022,6 +1022,12 @@ foreach (['coordi', 'chofer', 'otro'] as $w) { [$c, $nv] = $sso($w); ok($c === 4
 [$c, $nv] = $sso('recep'); ok($c === 200 && $inAs($nv) === 'limited', 'propietario · recepción sigue entrando solo a su parte limitada');
 $dm = json_decode((string)app('mohamed')->go("$C/app/api/day?d=$day")[1], true); $dc = json_decode((string)app('coordi')->go("$C/app/api/day?d=$day")[1], true); $dr = json_decode((string)app('chofer')->go("$C/app/api/day?d=$day")[1], true);
 ok(!empty($dm['admin_sso']) && empty($dc['admin_sso']) && empty($dc['admin_url']) && empty($dr['admin_sso']) && empty($dr['admin_url']), 'propietario · solo a él le dice la app que el Admin entra directo');
+/* «Toda la reserva» desde la ficha de la app: la referencia viaja con el enlace; nunca una dirección libre y nunca para recepción */
+$rf = (string)q("SELECT ref FROM bookings ORDER BY id DESC LIMIT 1")->fetch()['ref'];
+$adm1 = function (string $lg, array $in) use ($C): array { [$c, , $j] = app($lg)->go("$C/app/api/admin/link", ['_json' => true] + $in); $u = (string)($j['url'] ?? ''); $nb = new Nav; if ($u === '') return [$c, '', $u]; $h = curl_init($u); curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true]); $r = (string)curl_exec($h); return [$c, preg_match('/^Location: (\S+)/mi', $r, $m) ? $m[1] : '', $u]; };
+ok($adm1('mohamed', ['r' => $rf])[1] === "/reservations/$rf", 'ficha · el propietario llega a su reserva'); ok($adm1('mohamed', ['r' => $rf, 'at' => 'd'])[1] === "/reservations/$rf/sous-traiter", 'ficha · el propietario llega a delegar');
+foreach (['//evil.example', '../users', 'SV-ABC', "$rf/../../users", "$rf\n", ['x']] as $bad) ok($adm1('mohamed', ['r' => $bad])[1] === '/', 'ficha · referencia rara → inicio');
+ok($adm1('recep', ['r' => $rf])[1] === '/contenu', 'ficha · recepción sigue yendo solo a su parte'); foreach (['coordi', 'chofer'] as $w) ok($adm1($w, ['r' => $rf])[0] === 403, "ficha · $w sin enlace");
 /* una dirección con poder de dirección pero que no es propietaria: nada */
 if ($essai) $cu('mohamed2', 'boss', 'tr,ex,ac', 'edit'); [$c, $nv] = $sso('mohamed2'); ok($c === 403 && $inAs($nv) === 'out', 'propietario · otra cuenta de dirección no hereda la entrada directa');
 /* la cuenta de administración manda: desactivada o sin rango de propietario, no hay entrada */
