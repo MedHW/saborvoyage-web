@@ -52,11 +52,12 @@ function tc_cals_clean($v): string {
 }
 /** Usuario «poli» del entorno de pruebas (essai): una sola persona de prueba que cambia de rol. SOLO existe con essai_env(); en lo real todo esto responde «no». */
 const POLI_USER = 'poli';
-const POLI_ROLES = ['driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'coord' => 'Coordination', 'boss' => 'Direction'];
+const POLI_ROLES = ['driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'coord' => 'Coordination', 'boss' => 'Direction', 'clean' => 'Ménage'];
 function poli_active(?array $u): bool { return $u !== null && function_exists('essai_env') && essai_env() && strtolower((string)($u['username'] ?? '')) === POLI_USER; }
 function poli_set_role(array $u, string $role): bool {
     if (!poli_active($u) || !isset(POLI_ROLES[$role])) return false;
-    q('UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope=? WHERE id=?', [$role, in_array($role, ['driver'], true) ? '' : 'tr,ex,ac', $role === 'boss' || $role === 'coord' ? 'edit' : 'view', $role === 'boss' ? 1 : 0, '', (int)$u['id']]);
+    q('UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope=? WHERE id=?', [$role, in_array($role, ['driver', 'clean'], true) ? '' : 'tr,ex,ac', $role === 'boss' || $role === 'coord' ? 'edit' : 'view', $role === 'boss' ? 1 : 0, '', (int)$u['id']]);
+    if ($role === 'clean' && function_exists('cl_demo_seed')) cl_demo_seed((int)$u['id']);   // simulacro: unas limpiezas de prueba para hoy
     return true;
 }
 function poli_create(string $pw): ?string {
