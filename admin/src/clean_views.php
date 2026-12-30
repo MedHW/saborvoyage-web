@@ -105,7 +105,7 @@ function clean_route(array $u, string $path, string $method): never {
         if (!isset($apts[$k])) { http_response_code(404); page('Introuvable', '<main class="pn"><p>Appartement inconnu.</p></main>'); }
         $a = $apts[$k]; $st = cl_state($k); $row = cl_apt_row($k); $cfg = cl_cfg(); $to = '/appartements/fiche?k=' . rawurlencode($k);
         $h = cl_css() . '<p><a href="/appartements">‹ Appartements</a></p>' . $msg . '<div class="cl-l"><div class="r" style="display:flex;align-items:center;gap:14px;margin:0 0 12px">' . $ph($a) . '<div><h1 style="margin:0">' . h($a['res'] . ' · ' . $a['name']) . '</h1><span class="st st-' . h($st['state']) . '">' . h(CL_STATE_LBL[$st['state']]) . '</span> <small>' . ($st['state'] === 'occupied' ? 'Départ le ' . h(cl_fdate($st['until'])) : ($st['next'] !== '' ? 'Prochaine arrivée le ' . h(cl_fdate($st['next'])) : 'Aucune arrivée prévue')) . '</small></div></div></div>';
-        $h .= '<div class="cl-card"><h2>État de l\'appartement</h2><div class="cl-row">' . cl_form('mark_ready', '', '<button>Propre et prêt</button>', $to) . cl_form('mark_clean', '', '<button>À nettoyer</button>', $to) . '</div>'
+        $h .= '<style>.cl-big button{all:revert;font:inherit;font-size:17px;font-weight:600;padding:14px 18px;border-radius:12px;border:1px solid #1b1a17;background:#1b1a17;color:#fff;min-height:48px;cursor:pointer}.cl-big button.alt{background:#fff;color:#1b1a17}.cl-big input{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid #cfc6b6;margin:6px 0}.cl-big form{display:block;margin:10px 0}</style><div class="cl-card cl-big"><h2>État de l\'appartement</h2><div class="cl-row">' . cl_form('mark_ready', '', '<button>Propre et prêt</button>', $to) . cl_form('mark_clean', '', '<button class="alt">À nettoyer</button>', $to) . '</div>'
             . cl_form('issue', '', '<input name="note" maxlength="400" placeholder="Quel problème ? (quelques mots)" required><button>Signaler un problème</button>', $to) . '</div>';
         $eqH = ''; foreach ($cfg['equipment'] as $e) $eqH .= '<label><input type="checkbox" name="eq[]" value="' . h($e['k']) . '"' . (in_array($e['k'], $row['eq'], true) ? ' checked' : '') . '> ' . h($e['l'][0]) . '</label>';
         $h .= '<form method="post" action="' . h($to) . '" class="cl-card"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="save"><h2>Ce que contient cet appartement</h2><p><small>Chaque équipement coché ajoute son contrôle au ménage.</small></p><div class="cl-g">' . $eqH . '</div>'
@@ -140,7 +140,7 @@ function clean_route(array $u, string $path, string $method): never {
         shell($u, 'apt', 'Réglages du ménage', $h);
     }
     /* liste */
-    $stL = cl_stage_lbl(); $h = cl_css() . '<h1>Appartements</h1>' . $msg . '<div class="cl-top"><a href="/appartements/reglages">Réglages</a>' . cl_form('plan', '', '<button>Proposer les ménages de la semaine</button>', '/appartements/planifier') . '</div><div class="cl-l">';
+    $stL = cl_stage_lbl(); $h = cl_css() . '<h1>Appartements</h1>' . $msg . '<div class="cl-top">' . (($u['role'] ?? '') === 'gestion' ? '' : '<a href="/appartements/reglages">Réglages</a>') . cl_form('plan', '', '<button>Proposer les ménages de la semaine</button>', '/appartements/planifier') . '</div><div class="cl-l">';
     foreach ($apts as $key => $a) {
         $st = cl_state($key);
         $line = $st['state'] === 'occupied' ? 'Sort le ' . cl_fdate($st['until']) : ($st['next'] !== '' ? 'Libre · prochaine entrée le ' . cl_fdate($st['next']) : 'Libre');

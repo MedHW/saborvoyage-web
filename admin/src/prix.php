@@ -24,9 +24,9 @@ function gp_items(): array {
 /** Services qu'on peut mettre en pause : clé, groupe, nom, en pause ? */
 function gp_pauses(): array {
     $o = []; $all = doc_all();
-    foreach ($all['acc'] ?? [] as $a) foreach ($a['units'] ?? [] as $un) if (isset($un['id'])) $o[] = ['key' => 'ps:acc:' . $a['id'] . ':' . $un['id'], 'g' => 'Logements', 'n' => trim((string)($a['name'] ?? $a['id'])) . ' · ' . trim((string)($un['n'] ?? $un['id'])), 'off' => !empty($un['off'])];
+    foreach ($all['acc'] ?? [] as $a) foreach ($a['units'] ?? [] as $un) if (isset($un['id'])) $o[] = ['key' => 'ps:acc:' . $a['id'] . ':' . $un['id'], 'g' => 'Logements', 'n' => trim((string)($a['name'] ?? $a['id'])) . ' · ' . trim((string)($un['n'] ?? $un['id'])), 'off' => svc_paused('ps:acc:' . $a['id'] . ':' . $un['id'])];
     foreach ($all['exc'] ?? [] as $e) if (isset($e['id'])) $o[] = ['key' => 'ps:exc:' . $e['id'], 'g' => 'Excursions', 'n' => trim((string)($e['n'] ?? $e['id'])), 'off' => !empty($e['soldout'])];
-    foreach (['air' => 'Transferts aéroport', 'city' => 'Transferts ville'] as $tk => $tl) $o[] = ['key' => "ps:tf:$tk", 'g' => 'Transferts', 'n' => $tl, 'off' => !empty((doc_get('tarif', $tk) ?? [])['off'])];
+    foreach (['air' => 'Transferts aéroport', 'city' => 'Transferts ville'] as $tk => $tl) $o[] = ['key' => "ps:tf:$tk", 'g' => 'Transferts', 'n' => $tl, 'off' => svc_paused("ps:tf:$tk")];
     if (function_exists('chauf_conf')) $o[] = ['key' => 'ps:chauf', 'g' => 'Chauffeur privé', 'n' => 'Chauffeur privé', 'off' => !chauf_conf()['on']];
     if (function_exists('rent_conf')) $o[] = ['key' => 'ps:rent', 'g' => 'Location de voitures', 'n' => 'Location de voitures', 'off' => !rent_conf()['on']];
     return $o;
@@ -60,8 +60,11 @@ function gp_set_pause(array $u, string $key, bool $off): string {
     $by = (string)$u['username']; $p = explode(':', $key, 4); $kind = ''; $id = ''; $old = null; $new = null;
     if (($p[0] ?? '') !== 'ps' || !in_array($key, array_column(gp_pauses(), 'key'), true)) return 'Service inconnu.';
     if ($p[1] === 'exc') { $kind = 'exc'; $id = $p[2]; $old = doc_get('exc', $id); $new = $old; if ($off) $new['soldout'] = true; else unset($new['soldout']); }
-    elseif ($p[1] === 'acc') { $kind = 'acc'; $id = $p[2]; $old = doc_get('acc', $id); $new = $old; foreach ($new['units'] ?? [] as $i => $un) if (($un['id'] ?? '') === $p[3]) { if ($off) $new['units'][$i]['off'] = true; else unset($new['units'][$i]['off']); } }
-    elseif ($p[1] === 'tf') { $kind = 'tarif'; $id = $p[2]; $old = doc_get('tarif', $id); $new = $old; if ($off) $new['off'] = true; else unset($new['off']); }
+    elseif ($p[1] === 'acc' || $p[1] === 'tf') {   // dans meta, pas dans le document : l'éditeur complet ne peut pas le lever
+        $r = q('SELECT v FROM meta WHERE k=?', ['gst_off'])->fetch(); $l = $r ? json_decode((string)$r['v'], true) : []; $l = is_array($l) ? $l : [];
+        $l = array_values(array_filter($l, fn($k) => $k !== $key)); if ($off) $l[] = $key;
+        nt_meta_set('gst_off', json_encode($l)); audit($off ? 'pause_gestion' : 'reprise_gestion', $u, $p[1], (string)($p[2] ?? ''), $key . ($off ? ' : mis en pause' : ' : remis en vente')); return '';
+    }
     elseif ($p[1] === 'chauf') { $kind = 'tarif'; $id = 'chauf'; $old = doc_get('tarif', 'chauf') ?? []; $new = $old; $new['on'] = !$off; }
     elseif ($p[1] === 'rent') { $kind = 'rent'; $id = 'conf'; $old = doc_get('rent', 'conf') ?? []; $new = $old; $new['on'] = !$off; }
     if (!is_array($old) || !is_array($new)) return 'Service inconnu.';

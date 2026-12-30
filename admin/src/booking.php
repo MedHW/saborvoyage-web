@@ -136,6 +136,10 @@ function exc_total(array $x, string $today, string $mode, string $date, int $n):
     return $e + ['fix' => ['incl' => $f['incl'], 'extra_n' => $ex, 'extra_c' => $ec], 'total_c' => $e['price_c'] + $ex * $ec];
 }
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
+/** Pause décidée par la gestion (acc, transferts) : gardée dans `meta`, hors des documents, pour qu'un enregistrement de l'éditeur complet ne la lève jamais. */
+function svc_paused(string $key): bool {
+    try { $r = q('SELECT v FROM meta WHERE k=?', ['gst_off'])->fetch(); $j = $r ? json_decode((string)$r['v'], true) : []; return is_array($j) && in_array($key, $j, true); } catch (Throwable $e) { return false; }
+}
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
 
 /* ---------- Esquema ---------- */
@@ -649,7 +653,7 @@ function price_booking(array $in): array {
         if (!$r) throw new BookingError('Logement introuvable.', 404);
         $u = null; foreach ($r['units'] ?? [] as $x) if (($x['id'] ?? '') === ($in['unit'] ?? '')) $u = $x;
         if (!$u || (float)($u['p'] ?? 0) <= 0) throw new BookingError('Appartement introuvable.', 404);
-        if (!empty($u['off'])) throw new BookingError('Cet appartement est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
+        if (svc_paused('ps:acc:' . $r['id'] . ':' . $u['id'])) throw new BookingError('Cet appartement est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $a = ok_date($in['a'] ?? ''); $b = ok_date($in['b'] ?? '');
         $n = nights_between($a, $b);
         if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
@@ -702,7 +706,7 @@ function price_booking(array $in): array {
     if ($kind === 'rent') return rent_price_booking($in);
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
-        if (!empty((doc_get('tarif', $tk) ?? [])['off'])) throw new BookingError('Ce service est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
+        if (svc_paused('ps:tf:' . $tk)) throw new BookingError('Ce service est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
         $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
         $ret = ($in['trip'] ?? '') === 'ret';

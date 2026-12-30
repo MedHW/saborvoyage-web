@@ -26,9 +26,10 @@ function cars_route(array $u, string $path, string $method): never {
     $tok = h(csrf());
     $pick = fn(string $cur) => '<fieldset class="vc-e"><legend>Mascotte</legend>' . implode('', array_map(fn($e) => '<label><input type="radio" name="emoji" value="' . $e . '"' . ($cur === $e ? ' checked' : '') . '><span>' . $e . '</span></label>', VEH_EMOJIS)) . '</fieldset>';
     $fields = fn(array $c) => '<div class="vc-f"><label>Immatriculation<input name="plate" required maxlength="20" value="' . h($c['plate']) . '" autocomplete="off"></label><label>Nom du véhicule<input name="label" maxlength="60" value="' . h($c['label']) . '" autocomplete="off" placeholder="Vito noir"></label></div>' . $pick($c['emoji']);
-    $rows = '';
+    $rows = ''; $ro = ($u['role'] ?? '') === 'gestion';   // Gestion : l'état de chaque voiture, sans formulaire
     foreach (veh_cars_view() as $c) {
         $cur = veh_floor($c['id']); $km = $cur !== null ? number_format($cur, 0, ',', ' ') . ' km' : 'Pas encore de relevé';
+        if ($ro) { $nf = count($c['faults']); $rows .= '<div class="vc"><div style="display:flex;gap:12px;align-items:center;padding:12px 14px"><span class="vc-m">' . ($c['emoji'] !== '' ? h($c['emoji']) : '·') . '</span><span><b>' . h($c['label'] !== '' ? $c['label'] : $c['plate']) . '</b><br><small>' . h($c['plate'] . ' · ' . $km) . '</small></span><i style="margin-left:auto">' . ($nf ? '<u>' . $nf . ($nf > 1 ? ' pannes' : ' panne') . '</u>' : 'Aucune panne') . '</i></div></div>'; continue; }
         $rows .= '<details class="vc"><summary><span class="vc-m">' . ($c['emoji'] !== '' ? h($c['emoji']) : '·') . '</span><span><b>' . h($c['label'] !== '' ? $c['label'] : $c['plate']) . '</b><small>' . h($c['plate'] . ' · ' . $km) . '</small></span><i>' . ($c['faults'] ? '<u>' . count($c['faults']) . (count($c['faults']) > 1 ? ' pannes' : ' panne') . '</u>' : 'Ouvrir') . '</i></summary>' . cars_faults($c, $tok) . cars_log($c['id'])
             . '<form method="post" action="/vehicules" class="vc-k"><input type="hidden" name="csrf" value="' . $tok . '"><input type="hidden" name="id" value="' . $c['id'] . '"><label>Corriger le kilométrage<input name="km" inputmode="numeric" required maxlength="9" autocomplete="off"></label><label>Motif<input name="why" maxlength="120" autocomplete="off"></label><button class="sv-btn" name="do" value="km">Corriger</button></form>'
             . '<form method="post" action="/vehicules"><input type="hidden" name="csrf" value="' . $tok . '"><input type="hidden" name="id" value="' . $c['id'] . '">' . $fields($c)
@@ -38,8 +39,8 @@ function cars_route(array $u, string $path, string $method): never {
     shell($u, 'cars', 'Véhicules', $css . '<div class="vcs"><h1>Véhicules</h1><p class="vc-s">La mascotte est celle posée près du compteur : elle doit se voir sur la photo du kilométrage.</p>'
         . ($msg !== '' ? '<p class="er" role="alert">' . h($msg) . '</p>' : '')
         . ($rows ?: '<p>Aucun véhicule enregistré.</p>')
-        . '<details class="vc"' . ($rows === '' || $msg !== '' ? ' open' : '') . '><summary><span class="vc-m">＋</span><span><b>Ajouter un véhicule</b></span></summary><form method="post" action="/vehicules"><input type="hidden" name="csrf" value="' . $tok . '">'
-        . $fields(['plate' => '', 'label' => '', 'emoji' => '']) . '<p class="vc-a"><button class="sv-btn" name="do" value="add">Ajouter</button></p></form></details></div>');
+        . ($ro ? '</div>' : '<details class="vc"' . ($rows === '' || $msg !== '' ? ' open' : '') . '><summary><span class="vc-m">＋</span><span><b>Ajouter un véhicule</b></span></summary><form method="post" action="/vehicules"><input type="hidden" name="csrf" value="' . $tok . '">'
+        . $fields(['plate' => '', 'label' => '', 'emoji' => '']) . '<p class="vc-a"><button class="sv-btn" name="do" value="add">Ajouter</button></p></form></details></div>'));
 }
 
 /** Carnet d'une voiture : services (départ, arrivée, photos), relevés saisis à la main, corrections et chiffres refusés. Le plus récent d'abord. */

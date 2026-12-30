@@ -109,7 +109,7 @@ function topbar(array $u, string $cur = ''): string {
     return '<script>if(self!==top)document.body.classList.add("emb")</script>'
       . '<header class="n3"><div class="n3-b"><a class="n3-logo" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a>'
       . '<button type="button" class="n3-mb" data-n3menu aria-label="Menu">' . n3_i('menu') . '</button>'
-      . '<nav class="n3-g" aria-label="Groupes">' . $gs . '</nav><div class="n3-u"><button type="button" class="n3-ib" data-n3find aria-label="Rechercher">' . n3_i('s') . '</button>'
+      . '<nav class="n3-g" aria-label="Groupes">' . $gs . '</nav><div class="n3-u">' . (($u['role'] ?? '') === 'gestion' ? '' : '<button type="button" class="n3-ib" data-n3find aria-label="Rechercher">' . n3_i('s') . '</button>')
       . ($own ? '<a class="n3-ib" id="n3-bell" href="/notifications" aria-label="Notifications">' . n3_i('bell') . $nb($new) . '</a>' : '') . n3_who($u) . '</div></div>'
       . ($sec !== '' ? '<nav class="n3-s" aria-label="Sections">' . $sec . '</nav>' : '') . '</header>'
       . ($tab !== '' ? '<nav class="n3-t" aria-label="Onglets"><div>' . $tab . '</div></nav>' : '')

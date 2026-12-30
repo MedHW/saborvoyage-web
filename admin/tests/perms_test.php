@@ -96,6 +96,9 @@ $gg = admin('gest'); $gl = $menu($gg, '/'); ok(count($gl) > 0, 'gestion · tiene
 foreach ($gl as $l) if ($l !== '/logout') ok(($c = $gg->go($A . $l)[0]) === 200, "gestion · menú · $l se abre ($c)");
 foreach (['/stats', '/users', '/contenu', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/chauffeur', '/location', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/exc/agafay'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
 ok(str_contains($gg->go("$A/")[1], 'Réservations') && $gg->go("$A/")[0] === 200, 'gestion · inicio sencillo');
+[, $pgR] = $gg->go("$A/reservations/$rT"); ok(!str_contains($pgR, 'value="balance"') && !str_contains($pgR, 'value="refund"') && !str_contains($pgR, 'value="cancel"') && !str_contains($pgR, 'value="done"') && str_contains($pgR, 'value="note"'), 'gestion · la reserva no muestra botones cerrados, sí la nota');
+ok(!str_contains($gg->go("$A/vehicules")[1], 'value="add"') && !str_contains($gg->go("$A/calendriers")[1], 'cdr-add"') && !str_contains($gg->go("$A/calendriers")[1], 'href="/synchronisation"') && !str_contains($gg->go("$A/")[1], 'data-n3find'), 'gestion · vehículos, calendario y menú sin controles cerrados');
+ok($gg->go("$A/bureaucratie/")[0] === 200 && !str_contains($gg->go("$A/bureaucratie/factures")[1], '/bureaucratie/fiscal'), 'gestion · facturas con la barra «/bureaucratie/» y sin pestañas cerradas');
 $tkg = $gg->csrf("$A/reservations/$rT"); $st0 = q('SELECT status, paid_c, note FROM bookings WHERE ref=?', [$rT])->fetch();
 foreach ([['do' => 'balance', 'how' => 'cash'], ['do' => 'cancel'], ['do' => 'refund'], ['do' => 'done'], ['do' => 'remind'], ['do' => 'mark_test'], ['do' => 'invoice']] as $pb) ok($gg->go("$A/reservations/$rT", $pb + ['csrf' => $tkg])[0] === 403, 'gestion · POST cerrado: ' . $pb['do']);
 $st1 = q('SELECT status, paid_c FROM bookings WHERE ref=?', [$rT])->fetch(); ok($st1['status'] === $st0['status'] && (int)$st1['paid_c'] === (int)$st0['paid_c'], 'gestion · la reserva no cambió de estado ni de cobro');
@@ -122,10 +125,13 @@ ok(q("SELECT 1 FROM audit WHERE action='prix_gestion'")->fetch() !== false, 'pre
 $exs = doc_get('exc', 'agafay'); $sold0 = !empty($exs['soldout']);
 $gg->go("$A/prix", ['do' => $sold0 ? 'resume' : 'pause', 'key' => 'ps:exc:agafay', 'csrf' => $gtk]); ok(!empty(doc_get('exc', 'agafay')['soldout']) === !$sold0, 'pausas · gestion pone o quita la pausa de una excursión');
 $gg->go("$A/prix", ['do' => 'pause', 'key' => 'acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · una clave de precio no sirve para pausar');
-$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(!empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · gestion pausa un apartamento');
-$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · y lo remite en venta');
-$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(!empty(doc_get('tarif', 'air')['off']), 'pausas · transferts aéroport en pausa');
-$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(empty(doc_get('tarif', 'air')['off']), 'pausas · transferts reanudados');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(svc_paused('ps:acc:majorelle:u1') && empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · gestion pausa un apartamento (guardado fuera del documento)');
+$pe = $jb->go("$A/api/doc/acc/majorelle"); $ed = doc_get('acc', 'majorelle'); $jb->put("$A/api/doc/acc/majorelle", $ed, $jb->csrf("$A/prix")); ok(svc_paused('ps:acc:majorelle:u1'), 'pausas · el editor completo guarda el logement y la pausa sigue');
+$qa = ['kind' => 'acc', 'item' => 'majorelle', 'unit' => 'u1', 'a' => gmdate('Y-m-d', strtotime('+200 days')), 'b' => gmdate('Y-m-d', strtotime('+202 days'))];
+try { price_booking($qa); $blk = false; } catch (BookingError $e) { $blk = ($e->getMessage() !== '' && str_contains($e->getMessage(), 'temporairement')); } ok($blk, 'pausas · una reserva de un apartamento en pausa se rechaza en el servidor');
+$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(!svc_paused('ps:acc:majorelle:u1'), 'pausas · y lo remite en venta');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(svc_paused('ps:tf:air'), 'pausas · transferts aéroport en pausa');
+$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(!svc_paused('ps:tf:air'), 'pausas · transferts reanudados');
 $gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:../x', 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:chauf', 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf')['on'] === false, 'pausas · chófer privado en pausa'); $gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:chauf', 'csrf' => $gtk]);
 $pb0 = (int)doc_get('tarif', 'air')['bands'][0]['p']['berline'];
 $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 * 3, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0, 'precios · transfer fuera de la fourchette rechazado');
