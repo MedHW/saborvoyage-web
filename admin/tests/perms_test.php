@@ -28,7 +28,7 @@ doc_put('exc', 'att-px', ['n' => 'Attraction PX', 'p' => 321, 't' => 'att', 'o' 
 const PW = 'clave-de-prueba-1'; $now = gmdate('Y-m-d H:i:s');
 $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$u, ucfirst($u), $role, pw_hash(PW), $now, $scope]); };
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
-$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
+$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception'); $adm('gest', 'gestion');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
 $cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('vehdrv', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Reservas con marcas fáciles de buscar ---------- */
@@ -79,15 +79,100 @@ function leaks(string $b): string { $b = preg_replace('/\?v=\d+/', '', $b) ?? $b
     $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
+$rV = $mk('rent', ['cat' => 'eco', 'gear' => 'a', 'models' => 'Dacia Sandero', 'pick' => ['name' => 'Aéroport'], 'date' => $day, 'time' => '09:00', 'rdate' => $day, 'rtime' => '18:00', 'days' => 1, 'franchise_eur' => 500, 'min_age' => 23, 'lic_years' => 2], 'eco'); q("UPDATE bookings SET customer_name='Rosa Locatis', email='rosa@leakmail.test' WHERE ref=?", [$rV]);   // contrat de location : mêmes droits que la réservation
+$pages = ["/reservations/$rV/contrat.pdf", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/notifications', '/notifications/new.json', '/trash/versions', '/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
-    'soloresa' => ['/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
+    'soloresa' => ["/reservations/$rV/contrat.pdf", '/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
+    'gest' => ['/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements'],
     'nada' => [],
 ];
+ok((new Nav)->go("$A/api/booking/$rV/contrat.pdf?k=malo")[0] === 404 && !str_starts_with((new Nav)->go("$A/reservations/$rV/contrat.pdf")[1], '%PDF'), 'contrat : ni clé fausse ni visiteur');
+foreach (['chofer', 'recep.app'] as $w) { $b = web($w); ok(!str_starts_with($b->go("$C/reservations/$rV/contrat.pdf")[1], '%PDF') && !str_starts_with($b->go("$A/reservations/$rV/contrat.pdf")[1], '%PDF'), "contrat · $w : refusé"); }
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
+/* Menú: cada enlace que ve un rol se abre (200) y lo que no puede abrir no aparece; dinero recibido solo dirección, notificaciones de pago solo propietario */
+$menu = fn(Nav $b, string $p) => preg_match('~<header class="n3">.*?</dialog>~s', $b->go($A . $p)[1], $m) && preg_match_all('~href="(/[^"]*)"~', $m[0], $h) ? array_values(array_unique($h[1])) : [];
+/* Gestion (30-dic, Khadija y Yassine): lo suyo abre; lo demás, cerrado en el servidor, también por POST/PUT */
+$gg = admin('gest'); $gl = $menu($gg, '/'); ok(count($gl) > 0, 'gestion · tiene menú');
+foreach ($gl as $l) if ($l !== '/logout') ok(($c = $gg->go($A . $l)[0]) === 200, "gestion · menú · $l se abre ($c)");
+foreach (['/stats', '/users', '/contenu', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/chauffeur', '/location', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/exc/agafay'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
+ok(str_contains($gg->go("$A/")[1], 'Réservations') && $gg->go("$A/")[0] === 200, 'gestion · inicio sencillo');
+[, $pgR] = $gg->go("$A/reservations/$rT"); ok(!str_contains($pgR, 'value="balance"') && !str_contains($pgR, 'value="refund"') && !str_contains($pgR, 'value="cancel"') && !str_contains($pgR, 'value="done"') && str_contains($pgR, 'value="note"'), 'gestion · la reserva no muestra botones cerrados, sí la nota');
+ok(!str_contains($gg->go("$A/vehicules")[1], 'value="add"') && !str_contains($gg->go("$A/calendriers")[1], 'cdr-add"') && !str_contains($gg->go("$A/calendriers")[1], 'href="/synchronisation"') && !str_contains($gg->go("$A/")[1], 'data-n3find'), 'gestion · vehículos, calendario y menú sin controles cerrados');
+ok($gg->go("$A/bureaucratie/")[0] === 200 && !str_contains($gg->go("$A/bureaucratie/factures")[1], '/bureaucratie/fiscal'), 'gestion · facturas con la barra «/bureaucratie/» y sin pestañas cerradas');
+$tkg = $gg->csrf("$A/reservations/$rT"); $st0 = q('SELECT status, paid_c, note FROM bookings WHERE ref=?', [$rT])->fetch();
+foreach ([['do' => 'balance', 'how' => 'cash'], ['do' => 'cancel'], ['do' => 'refund'], ['do' => 'done'], ['do' => 'remind'], ['do' => 'mark_test'], ['do' => 'invoice']] as $pb) ok($gg->go("$A/reservations/$rT", $pb + ['csrf' => $tkg])[0] === 403, 'gestion · POST cerrado: ' . $pb['do']);
+$st1 = q('SELECT status, paid_c FROM bookings WHERE ref=?', [$rT])->fetch(); ok($st1['status'] === $st0['status'] && (int)$st1['paid_c'] === (int)$st0['paid_c'], 'gestion · la reserva no cambió de estado ni de cobro');
+ok($gg->go("$A/reservations/$rT", ['do' => 'note', 'note' => 'nota gestion', 'csrf' => $tkg])[0] === 303 && q('SELECT note FROM bookings WHERE ref=?', [$rT])->fetch()['note'] === 'nota gestion', 'gestion · puede dejar una nota interna');
+foreach (['/users/new', '/api/upload', '/api/doc/exc/agafay', '/promos', '/bureaucratie/facture/FA-2026-001', '/encaissements', '/stats', '/appartements/reglages', '/appartements/planifier', '/vehicules'] as $pp) ok($gg->go($A . $pp, ['do' => 'x', 'csrf' => $tkg])[0] === 403, "gestion · POST $pp cerrado");
+ok($gg->put("$A/api/doc/exc/agafay", ['n' => 'x'], $tkg)[0] === 403, 'gestion · PUT de documentos cerrado');
+[$cg1, $tg1] = $gg->go("$A/guesser/data"); ok($cg1 === 200 && str_contains($tg1, 'days'), 'gestion · Guesser abre');
+ok(admin('gestor')->go("$A/guesser/data")[0] === 403, 'gestion · el gestor normal sigue sin Guesser');
+/* Prix et pauses: fourchette fijada por el propietario, comprobada en el servidor */
+$pu = fn() => (int)doc_get('acc', 'majorelle')['units'][0]['p']; $p0 = $pu(); $gtk = $gg->csrf("$A/prix");
+ok($gg->go("$A/prix")[0] === 200 && $gtk !== '', 'precios · gestion abre /prix');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 + 10, 'csrf' => $gtk]); ok($pu() === $p0, 'precios · sin porcentaje fijado no cambia nada');
+$jt = admin('jefe')->csrf("$A/prix"); $jb = admin('jefe'); $jt = $jb->csrf("$A/prix");
+foreach (['gest' => $gg, 'gestor' => admin('gestor')] as $w => $nv) $nv->go("$A/prix", ['do' => 'pct', 'pct' => 500, 'csrf' => $nv->csrf("$A/prix") ?: 'x']);
+$jb->go("$A/prix", ['do' => 'pct', 'pct' => 200, 'csrf' => $jt]);
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 * 3, 'csrf' => $gtk]); ok($pu() === $p0, 'precios · fuera de la fourchette (x3) rechazado');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => intdiv($p0, 3), 'csrf' => $gtk]); ok($pu() === $p0, 'precios · por debajo de la fourchette rechazado');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 + 100, 'csrf' => 'malo']); ok($pu() === $p0, 'precios · sin token no cambia');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 + 100, 'csrf' => $gtk]); ok($pu() === $p0 + 100, 'precios · dentro de la fourchette (200 %) cambia');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $p0 * 2 + 1, 'csrf' => $gtk]); ok($pu() === $p0 + 100, 'precios · la referencia es el precio original, no el último');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'site:main', 'price' => 5, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'pct', 'pct' => 500, 'csrf' => $gtk]);
+$pp = (int)(q("SELECT v FROM meta WHERE k='gst_pct'")->fetch()['v'] ?? 0); ok($pp === 200, 'precios · solo el propietario cambia el porcentaje');
+ok(q("SELECT 1 FROM audit WHERE action='prix_gestion'")->fetch() !== false, 'precios · queda en el registro de actividad');
+$exs = doc_get('exc', 'agafay'); $sold0 = !empty($exs['soldout']);
+$gg->go("$A/prix", ['do' => $sold0 ? 'resume' : 'pause', 'key' => 'ps:exc:agafay', 'csrf' => $gtk]); ok(!empty(doc_get('exc', 'agafay')['soldout']) === !$sold0, 'pausas · gestion pone o quita la pausa de una excursión');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'acc:majorelle:u1', 'csrf' => $gtk]); ok(empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · una clave de precio no sirve para pausar');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(svc_paused('ps:acc:majorelle:u1') && empty(doc_get('acc', 'majorelle')['units'][0]['off']), 'pausas · gestion pausa un apartamento (guardado fuera del documento)');
+$pe = $jb->go("$A/api/doc/acc/majorelle"); $ed = doc_get('acc', 'majorelle'); $jb->put("$A/api/doc/acc/majorelle", $ed, $jb->csrf("$A/prix")); ok(svc_paused('ps:acc:majorelle:u1'), 'pausas · el editor completo guarda el logement y la pausa sigue');
+$qa = ['kind' => 'acc', 'item' => 'majorelle', 'unit' => 'u1', 'a' => gmdate('Y-m-d', strtotime('+200 days')), 'b' => gmdate('Y-m-d', strtotime('+202 days'))];
+try { price_booking($qa); $blk = false; } catch (BookingError $e) { $blk = ($e->getMessage() !== '' && str_contains($e->getMessage(), 'temporairement')); } ok($blk, 'pausas · una reserva de un apartamento en pausa se rechaza en el servidor');
+$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:acc:majorelle:u1', 'csrf' => $gtk]); ok(!svc_paused('ps:acc:majorelle:u1'), 'pausas · y lo remite en venta');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(svc_paused('ps:tf:air'), 'pausas · transferts aéroport en pausa');
+$gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:tf:air', 'csrf' => $gtk]); ok(!svc_paused('ps:tf:air'), 'pausas · transferts reanudados');
+$gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:tf:../x', 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'pause', 'key' => 'ps:chauf', 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf')['on'] === false, 'pausas · chófer privado en pausa'); $gg->go("$A/prix", ['do' => 'resume', 'key' => 'ps:chauf', 'csrf' => $gtk]);
+$pb0 = (int)doc_get('tarif', 'air')['bands'][0]['p']['berline'];
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 * 3, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0, 'precios · transfer: ni siquiera fuera de la fourchette se mueve');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 + 20, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0, 'precios · los precios de transfers están cerrados para Gestion (decisión 30-dic)');
+$gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:99:berline', 'price' => 10, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:inventado', 'price' => 10, 'csrf' => $gtk]); ok(!isset(doc_get('tarif', 'air')['bands'][99]) && !isset(doc_get('tarif', 'air')['bands'][0]['p']['inventado']), 'precios · una clave inventada no crea nada');
+app('gest'); ok($code === 401 || $code === 403, "gestion · no entra en la app con su cuenta web ($code)"); ok((new Nav)->go("$C/app/api/day")[0] === 401, 'gestion · app sin sesión 401');
+$chp = doc_get('tarif', 'chauf'); $gg->go("$A/prix", ['do' => 'price', 'key' => 'ch:Marrakech:d2', 'price' => 400, 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf') == $chp, 'precios · el chófer privado no se toca');
+[$ct, $tt] = $gg->go("$A/aujourdhui"); ok($ct === 200 && str_contains($tt, 'À faire') && str_contains($tt, 'En cours') && str_contains($tt, 'Terminés') && !str_contains(leaks($tt), 'correo') && !preg_match('/7771(?!\d)|777100/', $tt), 'hoy · gestion ve pendientes, en curso y acabados; solo lo que queda por pagar, sin totales ni correos');
+foreach (['gestor', 'jefe'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] === 200, "hoy · $as la abre");
+foreach (['recep', 'lector', 'nada'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] !== 200, "hoy · $as no tiene esta página");
+/* Apartamento: limpio / por limpiar / problema en un gesto */
+$fk = "$A/appartements/fiche?k=majorelle--u1"; $ftk = $gg->csrf($fk); ok($ftk !== '', 'apartamento · gestion abre la ficha');
+$gg->go($fk, ['do' => 'issue', 'note' => 'Grifo roto', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_issue WHERE apt='majorelle--u1' AND note='Grifo roto' AND solved_at='' AND block=0")->fetch()['c'] === 1, 'apartamento · gestion señala un problema (no bloquea)');
+$gg->go($fk, ['do' => 'mark_clean', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_task WHERE apt='majorelle--u1' AND state='todo'")->fetch()['c'] >= 1, 'apartamento · «por limpiar» crea el ménage de hoy');
+$gg->go($fk, ['do' => 'mark_ready', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_task WHERE apt='majorelle--u1' AND state IN ('todo','doing')")->fetch()['c'] === 0 && (int)q("SELECT COUNT(*) c FROM cl_task WHERE apt='majorelle--u1' AND state='done'")->fetch()['c'] >= 1, 'apartamento · «propre et prêt» cierra los pendientes');
+$gg->go($fk, ['do' => 'mark_ready', 'csrf' => 'malo']); $gg->go("$A/appartements/fiche?k=inventado", ['do' => 'mark_ready', 'csrf' => $ftk]); ok(!q("SELECT 1 FROM cl_task WHERE apt='inventado'")->fetch(), 'apartamento · apartamento inventado no crea nada');
+foreach (['recep', 'lector', 'nada'] as $as) { $x = admin($as); $x->go($fk, ['do' => 'issue', 'note' => "intruso $as", 'csrf' => 'x']); ok(!q("SELECT 1 FROM cl_issue WHERE note=?", ["intruso $as"])->fetch(), "apartamento · $as no señala problemas"); }
+foreach (['jefe' => '/', 'gestor' => '/', 'lector' => '/', 'soloresa' => '/', 'nada' => '/account', 'recep' => '/contenu'] as $as => $from) {
+    $b = admin($as); $links = $menu($b, $from); ok(count($links) > 0, "menú · $as tiene menú");
+    foreach ($links as $l) if ($l !== '/logout' && !($as === 'nada' && $l === '/')) ok(($c = $b->go($A . $l)[0]) === 200 || ($l === '/trajets' && $c === 302), "menú · $as · $l se abre ($c)");
+    $dir = in_array($as, ['jefe', 'gestor'], true); $own = $as === 'jefe';
+    foreach (['/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone'] as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $links, true) === $dir && ($c === 200) === $dir && ($dir || (!str_contains($t, 'Dupont') && leaks($t) === '')), "cobros · $as · $p " . ($dir ? 'sí' : 'NO') . " ($c)"); }
+    foreach (['/notifications', '/notifications/new.json'] as $p) { [$c, $t] = $b->go($A . $p); ok(($c === 200) === $own && ($own || (!str_contains($t, 'Dupont') && !str_contains($t, 'unseen'))), "notificaciones · $as · $p " . ($own ? 'sí' : 'NO') . " ($c)"); }
+    ok(in_array('/notifications', $links, true) === $own && str_contains($b->go($A . $from)[1], 'data-own="1"') === $own, "notificaciones · $as · campana " . ($own ? 'sí' : 'NO'));
+}
+ok((new Nav)->go("$A/notifications/new.json")[0] !== 200 && (new Nav)->go("$A/encaissements/payzone")[0] !== 200, 'cobros y notificaciones · sin sesión no');
+/* Papelera: borrar para siempre, solo el propietario; vaciar todo exige la palabra VIDER también en el servidor */
+$del = function (string $k, string $id) { rev_save($k, $id, 'suppression', ['n' => "Papelera $id"], 'jefe'); }; $left = fn(string $id) => (int)q("SELECT COUNT(*) c FROM revisions WHERE doc_id=? AND action='suppression'", [$id])->fetch()['c'];
+$del('exc', 'pap-1'); $del('exc', 'pap-2'); $del('fleet', 'pap-3');
+foreach (['gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { $b = admin($as); $tk = $b->csrf("$A/trash") ?: $b->csrf("$A/account");
+    foreach ([['do' => 'purge', 'kind' => 'exc', 'id' => 'pap-1'], ['do' => 'purge_kind', 'kind' => 'exc'], ['do' => 'purge_all', 'word' => 'VIDER']] as $q) $b->go("$A/trash", $q + ['csrf' => $tk]);
+    ok($left('pap-1') + $left('pap-2') + $left('pap-3') === 3, "papelera · $as no borra nada para siempre"); }
+$b = admin('jefe'); $tk = $b->csrf("$A/trash");
+$b->go("$A/trash", ['csrf' => 'malo', 'do' => 'purge_all', 'word' => 'VIDER']); $b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_all']); $b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_kind', 'kind' => 'inventado']);
+ok($left('pap-1') + $left('pap-2') + $left('pap-3') === 3, 'papelera · sin token, sin la palabra o con una categoría falsa no se borra nada');
+$b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge', 'kind' => 'exc', 'id' => 'pap-1']); ok($left('pap-1') === 0 && $left('pap-2') === 1, 'papelera · el propietario borra un solo elemento');
+$b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_kind', 'kind' => 'exc']); ok($left('pap-2') === 0 && $left('pap-3') === 1, 'papelera · el propietario vacía una categoría');
+$b->go("$A/trash", ['csrf' => $tk, 'do' => 'purge_all', 'word' => 'vider']); ok($left('pap-3') === 0, 'papelera · el propietario lo vacía todo con VIDER');
 /* Guesser: solo propietario; dirección (gestor), lectura, recepción y chófer reciben 403 también en la API y no pueden crear eventos */
 foreach (['gestor', 'lector', 'recep', 'soloresa', 'nada'] as $as) { $g = admin($as); [$c, $t] = $g->go("$A/guesser/data"); ok($c === 403 && !str_contains($t, 'days'), "guesser · $as → $c en /guesser/data"); [$c2] = $g->go("$A/guesser/event", ['csrf' => 'x', 'd1' => '2027-03-01', 'title' => 'x']); ok($c2 === 403, "guesser · $as no crea eventos ($c2)"); }
 /* Guesser en la app (botón propio): solo la propiedad (cuentas sembradas). Dirección sin ser propietaria, recepción, coordinación y chóferes: ni botón ni datos, tampoco escribiendo */
@@ -292,6 +377,9 @@ foreach (['gestor', 'recep', 'lector', 'soloresa', 'nada'] as $as) { $nv = admin
     foreach ([['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00'], ['do' => 'mode', 'min' => '60'], ['do' => 'purge_all'], ['do' => 'purge', 'ref' => $rT]] as $post) { $nv->go("$A/essais", $post + ['csrf' => 'x']); } }
 ok((int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $tot0, 'essais · ningún no-propietario crea ni borra nada');
 ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · una reserva real sobrevive a los intentos de borrado');
+foreach (['jefe' => true, 'gestor' => true, 'lector' => false, 'recep' => false] as $w => $yes) {   // elegir chófer desde la lista: solo quien puede atribuir ve el botón
+    [, $t] = admin($w)->go("$A/reservations"); ok($yes || !str_contains($t, 'class="rs-who'), "lista · $w " . ($yes ? 'puede' : 'NO') . ' elegir chófer');
+}
 [, $t] = admin('gestor')->go("$A/reservations"); ok(!str_contains($t, 'href="/essais"'), 'essais · el gestor ni siquiera ve el enlace del menú');
 [, $t] = admin('jefe')->go("$A/reservations"); ok(str_contains($t, 'href="/essais"'), 'essais · el propietario sí lo ve');
 $jb = admin('jefe'); $tk = $jb->csrf("$A/essais");
@@ -745,6 +833,13 @@ ok($j($ka, 'cico', ['ev' => $rA, 'd' => $day])[0] === 409, 'ya confirmado: no se
 ok(q("SELECT 1 FROM audit WHERE action='app_cico'")->fetch() !== false, 'confirmación en el registro de actividad');
 foreach (['coordi' => 'coordinación sin permiso', 'chofer' => 'chófer', 'dir2' => 'dirección (no es su tarea)'] as $w => $lbl) { $x = app($w); ok(in_array($j($x, 'cico', ['ev' => $rA . '-co', 'd' => gmdate('Y-m-d', strtotime($day) + 86400)])[0], [403, 404], true), "$lbl no confirma check-in/out"); }
 ok(!q("SELECT 1 FROM app_svc WHERE ev=?", [$rA . '-co'])->fetch(), 'nadie sin permiso dejó marca de check-out');
+/* Guesser para coordinación (30-dic): solo con la casilla «gs» y solo en la app; sin ella, o tras bajar de rango, 403 */
+$ka = app('khad'); [$c0] = $ka->go("$C/app/api/guesser"); ok($c0 === 403, 'Guesser · Khadija sin casilla → 403');
+q("UPDATE cal_users SET gs=1 WHERE username='khad'"); $ka = app('khad'); [, , $dj] = $ka->go("$C/app/api/day"); [$c1, , $gj] = $ka->go("$C/app/api/guesser");
+ok(in_array('gs', $dj['tabs'] ?? [], true) && $c1 === 200 && count($gj['days'] ?? []) === 365, 'Guesser · Khadija con casilla: botón y datos');
+ok($ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 403 && admin('khad')->go("$A/guesser/data")[0] !== 200 && admin('khad')->go("$A/stats")[0] !== 200, 'Guesser · Khadija con casilla: sin pestaña Admin ni estadísticas');
+q("UPDATE cal_users SET level='view' WHERE username='khad'"); [$c2] = app('khad')->go("$C/app/api/guesser"); ok($c2 === 403, 'Guesser · en solo lectura se cierra');
+q("UPDATE cal_users SET level='edit', gs=0 WHERE username='khad'"); [$c3] = app('khad')->go("$C/app/api/guesser"); ok($c3 === 403, 'Guesser · casilla quitada → 403');
 $tid = $uid('cal_users', 'khad'); ok($j($ka, 'team/pw', ['id' => $tid, 'password' => 'otra-clave-99'])[0] >= 400 && $j($ka, 'driver/create', ['name' => 'Aa Bb', 'username' => 'aabb', 'password' => 'clave-larga-ok-1'])[0] === 403 && $ka->go("$C/app/api/reviews")[0] === 403, 'Khadija: sin cuentas, sin validar el trabajo de chóferes');
 /* ---------- Ficha de un apartamento: info propia (descripción, repère, posición) ---------- */
 $accDoc = fn() => doc_get('acc', 'majorelle');
@@ -808,7 +903,7 @@ q("DELETE FROM app_svc WHERE ev='sv-viejo'");
 /* nombre de pila, foto y color arriba a la derecha: cada uno recibe solo lo suyo y nunca su identificador */
 q("UPDATE cal_users SET name='Karim Mohamed', photo='ph-0123456789abcdef' WHERE id=?", [$vid]); $md = $va->go("$C/app/api/day?d=$day")[2]['me'] ?? [];
 ok(($md['first'] ?? '') === 'Karim' && ($md['photo'] ?? '') === '/assets/ph/ph-0123456789abcdef.jpg' && preg_match('/^#[0-9A-Fa-f]{6}$/', $md['color'] ?? ''), 'cabecera · nombre de pila, foto y color');
-q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<a class="sv-who d".*?</a>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
+q("UPDATE users SET name='' WHERE username='gestor'"); $tg = admin('gestor')->go("$A/account")[1]; preg_match('#<details class="n3-w">.*?</details>#s', $tg, $mw); ok(isset($mw[0]) && !str_contains($mw[0], 'gestor'), 'cabecera · sin nombre no se enseña el identificador');
 
 
 /* ---------- Interruptor «Exclure des codes promo» por ficha ---------- */
@@ -902,7 +997,8 @@ q("UPDATE users SET active=0 WHERE username='recep'"); ok($hd("/app/api/day?d=$d
 /* Todo este bloque se pasa DOS veces: en el entorno de pruebas y como sitio real (essai_env = false) */
 $modo = function (bool $e) use ($conf): void { file_put_contents($conf, str_replace("'essai_env' => " . ($e ? 'false' : 'true'), "'essai_env' => " . ($e ? 'true' : 'false'), (string)file_get_contents($conf))); usleep(2500000); };   // el servidor de pruebas relee la configuración cada 2 s
 foreach ([true, false] as $essai) { $modo($essai); db()->exec('DELETE FROM attempts'); $f0 = $fail;
-[$gc] = app('mohamed')->go("$C/app/api/guesser"); ok($essai ? $gc !== 403 && $gc !== 404 : $gc === 403, 'modo · el servidor está en ' . ($essai ? 'pruebas' : 'lo real') . " ($gc)");
+[$gc, , $gj] = app('mohamed')->go("$C/app/api/guesser"); ok($gc === 200 && ($gj['demo'] ?? null) === $essai, 'modo · el servidor está en ' . ($essai ? 'pruebas' : 'lo real') . " ($gc)");   // las curvas de ejemplo de Guesser solo existen en pruebas
+foreach (['recep.app', 'coordi', 'chofer'] as $un) ok(app($un)->go("$C/app/api/guesser")[0] === 403, "modo · Guesser cerrado para $un en " . ($essai ? 'pruebas' : 'lo real'));
 /* ---------- Propietarios: Admin directo desde la app, sin clave ni código (28-dic). Solo ellos, cada uno a SU cuenta ---------- */
 foreach (['admin2', 'admin'] as $an) { if (!q('SELECT 1 FROM users WHERE username=?', [$an])->fetch()) $adm($an, 'owner'); q("UPDATE users SET role='owner', active=1 WHERE username=?", [$an]); }
 if (!q("SELECT 1 FROM cal_users WHERE username='badr'")->fetch()) $cu('badr', 'boss', 'tr,ex,ac', 'edit'); q("UPDATE cal_users SET pass_hash=?, role='boss', active=1 WHERE username='badr'", [pw_hash(PW)]);

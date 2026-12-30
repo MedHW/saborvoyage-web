@@ -105,7 +105,8 @@ function book(){
    +'<fieldset class="k-pay"><legend>Combien payer maintenant</legend><label class="k-opt'+(R.pay==='full'?' on':'')+'"><input type="radio" name="rcpay" value="full"'+(R.pay==='full'?' checked':'')+'><span><b>Tout payer maintenant</b><small>'+payAmt(S.net)+' par carte</small></span></label>'
    +'<label class="k-opt'+(R.pay==='dep'?' on':'')+'"><input type="radio" name="rcpay" value="dep"'+(R.pay==='dep'?' checked':'')+'><span><b>Acompte de 30 %</b>'+K.splitTxt(dep,Math.round((S.net-dep)*100)/100,'sur place')+'</span></label></fieldset>'+curNote()
    +(window.Promo?Promo.html('rent',R.pay):'')+'<p class="ch-mut ch-cx"><b>Annulation.</b> <span>Remboursement intégral si vous annulez plus de 5 jours avant la prise en charge. Dans les 5 jours qui précèdent, l\'agence conserve le montant déjà payé.</span></p>'
-   +'<label class="tok"><input type="checkbox" data-ok'+(R.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label><p class="k-cd"><a href="/conditions/location">Conditions de ce service</a></p><p class="tb-err rc-perr" role="alert" hidden></p></div>'+sumBox(c)+'</div>'+credits()+'</div>'
+   +'<label class="tok"><input type="checkbox" data-ok'+(R.ok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions" data-cgv>conditions générales de vente</a>.</span></label>'
+   +'<label class="tok rc-tok"><input type="checkbox" data-rok'+(R.rok?' checked':'')+'><span>J\'ai lu et j\'accepte les <a href="/conditions/location" data-crent>conditions de location de voitures</a>.</span></label><p class="tb-err rc-perr" role="alert" hidden></p></div>'+sumBox(c)+'</div>'+credits()+'</div>'
    +'<div class="bar bar-due"><span class="bd"><small>À payer maintenant</small><b>'+payAmt(S.due)+'</b></span><button class="btn" data-rc-pay>Réserver maintenant</button></div>';
 }
 /* ---------- page ---------- */
@@ -129,6 +130,7 @@ V.addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.r;if(!t.
   else if(['d1','h1','d2','h2'].includes(k)&&t.value){const cal=document.activeElement;R[k]=t.value;fix(k);page();const b=V.querySelector('[data-r="'+k+'"]');if(b&&cal)b.parentNode.querySelector('.cal-b').focus({preventScroll:true})}
   else if(t.name==='rcpay'){R.pay=t.value;page()}
   else if(t.dataset.ok!=null)R.ok=t.checked;
+  else if(t.dataset.rok!=null)R.rok=t.checked;
   else if(t.dataset.rdrv!=null)R.drv=t.checked});
 V.addEventListener('click',e=>{
   if(!on())return;const q=s=>e.target.closest(s),g=q('[data-rc]'),m=q('[data-rm]'),s=q('[data-rs]');
@@ -149,12 +151,13 @@ function pay(btn){
   {const pb=window.Phone?Phone.problem(c.iso||'MA',c.tel,c.cc||'+212'):(c.tel.replace(/\D/g,'').length<6?'Indiquez un numéro de téléphone.':'');if(pb){err(pb);return}}
   if(!R.drv){err('Confirmez l\'âge et le permis du conducteur.');return}
   if(!R.ok){err('Cochez la case des conditions générales pour continuer.');K.needOk();return}
+  if(!R.rok){err('Cochez la case des conditions de location pour continuer.');K.needOk('.rc-tok');return}
   if(window.Promo&&Promo.unapplied()){err('Appliquez votre code promo, ou videz le champ.');return}
   if(window.Promo&&Promo.blocked(R.pay)){err('Ce code n\'est valable que si vous payez tout maintenant. Choisissez « Tout payer maintenant ».');return}
   err('');const {S}=sums(),lab=btn.innerHTML,all=v=>V.querySelectorAll('[data-rc-pay]').forEach(b=>b.disabled=v);
   all(true);btn.textContent='Redirection vers le paiement sécurisé…';window.Stats&&Stats.step('go');
   Pay.start((window.Stats||{pay:x=>x}).pay({kind:'rent',cat:R.cat,gear:R.gear,air:R.air,d:R.d1,t:R.h1,rd:R.d2,rt:R.h2,seat:R.seat,flight:R.flight,driver:true,pay:R.pay,expect:S.net,expect_due:S.due,promo:window.Promo?Promo.code('rent'):'',
-    customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,lang:window.I18N?I18N.L:'fr',el:Date.now()-(R.t0||Date.now()),website:''}))
+    customer:{name:(c.fn+' '+c.ln).trim(),email:c.mail.trim(),phone:((c.cc||'')+' '+c.tel).trim()},accepted:true,rent_ok:true,terms:conf().terms_v||'',lang:window.I18N?I18N.L:'fr',el:Date.now()-(R.t0||Date.now()),website:''}))
    .then(r=>{if(!r.ok){all(false);btn.innerHTML=lab;err(Pay.errText(r))}});
 }
 /* le catalogue répond (ou échoue) après l'ouverture directe de la page */

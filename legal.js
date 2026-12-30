@@ -81,7 +81,14 @@ document.body.appendChild(ov);
 function close(){ov.hidden=true}
 ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('.lg-x'))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden){close();e.stopPropagation()}},true);
-document.addEventListener('click',e=>{const a=e.target.closest('[data-cgv]');if(a){e.preventDefault();ov.querySelector('.lg-txt').innerHTML=html();ov.hidden=false;ov.querySelector('.lg-box').scrollTop=0;ov.querySelector('.lg-x').focus()}});
+/* conditions de location de voitures : lues sur le serveur, où elles vivent avec le contrat (admin/src/rent_terms.php) */
+function rentTerms(box){
+  box.innerHTML='<p role="status">Un instant…</p>';
+  const api=window.SV_API||'https://admin.saborvoyage.com';
+  fetch(api+'/api/rent/terms?l='+(window.I18N?I18N.L:'fr'),{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+    box.innerHTML='<div class="notranslate" lang="'+esc(d.lang)+'" dir="'+(d.lang==='ar'?'rtl':'ltr')+'">'+(d.note?'<p class="lg-note">'+esc(d.note)+'</p>':'')+d.a.map((x,i)=>'<h2>'+(i+1)+'. '+esc(x[0])+'</h2>'+x[1].map(p=>'<p>'+esc(p)+'</p>').join('')).join('')+'</div>'})
+   .catch(()=>{box.innerHTML='<p>Conditions momentanément indisponibles. Réessayez dans un instant.</p>'})}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-cgv],[data-crent]');if(a){e.preventDefault();const r=a.dataset.crent!=null,tx=ov.querySelector('.lg-txt');ov.querySelector('#lg-h').textContent=r?'Conditions de location de voitures':'Conditions générales de vente';if(r)rentTerms(tx);else tx.innerHTML=html();ov.hidden=false;ov.querySelector('.lg-box').scrollTop=0;ov.querySelector('.lg-x').focus()}});
 const para=t=>t.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>x.startsWith('### ')?'<h3>'+esc(x.slice(4))+'</h3>':x.startsWith('## ')?'<h2>'+esc(x.slice(3))+'</h2>':'<p>'+esc(x)+'</p>').join('');
 function section(n){const m=new RegExp('## '+n+'\\. [^\\n]*\\n([\\s\\S]*?)(?=\\n## |$)').exec(text());return m?m[1]:''}
 const PRIV=`## Quelles données nous recueillons
@@ -133,12 +140,15 @@ const CD={
  location:['Location de voitures',[
   ['Prix','Par tranche de 24 heures, pour une catégorie « ou similaire ». Kilométrage illimité, livraison et reprise à l\'aéroport comprises.'],PAY,
   ['Conducteur','L\'âge minimum et l\'ancienneté du permis sont indiqués à la réservation.'],
+  ['Documents','Originaux du permis et du passeport ou de la carte d\'identité.'],
   ['Assurance','Tous risques. La franchise, indiquée à la réservation, reste à votre charge en cas de dommage.'],
   ['Modification et annulation','Remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, le montant est conservé.'],
-  ['Retour','À l\'aéroport et à l\'heure choisis. Au-delà du délai de courtoisie, une tranche de 24 heures est ajoutée.'],REF]]
+  ['Retour','À l\'aéroport et à l\'heure choisis. Au-delà du délai de courtoisie, une tranche de 24 heures est ajoutée.'],
+  ['Carburant','Rendu au même niveau qu\'au départ.'],REF]]
 };
 function cond(k){const c=CD[k];
-  return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'
+  if(k==='location')setTimeout(()=>{const b=document.getElementById('rent-terms');if(b)rentTerms(b)},0);
+  return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'+(k==='location'?'<h2>Conditions complètes</h2><div id="rent-terms"></div>':'')
    +'<p class="cd-more">'+Object.keys(CD).filter(x=>x!==k).map(x=>'<a href="/conditions/'+x+'">'+esc(CD[x][0])+'</a>').join('')+'<a href="/gerer">Gérer ma réservation</a><a href="/conditions">Conditions générales complètes</a></p>'}
 Object.keys(CD).forEach(k=>{pages['conditions/'+k]=['Conditions · '+CD[k][0],()=>cond(k)]});
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="/">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};

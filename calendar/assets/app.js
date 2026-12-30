@@ -524,7 +524,7 @@ function cardHtml() {
   const d = S.data, c = S.card; if (!d || !c) return '';
   const s = d.day === c.day ? d.services.find(v => v.id === c.id) : null, e = s ? toEv(s, d) : c.ev; if (!e) return '';
   let a = '';
-  if (s && d.role === 'admin') a = collectBox(s, d) + adminActions(s, d) + (d.edit ? noteForm(s) : '');
+  if (s && d.role === 'admin') a = pickBtn(s, d) + collectBox(s, d) + adminActions(s, d) + (d.edit ? noteForm(s) : '');
   else if (s && d.role === 'driver') a = primaryBtn(s, d) + driverActions(s);
   else if (!s && d.role !== 'viewer') a = `<p class="mt">${esc(T('loading'))}</p>`;
   return SVCal.card(e, { lang: LANG, who: d.role === 'driver' || /data-pick=/.test(a) ? false : undefined, actions: a });
@@ -648,10 +648,14 @@ function pickHtml() {
 function collectBox(s, d) {
   return s.rest && s.total !== undefined && s.ref && d.edit ? `<div class="colb">${(s.decl || []).map(x => `<p class="dc">${esc(x.who)} · ${esc(x.cat === 'unpaid' ? T('col_np') : x.amount + ' · ' + SVTask.T('pay_' + x.cat, LANG))} · <i>${esc(T(x.status === 'ok' ? 'col_val' : x.status === 'sent' ? 'col_wait' : 'col_run'))}</i></p>`).join('')}<p>${esc(T('col_q'))}</p>${['cash', 'card', 'transfer'].map((k, i) => `<button class="bt s ${i ? 'alt' : 'go'} full" data-col="${k}" data-ref="${esc(s.ref)}" data-amt="${esc(s.rest)}">${esc(T('col_' + k))}</button>`).join('')}</div>` : '';   // seulement pour qui voit les montants ; le serveur revérifie
 }
+/* Le chauffeur d'abord : c'est ce qu'on vient faire le plus souvent */
+function pickBtn(s, d) {
+  if (s.state === 'done' || !d.edit || (s.task && s.task.status !== 'run')) return '';
+  const c = s.who ? (d.colors[s.who] || '#555') : ''; return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+}
 function adminActions(s, d) {
   const drvo = d.drivers.find(x => x.name === s.who);
   let h = '';
-  if (s.state !== 'done' && d.edit && (!s.task || s.task.status === 'run')) { const c = s.who ? (d.colors[s.who] || '#555') : ''; h += `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(s.who || T('choose'))}</b></span><i>›</i></button>`; }
   if ((!s.time && s.type !== 'acc') || (d.edit && s.type === 'exc')) h += `<label class="tl">${esc(T('time_set'))}<input type="time" data-time="${esc(s.id)}" value="${esc(s.time)}"></label>`;
   if (isProxy() && s.who && ((!s.task && s.state !== 'done') || (s.task && ['run', 'back'].includes(s.task.status)))) h += `<button class="bt s ghost full" data-trip="${esc(s.id)}">${esc(trip.T('proxy_btn', s.who))}</button>`;
   if (s.task && d.review !== null) h += `<button class="bt s ghost full" data-rev="${esc(s.id)}">${esc(T('tk_open'))} · ${esc(SVTask.T(s.task.status, LANG))}</button>`;

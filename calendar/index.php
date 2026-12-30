@@ -290,13 +290,8 @@ if (str_starts_with($path, '/app/api/')) {
             if (!tc_can_edit($au)) json_out(['error' => 'Lecture seule.'], 403);
             $who = (string)($in['who'] ?? ''); $old = (string)($s['who'] ?? '');
             if (array_key_exists('gain', $in) && $who !== '' && tc_sees_money($au) && ($s['type'] ?? '') !== 'acc' && ($ge = bank_plan_set($ev, (string)$in['gain'], 'cal:' . $au['username']))) json_out(['error' => $ge], 400);
-            [$ok, $r] = tc_assign($au, $ev, $who);
+            [$ok, $r] = svc_assign($au, $ev, $who);
             if (!$ok) json_out(['error' => $r], 400);
-            if ($r !== $old) { // avis au nouveau chauffeur, et à l'ancien s'il est retiré
-                $s2 = $s; $s2['who'] = $r;
-                if ($r !== '' && ($d = app_driver_user($r))) app_notify((int)$d['id'], 'assign', app_t('assign', app_lang_of($d), ($s['time'] !== '' ? $s['time'] . ' ' : '') . ($s['from'] ?? $s['label'] ?? '')), app_summary($s), $ev, 'asg:' . $ev . ':' . $d['id'] . ':' . time(), tc_label($au));
-                if ($old !== '' && ($d = app_driver_user($old))) app_notify((int)$d['id'], 'unassign', app_t('unassign', app_lang_of($d), app_summary($s)), '', $ev, 'uas:' . $ev . ':' . $d['id'] . ':' . time(), tc_label($au));
-            }
             json_out(['ok' => true]);
         }
         if ($api === 'time') {
@@ -415,7 +410,7 @@ if ($path === '/api/assign' && $method === 'POST') {
     if (str_ends_with($ev, '-out') || str_ends_with($ev, '-back')) $cal = 'tr';
     else $cal = ((string)(q('SELECT kind FROM bookings WHERE ref=?', [$ev])->fetch()['kind'] ?? '') === 'exc') ? 'ex' : 'ac';
     if (!in_array($cal, $mine, true)) json_out(['error' => 'forbidden'], 403);
-    [$ok, $r] = tc_assign($u, $ev, (string)($in['who'] ?? ''));
+    [$ok, $r] = svc_assign($u, $ev, (string)($in['who'] ?? ''));
     $drv = tc_drivers();
     $ok ? json_out(['ok' => true, 'who' => $r, 'people' => array_column($drv, 'name'), 'drivers' => $drv, 'colors' => tc_colors(array_column($drv, 'name'))]) : json_out(['error' => $r], 400);
 }

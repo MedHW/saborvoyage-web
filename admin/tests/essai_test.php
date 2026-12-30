@@ -36,9 +36,9 @@ $ov = essai_overrides(['payments' => ['gateway' => 'payzone', 'payzone' => ['pay
 ok($ov['payments']['gateway'] === 'sandbox' && $ov['payments']['payzone'] === [] && $ov['smtp'] === null && $ov['telegram'] === [] && $ov['mail_off'] && $ov['telegram_off'], 'las claves reales (Payzone, SMTP, Telegram) se anulan aunque estén en la configuración');
 /* Guesser como botón de la app: solo en el entorno de pruebas; en la app real, ni botón ni permiso (en los dos modos de esta prueba) */
 $mo = q("SELECT * FROM cal_users WHERE username='mohamed'")->fetch();
-ok($mo && app_guesser_ok($mo) === essai_env() && in_array('gs', app_tabs($mo), true) === essai_env(), 'Guesser en la app: ' . (essai_env() ? 'visible para la propiedad en pruebas' : 'ausente en la app real'));
+ok($mo && app_guesser_ok($mo) && in_array('gs', app_tabs($mo), true), 'Guesser en la app: visible para la propiedad, en pruebas y en lo real');
 require_once "$root/src/guesser.php"; $gd = gs_data(); $gon = array_column($gd['sources'], 'on', 'k');
-ok($gon['rail'] === essai_env() && ($gd['units']['rail'] === 'tn') === essai_env() && (essai_env() || (!$gon['flights'] && !$gon['weather'] && !$gon['traffic'] && nt_meta_get('gs:wx') === null)), 'Guesser, fuentes externas: ' . (essai_env() ? 'encendidas en pruebas' : 'ninguna llamada en lo real'));
+ok($gon['rail'] && $gon['flights'] && $gon['weather'] && $gon['traffic'] && ($gd['demo'] === essai_env()) && (essai_env() || $gd['ex'] === []), 'Guesser, fuentes externas encendidas; curvas de ejemplo ' . (essai_env() ? 'solo en pruebas' : 'nunca en lo real'));
 /* --- sitio REAL (sin entorno de pruebas): el código es un código cualquiera inexistente y la página no existe --- */
 if (getenv('SV_ES_PROD')) {
     ok(!essai_env() && cfg()['payments']['gateway'] === 'payzone', 'sitio real: no es entorno de pruebas');

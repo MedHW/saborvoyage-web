@@ -14,6 +14,7 @@
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
     asg: ['Attribuer un chauffeur', 'Assign a driver', 'Asignar chófer'], chg: ['Changer de chauffeur', 'Change driver', 'Cambiar chófer'], asm: ['Attribuer un gestionnaire', 'Assign a manager', 'Asignar gestor'], chm: ['Changer de gestionnaire', 'Change manager', 'Cambiar gestor'],
     gain: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)'], gainp: ['À fixer à la validation', 'Set at approval', 'Se fija al validar'],
+    busy: ['Déjà un service', 'Already has a job', 'Ya tiene un servicio'],
     pkd: ['Choisir un chauffeur', 'Choose a driver', 'Elegir chófer'], pkm: ['Choisir un gestionnaire ou un chauffeur', 'Choose a manager or a driver', 'Elegir gestor o chófer'], rm: ['Retirer l\'attribution', 'Remove assignment', 'Quitar asignación'], cur: ['Actuel', 'Current', 'Actual'], saved: ['Enregistré', 'Saved', 'Guardado'], bad: ['Impossible d\'enregistrer. Réessayez.', 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], sm: ['Gestionnaires', 'Managers', 'Gestores'], dr1: ['Chauffeurs', 'Drivers', 'Chóferes'],
     load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar'],
     addb: ['+ Ajouter une tâche', '+ Add a task', '+ Añadir tarea'], addt: ['Ajouter une tâche', 'Add a task', 'Añadir tarea'], ktr: ['Trajet', 'Transfer', 'Trayecto'], kex: ['Excursion ou attraction', 'Excursion or attraction', 'Excursión o atracción'],
@@ -141,7 +142,7 @@
   cal = SVCal.mount(root, {
     lang: L, date: B.today, view: 'day', views: ['day', 'week', 'month'], load: load, filter: pass, filterVeils: true,
     onClearFilters: function () { F = { g: 'all', p: '', q: '' }; bar._built = null; setTimeout(function () { tools(); refresh(); }, 0); }, people: function () { var p = person(); return (F.g === 'all' || F.g === 'tr') && F.p !== '@none' && (!p || p.t === 'd') ? B.drivers.filter(function (d) { return !p || d.name === p.n; }) : null; },
-    actions: actions, onAction: function (n, e) { if (n === 'assign') chooser(e); else if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
+    actions: actions, assign: !!B.assign, onAction: function (n, e) { if (n === 'assign') chooser(e); else if (n === 'open') location.href = '/reservations/' + encodeURIComponent(e.ref); else if (n === 'mod') location.href = '/modifications/' + encodeURIComponent(e.ref); },
     onNav: function () { nxKey = ''; setTimeout(refresh, 0); }, onClose: function () { setTimeout(paintList, 0); }
   });
   lb.className = 'cdr-lb'; lb.hidden = true; root.appendChild(lb);
@@ -149,7 +150,9 @@
   nx.className = 'cdr-nx'; nx.hidden = true; root.insertBefore(nx, tb);
   /* ---------- attribuer : même serveur et mêmes avis que dans l'application ---------- */
   var pk = B.assign ? SVCal.sheet(root, { lang: L, cls: 'up', top: true }) : null, pkEv = null;
-  function pkItem(n, c, cur) { return '<button type="button" class="cdr-pk-i' + (cur ? ' cur' : '') + '" data-pick="' + esc(n) + '"><i class="svc-av" style="--w:' + esc(c || '#555') + '">' + esc(n.charAt(0).toUpperCase()) + '</i><span>' + esc(n) + '</span>' + (cur ? '<em>' + esc(T('cur')) + '</em>' : '') + '</button>'; }
+  function tmin(t) { var m = /^(\d{2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }
+  function busy(n) { var e = pkEv, a = e && tmin(e.time), r = null; if (!e) return null; Object.keys(all).forEach(function (k) { var x = all[k]; if (!r && x.who === n && x.id !== e.id && x.date === e.date && x.state !== 'done' && (a === null || tmin(x.time) === null || Math.abs(tmin(x.time) - a) < 180)) r = x; }); return r; }
+  function pkItem(n, c, cur) { var b = cur ? null : busy(n); return '<button type="button" class="cdr-pk-i' + (cur ? ' cur' : '') + '" data-pick="' + esc(n) + '"><i class="svc-av" style="--w:' + esc(c || '#555') + '">' + esc(n.charAt(0).toUpperCase()) + '</i><span>' + esc(n) + '</span>' + (cur ? '<em>' + esc(T('cur')) + '</em>' : (b ? '<em>' + esc(T('busy')) + (b.time ? ' ' + esc(b.time) : '') + '</em>' : '')) + '</button>'; }
   function chooser(e) {
     pkEv = e; var h = '<div class="cdr-pk"><h3>' + esc(T(isStay(e) ? 'pkm' : 'pkd')) + '</h3><p>' + esc((e.time ? e.time + ' · ' : '') + SVCal.title(e)) + '</p>';
     if (isStay(e) && B.stays.length) h += '<h4>' + esc(T('sm')) + '</h4>' + B.stays.map(function (n) { return pkItem(n, '#8A6A2F', e.who === n); }).join('') + '<h4>' + esc(T('dr1')) + '</h4>';
@@ -291,12 +294,12 @@
   if (plEl && window.AdmPlan) { if (md) md.addEventListener('click', function (x) { var b = x.target.closest('[data-mode]'); if (b && b.dataset.mode !== view) setView(b.dataset.mode); }); setView(view); }
   else if (md) md.hidden = true;
   /* Temps réel léger : toutes les 3 s une empreinte minuscule ; le calendrier ne se recharge que si quelque chose a changé. Onglet en arrière-plan : pause. */
-  var ver = null, busy = false;
+  var ver = null, polling = false;
   function tick() {
-    if (document.hidden || busy) return; busy = true;
+    if (document.hidden || polling) return; polling = true;
     fetch('/calendriers/ver.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (j && j.v) { if (ver !== null && j.v !== ver) { cal.refresh(); if (plan && view === 'plan') plan.reload(); } ver = j.v; }
-    }).catch(function () {}).then(function () { busy = false; });
+    }).catch(function () {}).then(function () { polling = false; });
   }
   setInterval(tick, 3000); document.addEventListener('visibilitychange', tick); tick();
 })();

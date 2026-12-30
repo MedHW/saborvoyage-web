@@ -84,7 +84,7 @@ function cl_now(): string { return gmdate('Y-m-d H:i:s'); }
 /** « 2026-12-29 10:05:00 » (UTC) → « 11:05 » heure du Maroc. */
 function cl_hm(string $utc): string { if ($utc === '') return ''; try { return (new DateTime($utc, new DateTimeZone('UTC')))->setTimezone(app_tz())->format('H:i'); } catch (Throwable $e) { return ''; } }
 function cl_user_ok(array $u): bool { return tc_role($u) === 'clean'; }
-function cl_dir(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function cl_dir(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function cl_time_ok($v): bool { return is_string($v) && (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v); }
 function cl_day_ok($v): bool { return is_string($v) && (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4)); }
 
@@ -176,7 +176,7 @@ function clean_day_payload(array $u, string $day): array {
     $rows = q("SELECT * FROM cl_task WHERE uid=? AND day=? AND state<>'void' ORDER BY t_from, id", [$u['id'], $day])->fetchAll();
     $cfg = cl_cfg();
     return ['role' => 'clean', 'cat' => 'clean', 'tabs' => app_tabs($u), 'day' => $day, 'today' => today_ma(), 'now' => gmdate('c'), 'services' => [],
-        'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'lang' => app_lang_of($u), 'phone' => '', 'wa' => '', 'email' => '', 'prof' => true, 'color' => tc_color_of($u), 'photo' => ''],
+        'me' => ['id' => (int)$u['id'], 'name' => tc_label($u), 'first' => tc_first($u), 'lang' => app_lang_of($u), 'phone' => '', 'wa' => '', 'email' => '', 'prof' => true, 'color' => tc_color_of($u), 'photo' => '', 'poli' => poli_active($u) ? ['role' => tc_role($u), 'opts' => POLI_ROLES] : null],
         'tasks' => array_map(fn($t) => cl_task_view($t, $apts), $rows), 'problems' => cl_problem_list(),
         'open' => (int)q("SELECT COUNT(*) c FROM cl_task WHERE uid=? AND state IN ('todo','doing') AND day<?", [$u['id'], today_ma()])->fetch()['c']];
 }
@@ -219,9 +219,20 @@ function cl_task_create(array $by, string $apt, string $day, string $from, strin
     if (!cl_day_ok($day) || !cl_time_ok($from) || !cl_time_ok($to) || $to <= $from) return 'time';
     if ($uid && !q("SELECT 1 FROM cal_users WHERE id=? AND role='clean' AND active=1", [$uid])->fetch()) return 'who';
     q('INSERT INTO cl_task (apt,day,t_from,t_to,uid,state,stage,by_user,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$apt, $day, $from, $to, $uid, 'todo', 'out', (string)($by['username'] ?? ''), cl_now()]);
+    $nid = (int)db()->lastInsertId();
     audit('menage_cree', $by, 'cl_task', $apt, $day);
+    if ($uid) cl_notify_assign($nid, $uid);
     app_rev_bump();
     return '';
+}
+/** Avise la personne de ménage (notification de la app y mensaje privado): solo apartamento, día y horas, nunca clientes. */
+function cl_notify_assign(int $taskId, int $uid): void {
+    $t = cl_task_row($taskId); $u = $uid ? q("SELECT * FROM cal_users WHERE id=? AND role='clean' AND active=1", [$uid])->fetch() : null;
+    if (!$t || !$u) return;
+    $a = cl_apts()[$t['apt']] ?? ['name' => $t['apt'], 'res' => ''];
+    $l = app_lang_of($u); $when = $t['day'] . ' ' . $t['t_from'] . '–' . $t['t_to'];
+    $ti = ['fr' => 'Nouveau ménage', 'en' => 'New cleaning', 'es' => 'Nueva limpieza', 'ar' => 'تنظيف جديد'][$l] ?? 'Nouveau ménage';
+    app_notify((int)$u['id'], 'clean', $ti, trim($a['res'] . ' · ' . $a['name'] . ' · ' . $when, ' ·'), '', 'clean:' . $taskId . ':' . $uid, '');
 }
 /** Propose un ménage pour chaque départ des 7 jours à venir qui n'en a pas encore (sans personne assignée). */
 function cl_plan(array $by, int $days = 7): int {
@@ -236,10 +247,10 @@ function cl_plan(array $by, int $days = 7): int {
 
 /* ---------- API de la personne de ménage (routeur de l'application) ---------- */
 /** Liste blanche : une personne de ménage n'atteint QUE ces adresses. Tout le reste de l'application lui répond 403 avant d'être lu. */
-const CL_API_OK = ['day', 'sync', 'lang', 'logout', 'vapid', 'push', 'push/off', 'profile', 'clean/act'];
+const CL_API_OK = ['day', 'sync', 'lang', 'logout', 'vapid', 'push', 'push/off', 'profile', 'clean/act', 'poli/role'];   // poli/role: solo responde en el entorno de pruebas y solo al usuario de prueba (el routeur lo comprueba)
 function clean_api(array $au, string $api, string $method, array $in, callable $okDay): void {
     if (!in_array($api, CL_API_OK, true)) json_out(['error' => 'forbidden'], 403);
-    if ($api === 'logout' || $api === 'lang' || $api === 'vapid' || $api === 'push' || $api === 'push/off') return;   // gérés par le routeur commun (ne touchent que cette personne)
+    if ($api === 'logout' || $api === 'lang' || $api === 'vapid' || $api === 'push' || $api === 'push/off' || $api === 'poli/role') return;   // gérés par le routeur commun (ne touchent que cette personne)
     if ($api === 'profile') json_out(['ok' => true]);
     if ($api === 'day') { $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400); json_out(clean_day_payload($au, $d)); }
     if ($api === 'sync') json_out(['v' => substr(md5(json_encode(q('SELECT id,state,stage,uid,day FROM cl_task WHERE uid=? ORDER BY id', [$au['id']])->fetchAll()) . (string)nt_meta_get('app_rev')), 0, 12), 'chat' => 0]);
@@ -248,4 +259,16 @@ function clean_api(array $au, string $api, string $method, array $in, callable $
         $v ? json_out(['ok' => true, 'task' => $v]) : json_out(['error' => $e], $e === 'forbidden' || $e === 'notmine' ? 403 : 409);
     }
     json_out(['error' => 'unknown'], 404);
+}
+
+/** Simulacro (SOLO entorno de pruebas, con el usuario «poli»): si no le quedan tres limpiezas abiertas hoy, crea las que faltan con apartamentos reales del catálogo. */
+function cl_demo_seed(int $uid): void {
+    if (!function_exists('essai_env') || !essai_env()) return;
+    ensure_clean_schema(); $today = today_ma(); $keys = array_keys(cl_apts());
+    $open = (int)q("SELECT COUNT(*) c FROM cl_task WHERE uid=? AND day=? AND state IN ('todo','doing')", [$uid, $today])->fetch()['c'];
+    $slots = [['09:00', '11:30'], ['12:00', '14:30'], ['15:00', '17:30']];
+    for ($i = $open; $i < 3 && $keys; $i++) {
+        $k = $keys[$i % count($keys)]; if (!q('SELECT 1 FROM cl_apt WHERE apt=?', [$k])->fetch()) q('INSERT INTO cl_apt (apt,eq,access,note,updated_at,updated_by) VALUES (?,?,?,?,?,?)', [$k, json_encode(['ac', 'wifi', 'tv']), 'Boîte à clé (essai)', '', cl_now(), 'demo']);
+        cl_task_create(['username' => 'demo'], $k, $today, $slots[$i][0], $slots[$i][1], $uid);
+    }
 }
