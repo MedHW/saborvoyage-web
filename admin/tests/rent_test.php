@@ -80,6 +80,9 @@ ok(!str_contains(json_encode(rent_public()), 'Loueur Test'), 'la empresa que pre
 foreach (SITE_LANGS as $l) { $b['lang'] = $l; $pdf = rent_contract_pdf($b); ok(str_starts_with($pdf, '%PDF') && strlen($pdf) > 5000, "contrato $l"); }
 $b['lang'] = 'fr'; ok(count(rent_contract_attach($b)) === 1 && rent_contract_attach(['kind' => 'acc'] + $b) === [], 'el contrato se adjunta solo a los alquileres');
 ok(rcp_feature_ok(['role' => 'reception', 'scope' => 'resa'], '/reservations/SV-V123456/contrat.pdf') && !rcp_page(['role' => 'reception', 'scope' => ''], '/reservations/SV-V123456/contrat.pdf'), 'recepción: contrato solo con la opción Reservas');
+$site = doc_get('site', 'main') ?? []; doc_put('site', 'main', ['raison' => ''] + $site, 'x'); rent_save($post, $adm); unset($GLOBALS['__bc']);
+$raw = rent_contract_pdf($b); $txt = $raw; if (preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $raw, $sm)) foreach ($sm[1] as $x) $txt .= (string)@gzuncompress($x);
+ok(trim((string)bureau_get('fiscal')['raison']) === '' && str_contains($txt, '(Loueur : Sabor Voyage)') && !str_contains($txt, 'fourni par'), 'razón social sin rellenar: el contrato nombra a Sabor Voyage y a ningún tercero');
 if ($dir = getenv('SV_PDF_OUT')) { foreach (['fr', 'en', 'es'] as $l) { $b['lang'] = $l; file_put_contents("$dir/c-$l.pdf", rent_contract_pdf($b)); } }
 
 echo $fail ? "$fail fallo(s)\n" : "OK\n"; exit($fail ? 1 : 0);
