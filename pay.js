@@ -44,12 +44,13 @@ function page(ref,k){
   const shell=(ic,h,body,cls)=>{V.innerHTML='<div class="wrap tp"><section class="tcard tdone '+(cls||'')+'"><div class="k-tick" aria-hidden="true">'+ic+'</div><h2>'+h+'</h2>'+body+'</section></div>'};
   const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b>'+(d.code?'<br>Code <b>'+esc(d.code)+'</b>':'')+'<br>'+esc(d.label)+'</p>';
   const docs=d=>(d.invoices&&d.invoices.length)?'<div class="tdone-docs">'+d.invoices.map(i=>'<a class="btn" href="'+esc(i.url)+'" target="_blank" rel="noopener" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>'+(i.type==='AV'?'Télécharger l\'avoir':'Télécharger ma facture')+'</span><small>'+esc(i.n)+' · PDF</small></a>').join('')+'</div>':'';
+  const ctr=d=>d.contract?'<div class="tdone-docs"><a class="btn" href="'+esc(d.contract)+'" target="_blank" rel="noopener" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>Télécharger mon contrat</span><small>PDF</small></a></div>':'';
   const back='<a class="btn" href="/">Retour à l\'accueil</a>';
   const msg=d=>d.test?'<p class="note"><b>Mode test.</b> Aucun paiement réel n\'a eu lieu.</p>':'';
   const retry=d=>'<p class="tdone-a"><button class="btn" data-retry>Reprendre le paiement</button> <a class="btn ghost" href="'+esc(wa())+'" target="_blank" rel="noopener">Nous écrire sur WhatsApp</a></p>';
   function draw(d){
     if(d.status==='paid'){window.Promo&&Promo.done();
-      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+payAmt(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+payAmt(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+docs(d)+msg(d)+back);
+      shell('✓','Réservation confirmée',recap(d)+'<p>Payé en ligne : <b>'+payAmt(d.paid)+'</b>'+(d.balance>0?'. Reste à régler sur place : <b>'+payAmt(d.balance)+'</b>':'')+'.</p><p>Le bon de réservation part à <b>'+esc(d.email)+'</b>. Pensez à regarder les courriers indésirables.</p>'+ctr(d)+docs(d)+msg(d)+back);
     }else if(d.status==='pending'&&n<14){
       shell('…','Confirmation du paiement',recap(d)+'<p>Nous attendons la confirmation de Payzone. Cela prend quelques secondes.</p>');
       timer=setTimeout(poll,3000);
