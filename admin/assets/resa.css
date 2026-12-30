@@ -184,3 +184,13 @@ body .ptn-amt input#ptn-price,body .ptn-amt input#ptn-price:focus{border:0 !impo
 .ptn-ext{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding-top:10px;border-top:1px solid var(--line)}
 .ptn-ext span{font-size:13.5px;color:#55585e;flex-basis:100%}.ptn-ext .sv-btn{min-height:40px;padding:0 12px;font-size:14px}
 .ptn-addp .ptn-n{background:#2F6FB0}.ptn-addp .ptn-row{margin:0}
+/* Toute la ligne mène à la fiche ; le bouton du chauffeur reste au-dessus */
+.rs-lk{position:absolute;inset:0;z-index:1;border-radius:inherit}.rs-lk:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+body.ui a.rs-who{position:relative;z-index:2;justify-self:start;align-self:flex-start;display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;padding:4px 6px 4px 14px;border-radius:12px;background:#eceff3;color:var(--ink);font-size:14.5px;font-weight:600;text-decoration:none}body.ui a.rs-who.need{background:#F2B705;color:#0c0c0d}
+.rs-who i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0c0c0d;font:600 14px/1 system-ui,sans-serif}.rs-who.need i{font-size:19px}
+.svc-as{scroll-margin-top:130px}.svc-as .svc-leg{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line)}.svc-as .svc-leg small{display:block;color:var(--mute)}
+body.ui .svc-as .svc-ch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:8px 10px 8px 16px;border:0;border-radius:12px;background:#eceff3;color:var(--ink);font-size:16px;font-weight:650;text-align:left;cursor:pointer}body.ui .svc-as .svc-ch.need{background:#F2B705;color:#0c0c0d}
+.svc-ch i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0c0c0d;font:600 15px/1 system-ui,sans-serif}.svc-ch.need i{font-size:22px}
+.svc-as .svc-pick{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.svc-as .svc-pick[hidden]{display:none}
+body.ui .svc-as .svc-pick button{width:100%;min-height:56px;padding:8px 14px;border:1.5px solid var(--field,#cfd4db);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:600;text-align:left;cursor:pointer}body.ui .svc-as .svc-pick button.cur{background:var(--ink);border-color:var(--ink);color:#fff}body.ui .svc-as .svc-pick .rm{color:var(--bad,#a3201a)}.svc-pick em{display:block;font-style:normal;font-size:13px;font-weight:500;color:#B5532F}
+.svc-as.w{opacity:.6;pointer-events:none}.svc-as .svc-m:empty{display:none}.svc-as .svc-m{font-weight:600;color:var(--bad,#a3201a)}

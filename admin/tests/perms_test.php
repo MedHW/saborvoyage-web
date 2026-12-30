@@ -377,6 +377,9 @@ foreach (['gestor', 'recep', 'lector', 'soloresa', 'nada'] as $as) { $nv = admin
     foreach ([['do' => 'create', 'kind' => 'transfer', 'from' => 'rak', 'to' => 'mk-jemaa', 'date' => $day, 'time' => '14:00'], ['do' => 'mode', 'min' => '60'], ['do' => 'purge_all'], ['do' => 'purge', 'ref' => $rT]] as $post) { $nv->go("$A/essais", $post + ['csrf' => 'x']); } }
 ok((int)q('SELECT COUNT(*) c FROM bookings')->fetch()['c'] === $tot0, 'essais · ningún no-propietario crea ni borra nada');
 ok(q('SELECT 1 FROM bookings WHERE ref=?', [$rT])->fetch() !== false, 'essais · una reserva real sobrevive a los intentos de borrado');
+foreach (['jefe' => true, 'gestor' => true, 'lector' => false, 'recep' => false] as $w => $yes) {   // elegir chófer desde la lista: solo quien puede atribuir ve el botón
+    [, $t] = admin($w)->go("$A/reservations"); ok($yes || !str_contains($t, 'class="rs-who'), "lista · $w " . ($yes ? 'puede' : 'NO') . ' elegir chófer');
+}
 [, $t] = admin('gestor')->go("$A/reservations"); ok(!str_contains($t, 'href="/essais"'), 'essais · el gestor ni siquiera ve el enlace del menú');
 [, $t] = admin('jefe')->go("$A/reservations"); ok(str_contains($t, 'href="/essais"'), 'essais · el propietario sí lo ve');
 $jb = admin('jefe'); $tk = $jb->csrf("$A/essais");

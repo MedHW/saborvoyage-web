@@ -111,6 +111,15 @@ function rs_flash(?string $ok = null, ?string $err = null): void { start_session
 function rs_flash_take(): array { start_session(); $f = $_SESSION['rs_flash'] ?? ['ok' => null, 'err' => null]; unset($_SESSION['rs_flash']); return $f; }
 
 /* ---------- Lista ---------- */
+/** Chauffeur d'une ligne de la liste : bouton jaune s'il manque quelqu'un, son nom sinon. Le bouton mène au choix, dans la fiche ; sans droit d'attribuer, simple texte. */
+function resa_who(array $b, array $asg, array $th, bool $can): string {
+    if ($b['status'] !== 'paid' || !empty($b['done_at']) || b_test($b)) return '';
+    $legs = array_values(array_filter(svc_legs($b), fn($l) => $l[2] >= today_ma() && !isset($th[$l[0]]))); if (!$legs) return '';
+    $names = array_values(array_unique(array_filter(array_map(fn($l) => $asg[$l[0]] ?? '', $legs)))); $miss = count(array_filter($legs, fn($l) => ($asg[$l[0]] ?? '') === '')) > 0;
+    $n = $names ? '<span class="notranslate">' . h(implode(', ', $names)) . '</span>' : '';
+    if (!$can) return '<small>' . ($n !== '' ? '<span>Chauffeur</span> : ' . $n : 'À attribuer') . '</small>';
+    return '<a class="rs-who' . ($miss ? ' need' : '') . '" href="/reservations/' . h($b['ref']) . '#chauffeur">' . ($miss ? '<span>Choisir le chauffeur</span>' : $n) . '<i aria-hidden="true">' . ($miss ? '+' : '···') . '</i></a>';
+}
 function resa_list(array $u): never {
     [$f, $W, $P] = resa_filters();
     [, $W0, $P0] = resa_filters(false);
@@ -120,8 +129,9 @@ function resa_list(array $u): never {
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC LIMIT $per OFFSET " . ($pg - 1) * $per); $rs->execute($P);
     $rows = '';
     $all = $rs->fetchAll(); $decl = booking_declared(array_column(array_filter($all, fn($b) => balance_c($b) > 0), 'ref'));
-    $asg = []; $evs = []; foreach ($all as $b0) if ($b0['status'] === 'paid' && in_array($b0['kind'], ['transfer', 'chauf', 'exc'], true)) { $evs[] = $b0['ref']; $evs[] = $b0['ref'] . '-out'; }
-    if ($evs) foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($evs), '?')) . ')', $evs)->fetchAll() as $r0) if ($r0['who'] !== '') $asg[preg_replace('/-out$/', '', $r0['ev'])] = $r0['who'];
+    $asg = []; $evs = []; foreach ($all as $b0) if ($b0['status'] === 'paid' && in_array($b0['kind'], ['transfer', 'chauf', 'exc'], true)) { array_push($evs, $b0['ref'], ...array_column(svc_legs($b0), 0)); }
+    if ($evs) foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($evs), '?')) . ')', $evs)->fetchAll() as $r0) if ($r0['who'] !== '') $asg[$r0['ev']] = $r0['who'];
+    $can = admcal_can_assign($u); $th = $evs ? third_map($evs) : []; $evs = null;
     foreach ($all as $b) {
         $b['d'] = json_decode((string)$b['details'], true) ?: [];
         [$sk, , $sn] = rs_state($b);
@@ -129,13 +139,13 @@ function resa_list(array $u): never {
         $bal = balance_c($b);
         $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
         $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
-        $rows .= '<a class="rs-row wph k-' . h($b['kind']) . ' s-' . h($sk) . '" href="/reservations/' . h($b['ref']) . '">'
+        $rows .= '<div class="rs-row wph k-' . h($b['kind']) . ' s-' . h($sk) . '"><a class="rs-lk" href="/reservations/' . h($b['ref']) . '" aria-label="' . h($b['ref'] . ' · ' . $b['customer_name']) . '"></a>'
           . '' . ph_i(bk_photo($b)) . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
           . '<div class="c-cli"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></div>'
-          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b>' . ($b['status'] === 'paid' && in_array($b['kind'], ['transfer', 'chauf', 'exc'], true) && empty($b['done_at']) && $b['starts_on'] >= today_ma() ? (isset($asg[$b['ref']]) ? '<small>Chauffeur : ' . h($asg[$b['ref']]) . '</small>' : '<small style="color:#B5532F">À attribuer</small>') : '') . '</div>'
+          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b>' . resa_who($b, $asg, $th, $can) . '</div>'
           . '<div class="c-dat"><b>' . h(fr_day($b['starts_on'], $b['ends_on'] === $b['starts_on'])) . '</b>' . ($b['ends_on'] !== $b['starts_on'] ? '<small>→ ' . h(fr_day($b['ends_on'])) . '</small>' : '') . '</div>'
           . '<div class="c-amt"><b>' . h(rs_mad((int)$b['total_c'])) . '</b><i class="rs-bar"><u style="width:' . $pct . '%"></u></i><small>' . ((int)$b['refunded_c'] > 0 ? 'remboursé ' . h(rs_mad((int)$b['refunded_c'])) : ((int)$b['paid_c'] > 0 ? 'payé ' . h(rs_mad((int)$b['paid_c'])) : 'rien payé')) . ($bal ? ' · <em>reste ' . h(rs_mad($bal)) . '</em>' : '') . '</small></div>'
-          . '<div class="c-st">' . badge($b) . ($sn ? '<small>' . h($sn) . '</small>' : '') . '</div></a>';
+          . '<div class="c-st">' . badge($b) . ($sn ? '<small>' . h($sn) . '</small>' : '') . '</div></div>';
     }
     $T = q("SELECT COALESCE(SUM(paid_c-refunded_c),0) paid, COALESCE(SUM(refunded_c),0) refd, COALESCE(SUM(CASE WHEN " . RS_BAL_SQL . " THEN total_c-paid_c ELSE 0 END),0) bal, COALESCE(SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END),0) np FROM bookings$W", $P)->fetch();
     // compteurs des onglets : memes filtres (recherche, type, dates), sans l'etat
