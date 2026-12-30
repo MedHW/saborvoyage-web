@@ -741,9 +741,10 @@ function exc_ourika_migrate(): void {
         $d = doc_get('exc', 'ourika');
         $n = 0;
         if (is_array($d) && ($d['ph'] ?? []) === ['p172', 'u_ourika']) {
-            q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_ourika', json_encode(['s' => $d['s'] ?? '', 'ph' => $d['ph'], 'prog' => $d['prog'] ?? []], JSON_UNESCAPED_UNICODE)]);
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_ourika', json_encode(['s' => $d['s'] ?? '', 'w' => $d['w'] ?? '', 'ph' => $d['ph'], 'prog' => $d['prog'] ?? []], JSON_UNESCAPED_UNICODE)]);
             $d['s'] = "Villages berbères, maison rurale sur la vallée et déjeuner au bord de la rivière.";
-            $d['ph'] = ['u_ourika_village', 'u_ourika_dar_terrasse', 'u_ourika_dar_salon', 'u_ourika_dar_vue', 'u_ourika_riviere_haut', 'u_ourika_riviere', 'u_ourika_passerelle'];
+            $d['w'] = "Vallée de l'Ourika, Dar da Ali · 31.2402737, -7.8762989";
+            $d['ph'] = ['u_ourika_village', 'u_ourika_dar_terrasse', 'u_ourika_dar_salon', 'u_ourika_dar_vue', 'u_ourika_riviere_haut'];
             $d['prog'] = [['Départ', 'Prise en charge à Marrakech, route vers la vallée'], ['Panorama', 'Arrêt sur les hauteurs, face à un village berbère'], ['Dar da Ali', 'Pause dans une maison rurale, terrasse sur la vallée'], ['Déjeuner', "Table au bord de la rivière, au pied de l'Atlas"], ['Retour', 'Retour vers Marrakech']];
             doc_put('exc', 'ourika', $d, 'migration'); $n++;
         }

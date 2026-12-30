@@ -17,8 +17,9 @@ $old = ['o' => 3, 't' => 'exc', 'n' => "Vallée de l'Ourika", 'd' => '12 h', 'p'
 doc_put('exc', 'ourika', $old, 't');
 exc_ourika_migrate();
 $o = doc_get('exc', 'ourika');
-ok(count($o['ph']) === 7 && $o['ph'][0] === 'u_ourika_village', 'sept photos, le village en premier');
+ok(count($o['ph']) === 5 && $o['ph'][0] === 'u_ourika_village', 'cinq photos, le village en premier');
 ok(count($o['prog']) === 5 && $o['prog'][2][0] === 'Dar da Ali' && max(array_map(fn($x) => mb_strlen($x[1]), $o['prog'])) <= 90, 'cinq étapes, Dar da Ali au milieu, une ligne chacune');
+ok(str_contains($o['w'], '31.2402737, -7.8762989'), 'lieu = point d\'arrivée');
 ok(mb_strlen($o['s']) <= 150, 'texte de carte court');
 ok($o['p'] === 900 && $o['g'] === 290 && $o['pn'] === 2 && $o['pe'] === 200 && $o['o'] === 3 && $o['inc'] === 'Transport', 'prix, ordre et « compris » intacts');
 $bk = json_decode((string)q('SELECT v FROM meta WHERE k=?', ['bak_exc_ourika'])->fetchColumn(), true);
