@@ -136,6 +136,10 @@ function exc_total(array $x, string $today, string $mode, string $date, int $n):
     return $e + ['fix' => ['incl' => $f['incl'], 'extra_n' => $ex, 'extra_c' => $ec], 'total_c' => $e['price_c'] + $ex * $ec];
 }
 function today_ma(): string { return (new DateTime('now', new DateTimeZone('Africa/Casablanca')))->format('Y-m-d'); }
+/** Pause décidée par la gestion (acc, transferts) : gardée dans `meta`, hors des documents, pour qu'un enregistrement de l'éditeur complet ne la lève jamais. */
+function svc_paused(string $key): bool {
+    try { $r = q('SELECT v FROM meta WHERE k=?', ['gst_off'])->fetch(); $j = $r ? json_decode((string)$r['v'], true) : []; return is_array($j) && in_array($key, $j, true); } catch (Throwable $e) { return false; }
+}
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }
 
 /* ---------- Esquema ---------- */
@@ -649,6 +653,7 @@ function price_booking(array $in): array {
         if (!$r) throw new BookingError('Logement introuvable.', 404);
         $u = null; foreach ($r['units'] ?? [] as $x) if (($x['id'] ?? '') === ($in['unit'] ?? '')) $u = $x;
         if (!$u || (float)($u['p'] ?? 0) <= 0) throw new BookingError('Appartement introuvable.', 404);
+        if (svc_paused('ps:acc:' . $r['id'] . ':' . $u['id'])) throw new BookingError('Cet appartement est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $a = ok_date($in['a'] ?? ''); $b = ok_date($in['b'] ?? '');
         $n = nights_between($a, $b);
         if ($a < (essai_bypass() ? gmdate('Y-m-d', strtotime($today . ' -3 days')) : $today)) throw new BookingError('La date d\'arrivée est passée.');   // en pruebas se admite una llegada reciente para ensayar el check-out de hoy
@@ -697,10 +702,12 @@ function price_booking(array $in): array {
         return ['kind' => 'exc', 'item_id' => $x['id'], 'unit_id' => '', 'label' => $x['n'] . ($mode === 'priv' ? ' · Privée' : ($mode === 'grp' ? ' · En groupe' : '')), 'starts' => $d, 'ends' => $d,
                 'total_c' => $e['total_c'], 'details' => $det];
     }
+    if ($kind === 'quote') return quo_price_booking($in);   // trajet sur mesure : trajet et prix fixés par l'équipe
     if ($kind === 'chauf') return chauf_price_booking($in);
     if ($kind === 'rent') return rent_price_booking($in);
     if ($kind === 'transfer') {
         $tk = ($in['tkind'] ?? '') === 'city' ? 'city' : 'air';
+        if (svc_paused('ps:tf:' . $tk)) throw new BookingError('Ce service est temporairement indisponible. Écrivez-nous sur WhatsApp.', 409, ['code' => 'off']);
         $from = resolve_place($in['from'] ?? null, 'from'); $to = resolve_place($in['to'] ?? null, 'to');
         $d = ok_date($in['d'] ?? ''); $t = ok_time($in['t'] ?? '');
         $ret = ($in['trip'] ?? '') === 'ret';
@@ -779,6 +786,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     $mode = ($in['pay'] ?? '') === 'dep' ? 'dep' : 'full';
     try { $p = price_booking($in); } finally { essai_bypass(false); }
     $p['details']['pay_method'] = $meth;
+    if (!empty($p['details']['quote'])) { $mode = 'full'; $in['promo'] = ''; }   // lien sur mesure : tout se règle en ligne, sans code promo
     /* offre flash non cumulable : aucun code promo, partenaire compris ; offre réservée aux familles : la case doit avoir été cochée */
     if ($essaiBy === null && !empty($p['details']['flash_nopromo']) && ($pc0 = promo_norm($in['promo'] ?? '')) !== '' && !essai_is_code($pc0))
         throw new BookingError('Cette offre n\'est pas cumulable avec les codes promo.', 422, ['code' => 'promo_flash']);
@@ -810,6 +818,7 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
             throw new BookingError('Vous avez déjà des réservations en attente de paiement. Terminez-les ou patientez quelques minutes.', 429);
     }
     if ($p['kind'] === 'exc' && !$essai && exc_cap((array)doc_get('exc', (string)$p['item_id']))) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='exc' AND status='pending' AND LOWER(email)=? AND item_id=? AND starts_on=?", [now_utc(), mb_strtolower($mail), $p['item_id'], $p['starts']]);   // le même client qui recommence ne retient pas deux fois ses places
+    if (!empty($p['details']['quote']) && !$essai) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE item_id=? AND status='pending'", [now_utc(), $p['item_id']]);   // un lien sur mesure n'a qu'un paiement ouvert à la fois
     if ($p['kind'] === 'rent' && !$essai) q("UPDATE bookings SET status='expired', note='Remplacée par un nouvel essai', updated_at=? WHERE kind='rent' AND status='pending' AND LOWER(email)=? AND item_id=?", [now_utc(), mb_strtolower($mail), $p['item_id']]);   // un client qui recommence ne retient pas deux voitures
     $due = $mode === 'dep' ? (int)round($p['total_c'] * (int)$pc['deposit_pct'] / 100) : $p['total_c'];
     if (isset($in['expect_due']) && (int)round((float)$in['expect_due'] * 100) !== $due)
