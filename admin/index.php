@@ -12,6 +12,7 @@ require __DIR__ . '/src/invoice.php';
 require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
+require __DIR__ . '/src/prix.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
@@ -40,6 +41,8 @@ require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/partner.php';
+require_once __DIR__ . '/src/quote.php';
+require __DIR__ . '/src/day.php';
 require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
@@ -188,6 +191,8 @@ if (preg_match('#^/api/p/(' . PTN_TOKEN_RE . ')$#', $path, $m)) {
     public_cors('GET, POST, OPTIONS'); rate_limit($method === 'POST' ? 'ptnpost' : 'ptn', $method === 'POST' ? 12 : 90, 600); ensure_booking_schema();
     ptn_api($m[1], $method, $method === 'POST' ? book_json_in() : []);
 }
+/* ---------- Trajet sur mesure : le lien du client (public ; jeton de 22 caractères ; prix décidé par le serveur) ---------- */
+if (preg_match('#^/api/t/(' . QUO_TOKEN_RE . ')$#', $path, $m)) { public_cors('GET, OPTIONS'); rate_limit('quo', 90, 600); ensure_booking_schema(); quo_api($m[1]); }
 /* ---------- DGM : « Gérer ma réservation » (public ; le serveur applique les délais, le navigateur n'envoie que des valeurs) ---------- */
 if ($path === '/api/mod/find' && in_array($method, ['POST', 'OPTIONS'], true)) {
     public_cors('POST, OPTIONS'); if ($method === 'POST') rate_limit('dgmfind', 20, 600); ensure_booking_schema(); ensure_bureau_schema(); header('Cache-Control: no-store');
@@ -410,6 +415,7 @@ if ($path === '/live.json') {
 team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);
+gst_gate($u, $path, $method);
 if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
     if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'Session expirée.'], 403);
@@ -418,7 +424,9 @@ if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     if ($path === '/passkey/delete') { pk_schema(); q('DELETE FROM adm_passkey WHERE id=? AND user_id=?', [(int)($in['id'] ?? 0), $u['id']]); audit('passkey_retiree', $u); json_out(['ok' => true]); }
     json_out(['error' => 'not found'], 404);
 }
-if ($path === '/') home_page($u);
+if ($path === '/aujourdhui' || ($path === '/' && day_role($u))) day_page($u);   // direction et gestion : la journée d'abord
+if ($path === '/accueil' && !sup_allows($u, '#dir')) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée à la direction.</p>'); }
+if ($path === '/' || $path === '/accueil') home_page($u);
 if ($path === '/contenu') { ical_lazy(); panel_page($u); }
 
 /* Diccionario de textos de la web publica (para la pestana «Textes»): se lee del sitio, no se duplica */
@@ -626,6 +634,8 @@ if ($path === '/modifications' || str_starts_with($path, '/modifications/')) dgm
 if ($path === '/clients') clients_page($u);
 if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
+if ($path === '/sur-mesure') quo_page($u, $method);   // direction et gestion uniquement (vérifié dedans)
+if ($path === '/prix') prix_route($u, $path, $method);
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
