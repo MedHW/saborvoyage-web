@@ -62,7 +62,7 @@ function rcp_features(array $u): array {
 }
 function rcp_feature_ok(array $u, string $path, string $method = 'GET'): bool {
     $f = rcp_features($u); if ($method !== 'GET') return false;
-    if (in_array('resa', $f, true) && (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || in_array($path, ['/reservations', '/clients'], true))) return true;
+    if (in_array('resa', $f, true) && (preg_match('#^/reservations/SV-[A-Z0-9]{7}(/contrat\.pdf)?$#', $path) || in_array($path, ['/reservations', '/clients'], true))) return true;
     if (in_array('stats', $f, true) && in_array($path, ['/stats', '/stats/data'], true)) return true;
     return false;
 }

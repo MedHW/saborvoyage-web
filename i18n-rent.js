@@ -49,6 +49,17 @@ add({
 "Assurance":["Insurance","Seguro"],
 "Tous risques. La franchise, indiquée à la réservation, reste à votre charge en cas de dommage.":["Comprehensive. The excess, shown when booking, is payable by you in case of damage.","A todo riesgo. La franquicia, indicada al reservar, queda a su cargo en caso de daños."],
 "À l'aéroport et à l'heure choisis. Au-delà du délai de courtoisie, une tranche de 24 heures est ajoutée.":["At the airport and time you chose. Beyond the grace period, one more 24-hour period is added.","En el aeropuerto y a la hora elegidos. Pasado el margen de cortesía, se añade un tramo de 24 horas."],
+"conditions de location de voitures":["car rental terms","condiciones de alquiler de coches"],
+"Conditions de location de voitures":["Car rental terms","Condiciones de alquiler de coches"],
+"Cochez la case des conditions de location pour continuer.":["Tick the box for the rental terms to continue.","Marca la casilla de las condiciones de alquiler para continuar."],
+"Les conditions de location viennent de changer. Rechargez la page pour les relire.":["The rental terms have just changed. Reload the page to read them again.","Las condiciones de alquiler acaban de cambiar. Recarga la página para volver a leerlas."],
+"Télécharger mon contrat":["Download my contract","Descargar mi contrato"],
+"Conditions complètes":["Full terms","Condiciones completas"],
+"Documents":["Documents","Documentos"],
+"Originaux du permis et du passeport ou de la carte d'identité.":["Original licence and passport or identity card.","Originales del permiso y del pasaporte o documento de identidad."],
+"Carburant":["Fuel","Combustible"],
+"Rendu au même niveau qu'au départ.":["Returned at the same level as at pick-up.","Se devuelve al mismo nivel que en la entrega."],
+"Conditions momentanément indisponibles. Réessayez dans un instant.":["Terms temporarily unavailable. Please try again shortly.","Condiciones no disponibles por el momento. Inténtelo de nuevo en unos instantes."],
 });
 const D=(n,a)=>n+' '+a+(+n>1?'s':'');
 rule(/^(\d+) jours?$/,m=>[D(m[1],'day'),m[1]+(+m[1]>1?' días':' día')]);
@@ -110,6 +121,17 @@ addAr({
 "Assurance":"التأمين",
 "Tous risques. La franchise, indiquée à la réservation, reste à votre charge en cas de dommage.":"شامل. مبلغ التحمّل المبيَّن عند الحجز يبقى على عاتقك في حال وقوع ضرر.",
 "À l'aéroport et à l'heure choisis. Au-delà du délai de courtoisie, une tranche de 24 heures est ajoutée.":"في المطار والوقت المختارين. بعد مهلة المجاملة تُضاف فترة 24 ساعة.",
+"conditions de location de voitures":"شروط تأجير السيارات",
+"Conditions de location de voitures":"شروط تأجير السيارات",
+"Cochez la case des conditions de location pour continuer.":"ضع علامة على شروط التأجير للمتابعة.",
+"Les conditions de location viennent de changer. Rechargez la page pour les relire.":"تغيّرت شروط التأجير للتو. أعد تحميل الصفحة لقراءتها من جديد.",
+"Télécharger mon contrat":"تحميل عقدي",
+"Conditions complètes":"الشروط الكاملة",
+"Documents":"الوثائق",
+"Originaux du permis et du passeport ou de la carte d'identité.":"أصل الرخصة وأصل جواز السفر أو بطاقة الهوية.",
+"Carburant":"الوقود",
+"Rendu au même niveau qu'au départ.":"يُرجَع بالمستوى نفسه عند التسليم.",
+"Conditions momentanément indisponibles. Réessayez dans un instant.":"الشروط غير متاحة مؤقتاً. حاول بعد لحظات.",
 });
 const J=n=>+n===1?'يوم واحد':+n===2?'يومان':n+(+n<=10?' أيام':' يوماً');
 ruleAr(/^(\d+) jours?$/,m=>J(m[1]));

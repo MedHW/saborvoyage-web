@@ -210,6 +210,17 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/invoice/([A-Z]+(?:-[A-Z]+)?-\d{4
     if (!$b || !$inv || (int)$inv['booking_id'] !== (int)$b['id'] || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? ''))) { http_response_code(404); exit('Introuvable'); }
     send_pdf(invoice_pdf(invoice_snap($inv)), invoice_filename($inv));
 }
+/* Location de voitures : conditions en vigueur (publiques) et contrat du client (avec la clé de sa réservation, une fois payée) */
+if ($path === '/api/rent/terms') {
+    public_cors('GET, OPTIONS'); rate_limit('rterms', 120, 600); header('Cache-Control: public, max-age=60');
+    json_out(rent_terms_public(site_lang(is_string($_GET['l'] ?? null) ? $_GET['l'] : 'fr')));
+}
+if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})/contrat\.pdf$#', $path, $m)) {
+    rate_limit('bkref', 60, 600); ensure_booking_schema(); ensure_bureau_schema();
+    $b = booking_get($m[1]);
+    if (!$b || !hash_equals(book_k($b['ref']), (string)($_GET['k'] ?? '')) || $b['kind'] !== 'rent' || $b['status'] !== 'paid') { http_response_code(404); exit('Introuvable'); }
+    send_pdf(rent_contract_pdf($b), rent_contract_name($b));
+}
 if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
     rate_limit('bkref', 60, 600);
     public_cors();
@@ -224,7 +235,7 @@ if (preg_match('#^/api/booking/(SV-[A-Z0-9]{7})(/pay)?$#', $path, $m)) {
     if ($st === 'pending') { try { booking_reconcile($b); $b = booking_get($b['ref']); $st = booking_view_status($b); } catch (Throwable $e) {} }
     json_out(['ref' => $b['ref'], 'status' => $st, 'kind' => $b['kind'], 'label' => $b['item_label'], 'name' => $b['customer_name'], 'email' => $b['email'],
               'total' => $b['total_c'] / 100, 'paid' => $b['paid_c'] / 100, 'balance' => ($b['paid_c'] ? $b['total_c'] - $b['paid_c'] : 0) / 100, 'due' => $b['due_c'] / 100,
-              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on'], 'code' => (string)($b['code'] ?? ''), 'invoices' => $st === 'paid' || $st === 'refunded' || $st === 'cancelled' ? book_invoice_links($b) : []]);
+              'test' => $b['gateway'] === 'sandbox', 'starts' => $b['starts_on'], 'ends' => $b['ends_on'], 'code' => (string)($b['code'] ?? ''), 'contract' => $st === 'paid' && $b['kind'] === 'rent' ? rent_contract_url($b) : '', 'invoices' => $st === 'paid' || $st === 'refunded' || $st === 'cancelled' ? book_invoice_links($b) : []]);
 }
 /* Pagina que firma y envia el pago al paywall de Payzone (el navegador solo recibe payload + firma, nunca la clave) */
 if (preg_match('#^/pay/go/(SV-[A-Z0-9]{7})$#', $path, $m) && $method === 'GET') {
@@ -600,6 +611,11 @@ if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tab
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/chauffeur$#', $path, $pm) && $method === 'POST') svc_api($u, $pm[1]);   // direction uniquement (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/contrat\.pdf$#', $path, $pm) && $method === 'GET') {   // mêmes droits que la réservation
+    ensure_booking_schema(); ensure_bureau_schema(); $b = booking_get($pm[1]);
+    if (!$b || $b['kind'] !== 'rent') { http_response_code(404); exit('Introuvable'); }
+    send_pdf(rent_contract_pdf($b), rent_contract_name($b), true);
+}
 if ($path === '/reservations' || $path === '/reservations.csv' || preg_match('#^/reservations/(SV-[A-Z0-9]{7})$#', $path, $rm)) {
     ensure_booking_schema();
     if ($path === '/reservations.csv') resa_csv($u);

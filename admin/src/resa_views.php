@@ -313,6 +313,7 @@ function resa_detail(array $u, string $ref): never {
     $iv = '';
     try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) $iv .= '<a href="/bureaucratie/facture/' . h($i0['number']) . '">' . h($i0['number']) . '</a> <small>' . h(fmoney((int)$i0['ttc_c'], $i0['currency'])) . '</small><br>'; } catch (Throwable $e) {}
     $pay[] = ['Factures', $iv ?: '<span class="mute">Aucune pour l\'instant</span>'];
+    if ($b['kind'] === 'rent') $pay[] = ['Contrat de location', '<a href="/reservations/' . h($b['ref']) . '/contrat.pdf" target="_blank" rel="noopener">Ouvrir le contrat</a><small>' . (!empty($d['terms_at']) ? 'Conditions acceptées le ' . h(rs_dt($d['terms_at'])) . ' · IP ' . h((string)$b['ip']) : 'Conditions à faire signer à la remise des clés') . '</small>'];
     $tx = '';
     $PS = ['success' => ['Accepté', 'ok'], 'failed' => ['Refusé', 'bad'], 'sbx' => ['Simulation', 'mute'], 'pznotif' => ['Avis de Payzone reçu', 'mute'], 'pending' => ['En cours', 'warn']];
     foreach (q('SELECT * FROM payments WHERE booking_id=? ORDER BY id', [$b['id']])->fetchAll() as $p) {

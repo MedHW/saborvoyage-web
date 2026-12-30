@@ -792,6 +792,8 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
         if ($essaiBy === null && empty($in['fam_ok'])) throw new BookingError('Cochez la mention réservée aux familles et aux couples mariés pour continuer.', 422, ['code' => 'fam']);
         $p['details']['fam_ok'] = $essaiBy === null ? 1 : 0;
     }
+    /* location de voitures : conditions propres, acceptées à part ; la réservation garde la version, la langue et l'heure (l'IP est déjà sur la réservation) */
+    if ($p['kind'] === 'rent' && $essaiBy === null) $p['details'] += rent_terms_accept($in, site_lang(is_string($in['lang'] ?? null) ? $in['lang'] : ''));
     /* Codigo promocional: se valida y se calcula en el servidor; el precio que se cobra ya lleva la rebaja */
     $promo = null; $disc = 0; $pcode = promo_norm($in['promo'] ?? ''); $essai = false;
     if ($essaiBy !== null) { $essai = true; $pcode = ''; $p['details'] += ['test_demo' => 1, 'app_demo' => 1, 'test_by' => (string)($essaiBy['username'] ?? '')]; if (!str_starts_with($name, 'TEST')) $name = 'TEST · ' . $name; }

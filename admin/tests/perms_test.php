@@ -79,14 +79,17 @@ function leaks(string $b): string { $b = preg_replace('/\?v=\d+/', '', $b) ?? $b
     $z = preg_replace('/\s|&nbsp;|\x{202f}|\x{00a0}|\\\\u202f|\\\\u00a0/u', '', $b) ?? $b; return (str_contains($b, 'leakmail') ? 'correo ' : '') . (preg_match('/7771(?!\d)|777100|2222(?!\d)|222200|5549|554900/', $z) ? 'importe ' : ''); }
 
 /* ---------- 1. Administración: quién abre qué ---------- */
-$pages = ['/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/notifications', '/notifications/new.json', '/trash/versions', '/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
+$rV = $mk('rent', ['cat' => 'eco', 'gear' => 'a', 'models' => 'Dacia Sandero', 'pick' => ['name' => 'Aéroport'], 'date' => $day, 'time' => '09:00', 'rdate' => $day, 'rtime' => '18:00', 'days' => 1, 'franchise_eur' => 500, 'min_age' => 23, 'lic_years' => 2], 'eco'); q("UPDATE bookings SET customer_name='Rosa Locatis', email='rosa@leakmail.test' WHERE ref=?", [$rV]);   // contrat de location : mêmes droits que la réservation
+$pages = ["/reservations/$rV/contrat.pdf", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/notifications', '/notifications/new.json', '/trash/versions', '/vehicules', '/reservations', "/reservations/$rT", '/reservations.csv', '/clients', '/stats', '/ads', '/ads/data', '/bureaucratie', '/promos', '/ambassadeurs', '/moyens-paiement', '/telegram', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/synchronisation', '/trash', '/log', '/users', '/taches', '/a-venir', '/contenu', '/chauffeur', '/location', '/reservations-externes', '/users/roles', '/suivi', '/essais', '/guesser', '/guesser/data', '/avis-clients'];
 $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
-    'soloresa' => ['/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
+    'soloresa' => ["/reservations/$rV/contrat.pdf", '/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
     'gest' => ['/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements'],
     'nada' => [],
 ];
+ok((new Nav)->go("$A/api/booking/$rV/contrat.pdf?k=malo")[0] === 404 && !str_starts_with((new Nav)->go("$A/reservations/$rV/contrat.pdf")[1], '%PDF'), 'contrat : ni clé fausse ni visiteur');
+foreach (['chofer', 'recep.app'] as $w) { $b = web($w); ok(!str_starts_with($b->go("$C/reservations/$rV/contrat.pdf")[1], '%PDF') && !str_starts_with($b->go("$A/reservations/$rV/contrat.pdf")[1], '%PDF'), "contrat · $w : refusé"); }
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
 /* Menú: cada enlace que ve un rol se abre (200) y lo que no puede abrir no aparece; dinero recibido solo dirección, notificaciones de pago solo propietario */
