@@ -42,6 +42,7 @@ function n3_tree(array $u): array {
         ['terrain', 'Terrain', [
             ['Services', [$t('/suivi', 'Services', $n('/suivi', fn() => function_exists('task_counts') ? task_counts()['sent'] : 0), function_exists('suivi_route'))]],
             ['Appartements', [$t('/appartements', 'Appartements', 0, function_exists('clean_route'))]],
+            ['Partenaires', [$t('/partenaires', 'Partenaires', 0, function_exists('pd_route'))]],
             ['Véhicules', [$t('/vehicules', 'Véhicules', 0, $own)]],
             ['Trajets et alertes', [$rcp ? ['/trajets', 'Trajets et alertes', 0] : null]],
         ]],

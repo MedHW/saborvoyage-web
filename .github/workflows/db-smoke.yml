@@ -196,6 +196,13 @@ jobs:
           SV_PASS: root
           SV_RESET: "1"
         run: php admin/tests/partner_test.php
+      - name: Répertoire des partenaires (direction uniquement, filtres, archivage)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: "1"
+        run: php admin/tests/partners_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

@@ -40,6 +40,7 @@ require __DIR__ . '/src/vehicle.php';
 require __DIR__ . '/src/cars.php';
 require __DIR__ . '/src/qr.php';
 require __DIR__ . '/src/partner.php';
+require __DIR__ . '/src/partners.php';
 require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
 register_shutdown_function('pk_seed_admins');
@@ -614,6 +615,7 @@ if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route(
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);
 if ($path === '/appartements' || str_starts_with($path, '/appartements/')) clean_route($u, $path, $method);
+if ($path === '/partenaires' || str_starts_with($path, '/partenaires/')) pd_route($u, $path, $method);   // direction uniquement (contrôlé dans pd_route et par sup_section_of)
 if ($path === '/avis-clients') cv_page($u, $method);
 
 if ($path === '/ambassadeurs' || str_starts_with($path, '/ambassadeurs/')) { ensure_booking_schema(); amb_route($u, $path, $method); }
