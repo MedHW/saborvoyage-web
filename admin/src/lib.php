@@ -731,6 +731,29 @@ function flash_coralia_np_run(): void {
     } catch (Throwable $e) { error_log('flash_coralia_np_run: ' . $e->getMessage()); }
 }
 
+/* Vallée de l'Ourika : photos réelles du 30-12-2026 et programme par étapes (Dar da Ali, déjeuner au bord de la rivière).
+   Une seule fois, et seulement si la fiche est encore celle d'origine (photos p172 + u_ourika). Fiche d'avant sauvegardée dans meta « bak_exc_ourika ». Prix et reste intacts. */
+function exc_ourika_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_ourika_v1'])->fetch()) return;
+        $d = doc_get('exc', 'ourika');
+        $n = 0;
+        if (is_array($d) && ($d['ph'] ?? []) === ['p172', 'u_ourika']) {
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_ourika', json_encode(['s' => $d['s'] ?? '', 'w' => $d['w'] ?? '', 'ph' => $d['ph'], 'prog' => $d['prog'] ?? []], JSON_UNESCAPED_UNICODE)]);
+            $d['s'] = "Villages berbères, maison rurale sur la vallée et déjeuner au bord de la rivière.";
+            $d['w'] = "Vallée de l'Ourika, Dar da Ali · 31.2402737, -7.8762989";
+            $d['ph'] = ['u_ourika_village', 'u_ourika_dar_terrasse', 'u_ourika_dar_salon', 'u_ourika_dar_vue', 'u_ourika_riviere_haut'];
+            $d['prog'] = [['Départ', 'Prise en charge à Marrakech, route vers la vallée'], ['Panorama', 'Arrêt sur les hauteurs, face à un village berbère'], ['Dar da Ali', 'Pause dans une maison rurale, terrasse sur la vallée'], ['Déjeuner', "Table au bord de la rivière, au pied de l'Atlas"], ['Retour', 'Retour vers Marrakech']];
+            doc_put('exc', 'ourika', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ourika_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_ourika_migrate: ' . $e->getMessage()); }
+}
+
 function exc_sunset_ph_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -803,6 +826,7 @@ function doc_all(): array {
     sp_limoune_ov_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
+    exc_ourika_migrate();
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
