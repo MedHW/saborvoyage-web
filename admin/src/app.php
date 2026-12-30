@@ -436,17 +436,22 @@ function app_vapid_header(string $endpoint): string {
     return 'vapid t=' . $h . '.' . b64u(app_der_to_raw($sig)) . ', k=' . app_vapid_pub();
 }
 /** Réveille les appareils d'une personne (push sans contenu). Retourne le nombre d'appareils joints. */
-function app_push_wake(int $uid): int {
-    $n = 0;
+function app_push_wake(int $uid): int {   // tous les appareils à la fois, 6 s au plus en tout
+    if (!function_exists('curl_multi_init')) return 0;
+    $n = 0; $mh = curl_multi_init(); $hs = [];
     foreach (q('SELECT * FROM app_push WHERE user_id=?', [$uid])->fetchAll() as $sub) {
-        $ep = (string)$sub['endpoint'];
-        if (!preg_match('#^https://#', $ep) || !function_exists('curl_init')) continue;
+        $ep = (string)$sub['endpoint']; if (!preg_match('#^https://#', $ep)) continue;
         $ch = curl_init($ep);
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_HTTPHEADER => ['Authorization: ' . app_vapid_header($ep), 'TTL: 7200', 'Urgency: high', 'Content-Length: 0']]);
-        curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
-        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $sub['id']]); }
-        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$sub['id']]);
+        curl_multi_add_handle($mh, $ch); $hs[] = [$ch, $sub['id']];
+    }
+    if (!$hs) return 0;
+    do { $st = curl_multi_exec($mh, $run); if ($run && curl_multi_select($mh, 1.0) === -1) usleep(50000); } while ($run && $st === CURLM_OK);
+    foreach ($hs as [$ch, $id]) {
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_multi_remove_handle($mh, $ch);
+        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $id]); }
+        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$id]);
     }
     return $n;
 }
