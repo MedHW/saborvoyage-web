@@ -353,6 +353,14 @@ $j->go("$A/reservations/$rH/sous-traiter", ['do' => 'create', 'price' => '200', 
 $pub->go("$A/api/p/{$oh[0]['token']}", ['_json' => true, 'do' => 'accept', 'agree' => true, 'email' => 'main@partner.test', 'l' => 'fr']); $n0 = $nth($rH);
 $j->go("$A/reservations/$rH/sous-traiter", ['do' => 'withdraw']); ok($n0 > 0 && $nth($rH) === $n0, 'tiers marqué à la main : retirer la mission ne défait pas la marque');
 
+/* ---------- 13. Sans partenaire : « Assigner un partenaire » en haut de la fiche, avant les chauffeurs ---------- */
+$rQ = $mk('transfer', $T($day), 'Sans partenaire', $day);
+[, $b] = $j->go("$A/reservations/$rQ"); $pp = strpos($b, 'class="ptn-pick"'); $pc = strpos($b, 'id="chauffeur"');
+ok($pp !== false && ($pc === false || $pp < $pc) && str_contains($b, "/reservations/$rQ/sous-traiter"), 'direction : la porte du partenaire est au-dessus de la liste des chauffeurs');
+[, $b] = $g->go("$A/reservations/$rQ"); ok(str_contains($b, 'class="ptn-pick"'), 'gestionnaire : aussi');
+foreach (['lector', 'soloresa', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations/$rQ"); ok(!str_contains($b, 'ptn-pick') && !str_contains($b, 'sous-traiter'), "$who : pas de porte vers le partenaire"); }
+[, $b] = $j->go("$A/reservations/$rOld"); ok(!str_contains($b, 'class="ptn-pick"'), 'service passé : pas de porte');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);

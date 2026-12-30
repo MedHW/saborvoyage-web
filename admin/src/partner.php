@@ -590,6 +590,9 @@ function ptn_resa_block(array $u, array $b): array {
               . ($many ? 'Aucun partenaire de la liste n\'a accepté' : ($l['status'] === 'declined' ? $nm . ' ne peut pas assurer le service' : $nm . ' n\'a pas répondu à temps')) . '</b><p>Vous pouvez le proposer à ' . ($many ? 'd\'autres partenaires' : 'un autre partenaire') . '.</p><div><a class="sv-btn ghost" href="/reservations/' . h($ref) . '/sous-traiter">' . ($l['status'] === 'expired' || $many ? 'Rouvrir ou changer de partenaire' : 'Choisir un autre partenaire') . '</a></div></section>';
         }
         $btn = '<a class="sv-btn ptn-go" href="/reservations/' . h($ref) . '/sous-traiter">' . PTN_ICON . 'Sous-traiter à un partenaire</a>';
+        /* Pas encore de partenaire : la porte d'entrée est en haut de la fiche, avant la liste des chauffeurs (sinon elle passe sous l'écran sur un téléphone). */
+        if ($blk === '' && $b['kind'] !== 'acc' && empty($b['done_at']) && ptn_day($b) >= today_ma())
+            $blk = '<a class="ptn-pick" href="/reservations/' . h($ref) . '/sous-traiter">' . PTN_ICON . '<span><small>Partenaire</small><b>Assigner un partenaire</b></span><i aria-hidden="true">+</i></a>';
     }
     return [$blk, $btn];
 }

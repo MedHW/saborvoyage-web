@@ -221,3 +221,8 @@ body.ui .rs-p .sv-btn{min-height:52px;justify-content:flex-start;padding:0 16px;
 .rs-top .rs-w{display:block;font-size:16px;font-weight:600}
 body.ui .rs-p .sv-btn,body.ui .rs-p .sv-btn:not(.ghost){color:var(--ink)!important}
 .rs-top.wph{margin-bottom:14px}body.ui .rs-qs .rs-q{box-sizing:border-box;margin:0;line-height:1.25;height:100%}
+
+/* « Assigner un partenaire » : même taille que « Choisir le chauffeur », en bleu, au-dessus de lui */
+a.ptn-pick{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 18px;margin:10px 0;background:#2F6FB0;color:#fff !important;border-radius:16px;text-decoration:none}
+a.ptn-pick svg{width:24px;height:24px;flex:none}a.ptn-pick span{display:grid;flex:1;min-width:0}a.ptn-pick small{font-size:12.5px;color:#fff !important;opacity:.9}a.ptn-pick b{font-size:17px}
+a.ptn-pick i{flex:none;width:40px;height:40px;border-radius:50%;background:#fff;color:#0c0c0d;display:grid;place-items:center;font:600 24px/1 system-ui,sans-serif}
