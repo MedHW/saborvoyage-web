@@ -142,7 +142,7 @@ function resa_list(array $u): never {
         $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
         $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
         $pm = $ptn[$b['ref']] ?? null; if ($pm && $pm['st'] === 'no' && ($b['starts_on'] < today_ma() || !empty($b['done_at']))) $pm = null;
-        $pst = $pm ? (!empty($pm['th']) ? 'th' : $pm['st']) : ''; $pchip = $pm ? '<span class="ptn-chip ' . $pst . '">' . ['ok' => 'Sous-traitée', 'wait' => 'Partenaire en attente', 'no' => 'Partenaire sans réponse', 'th' => 'Gérée par un tiers'][$pst] . ($pm['who'] !== '' ? ' · <span class="notranslate">' . h($pm['who']) . '</span>' : '') . '</span>' : '';
+        [$pst, $ptx] = $pm ? ptn_label($pm) : ['', '']; $pchip = $pm ? '<span class="ptn-chip ' . $pst . '">' . $ptx . '</span>' : '';
         $rows .= '<div class="rs-row wph k-' . h($b['kind']) . ' s-' . h($sk) . ($pm ? ' ptn-' . $pst : '') . '"><a class="rs-lk" href="/reservations/' . h($b['ref']) . '" aria-label="' . h($b['ref'] . ' · ' . $b['customer_name']) . '"></a>'
           . '' . ph_i(bk_photo($b)) . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
           . '<div class="c-cli"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></div>'

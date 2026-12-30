@@ -16,7 +16,7 @@
   var X = {
     ville: ['En ville', 'City', 'Ciudad', 'داخل المدينة'], depart: ['Départ', 'Departure', 'Salida', 'مغادرة'], arrive: ['Arrivée', 'Arrival', 'Llegada', 'وصول'],
     chauf: ['Chauffeur privé', 'Private driver', 'Chófer privado', 'سائق خاص'], exc: ['Excursion', 'Excursion', 'Excursión', 'رحلة'], ci: ['Check-in', 'Check-in', 'Check-in', 'تسجيل الدخول'], co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل الخروج'],
-    ptn_th: ['Gérée par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'], ptn_ok: ['Sous-traitée', 'Subcontracted', 'Subcontratada', 'مُسندة لشريك'], ptn_wait: ['Partenaire en attente', 'Waiting for partner', 'Partner pendiente', 'في انتظار الشريك'], ptn_no: ['Partenaire sans réponse', 'No reply from partner', 'Partner sin respuesta', 'الشريك لم يُجب'],
+    ptn_d: ['Déléguée', 'Delegated', 'Delegada', 'مُفوَّضة'], ptn_th: ['à un tiers', 'to a third party', 'a un tercero', 'لطرف ثالث'], ptn_ok: ['acceptée', 'accepted', 'aceptada', 'مقبولة'], ptn_wait: ['en attente', 'waiting', 'en espera', 'في الانتظار'], ptn_no: ['Partenaire sans réponse', 'No reply from partner', 'Partner sin respuesta', 'الشريك لم يُجب'],
     ext: ['Externe', 'External', 'Externa', 'خارجي'], extb: ['Réservation externe, saisie par l\'équipe', 'External booking, entered by the team', 'Reserva externa, introducida por el equipo', 'حجز خارجي أدخله الفريق'],
     month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], sv1: ['service', 'service', 'servicio', 'خدمة'], sv2: ['services', 'services', 'servicios', 'خدمات'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'],
     fcount: ['%n sur %t · %h %s', '%n of %t · %h %s', '%n de %t · %h %s', '%n من %t · %h %s'], fmask1: ['masquée', 'hidden', 'oculta', 'مخفية'], fmask2: ['masquées', 'hidden', 'ocultas', 'مخفية'],
@@ -86,8 +86,8 @@
     return h + (o.top ? '' : acts) + '</article>';
   }
 
-  function ptnTag(e, l, el) { var st = e.ptn ? (e.ptn.th ? 'th' : e.ptn.st) : ''; return e.ptn ? '<' + el + ' class="svc-ptn ' + esc(st) + '">' + esc(tr('ptn_' + st, l)) + (e.ptn.who ? ' · ' + esc(e.ptn.who) : '') + '</' + el + '>' : ''; }
-  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ptn ? ' ptn ptn-' + (e.ptn.th ? 'th' : e.ptn.st) : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
+  function ptnTag(e, l, el) { if (!e.ptn) return ''; var st = e.ptn.st, w = e.ptn.who ? ' · ' + esc(e.ptn.who) : ''; return '<' + el + ' class="svc-ptn ' + esc(st) + '">' + (st === 'no' ? esc(tr('ptn_no', l)) + w : esc(tr('ptn_d', l)) + w + ' · ' + esc(tr('ptn_' + st, l))) + '</' + el + '>'; }
+  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ptn ? ' ptn ptn-' + e.ptn.st : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
   /* Ligne de liste : heure, type, trajet, client ; à droite le chauffeur, ou un avis (o.chip) */
   function listItem(e, o, sel) {
     var l = o.lang || 'fr', k = kc(e), people = { en: 'people', ar: 'أشخاص' }[l] || 'pers.', chip = o.chip ? o.chip(e) : '';
