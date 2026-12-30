@@ -289,7 +289,7 @@ function resa_detail(array $u, string $ref): never {
     // cobro en mano: importe a la vista y un botón por forma de cobro (un solo gesto, con confirmación)
     $collect = '';
     if ($ed && $bal > 0) {
-        $collect = '<form method="post" class="rs-col" data-c="' . h('Confirmer que le client a bien payé ' . rs_mad($bal) . ' sur place ? Une facture de solde sera envoyée.') . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="balance">'
+        $collect = '<form method="post" class="rs-col" data-c="' . h('Le client a payé le solde sur place ? Une facture lui sera envoyée.') . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="balance">'
           . '<div><small>Reste à encaisser sur place</small><b>' . h(rs_mad($bal)) . '</b></div><p>Le client a payé ? Marquez-le ici.</p><span>';
         foreach (B_COLLECT as $ck => $cl) $collect .= '<button class="sv-btn' . ($ck === 'cash' ? '' : ' ghost') . '" name="how" value="' . $ck . '">Encaissé · ' . h($cl) . '</button>';
         $collect .= '</span></form>';

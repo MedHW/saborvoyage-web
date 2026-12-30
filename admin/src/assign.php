@@ -42,15 +42,25 @@ function svc_block(array $u, array $b): string {
     }
     return $h . '<p class="svc-m" role="alert"></p></section>' . svc_js();
 }
-function svc_js(): string {
-    return '<script>(function(){var tr=function(s){return window.ADM&&ADM.t?ADM.t(s):s};document.querySelectorAll(".svc-as").forEach(function(s){var m=s.querySelector(".svc-m");s.addEventListener("click",function(e){var t=e.target.closest("button");if(!t)return;var l=t.closest(".svc-leg"),c=l.querySelector(".svc-ch");if(t===c){var u=l.querySelector(".svc-pick");u.hidden=!u.hidden;c.setAttribute("aria-expanded",String(!u.hidden));return}if(t.dataset.who===undefined)return;'
-      . 'm.textContent="";s.classList.add("w");var no=function(x){s.classList.remove("w");m.textContent=tr(x)};fetch("/reservations/"+s.dataset.ref+"/chauffeur",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({csrf:s.dataset.csrf,ev:c.dataset.ev,who:t.dataset.who,back:c.dataset.back?1:0})}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else no(j.error||"Erreur")}).catch(function(){no("Pas de réseau. Réessayez.")})})})})()</script>';
+function svc_js(): string {   // un seul écouteur pour la page ; la réponse a 15 s au plus, puis le bloc est relu : il dit toujours ce qui est vraiment enregistré
+    return <<<'JS'
+<script>(function(){if(window._svcAs)return;window._svcAs=1;var d=document,tr=function(s){return window.ADM&&ADM.t?ADM.t(s):s};
+function relire(s){var c=new AbortController(),t=setTimeout(function(){c.abort()},10000);return fetch(location.href,{credentials:"same-origin",cache:"no-store",signal:c.signal}).then(function(r){if(!r.ok||r.redirected)throw 0;return r.text()}).then(function(h){clearTimeout(t);var n=new DOMParser().parseFromString(h,"text/html").querySelector('.svc-as[data-ref="'+s.dataset.ref+'"]');if(!n)throw 0;s.replaceWith(n);return n})}
+d.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest(".svc-as button"),s=t&&t.closest(".svc-as");if(!s||s.classList.contains("w"))return;var l=t.closest(".svc-leg"),c=l&&l.querySelector(".svc-ch"),m=s.querySelector(".svc-m");if(!c)return;
+if(t===c){var u=l.querySelector(".svc-pick");u.hidden=!u.hidden;c.setAttribute("aria-expanded",String(!u.hidden));return}
+if(t.dataset.who===undefined)return;m.textContent="";s.classList.add("w");var who=t.dataset.who,back=!!c.dataset.back,ab=new AbortController(),tm=setTimeout(function(){ab.abort()},15000);
+fetch("/reservations/"+s.dataset.ref+"/chauffeur",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({csrf:s.dataset.csrf,ev:c.dataset.ev,who:who,back:back?1:0}),signal:ab.signal}).then(function(r){return r.json()}).then(function(j){clearTimeout(tm);
+if(!j.ok){s.classList.remove("w");m.textContent=tr(j.error||"Erreur");return}if(back){location.reload();return}
+c.querySelector("span").textContent=who||tr("Choisir le chauffeur");c.classList.toggle("need",!who);return relire(s).catch(function(){location.reload()})
+}).catch(function(){clearTimeout(tm);relire(s).then(function(n){n.querySelector(".svc-m").textContent=tr("Réponse trop lente. Voici ce qui est enregistré.")}).catch(function(){s.classList.remove("w");m.textContent=tr("Pas de réseau. Réessayez.")})})})})()</script>
+JS;
 }
 /** POST /reservations/<ref>/chauffeur : JSON {csrf, ev, who}. */
 function svc_api(array $u, string $ref): never {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'Session expirée : rechargez la page.'], 403);
     if (!admcal_can_assign($u)) json_out(['error' => 'Votre rôle ne permet pas d\'attribuer.'], 403);
+    session_write_close();   // l'attente d'un avis ne bloque plus les autres pages de la même personne
     $ev = (string)($in['ev'] ?? ''); if (!preg_match('/^' . preg_quote($ref, '/') . '(-out|-back)?$/', $ev)) json_out(['error' => 'Service inconnu.'], 400);
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
     if (!empty($in['back']) && in_array((string)($in['who'] ?? ''), tc_people(), true) && ($e = third_back($u, $ev))) json_out(['error' => $e], 409);

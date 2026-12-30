@@ -11,4 +11,7 @@ for (const dir of ['admin/assets', 'calendar/assets', '.']) for (const f of fs.r
     let d = 0, s = ''; for (const c of m[2]) { if ('([{'.includes(c)) d++; if (!d) s += c; if (')]}'.includes(c)) d--; if (c === ';' && !d) break; }
     for (const p of s.split(',')) { const k = /^\s*(\w+)\s*(?:=|;|$)/.exec(p); if (k && fn[blk + '|' + m[1].length + '|' + k[1]]) { bad++; console.log(` FAIL ${dir}/${f}:${i + 1} · « ${k[1]} » est aussi une fonction (ligne ${fn[blk + '|' + m[1].length + '|' + k[1]]})`); } } });
 }
+/* L'administration s'ouvre dans l'application, dans un cadre : confirm() y est bloqué en silence. Les questions passent par svAsk (nav.js) ;
+   seuls restent les formulaires data-c et « return confirm(...) », que nav.js reprend. (30-dic : « Retirer » semblait mort.) */
+for (const f of fs.readdirSync(path.join(root, 'admin/assets')).filter(x => x.endsWith('.js') && !['prix.js', 'quote.js', 'nav.js', 'tk.js'].includes(x))) if (/[^\w.]confirm\(/.test(fs.readFileSync(path.join(root, 'admin/assets', f), 'utf8'))) { bad++; console.log(` FAIL admin/assets/${f} · confirm() : utiliser svAsk()`); }
 console.log(bad ? `${bad} problème(s)` : `  ok  ${n} scripts, aucun nom en double`); process.exit(bad ? 1 : 0);
