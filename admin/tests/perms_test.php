@@ -569,6 +569,8 @@ preg_match('/"csrf":"([^"]+)"/', $t, $m); [$c] = $j->go("$A/suivi/api", ['_json'
 ok($do($dr, 'photo', ['img' => $jpg])[0] === 200 && $do($dr, 'send')[0] === 200, 'dossier · le chauffeur complète et renvoie');
 [$c] = app('mohamed')->go("$C/app/api/task", ['_json' => true, 'ev' => $ev, 'act' => 'ok']); ok($c === 200 && q('SELECT status FROM app_task WHERE ev=?', [$ev])->fetch()['status'] === 'ok', "dossier · la direction valide ($c)");
 ok($j->go("$A/suivi/api", ['_json' => true, 'ev' => $ev, 'act' => 'back', 'text' => 'x', 'csrf' => $m[1] ?? ''])[0] === 409, 'dossier · validé : définitif');
+[, , $rv] = app('mohamed')->go("$C/app/api/reviews"); ok(!in_array($ev, array_column($rv['tasks'] ?? [], 'ev'), true), 'dossier · validé : ya no sale en «À valider» (al volver a entrar tampoco)');
+[, , $rv2] = app('mohamed')->go("$C/app/api/day"); ok(($rv2['review'] ?? -1) === count($rv['tasks'] ?? []), 'dossier · el contador de «À valider» coincide con la lista');
 ok(app('chofer')->go("$C/app/api/start", ['_json' => true, 'ev' => "$rT-out"])[0] !== 200, 'ancien bouton « commencer » fermé aux chauffeurs');
 
 /* ---------- 3b. Dirección rellena en lugar del chófer: solo dirección con edición, nunca otro rol ---------- */
