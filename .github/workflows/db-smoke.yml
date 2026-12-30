@@ -116,6 +116,12 @@ jobs:
           SV_USER: root
           SV_PASS: root
         run: php admin/tests/exc_short_test.php
+      - name: Excursions, Ourika, photos et étapes
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+        run: php admin/tests/exc_ourika_test.php
       - name: Excursions complètes (refus côté serveur)
         env:
           SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
@@ -198,6 +204,20 @@ jobs:
           SV_PASS: root
           SV_RESET: "1"
         run: php admin/tests/partner_test.php
+      - name: Trajet sur mesure et page du jour (lien de paiement, rôles)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: "1"
+        run: php admin/tests/quote_test.php
+      - name: Répertoire des partenaires (direction uniquement, filtres, archivage)
+        env:
+          SV_DSN: mysql:host=127.0.0.1;port=3306;dbname=sv;charset=utf8mb4
+          SV_USER: root
+          SV_PASS: root
+          SV_RESET: "1"
+        run: php admin/tests/partners_test.php
   places:
     name: Buscador de lugares
     runs-on: ubuntu-latest

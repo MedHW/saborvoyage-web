@@ -132,7 +132,10 @@ function app_seed_hash(string $h): bool { defined('PK_ADMIN2_HASH') || require_o
 /** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
  *  Dans l'essai et dans l'app réelle (décision de Mohamed, 29-déc). */
 function app_guesser_ok(?array $u): bool {
-    return $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+    if (!$u || rcp_locked_cal($u) || app_role($u) !== 'admin') return false;
+    if (in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true)) return true;
+    // Coordination avec la case « Guesser » cochée par un propriétaire dans Équipe (30-déc, Khadija et Yassine) : rien d'autre ne s'ouvre pour autant.
+    return tc_role($u) === 'coord' && !empty($u['gs']) && (int)($u['active'] ?? 1) === 1 && tc_can_edit($u);
 }
 /** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
  *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
@@ -874,7 +877,7 @@ function app_acct_rank_apply(array $by, array $c, string $new): array {
     }
     [$cals, $lv, $tk] = $new === 'boss' ? ['tr,ex,ac', 'edit', 1] : ($new === 'coord' ? ['tr', 'view', 0] : ['', 'view', 0]);
     $cico = 0; if ($old === 'reception' && $new === 'coord') { $cals = 'tr,ex,ac'; $lv = 'edit'; $cico = 1; }   // la réceptionniste devenue coordination garde ce qu'elle faisait côté calendriers : trajets, logements, excursions, attribuer, confirmer check-in/out
-    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
+    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', gs=0, cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
     if ($new === 'driver') tc_colors([$name]);
     app_revoke_all($id); q('DELETE FROM app_push WHERE user_id=?', [$id]); app_rev_bump();
     audit('cal_user_rang', ['id' => $by['id'] ?? null, 'username' => ($by['username'] ?? 'admin')], 'user', 'cal:' . $un, $old . ' → ' . $new);

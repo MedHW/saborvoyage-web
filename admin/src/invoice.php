@@ -287,6 +287,8 @@ function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
     $k = book_k($b['ref']);
     $btns = '';
     if ($row) $btns .= mail_button(admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k, $T['btn_invoice'] ?? 'PDF');
+    $ctr = $withVoucher && ($b['status'] ?? '') === 'paid' ? rent_contract_attach($b) : [];   // location de voitures : le contrat accompagne le bon
+    if ($ctr) $btns .= mail_button(rent_contract_url($b), rent_contract_label($lang), false);
     if ($withVoucher && ($b['status'] ?? '') === 'paid') $btns .= mail_button(dgm_manage_url($b), dgm_t($lang, 'manage'), false);   // DGM : modifier ou annuler depuis le courriel de confirmation
     $inner = '<p style="margin:0 0 10px">' . h($T['hello']) . ' ' . h($b['customer_name']) . ',</p><p style="margin:0">' . mail_fill($intro, $V) . '</p>' . mail_table($rows)
       . ($btns !== '' ? '<p style="margin:20px 0 6px">' . $btns . '</p>' : '')
@@ -294,13 +296,14 @@ function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
       . ($test ? '<p style="background:#fff3cd;color:#5c4a00;padding:10px 14px;border-radius:4px;font-size:13px;margin:16px 0 0">TEST : aucun paiement réel.</p>' : '');
     $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . mail_fill_text($intro, $V) . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . (isset($r[2]) ? ' ' . $r[2] : '') . "\n";
     if ($row) $text .= "\n" . ($T['btn_invoice'] ?? 'PDF') . ' : ' . admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k . "\n";
+    if ($ctr) $text .= "\n" . rent_contract_label($lang) . ' : ' . rent_contract_url($b) . "\n";
     if ($withVoucher && ($b['status'] ?? '') === 'paid') $text .= "\n" . dgm_t($lang, 'manage') . ' : ' . dgm_manage_url($b) . "\n";
     $text .= "\n" . mail_fill_text($T['closing'], $V) . "\n" . mail_fill_text($T['footer_note'], $V) . "\n"; $title = mail_fill_text($title, $V);
     $subject = ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']);
     $html = mail_layout($title, $inner, $lang, $V, false, $titleH);
     $reply = bureau_get('fiscal')['email'] ?: manager_mail();
-    $ok = mailer_send($b['email'], $subject, $text, $html, ['attach' => $row ? invoice_attach($row) : [], 'replyTo' => $reply]);
-    if (!$ok && $row && $withVoucher) { // el adjunto puede ser lo que bloquea el envio: se reenvia sin PDF (el boton de descarga sigue en el cuerpo)
+    $ok = mailer_send($b['email'], $subject, $text, $html, ['attach' => array_merge($row ? invoice_attach($row) : [], $ctr), 'replyTo' => $reply]);
+    if (!$ok && ($row || $ctr) && $withVoucher) { // el adjunto puede ser lo que bloquea el envio: se reenvia sin PDF (el boton de descarga sigue en el cuerpo)
         audit('email_erreur', null, 'booking', $b['ref'], 'Envoi avec PDF refusé (' . mail_error() . '), nouvel essai sans pièce jointe.');
         $ok = mailer_send($b['email'], $subject, $text, $html, ['replyTo' => $reply]);
     }
