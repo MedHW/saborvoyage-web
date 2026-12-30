@@ -950,3 +950,7 @@ body.ui .dp-res h3{color:#b9bcc3;font-size:12px;letter-spacing:.14em;text-transf
 .ag-sum.ag-zero b{color:var(--ag-fld)}
 .ag-add select,.ag-add input{padding-inline:10px!important}
 .ag-tb tbody th{font-size:14px;color:inherit;white-space:normal}
+
+/* Réservation déléguée à un partenaire : le même repère bleu dans « Aujourd'hui » et sur l'accueil (direction uniquement, voir ptn_marks) */
+small.ptn-chip{display:inline-block;justify-self:start;margin-top:3px;font-size:11.5px;font-weight:700;color:#fff;background:#2F6FB0;border:1px solid #2F6FB0;border-radius:6px;padding:1px 7px}small.ptn-chip.wait{background:#fff;color:#1F5488}
+body.ui .dy-it.ptn,.v3-sh a.ptn,.v3-wk a.ptn{box-shadow:inset 0 0 0 2px #2F6FB0}
