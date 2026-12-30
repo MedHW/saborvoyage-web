@@ -91,6 +91,7 @@ const D = {
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
   q_del: ['Déléguer', 'Delegate', 'Delegar', 'تفويض'], q_col: ['Encaisser', 'Collect', 'Cobrar', 'تحصيل'], q_ct: ['Contacter', 'Contact', 'Contactar', 'اتصال'], q_more: ['Plus', 'More', 'Más', 'المزيد'],
   q_all: ['Toute la réservation', 'Full booking', 'Toda la reserva', 'الحجز كاملاً'], q_cli: ['Client', 'Customer', 'Cliente', 'الزبون'],
+  tp_see: ['Voir le lien', 'See the link', 'Ver el enlace', 'عرض الرابط'], tp_chg: ['Changer ou retirer', 'Change or remove', 'Cambiar o quitar', 'تغيير أو إزالة'], tp_add: ['Assigner un partenaire', 'Assign a partner', 'Asignar un partner', 'إسناد إلى شريك'], tp_p: ['Partenaire', 'Partner', 'Partner', 'شريك'],
   tp_l: ['Tiers', 'Third party', 'Tercero', 'الطرف الثالث'], tp_none: ['À indiquer', 'To be named', 'Por indicar', 'يُحدَّد'], tp_ok: ['a accepté', 'accepted', 'ha aceptado', 'قبِل'], tp_wait: ['lien envoyé, en attente', 'link sent, waiting', 'enlace enviado, esperando', 'أُرسل الرابط، في الانتظار'], tp_th: ['sans lien', 'no link', 'sin enlace', 'بلا رابط'], tp_back: ['Reprendre avec mon équipe', 'Take it back to my team', 'Volver a mi equipo', 'إعادته إلى فريقي'],
   th_v: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
   pk_th: ['Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l’encaissement noté est annulé.', 'Handled by a third party. If you choose a driver, it comes back to your team and the recorded payment is cancelled.', 'Gestionada por terceros. Si eliges un conductor, vuelve a tu equipo y se anula el cobro apuntado.', 'يتولاها طرف ثالث. إذا اخترت سائقًا، تعود إلى فريقك ويُلغى التحصيل المسجل.'],
@@ -665,10 +666,13 @@ function pickBtn(s, d) {
   const tp = s.ptn && s.ptn.st !== 'no' ? s.ptn : null, own = d.admin_sso && s.ref && d.review !== null;
   if (tp) {
     const third = s.end_how === 'third', line = `<button class="pick has tp" ${own ? `data-adm="${esc(s.ref)}" data-at="d"` : 'disabled'} style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_l'))} · ${esc(T('tp_' + tp.st))}</small><b>${esc(tp.who || T('tp_none'))}</b></span>${own ? `<i class="more" aria-hidden="true">${tp.who ? '···' : '+'}</i>` : ''}</button>`;
-    if (third || tp.st === 'ok') return line + `<button type="button" class="lk tpb" data-pick="${esc(s.id)}">${esc(T('tp_back'))}</button>`;
-    return line + `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+    const acts = own ? `<div class="tpa"><button type="button" class="bt" data-adm="${esc(s.ref)}" data-at="d">${esc(T(tp.who || tp.st !== 'th' ? 'tp_see' : 'tp_add'))}</button>${tp.st !== 'th' ? `<button type="button" class="bt ghost" data-adm="${esc(s.ref)}" data-at="d">${esc(T('tp_chg'))}</button>` : ''}</div>` : '';
+    if (third || tp.st === 'ok') return line + acts + `<button type="button" class="lk tpb" data-pick="${esc(s.id)}">${esc(T('tp_back'))}</button>`;
+    return line + acts + `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
   }
-  return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+  /* Pas encore de partenaire : le propriétaire peut en assigner un d'ici, sous la ligne du chauffeur. */
+  const addp = own && s.type !== 'acc' && s.state !== 'done' && s.state !== 'doing' ? `<button class="pick tp add" data-adm="${esc(s.ref)}" data-at="d" style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_p'))}</small><b>${esc(T('tp_add'))}</b></span><i class="more" aria-hidden="true">+</i></button>` : '';
+  return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>` + addp;
 }
 /* Fiche côté direction : le chauffeur, quatre gestes au plus, puis « Toute la réservation ». Un seul panneau ouvert à la fois. L'administration revérifie chaque droit. */
 function cardMenu(s, d) {
@@ -1066,7 +1070,7 @@ root.addEventListener('click', async e => {
   else if (g('lang') !== undefined) { LANG = g('lang'); localStorage.setItem('sv_lang', LANG); if (S.data) { api('lang', { lang: LANG }).catch(() => {}); const l = $('#lay'); if (l) l.remove(); render(); } else renderLogin(); }
   else if (b.hasAttribute('data-logout')) { if (trip.pending && !S.quit) { S.quit = true; toast(trip.T('q_quit')); setTimeout(() => { S.quit = false; }, 6000); return; } S.quit = false; await api('logout', {}).catch(() => {}); tokSet(''); inSet(false); if (window.SVBank) SVBank.reset(); if (window.SVClean) SVClean.reset(); wipeCache(); renderLogin(); }
   else if (b.hasAttribute('data-push')) { if (S.push === 'granted') { try { await api('push/off', {}); const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) {} S.push = 'default'; render(); } else await subscribePush(true); }
-  else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', {})).url; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
+  else if (b.hasAttribute('data-admopen')) { const d = S.data; let url = d.admin_url; if (d.admin_sso) { try { url = (await api('admin/link', S.admTo || {})).url; S.admTo = null; } catch (e) { toast(T('err')); return; } } const B = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Browser; if (B) B.open({ url }); else window.open(url, '_blank', 'noopener'); }
   else if (b.hasAttribute('data-install')) { const ev = S.installEv; S.installEv = null; if (ev) { ev.prompt(); await ev.userChoice.catch(() => {}); } S.data ? render() : renderLogin(); }
   else if (g('q') !== undefined) { const i = b.closest('form').t; i.value = g('q'); i.focus(); }
   else if (g('iss') !== undefined) { S.iss[g('iss')] = !S.iss[g('iss')]; render(); }

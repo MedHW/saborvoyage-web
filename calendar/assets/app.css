@@ -165,3 +165,4 @@ p.mt.pkw,#lay p.mt.pkw{margin:10px 0;padding:12px 14px;border-radius:12px;backgr
 
 /* Service confié à un tiers : ligne bleue, et retour à l'équipe en geste secondaire */
 .pick.tp,#lay .pick.tp{border:2px solid #2F6FB0}.pick.tp i.more,#lay .pick.tp i.more{background:#2F6FB0;color:#fff}.lk.tpb{display:block;margin:6px auto 2px;font-size:14px}.pick.tp+.pick{margin-top:8px}
+.tpa{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.tpa .bt{min-height:46px;font-size:14.5px}.tpa .bt:only-child{grid-column:1/-1}.pick+.pick.tp.add{margin-top:8px}.pick.tp.add,#lay .pick.tp.add{border:1.5px dashed #2F6FB0}.pick.tp.add .pd{background:none;border:2px dashed #2F6FB0}
