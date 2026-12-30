@@ -21,3 +21,6 @@ Revertir el PR.
 
 ## Pendiente
 Probar en un teléfono real con una cuenta Ménage; crear las cuentas y asignar las primeras limpiezas.
+
+## Simulacro en la app amarilla (essai)
+El usuario de prueba «poli» tiene ahora la opción «Ménage» en su selector de rol. Al elegirla se crean tres limpiezas de ejemplo para hoy (apartamentos reales del catálogo) y se puede recorrer todo el flujo. El selector sigue visible para volver a otro rol. Solo funciona en el entorno de pruebas y solo con ese usuario; en la web real el selector responde «no».

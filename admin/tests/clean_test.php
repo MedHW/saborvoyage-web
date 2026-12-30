@@ -170,6 +170,13 @@ $o = admin('jefe'); $tk = $o->csrf("$A/users/new?role=clean");
 $nu = q("SELECT * FROM cal_users WHERE username='nueva.limpia'")->fetch(); ok($nu && $nu['role'] === 'clean' && $nu['cals'] === '' && (int)$nu['tasks'] === 0, 'Équipe · el propietario crea una cuenta Ménage (sin calendarios ni tareas)');
 $n2 = app('nueva.limpia', null, 'Clave-Fuerte-2026-xy'); [, , $nj] = $n2->go("$C/app/api/day"); ok(($nj['role'] ?? '') === 'clean' && $nj['tasks'] === [], 'Équipe · la cuenta nueva entra en la app y solo ve su pantalla');
 [$c] = admin('recep')->go("$A/users/new?role=clean", ['csrf' => 'x', 'role' => 'clean', 'name' => 'Intruso', 'username' => 'intruso.limpia', 'password' => 'Clave-Fuerte-2026-xy']); ok($c === 403 && !q("SELECT 1 FROM cal_users WHERE username='intruso.limpia'")->fetch(), 'Équipe · recepción no puede crear cuentas Ménage');
+/* simulacro (entorno de pruebas): «poli» cambia a Ménage y recibe limpiezas de prueba; nadie más puede usar el selector */
+ok(poli_create('Clave-Poli-2026-xy') === null, 'simulacro · se crea el usuario de prueba');
+$pg = app('poli', null, 'Clave-Poli-2026-xy'); [$c] = $pg->go("$C/app/api/poli/role", ['_json' => true, 'role' => 'clean']); [, , $pj] = $pg->go("$C/app/api/day");
+ok($c === 200 && ($pj['role'] ?? '') === 'clean' && count($pj['tasks']) === 3 && ($pj['me']['poli']['role'] ?? '') === 'clean', 'simulacro · poli pasa a Ménage y ve tres limpiezas de prueba, con su selector para volver');
+[$c] = $pg->go("$C/app/api/clean/act", ['_json' => true, 'id' => $pj['tasks'][0]['id'], 'act' => 'out']); ok($c === 200, 'simulacro · puede hacer la primera etapa');
+[$c] = $pg->go("$C/app/api/poli/role", ['_json' => true, 'role' => 'driver']); [, , $pj2] = $pg->go("$C/app/api/day"); ok($c === 200 && ($pj2['role'] ?? '') === 'driver', 'simulacro · y vuelve a chófer');
+[$c] = $g->go("$C/app/api/poli/role", ['_json' => true, 'role' => 'boss']); ok($c === 403 && tc_role($U('limpia')) === 'clean', 'simulacro · una cuenta Ménage real no puede cambiar de rol');
 [$c, $t] = $g->go("$C/app/api/logout", ['_json' => true]); ok($c === 200 && $g->go("$C/app/api/day")[0] === 401, 'app · cerrar sesión funciona');
 
 echo $fail ? "\n$fail/$n FALLOS\n" : "\nOK: $n comprobaciones\n"; exit($fail ? 1 : 0);
