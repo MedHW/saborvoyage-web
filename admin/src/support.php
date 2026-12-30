@@ -117,6 +117,23 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if ($path === '/appartements/tache') return in_array($do, ['assign', 'void'], true);
     return false;
 }
+
+/** « Voir comme Gestion » : un propriétaire regarde l'administration telle que la voit Gestion, en lecture seule (aucune écriture, quoi qu'il arrive). */
+function vw_active(array $u): bool { return ($u['view_real'] ?? '') === 'owner'; }
+function vw_route(array $u, string $path, string $method): void {
+    if ($path !== '/voir-comme' && $path !== '/voir-comme/fin') return;
+    $back = function () { header('Location: /', true, 303); exit; };
+    if ($method !== 'POST' || !csrf_ok((string)($_POST['csrf'] ?? ''))) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1>'); }
+    if ($path === '/voir-comme/fin') { if (vw_active($u)) { unset($_SESSION['view_as']); audit('vue_gestion_fin', ['id' => $u['id'], 'username' => $u['username']]); } $back(); }
+    if (($u['role'] ?? '') !== 'owner' || vw_active($u)) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Seul un propriétaire peut regarder comme Gestion.</p>'); }
+    $_SESSION['view_as'] = 'gestion'; audit('vue_gestion', $u); $back();
+}
+/** Pendant la vue Gestion : rien ne s'écrit, sauf la sortie de ce mode. */
+function vw_gate(array $u, string $path, string $method): void {
+    if (!vw_active($u) || $method === 'GET' || $path === '/voir-comme/fin') return;
+    if (str_starts_with($path, '/api/') || str_ends_with($path, '.json')) json_out(['error' => 'Vue Gestion : lecture seule.'], 403);
+    http_response_code(403); shell($u, '', 'Lecture seule', '<h1>Lecture seule</h1><p>Vous regardez comme Gestion : rien ne s\'enregistre dans ce mode.</p>');
+}
 function gst_gate(array $u, string $path, string $method): void {
     if (($u['role'] ?? '') !== 'gestion') return;
     if (str_starts_with($path, '/passkey/')) return;

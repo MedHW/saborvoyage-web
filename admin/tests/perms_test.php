@@ -145,6 +145,19 @@ $chp = doc_get('tarif', 'chauf'); $gg->go("$A/prix", ['do' => 'price', 'key' => 
 [$ct, $tt] = $gg->go("$A/aujourdhui"); ok($ct === 200 && str_contains($tt, 'À faire') && str_contains($tt, 'En cours') && str_contains($tt, 'Terminés') && !str_contains(leaks($tt), 'correo') && !preg_match('/7771(?!\d)|777100/', $tt), 'hoy · gestion ve pendientes, en curso y acabados; solo lo que queda por pagar, sin totales ni correos');
 foreach (['gestor', 'jefe'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] === 200, "hoy · $as la abre");
 foreach (['recep', 'lector', 'nada'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] !== 200, "hoy · $as no tiene esta página");
+/* «Voir comme Gestion»: solo propietarios, solo lectura, con las barreras de Gestion */
+$vb = admin('jefe'); $vt = $vb->csrf("$A/account");
+foreach (['gestor' => admin('gestor'), 'gest' => $gg, 'recep' => admin('recep'), 'lector' => admin('lector')] as $w => $nv) { $nv->go("$A/voir-comme", ['csrf' => $nv->csrf("$A/account") ?: 'x']); ok(!str_contains($nv->go("$A/")[1], 'Vue Gestion'), "vista · $w no puede activarla"); }
+$vb->go("$A/voir-comme", ['csrf' => 'malo']); ok(!str_contains($vb->go("$A/")[1], 'Vue Gestion'), 'vista · sin token no se activa');
+[$cv] = $vb->go("$A/voir-comme", ['csrf' => $vt]); [, $hv] = $vb->go("$A/"); ok($cv === 303 && str_contains($hv, 'Vue Gestion') && str_contains($hv, 'lecture seule') && str_contains($hv, '/voir-comme/fin'), 'vista · el propietario la activa y se ve la banda para salir');
+foreach (['/stats', '/users', '/contenu', '/promos', '/ads', '/clients', '/trash', '/notifications', '/reservations.csv', '/gains'] as $pv) ok($vb->go($A . $pv)[0] !== 200, "vista · $pv cerrado como para Gestion");
+foreach (['/reservations', "/reservations/$rT", '/aujourdhui', '/prix', '/encaissements', '/appartements'] as $pv) ok($vb->go($A . $pv)[0] === 200, "vista · $pv abre como Gestion");
+$tkv = $vb->csrf("$A/prix"); $pvv = $pu();
+foreach ([['/prix', ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $pvv + 10]], ['/prix', ['do' => 'pct', 'pct' => 400]], ["/reservations/$rT", ['do' => 'note', 'note' => 'desde vista']], ["/reservations/$rT", ['do' => 'cancel']], ['/appartements/fiche?k=majorelle--u1', ['do' => 'issue', 'note' => 'desde vista']], ['/users/new', ['do' => 'x']]] as [$pp, $bd]) ok($vb->go($A . $pp, $bd + ['csrf' => $tkv])[0] === 403, "vista · POST $pp rechazado (solo lectura)");
+ok($pu() === $pvv && q('SELECT note FROM bookings WHERE ref=?', [$rT])->fetch()['note'] !== 'desde vista' && !q("SELECT 1 FROM cl_issue WHERE note='desde vista'")->fetch(), 'vista · no se escribió nada');
+ok($vb->put("$A/api/doc/exc/agafay", ['n' => 'x'], $tkv)[0] === 403, 'vista · PUT rechazado');
+$vb->go("$A/voir-comme/fin", ['csrf' => $tkv]); [, $h2v] = $vb->go("$A/"); ok(!str_contains($h2v, 'Vue Gestion') && $vb->go("$A/stats")[0] === 200, 'vista · salir devuelve todos los permisos del propietario');
+$vb->go("$A/voir-comme", ['csrf' => $vb->csrf("$A/account")]); (new Nav)->go("$A/voir-comme", ['csrf' => 'x']); ok(q("SELECT 1 FROM audit WHERE action='vue_gestion'")->fetch() !== false, 'vista · queda en el registro de actividad'); $vb->go("$A/voir-comme/fin", ['csrf' => $vb->csrf("$A/account")]);
 /* Apartamento: limpio / por limpiar / problema en un gesto */
 $fk = "$A/appartements/fiche?k=majorelle--u1"; $ftk = $gg->csrf($fk); ok($ftk !== '', 'apartamento · gestion abre la ficha');
 $gg->go($fk, ['do' => 'issue', 'note' => 'Grifo roto', 'csrf' => $ftk]); ok((int)q("SELECT COUNT(*) c FROM cl_issue WHERE apt='majorelle--u1' AND note='Grifo roto' AND solved_at='' AND block=0")->fetch()['c'] === 1, 'apartamento · gestion señala un problema (no bloquea)');
