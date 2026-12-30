@@ -98,6 +98,8 @@ ok(cl_task_create($U('mohamed'), 'nope--x', $today, '11:30', '14:30', 0) === 'ap
 $T1 = (int)q("SELECT id FROM cl_task WHERE apt=? AND uid=?", [$K1, $U('limpia')['id']])->fetch()['id'];
 $fut = cl_task_create($U('mohamed'), $K1, $d(1), '11:30', '14:30', (int)$U('limpia')['id']); $TF = (int)q("SELECT MAX(id) m FROM cl_task")->fetch()['m'];
 
+ok((int)q("SELECT COUNT(*) c FROM app_msg WHERE user_id=? AND kind='clean'", [$U('limpia')['id']])->fetch()['c'] >= 1 && !str_contains((string)q("SELECT body FROM app_msg WHERE kind='clean' LIMIT 1")->fetch()['body'], 'Dupont'), 'aviso · la persona asignada recibe el aviso, sin datos de clientes');
+
 /* ---------- 2. Etapas: orden, dueño, contenido ---------- */
 $a = fn(array $u, int $id, string $act, array $in = []) => clean_act($u, $id, $act, $in)[1];
 ok($a($U('limpia'), $T1, 'start') === 'order' && $a($U('limpia'), $T1, 'issues') === 'order' && $a($U('limpia'), $T1, 'zzz') === 'order', 'etapas · no se salta ninguna');

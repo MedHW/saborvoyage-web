@@ -57,7 +57,7 @@ function clean_route(array $u, string $path, string $method): never {
             if ($t) {
                 if ($do === 'assign') {
                     $uid = (int)($_POST['uid'] ?? 0);
-                    if ($uid === 0 || q("SELECT 1 FROM cal_users WHERE id=? AND role='clean' AND active=1", [$uid])->fetch()) { q("UPDATE cl_task SET uid=? WHERE id=? AND state IN ('todo','doing')", [$uid, $id]); audit('menage_assigne', $by, 'cl_task', (string)$id, (string)$uid); app_rev_bump(); }
+                    if ($uid === 0 || q("SELECT 1 FROM cal_users WHERE id=? AND role='clean' AND active=1", [$uid])->fetch()) { $ch = q("UPDATE cl_task SET uid=? WHERE id=? AND state IN ('todo','doing') AND uid<>?", [$uid, $id, $uid])->rowCount(); if ($ch && $uid) cl_notify_assign($id, $uid); audit('menage_assigne', $by, 'cl_task', (string)$id, (string)$uid); app_rev_bump(); }
                 }
                 if ($do === 'void') { q("UPDATE cl_task SET state='void' WHERE id=? AND state='todo'", [$id]); audit('menage_annule', $by, 'cl_task', (string)$id); app_rev_bump(); }
             }

@@ -26,6 +26,7 @@ const D = {
   e_early: ['Pas avant le jour prévu.', 'Not before the planned day.', 'No antes del día previsto.', 'ليس قبل اليوم المحدد.'], e_net: ['Pas de réseau, réessayez.', 'No network, try again.', 'Sin red, reinténtelo.', 'لا يوجد اتصال، حاول مجددا.'],
   sent: ['Envoyé', 'Sent', 'Enviado', 'تم الإرسال'], lang_: ['Langue', 'Language', 'Idioma', 'اللغة'], th_: ['Affichage', 'Display', 'Pantalla', 'العرض'],
   th_light: ['Clair', 'Light', 'Claro', 'فاتح'], th_dark: ['Sombre', 'Dark', 'Oscuro', 'داكن'], th_auto: ['Auto', 'Auto', 'Auto', 'تلقائي'], logout: ['Se déconnecter', 'Log out', 'Cerrar sesión', 'تسجيل الخروج'],
+  notif: ['Notifications', 'Notifications', 'Notificaciones', 'الإشعارات'],
   role: ['Équipe ménage', 'Cleaning team', 'Equipo de limpieza', 'فريق التنظيف'], prev: ['Jour précédent', 'Previous day', 'Día anterior', 'اليوم السابق'], nxt: ['Jour suivant', 'Next day', 'Día siguiente', 'اليوم التالي'],
 };
 const IC = {
@@ -96,7 +97,7 @@ function accView(d) {
   const L = K.ctx.lang(), th = K.ctx.TH.get();
   return `<h2 class="cl-ah">${esc(T('n_acc'))}</h2><div class="cl-card"><b>${esc(d.me.name)}</b><small>${esc(T('role'))}</small></div>`
     + `<div class="cl-card"><div class="cl-r"><span>${esc(T('lang_'))}</span><span class="cl-sg">${['fr', 'en', 'es', 'ar'].map(l => `<button type="button" data-lang="${l}" class="${l === L ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</span></div>`
-    + `<div class="cl-r"><span>${esc(T('th_'))}</span><span class="cl-sg">${['light', 'dark', 'auto'].map(k => `<button type="button" data-th="${k}" class="${k === th ? 'on' : ''}" aria-pressed="${k === th}">${esc(T('th_' + k))}</button>`).join('')}</span></div></div>`
+    + `<div class="cl-r"><span>${esc(T('th_'))}</span><span class="cl-sg">${['light', 'dark', 'auto'].map(k => `<button type="button" data-th="${k}" class="${k === th ? 'on' : ''}" aria-pressed="${k === th}">${esc(T('th_' + k))}</button>`).join('')}</span></div><div class="cl-r"><span>${esc(T('notif'))}</span><button type="button" class="sw ${K.ctx.S.push === 'granted' ? 'on' : ''}" data-push aria-label="${esc(T('notif'))}"></button></div></div>`
     + `<button type="button" class="cl-out" data-logout>${esc(T('logout'))}</button>`;
 }
 function draw() {

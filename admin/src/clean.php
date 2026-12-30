@@ -219,9 +219,20 @@ function cl_task_create(array $by, string $apt, string $day, string $from, strin
     if (!cl_day_ok($day) || !cl_time_ok($from) || !cl_time_ok($to) || $to <= $from) return 'time';
     if ($uid && !q("SELECT 1 FROM cal_users WHERE id=? AND role='clean' AND active=1", [$uid])->fetch()) return 'who';
     q('INSERT INTO cl_task (apt,day,t_from,t_to,uid,state,stage,by_user,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$apt, $day, $from, $to, $uid, 'todo', 'out', (string)($by['username'] ?? ''), cl_now()]);
+    $nid = (int)db()->lastInsertId();
     audit('menage_cree', $by, 'cl_task', $apt, $day);
+    if ($uid) cl_notify_assign($nid, $uid);
     app_rev_bump();
     return '';
+}
+/** Avise la personne de ménage (notification de la app y mensaje privado): solo apartamento, día y horas, nunca clientes. */
+function cl_notify_assign(int $taskId, int $uid): void {
+    $t = cl_task_row($taskId); $u = $uid ? q("SELECT * FROM cal_users WHERE id=? AND role='clean' AND active=1", [$uid])->fetch() : null;
+    if (!$t || !$u) return;
+    $a = cl_apts()[$t['apt']] ?? ['name' => $t['apt'], 'res' => ''];
+    $l = app_lang_of($u); $when = $t['day'] . ' ' . $t['t_from'] . '–' . $t['t_to'];
+    $ti = ['fr' => 'Nouveau ménage', 'en' => 'New cleaning', 'es' => 'Nueva limpieza', 'ar' => 'تنظيف جديد'][$l] ?? 'Nouveau ménage';
+    app_notify((int)$u['id'], 'clean', $ti, trim($a['res'] . ' · ' . $a['name'] . ' · ' . $when, ' ·'), '', 'clean:' . $taskId . ':' . $uid, '');
 }
 /** Propose un ménage pour chaque départ des 7 jours à venir qui n'en a pas encore (sans personne assignée). */
 function cl_plan(array $by, int $days = 7): int {
