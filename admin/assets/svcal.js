@@ -86,8 +86,8 @@
     return h + (o.top ? '' : acts) + '</article>';
   }
 
-  function ptnTag(e, l, el) { return e.ptn ? '<' + el + ' class="svc-ptn ' + esc(e.ptn.st) + '">' + esc(tr('ptn_' + e.ptn.st, l)) + (e.ptn.who ? ' · ' + esc(e.ptn.who) : '') + '</' + el + '>' : ''; }
-  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ptn ? ' ptn ptn-' + e.ptn.st : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
+  function ptnTag(e, l, el) { var st = e.ptn ? (e.ptn.th ? 'th' : e.ptn.st) : ''; return e.ptn ? '<' + el + ' class="svc-ptn ' + esc(st) + '">' + esc(tr('ptn_' + st, l)) + (e.ptn.who ? ' · ' + esc(e.ptn.who) : '') + '</' + el + '>' : ''; }
+  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ptn ? ' ptn ptn-' + (e.ptn.th ? 'th' : e.ptn.st) : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
   /* Ligne de liste : heure, type, trajet, client ; à droite le chauffeur, ou un avis (o.chip) */
   function listItem(e, o, sel) {
     var l = o.lang || 'fr', k = kc(e), people = { en: 'people', ar: 'أشخاص' }[l] || 'pers.', chip = o.chip ? o.chip(e) : '';

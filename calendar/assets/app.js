@@ -664,7 +664,7 @@ function pickBtn(s, d) {
   /* Confiée à un tiers ou proposée à un partenaire : la ligne dit qui et où en est son lien ; le chauffeur maison devient le geste secondaire. */
   const tp = s.ptn && s.ptn.st !== 'no' ? s.ptn : null, own = d.admin_sso && s.ref && d.review !== null;
   if (tp) {
-    const third = s.end_how === 'third', line = `<button class="pick has tp" ${own ? `data-adm="${esc(s.ref)}" data-at="d"` : `data-pick="${esc(s.id)}"`} style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_l'))} · ${esc(T('tp_' + tp.st))}</small><b>${esc(tp.who || T('tp_none'))}</b></span><i class="more" aria-hidden="true">${tp.who ? '···' : '+'}</i></button>`;
+    const third = s.end_how === 'third', line = `<button class="pick has tp" ${own ? `data-adm="${esc(s.ref)}" data-at="d"` : 'disabled'} style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_l'))} · ${esc(T('tp_' + tp.st))}</small><b>${esc(tp.who || T('tp_none'))}</b></span>${own ? `<i class="more" aria-hidden="true">${tp.who ? '···' : '+'}</i>` : ''}</button>`;
     if (third || tp.st === 'ok') return line + `<button type="button" class="lk tpb" data-pick="${esc(s.id)}">${esc(T('tp_back'))}</button>`;
     return line + `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
   }
