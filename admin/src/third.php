@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 const THIRD_WAIT = 30;
 const THIRD_HOW = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement', 'third' => 'Le tiers garde l\'argent', 'none' => 'Pas encore encaissée'];
+const THIRD_BACK = 'Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l\'encaissement noté est annulé.';
 function third_role(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function third_schema(): void {
     static $ok = false; if ($ok) return; $ok = true;
@@ -55,7 +56,7 @@ function third_set(array $u, array $b, string $how): array {
     return ['ok' => 'Gérée par un tiers.'];
 }
 /** Retour en arrière : le service revient « à faire », le chauffeur aussi ; l'encaissement est défait tant qu'aucune facture de solde n'est partie. */
-function third_undo(array $u, array $b): array {
+function third_undo(array $u, array $b, string $skip = ''): array {
     if (!third_role($u)) return ['err' => 'Votre rôle ne permet pas cette action.'];
     $ref = (string)$b['ref']; $rows = third_of($ref); if (!$rows) return ['err' => 'Cette réservation n\'est pas gérée par un tiers.'];
     ensure_collect_columns(); ensure_bureau_schema(); $kept = false; $r = $rows[0];
@@ -67,9 +68,15 @@ function third_undo(array $u, array $b): array {
         audit('tiers_annule', $u, 'booking', $ref, $kept ? 'L\'encaissement reste : sa facture est déjà émise' : 'Service remis à faire');
         db()->commit();
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); return ['err' => 'La réservation vient de changer. Rechargez la page.']; }
-    if ($b['status'] === 'paid') foreach ($rows as $x) if ($x['drv'] !== '') { try { svc_assign(third_as($u), (string)$x['ev'], (string)$x['drv']); } catch (Throwable $e) {} }
+    if ($b['status'] === 'paid') foreach ($rows as $x) if ($x['drv'] !== '' && $x['ev'] !== $skip) { try { svc_assign(third_as($u), (string)$x['ev'], (string)$x['drv']); } catch (Throwable $e) {} }
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ok' => $kept ? 'Remis à faire. L\'encaissement reste : sa facture est déjà émise.' : 'Remis à faire.'];
+}
+/** Choisir un chauffeur pour un service géré par un tiers : il revient d'abord à l'équipe (demandé explicitement par la fiche, « back »). null, ou le message d'erreur. */
+function third_back(array $u, string $ev): ?string {
+    if (!third_map([$ev])) return null;
+    $b = booking_get(substr($ev, 0, 10)); if (!$b) return 'Réservation introuvable.';
+    $r = third_undo($u, $b, $ev); return isset($r['ok']) ? null : (string)$r['err'];
 }
 /** POST /reservations/<ref>/tiers : do = set | undo. Réponse JSON pour la fiche du jour, retour à la réservation sinon. */
 function third_api(array $u, string $ref): never {

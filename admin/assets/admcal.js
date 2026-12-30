@@ -14,7 +14,7 @@
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
     asg: ['Attribuer un chauffeur', 'Assign a driver', 'Asignar chófer'], chg: ['Changer de chauffeur', 'Change driver', 'Cambiar chófer'], asm: ['Attribuer un gestionnaire', 'Assign a manager', 'Asignar gestor'], chm: ['Changer de gestionnaire', 'Change manager', 'Cambiar gestor'],
     gain: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)'], gainp: ['À fixer à la validation', 'Set at approval', 'Se fija al validar'],
-    busy: ['Déjà un service', 'Already has a job', 'Ya tiene un servicio'],
+    back: ['Reprendre et choisir', 'Take back and choose', 'Recuperar y elegir a'], busy: ['Déjà un service', 'Already has a job', 'Ya tiene un servicio'],
     pkd: ['Choisir un chauffeur', 'Choose a driver', 'Elegir chófer'], pkm: ['Choisir un gestionnaire ou un chauffeur', 'Choose a manager or a driver', 'Elegir gestor o chófer'], rm: ['Retirer l\'attribution', 'Remove assignment', 'Quitar asignación'], cur: ['Actuel', 'Current', 'Actual'], saved: ['Enregistré', 'Saved', 'Guardado'], bad: ['Impossible d\'enregistrer. Réessayez.', 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], sm: ['Gestionnaires', 'Managers', 'Gestores'], dr1: ['Chauffeurs', 'Drivers', 'Chóferes'],
     load: ['Chargement…', 'Loading…', 'Cargando…'], empty: ['Aucune réservation ce jour avec ces filtres.', 'No bookings this day with these filters.', 'Ninguna reserva este día con estos filtros.'], svc: ['Service', 'Service', 'Servicio'], who2: ['Personne', 'Person', 'Persona'], day: ['Jour', 'Day', 'Día'], un: ['Sans personne attribuée', 'Nobody assigned', 'Sin asignar'],
     addb: ['+ Ajouter une tâche', '+ Add a task', '+ Añadir tarea'], addt: ['Ajouter une tâche', 'Add a task', 'Añadir tarea'], ktr: ['Trajet', 'Transfer', 'Trayecto'], kex: ['Excursion ou attraction', 'Excursion or attraction', 'Excursión o atracción'],
@@ -151,6 +151,7 @@
   /* ---------- attribuer : même serveur et mêmes avis que dans l'application ---------- */
   var pk = B.assign ? SVCal.sheet(root, { lang: L, cls: 'up', top: true }) : null, pkEv = null;
   function tmin(t) { var m = /^(\d{2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; }
+  function tr(s) { return window.ADM && ADM.t ? ADM.t(s) : s; }
   function busy(n) { var e = pkEv, a = e && tmin(e.time), r = null; if (!e) return null; Object.keys(all).forEach(function (k) { var x = all[k]; if (!r && x.who === n && x.id !== e.id && x.date === e.date && x.state !== 'done' && (a === null || tmin(x.time) === null || Math.abs(tmin(x.time) - a) < 180)) r = x; }); return r; }
   function pkItem(n, c, cur) { var b = cur ? null : busy(n); return '<button type="button" class="cdr-pk-i' + (cur ? ' cur' : '') + '" data-pick="' + esc(n) + '"><i class="svc-av" style="--w:' + esc(c || '#555') + '">' + esc(n.charAt(0).toUpperCase()) + '</i><span>' + esc(n) + '</span>' + (cur ? '<em>' + esc(T('cur')) + '</em>' : (b ? '<em>' + esc(T('busy')) + (b.time ? ' ' + esc(b.time) : '') + '</em>' : '')) + '</button>'; }
   function chooser(e) {
@@ -161,12 +162,12 @@
     if (e.who) h += '<button type="button" class="cdr-pk-rm" data-pick="">' + esc(T('rm')) + '</button>';
     h += '<p class="cdr-pk-m" role="status"></p></div>'; pk.show(h, T('pkd'));
   }
-  function pick(who) {
+  function pick(who, back) {
     var e = pkEv, m = pk.box.querySelector('.cdr-pk-m'); if (!e) return; pk.box.classList.add('busy');
-    fetch('/calendriers/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify((function () { var o = { csrf: B.csrf, ev: e.id, who: who }, g = pk.box.querySelector('#cdr-gain'); if (g && who) o.gain = g.value; return o; })()) })
+    fetch('/calendriers/assign', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify((function () { var o = { csrf: B.csrf, ev: e.id, who: who, back: back ? 1 : 0 }, g = pk.box.querySelector('#cdr-gain'); if (g && who) o.gain = g.value; return o; })()) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (z) {
-        pk.box.classList.remove('busy'); if (!z[0] || !z[1].ok) { if (m) m.textContent = (z[1] && z[1].error) || T('bad'); return; }
+        pk.box.classList.remove('busy'); if (!z[0] || !z[1].ok) { if (m) { m.textContent = tr((z[1] && z[1].error) || T('bad')); if (z[1] && z[1].back) { var y = document.createElement('button'); y.type = 'button'; y.className = 'cdr-pk-y'; y.textContent = T('back') + ' ' + who; y.onclick = function (x) { x.stopPropagation(); pick(who, true); }; m.appendChild(y); y.scrollIntoView({ block: 'nearest' }); } } return; }
         var cur = all[e.id]; if (cur) { cur.who = z[1].who; cur.whoc = z[1].whoc; } pk.hide(); pkEv = null; cal.repaint(true); refresh(); cal.refresh();
       }).catch(function () { pk.box.classList.remove('busy'); if (m) m.textContent = T('bad'); });
   }
