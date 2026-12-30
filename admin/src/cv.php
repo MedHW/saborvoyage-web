@@ -13,7 +13,7 @@ const CV_MAX_TEXT = 600;
 const CV_VALID_DAYS = 60;
 const CV_SEND_FROM_HOUR = 10;   // hora de Marruecos
 const CV_LATE_DAYS = 10;        // pasado este plazo ya no se envía (nunca una ráfaga de correos antiguos)
-const CV_KIND_LABELS = ['acc' => 'Logements', 'exc' => 'Excursions et attractions', 'transfer' => 'Transferts', 'chauf' => 'Chauffeur privé'];
+const CV_KIND_LABELS = ['acc' => 'Logements', 'exc' => 'Excursions et attractions', 'transfer' => 'Transferts', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voitures'];
 
 function cv_schema(): void {
     static $done = false; if ($done) return; $done = true;
@@ -86,7 +86,7 @@ function cv_link(string $code): string { return public_base() . '/avis/' . $code
 
 /* ---------- envío automático (Cron) ---------- */
 function cv_due_time(array $b): ?int {   // instante (UTC) a partir del cual toca enviar
-    $day = $b['kind'] === 'acc' ? (string)$b['ends_on'] : (string)$b['starts_on'];
+    $day = in_array($b['kind'], ['acc', 'rent'], true) ? (string)$b['ends_on'] : (string)$b['starts_on'];
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) return null;
     $d = new DateTime($day . ' ' . sprintf('%02d:00:00', CV_SEND_FROM_HOUR), new DateTimeZone('Africa/Casablanca'));
     if ($b['kind'] !== 'acc') $d->modify('+1 day');
@@ -97,7 +97,7 @@ function cv_send_one(array $b): bool {
     $code = bin2hex(random_bytes(16)); $now = now_utc();
     try {
         q('INSERT INTO cv_rev (booking_ref,kind,item_id,tok,lang,svc_date,sent_at,exp_at,state) VALUES (?,?,?,?,?,?,?,?,?)',
-          [$b['ref'], $b['kind'], (string)$b['item_id'], hash('sha256', $code), site_lang($b['lang'] ?? ''), $b['kind'] === 'acc' ? (string)$b['ends_on'] : (string)$b['starts_on'], $now, gmdate('Y-m-d H:i:s', time() + CV_VALID_DAYS * 86400), 'sent']);
+          [$b['ref'], $b['kind'], (string)$b['item_id'], hash('sha256', $code), site_lang($b['lang'] ?? ''), in_array($b['kind'], ['acc', 'rent'], true) ? (string)$b['ends_on'] : (string)$b['starts_on'], $now, gmdate('Y-m-d H:i:s', time() + CV_VALID_DAYS * 86400), 'sent']);
     } catch (Throwable $e) { return false; }   // ya existe: nunca dos veces
     [$subj, $html, $text] = cv_mail_for($b, cv_link($code));
     $ok = mailer_send($b['email'], $subj, $text, $html, ['replyTo' => (string)(bureau_get('fiscal')['email'] ?? '') ?: manager_mail()]);
@@ -112,7 +112,7 @@ function cv_run(bool $dry = false, ?int $nowTs = null): array {
     $kinds = cv_kinds(); if (!$kinds) return [0, 0, [], true];
     $in = implode(',', array_fill(0, count($kinds), '?'));
     $lo = gmdate('Y-m-d', $nowTs - (CV_LATE_DAYS + 3) * 86400); $sent = 0; $ko = 0; $list = [];
-    $rs = q("SELECT ref FROM bookings WHERE status='paid' AND is_test=0 AND gateway<>'sandbox' AND kind IN ($in) AND (CASE WHEN kind='acc' THEN ends_on ELSE starts_on END)>=? AND (CASE WHEN kind='acc' THEN ends_on ELSE starts_on END)>=? ORDER BY id",
+    $rs = q("SELECT ref FROM bookings WHERE status='paid' AND is_test=0 AND gateway<>'sandbox' AND kind IN ($in) AND (CASE WHEN kind IN ('acc','rent') THEN ends_on ELSE starts_on END)>=? AND (CASE WHEN kind IN ('acc','rent') THEN ends_on ELSE starts_on END)>=? ORDER BY id",
             array_merge($kinds, [max($since, $lo), $since]))->fetchAll();
     foreach ($rs as $r) {
         $b = booking_get($r['ref']); if (!$b || !filter_var($b['email'], FILTER_VALIDATE_EMAIL)) continue;
@@ -297,9 +297,9 @@ function cv_page(array $u, string $method): never {
       . '<label class="cv-k"><input type="checkbox" name="on" value="1"' . ($since !== '' ? ' checked' : '') . '> <b>Envoi automatique</b>' . ($since !== '' ? ' · actif depuis le ' . h(fdate($since)) . ' (seuls les services à partir de cette date reçoivent la demande)' : ' · éteint : aucun e-mail ne part') . '</label>'
       . '<div class="cv-ks">' . $kb . '</div><button class="cv-b">Enregistrer</button>'
       . '<p class="hint">' . ($p ? 'Dernière exécution du Cron : ' . h(fdate(substr($p[0], 0, 10)) . ' ' . substr($p[0], 11, 5)) . ' UTC · ' . (int)$p[1] . ' envoyé(s)' . ((int)($p[2] ?? 0) ? ' · ' . (int)$p[2] . ' échec(s)' : '') . '. ' : '') . 'Il utilise la même tâche Cron horaire que le rappel de la veille (Administration › Calendrier). En attente de réponse : ' . (int)$c['sent'] . '.</p></form>';
-    shell($u, 'avis', 'Avis clients', '<style>.cvp{max-width:860px}.cvp h1{margin:0 0 4px}.cv-set{border:1px solid #E6E0D3;border-radius:6px;background:#FFFEFB;padding:18px;margin:12px 0 20px}.cv-set h2{margin:0 0 6px;font-size:20px}.cv-ks{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}.cv-k{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}'
-      . '.cv-t{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.cv-t a{padding:9px 15px;border:1px solid #E6E0D3;border-radius:6px;text-decoration:none;color:inherit;font-weight:600;background:#FFFEFB}.cv-t a.on{background:#1C1B18;border-color:#1C1B18;color:#fff}.cv-t i{font-style:normal;background:#A8512D;color:#fff;border-radius:9px;padding:1px 7px;font-size:12px;margin-inline-start:4px}'
-      . '.cv-r{display:grid;grid-template-columns:64px 1fr auto;gap:14px;padding:16px;border:1px solid #E6E0D3;border-radius:6px;background:#FFFEFB;margin-bottom:10px}.cv-s{font-size:26px;font-weight:700}.cv-s small{font-size:12px;color:#6F6A5E}.cv-m p{margin:0 0 6px}.cv-i{font-size:12.5px;color:#6F6A5E}.cv-f{font-size:13px;color:#8a5a00;font-weight:600}'
-      . '.cv-rp{display:block;margin-top:8px}.cv-rp span{display:block;font-size:12px;color:#6F6A5E;margin-bottom:3px}.cv-rp textarea{width:100%;border:1px solid #E6E0D3;border-radius:4px;padding:8px;font:inherit}.cv-a{display:flex;flex-direction:column;gap:6px}.cv-b{border:1px solid #E6E0D3;background:#fff;border-radius:4px;padding:8px 12px;font:600 13px inherit;cursor:pointer}.cv-d{color:#a22}.cv-e{padding:22px;color:#6F6A5E}.cv-msg{background:#e6f0e8;border:1px solid #b8d2bd;padding:10px 14px;border-radius:4px;margin-bottom:12px}@media(max-width:640px){.cv-r{grid-template-columns:1fr}}</style>'
+    shell($u, 'avis', 'Avis clients', '<style>.cvp{max-width:860px}.cvp h1{margin:0 0 4px}.cv-set{border:1px solid #DDE0E5;border-radius:10px;background:#fff;padding:18px;margin:12px 0 20px}.cv-set h2{margin:0 0 6px;font-size:20px}.cv-ks{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}.cv-k{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}'
+      . '.cv-t{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.cv-t a{padding:9px 15px;border:1px solid #DDE0E5;border-radius:10px;text-decoration:none;color:inherit;font-weight:600;background:#fff}.cv-t a.on{background:#0c0c0d;border-color:#0c0c0d;color:#fff}.cv-t i{font-style:normal;background:#0c0c0d;color:#fff;border-radius:9px;padding:1px 7px;font-size:12px;margin-inline-start:4px}'
+      . '.cv-r{display:grid;grid-template-columns:64px 1fr auto;gap:14px;padding:16px;border:1px solid #DDE0E5;border-radius:10px;background:#fff;margin-bottom:10px}.cv-s{font-size:26px;font-weight:700}.cv-s small{font-size:12px;color:#565a63}.cv-m p{margin:0 0 6px}.cv-i{font-size:12.5px;color:#565a63}.cv-f{font-size:13px;color:#8a5a00;font-weight:600}'
+      . '.cv-rp{display:block;margin-top:8px}.cv-rp span{display:block;font-size:12px;color:#565a63;margin-bottom:3px}.cv-rp textarea{width:100%;border:1px solid #DDE0E5;border-radius:10px;padding:8px;font:inherit}.cv-a{display:flex;flex-direction:column;gap:6px}.cv-b{border:1px solid #DDE0E5;background:#fff;border-radius:10px;padding:8px 12px;font:600 13px inherit;cursor:pointer}.cv-d{color:#a22}.cv-e{padding:22px;color:#565a63}.cv-msg{background:#e6f0e8;border:1px solid #b8d2bd;padding:10px 14px;border-radius:10px;margin-bottom:12px}@media(max-width:640px){.cv-r{grid-template-columns:1fr}}</style>'
       . '<div class="cvp"><h1>Avis clients</h1>' . ($msg !== '' ? '<p class="cv-msg" role="status">' . h($msg) . '</p>' : '') . $set . '<nav class="cv-t" aria-label="État">' . $tabs . '</nav>' . $list . '</div>');
 }

@@ -84,7 +84,7 @@ function cl_now(): string { return gmdate('Y-m-d H:i:s'); }
 /** « 2026-12-29 10:05:00 » (UTC) → « 11:05 » heure du Maroc. */
 function cl_hm(string $utc): string { if ($utc === '') return ''; try { return (new DateTime($utc, new DateTimeZone('UTC')))->setTimezone(app_tz())->format('H:i'); } catch (Throwable $e) { return ''; } }
 function cl_user_ok(array $u): bool { return tc_role($u) === 'clean'; }
-function cl_dir(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function cl_dir(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function cl_time_ok($v): bool { return is_string($v) && (bool)preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v); }
 function cl_day_ok($v): bool { return is_string($v) && (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4)); }
 

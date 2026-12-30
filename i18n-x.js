@@ -16,6 +16,18 @@ const dur=x=>x.replace('min',p('分钟','分','분','мин','Min.')).replace(/\
 const range=x=>x.replace(' à ',p('–','〜','~','–','–'));
 const R=(re,f)=>ruleX(re,f);
 
+/* location de voitures */
+R(/^(\d+) jours?$/,m=>p(m[1]+' 天',m[1]+'日間',m[1]+'일',m[1]+' '+ru(m[1],'день','дня','дней'),m[1]+' '+de(m[1],'Tag','Tage')));
+R(/^(Jusqu'à )?(\d+) places$/,m=>{const n=m[2],u=m[1];return p((u?'最多 ':'')+n+' 座',(u?'最大':'')+n+'人乗り',(u?'최대 ':'')+n+'인승',(u?'До ':'')+n+' мест',(u?'Bis zu ':'')+n+' Plätze')});
+R(/^Facturation par tranche de 24 heures, (\d+) min offertes au retour\.$/,m=>p('按每 24 小时计费，还车可宽限 '+m[1]+' 分钟。','24時間単位の料金、返却時に'+m[1]+'分の猶予があります。','24시간 단위 요금, 반납 시 '+m[1]+'분 유예.','Оплата за каждые 24 часа, при возврате '+m[1]+' мин бесплатно.','Berechnung je 24 Stunden, '+m[1]+' Min. Kulanz bei der Rückgabe.'));
+R(/^Franchise de (.+)$/,m=>p('自付额 ','免責額 ','자기부담금 ','Франшиза ','Selbstbeteiligung ')+m[1]);
+R(/^Gratuits, (\d+) au maximum$/,m=>p('免费，最多 '+m[1]+' 个','無料、最大'+m[1]+'台','무료, 최대 '+m[1]+'개','Бесплатно, не более '+m[1],'Kostenlos, höchstens '+m[1]));
+R(/^J'ai (\d+) ans ou plus et mon permis a plus de (\d+) ans\.$/,m=>p('我已年满 '+m[1]+' 岁，且持驾照超过 '+m[2]+' 年。','私は'+m[1]+'歳以上で、免許取得から'+m[2]+'年以上経っています。','만 '+m[1]+'세 이상이며 면허 취득 후 '+m[2]+'년이 지났습니다.','Мне не менее '+m[1]+' лет, стаж вождения больше '+m[2]+' '+ru(m[2],'года','лет','лет')+'.','Ich bin mindestens '+m[1]+' Jahre alt und besitze den Führerschein seit mehr als '+m[2]+' '+de(m[2],'Jahr','Jahren')+'.'));
+R(/^La voiture se réserve au moins (\d+) h à l'avance\. Pour un départ plus proche, écrivez-nous sur WhatsApp\.$/,m=>p('车辆须至少提前 '+m[1]+' 小时预订。如需更早取车，请通过 WhatsApp 联系我们。','お車は'+m[1]+'時間前までにご予約ください。お急ぎの場合はWhatsAppでご連絡ください。','차량은 최소 '+m[1]+'시간 전에 예약해야 합니다. 더 빠른 인수는 WhatsApp으로 문의해 주세요.','Машину бронируют минимум за '+m[1]+' ч. Если нужно раньше, напишите нам в WhatsApp.','Bitte mindestens '+m[1]+' Std. im Voraus buchen. Für eine frühere Abholung schreiben Sie uns auf WhatsApp.'));
+R(/^Location de (\d+) jours minimum\.$/,m=>p('最少租 '+m[1]+' 天。','最短'+m[1]+'日からのご利用です。','최소 대여 기간은 '+m[1]+'일입니다.','Минимальный срок аренды: '+m[1]+' '+ru(m[1],'день','дня','дней')+'.','Mindestmietdauer: '+m[1]+' '+de(m[1],'Tag','Tage')+'.'));
+R(/^Location de (\d+) jours maximum en ligne\. Écrivez-nous sur WhatsApp\.$/,m=>p('在线最多可租 '+m[1]+' 天。请通过 WhatsApp 联系我们。','オンラインでは最長'+m[1]+'日までです。WhatsAppでご連絡ください。','온라인 대여는 최대 '+m[1]+'일입니다. WhatsApp으로 문의해 주세요.','Онлайн можно арендовать максимум на '+m[1]+' '+ru(m[1],'день','дня','дней')+'. Напишите нам в WhatsApp.','Online höchstens '+m[1]+' '+de(m[1],'Tag','Tage')+'. Schreiben Sie uns auf WhatsApp.'));
+R(/^(\d+) sièges bébé au maximum\.$/,m=>p('最多 '+m[1]+' 个儿童座椅。','ベビーシートは最大'+m[1]+'台です。','유아용 카시트는 최대 '+m[1]+'개입니다.','Не более '+m[1]+' детских кресел.','Höchstens '+m[1]+' Kindersitze.'));
+
 /* lieux : aéroports, gares, centre-ville */
 R(/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,m=>{const c=city(m[1]);return p(c+'机场',c+'空港',c+' 공항','Аэропорт '+c,'Flughafen '+c)+iata(m[2])});
 R(/^Gare de (.+?)(?: \(ONCF\))?$/,m=>{const c=city(m[1]);return p(c+'火车站',c+'駅',c+' 기차역','Вокзал '+c,'Bahnhof '+c)+(/ONCF/.test(m[0])?' (ONCF)':'')});

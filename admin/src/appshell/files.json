@@ -4,6 +4,6 @@
   "extra": ["logo-v2.png", "app-192.png", "app-512.png", "maplibre", "fonts"],
   "native": {
     "min": 19,
-    "plugins": ["@capacitor-community/background-geolocation", "@capacitor/android", "@capacitor/app", "@capacitor/browser", "@capacitor/camera", "@capacitor/core", "@capacitor/geolocation", "@capacitor/preferences"]
+    "plugins": ["@aparajita/capacitor-biometric-auth", "@capacitor-community/background-geolocation", "@capacitor-community/keep-awake", "@capacitor/android", "@capacitor/app", "@capacitor/app-launcher", "@capacitor/browser", "@capacitor/camera", "@capacitor/core", "@capacitor/device", "@capacitor/filesystem", "@capacitor/geolocation", "@capacitor/haptics", "@capacitor/local-notifications", "@capacitor/network", "@capacitor/preferences", "@capacitor/push-notifications", "@capacitor/share", "@capawesome/capacitor-app-update", "@capawesome/capacitor-live-update"]
   }
 }

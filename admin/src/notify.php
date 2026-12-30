@@ -71,7 +71,7 @@ function tg_call(string $method, array $p = [], int $timeout = 5): array {
 /* Destinos: 'tot' (todas las reservas) + uno por tipo. Un solo grupo con «Thèmes» (foros) y un tema por destino, que el propio bot crea;
    o, si se prefiere, un chat distinto por destino en config.local.php: 'telegram' => ['chats' => ['tot' => '-100…', 'trf' => '-100…:7', 'acc' => …, 'exc' => …]] («chat» o «chat:tema»). */
 const TG_DEST = ['tot' => 'Total', 'trf' => 'Trajets', 'acc' => 'Logements', 'exc' => 'Excursions', 'sta' => 'Statut des trajets'];
-function tg_kind_dest(string $kind): string { return ['transfer' => 'trf', 'chauf' => 'trf', 'acc' => 'acc', 'exc' => 'exc'][$kind] ?? 'tot'; }
+function tg_kind_dest(string $kind): string { return ['transfer' => 'trf', 'chauf' => 'trf', 'rent' => 'trf', 'acc' => 'acc', 'exc' => 'exc'][$kind] ?? 'tot'; }
 /** [chat, tema|null] de un destino, o null si no hay chat. */
 function tg_target(string $dest): ?array {
     $c = trim((string)((tg_cfg()['chats'] ?? [])[$dest] ?? ''));
@@ -130,6 +130,11 @@ function tg_concept(array $b): array {
         $L[] = $T('Prise en charge', 'Recogida') . ' : ' . ($d['pick']['name'] ?? '?') . ' · ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '');
         if (!empty($d['pax'])) $L[] = $T('Passagers', 'Pasajeros') . ' : ' . (int)$d['pax'];
         if (!empty($d['sign'])) $L[] = $T('Pancarte', 'Cartel') . ' : ' . $d['sign'];
+    } elseif ($b['kind'] === 'rent') {
+        $L[] = $T('Location de voiture', 'Alquiler de coche') . ' : ' . $b['item_label'] . ' (' . ($d['models'] ?? '') . ')';
+        $L[] = $T('Livraison', 'Entrega') . ' : ' . ($d['pick']['name'] ?? '?') . ' · ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '') . (!empty($d['flight']) ? ' · ' . $T('vol', 'vuelo') . ' ' . $d['flight'] : '');
+        $L[] = $T('Retour', 'Devolución') . ' : ' . fdate((string)($d['rdate'] ?? $b['ends_on'])) . ' ' . ($d['rtime'] ?? '') . ' · ' . (int)($d['days'] ?? 0) . ' ' . $T('jour(s)', 'día(s)');
+        if (!empty($d['child_seats'])) $L[] = $T('Sièges bébé', 'Asientos de bebé') . ' : ' . (int)$d['child_seats'];
     } elseif ($b['kind'] === 'acc') {
         $L[] = $T('Logement', 'Alojamiento') . ' : ' . $b['item_label'];
         $L[] = $T('Séjour', 'Estancia') . ' : ' . fdate((string)$b['starts_on']) . ' → ' . fdate((string)$b['ends_on']) . ' (' . ($d['nights'] ?? nights_between((string)$b['starts_on'], (string)$b['ends_on'])) . ' ' . $T('nuits', 'noches') . (!empty($d['guests']) ? ', ' . $d['guests'] . ' ' . $T('voyageurs', 'viajeros') : '') . ')';
@@ -147,7 +152,7 @@ function tg_text(string $kind, array $b = [], bool $hist = false): string {
     if ($kind === 'test') return '✅ <b>' . $T('Test Sabor Voyage', 'Prueba Sabor Voyage') . '</b>' . "\n" . $T('Les avis de paiement arriveront ici.', 'Los avisos de pago llegarán aquí.');
     $dt = fn(?string $utc) => $utc ? (new DateTime($utc . ' UTC'))->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('d/m/Y H:i') : '—';
     $cur = (string)$b['currency']; $m = fn(int $c) => tg_h(money($c, $cur));
-    $icon = ['transfer' => '🚐', 'chauf' => '🕴', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
+    $icon = ['transfer' => '🚐', 'chauf' => '🕴', 'rent' => '🚗', 'acc' => '🏠', 'exc' => '🧭'][$b['kind']] ?? '•';
     $hs = $hist ? ' · ' . $T('historique', 'histórico') : '';
     $head = $kind === 'refund' ? '↩️ <b>' . $T('Remboursement enregistré', 'Reembolso registrado') . $hs . '</b>' : '💰 <b>' . $T('Paiement reçu', 'Pago recibido') . $hs . '</b>';
     $who = [tg_h((string)$b['customer_name'])];
@@ -452,7 +457,7 @@ function calendars_page(array $u): never {
         foreach ($jobs as [$n, $when, $cmd, $at]) $cron .= '<div class="sy-j"><div><b>' . h($n) . '</b><small>' . h($when) . ' · dernière exécution : ' . h($age($at)) . '</small></div><label class="sv-f"><span>Commande</span><input readonly onclick="this.select()" value="' . h($cmd) . '"></label></div>';
         $cron = '<section class="sy-sec"><h2>Tâches automatiques</h2><p class="hint"><b>Hostinger › Avancé › Tâches Cron</b> : une tâche par ligne, avec la fréquence indiquée. Sans elles, rien ne se lit ni ne s\'envoie tant que personne n\'ouvre le site.</p>' . $cron . '</section>';
     }
-    $css = '<style>.sy{max-width:980px}.sy h1{margin:0 0 4px}.sy-sec{margin:26px 0;padding-top:22px;border-top:1px solid var(--line,#E6E0D3)}.sy-sec h2{margin:0 0 6px;font-size:19px}.sy-h{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}.sy-sum{display:flex;gap:10px 26px;flex-wrap:wrap;margin:10px 0 12px;color:var(--mute,#6F6A5E)}.sy-sum b{color:var(--ink,#1C1B18)}.sy-sum .bad b{color:#B3261E}.sy-tw{overflow-x:auto;border:1px solid var(--line,#E6E0D3);border-radius:3px;background:#FFFEFB}.sy-t{width:100%;border-collapse:collapse;font-size:14px}.sy-t th,.sy-t td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--line,#E6E0D3);vertical-align:top}.sy-t thead th{font-size:12px;color:var(--mute,#6F6A5E);font-weight:600}.sy-t tbody tr:last-child>*{border-bottom:0}.sy-t th small,.sy-t td small,.sy-f small,.sy-j small{display:block;color:var(--mute,#6F6A5E);font-weight:400;font-size:12.5px}.sy-ok b{color:#2E7D4F}.sy-ko b{color:#B3261E}.sy-wait b{color:#A8512D}.sy-off{color:#B3AD9F}.sy-f,.sy-j{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.2fr) auto;gap:10px 14px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line,#E6E0D3)}.sy-j{grid-template-columns:minmax(170px,1fr) minmax(0,3fr)}.sy-f .cl-link,.sy-j .sv-f{margin:0}@media(max-width:720px){.sy-f,.sy-j{grid-template-columns:1fr}}</style>';
+    $css = '<style>.sy{max-width:980px}.sy h1{margin:0 0 4px}.sy-sec{margin:26px 0;padding-top:22px;border-top:1px solid var(--line,#DDE0E5)}.sy-sec h2{margin:0 0 6px;font-size:19px}.sy-h{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}.sy-sum{display:flex;gap:10px 26px;flex-wrap:wrap;margin:10px 0 12px;color:var(--mute,#565a63)}.sy-sum b{color:var(--ink,#0c0c0d)}.sy-sum .bad b{color:#B3261E}.sy-tw{overflow-x:auto;border:1px solid var(--line,#DDE0E5);border-radius:10px;background:#fff}.sy-t{width:100%;border-collapse:collapse;font-size:14px}.sy-t th,.sy-t td{padding:9px 12px;text-align:start;border-bottom:1px solid var(--line,#DDE0E5);vertical-align:top}.sy-t thead th{font-size:12px;color:var(--mute,#565a63);font-weight:600}.sy-t tbody tr:last-child>*{border-bottom:0}.sy-t th small,.sy-t td small,.sy-f small,.sy-j small{display:block;color:var(--mute,#565a63);font-weight:400;font-size:12.5px}.sy-ok b{color:#2E7D4F}.sy-ko b{color:#B3261E}.sy-wait b{color:#0c0c0d}.sy-off{color:#B3AD9F}.sy-f,.sy-j{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2.2fr) auto;gap:10px 14px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line,#DDE0E5)}.sy-j{grid-template-columns:minmax(170px,1fr) minmax(0,3fr)}.sy-f .cl-link,.sy-j .sv-f{margin:0}@media(max-width:720px){.sy-f,.sy-j{grid-template-columns:1fr}}</style>';
     $inner = $css . '<div class="sy"><h1>Synchronisation</h1><p class="hint">Les échanges de calendriers avec l\'extérieur : plateformes de réservation, agendas de l\'équipe et tâches automatiques. Le calendrier des réservations est dans <a href="/calendriers">Calendrier</a>.</p>' . nt_flash($err, $ok) . $plat . $out . $cron . '</div>';
     shell($u, 'sync', 'Synchronisation', $inner);
 }

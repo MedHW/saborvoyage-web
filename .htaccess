@@ -23,9 +23,13 @@ RewriteRule ^(en|es|ar|de|ru|zh|ja|ko)$ /$1/ [L,R=301]
 RewriteRule ^(en|es|ar|de|ru|zh|ja|ko)/$ lang.php?l=$1 [L,QSA]
 # Page d'avis d'un client : /avis/<code> (lien à usage unique reçu par e-mail ; elle lit le code dans l'adresse)
 RewriteRule ^avis/[a-f0-9]{32}/?$ avis.html [L]
+# Sous-traitance : page du partenaire, /p/<jeton de 43 caractères> (jamais indexée ; le contenu vient de l'administration)
+RewriteRule ^p/[A-Za-z0-9_-]{43}/?$ partner.html [L]
+# Trajet sur mesure : page du client, /t/<jeton de 22 caractères> (jamais indexée)
+RewriteRule ^t/[A-Za-z0-9_-]{22}/?$ trip.html [L]
 # Liens propres (sans #) : /transferts, /logement/ID, /conditions… servent la même page ; elle lit l'adresse
-RewriteRule ^(en|es|ar|de|ru|zh|ja|ko)/(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|conditions|conditions/(transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|gerer|gerer/[^/]+/[^/]+|paiement/[^/]+/[^/]+)/?$ lang.php?l=$1 [L,QSA]
-RewriteRule ^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|conditions|conditions/(transfert|logement|excursion|chauffeur)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|gerer|gerer/[^/]+/[^/]+|paiement/[^/]+/[^/]+)/?$ index.html [L]
+RewriteRule ^(en|es|ar|de|ru|zh|ja|ko)/(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|location-voitures|location-voitures/reservation|conditions|conditions/(transfert|logement|excursion|chauffeur|location)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|gerer|gerer/[^/]+/[^/]+|paiement/[^/]+/[^/]+)/?$ lang.php?l=$1 [L,QSA]
+RewriteRule ^(transferts|logements|excursions|contact|transfert|chauffeur-prive|chauffeur-prive/(offre|reservation)|location-voitures|location-voitures/reservation|conditions|conditions/(transfert|logement|excursion|chauffeur|location)|annulation|confidentialite|mentions-legales|logement/[^/]+|excursion/[^/]+|gerer|gerer/[^/]+/[^/]+|paiement/[^/]+/[^/]+)/?$ index.html [L]
 RewriteCond %{DOCUMENT_ROOT}/$2 -f
 RewriteRule ^(en|es|ar|de|ru|zh|ja|ko)/(.+)$ $2 [L]
 </IfModule>

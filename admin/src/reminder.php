@@ -19,24 +19,28 @@ function rem_texts(string $lang): array {
                  'in_transfer' => 'Votre transfert a lieu demain. Soyez prêt quelques minutes avant l\'heure, téléphone à portée de main.',
                  'in_ret' => 'Votre trajet retour a lieu demain. Soyez prêt quelques minutes avant l\'heure, téléphone à portée de main.',
                  'in_chauf' => 'Votre chauffeur privé vous attend demain. Soyez prêt quelques minutes avant l\'heure.',
+                 'in_rent' => 'Votre voiture vous attend demain à l\'aéroport. Gardez votre permis et votre pièce d\'identité à portée de main.', 'in_rent_back' => 'Le retour de votre voiture a lieu demain, à l\'aéroport.',
                  'in_exc' => 'Votre excursion a lieu demain. Soyez prêt quelques minutes avant l\'heure de prise en charge.',
                  'late' => 'Un retard ou un imprévu ? Écrivez-nous sur WhatsApp.', 'subject' => 'Demain', 'hello' => 'Bonjour', 'confirm' => 'Réservation confirmée', 'bye' => 'Sabor Voyage · Keep travel simple', 'bill' => 'Votre facture :'],
         'en' => ['title' => 'See you tomorrow', 'in_acc' => 'Your stay starts tomorrow. Check-in from 3:00 pm, check-out by 11:00 am.',
                  'in_transfer' => 'Your transfer is tomorrow. Please be ready a few minutes early, phone at hand.',
                  'in_ret' => 'Your return trip is tomorrow. Please be ready a few minutes early, phone at hand.',
                  'in_chauf' => 'Your private driver is waiting for you tomorrow. Please be ready a few minutes early.',
+                 'in_rent' => 'Your car is waiting for you at the airport tomorrow. Keep your driving licence and ID at hand.', 'in_rent_back' => 'Your car is due back tomorrow, at the airport.',
                  'in_exc' => 'Your excursion is tomorrow. Please be ready a few minutes before pick-up.',
                  'late' => 'Running late or something came up? Message us on WhatsApp.', 'subject' => 'Tomorrow', 'hello' => 'Hello', 'confirm' => 'Booking confirmed', 'bye' => 'Sabor Voyage · Keep travel simple', 'bill' => 'Your invoice:'],
         'es' => ['title' => 'Hasta mañana', 'in_acc' => 'Su estancia empieza mañana. Llegada a partir de las 15:00, salida antes de las 11:00.',
                  'in_transfer' => 'Su traslado es mañana. Esté listo unos minutos antes, con el teléfono a mano.',
                  'in_ret' => 'Su trayecto de regreso es mañana. Esté listo unos minutos antes, con el teléfono a mano.',
                  'in_chauf' => 'Su conductor privado le espera mañana. Esté listo unos minutos antes.',
+                 'in_rent' => 'Su coche le espera mañana en el aeropuerto. Tenga a mano el permiso de conducir y su documento de identidad.', 'in_rent_back' => 'Mañana devuelve el coche en el aeropuerto.',
                  'in_exc' => 'Su excursión es mañana. Esté listo unos minutos antes de la recogida.',
                  'late' => '¿Un retraso o un imprevisto? Escríbanos por WhatsApp.', 'subject' => 'Mañana', 'hello' => 'Hola', 'confirm' => 'Reserva confirmada', 'bye' => 'Sabor Voyage · Keep travel simple', 'bill' => 'Su factura:'],
         'ar' => ['title' => 'إلى الغد', 'in_acc' => 'تبدأ إقامتكم غداً. الوصول ابتداءً من 15:00 والمغادرة قبل 11:00.',
                  'in_transfer' => 'موعد النقل غداً. المرجو أن تكونوا جاهزين قبل الموعد بدقائق، والهاتف في متناولكم.',
                  'in_ret' => 'رحلة العودة غداً. المرجو أن تكونوا جاهزين قبل الموعد بدقائق، والهاتف في متناولكم.',
                  'in_chauf' => 'سائقكم الخاص في انتظاركم غداً. المرجو أن تكونوا جاهزين قبل الموعد بدقائق.',
+                 'in_rent' => 'سيارتكم في انتظاركم غداً بالمطار. المرجو إحضار رخصة السياقة ووثيقة الهوية.', 'in_rent_back' => 'موعد إرجاع سيارتكم غداً بالمطار.',
                  'in_exc' => 'موعد الرحلة غداً. المرجو أن تكونوا جاهزين قبل موعد الانطلاق بدقائق.',
                  'late' => 'تأخر أو أمر طارئ؟ راسلونا عبر واتساب.', 'subject' => 'غداً', 'hello' => 'مرحباً', 'confirm' => 'تم تأكيد الحجز', 'bye' => 'Sabor Voyage · Keep travel simple', 'bill' => 'فاتورتكم:'],
     ];
@@ -47,7 +51,7 @@ function rem_texts(string $lang): array {
 /** Fechas de servicio de una reserva: [ymd => 'o' (ida/unico) | 'r' (regreso)]. */
 function rem_legs(array $b): array {
     $d = $b['d'] ?? []; $o = [];
-    if (($b['kind'] ?? '') === 'transfer' || ($b['kind'] ?? '') === 'chauf') { if (!empty($d['date'])) $o[(string)$d['date']] = 'o'; if (($d['trip'] ?? '') === 'ret' && !empty($d['rdate'])) $o[(string)$d['rdate']] = 'r'; }
+    if (($b['kind'] ?? '') === 'transfer' || in_array($b['kind'] ?? '', ['chauf', 'rent'], true)) { if (!empty($d['date'])) $o[(string)$d['date']] = 'o'; if (($d['trip'] ?? '') === 'ret' && !empty($d['rdate'])) $o[(string)$d['rdate']] = 'r'; }
     elseif (!empty($b['starts_on'])) $o[(string)$b['starts_on']] = 'o';
     return $o;
 }
@@ -55,7 +59,7 @@ function rem_legs(array $b): array {
 /** Contenido del recordatorio: titulo, introduccion, filas (sin importes salvo el saldo) y texto plano. */
 function rem_content(array $b, string $leg = 'o'): array {
     $lang = rem_lang($b); $T = rem_texts($lang); $d = $b['d'] ?? [];
-    $intro = $leg === 'r' ? $T['in_ret'] : $T['in_' . ($b['kind'] === 'transfer' ? 'transfer' : ($b['kind'] === 'chauf' ? 'chauf' : ($b['kind'] === 'acc' ? 'acc' : 'exc')))];
+    $intro = $leg === 'r' ? $T[$b['kind'] === 'rent' ? 'in_rent_back' : 'in_ret'] : $T['in_' . ($b['kind'] === 'transfer' ? 'transfer' : (in_array($b['kind'], ['chauf', 'rent'], true) ? $b['kind'] : ($b['kind'] === 'acc' ? 'acc' : 'exc')))];
     $rows = voucher_lines($b, $lang, false);
     if ($leg === 'r' && $b['kind'] === 'transfer' && !empty($d['to'])) {   // regreso: se recoge donde se dejo
         $w = ['fr' => ['Prise en charge', 'Destination'], 'en' => ['Pick-up', 'Destination'], 'es' => ['Recogida', 'Destino'], 'ar' => ['نقطة الانطلاق', 'الوجهة']][$lang] ?? langx('rem_legs')[$lang];

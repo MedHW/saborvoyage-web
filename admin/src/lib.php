@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception', 'gestion' => 'Gestion'];
 const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }
@@ -102,8 +102,15 @@ function me(): ?array {
     if (time() - ($_SESSION['seen'] ?? 0) > (!empty($_SESSION['long']) ? 2592000 : 28800)) { session_destroy(); return null; }
     $u = q('SELECT * FROM users WHERE id=? AND active=1', [$_SESSION['uid']])->fetch();
     if (!$u || !sess_pw_ok('pv', $u)) { if ($u) { $_SESSION = []; session_destroy(); } return null; }
+    if (!empty($_SESSION['app_dev']) && !sess_app_ok((string)$_SESSION['app_dev'])) { $_SESSION = []; session_destroy(); return null; }
     $_SESSION['seen'] = time();
     return $u;
+}
+/** Administration ouverte depuis l'application : elle vit et meurt avec l'accès de l'application sur cet appareil.
+ *  « Se déconnecter », autre personne qui entre, appareil coupé dans Équipe, mot de passe changé ou compte désactivé : elle se ferme aussi. */
+function sess_app_ok(string $tokHash): bool {
+    $d = q('SELECT d.seen_at, d.keep FROM app_dev d JOIN cal_users c ON c.id=d.user_id WHERE d.tok=? AND c.active=1', [$tokHash])->fetch();
+    return $d && ((int)$d['keep'] === 1 || strtotime($d['seen_at'] . ' UTC') >= time() - 12 * 3600);
 }
 /** Une session ouverte ne survit pas à un changement de mot de passe : son empreinte est comparée à chaque requête. */
 function pw_mark(array $u): string { return substr(hash('sha256', 'pv|' . (string)$u['pass_hash']), 0, 16); }
@@ -111,7 +118,9 @@ function sess_pw_ok(string $k, array $u): bool {
     if (!isset($_SESSION[$k])) { $_SESSION[$k] = pw_mark($u); return true; }   // sessions ouvertes avant cette version
     return hash_equals((string)$_SESSION[$k], pw_mark($u));
 }
-function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception'], true); }
+/** Droit d'agir sur l'argent et les documents (renvoi, avoir, encaissement, annulation) : tout compte qui modifie, SAUF Gestion (30-déc). */
+function can_edit_money(array $u): bool { return can_edit($u) && ($u['role'] ?? '') !== 'gestion'; }
+function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception', 'gestion'], true); }
 
 /* ---------- Registro de actividad ---------- */
 function audit(string $action, ?array $u, string $kind = '', string $ref = '', string $detail = ''): void {
@@ -805,6 +814,7 @@ function doc_all(): array {
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
         if (!is_array($d)) continue;
+        if ($r['kind'] === 'rent') continue;   // réglages de la location : privés, le site reçoit rent_public()
         if ($r['kind'] === 'site' || $r['kind'] === 'txt' || $r['kind'] === 'sg') { $o[$r['kind']] = $d; continue; }
         if ($r['kind'] === 'cal' || $r['kind'] === 'px') { $o[$r['kind']][$r['id']] = $d; continue; }
         $d['id'] = $r['id']; $d['o'] = (int)$r['ord'];
@@ -839,6 +849,7 @@ function catalogue(): array {
     $px = [];
     foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
+    $d['rent'] = rent_public();     // location de voitures : prix déjà calculés, sans le nombre de voitures
     $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
     foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage

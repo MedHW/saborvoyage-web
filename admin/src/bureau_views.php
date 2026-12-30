@@ -3,12 +3,13 @@ declare(strict_types=1);
 /* Paginas del apartado «Bureaucratie» del admin: Factures, Données fiscales, Codes, E-mails, Destinataires. */
 
 function bu_tabs(string $cur): string {
+    global $__bu_user; $gst = (($__bu_user['role'] ?? '') === 'gestion');
     $t = ['factures' => 'Factures', 'fiscal' => 'Facture et société', 'emails' => 'E-mails', 'codes' => 'Codes de réservation', 'destinataires' => 'Destinataires'];
     $o = '<nav class="sub" aria-label="Bureaucratie">';
-    foreach ($t as $k => $l) $o .= '<a href="/bureaucratie/' . ($k === 'factures' ? '' : $k) . '"' . ($cur === $k ? ' class="on"' : '') . '>' . h($l) . '</a>';
+    foreach ($t as $k => $l) if (!$gst || $k === 'factures') $o .= '<a href="/bureaucratie/' . ($k === 'factures' ? '' : $k) . '"' . ($cur === $k ? ' class="on"' : '') . '>' . h($l) . '</a>';
     return $o . '</nav>';
 }
-function bu_shell(array $u, string $cur, string $title, string $inner): never { shell($u, 'bureau', $title . ' · Factures et bureaucratie', '<h1>Factures et bureaucratie</h1>' . bu_tabs($cur) . $inner); }
+function bu_shell(array $u, string $cur, string $title, string $inner): never { global $__bu_user; $__bu_user = $u; shell($u, 'bureau', $title . ' · Factures et bureaucratie', '<h1>Factures et bureaucratie</h1>' . bu_tabs($cur) . $inner); }
 function bu_post(array $u, bool $ownerOnly): ?string {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return null;
     if (!csrf_ok($_POST['csrf'] ?? null)) return 'Session expirée : rechargez la page.';
@@ -74,7 +75,7 @@ function bu_invoices(array $u): never {
     $sel = fn(string $name, array $opts, string $cur, string $all) => '<select name="' . $name . '"><option value="">' . h($all) . '</option>' . implode('', array_map(fn($k, $v) => '<option value="' . h((string)$k) . '"' . ($cur === (string)$k ? ' selected' : '') . '>' . h($v) . '</option>', array_keys($opts), $opts)) . '</select>';
     $qs = http_build_query(array_filter(['q' => $f['q'], 'from' => $f['from'], 'to' => $f['to'], 'city' => $f['city'], 'item' => $f['item'], 'client' => $f['client'], 'type' => $f['type'], 'kind' => $f['kind'], 'test' => $f['test'] ? 1 : '']));
     $miss = fiscal_missing(); $gaps = inv_gaps();
-    $warn = ($miss ? '<p class="sv-warn"><b>Données fiscales incomplètes</b> : ' . h(implode(', ', $miss)) . '. Les factures s\'émettent quand même, mais ces mentions seront absentes. <a href="/bureaucratie/fiscal">Compléter</a></p>' : '')
+    $warn = ($miss && ($u['role'] ?? '') !== 'gestion' ? '<p class="sv-warn"><b>Données fiscales incomplètes</b> : ' . h(implode(', ', $miss)) . '. Les factures s\'émettent quand même, mais ces mentions seront absentes. <a href="/bureaucratie/fiscal">Compléter</a></p>' : '')
           . ($gaps ? '<p class="sv-err">Trou dans la numérotation : ' . h(implode(', ', $gaps)) . '. Contactez le support technique.</p>' : '');
     bu_shell($u, 'factures', 'Factures', $warn . '<div class="kp">' . ($sum ?: '<div><small>Aucun document</small><b>—</b></div>') . '</div>'
       . '<form class="flt" method="get"><input name="q" placeholder="N° de facture, code, référence" value="' . h($f['q']) . '"><input name="client" placeholder="Client (nom ou e-mail)" value="' . h($f['client']) . '">'
@@ -82,7 +83,7 @@ function bu_invoices(array $u): never {
       . $sel('city', array_combine($cities, $cities) ?: [], $f['city'], 'Toutes les villes') . $sel('item', array_column($items, 'item_label', 'item_key'), $f['item'], 'Tous les logements / services')
       . $sel('kind', B_KIND, $f['kind'], 'Tous les types') . $sel('type', ['FA' => 'Factures', 'AV' => 'Avoirs'], $f['type'], 'Factures et avoirs')
       . '<label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn ghost">Filtrer</button> '
-      . (can_edit($u) ? '<a class="sv-btn ghost" href="/bureaucratie/factures.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
+      . (can_edit($u) && ($u['role'] ?? '') !== 'gestion' ? '<a class="sv-btn ghost" href="/bureaucratie/factures.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
       . '<p class="hint">' . $tot . ' document(s). Les totaux portent sur le filtre en cours. Une facture émise ne se modifie jamais : on la corrige par un avoir.</p>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Document</th><th>Réservation</th><th>Client</th><th>Service</th><th class="num">HT</th><th class="num">TVA</th><th class="num">TTC</th><th></th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8" class="mute">Aucune facture.</td></tr>') . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');
@@ -132,8 +133,8 @@ function bu_invoice(array $u, string $num): never {
     $tb = ''; foreach ($rows as $x) $tb .= '<tr><th>' . h($x[0]) . '</th><td>' . $x[1] . '</td></tr>';
     $cr = ''; foreach (q('SELECT number, ttc_c, issued_date FROM invoices WHERE credit_of=? ORDER BY id', [$num])->fetchAll() as $c) $cr .= '<li><a href="/bureaucratie/facture/' . h($c['number']) . '">' . h($c['number']) . '</a> · ' . h(fdate($c['issued_date'])) . ' · ' . h(fmoney((int)$c['ttc_c'], $cur)) . '</li>';
     $left = $r['type'] === 'FA' ? (int)$r['ttc_c'] - invoice_credited($r['number']) : 0;
-    $f = can_edit($u) ? '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="resend"><button class="sv-btn ghost">Renvoyer au client</button></form>' : '';
-    $cf = ($r['type'] === 'FA' && $left > 0 && can_edit($u)) ? '<form method="post" class="sv-card flat" onsubmit="return confirm(\'Émettre cet avoir ? Il est définitif et ne pourra pas être modifié.\')"><h2>Émettre un avoir</h2><p class="hint">Reste à créditer : ' . h(fmoney($left, $cur)) . '. Un avoir annule tout ou partie de la facture ; il est numéroté et définitif.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="credit">'
+    $f = can_edit_money($u) ? '<form method="post" class="inl"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="resend"><button class="sv-btn ghost">Renvoyer au client</button></form>' : '';
+    $cf = ($r['type'] === 'FA' && $left > 0 && can_edit_money($u)) ? '<form method="post" class="sv-card flat" onsubmit="return confirm(\'Émettre cet avoir ? Il est définitif et ne pourra pas être modifié.\')"><h2>Émettre un avoir</h2><p class="hint">Reste à créditer : ' . h(fmoney($left, $cur)) . '. Un avoir annule tout ou partie de la facture ; il est numéroté et définitif.</p><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="credit">'
         . bu_in('Montant TTC à créditer (vide = tout)', 'amount', '', 'inputmode="decimal" placeholder="' . h(number_format($left / 100, 2, ',', '')) . '"') . bu_in('Motif', 'reason', '', 'required maxlength="300"')
         . '<label class="chk"><input type="checkbox" name="mail" value="1" checked> Envoyer l\'avoir au client</label><button class="sv-btn danger">Émettre l\'avoir</button></form>' : '';
     bu_shell($u, 'factures', $num, '<p><a href="/bureaucratie">← Toutes les factures</a></p><h2>' . h($r['number']) . ($r['test'] ? ' <span class="bd bd-test">TEST</span>' : '') . '</h2>' . bu_msgs($err, $msg)
@@ -151,7 +152,7 @@ function bu_codes(array $u): never {
             $new = $C; $bad = '';
             $new['prefix'] = $cl($_POST['prefix'] ?? 'SV', 4) ?: 'SV';
             $new['basis'] = ($_POST['basis'] ?? '') === 'booking' ? 'booking' : 'service';
-            $types = []; foreach (['acc', 'exc', 'transfer', 'chauf'] as $k) $types[$k] = $cl($_POST['type'][$k] ?? '', 1);
+            $types = []; foreach (['acc', 'exc', 'transfer', 'chauf', 'rent'] as $k) $types[$k] = $cl($_POST['type'][$k] ?? '', 1);
             if (in_array('', $types, true) || count(array_unique($types)) < 4) $bad = 'Les quatre types (logement, excursion, transfert, chauffeur privé) doivent avoir une lettre différente.';
             $new['types'] = $types;
             $cities = []; foreach ((array)($_POST['city_n'] ?? []) as $i => $n) { $n = trim((string)$n); $c = $cl($_POST['city_c'][$i] ?? '', 2); if ($n !== '' && $c !== '') $cities[$n] = $c; }
@@ -173,7 +174,7 @@ function bu_codes(array $u): never {
     $itemRows = ''; $i = 0; foreach ($C['items'] as $k => $it) { $itemRows .= '<tr><td><input type="hidden" name="item_k[' . $i . ']" value="' . h($k) . '"><small>' . h($k) . '</small></td><td><input name="item_n[' . $i . ']" value="' . h((string)($it['name'] ?? '')) . '"' . $ro . '></td><td><input name="item_t[' . $i . ']" value="' . h((string)($it['city'] ?? '')) . '"' . $ro . '></td><td><input name="item_c[' . $i . ']" value="' . h($it['code']) . '" maxlength="4" size="5"' . $ro . '></td></tr>'; $i++; }
     $yrRows = ''; $i = 0; foreach (array_merge($C['years'], ['' => '']) as $y => $c) { $yrRows .= '<tr><td><input name="year_n[' . $i . ']" value="' . h((string)$y) . '" placeholder="Année, ex. 2027" maxlength="4" size="6"' . $ro . '></td><td><input name="year_c[' . $i . ']" value="' . h((string)$c) . '" maxlength="2" size="3"' . $ro . '></td></tr>'; $i++; }
     $moRows = ''; for ($m = 1; $m <= 12; $m++) $moRows .= '<tr><td>' . sprintf('%02d', $m) . '</td><td><input name="month_c[' . $m . ']" value="' . h((string)($C['months'][(string)$m] ?? '')) . '" maxlength="2" size="3" placeholder="' . sprintf('%02d', $m) . '"' . $ro . '></td></tr>';
-    $ty = ''; foreach (['acc' => 'Logement', 'exc' => 'Excursion', 'transfer' => 'Transfert', 'chauf' => 'Chauffeur privé'] as $k => $l) $ty .= '<label class="sv-f"><span>' . $l . '</span><input name="type[' . $k . ']" value="' . h($C['types'][$k] ?? 'C') . '" maxlength="1" size="2"' . $ro . '></label>';
+    $ty = ''; foreach (['acc' => 'Logement', 'exc' => 'Excursion', 'transfer' => 'Transfert', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voiture'] as $k => $l) $ty .= '<label class="sv-f"><span>' . $l . '</span><input name="type[' . $k . ']" value="' . h($C['types'][$k] ?? ($k === 'rent' ? 'V' : 'C')) . '" maxlength="1" size="2"' . $ro . '></label>';
     $explain = ''; $look = trim((string)($_GET['code'] ?? ''));
     if ($look !== '') { $bk = q('SELECT ref, customer_name FROM bookings WHERE code=?', [$look])->fetch(); $ex = code_explain($look);
         $explain = '<div class="sv-card flat"><b>' . h($look) . '</b>' . ($bk ? '<br>Réservation <a href="/reservations/' . h($bk['ref']) . '">' . h($bk['ref']) . '</a> · ' . h($bk['customer_name']) : '<br><small>Aucune réservation avec ce code.</small>') . ($ex ? '<ul>' . implode('', array_map(fn($k, $v) => '<li>' . h($k) . ' : ' . h((string)$v) . '</li>', array_keys($ex), $ex)) . '</ul>' : '') . '</div>'; }

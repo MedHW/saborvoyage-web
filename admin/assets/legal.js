@@ -4,7 +4,7 @@
 const {esc}=K;
 const DEF=`## 1. Qui sommes-nous
 Le site saborvoyage.com est édité par l'agence Sabor Voyage, {addr}. Téléphone : {tel1}. E-mail : {mail}.
-Les présentes conditions s'appliquent à toute réservation de logement, de transfert ou d'excursion faite sur le site. En validant sa réservation, le client déclare les avoir lues et acceptées.
+Les présentes conditions s'appliquent à toute réservation de logement, de transfert, d'excursion ou de location de voiture faite sur le site. En validant sa réservation, le client déclare les avoir lues et acceptées.
 
 ## 2. Réservation
 La réservation se fait en ligne. Le client choisit sa prestation, indique ses coordonnées exactes et paie par carte bancaire. La réservation est confirmée quand le paiement est accepté : le client reçoit alors un bon de réservation par e-mail, avec un numéro de référence.
@@ -14,6 +14,7 @@ Le client est responsable de l'exactitude des informations données (dates, heur
 Les prix affichés sont fermes, toutes taxes comprises. Pour les transferts, le prix comprend le véhicule, le chauffeur, le carburant, les péages et le stationnement. Pour les excursions, le détail de ce qui est compris figure sur la page de l'excursion. La taxe de séjour des logements, si elle est due, est payée sur place.
 Tous les prix sont exprimés et encaissés en dirhams marocains (MAD). Le paiement par carte est débité en MAD et les factures sont émises en MAD. Les montants affichés dans une autre monnaie sont une conversion indicative, au taux du jour : seul le montant en MAD fait foi, et votre banque peut appliquer son propre taux et ses frais de change.
 Aucun supplément n'est demandé sur place, sauf demande nouvelle du client (arrêt supplémentaire, changement de trajet, temps d'attente dépassé). Pour le chauffeur privé, chaque kilomètre au-delà du kilométrage inclus est facturé 5 MAD, à régler au chauffeur.
+Pour la location de voitures, le prix s'entend par tranche de 24 heures et comprend le kilométrage illimité, l'assurance tous risques, la livraison et la reprise à l'aéroport. En cas de dommage, la franchise indiquée à la réservation reste à la charge du client.
 
 ## 4. Paiement
 Le client choisit de payer la totalité en ligne, ou un acompte de 30 % en ligne et le solde sur place, en espèces ou par carte, au plus tard au début de la prestation.
@@ -31,6 +32,8 @@ Arrivée à partir de 15 h 00, départ avant 11 h 00.
 ### Excursions
 Modification ou annulation jusqu'à 72 heures avant le départ, avec remboursement intégral ; les changements sont confirmés par l'équipe. Passé ce délai, ou en cas d'absence, le montant payé reste acquis à l'agence.
 ### Chauffeur privé
+Modification ou annulation avec remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, ou en cas d'absence, l'agence conserve le montant déjà payé.
+### Location de voitures
 Modification ou annulation avec remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, ou en cas d'absence, l'agence conserve le montant déjà payé.
 ### Remboursement
 Les remboursements sont faits sur la carte utilisée pour le paiement, sous 14 jours. Si une modification est refusée, la réservation reste valable telle qu'elle était.
@@ -78,7 +81,14 @@ document.body.appendChild(ov);
 function close(){ov.hidden=true}
 ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('.lg-x'))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden){close();e.stopPropagation()}},true);
-document.addEventListener('click',e=>{const a=e.target.closest('[data-cgv]');if(a){e.preventDefault();ov.querySelector('.lg-txt').innerHTML=html();ov.hidden=false;ov.querySelector('.lg-box').scrollTop=0;ov.querySelector('.lg-x').focus()}});
+/* conditions de location de voitures : lues sur le serveur, où elles vivent avec le contrat (admin/src/rent_terms.php) */
+function rentTerms(box){
+  box.innerHTML='<p role="status">Un instant…</p>';
+  const api=window.SV_API||'https://admin.saborvoyage.com';
+  fetch(api+'/api/rent/terms?l='+(window.I18N?I18N.L:'fr'),{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+    box.innerHTML='<div class="notranslate" lang="'+esc(d.lang)+'" dir="'+(d.lang==='ar'?'rtl':'ltr')+'">'+(d.note?'<p class="lg-note">'+esc(d.note)+'</p>':'')+d.a.map((x,i)=>'<h2>'+(i+1)+'. '+esc(x[0])+'</h2>'+x[1].map(p=>'<p>'+esc(p)+'</p>').join('')).join('')+'</div>'})
+   .catch(()=>{box.innerHTML='<p>Conditions momentanément indisponibles. Réessayez dans un instant.</p>'})}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-cgv],[data-crent]');if(a){e.preventDefault();const r=a.dataset.crent!=null,tx=ov.querySelector('.lg-txt');ov.querySelector('#lg-h').textContent=r?'Conditions de location de voitures':'Conditions générales de vente';if(r)rentTerms(tx);else tx.innerHTML=html();ov.hidden=false;ov.querySelector('.lg-box').scrollTop=0;ov.querySelector('.lg-x').focus()}});
 const para=t=>t.split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>x.startsWith('### ')?'<h3>'+esc(x.slice(4))+'</h3>':x.startsWith('## ')?'<h2>'+esc(x.slice(3))+'</h2>':'<p>'+esc(x)+'</p>').join('');
 function section(n){const m=new RegExp('## '+n+'\\. [^\\n]*\\n([\\s\\S]*?)(?=\\n## |$)').exec(text());return m?m[1]:''}
 const PRIV=`## Quelles données nous recueillons
@@ -126,10 +136,19 @@ const CD={
  chauffeur:['Chauffeur privé',[
   ['Prix','Forfait selon la durée et le kilométrage inclus. Chaque kilomètre en plus : 5 MAD, à régler au chauffeur.'],PAY,
   ['Modification et annulation','Remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, le montant est conservé.'],
-  ['Prise en charge','Le chauffeur vous retrouve à l\'heure et au point choisis.'],REF]]
+  ['Prise en charge','Le chauffeur vous retrouve à l\'heure et au point choisis.'],REF]],
+ location:['Location de voitures',[
+  ['Prix','Par tranche de 24 heures, pour une catégorie « ou similaire ». Kilométrage illimité, livraison et reprise à l\'aéroport comprises.'],PAY,
+  ['Conducteur','L\'âge minimum et l\'ancienneté du permis sont indiqués à la réservation.'],
+  ['Documents','Originaux du permis et du passeport ou de la carte d\'identité.'],
+  ['Assurance','Tous risques. La franchise, indiquée à la réservation, reste à votre charge en cas de dommage.'],
+  ['Modification et annulation','Remboursement intégral si elles sont demandées plus de 5 jours avant la prise en charge. Après, le montant est conservé.'],
+  ['Retour','À l\'aéroport et à l\'heure choisis. Au-delà du délai de courtoisie, une tranche de 24 heures est ajoutée.'],
+  ['Carburant','Rendu au même niveau qu\'au départ.'],REF]]
 };
 function cond(k){const c=CD[k];
-  return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'
+  if(k==='location')setTimeout(()=>{const b=document.getElementById('rent-terms');if(b)rentTerms(b)},0);
+  return '<dl class="cd">'+c[1].map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join('')+'</dl>'+(k==='location'?'<h2>Conditions complètes</h2><div id="rent-terms"></div>':'')
    +'<p class="cd-more">'+Object.keys(CD).filter(x=>x!==k).map(x=>'<a href="/conditions/'+x+'">'+esc(CD[x][0])+'</a>').join('')+'<a href="/gerer">Gérer ma réservation</a><a href="/conditions">Conditions générales complètes</a></p>'}
 Object.keys(CD).forEach(k=>{pages['conditions/'+k]=['Conditions · '+CD[k][0],()=>cond(k)]});
 window.Legal={DEF,html,pages,page(V,k){const p=pages[k]||pages.conditions;V.innerHTML='<div class="wrap lg-page"><div class="crumb"><a href="/">Accueil</a> / '+esc(p[0])+'</div><h1>'+esc(p[0])+'</h1><div class="lg-txt">'+p[1]()+'</div></div>'}};

@@ -5,7 +5,7 @@
    La carte ne capte jamais le doigt : interactive:false, la page défile normalement. Sans WebGL, sans réseau ou si les tuiles tardent :
    schéma SVG net, et le calcul de distance et de prix n'en dépend pas. */
 (()=>{
-const V=(window.SV_IMG||'')+'vendor/maplibre/';
+const V=window.SV_MAPLIB||((window.SV_IMG||'')+'vendor/maplibre/');
 const STYLE='https://tiles.openfreemap.org/styles/positron';
 const ACC='#B4532A',INK='#2A1610',OCRE='#EDB74A';
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));

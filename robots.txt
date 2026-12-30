@@ -3,3 +3,5 @@ Disallow: /guideforyou/
 Sitemap: https://saborvoyage.com/sitemap.xml
 Disallow: /gerer
 Disallow: /avis/
+Disallow: /p/
+Disallow: /t/
