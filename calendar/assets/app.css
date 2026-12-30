@@ -162,3 +162,6 @@ p.mt.pkw,#lay p.mt.pkw{margin:10px 0;padding:12px 14px;border-radius:12px;backgr
 #lay .qts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}#lay .qts:empty{display:none}#lay .qt{display:grid;justify-items:center;align-content:center;gap:6px;min-height:76px;padding:8px 4px;border:0;border-radius:14px;background:var(--well,#eceff3);color:inherit;font:inherit;font-size:13.5px;font-weight:600}#lay .qt .ico{width:24px;height:24px}#lay .qt.on{background:#0c0c0d;color:#fff}
 #lay .qp{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--well,#eceff3)}#lay .qp h4{margin:0;font-size:14px;font-weight:650}#lay .qp .colb{margin:0;padding:0;border:0;background:none}
 #lay .svc-acts+.svc-dl{margin-top:12px}
+
+/* Service confié à un tiers : ligne bleue, et retour à l'équipe en geste secondaire */
+.pick.tp,#lay .pick.tp{border:2px solid #2F6FB0}.pick.tp i.more,#lay .pick.tp i.more{background:#2F6FB0;color:#fff}.lk.tpb{display:block;margin:6px auto 2px;font-size:14px}.pick.tp+.pick{margin-top:8px}

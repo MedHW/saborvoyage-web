@@ -159,6 +159,10 @@ function ptn_marks(array $refs): array {
         elseif ($st === 'withdrawn') { if ($cur === 'no') unset($o[$ref]); }
         elseif ($cur !== 'wait') $o[$ref] = ['st' => 'no', 'who' => $nm];
     }
+    /* « Gérée par un tiers » (third.php) et sous-traitance ne font qu'un : sans partenaire connu, la marque dit seulement qu'un tiers l'assure */
+    if (function_exists('third_schema')) { third_schema(); foreach (array_chunk($refs, 400) as $c) foreach (q('SELECT DISTINCT ref FROM svc_third WHERE ref IN (' . implode(',', array_fill(0, count($c), '?')) . ')', $c)->fetchAll() as $r) {
+        $ref = (string)$r['ref']; if (in_array($o[$ref]['st'] ?? '', ['ok', 'wait'], true)) $o[$ref]['th'] = true; else $o[$ref] = ['st' => 'th', 'who' => '', 'th' => true];
+    } }
     return $o;
 }
 /** Tous les liens ouverts en ce moment pour une réservation (plusieurs partenaires peuvent l'avoir en même temps : le premier qui accepte l'emporte). */
@@ -306,7 +310,6 @@ function ptn_state(?array $o, string $lang): array {
 function ptn_create(array $b, array $u, $price, array $partners, string $descr, int $mins = 60): array {
     if (!ptn_role($u)) return ['err' => 'Seule la direction peut sous-traiter un service.'];
     if ($b['status'] !== 'paid') return ['err' => 'Seule une réservation payée peut être sous-traitée.'];
-    if (third_of((string)$b['ref'])) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
     $p = (int)preg_replace('/\D/', '', (string)$price);
     if ($p < 1 || $p > 1000000) return ['err' => 'Indiquez le montant versé au partenaire, en dirhams.'];
     $list = [];
@@ -364,7 +367,6 @@ function ptn_extend(array $b, array $u, int $id, int $add): array {
 function ptn_reopen(array $b, array $u, int $id): array {
     if (!ptn_role($u)) return ['err' => 'Seule la direction peut sous-traiter un service.'];
     if ($b['status'] !== 'paid') return ['err' => 'Seule une réservation payée peut être sous-traitée.'];
-    if (third_of((string)$b['ref'])) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
     if (ptn_day($b) < today_ma()) return ['err' => 'La date du service est passée.'];
     $cur = ptn_active((string)$b['ref']);
     if ($cur && $cur['status'] === 'accepted') return ['err' => 'Un partenaire a déjà accepté ce service.'];
@@ -534,7 +536,17 @@ function ptn_resa_block(array $u, array $b): array {
     if (!ptn_role($u)) return ['', ''];
     $ref = (string)$b['ref']; $o = ptn_active($ref); $blk = ''; $btn = '';
     $csrf = '<input type="hidden" name="csrf" value="' . h(csrf()) . '">';
-    if ($o) {
+    $th = function_exists('third_of') ? (third_of($ref)[0] ?? null) : null;
+    if ($th) {   // gérée par un tiers : un seul cadre dit qui, son lien, son état, son montant et l'encaissement
+        $ok = $o && $o['status'] === 'accepted'; $who = $o && $o['partner'] !== '' ? (string)$o['partner'] : '';
+        $how = $th['how'] !== '' ? (THIRD_HOW[$th['how']] ?? '') : 'Déjà payée';
+        $blk = '<section class="ptn-st fr g"><p class="ptn-rib">' . PTN_ICON . '<span>Gérée par un tiers</span></p>'
+          . '<span class="tg ' . ($ok ? 'ok' : ($o ? 'warn' : 'mute')) . '">' . ($ok ? 'Lien accepté' : ($o ? 'Lien envoyé, en attente' : 'Tiers à indiquer')) . '</span>'
+          . '<b class="notranslate">' . ($o ? h($who !== '' ? $who : 'Partenaire sans nom') : 'Tiers non renseigné') . '</b>'
+          . '<p>' . ($o ? h(ptn_mad((int)$o['price_c'])) . ' MAD pour lui · ' : '') . 'Encaissement : ' . h($how) . ' · ' . h(ptn_local((string)$th['at_ts'], 'fr')) . '</p>'
+          . '<div>' . ($o ? '<a class="sv-btn ghost" href="/reservations/' . h($ref) . '/sous-traiter">Voir le lien</a>' : '<a class="sv-btn ptn-go" href="/reservations/' . h($ref) . '/sous-traiter">Indiquer le tiers et son lien</a>')
+          . '<form method="post" action="/reservations/' . h($ref) . '/tiers" data-c="Reprendre ce service avec votre équipe ?">' . $csrf . '<input type="hidden" name="do" value="undo"><button class="sv-btn ghost">Reprendre avec mon équipe</button></form></div></section>';
+    } elseif ($o) {
         $who = $o['partner'] !== '' ? $o['partner'] : 'un partenaire'; $ok = $o['status'] === 'accepted';
         $ops = $ok ? [] : ptn_open($ref); $both = count($ops) > 1;
         if ($both) $who = implode(', ', array_map(fn($x) => $x['partner'] !== '' ? (string)$x['partner'] : 'un partenaire', $ops));
@@ -594,7 +606,9 @@ function ptn_page(array $u, string $ref, string $method): never {
     }
     $fl = rs_flash_take(); $o = ptn_active($ref); $m = ptn_mission($b, 'fr');
     $note = ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '');
-    $sum = '<div class="ptn-sum"><b>' . h($m['title']) . '</b><span>' . h($m['date'] . ($m['time'] !== '' ? ', ' . $m['time'] : '')) . ' · ' . h($m['meta'][0]['v']) . ' ' . h(mb_strtolower($m['meta'][0]['k'])) . '</span></div>';
+    $th = function_exists('third_of') ? (third_of($ref)[0] ?? null) : null;
+    $sum = '<div class="ptn-sum"><b>' . h($m['title']) . '</b><span>' . h($m['date'] . ($m['time'] !== '' ? ', ' . $m['time'] : '')) . ' · ' . h($m['meta'][0]['v']) . ' ' . h(mb_strtolower($m['meta'][0]['k'])) . '</span>'
+      . ($th ? '<span>Gérée par un tiers · ' . h($th['how'] !== '' ? (THIRD_HOW[$th['how']] ?? '') : 'déjà payée') . '</span>' : '') . '</div>';
     $head = fn(string $t) => '<div class="rs ptn"><p class="rs-back"><a href="' . h($back) . '">← ' . h($ref) . '</a></p><h1>' . $t . '</h1>' . $note . rs_js();
     $js = fn(array $d) => '<script>window.PTN=' . json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script><script src="/assets/ptn.js?v=' . av('ptn.js') . '"></script></div>';
     if (!$o) {
@@ -613,7 +627,7 @@ function ptn_page(array $u, string $ref, string $method): never {
             }
             if ($prev !== '') $prev = '<div class="ptn-list">' . $prev . '</div><h2 class="ptn-h2">Ou le proposer à un autre partenaire</h2>';
         }
-        shell($u, 'resa', 'Sous-traiter', $head('Sous-traiter à un partenaire') . $sum . $prev
+        shell($u, 'resa', 'Sous-traiter', $head($th ? 'Qui est le tiers ?' : 'Sous-traiter à un partenaire') . $sum . $prev
           . '<form method="post" class="ptn-f"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="create">'
           . '<label class="ptn-l"><span>Montant pour le partenaire</span><div class="ptn-amt"><input name="price" id="ptn-price" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" required autocomplete="off" data-total="' . $paid . '"><b>MAD</b></div></label>'
           . '<p class="ptn-rest" id="ptn-rest">Total de la réservation : ' . h(number_format($paid, 0, ',', ' ')) . ' MAD.</p>'

@@ -317,6 +317,24 @@ $g->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id
 ok($st($rN) === 'open,expired,declined' && $o2['token'] === $on[0]['token'] && $o2['closed_at'] === null && $s['status'] === 'wait' && $s['left'] > 3500 && $s['left'] <= 3600, 'gestionnaire : le même lien revit, avec une heure');
 [, $b] = $j->go("$A/reservations/$rN/sous-traiter"); ok(str_contains($b, 'ptn-url') && str_contains($b, $on[0]['token']) && str_contains($b, 'Envoyer par WhatsApp'), 'le lien est écrit sur la page, avec son bouton d\'envoi');
 
+/* ---------- 11. « Gérée par un tiers » et sous-traitance : un seul cadre ---------- */
+$tiers = fn(Nav $nv, string $ref, string $do) => $nv->go("$A/reservations/$ref/tiers", ['do' => $do, 'how' => 'none', 'j' => '1']);
+$nth = fn(string $ref) => (int)q('SELECT COUNT(*) c FROM svc_third WHERE ref=?', [$ref])->fetch()['c'];
+[$c] = $tiers($j, $rN, 'set'); ok($c === 200 && $nth($rN) > 0 && $st($rN) === 'open,expired,declined', 'marquer « gérée par un tiers » garde le lien déjà envoyé');
+[, $b] = $j->go("$A/reservations/$rN"); ok(substr_count($b, 'class="ptn-st') === 1 && str_contains($b, 'Gérée par un tiers') && str_contains($b, '>Un<') && str_contains($b, 'Voir le lien') && str_contains($b, 'Reprendre avec mon équipe') && str_contains($b, 'Encaissement'), 'direction : un seul cadre, avec le tiers, son lien et l\'encaissement');
+[, $raw] = $j->go("$A/calendriers/cal.json?from=$cf&to=$ct"); ok(str_contains($raw, '"ptn":{"st":"wait","who":"Un","th":true}'), 'calendrier : tiers et partenaire sur la même marque');
+[$c] = $tiers($j, $rE, 'set'); $m11 = ptn_marks([$rE])[$rE] ?? [];
+ok($c === 200 && ($m11['st'] ?? '') === 'th', 'tiers marqué à la main, sans partenaire : la marque le dit');
+[, $b] = $j->go("$A/reservations/$rE"); ok(str_contains($b, 'Tiers non renseigné') && str_contains($b, 'Indiquer le tiers et son lien') && substr_count($b, 'class="ptn-st') === 1, 'direction : la fiche propose d\'indiquer le tiers');
+foreach (['lector', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations/$rE"); ok(!str_contains($b, 'Indiquer le tiers') && !str_contains($b, 'sous-traiter') && !str_contains($b, 'Ourika Tours'), "$who : ni lien ni nom du tiers"); }
+$k0 = q('SELECT how,took,at_ts FROM svc_third WHERE ref=? ORDER BY ev', [$rE])->fetchAll();
+$j->go("$A/reservations/$rE/sous-traiter", ['do' => 'create', 'price' => '650', 'mins' => '60', 'partner' => ['Atlas Tiers'], 'contact' => ['0661 00 11 22'], 'lang' => ['fr']]);
+$oe = $offers($rE); $le = end($oe);
+ok($le['status'] === 'open' && $le['partner'] === 'Atlas Tiers' && q('SELECT how,took,at_ts FROM svc_third WHERE ref=? ORDER BY ev', [$rE])->fetchAll() === $k0, 'réservation déjà chez un tiers : on ajoute son nom et son lien, l\'encaissement noté ne bouge pas');
+[, $b] = $j->go("$A/reservations/$rE"); ok(str_contains($b, 'Atlas Tiers') && str_contains($b, '650 MAD') && str_contains($b, 'Lien envoyé, en attente'), 'la fiche montre alors le tiers, son montant et l\'état du lien');
+foreach (['lector', 'recep'] as $who) { [$c] = $tiers(admin($who), $rE, 'undo'); ok($c === 403 && $nth($rE) > 0, "$who : ne reprend pas un service confié à un tiers"); }
+[$c] = $tiers($j, $rE, 'undo'); $oe = $offers($rE); ok($c === 200 && $nth($rE) === 0 && end($oe)['status'] === 'open', 'reprendre avec son équipe : le service revient, la proposition reste à retirer à part');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);

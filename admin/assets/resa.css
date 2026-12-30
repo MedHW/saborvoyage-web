@@ -201,7 +201,7 @@ body.ui .svc-as .svc-pick button{width:100%;min-height:56px;padding:8px 14px;bor
 .ptn-st.fr.w .ptn-rib{background:#EAF2FA;color:#1F5488 !important}.ptn-rib svg{width:18px;height:18px;flex:none}
 .rs-row.ptn-ok{box-shadow:inset 0 0 0 2px #2F6FB0}.rs-row.ptn-wait{outline:2px dashed #2F6FB0;outline-offset:-2px}
 .ptn-chip{display:inline-block;justify-self:start;margin-top:3px;font-size:12px;font-weight:700;color:#fff;background:#2F6FB0;border:1px solid #2F6FB0;border-radius:6px;padding:1px 7px;position:relative}
-.ptn-chip.wait{background:#fff;color:#1F5488;border-style:dashed}.ptn-chip.no{background:#fff;color:#55585e;border-color:#9a9da3}
+.rs-row.ptn-th{box-shadow:inset 0 0 0 2px #2F6FB0}.ptn-chip.wait{background:#fff;color:#1F5488;border-style:dashed}.ptn-chip.no{background:#fff;color:#55585e;border-color:#9a9da3}
 .ptn-url{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px}
 .ptn-url span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:#55585e;direction:ltr}
 .ptn-url button{border:0;background:#0c0c0d;color:#fff;border-radius:9px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;flex:none}

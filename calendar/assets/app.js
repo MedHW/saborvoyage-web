@@ -91,6 +91,7 @@ const D = {
   drv_l: ['Chauffeur', 'Driver', 'Conductor', 'السائق'],
   q_del: ['Déléguer', 'Delegate', 'Delegar', 'تفويض'], q_col: ['Encaisser', 'Collect', 'Cobrar', 'تحصيل'], q_ct: ['Contacter', 'Contact', 'Contactar', 'اتصال'], q_more: ['Plus', 'More', 'Más', 'المزيد'],
   q_all: ['Toute la réservation', 'Full booking', 'Toda la reserva', 'الحجز كاملاً'], q_cli: ['Client', 'Customer', 'Cliente', 'الزبون'],
+  tp_l: ['Tiers', 'Third party', 'Tercero', 'الطرف الثالث'], tp_none: ['À indiquer', 'To be named', 'Por indicar', 'يُحدَّد'], tp_ok: ['a accepté', 'accepted', 'ha aceptado', 'قبِل'], tp_wait: ['lien envoyé, en attente', 'link sent, waiting', 'enlace enviado, esperando', 'أُرسل الرابط، في الانتظار'], tp_th: ['sans lien', 'no link', 'sin enlace', 'بلا رابط'], tp_back: ['Reprendre avec mon équipe', 'Take it back to my team', 'Volver a mi equipo', 'إعادته إلى فريقي'],
   th_v: ['Géré par un tiers', 'Third party', 'Por terceros', 'طرف ثالث'],
   pk_th: ['Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l’encaissement noté est annulé.', 'Handled by a third party. If you choose a driver, it comes back to your team and the recorded payment is cancelled.', 'Gestionada por terceros. Si eliges un conductor, vuelve a tu equipo y se anula el cobro apuntado.', 'يتولاها طرف ثالث. إذا اخترت سائقًا، تعود إلى فريقك ويُلغى التحصيل المسجل.'],
   pk_dir: ['Gérée par un tiers. Seule la direction peut la reprendre.', 'Handled by a third party. Only management can take it back.', 'Gestionada por terceros. Solo la dirección puede recuperarla.', 'يتولاها طرف ثالث. الإدارة وحدها يمكنها استرجاعها.'],
@@ -660,6 +661,13 @@ function collectBox(s, d) {
 function pickBtn(s, d) {
   if (!d.edit || (s.type === 'acc' && s.state === 'done')) return '';
   const c = s.who ? (d.colors[s.who] || '#555') : '', v = s.who || T(s.end_how === 'third' ? 'th_v' : 'choose');
+  /* Confiée à un tiers ou proposée à un partenaire : la ligne dit qui et où en est son lien ; le chauffeur maison devient le geste secondaire. */
+  const tp = s.ptn && s.ptn.st !== 'no' ? s.ptn : null, own = d.admin_sso && s.ref && d.review !== null;
+  if (tp) {
+    const third = s.end_how === 'third', line = `<button class="pick has tp" ${own ? `data-adm="${esc(s.ref)}" data-at="d"` : `data-pick="${esc(s.id)}"`} style="--c:#2F6FB0"><span class="pd"></span><span class="pt"><small>${esc(T('tp_l'))} · ${esc(T('tp_' + tp.st))}</small><b>${esc(tp.who || T('tp_none'))}</b></span><i class="more" aria-hidden="true">${tp.who ? '···' : '+'}</i></button>`;
+    if (third || tp.st === 'ok') return line + `<button type="button" class="lk tpb" data-pick="${esc(s.id)}">${esc(T('tp_back'))}</button>`;
+    return line + `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
+  }
   return `<button class="pick ${s.who ? 'has' : ''}" data-pick="${esc(s.id)}" style="--c:${esc(c || '#999')}"><span class="pd"></span><span class="pt"><small>${esc(T('drv_l'))}</small><b>${esc(v)}</b></span><i class="more" aria-hidden="true">${s.who ? '···' : '+'}</i></button>`;
 }
 /* Fiche côté direction : le chauffeur, quatre gestes au plus, puis « Toute la réservation ». Un seul panneau ouvert à la fois. L'administration revérifie chaque droit. */

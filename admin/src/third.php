@@ -31,7 +31,6 @@ function third_set(array $u, array $b, string $how): array {
     $legs = third_legs($b); if (!$legs) return ['err' => 'Ce type de réservation ne peut pas être confié à un tiers.'];
     $ref = (string)$b['ref']; third_schema(); ensure_collect_columns(); ensure_tc_schema(); ensure_app_schema(); ptn_schema();
     if (third_of($ref)) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
-    if (q("SELECT 1 FROM partner_offers WHERE ref=? AND status IN ('open','queued')", [$ref])->fetch()) return ['err' => 'Une proposition attend la réponse d\'un partenaire. Retirez-la d\'abord dans la réservation.'];
     $in = implode(',', array_fill(0, count($legs), '?')); $st = [];
     foreach (q("SELECT ev,state FROM app_svc WHERE ev IN ($in)", $legs)->fetchAll() as $r) $st[$r['ev']] = $r['state'];
     if (in_array('doing', $st, true)) return ['err' => 'Un chauffeur a déjà commencé ce service.'];
@@ -94,6 +93,7 @@ function third_api(array $u, string $ref): never {
 /** Rappel dans la fiche de la réservation, avec le retour en arrière. */
 function third_block(array $u, array $b): string {
     $r = third_of((string)$b['ref'])[0] ?? null; if (!$r) return '';
+    if (function_exists('ptn_role') && ptn_role($u)) return '';   // la direction a le cadre complet (tiers, lien, état, montant) dans ptn_resa_block()
     return '<section class="ptn-st g"><span class="tg ok">Tiers</span><b>Gérée par un tiers</b><p>' . ($r['how'] !== '' ? '<span>' . h(THIRD_HOW[$r['how']] ?? '') . '</span> · ' : '') . h(rs_dt((string)$r['at_ts'])) . '</p>'
         . (third_role($u) ? '<div><form method="post" action="/reservations/' . h($b['ref']) . '/tiers"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="undo"><button class="sv-btn ghost">Remettre à faire</button></form></div>' : '') . '</section>';
 }
