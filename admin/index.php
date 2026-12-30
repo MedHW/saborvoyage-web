@@ -617,6 +617,7 @@ if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tab
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/tiers$#', $path, $pm) && $method === 'POST') third_api($u, $pm[1]);   // direction uniquement (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/chauffeur$#', $path, $pm) && $method === 'POST') svc_api($u, $pm[1]);   // direction uniquement (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/contrat\.pdf$#', $path, $pm) && $method === 'GET') {   // mêmes droits que la réservation
     ensure_booking_schema(); ensure_bureau_schema(); $b = booking_get($pm[1]);

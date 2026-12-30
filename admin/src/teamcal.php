@@ -377,6 +377,7 @@ function tc_assign(array $u, string $ev, string $who): array {
 function svc_assign(array $u, string $ev, string $who): array {
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
+    if ($who !== '' && third_map([$ev])) return [false, 'Service géré par un tiers : remettez-le d\'abord à faire.'];
     [$ok, $r] = tc_assign($u, $ev, $who);
     if (!$ok || $r === $old || !function_exists('app_services')) return [$ok, $r];
     $b = booking_get($m[1]); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];

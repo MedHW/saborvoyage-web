@@ -26,6 +26,12 @@
     var f = new FormData(); f.append('csrf', root().dataset.csrf); Object.keys(o).forEach(function (k) { f.append(k, o[k]); }); dlg.classList.add('w');
     return fetch(url, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(f) }).then(function (r) { if (!r.ok) throw 0; return reload(); }).then(function () { say('', ok); }).catch(function () { say('', 'Pas enregistré. Réessayez.'); }).then(function () { dlg.classList.remove('w'); });
   }
+  function third(ref, act, how) {
+    dlg.classList.add('w');
+    return fetch('/reservations/' + ref + '/tiers', { method: 'POST', credentials: 'same-origin', body: new URLSearchParams({ csrf: root().dataset.csrf, j: '1', 'do': act, how: how || '' }) }).then(function (r) { return r.json(); }).then(function (j) {
+      return reload().then(function () { say('', j.ok || j.error || 'Erreur', j.ok && act === 'set' ? function () { third(ref, 'undo'); } : null); });
+    }).catch(function () { say('', 'Pas de réseau. Réessayez.'); }).then(function () { dlg.classList.remove('w'); });
+  }
   d.addEventListener('sv:repaint', filter);
   main.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -35,6 +41,8 @@
   dlg.addEventListener('click', function (e) {
     if (e.target === dlg) return dlg.close(); var b = e.target.closest('button'); if (!b || dlg.classList.contains('w')) return; var s = b.dataset;
     if ('x' in s) dlg.close();
+    else if ('ask' in s) { var p = b.nextElementSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) p.scrollIntoView({ block: 'end' }); }
+    else if (s.th) third(s.ref, s.th, s.how);
     else if (s.ev) { if (s.who !== s.old) assign(s.ref, s.ev, s.who, s.old); }
     else if (s.uid) post('/appartements/tache', { 'do': 'assign', id: s.task, uid: s.uid }, 'Ménage attribué');
     else if (s.clean) post('/appartements/fiche?k=' + encodeURIComponent(s.clean), { 'do': 'mark_ready' }, 'Appartement propre');

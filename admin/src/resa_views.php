@@ -57,6 +57,7 @@ function rs_state(array $b): array {
     $part = (int)$b['paid_c'] < (int)$b['total_c'];
     if ($st === 'paid') {
         if (!$part) return ['paid', 'Payée', ''];
+        if ($b['balance_paid_at'] && ($b['balance_how'] ?? '') === 'third') return ['paid', 'Payée', 'encaissé par un tiers'];
         if ($b['balance_paid_at']) return ['paid', 'Payée', isset(B_COLLECT[$b['balance_how'] ?? '']) ? 'encaissé sur place · ' . B_COLLECT[$b['balance_how']] : 'solde encaissé sur place'];
         return (int)$b['paid_c'] > 0 ? ['due', 'Acompte payé', 'solde à encaisser'] : ['due', 'À encaisser', 'paiement sur place'];
     }
@@ -85,6 +86,7 @@ const RS_ACT = [
     'paiement_nouvel_essai' => ['Nouvel essai de paiement', 'info', 'pay'], 'paiement_double' => ['Paiement reçu en double', 'bad', 'pay'], 'paiement_anomalie' => ['Paiement incohérent (montant ou devise)', 'bad', 'pay'],
     'paiement_sur_annulee' => ['Paiement reçu sur une réservation annulée', 'bad', 'pay'], 'passerelle_erreur' => ['Erreur de la passerelle Payzone', 'bad', 'pay'], 'conflit_dates' => ['Dates déjà occupées', 'bad', 'pay'],
     'solde_encaisse' => ['Solde encaissé sur place', 'ok', 'pay'], 'reservation_annulee' => ['Réservation annulée', 'warn', 'pay'], 'remboursement_note' => ['Remboursement enregistré', 'warn', 'pay'],
+    'tiers' => ['Gérée par un tiers', 'info', 'pay'], 'tiers_annule' => ['Tiers annulé', 'warn', 'pay'],
     'soustraitance_proposee' => ['Service proposé à un partenaire', 'info', 'pay'], 'soustraitance_acceptee' => ['Mission acceptée par le partenaire', 'ok', 'pay'], 'soustraitance_refusee' => ['Mission déclinée par le partenaire', 'warn', 'pay'], 'soustraitance_expiree' => ['Partenaire sans réponse dans le délai', 'warn', 'pay'], 'soustraitance_retiree' => ['Proposition au partenaire retirée', 'warn', 'pay'],
     'note' => ['Note interne modifiée', 'info', 'pay'], 'export_csv' => ['Export CSV des réservations', 'info', 'pay'],
     'facture_emise' => ['Facture émise', 'ok', 'bill'], 'facture_renvoyee' => ['Facture renvoyée', 'info', 'bill'], 'avoir_emis' => ['Avoir émis', 'warn', 'bill'], 'facture_erreur' => ['Erreur de facturation', 'bad', 'bill'],
@@ -309,7 +311,7 @@ function resa_detail(array $u, string $ref): never {
     if ($b['charge_currency'] !== $b['currency']) $pay[] = ['Débité', h(rs_mad((int)$b['charge_c'], $b['charge_currency']))];
     $pay[] = ['Passerelle', h($b['gateway'] === 'sandbox' ? 'Simulation (TEST)' : ucfirst($b['gateway']) . (b_test($b) ? ' · compte de TEST' : '')) . ($b['gw_tx'] ? '<small>Transaction ' . h($b['gw_tx']) . '</small>' : '')];
     if ($b['paid_at']) $pay[] = ['Payée le', h(rs_dt($b['paid_at']))];
-    if ($b['balance_paid_at']) $pay[] = ['Solde encaissé le', h(rs_dt($b['balance_paid_at'])) . (!empty($b['balance_how']) || !empty($b['balance_by']) ? '<small>' . h(implode(' · ', array_filter([B_COLLECT[$b['balance_how'] ?? ''] ?? '', !empty($b['balance_by']) ? 'par ' . $b['balance_by'] : '']))) . '</small>' : '')];
+    if ($b['balance_paid_at']) $pay[] = [($b['balance_how'] ?? '') === 'third' ? 'Encaissé par un tiers le' : 'Solde encaissé le', h(rs_dt($b['balance_paid_at'])) . (!empty($b['balance_how']) || !empty($b['balance_by']) ? '<small>' . h(implode(' · ', array_filter([B_COLLECT[$b['balance_how'] ?? ''] ?? '', !empty($b['balance_by']) ? 'par ' . $b['balance_by'] : '']))) . '</small>' : '')];
     $iv = '';
     try { ensure_bureau_schema(); foreach (invoices_of($b) as $i0) $iv .= '<a href="/bureaucratie/facture/' . h($i0['number']) . '">' . h($i0['number']) . '</a> <small>' . h(fmoney((int)$i0['ttc_c'], $i0['currency'])) . '</small><br>'; } catch (Throwable $e) {}
     $pay[] = ['Factures', $iv ?: '<span class="mute">Aucune pour l\'instant</span>'];
@@ -331,7 +333,7 @@ function resa_detail(array $u, string $ref): never {
       . ($fl['err'] ? '<p class="rs-note bad">' . h($fl['err']) . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad">' . h($err) . '</p>' : '')
       . ($alerts ? '<div class="rs-note bad"><b>À vérifier avant d\'accueillir le client</b><ul>' . $alerts . '</ul></div>' : '')
       . ($todo ? '<p class="rs-todo">' . $todo . '</p>' : '')
-      . $ptnBlk . svc_block($u, $b) . $collect . $declH
+      . third_block($u, $b) . $ptnBlk . (third_of($ref) ? '' : svc_block($u, $b)) . $collect . $declH
       . ($acts ? '<div class="rs-acts">' . $acts . '</div>' : '') . (!$ed && !$gst ? '<p class="rs-sub">Rôle lecture seule : vous pouvez consulter, pas modifier.</p>' : '')
       . '<div class="rs-grid"><section class="rs-card"><h2>Paiement</h2>'
       . '<div class="rs-money"><div><small>Total</small><b>' . h(rs_mad((int)$b['total_c'])) . '</b></div><div><small>Payé en ligne</small><b class="g">' . h(rs_mad((int)$b['paid_c'])) . '</b></div><div><small>' . ((int)$b['refunded_c'] > 0 ? 'Remboursé' : 'Reste sur place') . '</small><b class="' . ($bal ? 'c' : '') . '">' . h(rs_mad((int)$b['refunded_c'] > 0 ? (int)$b['refunded_c'] : $bal)) . '</b></div></div>'
