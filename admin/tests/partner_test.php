@@ -291,6 +291,32 @@ $j->go("$A/reservations/$rN/sous-traiter", ['do' => 'extend', 'id' => $offers($r
 $pub->go("$A/api/p/" . $offers($rN)[2]['token'], ['_json' => true, 'do' => 'decline', 'l' => 'fr']);
 ok($st($rN) === 'expired,open,declined', 'plus aucun lien ouvert : le suivant de la file prend son tour');
 
+/* ---------- 10. Réservation marquée « sous-traitée » (liste, calendrier, application) et lien rouvert ---------- */
+$mk0 = ptn_marks([$rM, $rN, $rPend]);
+ok(($mk0[$rM] ?? null) === ['st' => 'ok', 'who' => 'Rapide'] && ($mk0[$rN]['st'] ?? '') === 'wait' && $mk0[$rN]['who'] === 'File' && !isset($mk0[$rPend]), 'marque : acceptée avec son nom, en attente avec le sien, rien sans proposition');
+[, $b] = $j->go("$A/reservations/$rM"); ok(str_contains($b, 'ptn-st fr g') && str_contains($b, 'Sous-traitée'), 'direction : la fiche porte le cadre « Sous-traitée »');
+[, $b] = $j->go("$A/reservations/$rN"); ok(str_contains($b, 'ptn-st fr w') && str_contains($b, 'Sous-traitance en attente'), 'direction : cadre « en attente » tant que personne n\'a accepté');
+[, $b] = $j->go("$A/reservations"); ok(str_contains($b, 'ptn-chip ok') && str_contains($b, 'Rapide') && str_contains($b, 'ptn-chip wait'), 'direction : la liste marque les réservations sous-traitées');
+foreach (['lector', 'soloresa', 'recep'] as $who) { [, $b] = admin($who)->go("$A/reservations"); [, $b2] = admin($who)->go("$A/reservations/$rM");
+    ok(!str_contains($b . $b2, 'ptn-chip') && !str_contains($b . $b2, 'ptn-st') && !str_contains($b . $b2, 'Rapide') && !str_contains($b . $b2, 'Sous-trait'), "$who : ni marque ni nom du partenaire"); }
+$cf = gmdate('Y-m-d', time() + 86400); $ct = gmdate('Y-m-d', time() + 20 * 86400);
+[$c, $raw] = $j->go("$A/calendriers/cal.json?from=$cf&to=$ct"); [$cg, $rawg] = $g->go("$A/calendriers/cal.json?from=$cf&to=$ct");
+ok($c === 200 && str_contains($raw, '"ptn":{"st":"ok","who":"Rapide"}') && str_contains($rawg, '"ptn":{"st":"ok"'), 'calendrier de la direction : la marque suit le service');
+foreach (['lector', 'recep'] as $who) { [, $raw] = admin($who)->go("$A/calendriers/cal.json?from=$cf&to=$ct"); ok(!str_contains($raw, '"ptn"') && !str_contains($raw, 'Rapide'), "$who : calendrier sans la marque"); }
+$sv = array_values(array_filter(app_services_range($cf, $ct, null, null), fn($x) => ($x['ref'] ?? '') === $rM));
+ok($sv && ($sv[0]['ptn']['st'] ?? '') === 'ok' && (app_public($sv[0], true, true)['ptn']['who'] ?? '') === 'Rapide', 'application, direction : le service porte la marque');
+ok($sv && !isset(app_public($sv[0], true, false)['ptn']) && !isset(app_public($sv[0], false, false, true)['ptn']) && !isset(app_public($sv[0], false)['ptn']), 'application : ni la réception, ni un chauffeur, ni un lecteur ne la reçoivent');
+/* personne n'a répondu : la tentative reste visible et le lien se rouvre, le même */
+q("UPDATE partner_offers SET expires_at=? WHERE ref=? AND status='open'", [$old, $rN]); ptn_tick_all(); $on = $offers($rN);
+ok($st($rN) === 'expired,expired,declined' && (ptn_marks([$rN])[$rN]['st'] ?? '') === 'no', 'plus personne : la marque devient « sans réponse »');
+[, $b] = $j->go("$A/reservations/$rN/sous-traiter"); ok(str_contains($b, 'Rouvrir son lien') && str_contains($b, 'name="do" value="create"') && str_contains($b, 'Sans réponse'), 'direction : la tentative reste affichée, avec le formulaire dessous');
+foreach (['lector', 'recep', 'nada'] as $who) { [$c] = admin($who)->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id']]); ok($c === 403 && $st($rN) === 'expired,expired,declined', "$who : ne rouvre aucun lien"); }
+$j->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[2]['id']]); $j->go("$A/reservations/$rM/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id']]);
+ok($st($rN) === 'expired,expired,declined', 'rouvrir : ni un lien décliné, ni depuis une autre réservation');
+$g->go("$A/reservations/$rN/sous-traiter", ['do' => 'reopen', 'id' => $on[0]['id']]); $o2 = $offers($rN)[0]; [, , $s] = $pub->go("$A/api/p/{$on[0]['token']}?l=fr");
+ok($st($rN) === 'open,expired,declined' && $o2['token'] === $on[0]['token'] && $o2['closed_at'] === null && $s['status'] === 'wait' && $s['left'] > 3500 && $s['left'] <= 3600, 'gestionnaire : le même lien revit, avec une heure');
+[, $b] = $j->go("$A/reservations/$rN/sous-traiter"); ok(str_contains($b, 'ptn-url') && str_contains($b, $on[0]['token']) && str_contains($b, 'Envoyer par WhatsApp'), 'le lien est écrit sur la page, avec son bouton d\'envoi');
+
 echo $fail ? "\n$fail échec(s) sur $n\n" : "Sous-traitance : $n vérifications, tout est bon.\n";
 if (getenv('SV_KEEP')) { echo "Serveur ouvert : $A (Ctrl+C pour fermer)\n"; while (true) sleep(60); }
 exit($fail ? 1 : 0);

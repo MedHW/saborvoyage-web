@@ -87,7 +87,7 @@ const RS_ACT = [
     'paiement_sur_annulee' => ['Paiement reçu sur une réservation annulée', 'bad', 'pay'], 'passerelle_erreur' => ['Erreur de la passerelle Payzone', 'bad', 'pay'], 'conflit_dates' => ['Dates déjà occupées', 'bad', 'pay'],
     'solde_encaisse' => ['Solde encaissé sur place', 'ok', 'pay'], 'reservation_annulee' => ['Réservation annulée', 'warn', 'pay'], 'remboursement_note' => ['Remboursement enregistré', 'warn', 'pay'],
     'tiers' => ['Gérée par un tiers', 'info', 'pay'], 'tiers_annule' => ['Tiers annulé', 'warn', 'pay'],
-    'soustraitance_proposee' => ['Service proposé à un partenaire', 'info', 'pay'], 'soustraitance_acceptee' => ['Mission acceptée par le partenaire', 'ok', 'pay'], 'soustraitance_refusee' => ['Mission déclinée par le partenaire', 'warn', 'pay'], 'soustraitance_expiree' => ['Partenaire sans réponse dans le délai', 'warn', 'pay'], 'soustraitance_prolongee' => ['Délai du partenaire prolongé', 'info', 'pay'], 'soustraitance_retiree' => ['Proposition au partenaire retirée', 'warn', 'pay'],
+    'soustraitance_rouverte' => ['Lien du partenaire rouvert', 'info', 'pay'], 'soustraitance_proposee' => ['Service proposé à un partenaire', 'info', 'pay'], 'soustraitance_acceptee' => ['Mission acceptée par le partenaire', 'ok', 'pay'], 'soustraitance_refusee' => ['Mission déclinée par le partenaire', 'warn', 'pay'], 'soustraitance_expiree' => ['Partenaire sans réponse dans le délai', 'warn', 'pay'], 'soustraitance_prolongee' => ['Délai du partenaire prolongé', 'info', 'pay'], 'soustraitance_retiree' => ['Proposition au partenaire retirée', 'warn', 'pay'],
     'note' => ['Note interne modifiée', 'info', 'pay'], 'export_csv' => ['Export CSV des réservations', 'info', 'pay'],
     'facture_emise' => ['Facture émise', 'ok', 'bill'], 'facture_renvoyee' => ['Facture renvoyée', 'info', 'bill'], 'avoir_emis' => ['Avoir émis', 'warn', 'bill'], 'facture_erreur' => ['Erreur de facturation', 'bad', 'bill'],
     'email_erreur' => ['E-mail non envoyé', 'bad', 'bill'], 'email_test' => ['E-mail de test', 'info', 'bill'], 'bureau_fiscal' => ['Données fiscales modifiées', 'info', 'bill'], 'bureau_emails' => ['Modèles d\'e-mails modifiés', 'info', 'bill'],
@@ -132,6 +132,7 @@ function resa_list(array $u): never {
     $asg = []; $evs = []; foreach ($all as $b0) if ($b0['status'] === 'paid' && in_array($b0['kind'], ['transfer', 'chauf', 'exc'], true)) { array_push($evs, $b0['ref'], ...array_column(svc_legs($b0), 0)); }
     if ($evs) foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($evs), '?')) . ')', $evs)->fetchAll() as $r0) if ($r0['who'] !== '') $asg[$r0['ev']] = $r0['who'];
     $can = admcal_can_assign($u); $th = $evs ? third_map($evs) : []; $evs = null;
+    $ptn = function_exists('ptn_marks') && ptn_role($u) ? ptn_marks(array_column(array_filter($all, fn($b0) => $b0['status'] === 'paid'), 'ref')) : [];   // sous-traitance : nom du partenaire, direction uniquement
     foreach ($all as $b) {
         $b['d'] = json_decode((string)$b['details'], true) ?: [];
         [$sk, , $sn] = rs_state($b);
@@ -139,10 +140,12 @@ function resa_list(array $u): never {
         $bal = balance_c($b);
         $pct = (int)$b['total_c'] > 0 ? (int)min(100, round(100 * ((int)$b['paid_c'] - (int)$b['refunded_c']) / (int)$b['total_c'])) : 0;
         $when = rs_d($b['starts_on']) . ($b['ends_on'] !== $b['starts_on'] ? ' → ' . rs_d($b['ends_on']) : '');
-        $rows .= '<div class="rs-row wph k-' . h($b['kind']) . ' s-' . h($sk) . '"><a class="rs-lk" href="/reservations/' . h($b['ref']) . '" aria-label="' . h($b['ref'] . ' · ' . $b['customer_name']) . '"></a>'
+        $pm = $ptn[$b['ref']] ?? null; if ($pm && $pm['st'] === 'no' && ($b['starts_on'] < today_ma() || !empty($b['done_at']))) $pm = null;
+        $pchip = $pm ? '<span class="ptn-chip ' . $pm['st'] . '">' . ['ok' => 'Sous-traitée', 'wait' => 'Partenaire en attente', 'no' => 'Partenaire sans réponse'][$pm['st']] . ($pm['who'] !== '' ? ' · <span class="notranslate">' . h($pm['who']) . '</span>' : '') . '</span>' : '';
+        $rows .= '<div class="rs-row wph k-' . h($b['kind']) . ' s-' . h($sk) . ($pm ? ' ptn-' . $pm['st'] : '') . '"><a class="rs-lk" href="/reservations/' . h($b['ref']) . '" aria-label="' . h($b['ref'] . ' · ' . $b['customer_name']) . '"></a>'
           . '' . ph_i(bk_photo($b)) . '<div class="c-ref"><b>' . h($b['ref']) . '</b><small>' . h(rs_dt($b['created_at'])) . (!empty($b['code']) ? ' · ' . h($b['code']) : '') . '</small></div>'
           . '<div class="c-cli"><b>' . h($b['customer_name']) . '</b><small>' . h($b['phone']) . '</small></div>'
-          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b>' . resa_who($b, $asg, $th, $can) . '</div>'
+          . '<div class="c-svc"><span class="k">' . h(B_KIND[$b['kind']] ?? $b['kind']) . '</span><b>' . h($b['item_label']) . '</b>' . $pchip . ($pm && $pm['st'] === 'ok' ? '' : resa_who($b, $asg, $th, $can)) . '</div>'
           . '<div class="c-dat"><b>' . h(fr_day($b['starts_on'], $b['ends_on'] === $b['starts_on'])) . '</b>' . ($b['ends_on'] !== $b['starts_on'] ? '<small>→ ' . h(fr_day($b['ends_on'])) . '</small>' : '') . '</div>'
           . '<div class="c-amt"><b>' . h(rs_mad((int)$b['total_c'])) . '</b><i class="rs-bar"><u style="width:' . $pct . '%"></u></i><small>' . ((int)$b['refunded_c'] > 0 ? 'remboursé ' . h(rs_mad((int)$b['refunded_c'])) : ((int)$b['paid_c'] > 0 ? 'payé ' . h(rs_mad((int)$b['paid_c'])) : 'rien payé')) . ($bal ? ' · <em>reste ' . h(rs_mad($bal)) . '</em>' : '') . '</small></div>'
           . '<div class="c-st">' . badge($b) . ($sn ? '<small>' . h($sn) . '</small>' : '') . '</div></div>';

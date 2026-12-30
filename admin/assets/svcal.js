@@ -16,6 +16,7 @@
   var X = {
     ville: ['En ville', 'City', 'Ciudad', 'داخل المدينة'], depart: ['Départ', 'Departure', 'Salida', 'مغادرة'], arrive: ['Arrivée', 'Arrival', 'Llegada', 'وصول'],
     chauf: ['Chauffeur privé', 'Private driver', 'Chófer privado', 'سائق خاص'], exc: ['Excursion', 'Excursion', 'Excursión', 'رحلة'], ci: ['Check-in', 'Check-in', 'Check-in', 'تسجيل الدخول'], co: ['Check-out', 'Check-out', 'Check-out', 'تسجيل الخروج'],
+    ptn_ok: ['Sous-traitée', 'Subcontracted', 'Subcontratada', 'مُسندة لشريك'], ptn_wait: ['Partenaire en attente', 'Waiting for partner', 'Partner pendiente', 'في انتظار الشريك'], ptn_no: ['Partenaire sans réponse', 'No reply from partner', 'Partner sin respuesta', 'الشريك لم يُجب'],
     ext: ['Externe', 'External', 'Externa', 'خارجي'], extb: ['Réservation externe, saisie par l\'équipe', 'External booking, entered by the team', 'Reserva externa, introducida por el equipo', 'حجز خارجي أدخله الفريق'],
     month: ['Mois', 'Month', 'Mes', 'شهر'], week: ['Semaine', 'Week', 'Semana', 'أسبوع'], day: ['Jour', 'Day', 'Día', 'يوم'], sv1: ['service', 'service', 'servicio', 'خدمة'], sv2: ['services', 'services', 'servicios', 'خدمات'], all: ['Tout afficher', 'Show all', 'Mostrar todo', 'عرض الكل'],
     fcount: ['%n sur %t · %h %s', '%n of %t · %h %s', '%n de %t · %h %s', '%n من %t · %h %s'], fmask1: ['masquée', 'hidden', 'oculta', 'مخفية'], fmask2: ['masquées', 'hidden', 'ocultas', 'مخفية'],
@@ -64,6 +65,7 @@
       + (e.mod ? '<span class="svc-st st-' + esc(e.mod.st) + '">' + esc(e.mod.label || '') + '</span>' : e.state === 'doing' || e.state === 'done' ? '<span class="svc-st st-' + (e.state === 'done' ? 'done' : 'on') + '">' + esc(tr('s_' + e.state, l)) + '</span>' : '')
       + '<span class="svc-ref">' + esc(e.ref || '') + '</span></header>';
     if (e.ext) h += '<p class="svc-extb">' + esc(tr('extb', l)) + '</p>';
+    h += ptnTag(e, l, 'p');
     h += '<div class="svc-when"><b>' + esc(e.time || tr('notime', l)) + '</b><span>' + esc(when) + '</span></div>';
     if (e.mod && e.mod.st === 'wait' && e.mod.ask && e.mod.ask.date) h += '<div class="svc-swap"><div><small>' + esc(tr('now', l)) + '</small><b>' + esc(cap(fmt(e.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.time ? '<b class="t">' + esc(e.time) + '</b>' : '') + '</div><i aria-hidden="true">→</i><div class="ask"><small>' + esc(tr('ask', l)) + '</small><b>' + esc(cap(fmt(e.mod.ask.date, l, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</b>' + (e.mod.ask.time ? '<b class="t">' + esc(e.mod.ask.time) + '</b>' : '') + '</div></div>';
     if (isRide(e)) h += '<ol class="svc-route"><li>' + esc(e.from || '') + '</li><li>' + esc(e.to || '') + '</li></ol>';
@@ -82,11 +84,12 @@
     return h + (a ? '<footer class="svc-acts">' + a + '</footer>' : '') + '</article>';
   }
 
-  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
+  function ptnTag(e, l, el) { return e.ptn ? '<' + el + ' class="svc-ptn ' + esc(e.ptn.st) + '">' + esc(tr('ptn_' + e.ptn.st, l)) + (e.ptn.who ? ' · ' + esc(e.ptn.who) : '') + '</' + el + '>' : ''; }
+  function stCls(e) { return (e.ext ? ' ext' : '') + (e.ptn ? ' ptn ptn-' + e.ptn.st : '') + (e.ghost ? ' ghost' : '') + (e.state === 'done' ? ' fin' : '') + (e.mod && e.mod.st === 'wait' ? ' wait' : '') + (e.dim ? ' dim' : ''); }
   /* Ligne de liste : heure, type, trajet, client ; à droite le chauffeur, ou un avis (o.chip) */
   function listItem(e, o, sel) {
     var l = o.lang || 'fr', k = kc(e), people = { en: 'people', ar: 'أشخاص' }[l] || 'pers.', chip = o.chip ? o.chip(e) : '';
-    return '<button type="button" class="svc-i' + stCls(e) + (sel ? ' sel' : '') + '" data-ev="' + esc(e.id) + '" style="--k:' + KINDS[k] + '"><time>' + esc(e.time || '—') + '</time><span class="svc-im"><small>' + esc(tr(k, l)) + (e.ext ? '<i class="svc-dcr">' + esc(tr('ext', l)) + '</i>' : '') + (e.ghost ? '<i class="svc-dcr as">' + esc(tr('asked', l)) + '</i>' : '') + chip + '</small><b>' + (isRide(e) ? '<u>' + esc(place(e.from)) + '</u><u class="to">' + esc(place(e.to)) + '</u>' : esc(title(e))) + '</b><span>' + esc([e.client, e.pax ? e.pax + ' ' + people : '', e.flight].filter(Boolean).join(' · ')) + '</span></span>'
+    return '<button type="button" class="svc-i' + stCls(e) + (sel ? ' sel' : '') + '" data-ev="' + esc(e.id) + '" style="--k:' + KINDS[k] + '"><time>' + esc(e.time || '—') + '</time><span class="svc-im"><small>' + esc(tr(k, l)) + (e.ext ? '<i class="svc-dcr">' + esc(tr('ext', l)) + '</i>' : '') + (e.ghost ? '<i class="svc-dcr as">' + esc(tr('asked', l)) + '</i>' : '') + ptnTag(e, l, 'i') + chip + '</small><b>' + (isRide(e) ? '<u>' + esc(place(e.from)) + '</u><u class="to">' + esc(place(e.to)) + '</u>' : esc(title(e))) + '</b><span>' + esc([e.client, e.pax ? e.pax + ' ' + people : '', e.flight].filter(Boolean).join(' · ')) + '</span></span>'
       + (o.who === false ? '' : e.who ? '<span class="svc-av" style="--w:' + esc(e.whoc || '#555') + '" title="' + esc(e.who) + '">' + esc(e.who.charAt(0).toUpperCase()) + '</span>' : k === 'ci' || k === 'co' ? '' : '<span class="svc-av un" title="' + esc(tr('nowho', l)) + '">?</span>') + '</button>';
   }
   function calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
