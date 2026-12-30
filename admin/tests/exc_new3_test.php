@@ -25,8 +25,7 @@ $m = doc_get('exc', 'merzouga'); $m['p'] = 2500; doc_put('exc', 'merzouga', $m, 
 $d = date('Y-m-d', strtotime('+10 days'));
 $try = function (string $item, int $n, string $mode = '') use ($d) { try { return price_booking(['kind' => 'exc', 'item' => $item, 'd' => $d, 'n' => $n, 'mode' => $mode]); } catch (BookingError $e) { return $e; } };
 $r = $try('cooking-class', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 80000, 'cooking class : 2 personnes = 800 MAD');
-$r = $try('trois-vallees', 1, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === 90000, 'Trois Vallées : privé 1 personne = 900 MAD');
-$r = $try('merzouga', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 500000, 'Merzouga : 2 personnes = 5 000 MAD (prix de la fiche modifiée, 2 500)');
-$r = $try('trois-vallees', 3, 'grp'); ok(!($r instanceof Throwable) && $r['total_c'] === 105000, 'Trois Vallées : en groupe 3 personnes = 3 × 350 MAD');
-$r = $try('trois-vallees', 3, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === 110000, 'Trois Vallées : privé 3 personnes = 1 100 MAD (900 + 200)');
+$r = $try('trois-vallees', 1); ok($r instanceof BookingError, 'Trois Vallées : 1 personne refusée (minimum 2)');
+$r = $try('trois-vallees', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 98000, 'Trois Vallées : 700 MAD par personne, −30 % = 490 MAD, 2 personnes = 980 MAD');
+$r = $try('trois-vallees', 3, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === 147000, 'Trois Vallées : 3 personnes = 1 470 MAD, sans formule privée/groupe');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);

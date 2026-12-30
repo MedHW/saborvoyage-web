@@ -13,7 +13,7 @@ Lo pidió Mohamed el 30-12. No dio precios ni duraciones: dijo que se estimaran 
 ## Cambios de contenido (fotos, textos y precios)
 Valores ESTIMADOS, provisionales. En la web real y en essai se crean al publicar (pantalla Admin > Contenu > Excursions). Antes: no existían.
 - Cooking class: 3 h, 400 MAD por persona, 4 fotos (té a la menta, tajine, especias y zoco de Marrakech).
-- Trois Vallées: 12 h, en grupo 350 MAD por persona o privada 900 MAD fijos para 1-2 personas y 200 MAD por viajero de más (como Ourika y Ouzoud); 4 fotos de pueblos y montañas del Alto Atlas.
+- Trois Vallées (datos reales de Mohamed, 30-12): 12 h, 700 MAD por persona, mínimo 2 personas, sin modalidad grupo/privada, salidas todos los días, oferta del 30 % (490 MAD por persona) sin fecha de fin. 4 fotos de pueblos y montañas del Alto Atlas.
 - Merzouga: 3 días y 2 noches (hotel en el Sur la primera, tienda en las dunas la segunda), 2 200 MAD por persona en un solo precio; 4 fotos reales de las dunas del Erg Chebbi.
 Qué incluye cada una también es una suposición: Badr debe confirmarlo.
 
@@ -29,9 +29,9 @@ Cooking class: Thibaut Démare, Donna McNiel, patrick janicek, cattan2011. Trois
 Las fotos de los valles son del Alto Atlas en general, no de un valle concreto; las de cocina no son de una escuela concreta.
 
 ## Pendiente: lista corta para Badr
-1. Precios, duraciones y qué incluye cada actividad (todo estimado).
+1. Cooking class y Merzouga: precios, duraciones y qué incluyen (estimados). Trois Vallées ya tiene precio real.
 2. Cooking class: lugar, si hay recogida y mínimo de personas. El programa (té, tajine, comida) es el que pidió Mohamed.
-3. Trois Vallées: cuáles son las tres vallées y el programa real (ahora es genérico).
+3. Trois Vallées: cuáles son las tres vallées, el programa real (ahora es genérico) y hasta cuándo dura la oferta del 30 %.
 4. Merzouga: ruta propuesta Marrakech, Tichka y Aït-Ben-Haddou, noche en el valle del Dadès, gargantas del Todra, Merzouga con noche en tienda, vuelta el tercer día. Confirmar la ruta y que el último día (unos 550 km) es aceptable; confirmar dónde se duerme la primera noche.
 5. Cambiar las fotos por propias cuando las haya.
 6. Las traducciones a los cinco idiomas nuevos y al árabe siguen pendientes de revisión nativa.
