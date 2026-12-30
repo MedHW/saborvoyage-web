@@ -768,6 +768,13 @@ ok($j($ka, 'cico', ['ev' => $rA, 'd' => $day])[0] === 409, 'ya confirmado: no se
 ok(q("SELECT 1 FROM audit WHERE action='app_cico'")->fetch() !== false, 'confirmación en el registro de actividad');
 foreach (['coordi' => 'coordinación sin permiso', 'chofer' => 'chófer', 'dir2' => 'dirección (no es su tarea)'] as $w => $lbl) { $x = app($w); ok(in_array($j($x, 'cico', ['ev' => $rA . '-co', 'd' => gmdate('Y-m-d', strtotime($day) + 86400)])[0], [403, 404], true), "$lbl no confirma check-in/out"); }
 ok(!q("SELECT 1 FROM app_svc WHERE ev=?", [$rA . '-co'])->fetch(), 'nadie sin permiso dejó marca de check-out');
+/* Guesser para coordinación (30-dic): solo con la casilla «gs» y solo en la app; sin ella, o tras bajar de rango, 403 */
+$ka = app('khad'); [$c0] = $ka->go("$C/app/api/guesser"); ok($c0 === 403, 'Guesser · Khadija sin casilla → 403');
+q("UPDATE cal_users SET gs=1 WHERE username='khad'"); $ka = app('khad'); [, , $dj] = $ka->go("$C/app/api/day"); [$c1, , $gj] = $ka->go("$C/app/api/guesser");
+ok(in_array('gs', $dj['tabs'] ?? [], true) && $c1 === 200 && count($gj['days'] ?? []) === 365, 'Guesser · Khadija con casilla: botón y datos');
+ok($ka->go("$C/app/api/admin/link", ['_json' => true])[0] === 403 && admin('khad')->go("$A/guesser/data")[0] !== 200 && admin('khad')->go("$A/stats")[0] !== 200, 'Guesser · Khadija con casilla: sin pestaña Admin ni estadísticas');
+q("UPDATE cal_users SET level='view' WHERE username='khad'"); [$c2] = app('khad')->go("$C/app/api/guesser"); ok($c2 === 403, 'Guesser · en solo lectura se cierra');
+q("UPDATE cal_users SET level='edit', gs=0 WHERE username='khad'"); [$c3] = app('khad')->go("$C/app/api/guesser"); ok($c3 === 403, 'Guesser · casilla quitada → 403');
 $tid = $uid('cal_users', 'khad'); ok($j($ka, 'team/pw', ['id' => $tid, 'password' => 'otra-clave-99'])[0] >= 400 && $j($ka, 'driver/create', ['name' => 'Aa Bb', 'username' => 'aabb', 'password' => 'clave-larga-ok-1'])[0] === 403 && $ka->go("$C/app/api/reviews")[0] === 403, 'Khadija: sin cuentas, sin validar el trabajo de chóferes');
 /* ---------- Ficha de un apartamento: info propia (descripción, repère, posición) ---------- */
 $accDoc = fn() => doc_get('acc', 'majorelle');
