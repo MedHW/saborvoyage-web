@@ -82,7 +82,7 @@ function bu_invoices(array $u): never {
       . $sel('city', array_combine($cities, $cities) ?: [], $f['city'], 'Toutes les villes') . $sel('item', array_column($items, 'item_label', 'item_key'), $f['item'], 'Tous les logements / services')
       . $sel('kind', B_KIND, $f['kind'], 'Tous les types') . $sel('type', ['FA' => 'Factures', 'AV' => 'Avoirs'], $f['type'], 'Factures et avoirs')
       . '<label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label><button class="sv-btn ghost">Filtrer</button> '
-      . (can_edit($u) ? '<a class="sv-btn ghost" href="/bureaucratie/factures.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
+      . (can_edit($u) && ($u['role'] ?? '') !== 'gestion' ? '<a class="sv-btn ghost" href="/bureaucratie/factures.csv' . ($qs ? '?' . $qs : '') . '">Exporter CSV</a>' : '') . '</form>'
       . '<p class="hint">' . $tot . ' document(s). Les totaux portent sur le filtre en cours. Une facture émise ne se modifie jamais : on la corrige par un avoir.</p>'
       . '<div class="tw"><table class="lg"><thead><tr><th>Document</th><th>Réservation</th><th>Client</th><th>Service</th><th class="num">HT</th><th class="num">TVA</th><th class="num">TTC</th><th></th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="8" class="mute">Aucune facture.</td></tr>') . '</tbody></table></div>'
       . '<p class="pg">' . ($pg > 1 ? '<a href="?p=' . ($pg - 1) . '&' . h($qs) . '">← Plus récent</a> ' : '') . ($pg * $per < $tot ? '<a href="?p=' . ($pg + 1) . '&' . h($qs) . '">Plus ancien →</a>' : '') . '</p>');

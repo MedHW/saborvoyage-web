@@ -17,7 +17,7 @@ function n3_i(string $k, int $s = 20): string { return '<svg viewBox="0 0 24 24"
 /** Arbre du menu pour CE compte : [id, nom, [[section, [[href, onglet, pastille], …]], …]]. Rien d'interdit n'y figure. */
 function n3_tree(array $u): array {
     $role = (string)($u['role'] ?? ''); $own = $role === 'owner'; $rcp = $role === 'reception';
-    $can = fn(string $p) => sup_allows($u, sup_section_of($p)) && rcp_page($u, $p);
+    $can = fn(string $p) => sup_allows($u, sup_section_of($p)) && rcp_page($u, $p) && gst_page($u, $p);
     $n = function (string $p, callable $f) use ($can) { if (!$can($p)) return 0; try { return (int)$f(); } catch (Throwable $e) { return 0; } };
     $t = fn(string $href, string $label, int $badge = 0, bool $ok = true) => $ok && $can($href) ? [$href, $label, $badge] : null;
     $tree = [

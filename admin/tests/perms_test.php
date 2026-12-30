@@ -28,7 +28,7 @@ doc_put('exc', 'att-px', ['n' => 'Attraction PX', 'p' => 321, 't' => 'att', 'o' 
 const PW = 'clave-de-prueba-1'; $now = gmdate('Y-m-d H:i:s');
 $adm = function (string $u, string $role, ?string $scope = null) use ($now) { q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$u, ucfirst($u), $role, pw_hash(PW), $now, $scope]); };
 $cu = function (string $u, string $role, string $cals = '', string $level = 'view', string $scope = '') use ($now) { q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$u, ucfirst($u), pw_hash(PW), $cals, $level, 0, $role, $scope, $now]); };
-$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception');
+$adm('jefe', 'owner'); $adm('gestor', 'manager'); $adm('lector', 'viewer'); $adm('soloresa', 'viewer', 'resa'); $adm('nada', 'viewer', '-'); $adm('recep', 'reception'); $adm('gest', 'gestion');
 $cu('mohamed', 'boss', 'tr,ex,ac', 'edit'); $cu('recep.app', 'boss', 'tr,ex,ac', 'edit'); $cu('coordi', 'coord', 'tr', 'edit');
 $cu('chofer', 'driver'); $cu('otro', 'driver'); $cu('vehdrv', 'driver'); $cu('lidercoch', 'driver'); veh_schema(); db()->exec("UPDATE cal_users SET fleet=1 WHERE username='lidercoch'");
 /* ---------- Reservas con marcas fáciles de buscar ---------- */
@@ -84,12 +84,26 @@ $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
     'soloresa' => ['/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
+    'gest' => ['/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements'],
     'nada' => [],
 ];
 foreach ($open as $as => $yes) { $b = admin($as);
     foreach ($pages as $p) { [$c, $t] = $b->go($A . $p); ok(in_array($p, $yes, true) ? $c === 200 : $c !== 200, "admin · $as · $p → $c"); if (!in_array($p, $yes, true)) ok(leaks($t) === '' && !str_contains($t, 'Dupont'), "admin · $as · $p sin datos en la negativa"); } }
 /* Menú: cada enlace que ve un rol se abre (200) y lo que no puede abrir no aparece; dinero recibido solo dirección, notificaciones de pago solo propietario */
 $menu = fn(Nav $b, string $p) => preg_match('~<header class="n3">.*?</dialog>~s', $b->go($A . $p)[1], $m) && preg_match_all('~href="(/[^"]*)"~', $m[0], $h) ? array_values(array_unique($h[1])) : [];
+/* Gestion (30-dic, Khadija y Yassine): lo suyo abre; lo demás, cerrado en el servidor, también por POST/PUT */
+$gg = admin('gest'); $gl = $menu($gg, '/'); ok(count($gl) > 0, 'gestion · tiene menú');
+foreach ($gl as $l) if ($l !== '/logout') ok(($c = $gg->go($A . $l)[0]) === 200, "gestion · menú · $l se abre ($c)");
+foreach (['/stats', '/users', '/contenu', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/chauffeur', '/location', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/exc/agafay'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
+ok(str_contains($gg->go("$A/")[1], 'Réservations') && $gg->go("$A/")[0] === 200, 'gestion · inicio sencillo');
+$tkg = $gg->csrf("$A/reservations/$rT"); $st0 = q('SELECT status, paid_c, note FROM bookings WHERE ref=?', [$rT])->fetch();
+foreach ([['do' => 'balance', 'how' => 'cash'], ['do' => 'cancel'], ['do' => 'refund'], ['do' => 'done'], ['do' => 'remind'], ['do' => 'mark_test'], ['do' => 'invoice']] as $pb) ok($gg->go("$A/reservations/$rT", $pb + ['csrf' => $tkg])[0] === 403, 'gestion · POST cerrado: ' . $pb['do']);
+$st1 = q('SELECT status, paid_c FROM bookings WHERE ref=?', [$rT])->fetch(); ok($st1['status'] === $st0['status'] && (int)$st1['paid_c'] === (int)$st0['paid_c'], 'gestion · la reserva no cambió de estado ni de cobro');
+ok($gg->go("$A/reservations/$rT", ['do' => 'note', 'note' => 'nota gestion', 'csrf' => $tkg])[0] === 303 && q('SELECT note FROM bookings WHERE ref=?', [$rT])->fetch()['note'] === 'nota gestion', 'gestion · puede dejar una nota interna');
+foreach (['/users/new', '/api/upload', '/api/doc/exc/agafay', '/promos', '/bureaucratie/facture/FA-2026-001', '/encaissements', '/stats', '/appartements/reglages', '/appartements/planifier', '/vehicules'] as $pp) ok($gg->go($A . $pp, ['do' => 'x', 'csrf' => $tkg])[0] === 403, "gestion · POST $pp cerrado");
+ok($gg->put("$A/api/doc/exc/agafay", ['n' => 'x'], $tkg)[0] === 403, 'gestion · PUT de documentos cerrado');
+[$cg1, $tg1] = $gg->go("$A/guesser/data"); ok($cg1 === 200 && str_contains($tg1, 'days'), 'gestion · Guesser abre');
+ok(admin('gestor')->go("$A/guesser/data")[0] === 403, 'gestion · el gestor normal sigue sin Guesser');
 foreach (['jefe' => '/', 'gestor' => '/', 'lector' => '/', 'soloresa' => '/', 'nada' => '/account', 'recep' => '/contenu'] as $as => $from) {
     $b = admin($as); $links = $menu($b, $from); ok(count($links) > 0, "menú · $as tiene menú");
     foreach ($links as $l) if ($l !== '/logout' && !($as === 'nada' && $l === '/')) ok(($c = $b->go($A . $l)[0]) === 200 || ($l === '/trajets' && $c === 302), "menú · $as · $l se abre ($c)");

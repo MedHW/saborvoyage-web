@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* Véhicules (/vehicules), réservé à la direction (propriétaires) : la même liste que dans l'application (vehicle.php).
    Ajout, modification, retrait. Retirer désactive la voiture : son historique reste. */
 function cars_route(array $u, string $path, string $method): never {
-    if (($u['role'] ?? '') !== 'owner') { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée à la direction.</p>'); }
+    if (($u['role'] ?? '') !== 'owner' && !(($u['role'] ?? '') === 'gestion' && $method === 'GET')) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée à la direction.</p>'); }
     ensure_tc_schema(); ensure_app_schema(); veh_schema(); ensure_task_schema();
     if ($path !== '/vehicules') { http_response_code(404); shell($u, 'cars', 'Introuvable', '<p>Page introuvable.</p>'); }
     $msg = '';

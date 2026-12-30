@@ -166,7 +166,7 @@ function resa_list(array $u): never {
       . '<form class="rs-flt" method="get">' . ($f['s'] !== '' ? '<input type="hidden" name="s" value="' . h($f['s']) . '">' : '')
       . '<input class="q" type="search" name="q" placeholder="Rechercher : nom, référence, téléphone, e-mail…" value="' . h($f['q']) . '"><select name="k" aria-label="Type">' . $opt(B_KIND, $f['k'], 'Tous les services') . '</select>'
       . '<button class="sv-btn">Filtrer</button>'
-      . (can_edit($u) ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '')
+      . (can_edit($u) && ($u['role'] ?? '') !== 'gestion' ? '<a class="sv-btn ghost" href="/reservations.csv' . ($qs ? '?' . h($qs) : '') . '">Exporter (CSV)</a>' : '')
       . '<details class="rs-more"' . ($f['from'] !== '' || $f['to'] !== '' || $f['test'] ? ' open' : '') . '><summary>Plus de filtres</summary><div class="rs-dates"><label>Créée du <input type="date" name="from" value="' . h($f['from']) . '"></label><label>au <input type="date" name="to" value="' . h($f['to']) . '"></label><label class="chk"><input type="checkbox" name="test" value="1"' . ($f['test'] ? ' checked' : '') . '> Afficher les tests</label></div></details></form>'
       . '<p class="rs-count">' . $tot . ' réservation' . ($tot > 1 ? 's' : '') . '</p>'
       . ($tot ? '<div class="rs-list"><div class="rs-hd"><span>Réservation</span><span>Client</span><span>Service</span><span>Date</span><span>Montant</span><span>État</span></div>' . $rows . '</div>' : $empty) . $pager . '</div>' . rs_js());

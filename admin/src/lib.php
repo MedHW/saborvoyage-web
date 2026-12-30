@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception', 'gestion' => 'Gestion'];
 const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }
@@ -118,7 +118,7 @@ function sess_pw_ok(string $k, array $u): bool {
     if (!isset($_SESSION[$k])) { $_SESSION[$k] = pw_mark($u); return true; }   // sessions ouvertes avant cette version
     return hash_equals((string)$_SESSION[$k], pw_mark($u));
 }
-function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception'], true); }
+function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception', 'gestion'], true); }
 
 /* ---------- Registro de actividad ---------- */
 function audit(string $action, ?array $u, string $kind = '', string $ref = '', string $detail = ''): void {

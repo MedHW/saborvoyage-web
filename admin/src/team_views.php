@@ -11,6 +11,7 @@ declare(strict_types=1);
 const TM_GROUPS = [
     'admin'   => ['Propriétaires', 'Accès complet, comptes compris. Seul un propriétaire peut en créer un.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
+    'gestion' => ['Gestion', 'Réservations et ce qui reste à payer, factures, état des véhicules et des appartements, chauffeurs à attribuer, Guesser. Rien d\'autre.'],
     'reception' => ['Réception', 'Gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
@@ -19,7 +20,7 @@ const TM_GROUPS = [
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'gestion' => 'Gestion', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
@@ -57,7 +58,7 @@ function tm_page(array $u, string $title, string $body, string $crumb = ''): nev
 
 /** Rôle « interface » d'une ligne : [type a|c, clé de groupe]. */
 function tm_group(string $type, array $r): string {
-    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : 'admin');
+    if ($type === 'a') return $r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : ($r['role'] === 'gestion' ? 'gestion' : 'admin'));
     return tc_role($r);
 }
 /** Éléments (id => nom) que peut gérer un gestionnaire de logements (acc) ou d'excursions (exc). */
@@ -161,7 +162,7 @@ function tm_role_matrix(): array {
 }
 function tm_roles_page(array $u): never {
     $mat = tm_role_matrix(); $mem = [];
-    foreach (q('SELECT * FROM users WHERE active=1 ORDER BY id')->fetchAll() as $r) $mem[$r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : ($r['role'] === 'manager' ? 'manager' : 'admin'))][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+    foreach (q('SELECT * FROM users WHERE active=1 ORDER BY id')->fetchAll() as $r) $mem[$r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : ($r['role'] === 'gestion' ? 'gestion' : ($r['role'] === 'manager' ? 'manager' : 'admin')))][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
     foreach (q('SELECT * FROM cal_users WHERE active=1 ORDER BY name')->fetchAll() as $r) if (!rcp_locked_cal($r)) $mem[tc_role($r) === 'driver' && (int)($r['fleet'] ?? 0) === 1 ? 'fleet' : tc_role($r)][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
     $li = fn(array $a, string $none) => $a ? implode('', array_map(fn($x) => '<span class="sv-tm-b on">' . h($x) . '</span>', $a)) : '<span class="sv-tm-none">' . h($none) . '</span>';
     $o = '<p class="hint">Ce tableau se calcule avec les barrières réelles du serveur : ce qui est écrit ici est exactement ce que chaque personne peut ouvrir. Seul l\'administrateur voit tout.</p><style>.rm{display:grid;gap:14px;margin-top:14px}.rm section{border:1px solid var(--line);padding:14px 16px;background:var(--surface)}.rm h2{margin:0 0 2px;font-size:17px}.rm .d{color:var(--mute);font-size:13.5px;margin:0 0 10px}.rm dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;margin:0}.rm dt{color:var(--mute);font-size:13px;padding-top:3px}.rm dd{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rm .n{font-size:13px;color:var(--mute);margin:10px 0 0}@media(max-width:600px){.rm dl{grid-template-columns:1fr}.rm dt{padding:0}}</style><div class="rm">';
@@ -338,9 +339,9 @@ function team_route(array $u, string $path, string $method): never {
                 if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) tm_back($here, 'err', 'Cet utilisateur existe déjà.');
             }
             $now = gmdate('Y-m-d H:i:s'); $photoFile = $_FILES['photo'] ?? null;
-            if ($g === 'admin' || $g === 'support' || $g === 'reception') {
+            if ($g === 'admin' || $g === 'support' || $g === 'reception' || $g === 'gestion') {
                 $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : null;
-                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : ($g === 'reception' ? 'reception' : 'viewer'), pw_hash($pw), $now, $sc]);
+                q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : ($g === 'reception' ? 'reception' : ($g === 'gestion' ? 'gestion' : 'viewer')), pw_hash($pw), $now, $sc]);
                 if ($g === 'reception') {   // même personne dans l'application : direction sans accès aux chiffres, avec le même mot de passe
                     $ua = $un . '.app';
                     if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), 'tr,ex,ac', 'edit', 0, 'boss', '', $now]);

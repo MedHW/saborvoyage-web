@@ -20,7 +20,7 @@ function sup_scope(array $u): ?array {
 function sup_allows(array $u, string $section): bool {
     if ($section === '') return true;
     if ($section === '#owner') return ($u['role'] ?? '') === 'owner';
-    if ($section === '#dir') return in_array($u['role'] ?? '', ['owner', 'manager'], true);   // dossiers des services : manifestes, montants, pourboires
+    if ($section === '#dir') return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true);   // dossiers des services : manifestes, montants, pourboires
     $sc = sup_scope($u);   // '#team' : travail interne, jamais pour un compte limité à des sections
     return $sc === null || in_array($section, $sc, true);
 }
@@ -96,3 +96,42 @@ function sup_gate(array $u, string $path): void {
     shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>');
 }
 
+
+/* ---------- Gestion (30-déc, Khadija et Yassine) : même logique que la réception, fermé par défaut ----------
+   Ils ouvrent seulement : réservations (lecture, note interne, attribuer un chauffeur), ce qui reste à payer, factures (voir, télécharger),
+   véhicules (lecture), appartements (état, problèmes), calendrier (attribuer), Guesser. Tout le reste est refusé par le serveur : comptes, argent encaissé,
+   remboursements, avoirs, exports, statistiques, publicité, promos, contenu, recherche globale. */
+function gst_page(array $u, string $path, string $method = 'GET'): bool {
+    if (($u['role'] ?? '') !== 'gestion') return true;
+    static $get = ['/', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
+        '/guesser', '/guesser/data', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/account', '/logout'];
+    if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
+    if ($method !== 'POST') return false;
+    $do = (string)($_POST['do'] ?? '');
+    if (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path)) return $do === 'note';
+    if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/chauffeur$#', $path)) return true;
+    if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;
+    if ($path === '/appartements/fiche') return in_array($do, ['solve', 'task', 'block'], true);
+    if ($path === '/appartements/tache') return in_array($do, ['assign', 'void'], true);
+    return false;
+}
+function gst_home(array $u): never {
+    $c = fn($href, $t, $d) => '<a class="sv-tm-role-card" href="' . $href . '"><b>' . h($t) . '</b><span>' . h($d) . '</span></a>';
+    shell($u, 'home', 'Accueil', '<h1>Bonjour ' . h(trim((string)$u['name']) !== '' ? (string)$u['name'] : (string)$u['username']) . '</h1><div class="sv-tm-roles">'
+        . $c('/reservations', 'Réservations', 'Les nouvelles réservations, ce qui reste à payer, le chauffeur à attribuer.')
+        . $c('/encaissements', 'À encaisser', 'Ce que chaque client doit encore payer.')
+        . $c('/bureaucratie/factures', 'Factures', 'Voir et télécharger les factures.')
+        . $c('/calendriers', 'Calendrier', 'Les services du jour et les chauffeurs.')
+        . $c('/appartements', 'Appartements', 'Propre, prêt, à nettoyer, problèmes.')
+        . $c('/vehicules', 'Véhicules', 'L\'état de chaque voiture.')
+        . $c('/guesser', 'Guesser', 'L\'affluence touristique, jour par jour.') . '</div>');
+}
+function gst_gate(array $u, string $path, string $method): void {
+    if (($u['role'] ?? '') !== 'gestion') return;
+    if (str_starts_with($path, '/passkey/')) return;
+    if ($path === '/' && $method === 'GET') gst_home($u);
+    if (gst_page($u, $path, $method)) return;
+    if (str_starts_with($path, '/api/') || str_ends_with($path, '.json') || $method !== 'GET') json_out(['error' => 'forbidden'], 403);
+    http_response_code(403);
+    shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Votre compte n\'a pas accès à cette section.</p>');
+}

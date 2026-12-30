@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 function admcal_money(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
 /** Attribuer un chauffeur (ou, pour un check-in / check-out, un gestionnaire de logements) : direction seulement, même logique et mêmes avis que dans l'application. */
-function admcal_can_assign(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function admcal_can_assign(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function admcal_assign_api(array $u): never {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);

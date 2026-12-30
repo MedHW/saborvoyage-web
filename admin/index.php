@@ -399,6 +399,7 @@ if ($path === '/live.json') {
 team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);
+gst_gate($u, $path, $method);
 if (str_starts_with($path, '/passkey/') && $method === 'POST') {
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
     if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'Session expirée.'], 403);
