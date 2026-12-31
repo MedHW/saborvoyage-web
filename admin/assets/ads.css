@@ -158,3 +158,12 @@
   .ad-form,.ad-form.wide{grid-template-columns:1fr 1fr}.ad-form.wide .ad-f:first-of-type{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.ad-cmp-t i{transition:none}}
+/* premier pas */
+.ad-start{margin-top:14px;background:var(--surface);border:1px solid var(--ink);border-radius:var(--rl);padding:20px;display:grid;gap:16px;margin-bottom:18px}
+.ad-start-h h2{margin:0;font-size:18px}.ad-start-h p{margin:4px 0 0;color:var(--mute);font-size:14.5px}
+.ad-start ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ad-start li{display:flex;gap:12px;background:var(--paper);border-radius:var(--r);padding:14px}
+.ad-start li i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-style:normal;font-weight:700;font-size:13.5px;display:grid;place-items:center}
+.ad-start li b{display:block;font-size:14.5px}.ad-start li span{display:block;color:var(--mute);font-size:13.5px;line-height:1.4;margin-top:2px}
+.ad-start .ad-act small{color:var(--mute);font-size:13px}
+@media(max-width:860px){.ad-start ol{grid-template-columns:1fr}}
