@@ -46,8 +46,7 @@ require __DIR__ . '/src/day.php';
 require __DIR__ . '/src/partners.php';
 require __DIR__ . '/src/assign.php';
 require __DIR__ . '/src/passkey.php';
-register_shutdown_function('pk_seed_admins');
-register_shutdown_function('rcp_rename_khadija');   // crea «admin2» (Mohamed) una sola vez
+if (hourly('seed')) { register_shutdown_function('pk_seed_admins'); register_shutdown_function('rcp_rename_khadija'); }   // crea «admin2» (Mohamed) una sola vez ; basta mirarlo una vez por hora
 require __DIR__ . '/src/tgdrv.php';
 require __DIR__ . '/src/bank.php';
 require __DIR__ . '/src/team_views.php';
@@ -58,18 +57,24 @@ if (!is_file(conf_file())) { header('Location: /install.php'); exit; }
 $path = '/' . trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/', '/');
 $method = $_SERVER['REQUEST_METHOD'];
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-start_session();
+/* Sesión: los visitantes de la web pública (catálogo, disponibilidad, estadísticas, reservas, pago…) no la necesitan. Abrir una por visita dejaba un archivo vacío por
+   cada llamada (durante 30 días) y una cookie inútil que además impide cualquier caché. Solo se abre si la petición ya trae la cookie del equipo;
+   si una ruta pública cae al panel (p. ej. una dirección inventada), me() la abre entonces, como siempre. */
+if (isset($_COOKIE['svadm']) || !preg_match('#^/(api/(catalogue|avail|places|distance|stat|pay/methods|promo/check|rent/terms|essai/access|avis/import|rv/.+|mod/.+|p/[A-Za-z0-9_-]+|t/[A-Za-z0-9_-]+|booking(/.+)?)|pay/(go|notify)/.+)$#', $path)) start_session();
 
 /* ---------- API publica (solo lectura, para saborvoyage.com) ---------- */
 if ($path === '/api/catalogue') {
-    $allowed = array_map('trim', explode(',', cfg()['cors'] ?? 'https://saborvoyage.com,https://www.saborvoyage.com'));
-    if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
-    header('Cache-Control: public, max-age=60');
+    /* Datos públicos de solo lectura, sin credenciales: «*» permite que una caché intermedia (Cloudflare) guarde UNA copia válida para saborvoyage.com y www. */
+    header('Access-Control-Allow-Origin: *');
+    header('Cache-Control: public, max-age=60, s-maxage=60, stale-while-revalidate=120');
     ical_lazy();
-    $d = catalogue();
+    $body = catalogue_json();
+    $etag = '"' . substr(md5($body), 0, 16) . '"';
+    header('ETag: ' . $etag);
+    if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) { http_response_code(304); exit; }
     http_response_code(200);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
+    echo $body; exit;
 }
 
 /* ---------- API publica: disponibilidad de un apartamento (calendario de la ficha) ---------- */
@@ -79,7 +84,8 @@ if ($path === '/api/avail') {
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     header('Cache-Control: no-store');
     $acc = (string)($_GET['acc'] ?? ''); $unit = (string)($_GET['unit'] ?? ''); $ok = false;
-    foreach (doc_all()['acc'] as $r) if (($r['id'] ?? '') === $acc) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $unit) $ok = true;
+    $ad = $acc !== '' ? doc_get('acc', $acc) : null;   // una sola consulta, no el catálogo entero
+    foreach ($ad['units'] ?? [] as $u) if (($u['id'] ?? '') === $unit) $ok = true;
     if (!$ok) json_out(['error' => 'unknown'], 404);
     json_out(avail_public($acc, $unit));
 }
@@ -91,7 +97,7 @@ if ($path === '/api/places') {
     if ($origin && in_array($origin, $allowed, true)) { header("Access-Control-Allow-Origin: $origin"); header('Vary: Origin'); }
     header('Cache-Control: no-store');
     require_once __DIR__ . '/src/booking.php';
-    $x = null; foreach (doc_all()['exc'] as $e) if (is_string($_GET['exc'] ?? null) && $e['id'] === $_GET['exc']) $x = $e;
+    $x = null; if (is_string($_GET['exc'] ?? null) && $_GET['exc'] !== '' && ($xd = doc_get('exc', $_GET['exc']))) $x = ['id' => $_GET['exc']] + $xd;
     if (!$x) json_out(['error' => 'unknown'], 404);
     json_out(exc_places_public($x));
 }

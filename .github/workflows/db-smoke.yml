@@ -58,6 +58,8 @@ jobs:
         run: php admin/tests/appshell_test.php
       - name: Frein de requêtes (429)
         run: php admin/tests/ratelimit_test.php
+      - name: Charge (sans session publique, catalogue en copie, dernière place)
+        run: php admin/tests/scale_test.php
       - name: Clients (agrégats et page)
         run: php admin/tests/clients_test.php
       - name: Avisos Telegram (servidor simulado) y calendarios de reservas
