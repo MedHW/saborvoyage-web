@@ -57,8 +57,8 @@ final class Nav {   // un navegador: conserva sus cookies
     private $ch;
     function __construct() { $this->ch = curl_init(); curl_setopt_array($this->ch, [CURLOPT_COOKIEFILE => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_PROXY => '']); }
     function go(string $url, $body = null): array {
-        $j = is_array($body) && ($body['_json'] ?? false); unset($body['_json']);
-        curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_HTTPHEADER => $j ? ['Content-Type: application/json', 'X-SV-App: 1'] : []]);
+        $j = is_array($body) && ($body['_json'] ?? false); unset($body['_json']); $xh = is_array($body) ? (array)($body['_hdr'] ?? []) : []; if (is_array($body)) unset($body['_hdr']);
+        curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_HTTPHEADER => array_merge($j ? ['Content-Type: application/json', 'X-SV-App: 1'] : [], $xh)]);
         if ($body === null) curl_setopt($this->ch, CURLOPT_HTTPGET, true); else curl_setopt_array($this->ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $j ? json_encode($body ?: new stdClass) : http_build_query($body)]);
         $b = (string)curl_exec($this->ch); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
     }
@@ -1259,6 +1259,18 @@ $own->go("$A/users/c/$yid", ['do' => 'webopen', 'csrf' => $own->csrf("$A/users/c
 ok($yw && $yw['role'] === 'gestion' && $yw['pass_hash'] === $yh && $ya['username'] === 'yassx.app' && $ya['cals'] === $y0['cals'] && $ya['level'] === $y0['level'] && (int)$ya['tasks'] === (int)$y0['tasks'] && (int)$ya['cico'] === (int)$y0['cico'] && (int)$ya['gs'] === (int)$y0['gs'], 'cuatro roles · la Coordination antigua pasa a cuenta única sin cambiar sus derechos de app');
 app('yassx'); ok($code === 200, 'cuatro roles · sigue entrando en la app con el mismo usuario y clave'); $ywn = admin('yassx'); ok($ywn->go("$A/aujourdhui")[0] === 200 && $ywn->go("$A/stats")[0] !== 200 && $ywn->go("$A/users")[0] !== 200, 'cuatro roles · y en el admin entra solo como Coordination (nada más)');
 $own->go("$A/users/c/$yid", ['do' => 'webopen', 'csrf' => $own->csrf("$A/users/c/$yid")]); ok((int)q("SELECT COUNT(*) c FROM users WHERE username='yassx'")->fetch()['c'] === 1, 'cuatro roles · pulsar dos veces no duplica');
+/* ficha de una persona: clave con asteriscos, nunca una clave generada a la vista; cambiar desde la ventana (JSON) y guardar otros datos no toca la clave */
+$gidp = $uid('users', 'gemela'); [, $fh] = $jf->go("$A/users/a/$gidp");
+ok(str_contains($fh, '••••••••••') && str_contains($fh, 'data-pw-open') && !preg_match('/name="password"[^>]*value="[^"]/', $fh) && !str_contains($fh, 'Actualisez la page'), 'clave en la ficha · asteriscos y botón, sin clave generada a la vista');
+$h1 = q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash'];
+$jf->go("$A/users/a/$gidp", ['do' => 'save', 'name' => 'Gemela Dos', 'csrf' => $jf->csrf("$A/users/a/$gidp")]); $jf->go("$A/users/a/$gidp"); $jf->go("$A/users/a/$gidp");
+ok(q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash'] === $h1, 'clave en la ficha · guardar otros datos o recargar nunca cambia la clave');
+$tkj = $jf->csrf("$A/users/a/$gidp"); $X = ['_hdr' => ['X-Fetch: 1']];
+[$cb, $bb, $jb2] = $jf->go("$A/users/a/$gidp", ['do' => 'setpw', 'password' => 'corta', 'csrf' => $tkj] + $X); ok($cb === 422 && ($jb2['ok'] ?? null) === false && pw_ok('gemela-nueva-88', q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash']), "clave en la ficha · una clave corta se rechaza (JSON) y la anterior sigue valiendo ($cb)");
+[$cb, $bb, $jb2] = $jf->go("$A/users/a/$gidp", ['do' => 'setpw', 'password' => 'otra-clave-nueva-5', 'csrf' => $tkj] + $X); ok($cb === 200 && ($jb2['ok'] ?? null) === true && !str_contains($bb, 'otra-clave-nueva-5') && !str_contains($bb, 'pass_hash'), 'clave en la ficha · cambio desde la ventana: JSON ok y la respuesta no devuelve la clave');
+app('gemela', null, 'gemela-nueva-88'); ok($code !== 200, 'clave en la ficha · la clave vieja ya no vale'); app('gemela', null, 'otra-clave-nueva-5'); ok($code === 200, 'clave en la ficha · la nueva vale en la app'); ok(pw_ok('otra-clave-nueva-5', q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash']) && !str_contains(q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash'], 'otra-clave'), 'clave en la ficha · se guarda solo la huella cifrada, nunca en claro');
+foreach (['gestor', 'recep', 'lector'] as $as) { [$c] = admin($as)->go("$A/users/a/$gidp", ['do' => 'setpw', 'password' => 'intruso-clave-12', 'csrf' => 'x'] + $X); ok($c === 403 && pw_ok('otra-clave-nueva-5', q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash']), "clave en la ficha · $as no puede cambiarla ($c)"); }
+[, $nf] = $jf->go("$A/users/new?role=gestion"); preg_match('/<input[^>]*name="password"[^>]*>/', $nf, $pm); ok(isset($pm[0]) && substr_count($pm[0], 'value=') === 1 && preg_match('/value="[A-Za-z0-9]{10}"/', $pm[0]) === 1, 'alta · el campo de clave trae la clave generada (un solo atributo value; antes salía vacío)');
 /* chóferes y limpieza: solo la app; el admin web no los reconoce */
 foreach (['chofer', 'otro'] as $dv) { $wn = new Nav; $wn->go("$A/login", ['csrf' => $wn->csrf("$A/login"), 'username' => $dv, 'password' => PW]); ok($wn->go("$A/")[0] !== 200, "cuenta única · $dv no entra en el admin web"); }
 
