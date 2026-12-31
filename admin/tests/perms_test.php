@@ -108,6 +108,14 @@ $st1 = q('SELECT status, paid_c FROM bookings WHERE ref=?', [$rT])->fetch(); ok(
 ok($gg->go("$A/reservations/$rT", ['do' => 'note', 'note' => 'nota gestion', 'csrf' => $tkg])[0] === 303 && q('SELECT note FROM bookings WHERE ref=?', [$rT])->fetch()['note'] === 'nota gestion', 'gestion · puede dejar una nota interna');
 foreach (['/users/new', '/api/upload', '/api/doc/exc/agafay', '/promos', '/bureaucratie/facture/FA-2026-001', '/encaissements', '/stats', '/appartements/reglages', '/appartements/planifier', '/vehicules'] as $pp) ok($gg->go($A . $pp, ['do' => 'x', 'csrf' => $tkg])[0] === 403, "gestion · POST $pp cerrado");
 ok($gg->put("$A/api/doc/exc/agafay", ['n' => 'x'], $tkg)[0] === 403, 'gestion · PUT de documentos cerrado');
+/* interruptor «Désactiver tous les codes promo»: solo quien ya gestiona promos; el servidor lo decide */
+nt_meta_set('promo_off', '0');
+foreach (['gestion' => $gg, 'lector' => admin('lector')] as $w => $nv) { $nv->go("$A/promos", ['do' => 'pause', 'off' => '1', 'csrf' => $nv->csrf("$A/account") ?: 'x']); ok(nt_meta_get('promo_off') === '0', "promos · $w no puede apagar todos los códigos"); }
+$rp = admin('recep'); $rp->go("$A/promos", ['do' => 'pause', 'off' => '1', 'csrf' => $rp->csrf("$A/account") ?: 'x']); ok(nt_meta_get('promo_off') === '0', 'promos · recepción no puede apagar todos los códigos');
+$jp = admin('jefe'); $jp->go("$A/promos", ['do' => 'pause', 'off' => '1', 'csrf' => 'malo']); ok(nt_meta_get('promo_off') === '0', 'promos · sin token CSRF no se apaga');
+$jp->go("$A/promos", ['do' => 'pause', 'off' => '1', 'csrf' => $jp->csrf("$A/promos")]); ok(nt_meta_get('promo_off') === '1', 'promos · dirección puede apagar');
+ok(str_contains($jp->go("$A/promos")[1], 'Réactiver les codes promo'), 'promos · la pantalla muestra «Réactiver»');
+$jp->go("$A/promos", ['do' => 'pause', 'off' => '0', 'csrf' => $jp->csrf("$A/promos")]); ok(nt_meta_get('promo_off') === '0', 'promos · y volver a encender');
 [$cg1, $tg1] = $gg->go("$A/guesser/data"); ok($cg1 === 200 && str_contains($tg1, 'days'), 'gestion · Guesser abre');
 ok(admin('gestor')->go("$A/guesser/data")[0] === 403, 'gestion · el gestor normal sigue sin Guesser');
 /* Prix et pauses: fourchette fijada por el propietario, comprobada en el servidor */

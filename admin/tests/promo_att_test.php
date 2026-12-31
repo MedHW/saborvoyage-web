@@ -25,4 +25,15 @@ $e = $th(fn() => promo_validate('LAMYA20', 'exc', 'a@b.co', 100000, '', 'full', 
 $e = $th(fn() => promo_validate('LAMYA20', 'exc', 'a@b.co', 100000, '', 'full', 'exc1')); ok($e === null, 'validate : accepté sur une excursion');
 $e = $th(fn() => promo_api_check(['code' => 'LAMYA20', 'kind' => 'exc', 'item' => 'att1', 'email' => 'a@b.co'])); ok($e !== null, 'check : refusé sur une attraction');
 $e = $th(fn() => promo_api_check(['code' => 'LAMYA20', 'kind' => 'exc', 'item' => 'exc1', 'email' => 'a@b.co'])); ok($e === null, 'check : accepté sur une excursion');
+/* interruptor general: apaga todos los códigos (también los ilimitados), y al reencender todo sigue igual */
+q("INSERT INTO promo_campaigns (name,list_id,type,value,scope,unlimited,created_at) VALUES ('U',0,'pct',10,'transfer,exc',1,?)", [now_utc()]);
+promo_issue((int)db()->lastInsertId(), '', '', 'fr', 'AMBA10');
+nt_meta_set('promo_off', '1');
+foreach (['LAMYA20', 'AMBA10'] as $c) {
+    $e = $th(fn() => promo_validate($c, 'exc', 'a@b.co', 100000, '', 'full', 'exc1')); ok($e && ($e->extra['code'] ?? '') === 'promo_off', "apagado : validate rechaza $c");
+    $e = $th(fn() => promo_api_check(['code' => $c, 'kind' => 'exc', 'item' => 'exc1', 'email' => 'a@b.co'])); ok($e && ($e->extra['code'] ?? '') === 'promo_off', "apagado : check rechaza $c");
+}
+ok((int)q("SELECT COUNT(*) c FROM promo_tries")->fetch()['c'] === 0, 'apagado : no cuenta como intento fallido');
+nt_meta_set('promo_off', '0');
+foreach (['LAMYA20', 'AMBA10'] as $c) { $e = $th(fn() => promo_validate($c, 'exc', 'a@b.co', 100000, '', 'full', 'exc1')); ok($e === null, "reencendido : $c vale como antes"); }
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);
