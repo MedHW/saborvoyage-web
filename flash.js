@@ -147,7 +147,7 @@ function drawer(){
   const el=document.getElementById('fl-drawer');if(el)el.innerHTML=h;
 }
 /* la bande reste sous l'en-tête collant : on mesure l'en-tête */
-function pin(){const h=document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--fl-top',h.offsetHeight+'px')}
+function pin(){const h=document.querySelector&&document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--fl-top',h.offsetHeight+'px')}
 addEventListener('resize',pin);
 function ensure(){pin();
   if(!document.getElementById('flashband')){const m=document.getElementById('view');if(m)m.parentNode.insertBefore(Object.assign(document.createElement('div'),{id:'flashband',hidden:true}),m)}
