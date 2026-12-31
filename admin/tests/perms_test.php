@@ -1287,5 +1287,19 @@ ok(q("SELECT 1 FROM audit WHERE action='crew_assign'")->fetch() !== false, 'jefe
 $cb2 = app('chefnuevo', null, $FP); ok($cb2->go("$C/app/api/fleet")[0] === 403 && $cb2->go("$C/app/api/driver/fleet", ['_json' => true, 'id' => $uid('cal_users', 'chofer'), 'on' => true])[0] === 403 && $cb2->go("$C/app/api/accounts")[0] !== 200, 'jefe de choferes · no ve el mapa de dirección, no nombra jefes ni gestiona cuentas');
 db()->exec("UPDATE cal_users SET active=0 WHERE username='chefnuevo'"); ok($as($cb, "$rT2-out", 'Chofer')[0] === 401, 'jefe de choferes · desactivado en Équipe: fuera al instante');
 
+/* ---------- Chef des chauffeurs · promover a un chófer que ya existe (31-dic) ---------- */
+$cu('promovido', 'driver'); $pid = $uid('cal_users', 'promovido'); $hist = q('SELECT pass_hash, created_at FROM cal_users WHERE id=?', [$pid])->fetch();
+$lst = $jf->go("$A/users")[1]; ok(str_contains($lst, 'Chef des chauffeurs'), 'jefe de choferes · Équipe tiene apartado propio «Chef des chauffeurs»');
+app('promovido'); ok($code === 200 && $as(app('promovido'), "$rT2-out", 'Chofer')[0] === 403, 'jefe existente · antes de promover no puede repartir');
+$rcb = admin('recep'); $rcb->go("$A/users/c/$pid"); ok(($rcb->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'fleet', 'csrf' => $rcb->csrf("$A/users/c/$pid")])[0]) !== 303 || (int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0, 'jefe existente · recepción no puede promover');
+ok((int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0, 'jefe existente · recepción no cambió nada');
+$jf->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'fleet', 'csrf' => $jf->csrf("$A/users/c/$pid")]);
+$af = q('SELECT * FROM cal_users WHERE id=?', [$pid])->fetch();
+ok((int)$af['fleet'] === 1 && $af['role'] === 'driver' && $af['pass_hash'] === $hist['pass_hash'] && $af['created_at'] === $hist['created_at'] && $af['username'] === 'promovido', 'jefe existente · el propietario lo promueve y conserva usuario, clave e historial');
+$pb = app('promovido'); ok($code === 200 && $pb->go("$C/app/api/crew/plan")[0] === 200, 'jefe existente · ya ve el reparto');
+ok(str_contains($jf->go("$A/users")[1], 'Promovido'), 'jefe existente · sale en la lista');
+$jf->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'driver', 'csrf' => $jf->csrf("$A/users/c/$pid")]);
+ok((int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0 && app('promovido')->go("$C/app/api/crew/plan")[0] === 403, 'jefe existente · quitarle el cargo le cierra el reparto al instante');
+
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
