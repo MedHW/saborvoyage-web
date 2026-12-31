@@ -154,6 +154,7 @@ I18N.addX({
 "Privée":"Индивидуально",
 "Vous partagez la sortie avec d'autres voyageurs.":"Вы едете вместе с другими путешественниками.",
 "Rien que pour vous, jusqu'à 4 personnes.":"Только для вас, до 4 человек.",
+"Rien que pour vous, jusqu'à 17 personnes.":"Только для вас, до 17 человек.",
 "Complet ce jour-là. Choisissez une autre date.":"На этот день мест нет. Выберите другую дату.",
 "Plus qu'une place ce jour-là.":"На этот день осталось одно место.",
 "Prix et disponibilité, jour par jour, dans le calendrier.":"Цены и наличие мест по дням — в календаре.",
