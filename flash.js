@@ -94,8 +94,11 @@ function when(o){
   try{const f=new Intl.DateTimeFormat(LOC(),{day:'numeric',month:'short',timeZone:'UTC'}),a=new Date(o.from+'T12:00:00Z'),b=new Date(o.to+'T12:00:00Z');
     return o.from===o.to?f.format(a):f.formatRange(a,b)}catch(e){return o.from+' – '+o.to}
 }
-function offer(o){   /* prix ou pourcentage : un prix fixe annonce « dès », un pourcentage annonce −X % */
-  return o.mode==='fix'?'<b class="fl-p">'+K.money(+o.v)+'</b>':'<b class="fl-p">−'+(+o.v)+' %</b>';
+function offer(o){   /* prix ou pourcentage : un prix fixe annonce le prix, avec le pourcentage de réduction quand le prix de base est connu (excursions) */
+  if(o.mode!=='fix')return '<b class="fl-p">−'+(+o.v)+' %</b>';
+  let pc='';
+  try{const x=o.cat==='exc'&&g.K?K.findExc(o.item):null,b=x?(+x.g>0?+x.g:+x.p):0;if(b>+o.v)pc='<b class="fl-pc notranslate">−'+Math.round(100*(1-(+o.v)/b))+' %</b>'}catch(e){}
+  return '<b class="fl-p">'+K.money(+o.v)+'</b>'+pc;
 }
 function perks(o){   /* conditions de l'offre : courtes, traduites */
   const a=[];if(+o.min>1)a.push(o.min+' '+T('nuits minimum'));if(+o.pax>0)a.push(T("Jusqu'à")+' '+o.pax+' '+T('personnes'));if(o.tr)a.push(T('Transferts inclus'));if(o.fam)a.push(T('Familles et couples mariés'));

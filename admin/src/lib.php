@@ -689,6 +689,7 @@ function flash_coralia_migrate(): void {
     flash_coralia_fam_run();
     flash_coralia_img_run();
     flash_coralia_np_run();
+    flash_globo_run();
 }
 function flash_coralia_run(): void {
     try {
@@ -755,6 +756,22 @@ function exc_ourika_migrate(): void {
         }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ourika_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
     } catch (Throwable $e) { error_log('exc_ourika_migrate: ' . $e->getMessage()); }
+}
+
+/* Montgolfière d'Agafay : offre flash jusqu'au 2 janvier, formule en groupe seulement (pas de formule privée) à 1 200 MAD, offre à 550 MAD, première des excursions. Une seule fois (marqueur « flash_globo », copie de l'ancienne fiche dans meta « bak_exc_montgolfiere-agafay »). */
+function flash_globo_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_globo'])->fetch()) return;
+        $x = doc_get('exc', 'montgolfiere-agafay');
+        if ($x === null) return;
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_montgolfiere-agafay', json_encode(['g' => $x['g'] ?? null, 'p' => $x['p'] ?? null, 'o' => $x['o'] ?? null])]);
+        $x['g'] = 0; $x['p'] = 1200; $x['o'] = -1;   // un seul prix (1 200 MAD par personne), sans choix privé / groupe
+        doc_put('exc', 'montgolfiere-agafay', $x, 'migration');
+        if (doc_get('flash', 'globo-2027') === null)
+            doc_put('flash', 'globo-2027', ['cat' => 'exc', 'item' => 'montgolfiere-agafay', 'unit' => '', 'from' => '2026-12-31', 'to' => '2027-01-02', 'mode' => 'fix', 'v' => 550.0, 'timer' => true, 'until' => '2027-01-02T23:59',
+                'label' => '', 'on' => true, 'min' => 1, 'pax' => 0, 'tr' => false, 'web' => false, 'fam' => false, 'np' => false, 'img' => '', 'o' => time()], 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_globo', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_globo_run: ' . $e->getMessage()); }
 }
 
 function exc_sunset_ph_migrate(): void {
