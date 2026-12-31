@@ -28,7 +28,7 @@ $mad = fn(array $r) => (int)round($r['total_c'] / 100);
 $cv = curve_conf(null);
 
 /* 1. la formule : (km, aéroport, facteur ville, coefficient véhicule) => prix. Les mêmes cas sont dans tests/curve-parity.js (transfer.js). */
-foreach ([[4, true, 1.0, 1.0, 140], [8, true, 1.0, 1.28, 200], [33, false, 1.0, 1.0, 360], [63, false, 1.0, 1.85, 1065], [185, false, 1.0, 1.0, 1335], [230, false, 1.0, 2.15, 3420], [525, false, 1.0, 1.0, 3145], [550, false, 1.1, 1.28, 4600], [1000, false, 1.0, 1.0, 5385]] as [$km, $air, $rf, $m, $want])
+foreach ([[4, true, 1.0, 1.0, 190], [4, false, 1.0, 1.0, 140], [8, true, 1.0, 1.28, 245], [30, true, 1.0, 1.0, 335], [33, false, 1.0, 1.0, 360], [63, false, 1.0, 1.85, 1065], [185, false, 1.0, 1.0, 1335], [230, false, 1.0, 2.15, 3420], [525, false, 1.0, 1.0, 3145], [550, false, 1.1, 1.28, 4600], [1000, false, 1.0, 1.0, 5385]] as [$km, $air, $rf, $m, $want])
     ok(curve_price($cv, (float)$km, $air, $rf, $m) === $want, "$km km ×$m (ville ×$rf) = $want MAD");
 ok(curve_price($cv, 1000.0, false, 1.0, 1.0) > curve_price($cv, 999.0, false, 1.0, 1.0) - 1, 'courbe croissante');
 $prev = 0; $bad = 0; for ($k = 1; $k <= 1500; $k++) { $p = curve_price($cv, (float)$k, false, 1.0, 1.0); if ($p < $prev) $bad++; $prev = $p; }
@@ -38,13 +38,14 @@ ok($bad === 0, 'le 4x4 n\'est jamais moins cher que le van premium, ni le van qu
 
 /* 1b. minimum : un prix fixe (court trajet, trajet spécial) ne passe jamais sous 140 ; 0 = véhicule non proposé reste 0 ; courbe éteinte : prix fixe tel quel */
 $v0 = ['id' => 'berline'];
-ok(transfer_leg_price([], $v0, 3, false, 7.7, 50, 1.0, $cv, false, 7.7) === 140, 'court trajet à 50 MAD : facturé 140 MAD');
+ok(transfer_leg_price([], $v0, 3, false, 7.7, 50, 1.0, $cv, false, 7.7) === 140 && transfer_leg_price([], $v0, 3, false, 7.7, 50, 1.0, $cv, true, 7.7) === 190, 'court trajet à 50 MAD : 140 MAD, 190 MAD avec un aéroport');
 ok(transfer_leg_price([], $v0, 3, false, 7.7, 80, 1.0, $cv, false, 7.7) === 140 && transfer_leg_price([], $v0, 3, false, 7.7, 300, 1.0, $cv, false, 7.7) === 300, 'prix fixe 80 → 140 ; 300 reste 300');
 ok(transfer_leg_price([], $v0, 3, false, 7.7, 0, 1.0, $cv, false, 7.7) === 0, 'véhicule non proposé : reste 0');
 ok(transfer_leg_price([], $v0, 3, false, 7.7, 50, 1.0, ['on' => false] + $cv, false, 7.7) === 50, 'courbe éteinte : ancien prix fixe');
 
 /* 2. configuration : valeurs absurdes ignorées, « on » éteint la courbe */
 ok(curve_conf(['b' => 'abc', 'e' => 5, 'min' => -3])['b'] === 65.0 && curve_conf(['e' => 5])['e'] === 0.85 && curve_conf(['min' => -3])['min'] === 140, 'valeurs hors limites : retour à la valeur de base');
+ok(curve_conf(null)['amin'] === 190 && curve_conf(null)['min'] === 140, 'minimums : 140, 190 avec aéroport');
 ok(curve_conf(['on' => 'off'])['on'] === false && curve_conf(null)['on'] === true, 'interrupteur : par défaut allumée');
 
 /* 3. de bout en bout : prix d'une réservation (berline) */
@@ -53,9 +54,9 @@ $cc = $conf0; unset($cc['curve']); $cc['short_price'] = 50; $cc['short_on'] = 'o
 $sh = $mad($price($pl('mk-fourseasons'), $pl('mk-radisson'), 'city'));
 ok($sh >= 140, "trajet de ville de 2-3 km avec tarif court à 50 MAD : $sh MAD (au moins 140)");
 $set(null);
-ok($mad($price($pl('rak'), $pl('mk-fourseasons'))) === 140, 'aéroport → Four Seasons : 140 MAD ');
+ok($mad($price($pl('rak'), $pl('mk-fourseasons'))) === 190, 'aéroport → Four Seasons : 190 MAD (minimum aéroport)');
 ok($mad($price($pl('rak'), $pl('cmn'))) === 1590, 'aéroport RAK → aéroport Casablanca : 1 590 MAD (avant : 1 355)');
-ok($mad($price($pl('rak'), $pl('mk-fourseasons'), 'air', 'ret')) === 280, 'aller-retour = deux fois le trajet');
+ok($mad($price($pl('rak'), $pl('mk-fourseasons'), 'air', 'ret')) === 380, 'aller-retour = deux fois le trajet');
 $set(['on' => false]);
 ok($mad($price($pl('rak'), $pl('cmn'))) === 1355, 'courbe éteinte : les anciens tarifs reviennent (aéroport RAK → CMN : 1 355 MAD)');
 $set(['b' => 100, 'm' => ['berline' => 1.0]]);

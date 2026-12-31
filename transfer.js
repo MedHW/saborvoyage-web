@@ -28,14 +28,14 @@ const PAIRS=[['Marrakech','Casablanca',230],['Marrakech','Fès',550]];
 const SPECIAL=[{from:{t:'city',v:'Taghazout'},to:{t:'place',v:'aga'},price:300,both:true,on:true}];
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 /* single price curve (replaces fixed bands and the per-km price): same rule as curve_conf()/curve_price() on the server; berline = max(min, b + c × km^e), × vehicle coefficient, rounded to 5 */
-const CURVE={on:true,b:65,c:15,e:.85,a:0,min:140,m:{minivan:1.28,classev:1.85,landcruiser:2.15}};
+const CURVE={on:true,b:65,c:15,e:.85,a:0,min:140,amin:190,m:{minivan:1.28,classev:1.85,landcruiser:2.15}};
 function curveConf(r){
   r=r&&typeof r==='object'?r:{};const f=(k,lo,hi)=>{const v=parseFloat(String(r[k]).replace(',','.'));return isFinite(v)&&v>=lo&&v<=hi?v:CURVE[k]},m={};
   Object.entries(r.m&&typeof r.m==='object'?r.m:CURVE.m).forEach(([k,x])=>{x=parseFloat(String(x).replace(',','.'));if(x>=.5&&x<=10)m[String(k).replace(/[^a-z0-9_-]/gi,'')]=x});
-  return {on:![false,0,'0','off','non'].includes(r.on),b:f('b',0,2000),c:f('c',0,200),e:f('e',.3,1.2),a:f('a',0,1000),min:Math.round(f('min',0,5000)),m};
+  return {on:![false,0,'0','off','non'].includes(r.on),b:f('b',0,2000),c:f('c',0,200),e:f('e',.3,1.2),a:f('a',0,1000),min:Math.round(f('min',0,5000)),amin:Math.round(f('amin',0,5000)),m};
 }
 const r5=x=>Math.round(x/5)*5;
-const curvePrice=(cv,km,air,rf,m)=>r5(Math.max(cv.min,r5((cv.b+cv.c*Math.pow(km,cv.e)+(air?cv.a:0))*rf))*m);
+const curvePrice=(cv,km,air,rf,m)=>r5(Math.max(air?cv.amin:cv.min,r5((cv.b+cv.c*Math.pow(km,cv.e)+(air?cv.a:0))*rf))*m);
 const conf=()=>{const c=(SV.tarif||[]).find(x=>x.id==='conf')||{},n=k=>{const v=parseFloat(String(c[k]).replace(',','.'));return isFinite(v)&&v>=0?v:DEF[k]};
   return {lead_air:n('lead_air'),lead_city:n('lead_city'),lead_out:n('lead_out'),out_km:n('out_km')||10,rate:n('rate')||7.7,short_on:![false,0,'0','off','non'].includes(c.short_on),short_km:n('short_km')||5,short_price:n('short_price')||50,cities:Array.isArray(c.cities)?c.cities:Array.isArray(c.rates)?c.rates:[{city:'Marrakech',rate:7.7,lead_out:60,lead_city:30}],mult:c.mult&&typeof c.mult==='object'?c.mult:{},pairs:Array.isArray(c.pairs)?c.pairs:PAIRS.map(p=>({a:p[0],b:p[1],km:p[2]})),special:Array.isArray(c.special)?c.special:SPECIAL,lux:c.lux&&typeof c.lux==='object'?c.lux:null,curve:curveConf(c.curve)}};
 const bands=kind=>((SV.tarif||[]).find(x=>x.id===kind)||{}).bands||[];
@@ -94,7 +94,7 @@ function vmult(v){
 function one(v,t,back){
   t=t||trip();
   const x=+t.lux||0;
-  if(t.short!=null){const q=t.pv&&+t.pv[v.id];if(t.pv&&t.pv._ov&&!(q>0))return 0;const cv=conf().curve,f=q>0?q:t.short;return (cv.on&&f>0?Math.max(f,cv.min):f)+x}   /* jamais sous le minimum de la courbe (même règle que transfer_leg_price) */
+  if(t.short!=null){const q=t.pv&&+t.pv[v.id];if(t.pv&&t.pv._ov&&!(q>0))return 0;const cv=conf().curve,f=q>0?q:t.short;return (cv.on&&f>0?Math.max(f,t.air?cv.amin:cv.min):f)+x}   /* jamais sous le minimum de la courbe (même règle que transfer_leg_price) */
   if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b){const p=+((b.p||{})[v.id])||0;return p?p+x:0}}
   const c=conf(),cv=c.curve;
   if(cv.on&&t.k>0){const p=curvePrice(cv,t.k,!!t.air,(back?t.rb:t.r)/c.rate,cv.m[v.id]??vmult(v));return p?p+x:0}

@@ -277,19 +277,19 @@ function loc_base(): array {
 const TARIF_DEFAULT_PAIRS = [['Marrakech', 'Casablanca', 230], ['Marrakech', 'Fès', 550]];
 /* Trajets à prix spécial (admin : Transferts > Trajets spéciaux). Chaque extrémité est une VILLE entière (t='city', v=nom) ou un LIEU précis du catalogue (t='place', v=id). */
 const TARIF_DEFAULT_SPECIAL = [['city', 'Taghazout', 'place', 'aga', 300, true]];
-/* Courbe de prix unique (remplace les tranches fixes ET le prix au km entre villes) : berline = max(min, 65 + 15 × km^0,85), puis × coefficient du véhicule, arrondi à 5.
+/* Courbe de prix unique (remplace les tranches fixes ET le prix au km entre villes) : berline = max(minimum (140, 190 si un bout est un aéroport), 65 + 15 × km^0,85), puis × coefficient du véhicule, arrondi à 5.
    Même règle dans transfer.js (curvePrice). Doc tarif/conf, clé « curve » : {on, b, c, e, a, min, m:{véhicule: coefficient}}. on = false rend les anciennes règles (tranches + tarif au km). */
-const TARIF_CURVE = ['on' => true, 'b' => 65.0, 'c' => 15.0, 'e' => 0.85, 'a' => 0.0, 'min' => 140, 'm' => ['minivan' => 1.28, 'classev' => 1.85, 'landcruiser' => 2.15]];
+const TARIF_CURVE = ['on' => true, 'b' => 65.0, 'c' => 15.0, 'e' => 0.85, 'a' => 0.0, 'min' => 140, 'amin' => 190, 'm' => ['minivan' => 1.28, 'classev' => 1.85, 'landcruiser' => 2.15]];
 function curve_conf($raw): array {
     $r = is_array($raw) ? $raw : []; $d = TARIF_CURVE;
     $f = fn($k, $lo, $hi) => (is_numeric($x = str_replace(',', '.', (string)($r[$k] ?? $d[$k]))) && ($v = (float)$x) >= $lo && $v <= $hi) ? $v : $d[$k];
     $m = []; foreach (is_array($r['m'] ?? null) ? $r['m'] : $d['m'] as $vid => $x) { $x = (float)str_replace(',', '.', (string)$x); if ($x >= 0.5 && $x <= 10) $m[preg_replace('/[^a-z0-9_-]/i', '', (string)$vid)] = $x; }
-    return ['on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'b' => $f('b', 0, 2000), 'c' => $f('c', 0, 200), 'e' => $f('e', 0.3, 1.2), 'a' => $f('a', 0, 1000), 'min' => (int)round($f('min', 0, 5000)), 'm' => $m];
+    return ['on' => !in_array($r['on'] ?? true, [false, 0, '0', 'off', 'non'], true), 'b' => $f('b', 0, 2000), 'c' => $f('c', 0, 200), 'e' => $f('e', 0.3, 1.2), 'a' => $f('a', 0, 1000), 'min' => (int)round($f('min', 0, 5000)), 'amin' => (int)round($f('amin', 0, 5000)), 'm' => $m];
 }
 /** Prix d'un trajet avec la courbe : berline arrondie à 5 (avec minimum), puis coefficient du véhicule, arrondi à 5. $rf = tarif au km de la ville ÷ tarif de base (1 si inchangé). */
 function curve_price(array $cv, float $km, bool $air, float $rf, float $m): int {
     $r5 = fn(float $x): int => (int)(round($x / 5) * 5);
-    $base = max($cv['min'], $r5(($cv['b'] + $cv['c'] * $km ** $cv['e'] + ($air ? $cv['a'] : 0)) * $rf));
+    $base = max($air ? $cv['amin'] : $cv['min'], $r5(($cv['b'] + $cv['c'] * $km ** $cv['e'] + ($air ? $cv['a'] : 0)) * $rf));
     return $r5($base * $m);
 }
 function tarif_conf(): array {
@@ -482,7 +482,7 @@ function vehicle_mult(array $conf, array $fleet, array $tarifs, string $vid): fl
 /** Trajets entre villes : prix au km DÉGRESSIF (7,0 jusqu'à 100 km, 5,5 jusqu'à 200 km, 3,5 au-delà), avec le tarif au km de la ville comme échelle (7,7 = tarif de base). Renvoie des « km équivalents au tarif au km ». */
 function km_equiv(float $km): float { $a = min($km, 100); $b = max(0, min($km, 200) - 100); $c = max(0, $km - 200); return ($a * 7.0 + $b * 5.5 + $c * 3.5) / 7.7; }
 function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate, ?int $short = null, float $mult = 1.0, ?array $cv = null, bool $air = false, float $rate0 = 7.7): int {
-    if ($short !== null) return ($cv && $cv['on'] && $short > 0) ? max($short, (int)$cv['min']) : $short;   /* court trajet ou trajet spécial : prix fixe, prioritaire sur les tranches ; jamais sous le minimum (0 = véhicule non proposé) */
+    if ($short !== null) return ($cv && $cv['on'] && $short > 0) ? max($short, (int)($air ? $cv['amin'] : $cv['min'])) : $short;   /* court trajet ou trajet spécial : prix fixe, prioritaire sur les tranches ; jamais sous le minimum (0 = véhicule non proposé) */
     if ($cv && $cv['on']) return curve_price($cv, $km, $air, $rate0 > 0 ? $rate / $rate0 : 1.0, (float)($cv['m'][$v['id']] ?? $mult));   /* courbe unique : plus de tranches ni de prix au km */
     usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
     if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
