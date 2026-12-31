@@ -811,6 +811,28 @@ function exc_soldout_migrate(): void {
     } catch (Throwable $e) { error_log('exc_soldout_migrate: ' . $e->getMessage()); }
 }
 
+/* Les Trois Vallées (30-12) : une seule fois (marqueur « exc_tv »). Prix réel donné par Mohamed ; l'équipe modifie ensuite dans l'admin. */
+function exc_tv_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return; // base neuve : l'installation sème tout
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_tv'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        $seed = json_decode((string)@file_get_contents(__DIR__ . '/seed.json'), true);
+        $o = (int)(q("SELECT MAX(ord) m FROM docs WHERE kind='exc'")->fetch()['m'] ?? 0);
+        $n = 0;
+        foreach ($seed['exc'] ?? [] as $d) {
+            $id = $d['id'] ?? '';
+            if ($id !== 'trois-vallees' || doc_get('exc', $id) !== null) continue;
+            unset($d['id']); $d['o'] = ++$o;
+            doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_tv', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_tv_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -819,6 +841,7 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    exc_tv_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
     sp_limoune_migrate();
@@ -993,6 +1016,17 @@ function rev_clean(array $d): array {
         'synced' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $sy) ? $sy : '', 'items' => $items];
 }
 
+/** À faire une fois la réponse partie (avis aux téléphones, Telegram) : personne n'attend un serveur extérieur devant un bouton. En ligne de commande : tout de suite. */
+function after_reply(callable $f): void {
+    static $todo = null;
+    if (PHP_SAPI === 'cli') { try { $f(); } catch (Throwable $e) {} return; }
+    if ($todo === null) { $todo = []; register_shutdown_function(function () use (&$todo) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request(); elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+        foreach ($todo as $g) { try { $g(); } catch (Throwable $e) { error_log('after_reply: ' . $e->getMessage()); } }
+    }); }
+    $todo[] = $f;
+}
 function json_out($v, int $code = 200): never {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');

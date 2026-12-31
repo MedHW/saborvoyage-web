@@ -20,6 +20,10 @@ function admcal_assign_api(array $u): never {
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
     if (array_key_exists('gain', $in) && function_exists('bank_plan_set') && function_exists('bank_allowed') && bank_allowed($u) && $who !== '' && ($ge = bank_plan_set($ev, (string)$in['gain'], (string)$u['username']))) json_out(['error' => $ge], 400);   // el importe lo fija solo quien ve los gains (owner)
+    if ($who !== '' && third_map([$ev])) {
+        if (empty($in['back'])) json_out(['error' => THIRD_BACK, 'back' => true], 409);   // la page demande confirmation, puis renvoie « back »
+        if (in_array($who, tc_people(), true) && ($te = third_back($u, $ev))) json_out(['error' => $te], 409);
+    }
     [$ok, $r] = svc_assign($as, $ev, $who);
     if (!$ok) json_out(['error' => $r], 400);
     $col = $r !== '' ? (tc_colors([$r])[$r] ?? '') : '';

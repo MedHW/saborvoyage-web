@@ -194,3 +194,38 @@ body.ui .svc-as .svc-ch{display:flex;align-items:center;justify-content:space-be
 .svc-as .svc-pick{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.svc-as .svc-pick[hidden]{display:none}
 body.ui .svc-as .svc-pick button{width:100%;min-height:56px;padding:8px 14px;border:1.5px solid var(--field,#cfd4db);border-radius:12px;background:#fff;color:var(--ink);font-size:16px;font-weight:600;text-align:left;cursor:pointer}body.ui .svc-as .svc-pick button.cur{background:var(--ink);border-color:var(--ink);color:#fff}body.ui .svc-as .svc-pick .rm{color:var(--bad,#a3201a)}.svc-pick em{display:block;font-style:normal;font-size:13px;font-weight:500;color:#B5532F}
 .svc-as.w{opacity:.6;pointer-events:none}.svc-as .svc-m:empty{display:none}.svc-as .svc-m{font-weight:600;color:var(--bad,#a3201a)}
+
+/* Réservation sous-traitée : le bloc d'état devient un cadre bleu avec son bandeau ; même bleu dans la liste */
+.ptn-st.fr{border:2.5px solid #2F6FB0;border-radius:16px;padding:0 18px 14px;overflow:hidden}
+.ptn-rib{display:flex;align-items:center;gap:8px;justify-self:stretch;margin:0 -18px 8px !important;padding:9px 18px;background:#2F6FB0;color:#fff !important;font-size:12.5px !important;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ptn-st.fr.w .ptn-rib{background:#EAF2FA;color:#1F5488 !important}.ptn-rib svg{width:18px;height:18px;flex:none}
+.rs-row.ptn-ok{box-shadow:inset 0 0 0 2px #2F6FB0}
+.ptn-chip{display:inline-block;justify-self:start;margin-top:3px;font-size:12px;font-weight:700;color:#fff;background:#2F6FB0;border:1px solid #2F6FB0;border-radius:6px;padding:1px 7px;position:relative}
+.rs-row.ptn-ok,.rs-row.ptn-wait{box-shadow:inset 0 0 0 2px #2F6FB0}.ptn-chip.wait{background:#fff;color:#1F5488}.ptn-chip.no{background:#fff;color:#55585e;border-color:#9a9da3}
+.ptn-url{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px}
+.ptn-url span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:#55585e;direction:ltr}
+.ptn-url button{border:0;background:#0c0c0d;color:#fff;border-radius:9px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;flex:none}
+.ptn-opt summary{cursor:pointer;text-align:center;font-size:14px;color:#55585e;padding:6px 0}.ptn-opt>div{display:grid;gap:8px;margin-top:6px}.ptn-opt .sv-btn{min-height:44px;justify-content:center}
+.ptn-opt .ptn-ext{margin-top:10px}
+.ptn-old .ptn-body{padding:0 16px 14px}.ptn-old .sv-btn.ptn-big{min-height:48px}
+.ptn-h2{font-size:15px;font-weight:600;color:#55585e;margin:16px 0 0}
+.ptn-d .ptn-mins{margin:8px 0}
+.ptn-body>*,.ptn-opt>div>*{min-width:0;max-width:100%;box-sizing:border-box}.ptn-card{min-width:0}.ptn-list{grid-template-columns:minmax(0,1fr)}
+/* Fiche : quatre gestes, un panneau à la fois, le détail replié */
+.rs-qs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:0 0 14px}
+body.ui .rs-qs .rs-q{display:grid;justify-items:center;align-content:center;gap:6px;min-height:84px;padding:8px 4px;border:0;border-radius:16px;background:#fff;color:var(--ink);font-size:14.5px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}body.ui .rs-qs .rs-q[aria-expanded=true]{background:#0c0c0d;color:#fff}
+.rs-p{margin:0 0 14px;padding:14px;border-radius:16px;background:#fff}.rs-p[hidden]{display:none}.rs-p .rs-acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin:0}.rs-p .rs-acts form,.rs-p .rs-acts .sv-btn{width:100%}
+body.ui .rs-p .sv-btn{min-height:52px;justify-content:flex-start;padding:0 16px;border:0;border-radius:12px;background:#eceff3;color:var(--ink);font-size:16px;font-weight:600;text-align:left}body.ui .rs-p .rs-col{border:0;margin:0;padding:0;background:none}body.ui .rs-p .rs-col .sv-btn{justify-content:center}body.ui .rs-p .rs-col .sv-btn:first-child{background:#F2B705;color:#0c0c0d}
+.rs-t3{grid-column:1/-1}.rs-t3 p{margin:8px 0;font-weight:600}.rs-t3 span{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rs-fold>.rs-card>summary{cursor:pointer;min-height:32px;display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:650;list-style:none}.rs-fold>.rs-card>summary::-webkit-details-marker{display:none}.rs-fold>.rs-card>summary::after{content:"";width:9px;height:9px;margin-right:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}.rs-fold>.rs-card[open]>summary::after{transform:rotate(225deg)}.rs-fold>.rs-card[open]>summary{margin-bottom:10px}
+.rs-top .rs-w{display:block;font-size:16px;font-weight:600}
+body.ui .rs-p .sv-btn,body.ui .rs-p .sv-btn:not(.ghost){color:var(--ink)!important}
+.rs-top.wph{margin-bottom:14px}body.ui .rs-qs .rs-q{box-sizing:border-box;margin:0;line-height:1.25;height:100%}
+
+/* « Assigner un partenaire » : même taille que « Choisir le chauffeur », en bleu, au-dessus de lui */
+a.ptn-pick{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px 10px 18px;margin:10px 0;background:#2F6FB0;color:#fff !important;border-radius:16px;text-decoration:none}
+a.ptn-pick svg{width:24px;height:24px;flex:none}a.ptn-pick span{display:grid;flex:1;min-width:0}a.ptn-pick small{font-size:12.5px;color:#fff !important;opacity:.9}a.ptn-pick b{font-size:17px}
+a.ptn-pick i{flex:none;width:40px;height:40px;border-radius:50%;background:#fff;color:#0c0c0d;display:grid;place-items:center;font:600 24px/1 system-ui,sans-serif}
+
+/* Déléguée : le geste pour la reprendre se voit */
+.sv-btn.ptn-out{background:#fff !important;border:1.5px solid #B3261E !important;color:#B3261E !important}

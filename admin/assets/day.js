@@ -16,10 +16,10 @@
     if (undo) { var u = d.createElement('button'); u.type = 'button'; u.textContent = tr('Annuler'); u.onclick = undo; bar.appendChild(u); }
     (dlg.open ? dlg : d.body).appendChild(bar); tm = setTimeout(function () { if (bar) bar.remove(); bar = null; }, 5000);
   }
-  function assign(ref, ev, who, old, back) {
+  function assign(ref, ev, who, old, back, own) {
     dlg.classList.add('w');
-    return fetch('/reservations/' + ref + '/chauffeur', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: root().dataset.csrf, ev: ev, who: who }) }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j.ok) return say('', j.error || 'Erreur'); return reload().then(function () { back ? say('', 'Changement annulé') : say(who, 'est prévenu', function () { assign(ref, ev, old, who, true); }); });
+    return fetch('/reservations/' + ref + '/chauffeur', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csrf: root().dataset.csrf, ev: ev, who: who, back: own ? 1 : 0 }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) return say('', j.error || 'Erreur'); return reload().then(function () { back ? say('', 'Changement annulé') : say(who, who ? 'est prévenu' : 'Chauffeur retiré', function () { assign(ref, ev, old, who, true); }); });
     }).catch(function () { say('', 'Pas de réseau. Réessayez.'); }).then(function () { dlg.classList.remove('w'); });
   }
   function post(url, o, ok) {
@@ -43,7 +43,7 @@
     if ('x' in s) dlg.close();
     else if ('ask' in s) { var p = b.nextElementSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) p.scrollIntoView({ block: 'end' }); }
     else if (s.th) third(s.ref, s.th, s.how);
-    else if (s.ev) { if (s.who !== s.old) assign(s.ref, s.ev, s.who, s.old); }
+    else if (s.ev) { if (s.who !== s.old) assign(s.ref, s.ev, s.who, s.old, false, s.back); }
     else if (s.uid) post('/appartements/tache', { 'do': 'assign', id: s.task, uid: s.uid }, 'Ménage attribué');
     else if (s.clean) post('/appartements/fiche?k=' + encodeURIComponent(s.clean), { 'do': 'mark_ready' }, 'Appartement propre');
   });

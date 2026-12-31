@@ -67,19 +67,21 @@ function day_rows(string $day): array {
 function day_bar(array $r): string { $i = ''; foreach ($r['steps'] as $k => $x) $i .= '<i' . ($k <= $r['e'] ? ' class="x"' : '') . '></i>'; return '<span class="dy-pr" aria-hidden="true">' . $i . '</span>'; }
 function day_item(array $r): string {
     $ask = isset($r['task']) ? 'Choisir la personne' : 'Choisir le chauffeur';
-    return '<button type="button" class="dy-it k-' . $r['k'] . '" data-o="' . h($r['id']) . '">' . ph_i($r['ph']) . '<span class="dy-tx"><b class="notranslate">' . h($r['n']) . '</b><small>' . ($r['t'] !== '' ? '<strong>' . h($r['t']) . '</strong> ' : '') . h($r['w']) . '</small>'
-        . ($r['s'] === 'doing' && $r['steps'] ? '<span class="dy-st">' . day_bar($r) . '<span>' . h($r['steps'][$r['e']]) . '</span></span>' : '') . ($r['s'] === 'done' ? '<small class="dy-ok">' . (!empty($r['th']) ? 'Par un tiers' : ($r['end'] !== '' ? '<span>Terminé à</span> ' . h($r['end']) : 'Terminé')) . '</small>' : '') . '</span>'
+    return '<button type="button" class="dy-it k-' . $r['k'] . (!empty($r['ptn']) ? ' ptn' : '') . '" data-o="' . h($r['id']) . '">' . ph_i($r['ph']) . '<span class="dy-tx"><b class="notranslate">' . h($r['n']) . '</b><small>' . ($r['t'] !== '' ? '<strong>' . h($r['t']) . '</strong> ' : '') . h($r['w']) . '</small>'
+        . ($r['s'] === 'doing' && $r['steps'] ? '<span class="dy-st">' . day_bar($r) . '<span>' . h($r['steps'][$r['e']]) . '</span></span>' : '') . (!empty($r['ptn']) ? '<small class="ptn-chip ' . $r['ptn'][0] . '">' . $r['ptn'][1] . '</small>' : '') . ($r['s'] === 'done' ? '<small class="dy-ok">' . (!empty($r['th']) ? 'Par un tiers' : ($r['end'] !== '' ? '<span>Terminé à</span> ' . h($r['end']) : 'Terminé')) . '</small>' : '') . '</span>'
         . '<span class="dy-r">' . ($r['need'] ? '<em class="need">' . $ask . '</em>' : ($r['who'] !== '' ? '<em class="notranslate">' . h($r['who']) . '</em>' : '')) . ($r['late'] ? '<em class="late">En retard</em>' : '') . ($r['s'] === 'done' && $r['rest'] !== '' ? '<em class="due">À encaisser</em>' : '') . '</span></button>';
 }
 /** Fiche ouverte au toucher. Les boutons ne font qu'appeler les pages existantes, qui vérifient le droit. */
 function day_card(array $r, array $all, array $drv, array $ppl, bool $dir = false): string {
     $o = '<div class="dy-fh k-' . $r['k'] . '"' . ($r['ph'] !== '' ? ' style="background-image:linear-gradient(#0002,#000b 62%,#000d),url(\'' . h($r['ph']) . '\')"' : '') . '><button type="button" class="dy-x" data-x aria-label="Fermer">' . n3_i('x', 22) . '</button><small>' . h($r['t']) . '</small><h2 class="notranslate">' . h($r['n']) . '</h2><p>' . h($r['w']) . ($r['pax'] ? ' · ' . $r['pax'] . ' pers.' : '') . '</p></div><div class="dy-fb">';
-    if ($r['pick']) {
+    if ($r['pick'] || (!empty($r['th']) && $dir && $r['drv'] && $r['id'] !== '' && !isset($r['task']) && $r['k'] !== 'rent')) {
+        if (!empty($r['th'])) $o .= '<p class="dy-tb">' . THIRD_BACK . '</p>';
         $task = isset($r['task']); $o .= '<div class="dy-pk"><p>' . ($task ? 'Qui fait le ménage ?' : ($r['drv'] ? 'Quel chauffeur ?' : 'Qui s\'en occupe ?')) . '</p><div>'; $any = false;
         if ($task) foreach ($ppl as $p) { $any = true; $o .= '<button type="button" class="notranslate' . ((int)$p['id'] === $r['uid'] ? ' on' : '') . '" data-uid="' . (int)$p['id'] . '" data-task="' . $r['task'] . '">' . h(cl_who((int)$p['id'], $ppl)) . '</button>'; }
         else foreach ($drv as $x) { $any = true; $busy = '';
             foreach ($all as $z) if ($z['id'] !== $r['id'] && $z['who'] === $x['name'] && $z['s'] !== 'done' && preg_match('/^\d\d:\d\d$/', $z['t']) && preg_match('/^\d\d:\d\d$/', $r['t']) && abs((int)substr($z['t'], 0, 2) * 60 + (int)substr($z['t'], 3) - (int)substr($r['t'], 0, 2) * 60 - (int)substr($r['t'], 3)) < 180) { $busy = $z['t']; break; }
-            $o .= '<button type="button" class="' . ($x['name'] === $r['who'] ? 'on' : '') . '" data-ev="' . h($r['id']) . '" data-ref="' . h($r['ref']) . '" data-who="' . h($x['name']) . '" data-old="' . h($r['who']) . '"><b class="notranslate">' . h($x['name']) . '</b>' . ($busy !== '' && $x['name'] !== $r['who'] ? '<small>Déjà pris à ' . h($busy) . '</small>' : '') . '</button>'; }
+            $o .= '<button type="button" class="' . ($x['name'] === $r['who'] ? 'on' : '') . '" data-ev="' . h($r['id']) . '" data-ref="' . h($r['ref']) . '" data-who="' . h($x['name']) . '" data-old="' . h($r['who']) . '"' . (!empty($r['th']) ? ' data-back="1"' : '') . '><b class="notranslate">' . h($x['name']) . '</b>' . ($busy !== '' && $x['name'] !== $r['who'] ? '<small>Déjà pris à ' . h($busy) . '</small>' : '') . '</button>'; }
+        if (!$task && $r['who'] !== '') $o .= '<button type="button" class="rm" data-ev="' . h($r['id']) . '" data-ref="' . h($r['ref']) . '" data-who="" data-old="' . h($r['who']) . '">Retirer le chauffeur</button>';
         $o .= ($any ? '' : '<span>' . ($task ? 'Aucun compte Ménage.' : 'Aucun chauffeur enregistré.') . '</span>') . '</div></div>';
     } elseif ($r['who'] !== '') $o .= '<div class="dy-ln"><small>' . (isset($r['task']) ? 'Ménage' : 'Chauffeur') . '</small><b class="notranslate">' . h($r['who']) . '</b></div>';
     if (!empty($r['th'])) $o .= '<div class="dy-ln"><small>Service</small><b>Géré par un tiers</b></div>';
@@ -105,6 +107,7 @@ function day_page(array $u): never {
     ensure_booking_schema();
     if (($u['role'] ?? '') !== 'gestion') { try { invoices_sweep(5); } catch (Throwable $e) {} }   // comme l'ancien accueil : une facture restée en route part ici
     $tm = ($_GET['j'] ?? '') === 'demain'; $t0 = today_ma(); $day = $tm ? ics_add_days($t0, 1) : $t0; $rows = day_rows($day);
+    if (function_exists('ptn_marks') && ptn_role($u)) { $pm = ptn_marks(array_column($rows, 'ref')); foreach ($rows as &$r0) if ($r0['ref'] !== '' && isset($pm[$r0['ref']]) && $pm[$r0['ref']]['st'] !== 'no') $r0['ptn'] = ptn_label($pm[$r0['ref']]); unset($r0); }   // déléguée à un partenaire : direction uniquement
     $drv = array_values(array_filter(tc_drivers(), fn($x) => empty($x['legacy']))); $ppl = cl_people();
     static $J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $chk = 0; try { $chk = (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND ' . RS_CHECK_SQL)->fetch()['c']; } catch (Throwable $e) {}

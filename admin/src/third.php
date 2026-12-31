@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 const THIRD_WAIT = 30;
 const THIRD_HOW = ['cash' => 'Espèces', 'card' => 'Carte (TPE)', 'transfer' => 'Virement', 'third' => 'Le tiers garde l\'argent', 'none' => 'Pas encore encaissée'];
+const THIRD_BACK = 'Gérée par un tiers. Si vous choisissez un chauffeur, elle revient à votre équipe et l\'encaissement noté est annulé.';
 function third_role(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function third_schema(): void {
     static $ok = false; if ($ok) return; $ok = true;
@@ -30,7 +31,6 @@ function third_set(array $u, array $b, string $how): array {
     $legs = third_legs($b); if (!$legs) return ['err' => 'Ce type de réservation ne peut pas être confié à un tiers.'];
     $ref = (string)$b['ref']; third_schema(); ensure_collect_columns(); ensure_tc_schema(); ensure_app_schema(); ptn_schema();
     if (third_of($ref)) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
-    if (q("SELECT 1 FROM partner_offers WHERE ref=? AND status IN ('open','queued')", [$ref])->fetch()) return ['err' => 'Une proposition attend la réponse d\'un partenaire. Retirez-la d\'abord dans la réservation.'];
     $in = implode(',', array_fill(0, count($legs), '?')); $st = [];
     foreach (q("SELECT ev,state FROM app_svc WHERE ev IN ($in)", $legs)->fetchAll() as $r) $st[$r['ev']] = $r['state'];
     if (in_array('doing', $st, true)) return ['err' => 'Un chauffeur a déjà commencé ce service.'];
@@ -55,7 +55,7 @@ function third_set(array $u, array $b, string $how): array {
     return ['ok' => 'Gérée par un tiers.'];
 }
 /** Retour en arrière : le service revient « à faire », le chauffeur aussi ; l'encaissement est défait tant qu'aucune facture de solde n'est partie. */
-function third_undo(array $u, array $b): array {
+function third_undo(array $u, array $b, string $skip = ''): array {
     if (!third_role($u)) return ['err' => 'Votre rôle ne permet pas cette action.'];
     $ref = (string)$b['ref']; $rows = third_of($ref); if (!$rows) return ['err' => 'Cette réservation n\'est pas gérée par un tiers.'];
     ensure_collect_columns(); ensure_bureau_schema(); $kept = false; $r = $rows[0];
@@ -67,9 +67,15 @@ function third_undo(array $u, array $b): array {
         audit('tiers_annule', $u, 'booking', $ref, $kept ? 'L\'encaissement reste : sa facture est déjà émise' : 'Service remis à faire');
         db()->commit();
     } catch (Throwable $e) { if (db()->inTransaction()) db()->rollBack(); return ['err' => 'La réservation vient de changer. Rechargez la page.']; }
-    if ($b['status'] === 'paid') foreach ($rows as $x) if ($x['drv'] !== '') { try { svc_assign(third_as($u), (string)$x['ev'], (string)$x['drv']); } catch (Throwable $e) {} }
+    if ($b['status'] === 'paid') foreach ($rows as $x) if ($x['drv'] !== '' && $x['ev'] !== $skip) { try { svc_assign(third_as($u), (string)$x['ev'], (string)$x['drv']); } catch (Throwable $e) {} }
     if (function_exists('app_rev_bump')) app_rev_bump();
     return ['ok' => $kept ? 'Remis à faire. L\'encaissement reste : sa facture est déjà émise.' : 'Remis à faire.'];
+}
+/** Choisir un chauffeur pour un service géré par un tiers : il revient d'abord à l'équipe (demandé explicitement par la fiche, « back »). null, ou le message d'erreur. */
+function third_back(array $u, string $ev): ?string {
+    if (!third_map([$ev])) return null;
+    $b = booking_get(substr($ev, 0, 10)); if (!$b) return 'Réservation introuvable.';
+    $r = third_undo($u, $b, $ev); return isset($r['ok']) ? null : (string)$r['err'];
 }
 /** POST /reservations/<ref>/tiers : do = set | undo. Réponse JSON pour la fiche du jour, retour à la réservation sinon. */
 function third_api(array $u, string $ref): never {
@@ -87,6 +93,7 @@ function third_api(array $u, string $ref): never {
 /** Rappel dans la fiche de la réservation, avec le retour en arrière. */
 function third_block(array $u, array $b): string {
     $r = third_of((string)$b['ref'])[0] ?? null; if (!$r) return '';
+    if (function_exists('ptn_role') && ptn_role($u)) return '';   // la direction a le cadre complet (tiers, lien, état, montant) dans ptn_resa_block()
     return '<section class="ptn-st g"><span class="tg ok">Tiers</span><b>Gérée par un tiers</b><p>' . ($r['how'] !== '' ? '<span>' . h(THIRD_HOW[$r['how']] ?? '') . '</span> · ' : '') . h(rs_dt((string)$r['at_ts'])) . '</p>'
         . (third_role($u) ? '<div><form method="post" action="/reservations/' . h($b['ref']) . '/tiers"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="undo"><button class="sv-btn ghost">Remettre à faire</button></form></div>' : '') . '</section>';
 }

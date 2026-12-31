@@ -152,7 +152,7 @@ function bind(root){
       return}
     if(a==='open'){R.key=b.dataset.k;R.work=docOf(R.key);R.dirty=false;R.edit=null;R.form=blank();paint(root);scrollTo(0,0);return}
     if(a==='back'){
-      if(R.dirty&&!confirm('Quitter sans enregistrer les changements ?'))return;
+      if(R.dirty&&!await svAsk('Quitter sans enregistrer les changements ?','Quitter'))return;
       R.key=null;R.work=null;R.dirty=false;paint(root);scrollTo(0,0);return}
     if(!R.key)return;
     syncTop();
@@ -169,7 +169,7 @@ function bind(root){
       return}
     if(a==='cancel'){R.edit=null;R.form=blank();paint(root);return}
     if(a==='edit'&&I>=0){const x=R.work.items[I];R.edit=x.id;R.form={text:x.text,name:x.name||'',country:x.country||'',score:x.score??'',date:x.date||'',title:x.title||''};paint(root);document.getElementById('rv-form').scrollIntoView({behavior:'smooth',block:'center'});return}
-    if(a==='del'&&I>=0){if(!confirm('Supprimer cet avis de la liste ?'))return;R.work.items.splice(I,1);if(R.edit)R.edit=null;mark(root);paint(root);return}
+    if(a==='del'&&I>=0){if(!await svAsk('Supprimer cet avis de la liste ?','Supprimer'))return;R.work.items.splice(I,1);if(R.edit)R.edit=null;mark(root);paint(root);return}
     if((a==='up'||a==='down')&&I>=0){const J=a==='up'?I-1:I+1;if(J<0||J>=R.work.items.length)return;const L=R.work.items;[L[I],L[J]]=[L[J],L[I]];mark(root);paint(root);
       const moved=root.querySelector('.rv-row[data-id="'+L[J].id+'"]');if(moved){const bt=moved.querySelector('[data-rv='+a+']:not(:disabled)');(bt||moved).focus&&bt&&bt.focus()}return}
     if(a==='save'){
