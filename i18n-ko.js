@@ -909,6 +909,15 @@ I18N.addX({
 "Avec un guide":"가이드 동반",
 "Une balade à dromadaire entre les palmiers":"야자나무 사이 낙타 타기",
 "Thé d'accueil":"환영 차",
+"Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.":"마라케시에서 40분, 돌과 빛의 사막. 길을 따라 쿼드 바이크를 타고, 캠프에서 차를 마시고, 텐트 아래에서 모로코식 점심을 먹은 뒤 하루의 끝에 낙타를 탑니다.",
+"Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.":"대서양 해안에서 보내는 하루. 항구와 성벽, 하얀 메디나를 둘러보고, 가는 길에 아르간 오일 협동조합에 들릅니다. 자유 시간도 있습니다.",
+"Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.":"아틀라스 기슭 계곡에서의 하루. 높은 곳에서 베르베르 마을을 내려다보고, 계곡이 보이는 테라스가 있는 시골집에서 쉰 뒤 강가에서 점심을 먹습니다.",
+"Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.":"해발 2,260m의 티슈카 고개를 넘어 유네스코 세계유산인 흙마을 아이트 벤 하두 크사르에 도착합니다. 점심 후 와르자자트 방향으로 달린 뒤 마라케시로 돌아옵니다.",
+"La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.":"리프의 푸른 도시. 푸른 골목의 메디나, 우타 엘 함맘 광장, 라스 엘 마 샘을 둘러보고 오후에는 자유 시간이 있습니다.",
+"Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.":"해 질 녘 팔므레의 야자나무 사이를 낙타로 거닙니다. 환영 차로 시작합니다.",
+"Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"4×4로 달리는 산길, 베르베르 마을 방문, 키크 고원에서 보는 높은 아틀라스 전망. 기사 동반 프라이빗 일정으로 호텔 픽업과 귀환이 포함됩니다.",
+"Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"저녁 빛 속의 아가파이 사막. 쿼드 바이크와 낙타를 즐긴 뒤 텐트 아래에서 모로코식 저녁 식사와 모닥불 앞의 음악·춤 공연을 즐깁니다. 21시에서 22시 사이 호텔로 돌아옵니다.",
+"Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"지평선에 아틀라스가 보이는 아가파이 사막 위를 비행합니다. 숙소에서 픽업하고 다시 데려다 드립니다.",
 });
 })();
 /* location de voitures */

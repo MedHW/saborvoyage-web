@@ -909,6 +909,15 @@ I18N.addX({
 "Avec un guide":"С гидом",
 "Une balade à dromadaire entre les palmiers":"Прогулка на верблюде среди пальм",
 "Thé d'accueil":"Приветственный чай",
+"Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.":"Каменистая пустыня, залитая светом, в сорока минутах от Марракеша. Квадроцикл по тропам, чай в лагере, марокканский обед под шатром и верблюды в конце дня.",
+"Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.":"День на берегу Атлантики: порт, крепостные стены и белая медина, по дороге остановка в кооперативе арганового масла. Свободное время для прогулки.",
+"Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.":"День в долине у подножия Атласа: берберская деревня с высоты, пауза в деревенском доме с террасой над долиной, затем обед у реки.",
+"Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.":"Через перевал Тичка на высоте 2 260 метров к ксару Айт-Бен-Хадду, глиняной деревне из списка ЮНЕСКО. Обед, затем дорога в Уарзазат и возвращение в Марракеш.",
+"La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.":"Голубой город Рифа: медина с голубыми улочками, площадь Ута-эль-Хамам и источник Рас-эль-Маа, после обеда свободное время.",
+"Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.":"Прогулка на верблюде среди пальм Пальмовой рощи на закате, после приветственного чая.",
+"Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"Горные тропы на внедорожнике, остановки в берберских деревнях и панорама Высокого Атласа с плато Кик. Частная поездка с водителем, трансфер от отеля и обратно.",
+"Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"Пустыня Агафай в вечернем свете: квадроцикл и верблюды, затем марокканский ужин под шатром и шоу с музыкой и танцами у костра. Возвращение в отель с 21:00 до 22:00.",
+"Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"Полёт над пустыней Агафай с Атласом на горизонте. Мы заберём вас от вашего жилья и привезём обратно.",
 });
 })();
 /* location de voitures */

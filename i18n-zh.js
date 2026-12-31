@@ -909,6 +909,15 @@ I18N.addX({
 "Avec un guide":"配有向导",
 "Une balade à dromadaire entre les palmiers":"在棕榈树间骑骆驼",
 "Thé d'accueil":"欢迎茶",
+"Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.":"距离马拉喀什四十分钟的石头与光之沙漠。沿着小径骑四轮摩托，在营地喝茶，在帐篷下享用摩洛哥午餐，傍晚骑骆驼。",
+"Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.":"在大西洋边度过一天：港口、城墙与白色老城，途中停靠一家摩洛哥坚果油合作社。留有自由时间漫步。",
+"Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.":"在阿特拉斯山脚下的山谷度过一天：从高处眺望柏柏尔村庄，在露台俯瞰山谷的乡村民居小憩，然后在河边午餐。",
+"Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.":"翻越海拔2260米的蒂希卡山口，来到联合国教科文组织列入名录的土坯村落艾特本哈杜。午餐后前往瓦尔扎扎特，再返回马拉喀什。",
+"La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.":"里夫山区的蓝色小城：蓝色小巷的老城、乌塔哈曼广场与拉斯艾尔马泉，下午留有自由时间。",
+"Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.":"日落时分在棕榈园的棕榈树间骑骆驼，之前先喝一杯欢迎茶。",
+"Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"四驱车穿越山间小径，在柏柏尔村庄停留，并在基克高原眺望高阿特拉斯全景。配司机的私人行程，酒店接送。",
+"Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"傍晚光线下的阿加法伊沙漠：骑四轮摩托与骆驼，然后在帐篷下享用摩洛哥晚餐，并观赏篝火旁的音乐与舞蹈表演。21点至22点返回酒店。",
+"Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"飞越阿加法伊沙漠，天际是阿特拉斯山。我们在您的住宿处接您，并送您返回。",
 });
 })();
 /* location de voitures */

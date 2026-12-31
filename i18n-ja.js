@@ -909,6 +909,15 @@ I18N.addX({
 "Avec un guide":"ガイド付き",
 "Une balade à dromadaire entre les palmiers":"ヤシの木の間のラクダの散歩",
 "Thé d'accueil":"ウェルカムティー",
+"Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.":"マラケシュから40分、石と光の砂漠。トラックをクワッドで走り、キャンプでお茶、テントの下でモロッコ料理のランチ、夕方にはラクダの散歩。",
+"Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.":"大西洋沿いで過ごす一日。港、城壁、白いメディナを訪ね、途中でアルガンオイルの協同組合に立ち寄ります。自由時間もあります。",
+"Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.":"アトラス山脈の麓の谷で過ごす一日。高台から眺めるベルベル人の村、谷を見下ろすテラスのある田舎家での休憩、そして川辺のランチ。",
+"Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.":"標高2,260mのティシカ峠を越え、ユネスコ登録の土の村アイット・ベン・ハドゥへ。ランチの後、ワルザザートへ向かい、マラケシュに戻ります。",
+"La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.":"リフの青い街。青い路地のメディナ、ウタ・エル・ハンマム広場、ラス・エル・マーの泉を訪ね、午後は自由時間です。",
+"Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.":"夕暮れのパルムレーでヤシの木の間をラクダで散歩。最初にウェルカムティーをどうぞ。",
+"Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"4×4で走る山道、ベルベル人の村への立ち寄り、キク高原から望むハイアトラスのパノラマ。運転手付きのプライベートツアーで、ホテルへの送迎付きです。",
+"Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"夕方の光に包まれるアガファイ砂漠。クワッドとラクダの後、テントの下でモロッコ料理のディナーと、焚き火を囲む音楽とダンスのショー。21時から22時の間にホテルへお戻りです。",
+"Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"地平線にアトラス山脈を望みながら、アガファイ砂漠の上空を飛びます。宿泊先まで送迎いたします。",
 });
 })();
 /* location de voitures */
