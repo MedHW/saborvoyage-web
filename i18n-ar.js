@@ -776,6 +776,8 @@ addAr({
 "Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"مسالك جبلية بسيارة رباعية الدفع، وتوقفات في قرى أمازيغية، وإطلالة على الأطلس الكبير من هضبة كيك. نزهة خاصة مع سائق، مع الاستقبال والعودة إلى فندقكم.",
 "Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"صحراء أغافاي في ضوء المساء: دراجة رباعية وجمل، ثم عشاء مغربي تحت الخيمة وعرض موسيقى ورقص حول النار. العودة إلى فندقكم بين التاسعة والعاشرة مساءً.",
 "Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"رحلة فوق صحراء أغافاي والأطلس في الأفق. نستقبلكم من عنوان إقامتكم ونعيدكم إليه.",
+"Transport aller-retour climatisé, chauffeur, guide local et déjeuner.":"نقل ذهاب وإياب مكيّف، سائق، مرشد محلي وغداء.",
+"Boissons et pourboires.":"المشروبات والبقشيش.",
 });
 
 /* noms de villes et de lieux (la base de lieux est en français/latin) */

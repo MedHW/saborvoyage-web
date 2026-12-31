@@ -947,6 +947,8 @@ I18N.addX({
 "Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"Горные тропы на внедорожнике, остановки в берберских деревнях и панорама Высокого Атласа с плато Кик. Частная поездка с водителем, трансфер от отеля и обратно.",
 "Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"Пустыня Агафай в вечернем свете: квадроцикл и верблюды, затем марокканский ужин под шатром и шоу с музыкой и танцами у костра. Возвращение в отель с 21:00 до 22:00.",
 "Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"Полёт над пустыней Агафай с Атласом на горизонте. Мы заберём вас от вашего жилья и привезём обратно.",
+"Transport aller-retour climatisé, chauffeur, guide local et déjeuner.":"Дорога туда и обратно с кондиционером, водитель, местный гид и обед.",
+"Boissons et pourboires.":"Напитки и чаевые.",
 });
 })();
 /* location de voitures */

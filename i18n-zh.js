@@ -947,6 +947,8 @@ I18N.addX({
 "Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"四驱车穿越山间小径，在柏柏尔村庄停留，并在基克高原眺望高阿特拉斯全景。配司机的私人行程，酒店接送。",
 "Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"傍晚光线下的阿加法伊沙漠：骑四轮摩托与骆驼，然后在帐篷下享用摩洛哥晚餐，并观赏篝火旁的音乐与舞蹈表演。21点至22点返回酒店。",
 "Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"飞越阿加法伊沙漠，天际是阿特拉斯山。我们在您的住宿处接您，并送您返回。",
+"Transport aller-retour climatisé, chauffeur, guide local et déjeuner.":"空调车往返交通、司机、当地向导与午餐。",
+"Boissons et pourboires.":"饮品与小费。",
 });
 })();
 /* location de voitures */
