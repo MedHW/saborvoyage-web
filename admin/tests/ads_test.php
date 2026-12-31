@@ -136,6 +136,26 @@ st_mark(['aaaaaaaaa2'], 'test');
 ok($j->go("$A/ads/data?from=$today&to=$today")[2]['total']['visits'] === 1, 'visite de l\'équipe exclue');
 /* supprimer la campagne : les jours partent, la réservation garde sa marque */
 ok($j->go("$A/ads/camp/delete", ['id' => $cid])[0] === 200 && (int)q('SELECT COUNT(*) c FROM ad_day')->fetch()['c'] === 0 && q('SELECT ad_code FROM bookings WHERE ref=?', [$b1])->fetch()['ad_code'] === $code, 'campagne supprimée proprement');
+/* ---------- Google Ads à côté de ChatGPT : chacun son lien, sa visite, sa réservation et son argent ---------- */
+[, , $g] = $j->go("$A/ads/camp", ['platform' => 'google', 'name' => 'Excursions Marrakech', 'service' => 'exc', 'landing' => '/excursion/trois-vallees', 'budget' => 15, 'status' => 'live']);
+$gc = (string)($g['code'] ?? ''); [, , $gd] = $j->go("$A/ads/data?p=google&from=$today&to=$today"); $gcamp = $gd['camps'][0] ?? [];
+ok($gc === 'go-excursions-marrakech' && ($gcamp['url'] ?? '') === 'https://saborvoyage.test/excursion/trois-vallees?ad=go-excursions-marrakech' && str_contains($gcamp['params'] ?? '', 'utm_source=google') && str_contains($gcamp['params'] ?? '', '{creative}'), 'google : lien propre et paramètres pour le suffixe d\'URL finale');
+$ev('gggggggggg1', $gc, [['t' => 'pv', 'k' => 'ex'], ['t' => 'bo', 'k' => 'ex']]); $ev('gggggggggg2', $gc, [['t' => 'pv', 'k' => 'ex']]);
+ads_known('', true);   // ce test tient dans un seul processus : on relit les campagnes, comme le fait chaque requête réelle
+$gref = $mk('paid', 98000, 98000, 0, $gc);
+$gcsv = "Rapport de campagnes\n1 janv. 2027 - 31 janv. 2027\nJour,Campagne,Clics,Impr.,Coût,Conversions\n$today,Excursions Marrakech,40,\"2 000\",\"120,50\",\"1,00\"\nTotal : compte,,40,2000,\"120,50\",\"1,00\"\n";
+$gp = ads_parse_csv($gcsv);
+ok($gp['error'] === '' && count($gp['rows']) === 1 && $gp['rows'][0]['clicks'] === 40 && $gp['rows'][0]['spend_c'] === 12050 && $gp['rows'][0]['imp'] === 2000, 'google : fichier avec lignes de titre, « Impr. », « Coût » et ligne Total');
+$g16 = "\xFF\xFE" . mb_convert_encoding("Day\tCampaign\tClicks\tImpr.\tCost\n$today\tExcursions Marrakech\t40\t2000\t120.50\n", 'UTF-16LE', 'UTF-8');
+ok(count(ads_parse_csv($g16)['rows']) === 1 && ads_parse_csv($g16)['rows'][0]['spend_c'] === 12050, 'google : fichier « Excel .csv » en UTF-16 avec tabulations');
+[$c] = $j->go("$A/ads/import", ['p' => 'google', 'csv' => $gcsv, 'commit' => true]);
+[, , $gd] = $j->go("$A/ads/data?p=google&from=$today&to=$today"); [, , $od] = $j->go("$A/ads/data?p=openai&from=$today&to=$today");
+$sum = []; foreach ($od['sum'] ?? [] as $r) $sum[$r['p']] = $r;
+ok($c === 200 && $gd['total']['visits'] === 2 && $gd['total']['bookings'] === 1 && abs($gd['total']['value_mad'] - 980) < 0.01 && abs($gd['total']['spend'] - 120.5) < 0.01 && $gd['total']['clicks'] === 40, 'google : visites, réservation payée, argent et dépense dans son onglet');
+ok(isset($sum['google'], $sum['openai']) && $sum['google']['bookings'] === 1 && $sum['google']['visits'] === 2 && abs($sum['google']['value_mad'] - 980) < 0.01 && $sum['openai']['bookings'] === $od['total']['bookings'] && $sum['openai']['visits'] === $od['total']['visits']
+    && !in_array($gref, array_column($od['last'], 'ref'), true) && in_array($gref, array_column($gd['last'], 'ref'), true), 'd\'un coup d\'œil : chaque plateforme séparée, rien ne se mélange');
+foreach (['lector', 'recep', 'nada'] as $as) { [$c, $b] = admin($as)->go("$A/ads/data?p=google"); ok($c === 403 && json_decode($b, true) === null || ($c === 403 && !isset(json_decode($b, true)['sum'])), "google · $as → $c, sans données"); ok(!str_contains($b, 'go-excursions') && !str_contains($b, 'value_mad'), "google · $as : rien ne fuit"); }
+
 ok((int)q("SELECT COUNT(*) c FROM audit WHERE action LIKE 'ads_%'")->fetch()['c'] >= 6, 'chaque écriture est dans le journal d\'activité');
 
 echo $fail ? "ads_test : $fail échec(s) sur $n\n" : "ads_test : $n vérifications OK\n";

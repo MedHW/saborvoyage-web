@@ -43,6 +43,22 @@ async function post(path, body, okText) {
   catch (e) { S.busy = false; flash(e.message, true); return null; }
 }
 
+/* ---------- d'un coup d'œil : chaque plateforme, même période ---------- */
+function sumBox() {
+  const rows = (S.data.sum || []); if (rows.length < 2) return null;
+  const th = t => el('th', { scope: 'col' }, t), td = (v, cls) => el('td', { translate: 'no', cls: cls || '' }, v);
+  return el('section', { cls: 'ad-card ad-sum' },
+    el('div', { cls: 'ad-sum-h' }, el('h2', {}, 'D\'où viennent vos clients'), el('span', {}, el('span', { translate: 'no' }, dayLbl(S.data.range.from) + ' – ' + dayLbl(S.data.range.to)))),
+    el('div', { cls: 'ad-scroll' }, el('table', {},
+      el('thead', {}, el('tr', {}, th('Plateforme'), th('Dépensé'), th('Visites'), th('Réservations payées'), th('Vos clients ont payé'), th('Il vous reste'))),
+      el('tbody', {}, rows.map(r => { const net = r.margin_mad - r.spend_mad;
+        return el('tr', { cls: r.p === S.p ? 'on' : '' },
+          el('th', { scope: 'row' }, el('button', { type: 'button', translate: 'no', onclick: () => { if (r.p !== S.p) { S.p = r.p; S.study = null; S.camp = 0; S.edit = null; S.imp = null; S.view = 'real'; load(); } } }, r.n)),
+          td(mad(r.spend_mad)), td(nf(r.visits)), td(nf(r.bookings)), td(mad(r.value_mad)),
+          td((Math.round(net) > 0 ? '+' : Math.round(net) < 0 ? '−' : '') + mad(Math.abs(net)), Math.round(net) > 0 ? 'ok' : Math.round(net) < 0 ? 'bad' : '')); })))),
+    el('p', { cls: 'ad-note' }, 'Visites et réservations : comptées par votre site, pour chaque lien d\'annonce. Dépense : celle que vous avez reportée.'));
+}
+
 /* ---------- premier pas : rien n'existe encore sur cette plateforme ---------- */
 async function startCamp() {
   const D = S.data, plan = { svc: 'exc', budget: 25, days: 10, cpc: .6, conv: 2, basket: BASKET.exc, margin: +D.conf.margin.exc || 30, cur: D.platforms[S.p].cur };
@@ -95,6 +111,7 @@ function draw() {
   root.replaceChildren(...[
     el('header', { cls: 'ad-h' }, el('div', {}, el('h1', {}, 'Publicité'), el('p', {}, 'Ce que l\'on prévoit, ce que l\'on dépense et ce qui revient.')), tabs),
     !D.camps.length && !S.edit ? startBox() : null,
+    sumBox(),
     el('nav', { cls: 'ad-views', role: 'tablist' }, views.map(([k, l]) => el('button', { type: 'button', role: 'tab', 'aria-selected': S.view === k ? 'true' : 'false', cls: S.view === k ? 'on' : '', onclick: () => { S.view = k; draw(); } }, l))),
     S.msg ? el('p', { cls: 'ad-flash' + (S.msg.bad ? ' bad' : ''), role: 'status' }, S.msg.text) : null,
     S.view === 'study' ? viewStudy() : S.view === 'real' ? viewReal() : viewCamps()].filter(Boolean));
