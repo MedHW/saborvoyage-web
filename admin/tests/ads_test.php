@@ -156,6 +156,18 @@ ok(isset($sum['google'], $sum['openai']) && $sum['google']['bookings'] === 1 && 
     && !in_array($gref, array_column($od['last'], 'ref'), true) && in_array($gref, array_column($gd['last'], 'ref'), true), 'd\'un coup d\'œil : chaque plateforme séparée, rien ne se mélange');
 foreach (['lector', 'recep', 'nada'] as $as) { [$c, $b] = admin($as)->go("$A/ads/data?p=google"); ok($c === 403 && json_decode($b, true) === null || ($c === 403 && !isset(json_decode($b, true)['sum'])), "google · $as → $c, sans données"); ok(!str_contains($b, 'go-excursions') && !str_contains($b, 'value_mad'), "google · $as : rien ne fuit"); }
 
+/* ---------- Bouton « Préparer la campagne conseillée » : un seul envoi, jamais de double, le code ne bouge pas ---------- */
+$sug = ['platform' => 'openai', 'name' => 'Excursions depuis Marrakech', 'service' => 'exc', 'budget' => 25, 'status' => 'draft', 'once' => true, 'plan' => ['svc' => 'exc', 'budget' => 25, 'days' => 10, 'cpc' => .6, 'conv' => 2, 'basket' => 900, 'margin' => 30, 'cur' => 'USD']];
+[$c1, , $s1] = $j->go("$A/ads/camp", $sug); [$c2, , $s2] = $j->go("$A/ads/camp", $sug); [, , $s3] = admin('gestor')->go("$A/ads/camp", $sug);
+$nb = (int)q("SELECT COUNT(*) c FROM ad_camp WHERE code LIKE 'oa-excursions-depuis-marrakech%'")->fetch()['c'];
+ok($c1 === 200 && ($s1['code'] ?? '') === 'oa-excursions-depuis-marrakech' && empty($s1['existing']), 'campagne conseillée : créée avec le code attendu');
+ok($c2 === 200 && ($s2['id'] ?? 0) === $s1['id'] && !empty($s2['existing']) && ($s3['id'] ?? 0) === $s1['id'] && $nb === 1, 'campagne conseillée : un deuxième appui (ou une autre personne) retrouve la même, sans double');
+ok(str_contains((string)q('SELECT plan FROM ad_camp WHERE id=?', [$s1['id']])->fetch()['plan'], '"days":10'), 'campagne conseillée : le plan est enregistré dans le même envoi');
+[$c4, , $s4] = $j->go("$A/ads/camp", ['platform' => 'openai', 'name' => 'Excursions depuis Marrakech', 'service' => 'exc']);
+ok($c4 === 200 && ($s4['code'] ?? '') === 'oa-excursions-depuis-marrakech-2', 'sans « once », une campagne du même nom reste possible, avec son propre code');
+foreach (['lector', 'recep', 'nada'] as $as) { [$c] = admin($as)->go("$A/ads/camp", $sug); ok($c === 403, "campagne conseillée · $as → $c"); }
+[$c] = $j->go("$A/ads/camp", $sug, false); ok($c === 403, 'campagne conseillée : refusée sans jeton de session');
+
 ok((int)q("SELECT COUNT(*) c FROM audit WHERE action LIKE 'ads_%'")->fetch()['c'] >= 6, 'chaque écriture est dans le journal d\'activité');
 
 echo $fail ? "ads_test : $fail échec(s) sur $n\n" : "ads_test : $n vérifications OK\n";
