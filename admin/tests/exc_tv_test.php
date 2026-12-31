@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/* Les Trois Vallées : la migration l'ajoute une seule fois, sans toucher aux autres fiches ; 700 MAD par personne, minimum 2, offre −30 %. Uso: php admin/tests/exc_tv_test.php */
+/* Les Trois Vallées : la migration l'ajoute une seule fois, sans toucher aux autres fiches ; 700 MAD par personne, minimum 2. Uso: php admin/tests/exc_tv_test.php */
 $root = dirname(__DIR__); $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_tv_' . getmypid() . '.db';
@@ -23,6 +23,6 @@ ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['exc_tv'])->fetch(), 'marqueur exc_t
 $d = date('Y-m-d', strtotime('+10 days'));
 $try = function (int $n, string $mode = '') use ($d) { try { return price_booking(['kind' => 'exc', 'item' => 'trois-vallees', 'd' => $d, 'n' => $n, 'mode' => $mode]); } catch (BookingError $e) { return $e; } };
 ok($try(1) instanceof BookingError, 'Trois Vallées : 1 personne refusée (minimum 2)');
-$r = $try(2); ok(!($r instanceof Throwable) && $r['total_c'] === 98000, '700 MAD par personne, −30 % = 490 MAD, 2 personnes = 980 MAD');
-$r = $try(3, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === 147000, '3 personnes = 1 470 MAD, sans formule privée/groupe');
+$r = $try(2); ok(!($r instanceof Throwable) && $r['total_c'] === 140000, '700 MAD par personne, 2 personnes = 1 400 MAD (l\'offre −30 % est une offre flash séparée)');
+$r = $try(3, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === 210000, '3 personnes = 2 100 MAD, sans formule privée/groupe');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);

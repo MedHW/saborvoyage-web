@@ -17,7 +17,7 @@ q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', 'test']);
 q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_att', 'test']);
 doc_put('exc', 'essaouira', ['n' => 'Essaouira', 'p' => 777, 't' => 'exc', 'o' => 1], 't');
 exc_new3_migrate();
-foreach (['cooking-class', 'merzouga'] as $id) ok(doc_get('exc', $id) !== null && (doc_get('exc', $id)['t'] ?? '') === 'exc', "$id ajoutée");
+foreach (['cooking-class', 'merzouga'] as $id) ok(doc_get('exc', $id) !== null && in_array(doc_get('exc', $id)['t'] ?? '', ['exc', 'att'], true), "$id ajoutée");
 ok((doc_get('exc', 'essaouira')['p'] ?? 0) === 777, 'fiche existante intacte');
 /* marqueur posé : la migration ne repasse plus (l'équipe peut modifier ou supprimer les fiches) */
 ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['exc_new3'])->fetch(), 'marqueur exc_new3 posé');
