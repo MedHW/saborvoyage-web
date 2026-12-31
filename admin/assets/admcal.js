@@ -13,6 +13,7 @@
     of: ['sur', 'of', 'de'], res: ['réservations', 'bookings', 'reservas'], res1: ['réservation', 'booking', 'reserva'], open: ['Ouvrir la réservation', 'Open booking', 'Abrir la reserva'], mod: ['Voir la modification', 'See the change', 'Ver el cambio'],
     nx: ['Rien sur cette période. Prochaine réservation :', 'Nothing in this period. Next booking:', 'Nada en este periodo. Próxima reserva:'], pv: ['Dernière réservation :', 'Last booking:', 'Última reserva:'], go: ['Y aller', 'Go', 'Ir'],
     asg: ['Attribuer un chauffeur', 'Assign a driver', 'Asignar chófer'], chg: ['Changer de chauffeur', 'Change driver', 'Cambiar chófer'], asm: ['Attribuer un gestionnaire', 'Assign a manager', 'Asignar gestor'], chm: ['Changer de gestionnaire', 'Change manager', 'Cambiar gestor'],
+    gauto: ['Vide : tarif automatique', 'Empty: automatic rate', 'Vacío: tarifa automática'],
     gain: ['Gain du chauffeur (MAD)', 'Driver earnings (MAD)', 'Ganancia del chófer (MAD)'], gainp: ['À fixer à la validation', 'Set at approval', 'Se fija al validar'],
     back: ['Reprendre et choisir', 'Take back and choose', 'Recuperar y elegir a'], busy: ['Déjà un service', 'Already has a job', 'Ya tiene un servicio'],
     pkd: ['Choisir un chauffeur', 'Choose a driver', 'Elegir chófer'], pkm: ['Choisir un gestionnaire ou un chauffeur', 'Choose a manager or a driver', 'Elegir gestor o chófer'], rm: ['Retirer l\'attribution', 'Remove assignment', 'Quitar asignación'], cur: ['Actuel', 'Current', 'Actual'], saved: ['Enregistré', 'Saved', 'Guardado'], bad: ['Impossible d\'enregistrer. Réessayez.', 'Could not save. Try again.', 'No se pudo guardar. Inténtalo de nuevo.'], sm: ['Gestionnaires', 'Managers', 'Gestores'], dr1: ['Chauffeurs', 'Drivers', 'Chóferes'],
@@ -194,7 +195,7 @@
     else if (!ac) h += '<label class="sv-f full"><span>' + esc(T('exs')) + '</span><select name="item" required><option value="">' + esc(T('drc')) + '</option>' + B.exc.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.n) + '</option>'; }).join('') + '</select></label>'
       + plc(T('pk'), 'hotel', false) + fld(T('dt'), 'date', 'date', 'required min="' + B.today + '"', d) + fld(T('tm'), 'time', 'time', '', pt) + fld(T('px'), 'pax', 'number', 'min="1" max="40" required', '2');
     if (!ac) h += '<label class="sv-f full"><span>' + esc(T('drv')) + '</span><select name="who" required><option value="">' + esc(T('drc')) + '</option>' + B.drivers.map(function (x) { return '<option>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
-    if (!ac) h += B.gain ? fld(T('gn2'), 'gain', 'text', 'required inputmode="decimal" autocomplete="off"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
+    if (!ac) h += B.gain ? fld(T('gn2'), 'gain', 'text', 'inputmode="decimal" autocomplete="off" placeholder="' + esc(T('gauto')) + '"') : '<p class="cdr-gnote">' + esc(T('gnote')) + '</p>';
     h += '<label class="sv-f full"><span>' + esc(T('nt')) + '</span><textarea name="note" rows="2" maxlength="400"></textarea></label><p class="cdr-add-m" role="status"></p><button type="submit" class="sv-btn cdr-add-go">' + esc(T('sv')) + '</button></form>';
     ad.show(h, T('addt')); var f = ad.box.querySelector('form'); Array.prototype.forEach.call(f.querySelectorAll('.dc-pl'), function (b) { if (window.DcrPlaces) DcrPlaces.bind(b); });
   }
