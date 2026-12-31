@@ -941,6 +941,7 @@ function exc_tv_flash_migrate(): void {
         if ($c !== null && ($c['t'] ?? '') === 'exc' && ($c['ph'][0] ?? '') === 'u_cooking_1') {
             $c['t'] = 'att'; $c['w'] = 'Cycas Villa Targa, Marrakech'; $c['ph'] = ['u_cooking_1', 'p127', 'p139', 'u_cooking_2', 'p131'];
             $c['cr'] = '© Thibaut Démare (CC BY-SA 2.0) · patrick janicek (CC BY 2.0) · Flickr';
+            $c['meet'] = "Cycas Villa Targa\nTarga, Marrakech"; $c['mgeo'] = '31.676872, -8.052919';
             doc_put('exc', 'cooking-class', $c, 'migration');
         }
         if (doc_get('flash', 'trois-vallees-lancement') === null)

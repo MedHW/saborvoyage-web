@@ -24,3 +24,7 @@ Admin > Offres flash: apagar la oferta. Admin > Contenu > Excursions: volver a p
 
 ## Pendiente
 Cooking class: lugar alternativo (terraza Prestigia) cuando la villa esté ocupada, mercado/chef/tope de personas/recogida sin confirmar. Fin del 30 % solo para reservas hasta el 6-1 (lo dicho por Mohamed).
+
+## Añadido tras unir con la ficha nueva (#356)
+- Cooking class: «Lieu de rendez-vous» rellenado con Cycas Villa Targa (Targa, Marrakech) y su punto en el mapa. Pantalla: Admin > Contenu > Excursions > Cooking class. Antes: vacío. Después: `Cycas Villa Targa / Targa, Marrakech`, coordenadas de la villa. Entorno: web real y essai (migración única).
+- Para deshacer: vaciar esos dos campos en la misma pantalla.
