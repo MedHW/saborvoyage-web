@@ -973,6 +973,40 @@ function exc_prices_migrate(): void {
     } catch (Throwable $e) { error_log('exc_prices_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : contenu descriptif des fiches Trois Vallées, Cooking class et Merzouga (présentation, étapes, inclus, à emporter).
+   Une seule fois (marqueur « exc_content_1231 »). Un champ n'est remplacé que s'il est vide ou s'il a encore le texte de départ : ce que l'équipe a écrit n'est jamais écrasé. */
+function exc_content_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_content_1231'])->fetch()) return;
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_prices_1231'])->fetch()) return;
+    $c = [
+        'trois-vallees' => ['s' => "Une journée dans l'Atlas, de vallée en vallée : villages berbères, grands points de vue et déjeuner au bord de la rivière.", 'hl' => "Trois vallées de l'Atlas en une journée\nUn village berbère et son grand panorama\nDéjeuner au bord de la rivière\nPrise en charge à votre hôtel ou riad", 'prog' => json_decode('[["8 h", "Prise en charge à votre hôtel ou riad, puis route vers les montagnes de l\'Atlas."], ["Matin", "Arrêt dans un village berbère : ruelles, maisons de terre et grand panorama sur la vallée."], ["Midi", "Déjeuner à une table au bord de la rivière, au pied de l\'Atlas."], ["Après-midi", "Deux vallées encore, avec des arrêts aux plus beaux points de vue et du temps libre."], ["17 h", "Route de retour et dépose à votre hôtel ou riad."]]', true), 'ninc' => "Déjeuner, boissons et pourboires.", 'take' => "Chaussures confortables\nProtection solaire\nEau\nUne veste légère pour la montagne"],
+        'cooking-class' => ['s' => "Trois heures autour de la table : le thé à la menthe versé de haut, puis un tajine que vous préparez et mangez sur place.", 'inc' => "Atelier avec tous les ingrédients\nThé à la menthe\nLe repas que vous avez préparé", 'take' => "Une tenue confortable\nVotre appétit", 'know' => "Jusqu'à 12 personnes par atelier"],
+        'merzouga' => ['s' => "Trois jours de Marrakech aux dunes de l'Erg Chebbi : le col du Tichka, les gorges, le dromadaire au coucher du soleil et une nuit sous la tente.", 'take' => "Vêtements chauds pour la nuit\nChaussures fermées\nLunettes de soleil et foulard\nUn petit sac pour la nuit", 'know' => "Les nuits sont fraîches dans le désert\nDe longues routes de montagne"],
+    ];
+    $old = [
+        'trois-vallees' => ['s' => "Trois vallées de l'Atlas, villages berbères et grands paysages, en une journée depuis Marrakech.", 'hl' => "Trois vallées de l'Atlas\nUn village berbère\nDéjeuner en chemin", 'prog' => "8 h"],
+        'cooking-class' => ['s' => "Thé à la menthe, puis tajine préparé de vos mains et dégusté sur place.", 'inc' => "Atelier, ingrédients, thé à la menthe et repas."],
+        'merzouga' => ['s' => "Trois jours jusqu'aux dunes de l'Erg Chebbi, avec une nuit sous la tente."],
+    ];
+    foreach ($c as $id => $f) {
+        $d = doc_get('exc', $id); if ($d === null) continue;
+        $ch = false;
+        foreach ($f as $k => $v) {
+            $cur = $d[$k] ?? '';
+            if ($k === 'prog') { $same = ($d['prog'][0][1] ?? '') === 'Départ de Marrakech'; }
+            else { $same = trim((string)$cur) === '' || (isset($old[$id][$k]) && $cur === $old[$id][$k]); }
+            if ($same) { $d[$k] = $v; $ch = true; }
+        }
+        if ($ch) doc_put('exc', $id, $d, 'migration');
+    }
+    q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_content_1231', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('exc_content_migrate: ' . $e->getMessage()); }
+}
+
 /* 31-12 : Plateau du Kik redevient une excursion normale (plus de cadre « spéciale »), et Les Trois Vallées passe de la promotion fixe à une offre flash −30 % jusqu'au 6 janvier 23:59 (heure du Maroc).
    Une seule fois (marqueur « tv_flash »). Les nouvelles photos (u_tv_*) ne remplacent que les photos de départ : une photo choisie ensuite dans l'admin n'est pas touchée. */
 function exc_tv_flash_migrate(): void {
@@ -1016,6 +1050,7 @@ function doc_all(): array {
     exc_tv_migrate();
     exc_tv_flash_migrate();
     exc_prices_migrate();
+    exc_content_migrate();
     exc_new3_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
