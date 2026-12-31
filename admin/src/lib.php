@@ -858,6 +858,37 @@ function exc_new3_migrate(): void {
     } catch (Throwable $e) { error_log('exc_new3_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12 : Plateau du Kik redevient une excursion normale (plus de cadre « spéciale »), et Les Trois Vallées passe de la promotion fixe à une offre flash −30 % jusqu'au 6 janvier 23:59 (heure du Maroc).
+   Une seule fois (marqueur « tv_flash »). Les nouvelles photos (u_tv_*) ne remplacent que les photos de départ : une photo choisie ensuite dans l'admin n'est pas touchée. */
+function exc_tv_flash_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return; // base neuve : l'installation sème tout
+        if (q('SELECT 1 FROM meta WHERE k=?', ['tv_flash'])->fetch()) return;
+        $k = doc_get('exc', 'kik');
+        if ($k !== null && !empty($k['special'])) { unset($k['special']); doc_put('exc', 'kik', $k, 'migration'); }
+        $t = doc_get('exc', 'trois-vallees');
+        if ($t === null) return; // la fiche n'existe pas encore : on réessaiera
+        $ch = false;
+        if (($t['ph'][0] ?? '') === 'u_vallees_1') { $t['ph'] = ['u_tv_1', 'u_tv_2', 'u_tv_3', 'u_tv_4']; unset($t['cr']); $ch = true; }
+        if (isset($t['promo']) && (float)($t['promo']['pct'] ?? 0) === 30.0 && ($t['promo']['label'] ?? '') === 'Offre de lancement') { unset($t['promo']); $ch = true; }
+        if ($ch) doc_put('exc', 'trois-vallees', $t, 'migration');
+        /* Cooking class : activité sur place à la villa Targa (photos de la villa), plus de « prise en charge » ; seulement si la fiche est encore celle de départ. */
+        $c = doc_get('exc', 'cooking-class');
+        if ($c !== null && ($c['t'] ?? '') === 'exc' && ($c['ph'][0] ?? '') === 'u_cooking_1') {
+            $c['t'] = 'att'; $c['w'] = 'Villa Targa, Marrakech'; $c['ph'] = ['u_cooking_1', 'p127', 'p138', 'u_cooking_2', 'p128'];
+            $c['cr'] = '© Thibaut Démare (CC BY-SA 2.0) · patrick janicek (CC BY 2.0) · Flickr';
+            doc_put('exc', 'cooking-class', $c, 'migration');
+        }
+        if (doc_get('flash', 'trois-vallees-lancement') === null)
+            doc_put('flash', 'trois-vallees-lancement', ['cat' => 'exc', 'item' => 'trois-vallees', 'unit' => '', 'from' => '2026-12-31', 'to' => '2027-01-06', 'mode' => 'pct', 'v' => 30.0, 'timer' => true, 'until' => '2027-01-06T23:59',
+                'label' => 'Offre de lancement', 'on' => true, 'min' => 1, 'pax' => 0, 'tr' => false, 'web' => false, 'fam' => false, 'np' => false, 'img' => 'img/u_tv_1.jpg', 'o' => time()], 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['tv_flash', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('exc_tv_flash_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -867,6 +898,7 @@ function doc_all(): array {
     exc_diner_migrate();
     exc_sunset_migrate();
     exc_tv_migrate();
+    exc_tv_flash_migrate();
     exc_new3_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
