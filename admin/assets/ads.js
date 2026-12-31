@@ -5,7 +5,7 @@
 const root = document.getElementById('ad'); if (!root) return;
 const BOOT = window.ADBOOT || {}, API = window.AD_API || null;
 const LANG = () => ({ fr: 'fr-FR', en: 'en-GB', es: 'es-ES' }[document.documentElement.lang] || 'fr-FR');
-const S = { p: 'openai', view: 'study', days: 30, camp: 0, data: null, study: null, busy: false, msg: null, edit: null, imp: null };
+const S = { p: 'openai', view: 'study', days: 30, camp: 0, data: null, study: null, busy: false, msg: null, edit: null, imp: null, starting: false, startErr: '', fresh: 0 };
 
 /* ---------- petits outils ---------- */
 function el(tag, attrs, ...kids) {
@@ -23,12 +23,16 @@ const dayLbl = d => new Date(d + 'T12:00:00Z').toLocaleDateString(LANG(), { day:
 const iso = dt => dt.toISOString().slice(0, 10);
 async function call(path, body) {
   if (API) return API(path, body);
-  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': BOOT.csrf || '' }, body: JSON.stringify(body) } : { headers: { Accept: 'application/json' } });
+  /* jamais d'attente sans fin : sur un réseau lent, un bouton qui ne répond pas semble mort */
+  const ab = new AbortController(), tm = setTimeout(() => ab.abort(), 25000); let r;
+  try { r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': BOOT.csrf || '' }, body: JSON.stringify(body), signal: ab.signal } : { headers: { Accept: 'application/json' }, signal: ab.signal }); }
+  catch (e) { throw new Error('Pas de réponse du serveur. Vérifiez la connexion et réessayez.'); }
+  finally { clearTimeout(tm); }
   let j = null; try { j = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error((j && j.error) || 'Erreur ' + r.status);
+  if (!r.ok) throw new Error((j && j.error) || (r.status === 401 || r.status === 403 ? 'Session expirée : rechargez la page.' : 'Erreur ' + r.status));
   return j;
 }
-function flash(text, bad) { S.msg = { text, bad: !!bad }; draw(); clearTimeout(flash.t); flash.t = setTimeout(() => { S.msg = null; draw(); }, 6000); }
+function flash(text, bad) { S.msg = { text, bad: !!bad }; draw(); const m = document.getElementById('ad-msg'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'nearest' }); clearTimeout(flash.t); flash.t = setTimeout(() => { S.msg = null; draw(); }, 6000); }
 async function load() {
   const to = new Date(), from = new Date(Date.now() - 864e5 * (S.days - 1));
   try { S.data = await call('/ads/data?p=' + S.p + '&from=' + iso(from) + '&to=' + iso(to)); }
@@ -60,13 +64,20 @@ function sumBox() {
 }
 
 /* ---------- premier pas : rien n'existe encore sur cette plateforme ---------- */
-async function startCamp() {
+async function startCamp(ev) {
+  if (S.starting) return;
   const D = S.data, plan = { svc: 'exc', budget: 25, days: 10, cpc: .6, conv: 2, basket: BASKET.exc, margin: +D.conf.margin.exc || 30, cur: D.platforms[S.p].cur };
-  const r = await post('/ads/camp', { platform: S.p, name: 'Excursions depuis Marrakech', service: 'exc', budget: 25, status: 'draft' });
-  if (!r || !r.id) return;
-  S.view = 'camps';
-  await post('/ads/plan', { id: r.id, plan }, 'Campagne préparée en brouillon. Copiez son adresse dans l\'annonce.');
-  const c = S.data.camps.find(x => x.id === r.id); if (c) { S.study = studyFor(c); draw(); }
+  S.starting = true; S.msg = null; draw();
+  let r = null, err = '';
+  try { r = await call('/ads/camp', { platform: S.p, name: 'Excursions depuis Marrakech', service: 'exc', budget: 25, status: 'draft', plan, once: true }); }
+  catch (e) { err = e.message; }
+  S.starting = false;
+  if (!r || !r.id) { S.startErr = err || 'La campagne n\'a pas pu être préparée. Réessayez.'; draw(); const m = document.getElementById('ad-start-err'); if (m) m.scrollIntoView({ block: 'center' }); return; }
+  S.startErr = ''; S.view = 'camps'; S.fresh = r.id; S.study = null;
+  S.msg = { text: r.existing ? 'Cette campagne existe déjà. Son adresse est ci-dessous.' : 'Campagne préparée en brouillon. Copiez son adresse dans l\'annonce.' };
+  await load();
+  const card = document.getElementById('ad-camp-' + r.id); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => { S.fresh = 0; S.msg = null; draw(); }, 12000);
 }
 function startBox() {
   const st = (n, t, d) => el('li', {}, el('i', { translate: 'no' }, n), el('div', {}, el('b', {}, t), el('span', {}, d)));
@@ -77,8 +88,9 @@ function startBox() {
       st('2', 'Créer l\'annonce sur la plateforme', 'Avec cette adresse comme page de destination.'),
       st('3', 'Reporter la dépense et les clics', 'À la main ou avec le fichier de la plateforme. Les réservations arrivent seules.')),
     el('div', { cls: 'ad-act' },
-      el('button', { type: 'button', cls: 'sv-btn', onclick: startCamp }, 'Préparer la campagne conseillée'),
-      el('button', { type: 'button', cls: 'sv-btn ghost', onclick: () => { S.view = 'camps'; S.edit = {}; draw(); } }, 'Créer la mienne'),
+      el('button', { type: 'button', cls: 'sv-btn', disabled: S.starting, 'aria-busy': S.starting ? 'true' : null, onclick: startCamp }, S.starting ? 'Préparation…' : 'Préparer la campagne conseillée'),
+      el('button', { type: 'button', cls: 'sv-btn ghost', disabled: S.starting, onclick: () => { S.view = 'camps'; S.edit = {}; draw(); } }, 'Créer la mienne'),
+      S.startErr ? el('p', { cls: 'ad-flash bad', id: 'ad-start-err', role: 'alert' }, S.startErr) : null,
       el('small', {}, 'Conseillée : excursions depuis Marrakech, en brouillon. Rien n\'est dépensé ici.')));
 }
 
@@ -105,7 +117,7 @@ function draw() {
   const D = S.data; if (!D) return;
   const keep = document.activeElement && document.activeElement.id;
   const tabs = el('nav', { cls: 'ad-plats', 'aria-label': 'Plateformes' }, Object.keys(D.platforms).map(k =>
-    el('button', { type: 'button', cls: k === S.p ? 'on' : '', onclick: () => { if (k !== S.p) { S.p = k; S.study = null; S.camp = 0; S.edit = null; S.imp = null; load(); } } },
+    el('button', { type: 'button', cls: k === S.p ? 'on' : '', onclick: () => { if (k !== S.p) { S.p = k; S.startErr = ''; S.study = null; S.camp = 0; S.edit = null; S.imp = null; load(); } } },
       el('span', { translate: 'no' }, D.platforms[k].n), D.platforms[k].camps ? el('i', {}, D.platforms[k].camps) : null)));
   const views = [['study', 'Étude'], ['real', 'Réel'], ['camps', 'Campagnes et liens']];
   root.replaceChildren(...[
@@ -113,7 +125,7 @@ function draw() {
     !D.camps.length && !S.edit ? startBox() : null,
     sumBox(),
     el('nav', { cls: 'ad-views', role: 'tablist' }, views.map(([k, l]) => el('button', { type: 'button', role: 'tab', 'aria-selected': S.view === k ? 'true' : 'false', cls: S.view === k ? 'on' : '', onclick: () => { S.view = k; draw(); } }, l))),
-    S.msg ? el('p', { cls: 'ad-flash' + (S.msg.bad ? ' bad' : ''), role: 'status' }, S.msg.text) : null,
+    S.msg && !(S.fresh && S.view === 'camps') ? el('p', { cls: 'ad-flash' + (S.msg.bad ? ' bad' : ''), id: 'ad-msg', role: 'status' }, S.msg.text) : null,
     S.view === 'study' ? viewStudy() : S.view === 'real' ? viewReal() : viewCamps()].filter(Boolean));
   if (keep) { const f = document.getElementById(keep); if (f) f.focus({ preventScroll: true }); }
 }
@@ -315,7 +327,8 @@ function copyBtn(text) {
 const ST = { draft: ['none', 'En préparation'], live: ['good', 'En ligne'], paused: ['warn', 'En pause'], ended: ['none', 'Terminée'] };
 function viewCamps() {
   const D = S.data, P = D.platforms[S.p];
-  const cards = D.camps.map(c => el('article', { cls: 'ad-camp' },
+  const cards = D.camps.map(c => el('article', { cls: 'ad-camp' + (S.fresh === c.id ? ' fresh' : ''), id: 'ad-camp-' + c.id },
+    S.fresh === c.id && S.msg ? el('p', { cls: 'ad-flash', role: 'status' }, S.msg.text) : null,
     el('header', {}, el('div', {}, el('h3', { translate: 'no' }, c.name), el('small', {}, el('span', {}, D.services[c.service].n), c.budget ? el('span', { translate: 'no' }, ' · ' + cur(c.budget, c.cur) + ' / j') : null, c.starts ? el('span', { translate: 'no' }, ' · ' + dayLbl(c.starts) + (c.ends ? ' → ' + dayLbl(c.ends) : '')) : null)),
       el('span', { cls: 'ad-chip ' + ST[c.status][0] }, ST[c.status][1])),
     el('div', { cls: 'ad-link' }, el('span', {}, 'Adresse à mettre dans l\'annonce'), el('code', { translate: 'no' }, c.url), copyBtn(c.url)),
