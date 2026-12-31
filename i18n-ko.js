@@ -849,7 +849,20 @@ I18N.addX({
 "Minivan":"미니밴",
 "Aït-Ben-Haddou":"아이트 벤 하두",
 "Précédentes":"이전",
-"Suivantes":"다음"
+"Suivantes":"다음",
+"Lieu":"장소",
+"À votre hôtel ou riad":"호텔 또는 리아드에서 픽업",
+"En groupe ou privée":"그룹 또는 프라이빗",
+"En ligne ou acompte de 30 %":"온라인 결제 또는 30% 선결제",
+"Points forts":"하이라이트",
+"Itinéraire":"여정",
+"Informations utiles":"유용한 정보",
+"À emporter":"준비물",
+"Bon à savoir":"알아두기",
+"Lieu de rendez-vous":"만나는 장소",
+"Ne peuvent pas participer":"참여할 수 없는 경우",
+"Interdit sur place":"현장 금지 사항",
+"Voir sur la carte":"지도에서 보기",
 });
 })();
 /* location de voitures */

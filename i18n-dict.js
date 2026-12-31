@@ -692,7 +692,20 @@ add({
 "Le paiement en ligne est momentanément indisponible. Rien n'a été débité. Réservez par WhatsApp, nous confirmons tout de suite :":["Online payment is temporarily unavailable. Nothing was charged. Book on WhatsApp and we will confirm right away:","El pago en línea no está disponible en este momento. No se ha cobrado nada. Reserva por WhatsApp y te confirmamos enseguida:"],
 "Le service de paiement ne répond pas. Rien n'a été débité. Réessayez dans un instant.":["The payment service is not responding. Nothing was charged. Try again in a moment.","El servicio de pago no responde. No se ha cobrado nada. Inténtalo de nuevo en un momento."],
 "La réservation n'a pas pu être enregistrée. Rien n'a été débité.":["The booking could not be saved. Nothing was charged.","No se ha podido registrar la reserva. No se ha cobrado nada."],
-"Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.":["Card payments are processed by Payzone on its secure page, with 3-D Secure authentication.","Los pagos con tarjeta los procesa Payzone en su página segura, con autenticación 3-D Secure."]
+"Les paiements par carte sont traités par Payzone sur sa page sécurisée, avec authentification 3-D Secure.":["Card payments are processed by Payzone on its secure page, with 3-D Secure authentication.","Los pagos con tarjeta los procesa Payzone en su página segura, con autenticación 3-D Secure."],
+"Lieu":["Place", "Lugar"],
+"À votre hôtel ou riad":["At your hotel or riad", "En su hotel o riad"],
+"En groupe ou privée":["Group or private", "En grupo o privada"],
+"En ligne ou acompte de 30 %":["Online, or a 30% deposit", "En línea o anticipo del 30 %"],
+"Points forts":["Highlights", "Lo mejor"],
+"Itinéraire":["Itinerary", "Itinerario"],
+"Informations utiles":["Useful information", "Información útil"],
+"À emporter":["What to bring", "Qué llevar"],
+"Bon à savoir":["Good to know", "Conviene saber"],
+"Lieu de rendez-vous":["Meeting point", "Punto de encuentro"],
+"Ne peuvent pas participer":["Not suitable for", "No pueden participar"],
+"Interdit sur place":["Not allowed on site", "Prohibido en el lugar"],
+"Voir sur la carte":["View on the map", "Ver en el mapa"],
 });
 
 const N=n=>n,pl=(n,a,b)=>+n>1?b:a;
