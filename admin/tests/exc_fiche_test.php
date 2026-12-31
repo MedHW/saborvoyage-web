@@ -23,5 +23,12 @@ ok(($o['p'] ?? 0) === 777 && ($o['promo']['pct'] ?? 0) === 20 && ($o['o'] ?? 0) 
 ok(doc_get('exc', 'essaouira')['hl'] === 'Ma ligne', 'texte déjà écrit par l\'équipe conservé');
 ok(!isset(doc_get('exc', 'quad-palmeraie')['geo']), 'pas de carte pour une attraction');
 ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['exc_fiche_1231'])->fetch(), 'marqueur posé');
+doc_put('exc', 'agafay', ['n' => 'Agafay', 'p' => 380, 't' => 'exc', 'o' => 4], 't');
+doc_put('exc', 'kik', ['n' => 'Kik', 'p' => 400, 't' => 'exc', 'o' => 5, 'more' => 'Mon texte'], 't');
+doc_put('exc', 'trois-vallees', ['n' => 'TV', 'p' => 700, 't' => 'exc', 'o' => 6], 't');
+exc_more_migrate();
+ok(str_contains(doc_get('exc', 'agafay')['more'] ?? '', 'quarante minutes') && (doc_get('exc', 'agafay')['p'] ?? 0) === 380, 'description ajoutée sans toucher au prix');
+ok((doc_get('exc', 'kik')['more'] ?? '') === 'Mon texte', 'description écrite par l\'équipe conservée');
+ok(!isset(doc_get('exc', 'trois-vallees')['more']), 'Trois Vallées non concernée');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n";
 exit($fail ? 1 : 0);

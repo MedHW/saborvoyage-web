@@ -484,6 +484,35 @@ function exc_fiche_migrate(): void {
     } catch (Throwable $e) { error_log('exc_fiche_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : courte description (champ « more ») pour les excursions qui n'en ont pas, écrite à partir de ce que leur fiche disait déjà.
+   Une seule fois, seulement si le champ est VIDE ; ne touche ni aux prix, ni aux offres, ni aux photos. Les fiches Trois Vallées, cooking class et Merzouga ne sont pas concernées. */
+function exc_more_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_more_1231'])->fetch()) return;
+        $k = [
+            'agafay' => "Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.",
+            'essaouira' => "Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.",
+            'ourika' => "Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.",
+            'aitbenhaddou' => "Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.",
+            'chefchaouen' => "La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.",
+            'chameau-palmeraie' => "Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.",
+            'kik' => "Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.",
+            'agafay-sunset' => "Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.",
+            'montgolfiere-agafay' => "Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.",
+        ];
+        $n = 0;
+        foreach ($k as $id => $t) {
+            $d = doc_get('exc', $id);
+            if (!$d || trim((string)($d['more'] ?? '')) !== '') continue;
+            $d['more'] = $t; doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_more_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_more_migrate: ' . $e->getMessage()); }
+}
+
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -1035,6 +1064,7 @@ function doc_all(): array {
     desc_migrate();
     exc_short_migrate();
     exc_fiche_migrate();
+    exc_more_migrate();
     exc_fix900_migrate();
     exc_fix900_att_migrate();
     geo_seed_migrate();
