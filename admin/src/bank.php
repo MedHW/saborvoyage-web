@@ -510,31 +510,37 @@ function bank_post_route(array $u, string $path): never {
     pr_redirect($path);
 }
 
+/** Nom d'une personne pour l'affichage : chaque mot avec sa majuscule (« hamza el haddad » → « Hamza El Haddad »). Ne change rien en base. */
+function bank_name(array $u): string { return mb_convert_case(tc_label($u), MB_CASE_TITLE, 'UTF-8'); }
+function bank_date(string $ymd): string { return '<span class="ag-d">' . h(ldate($ymd, 'fr')) . '</span>'; }
+
 function bank_todo_page(array $u): never {
-    $t = ''; $n = 0;
+    $n = 0; $num = fn($v) => $v !== null ? bank_num($v) : '';
+    $item = fn(string $name, string $sub, string $right) => '<li class="ag-item"><div class="ag-t"><b>' . h($name) . '</b><small>' . $sub . '</small></div>' . $right . '</li>';
+    $t = '';
     foreach (bank_pending_tasks() as $p) {
         $n++; $dv = $p['def'];
-        $t .= '<li class="amb-p"><div><b>' . h(tc_label($p['driver'])) . '</b><small>' . h(ldate($p['day'], 'fr')) . ' · ' . h(TC_KINDS[$p['kc']][0] ?? '') . ' · ' . h($p['label']) . ' · ' . h($p['client']) . '</small></div>'
-          . pr_form('/gains', '<input type="hidden" name="do" value="task"><input type="hidden" name="ev" value="' . h($p['ev']) . '"><label>Gain du chauffeur (MAD)<input name="amount" inputmode="decimal" value="' . ($dv !== null ? h(rtrim(rtrim(number_format($dv / 100, 2, '.', ''), '0'), '.')) : '') . '" placeholder="' . ($dv === null ? 'à fixer' : '') . '"' . ($dv === null ? ' required' : '') . '></label><button class="sv-btn">Valider</button>', '') . '</li>';
+        $t .= $item(bank_name($p['driver']), bank_date($p['day']) . '<span>' . h(TC_KINDS[$p['kc']][0] ?? '') . '</span><span class="notranslate">' . h($p['label']) . '</span><span class="notranslate">' . h($p['client']) . '</span>',
+          pr_form('/gains', '<input type="hidden" name="do" value="task"><input type="hidden" name="ev" value="' . h($p['ev']) . '"><label class="ag-amt"><input name="amount" inputmode="decimal" value="' . $num($dv) . '" placeholder="' . ($dv === null ? 'à fixer' : '') . '"' . ($dv === null ? ' required' : '') . ' aria-label="Gain du chauffeur (MAD)"><span>MAD</span></label><button class="sv-btn">Valider</button>', ''));
     }
     $c = ''; foreach (q("SELECT * FROM bank_collab WHERE status='pending' ORDER BY id")->fetchAll() as $r) {
         $n++; $drv = q('SELECT * FROM cal_users WHERE id=?', [$r['driver_id']])->fetch() ?: ['name' => '?', 'username' => '?'];
-        $c .= '<li class="amb-p"><div><b>' . h(tc_label($drv)) . '</b><small>' . h($r['concept']) . ' · reçu du commerçant ' . h(money((int)$r['received_c'])) . ($r['ev'] !== '' ? ' · ' . h(($ti = bank_task_info((string)$r['ev'])) ? ($ti['label'] . ' (' . $ti['ref'] . ')') : $r['ev']) : '') . ' · part du chauffeur ' . (int)$r['pct'] . ' %</small></div>'
-          . pr_form('/gains', '<input type="hidden" name="do" value="collab"><input type="hidden" name="id" value="' . (int)$r['id'] . '"><label>Montant reçu (MAD)<input name="amount" inputmode="decimal" value="' . h(rtrim(rtrim(number_format($r['received_c'] / 100, 2, '.', ''), '0'), '.')) . '"></label><button class="sv-btn" name="ok" value="1">Valider</button> <button class="sv-btn ghost danger-o" name="ok" value="0">Refuser</button>', '') . '</li>';
+        $c .= $item(bank_name($drv), '<span class="notranslate">' . h($r['concept']) . '</span><span>reçu du commerçant ' . h(money((int)$r['received_c'])) . '</span>' . ($r['ev'] !== '' ? '<span class="notranslate">' . h(($ti = bank_task_info((string)$r['ev'])) ? ($ti['label'] . ' (' . $ti['ref'] . ')') : $r['ev']) . '</span>' : '') . '<span>part du chauffeur ' . (int)$r['pct'] . ' %</span>',
+          pr_form('/gains', '<input type="hidden" name="do" value="collab"><input type="hidden" name="id" value="' . (int)$r['id'] . '"><label class="ag-amt"><input name="amount" inputmode="decimal" value="' . $num((int)$r['received_c']) . '" aria-label="Montant reçu (MAD)"><span>MAD</span></label><button class="sv-btn" name="ok" value="1">Valider</button><button class="sv-btn ghost danger-o" name="ok" value="0">Refuser</button>', ''));
     }
     $a = ''; foreach (bank_pending_amb() as $p) {
         $n++;
-        $a .= '<li class="amb-p"><div><b>' . h(tc_label($p['driver'])) . '</b><small>' . h(ldate($p['day'], 'fr')) . ' · ' . h($p['client']) . ' · ' . h($p['label']) . ' · payé ' . h(money($p['got_c'])) . ' × ' . h(promo_comm_text($p['bp'])) . '</small></div><div class="amb-amt">' . h(money($p['comm_c'])) . '</div>'
-          . pr_form('/gains', '<input type="hidden" name="do" value="amb"><input type="hidden" name="ref" value="' . h($p['ref']) . '"><input type="hidden" name="driver" value="' . (int)$p['driver']['id'] . '"><button class="sv-btn">Valider</button>', '') . '</li>';
+        $a .= $item(bank_name($p['driver']), bank_date($p['day']) . '<span class="notranslate">' . h($p['client']) . '</span><span class="notranslate">' . h($p['label']) . '</span><span>payé ' . h(money($p['got_c'])) . ' × ' . h(promo_comm_text($p['bp'])) . '</span>',
+          pr_form('/gains', '<input type="hidden" name="do" value="amb"><input type="hidden" name="ref" value="' . h($p['ref']) . '"><input type="hidden" name="driver" value="' . (int)$p['driver']['id'] . '"><b class="ag-fix">' . h(money($p['comm_c'])) . '</b><button class="sv-btn">Valider</button>', ''));
     }
-    $opts = ''; foreach (bank_drivers() as $d) if ((int)$d['active']) $opts .= '<option value="' . (int)$d['id'] . '">' . h(tc_label($d)) . '</option>';
-    $sec = fn($title, $body, $empty) => '<h2 class="pr-h">' . $title . '</h2>' . ($body !== '' ? '<ul class="amb-pl">' . $body . '</ul>' : '<div class="rs-empty"><span>' . $empty . '</span></div>');
-    shell($u, 'gains', 'Argent des chauffeurs', '<div class="rs"><header class="rs-h"><h1>Argent des chauffeurs</h1><p>Rien n\'apparaît dans l\'application d\'un chauffeur tant que vous n\'avez pas validé. ' . ($n ? $n . ' élément(s) attendent.' : 'Tout est à jour.') . '</p></header>'
+    $opts = ''; foreach (bank_drivers() as $d) if ((int)$d['active']) $opts .= '<option value="' . (int)$d['id'] . '">' . h(bank_name($d)) . '</option>';
+    $sec = fn($title, $body, $empty) => '<section class="ag-card"><h2 class="ag-ct">' . $title . '</h2>' . ($body !== '' ? '<ul class="ag-list">' . $body . '</ul>' : '<p class="ag-none">' . $empty . '</p>') . '</section>';
+    shell($u, 'gains', 'Argent des chauffeurs', '<div class="rs ag"><header class="rs-h"><h1>Argent des chauffeurs</h1><p>Rien n\'apparaît dans l\'application d\'un chauffeur tant que vous n\'avez pas validé. ' . ($n ? $n . ' élément(s) attendent.' : 'Tout est à jour.') . '</p></header>'
       . bank_tabs('') . pr_flash_html()
       . $sec('Services terminés', $t, 'Aucun service terminé en attente.') . $sec('Commissions déclarées (collaboration)', $c, 'Aucune déclaration en attente.') . $sec('Commissions des codes promo', $a, 'Aucune commission de code promo en attente.')
-      . '<h2 class="pr-h">Ajouter une ligne</h2><p class="hint">Pour un check-in ou un check-out confirmé, un bonus ou une correction (montant négatif possible).</p>'
-      . pr_form('/gains', '<input type="hidden" name="do" value="adj"><label>Chauffeur<select name="driver">' . $opts . '</select></label><label>Type<select name="kind"><option value="ci">Check-in</option><option value="co">Check-out</option><option value="adj">Ajustement</option></select></label>'
-        . '<label>Montant (MAD)<input name="amount" inputmode="decimal" required></label><label>Date<input type="date" name="day" value="' . h(today_ma()) . '"></label><label>Note<input name="label" maxlength="120"></label><button class="sv-btn">Ajouter</button>', 'Ajouter cette ligne ?')
+      . '<section class="ag-card"><h2 class="ag-ct">Ajouter une ligne</h2><p class="ag-none">Pour un check-in ou un check-out confirmé, un bonus ou une correction (montant négatif possible).</p>'
+      . '<form method="post" action="/gains" class="ag-add" data-c="Ajouter cette ligne ?"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="adj"><label>Chauffeur<select name="driver">' . $opts . '</select></label><label>Type<select name="kind"><option value="ci">Check-in</option><option value="co">Check-out</option><option value="adj">Ajustement</option></select></label>'
+        . '<label>Montant (MAD)<input name="amount" inputmode="decimal" required></label><label>Date<input type="date" name="day" value="' . h(today_ma()) . '"></label><label class="ag-wide">Note<input name="label" maxlength="120"></label><button class="sv-btn">Ajouter</button></form></section>'
       . '</div>' . rs_js());
 }
 
@@ -545,17 +551,18 @@ function bank_week_page(array $u): never {
         $all = q('SELECT * FROM bank_lines WHERE driver_id=? ORDER BY pay_on DESC, service_day DESC, id DESC LIMIT 120', [$d['id']])->fetchAll();
         if (!$all) continue;
         $rows = '';
-        foreach ($all as $l) $rows .= '<tr><td>' . h(ldate($l['service_day'], 'fr')) . '<small>pour le lundi ' . h(ldate($l['pay_on'], 'fr')) . '</small></td><td>' . h(BANK_KINDS[$l['kind']] ?? '') . '</td><td>' . h($l['label']) . '</td><td class="n"><b>' . h(money((int)$l['amount_c'])) . '</b><small>' . ($l['payout_id'] ? 'versé' : 'à verser') . '</small></td>'
-          . '<td>' . (!$l['payout_id'] && $l['kind'] !== 'rev' && !q('SELECT 1 FROM bank_lines WHERE ukey=?', ['rev:' . $l['id']])->fetch() ? pr_form('/gains/semaine', '<input type="hidden" name="do" value="rev"><input type="hidden" name="line" value="' . (int)$l['id'] . '"><input name="why" maxlength="80" placeholder="Motif"><button class="sv-btn ghost danger-o">Annuler</button>', 'Annuler cette ligne ? Une ligne de correction sera ajoutée.') : '') . '</td></tr>';
-        $h .= '<section class="amb-wrap"><h3 class="pr-h">' . h(tc_label($d)) . '</h3><p><b>' . h(money($sum)) . '</b> à verser le lundi ' . h(ldate($next, 'fr')) . ' (du ' . h(ldate(ics_add_days($next, -7), 'fr')) . ' au ' . h(ldate(ics_add_days($next, -1), 'fr')) . ')</p>'
-          . ($sum > 0 ? pr_form('/gains/semaine', '<input type="hidden" name="do" value="pay"><input type="hidden" name="driver" value="' . (int)$d['id'] . '"><input type="hidden" name="upto" value="' . h($next) . '"><label>Note<input name="note" maxlength="160" placeholder="Espèces, virement…"></label><button class="sv-btn">Marquer comme versé</button>', 'Enregistrer ce versement de ' . rs_mad($sum) . ' ?') : '')
-          . '<details><summary>Détail des lignes</summary><table class="amb"><thead><tr><th>Date</th><th>Origine</th><th>Détail</th><th class="n">Montant</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></details></section>';
+        foreach ($all as $l) $rows .= '<tr><td>' . bank_date((string)$l['service_day']) . '<small><span>pour le</span> ' . bank_date((string)$l['pay_on']) . '</small></td><td>' . h(BANK_KINDS[$l['kind']] ?? '') . '</td><td class="notranslate">' . h($l['label']) . '</td><td class="n"><b>' . h(money((int)$l['amount_c'])) . '</b><small>' . ($l['payout_id'] ? 'versé' : 'à verser') . '</small></td>'
+          . '<td class="ag-rev">' . (!$l['payout_id'] && $l['kind'] !== 'rev' && !q('SELECT 1 FROM bank_lines WHERE ukey=?', ['rev:' . $l['id']])->fetch() ? pr_form('/gains/semaine', '<input type="hidden" name="do" value="rev"><input type="hidden" name="line" value="' . (int)$l['id'] . '"><input name="why" maxlength="80" placeholder="Motif" aria-label="Motif"><button class="sv-btn ghost danger-o">Annuler</button>', 'Annuler cette ligne ? Une ligne de correction sera ajoutée.') : '') . '</td></tr>';
+        $h .= '<section class="ag-card ag-pay"><div class="ag-pay-h"><div><h2 class="ag-pn">' . h(bank_name($d)) . '</h2><p><span>Semaine du</span> ' . bank_date(ics_add_days($next, -7)) . ' <span>au</span> ' . bank_date(ics_add_days($next, -1)) . '</p></div>'
+          . '<div class="ag-sum' . ($sum > 0 ? '' : ' ag-zero') . '"><b>' . h(money($sum)) . '</b><small><span>à verser le</span> ' . bank_date($next) . '</small></div></div>'
+          . ($sum > 0 ? pr_form('/gains/semaine', '<input type="hidden" name="do" value="pay"><input type="hidden" name="driver" value="' . (int)$d['id'] . '"><input type="hidden" name="upto" value="' . h($next) . '"><input name="note" maxlength="160" placeholder="Note : espèces, virement…" aria-label="Note"><button class="sv-btn">Marquer comme versé</button>', 'Enregistrer ce versement de ' . rs_mad($sum) . ' ?') : '')
+          . '<details class="ag-det"><summary><span>Détail des lignes</span> <small>' . count($all) . '</small></summary><div class="ag-tbw"><table class="ag-tb"><thead><tr><th>Date</th><th>Origine</th><th>Détail</th><th class="n">Montant</th><th></th></tr></thead><tbody>' . $rows . '</tbody></table></div></details></section>';
     }
     $hist = ''; foreach (q('SELECT p.*, u.name, u.username FROM bank_payouts p LEFT JOIN cal_users u ON u.id=p.driver_id ORDER BY p.id DESC LIMIT 60')->fetchAll() as $p)
-        $hist .= '<tr><td>' . h($p['paid_on']) . '</td><th scope="row">' . h(trim((string)$p['name']) !== '' ? $p['name'] : $p['username']) . '</th><td class="n"><b>' . h(money((int)$p['amount_c'])) . '</b></td><td>' . h($p['note']) . '</td></tr>';
-    shell($u, 'gains', 'Paiements du lundi', '<div class="rs"><header class="rs-h"><h1>Paiements du lundi</h1><p>Ce qui est validé du lundi au dimanche se verse le lundi suivant. Ce que vous validez en retard passe à la semaine d\'après.</p></header>'
-      . bank_tabs('semaine') . pr_flash_html() . ($h !== '' ? $h : '<div class="rs-empty"><b>Rien à verser</b><span>Aucune ligne validée pour le moment.</span></div>')
-      . '<h2 class="pr-h">Déjà versé</h2>' . ($hist !== '' ? '<div class="amb-wrap"><table class="amb"><thead><tr><th>Date</th><th>Chauffeur</th><th class="n">Montant</th><th>Note</th></tr></thead><tbody>' . $hist . '</tbody></table></div>' : '<p class="hint">Aucun versement.</p>') . '</div>' . rs_js());
+        $hist .= '<tr><td>' . (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$p['paid_on']) ? bank_date((string)$p['paid_on']) : h($p['paid_on'])) . '</td><th scope="row">' . h(bank_name(['name' => (string)$p['name'], 'username' => (string)$p['username']])) . '</th><td class="n"><b>' . h(money((int)$p['amount_c'])) . '</b></td><td class="notranslate">' . h($p['note']) . '</td></tr>';
+    shell($u, 'gains', 'Paiements du lundi', '<div class="rs ag"><header class="rs-h"><h1>Paiements du lundi</h1><p>Ce qui est validé du lundi au dimanche se verse le lundi suivant. Ce que vous validez en retard passe à la semaine d\'après.</p></header>'
+      . bank_tabs('semaine') . pr_flash_html() . ($h !== '' ? $h : '<section class="ag-card"><h2 class="ag-ct">Rien à verser</h2><p class="ag-none">Aucune ligne validée pour le moment.</p></section>')
+      . '<section class="ag-card"><h2 class="ag-ct">Déjà versé</h2>' . ($hist !== '' ? '<div class="ag-tbw"><table class="ag-tb"><thead><tr><th>Date</th><th>Chauffeur</th><th class="n">Montant</th><th>Note</th></tr></thead><tbody>' . $hist . '</tbody></table></div>' : '<p class="ag-none">Aucun versement.</p>') . '</section></div>' . rs_js());
 }
 
 /** Un lieu de la liste (« city:Nom » ou « place:id ») → nom et coordonnées, ou null. Une ville prend le point de son premier lieu connu. */

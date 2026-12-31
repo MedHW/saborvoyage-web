@@ -39,6 +39,7 @@ R(/^Lieux fréquents à (.+)$/,m=>{const c=city(m[1]);return p(c+'的热门地�
 /* excursions, photos, logements */
 R(/^De (\d+) à (\d+) personnes\.?$/,m=>p(m[1]+' 至 '+m[2]+' 人',m[1]+'〜'+m[2]+'名',m[1]+'~'+m[2]+'인','От '+m[1]+' до '+m[2]+' человек',m[1]+' bis '+m[2]+' Personen')+dot(m));
 R(/^Jusqu'à (\d+) personnes\.?$/,m=>p('最多 '+m[1]+' 人','最大'+m[1]+'名','최대 '+m[1]+'인','До '+m[1]+' человек','Bis zu '+m[1]+' Personen')+dot(m));
+R(/^Minimum (\d+) personnes\.?$/,m=>p('至少 '+m[1]+' 人','最少'+m[1]+'名','최소 '+m[1]+'인','Минимум '+m[1]+' '+ru(m[1],'человек','человека','человек'),'Mindestens '+m[1]+' Personen')+dot(m));
 R(/^(Prix )?pour 1 (?:à (\d+) personnes|personne)$/,m=>{const n=m[2],c=!!m[1];return n?p('1 至 '+n+' 人'+(c?'价格':''),'1〜'+n+'名'+(c?'の料金':''),'1~'+n+'인'+(c?' 요금':''),(c?'Цена за ':'за ')+'1–'+n+' человек',(c?'Preis für ':'für ')+'1 bis '+n+' Personen'):p('1 人'+(c?'价格':''),'1名'+(c?'の料金':''),'1인'+(c?' 요금':''),(c?'Цена за ':'за ')+'1 человека',(c?'Preis für ':'für ')+'1 Person')});
 R(/^Plus que (\d+) places ce jour-là\.$/,m=>p('当天仅剩 '+m[1]+' 个名额。','この日は残り'+m[1]+'席です。','해당 날짜에 '+m[1]+'자리 남았습니다.','На этот день осталось '+m[1]+' '+ru(m[1],'место','места','мест')+'.','Nur noch '+m[1]+' Plätze an diesem Tag.'));
 R(/^Il reste environ (\d+) % des places ce jour-là\.$/,m=>p('当天约剩 '+m[1]+'% 的名额。','この日の空席は残り約'+m[1]+'%です。','해당 날짜에 약 '+m[1]+'%의 자리가 남았습니다.','На этот день осталось около '+m[1]+' % мест.','Noch etwa '+m[1]+' % der Plätze an diesem Tag.'));

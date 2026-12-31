@@ -3,7 +3,7 @@ declare(strict_types=1);
 /* Guesser : « Magic Score » de 1 à 10 par jour (afflux de touristes à Marrakech). Réservé à la direction (propriétaire).
    Phase 1, sans clé ni coût : saison historique (estimation), vacances et fêtes déjà chargées pour les prix (règles 'sg'),
    événements saisis à la main, et nos propres réservations payées (réelles, jamais les tests).
-   Phase 2, UNIQUEMENT dans l'environnement d'essai pour l'instant : météo (MET Norway, sans clé), trains (horaire type), vols (AeroDataBox)
+   Phase 2 : météo (MET Norway, sans clé), trains (horaire type), vols (AeroDataBox)
    et trafic (Google Routes). Tout passe par le serveur, avec cache et plafonds ; les clés vivent dans ~/sabor-private/config.php
    ('aerodatabox_key', 'google_key'), jamais dans le navigateur ni le dépôt. Sans clé ou sans réponse, la source reste « à brancher ». */
 
@@ -16,7 +16,7 @@ const GS_RAIL = [1 => [0, 1, 9, 11, 14, 16, 18, 19, 20, 23], 2 => [0, 1, 9, 14, 
 const GS_RAK = [31.6069, -8.0363];      // aéroport Marrakech-Ménara
 const GS_CENTRE = [31.6258, -7.9891];   // place Jemaa el-Fna
 
-function gs_allowed(array $u): bool { return ($u['role'] ?? '') === 'owner'; }
+function gs_allowed(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'gestion'], true); }
 
 function gs_ensure(): void {
     static $done = false; if ($done) return; $done = true;
@@ -66,9 +66,9 @@ function gs_http(string $name, string $method, string $url, array $hdr = [], ?ar
     return is_array($j) ? $j : null;
 }
 /** Cache en base (table meta). Un échec est retenu 10 minutes pour ne pas ralentir chaque ouverture. */
-function gs_cached(string $k, int $ttl, callable $fn): ?array {
+function gs_cached(string $k, int $ttl, callable $fn, int $retry = 600): ?array {
     try { $c = json_decode((string)nt_meta_get($k), true); } catch (Throwable $e) { $c = null; }
-    if (is_array($c) && time() - (int)($c['t'] ?? 0) < (is_array($c['d'] ?? null) ? $ttl : 600)) return is_array($c['d'] ?? null) ? $c['d'] : null;
+    if (is_array($c) && time() - (int)($c['t'] ?? 0) < (is_array($c['d'] ?? null) ? $ttl : $retry)) return is_array($c['d'] ?? null) ? $c['d'] : null;
     try { $d = $fn(); } catch (Throwable $e) { $d = null; }
     try { nt_meta_set($k, json_encode(['t' => time(), 'd' => $d])); } catch (Throwable $e) {}
     return $d;
@@ -97,11 +97,11 @@ function gs_weather(): ?array {
         return $out ?: null;
     });
 }
-/** Arrivées prévues à Marrakech-Ménara ce jour-là, par heure locale, et vols annulés. AeroDataBox (clé 'aerodatabox_key') ; deux appels, deux fois par jour au plus, 180 par mois. */
+/** Arrivées prévues à Marrakech-Ménara ce jour-là, par heure locale, et vols annulés. AeroDataBox (clé 'aerodatabox_key') ; deux appels, une fois par jour, 90 par mois au plus. */
 function gs_flights(string $day): ?array {
     $key = gs_key('aerodatabox_key'); if ($key === '') return null;
-    return gs_cached('gs:fl:' . $day, 43200, function () use ($day, $key) {
-        if (!gs_quota('gs:fln:' . gmdate('Y-m'), 180, 2)) return null;
+    return gs_cached('gs:fl:' . $day, 86400, function () use ($day, $key) {
+        if (!gs_quota('gs:fln:' . gmdate('Y-m'), 90, 2)) return null;   // offre gratuite : 400 unités par mois, partagées entre l'essai et le réel
         $h = array_fill(0, 24, 0); $x = 0; $seen = [];
         foreach ([['00:00', '11:59'], ['12:00', '23:59']] as $i => [$a, $b]) {
             $r = gs_http('adb' . $i, 'GET', "https://aerodatabox.p.rapidapi.com/flights/airports/iata/RAK/{$day}T$a/{$day}T$b?direction=Arrival&withCancelled=true&withCodeshared=false&withCargo=false&withPrivate=false&withLeg=false&withLocation=false",
@@ -116,7 +116,7 @@ function gs_flights(string $day): ?array {
             }
         }
         return ['h' => $h, 'x' => $x];
-    });
+    }, 21600);
 }
 /** Trajet aéroport → centre en ce moment, avec et sans circulation. Google Routes (clé 'google_key', API « Routes » activée) ; un appel par quart d'heure, 60 par jour au plus. */
 function gs_traffic(): ?array {
@@ -166,7 +166,7 @@ function gs_demo_hours(): array {
 }
 
 function gs_data(): array {
-    $today = app_now()->format('Y-m-d'); $tom = ics_add_days($today, 1); $live = essai_env();
+    $today = app_now()->format('Y-m-d'); $tom = ics_add_days($today, 1); $live = true;   // sources externes : partout (propriété seulement), depuis le 29 décembre
     $own = gs_own($tom, $tom)[$tom] ?? []; $hours = [];
     foreach (['air', 'rail', 'city'] as $k) $hours[$k] = array_map(fn($h) => (int)($own['h'][$k][$h] ?? 0), range(0, 23));
     $mine = $hours; $units = ['air' => 'tr', 'rail' => 'tr', 'city' => 'tr'];
@@ -174,7 +174,7 @@ function gs_data(): array {
     if ($fl) { $hours['air'] = $fl['h']; $units['air'] = 'fl'; }
     if ($live) { $c = array_count_values(GS_RAIL[(int)date('N', strtotime($tom))]); $hours['rail'] = array_map(fn($h) => (int)($c[$h] ?? 0), range(0, 23)); $units['rail'] = 'tn'; }
     $ex = [];   // lieux encore sans donnée demain, dans l'essai : courbe d'exemple, marquée
-    if ($live) { $dm = gs_demo_hours(); foreach ($hours as $k => $v) if (!array_sum($v)) { $hours[$k] = $dm[$k]; $ex[] = $k; } }
+    if (essai_env()) { $dm = gs_demo_hours(); foreach ($hours as $k => $v) if (!array_sum($v)) { $hours[$k] = $dm[$k]; $ex[] = $k; } }
     $off = fn(string $key) => $live ? (gs_key($key) === '' ? 'key' : 'err') : 'later';
     return ['today' => $today, 'tomorrow' => $tom, 'days' => gs_days($today, 365, $wx ?? []), 'hours' => $hours, 'units' => $units, 'mine' => $mine, 'demo' => (bool)$ex, 'ex' => $ex,
             'cancel' => $fl['x'] ?? null, 'wx' => $wx ?: new stdClass, 'traffic' => $tr, 'events' => gs_events(),

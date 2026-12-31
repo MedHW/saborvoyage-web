@@ -30,4 +30,10 @@ foreach (['calendar.saborvoyage.com' => 'https://calendar.saborvoyage.com', 'cal
 $dep = array_keys(json_decode((string)file_get_contents("$root/native/package.json"), true)['dependencies']); sort($dep);
 $pl = appshell_conf()['native']['plugins']; sort($pl);
 ok($dep === $pl, 'complementos de Android iguales en native/package.json y files.json (si no: subir también native.min)');
+
+/* Dirección de repuesto: si existe native/adresse.json, tiene que llevar nuestra firma y direcciones https; si no, los teléfonos la rechazarían */
+$js = (string)file_get_contents("$root/calendar/assets/app-up.js"); $pub = preg_match("/const PUB = '([A-Za-z0-9+\/=]+)'/", $js, $m) ? openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n" . chunk_split($m[1], 64, "\n") . "-----END PUBLIC KEY-----\n") : false;
+ok($pub !== false && openssl_pkey_get_details($pub)['bits'] >= 4096, 'dirección de repuesto · clave pública válida en app-up.js');
+if (is_file($f = "$root/native/adresse.json")) { $d = json_decode((string)file_get_contents($f), true) ?: []; $p = json_decode($d['p'] ?? '', true) ?: [];
+    ok(openssl_verify($d['p'] ?? '', base64_decode($d['s'] ?? ''), $pub, OPENSSL_ALGO_SHA256) === 1 && ($p['n'] ?? 0) > 0 && !array_filter($p['map'] ?? [0], fn($x) => !preg_match('#^https://[a-z0-9.-]+$#', $x['base'] ?? '')), 'dirección de repuesto · firmada y con direcciones https'); }
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);

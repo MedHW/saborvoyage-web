@@ -130,9 +130,12 @@ function app_owner_admin(?array $u, ?bool $on = null): ?array {
 /** Empreinte de départ, écrite dans le code (dépôt public) : tant que le mot de passe n'a pas été changé, elle n'ouvre jamais l'application sans le code à 6 chiffres. */
 function app_seed_hash(string $h): bool { defined('PK_ADMIN2_HASH') || require_once __DIR__ . '/passkey.php'; return hash_equals(PK_ADMIN2_HASH, $h); }
 /** Bouton « Guesser » de l'app : seulement la propriété (Mohamed, Badr). Ni la réception, ni la direction, ni la coordination, ni les chauffeurs.
- *  Pour l'instant UNIQUEMENT dans l'environnement d'essai (décision de Mohamed, 28-déc) : sur l'app réelle, ni bouton ni données. */
+ *  Dans l'essai et dans l'app réelle (décision de Mohamed, 29-déc). */
 function app_guesser_ok(?array $u): bool {
-    return essai_env() && $u && in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true) && !rcp_locked_cal($u) && app_role($u) === 'admin';
+    if (!$u || rcp_locked_cal($u) || app_role($u) !== 'admin') return false;
+    if (in_array(strtolower((string)($u['username'] ?? '')), array_column(APP_SEED, 0), true)) return true;
+    // Coordination avec la case « Guesser » cochée par un propriétaire dans Équipe (30-déc, Khadija et Yassine) : rien d'autre ne s'ouvre pour autant.
+    return tc_role($u) === 'coord' && !empty($u['gs']) && (int)($u['active'] ?? 1) === 1 && tc_can_edit($u);
 }
 /** Onglet « Accueil » de l'app (journal du jour : tout ce qui se passe) : seulement la propriété (Mohamed, Badr).
  *  Ni la réception, ni une autre direction, ni la coordination, ni les chauffeurs : ni bouton ni données (demande de Mohamed, 28-déc). */
@@ -285,14 +288,17 @@ function app_services_range(string $from, string $to, ?string $who = null, ?arra
     if (!$out) return [];
     $st = [];
     foreach (array_chunk(array_column($out, 'id'), 400) as $ch) foreach (q('SELECT * FROM app_svc WHERE ev IN (' . implode(',', array_fill(0, count($ch), '?')) . ')', $ch)->fetchAll() as $r) $st[$r['ev']] = $r;
-    $now = app_now();
+    $now = app_now(); $th = third_map(array_column($out, 'id'));
+    $pm = []; try { require_once __DIR__ . '/partner.php'; $pm = ptn_marks(array_filter(array_map(fn($x) => ($x['cal'] ?? '') === 'ac' ? '' : (string)($x['ref'] ?? ''), $out))); } catch (Throwable $x) {}
     foreach ($out as &$e) {
         $r = $st[$e['id']] ?? null;
         $tset = (string)($r['t_set'] ?? '');
         $time = $tset !== '' ? $tset : (string)($e['time'] ?? ($e['arr'] ?? ''));
         $e['time'] = preg_match('/^\d{2}:\d{2}$/', $time) ? $time : '';
         $e['state'] = $r && in_array($r['state'], ['doing', 'done'], true) ? $r['state'] : 'todo';
+        if (isset($pm[$e['ref'] ?? ''])) $e['ptn'] = $pm[$e['ref']];
         $e['cb'] = ($r['end_how'] ?? '') === 'cico' ? (string)($r['by_user'] ?? '') : ''; $e['started_at'] = $r['started_at'] ?? null; $e['ended_at'] = $r['ended_at'] ?? null; $e['end_how'] = (string)($r['end_how'] ?? '');
+        if (isset($th[$e['id']])) { $e['state'] = 'done'; $e['end_how'] = 'third'; $e['ended_at'] = (string)$th[$e['id']]['at_ts']; }   // assuré par un tiers : ni chauffeur, ni retard, ni alerte
         $e['pos'] = ($r && $r['lat'] !== null) ? ['lat' => (float)$r['lat'], 'lng' => (float)$r['lng'], 'at' => $r['pos_at']] : null;
         $e['city'] = app_city($e);
         $e['at_pickup'] = false;
@@ -432,17 +438,22 @@ function app_vapid_header(string $endpoint): string {
     return 'vapid t=' . $h . '.' . b64u(app_der_to_raw($sig)) . ', k=' . app_vapid_pub();
 }
 /** Réveille les appareils d'une personne (push sans contenu). Retourne le nombre d'appareils joints. */
-function app_push_wake(int $uid): int {
-    $n = 0;
+function app_push_wake(int $uid): int {   // tous les appareils à la fois, 6 s au plus en tout
+    if (!function_exists('curl_multi_init')) return 0;
+    $n = 0; $mh = curl_multi_init(); $hs = [];
     foreach (q('SELECT * FROM app_push WHERE user_id=?', [$uid])->fetchAll() as $sub) {
-        $ep = (string)$sub['endpoint'];
-        if (!preg_match('#^https://#', $ep) || !function_exists('curl_init')) continue;
+        $ep = (string)$sub['endpoint']; if (!preg_match('#^https://#', $ep)) continue;
         $ch = curl_init($ep);
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_HTTPHEADER => ['Authorization: ' . app_vapid_header($ep), 'TTL: 7200', 'Urgency: high', 'Content-Length: 0']]);
-        curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
-        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $sub['id']]); }
-        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$sub['id']]);
+        curl_multi_add_handle($mh, $ch); $hs[] = [$ch, $sub['id']];
+    }
+    if (!$hs) return 0;
+    do { $st = curl_multi_exec($mh, $run); if ($run && curl_multi_select($mh, 1.0) === -1) usleep(50000); } while ($run && $st === CURLM_OK);
+    foreach ($hs as [$ch, $id]) {
+        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_multi_remove_handle($mh, $ch);
+        if ($code >= 200 && $code < 300) { $n++; q('UPDATE app_push SET last_ok=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $id]); }
+        elseif ($code === 404 || $code === 410) q('DELETE FROM app_push WHERE id=?', [$id]);
     }
     return $n;
 }
@@ -507,6 +518,7 @@ function app_public(array $s, bool $admin, bool $money = true, bool $cash = fals
     $keep = ['id', 'cal', 'type', 'day', 'time', 'state', 'started_at', 'ended_at', 'end_how', 'mins', 'late', 'nodrv', 'who', 'client', 'phone', 'label', 'from', 'to', 'pax', 'vehicle', 'flight', 'seats', 'note', 'min', 'map', 'flat', 'flng', 'tlat', 'tlng', 'city', 'at_pickup', 'hotel', 'back', 'nights', 'end', 'sign', 'km', 'ref', 'kc', 'cb', 'ext', 'src', 'log', 'slot', 'mode'];
     $o = array_intersect_key($s, array_flip($keep));
     if ($admin) $o['pos'] = $s['pos'];
+    if ($admin && $money && !empty($s['ptn'])) $o['ptn'] = $s['ptn'];   // sous-traitée à un partenaire (nom compris) : direction uniquement
     if ($cash && ($s['who'] ?? '') !== '') { $o['rest'] = $s['rest'] ?? ''; if (!empty($s['ref'])) { $o['pay'] = task_pay_state((string)$s['ref']); if ($o['pay']['known'] && $o['pay']['due'] === 0) $o['rest'] = ''; } }   // ce qu'il reste à encaisser et si tout est déjà payé en ligne, jamais le total ni le payé   // el chófer ve lo que debe cobrar en SUS trayectos (elegido por Mohamed), nada más
     if ($admin && $money) { $o['rest'] = $s['rest'] ?? ''; $o['total'] = $s['total'] ?? ''; $o['paid'] = $s['paid'] ?? ''; $o['email'] = $s['email'] ?? ''; }
     if ($admin && $money && ($s['rest'] ?? '') !== '' && !empty($s['ref']) && function_exists('booking_declared')) { $dx = booking_declared([(string)$s['ref']])[(string)$s['ref']] ?? []; if ($dx) $o['decl'] = array_map(fn($x) => ['who' => $x['who'], 'cat' => $x['cat'], 'amount' => $x['amount'] === null ? '' : money($x['amount'], $x['cur']), 'status' => $x['status']], $dx); }   // ce que le chauffeur a déclaré à sa dernière étape : seulement pour qui voit les montants   // solo propietarios y dirección ven importes; ni recepción ni coordinación ven importes ni correos de clientes
@@ -607,7 +619,7 @@ function app_day_payload(array $u, string $day): array {
    Rien de nouveau n'est enregistré : le journal se lit dans ce que l'application garde déjà (réservations, modifications, attributions,
    services commencés, terminés et validés, messages, alertes). Jour = jour du Maroc. Réservé à la propriété (app_feed_ok, vérifié par l'appelant ET ici).
    Messages : seulement les conversations de la personne connectée (elles sont individuelles : personne d'autre ne les lit, pas même la propriété). */
-const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq'];
+const APP_FEED_ALERTS = ['late', 'late2', 'nodrv', 'arrive', 'issue', 'unpaid', 'pwreq', 'ptn'];   // ptn : réponse d'un partenaire (direction qui voit les montants, voir ptn_event)
 const APP_FEED_MAX = 400;
 function app_feed(array $u, string $day): array {
     if (!app_feed_ok($u)) return ['day' => $day, 'today' => today_ma(), 'events' => []];
@@ -874,7 +886,7 @@ function app_acct_rank_apply(array $by, array $c, string $new): array {
     }
     [$cals, $lv, $tk] = $new === 'boss' ? ['tr,ex,ac', 'edit', 1] : ($new === 'coord' ? ['tr', 'view', 0] : ['', 'view', 0]);
     $cico = 0; if ($old === 'reception' && $new === 'coord') { $cals = 'tr,ex,ac'; $lv = 'edit'; $cico = 1; }   // la réceptionniste devenue coordination garde ce qu'elle faisait côté calendriers : trajets, logements, excursions, attribuer, confirmer check-in/out
-    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
+    q("UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope='', fleet=0, pw_req='', gs=0, cico=? WHERE id=?", [$new, $cals, $lv, $tk, $cico, $id]);
     if ($new === 'driver') tc_colors([$name]);
     app_revoke_all($id); q('DELETE FROM app_push WHERE user_id=?', [$id]); app_rev_bump();
     audit('cal_user_rang', ['id' => $by['id'] ?? null, 'username' => ($by['username'] ?? 'admin')], 'user', 'cal:' . $un, $old . ' → ' . $new);

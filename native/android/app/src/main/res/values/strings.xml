@@ -6,4 +6,5 @@
     <string name="custom_url_scheme">com.saborvoyage.equipe</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Service en cours</string>
     <string name="capacitor_background_geolocation_notification_icon">drawable/ic_tracking</string>
+    <string name="repair">Réparer l\'application</string>
 </resources>

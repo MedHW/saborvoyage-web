@@ -287,6 +287,8 @@ function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
     $k = book_k($b['ref']);
     $btns = '';
     if ($row) $btns .= mail_button(admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k, $T['btn_invoice'] ?? 'PDF');
+    $ctr = $withVoucher && ($b['status'] ?? '') === 'paid' ? rent_contract_attach($b) : [];   // location de voitures : le contrat accompagne le bon
+    if ($ctr) $btns .= mail_button(rent_contract_url($b), rent_contract_label($lang), false);
     if ($withVoucher && ($b['status'] ?? '') === 'paid') $btns .= mail_button(dgm_manage_url($b), dgm_t($lang, 'manage'), false);   // DGM : modifier ou annuler depuis le courriel de confirmation
     $inner = '<p style="margin:0 0 10px">' . h($T['hello']) . ' ' . h($b['customer_name']) . ',</p><p style="margin:0">' . mail_fill($intro, $V) . '</p>' . mail_table($rows)
       . ($btns !== '' ? '<p style="margin:20px 0 6px">' . $btns . '</p>' : '')
@@ -294,13 +296,14 @@ function invoice_mail_customer(array $b, ?array $row, bool $withVoucher): bool {
       . ($test ? '<p style="background:#fff3cd;color:#5c4a00;padding:10px 14px;border-radius:4px;font-size:13px;margin:16px 0 0">TEST : aucun paiement réel.</p>' : '');
     $text = $T['hello'] . ' ' . $b['customer_name'] . ",\n\n" . mail_fill_text($intro, $V) . "\n\n"; foreach ($rows as $r) $text .= $r[0] . ' : ' . $r[1] . (isset($r[2]) ? ' ' . $r[2] : '') . "\n";
     if ($row) $text .= "\n" . ($T['btn_invoice'] ?? 'PDF') . ' : ' . admin_base() . '/api/booking/' . $b['ref'] . '/invoice/' . $row['number'] . '.pdf?k=' . $k . "\n";
+    if ($ctr) $text .= "\n" . rent_contract_label($lang) . ' : ' . rent_contract_url($b) . "\n";
     if ($withVoucher && ($b['status'] ?? '') === 'paid') $text .= "\n" . dgm_t($lang, 'manage') . ' : ' . dgm_manage_url($b) . "\n";
     $text .= "\n" . mail_fill_text($T['closing'], $V) . "\n" . mail_fill_text($T['footer_note'], $V) . "\n"; $title = mail_fill_text($title, $V);
     $subject = ($test ? '[TEST] ' : '') . ($withVoucher ? $b['ref'] . ' · ' . $title : $title . ' ' . $row['number']);
     $html = mail_layout($title, $inner, $lang, $V, false, $titleH);
     $reply = bureau_get('fiscal')['email'] ?: manager_mail();
-    $ok = mailer_send($b['email'], $subject, $text, $html, ['attach' => $row ? invoice_attach($row) : [], 'replyTo' => $reply]);
-    if (!$ok && $row && $withVoucher) { // el adjunto puede ser lo que bloquea el envio: se reenvia sin PDF (el boton de descarga sigue en el cuerpo)
+    $ok = mailer_send($b['email'], $subject, $text, $html, ['attach' => array_merge($row ? invoice_attach($row) : [], $ctr), 'replyTo' => $reply]);
+    if (!$ok && ($row || $ctr) && $withVoucher) { // el adjunto puede ser lo que bloquea el envio: se reenvia sin PDF (el boton de descarga sigue en el cuerpo)
         audit('email_erreur', null, 'booking', $b['ref'], 'Envoi avec PDF refusé (' . mail_error() . '), nouvel essai sans pièce jointe.');
         $ok = mailer_send($b['email'], $subject, $text, $html, ['replyTo' => $reply]);
     }
@@ -348,10 +351,10 @@ function invoice_after_refund(array $b, ?array $u): void {
 function inv_err(Throwable $e): string { return mb_substr(get_class($e) . ' : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')', 0, 600); }
 /** Reservas con dinero cobrado y sin la factura que les toca (pago, y saldo si ya se cobro). [[booking,stage], ...] */
 function invoices_missing(int $limit = 50): array {
-    ensure_bureau_schema(); $o = [];
+    ensure_bureau_schema(); ensure_collect_columns(); third_schema(); $o = [];
     $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.paid_c>0 AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='pay') ORDER BY b.id LIMIT " . (int)$limit)->fetchAll();
     foreach ($rows as $b) $o[] = [booking_get($b['ref']) ?: $b, 'pay'];
-    $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.balance_paid_at IS NOT NULL AND b.paid_c<b.total_c AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='balance') ORDER BY b.id LIMIT " . (int)$limit)->fetchAll();
+    $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.balance_paid_at IS NOT NULL AND COALESCE(b.balance_how,'')<>'third' AND NOT EXISTS (SELECT 1 FROM svc_third t WHERE t.ref=b.ref AND t.took=1 AND t.at_ts>?) AND b.paid_c<b.total_c AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='balance') ORDER BY b.id LIMIT " . (int)$limit, [gmdate('Y-m-d H:i:s', time() - 60 * THIRD_WAIT)])->fetchAll();
     foreach ($rows as $b) $o[] = [booking_get($b['ref']) ?: $b, 'balance'];
     return $o;
 }
@@ -374,7 +377,7 @@ function invoices_sweep(int $limit = 10, ?array $u = null): array {
 /** Bouton manuel: emite lo que falte para esta reserva y reenvia el correo si nunca salio. Devuelve un mensaje. */
 function invoice_regenerate(array $b, ?array $u): array {
     ensure_bureau_schema(); $b = booking_get($b['ref']); $made = []; $err = '';
-    foreach (['pay' => $b['status'] === 'paid' && (int)$b['paid_c'] > 0, 'balance' => $b['status'] === 'paid' && !empty($b['balance_paid_at']) && (int)$b['paid_c'] < (int)$b['total_c']] as $stage => $due) {
+    foreach (['pay' => $b['status'] === 'paid' && (int)$b['paid_c'] > 0, 'balance' => $b['status'] === 'paid' && !empty($b['balance_paid_at']) && ($b['balance_how'] ?? '') !== 'third' && (int)$b['paid_c'] < (int)$b['total_c']] as $stage => $due) {
         if (!$due) continue;
         try {
             $had = (bool)q('SELECT 1 FROM invoices WHERE uniq=?', ['FA:' . $b['id'] . ':' . $stage])->fetch();

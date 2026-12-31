@@ -14,6 +14,18 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
   Fusionar en `main` basta para que llegue a todos los teléfonos.
 - Sigue haciendo falta un paquete nuevo para: icono, permisos, complementos de Android y `capacitor.config.json`. Si las pantallas nuevas necesitan un
   complemento nuevo, sube `native.min` en `files.json` al número de ese paquete; los teléfonos con uno anterior no las bajarán.
+- **Rescate**: si unas pantallas bajadas arrancan pero no consiguen hablar con el servidor en siete días y cinco aperturas, Android vuelve solo a las del paquete.
+  Manteniendo pulsado el icono, «Reparar la aplicación» hace lo mismo al instante. Ninguno de los dos toca la sesión ni los envíos pendientes.
+- **Cambio de servidor**: con el mismo dominio no hay nada que hacer en la app (basta mover la web y apuntar el DNS). Si cambia el dominio, `node native/adresse.mjs`
+  firma `native/adresse.json` con la clave de los paquetes; al fusionarlo, los teléfonos que llevan 20 minutos sin servidor lo leen de GitHub (o de jsDelivr),
+  comprueban la firma y que el servidor nuevo responde, y siguen con la misma cuenta. El servidor nuevo debe aceptar su dominio en `appshell_base()`, enseñar Admin a
+  `https://app.saborvoyage.com` y dar a sus cookies `SameSite=None; Secure`, porque Admin pasa a ser de otro dominio.
+- **Versión obligatoria**: `native.must` en `files.json` es el número de paquete mínimo. Con uno menor, la app se cierra detrás de «Actualiza la aplicación», pero solo
+  si Google Play ya ofrece la nueva a ese teléfono y sin servicio en curso, envío pendiente ni texto a medias. Al publicar un paquete, súbelo a su número.
+  La 9.1 y la 9.2 no saben hacerlo: el servidor les entrega una sola tarjeta con ese aviso (`appshell_old_day`). `must: 0` lo apaga todo. En pruebas no se aplica a las antiguas.
+- **Complementos ya dentro y todavía sin usar**, para no necesitar otro paquete: avisos con la app cerrada, recordatorios, huella, archivos, compartir, vibración,
+  estado de la red, pantalla encendida y abrir otras apps. `SvNative.firebase({ appId, apiKey, projectId, senderId })` enciende los avisos con los datos públicos que dé el servidor;
+  llamar a `PushNotifications.register()` antes de que responda `ok` cierra la app.
 - `make-icons.py` regenera iconos y pantalla de arranque desde `calendar/assets/app-*.png`.
 - La pestaña Admin se ve **dentro de la app**, igual que en la web. Para eso el paquete se sirve a sí mismo con el nombre interno
   `app.saborvoyage.com` (`capacitor.config.json`, `server.hostname`): no existe en ningún servidor, solo dentro del teléfono, y al ser del
@@ -22,7 +34,7 @@ sesión y los mismos permisos por rol que comprueba el servidor. No hay ningún 
   `allowNavigation` lista las dos administraciones (real y de pruebas) para que sus enlaces no salten al navegador del teléfono.
 - La sesión de la app no caduca: el servidor la cierra solo por «Se déconnecter», cambio de clave, cuenta desactivada o corte del aparato en Équipe.
   El paquete guarda además el jeton del aparato y lo envía en cada petición (`X-SV-Token`), por si Android vacía las cookies.
-- Permisos de Android: cámara y ubicación.
+- Permisos de Android que se preguntan: cámara, ubicación y avisos. El micrófono está declarado para futuras notas de voz: no se pregunta hasta la primera grabación (`getUserMedia`). Las facturas y demás archivos de Admin se guardan en Descargas y se abren.
 
 ## Generar
 
@@ -54,6 +66,7 @@ pruebas (el script se niega a apuntar a producción). Sirve para cualquier cuent
 
 ## Pendiente
 
-- Avisos con la app cerrada (Firebase): hace falta un proyecto de Firebase de la cuenta de Google de la agencia.
+- Avisos con la app cerrada: el paquete ya está preparado; faltan un proyecto de Firebase de la cuenta de Google de la agencia y el envío desde el servidor.
+- `/.well-known/assetlinks.json` en el calendario, para que los enlaces a `/app` se abran en la app.
 - Subida a pruebas internas de Google Play (cuenta de Play Console).
 - Probar en teléfonos reales con cada rol antes de fusionar.

@@ -60,6 +60,16 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 .err{color:var(--bad);font-size:14px;font-weight:600}
 .no{background:none;border:0;padding:6px;font-size:13.5px;color:var(--mut);text-decoration:underline;text-underline-offset:3px;justify-self:center}
 .no.sure{color:var(--bad);font-weight:600}
+/* compte à rebours, tout en haut et toujours visible */
+.pp-bar{position:sticky;top:0;z-index:5;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;background:var(--waitbg);color:var(--wait);border-radius:8px;padding:10px 16px;box-shadow:0 8px 18px -14px #0008}
+.pp-bar span{font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}[dir=rtl] .pp-bar span{letter-spacing:0;font-size:13px}
+.pp-bar b{font:400 30px/1 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink)}
+.pp-bar small{font-size:13.5px;color:#3b332d;margin-inline-start:auto}
+@media(min-width:860px){.pp-wrap.two .pp-bar{grid-column:1/-1;margin-bottom:-24px}}
+.cd{display:grid;gap:4px;background:var(--waitbg);color:var(--wait);border-radius:8px;padding:14px 16px}
+.cd .lbl{color:inherit}.cd b{font:400 40px/1 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink)}
+.cd small{font-size:13.5px;color:#3b332d}
+.cd.q{background:var(--soft);color:var(--mut)}.cd.q small{font-size:14.5px}
 .done{display:grid;gap:6px}
 .done b{font:400 28px/1.05 var(--serif)}.done p{font-size:14.5px;color:#3b332d;overflow-wrap:anywhere}
 .seal{width:44px;height:44px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;margin-bottom:6px}
