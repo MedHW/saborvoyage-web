@@ -149,6 +149,17 @@ $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb
 $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 + 20, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0, 'precios · los precios de transfers están cerrados para Gestion (decisión 30-dic)');
 $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:99:berline', 'price' => 10, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:inventado', 'price' => 10, 'csrf' => $gtk]); ok(!isset(doc_get('tarif', 'air')['bands'][99]) && !isset(doc_get('tarif', 'air')['bands'][0]['p']['inventado']), 'precios · una clave inventada no crea nada');
 app('gest'); ok($code === 401 || $code === 403, "gestion · no entra en la app con su cuenta web ($code)"); ok((new Nav)->go("$C/app/api/day")[0] === 401, 'gestion · app sin sesión 401');
+/* courbe de prix de los transfers (Admin > Transferts > Courbe de prix): solo quien gestiona precios la cambia, y el servidor comprueba y normaliza los valores */
+$cvBase = doc_get('tarif', 'conf') ?? []; unset($cvBase['curve']);
+$cvPut = function (string $as, array $cv) use ($A, $cvBase) { $nv = admin($as); return $nv->put("$A/api/doc/tarif/conf", $cvBase + ['curve' => $cv], $nv->csrf("$A/account") ?: 'x')[0]; };
+doc_put('tarif', 'conf', $cvBase, 't');
+ok($cvPut('jefe', ['b' => 'abc', 'e' => 9, 'min' => 150, 'on' => true]) === 200 && (doc_get('tarif', 'conf')['curve']['b'] ?? 0) == 65 && (doc_get('tarif', 'conf')['curve']['e'] ?? 0) == 0.85 && (doc_get('tarif', 'conf')['curve']['min'] ?? 0) == 150, 'curva · el propietario la guarda y el servidor corrige valores absurdos');
+ok($cvPut('gestor', ['min' => 160]) === 200 && (doc_get('tarif', 'conf')['curve']['min'] ?? 0) == 160, 'curva · dirección (manager) también');
+$cvNow = doc_get('tarif', 'conf')['curve'];
+foreach (['lector', 'soloresa', 'nada', 'recep', 'gest'] as $w) { $c = $cvPut($w, ['min' => 10, 'on' => false]); ok($c !== 200 && doc_get('tarif', 'conf')['curve'] == $cvNow, "curva · $w no puede cambiarla ($c)"); }
+$nv = admin('jefe'); $nv->put("$A/api/doc/tarif/conf", $cvBase + ['short_price' => 55], $nv->csrf("$A/account") ?: 'x');
+ok(doc_get('tarif', 'conf')['curve'] == $cvNow && (int)doc_get('tarif', 'conf')['short_price'] === 55, 'curva · un editor que reescribe el documento sin la clave no la borra');
+doc_put('tarif', 'conf', $cvBase, 't');
 $chp = doc_get('tarif', 'chauf'); $gg->go("$A/prix", ['do' => 'price', 'key' => 'ch:Marrakech:d2', 'price' => 400, 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf') == $chp, 'precios · el chófer privado no se toca');
 [$ct, $tt] = $gg->go("$A/aujourdhui"); ok($ct === 200 && str_contains($tt, 'À faire') && str_contains($tt, 'En cours') && str_contains($tt, 'Terminés') && !str_contains(leaks($tt), 'correo') && !preg_match('/7771(?!\d)|777100/', $tt), 'hoy · gestion ve pendientes, en curso y acabados; solo lo que queda por pagar, sin totales ni correos');
 foreach (['gestor', 'jefe'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] === 200, "hoy · $as la abre");

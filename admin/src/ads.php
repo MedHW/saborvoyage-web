@@ -77,8 +77,9 @@ function ads_slug(string $s): string {
     return trim(substr(trim((string)preg_replace('/[^a-z0-9]+/', '-', $s), '-'), 0, 30), '-');
 }
 /** Code connu → campagne. Mis en cache pour la requête : appelé à chaque lot d'évènements. */
-function ads_known(string $code): ?array {
+function ads_known(string $code, bool $fresh = false): ?array {
     static $m = null;
+    if ($fresh) $m = null;
     if (!ads_code_ok($code)) return null;
     if ($m === null) { $m = []; try { ads_schema(); foreach (q('SELECT id, code, platform FROM ad_camp')->fetchAll() as $r) $m[$r['code']] = $r; } catch (Throwable $e) {} }
     return $m[$code] ?? null;
@@ -139,8 +140,15 @@ function ads_date(string $s, bool $dmy = false): string {
 /** @return array{rows: list<array{d:string,camp:string,imp:int,clicks:int,spend_c:int,conv:int}>, skipped:int, error:string, cols:array<string,string>} */
 function ads_parse_csv(string $text): array {
     $out = ['rows' => [], 'skipped' => 0, 'error' => '', 'cols' => []];
+    /* Google Ads exporte volontiers en UTF-16 (« Excel .csv ») et met deux lignes de titre avant les colonnes. */
+    if (str_starts_with($text, "\xFF\xFE") || str_starts_with($text, "\xFE\xFF")) $text = (string)mb_convert_encoding($text, 'UTF-8', 'UTF-16');
     $text = (string)preg_replace('/^\xEF\xBB\xBF/', '', $text);
     $lines = array_values(array_filter(preg_split('/\r\n|\r|\n/', $text) ?: [], fn($l) => trim($l) !== ''));
+    $dcol = ['date', 'day', 'jour', 'fecha', 'dia', 'reportingdate', 'datestart', 'startdate'];
+    for ($h = 0; $h < min(8, count($lines)); $h++) {
+        $cells = array_map(fn($x) => (string)preg_replace('/[^a-z0-9]/', '', ads_plain((string)$x)), preg_split('/[,;\t]/', $lines[$h]) ?: []);
+        if (count($cells) > 1 && array_intersect($cells, $dcol)) { $lines = array_slice($lines, $h); break; }
+    }
     if (count($lines) < 2) { $out['error'] = 'empty'; return $out; }
     $sep = ','; $best = 0; foreach ([',', ';', "\t"] as $s) { $n = substr_count($lines[0], $s); if ($n > $best) { $best = $n; $sep = $s; } }
     $norm = fn(string $h): string => (string)preg_replace('/[^a-z0-9]/', '', ads_plain($h));
@@ -350,7 +358,16 @@ function ads_route(array $u, string $path, string $method): never {
     ads_schema();
     if ($path === '/ads' && $method === 'GET') ads_page($u);
     header('Cache-Control: no-store');
-    if ($path === '/ads/data' && $method === 'GET') json_out(ads_data((string)($_GET['p'] ?? 'openai'), ads_ok_day($_GET['from'] ?? ''), ads_ok_day($_GET['to'] ?? '')));
+    if ($path === '/ads/data' && $method === 'GET') {
+        $d = ads_data((string)($_GET['p'] ?? 'openai'), ads_ok_day($_GET['from'] ?? ''), ads_ok_day($_GET['to'] ?? ''));
+        /* D'un coup d'œil : chaque plateforme qui a des campagnes, sur la même période. Mêmes règles de calcul, rien de plus. */
+        $d['sum'] = [];
+        foreach ($d['platforms'] as $k => $pl) if (!empty($pl['camps'])) {
+            $t = $k === $d['p'] ? $d['total'] : ads_data($k, $d['range']['from'], $d['range']['to'])['total'];
+            $d['sum'][] = ['p' => $k, 'n' => $pl['n'], 'spend_mad' => $t['spend_mad'], 'clicks' => $t['clicks'], 'visits' => $t['visits'], 'bookings' => $t['bookings'], 'value_mad' => $t['value_mad'], 'margin_mad' => $t['margin_mad']];
+        }
+        json_out($d);
+    }
     if ($method !== 'POST') json_out(['error' => 'introuvable'], 404);
     if (!csrf_ok($_SERVER['HTTP_X_CSRF'] ?? null)) json_out(['error' => 'Session expirée : rechargez la page.'], 403);
     $in = ads_in();
