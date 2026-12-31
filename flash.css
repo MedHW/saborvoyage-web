@@ -87,3 +87,4 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 .fl-sh{display:none}
 .fl-md{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1.5px #C9A24B,0 0 0 2.5px #1A1512;background:#E6C77E}
 html.fb-off #flashband{display:none}
+.fl-p .fl-pn{font-style:normal;font-weight:500;opacity:.8;font-size:.86em}
