@@ -947,6 +947,8 @@ I18N.addX({
 "Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"4×4로 달리는 산길, 베르베르 마을 방문, 키크 고원에서 보는 높은 아틀라스 전망. 기사 동반 프라이빗 일정으로 호텔 픽업과 귀환이 포함됩니다.",
 "Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"저녁 빛 속의 아가파이 사막. 쿼드 바이크와 낙타를 즐긴 뒤 텐트 아래에서 모로코식 저녁 식사와 모닥불 앞의 음악·춤 공연을 즐깁니다. 21시에서 22시 사이 호텔로 돌아옵니다.",
 "Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"지평선에 아틀라스가 보이는 아가파이 사막 위를 비행합니다. 숙소에서 픽업하고 다시 데려다 드립니다.",
+"Transport aller-retour climatisé, chauffeur, guide local et déjeuner.":"에어컨 차량 왕복 교통, 기사, 현지 가이드, 점심 식사.",
+"Boissons et pourboires.":"음료와 팁.",
 });
 })();
 /* location de voitures */
