@@ -104,6 +104,9 @@ function me(): ?array {
     if (!$u || !sess_pw_ok('pv', $u)) { if ($u) { $_SESSION = []; session_destroy(); } return null; }
     if (!empty($_SESSION['app_dev']) && !sess_app_ok((string)$_SESSION['app_dev'])) { $_SESSION = []; session_destroy(); return null; }
     $_SESSION['seen'] = time();
+    /* « Voir comme Gestion » (30-déc) : seulement un propriétaire, seulement pour regarder. Le rôle devient Gestion, donc les MÊMES barrières que pour Khadija et Yassine s'appliquent ;
+       on ne gagne jamais un droit. view_real n'est posé que ici, jamais lu d'une requête. */
+    if (($u['role'] ?? '') === 'owner' && ($_SESSION['view_as'] ?? '') === 'gestion') { $u['view_real'] = 'owner'; $u['role'] = 'gestion'; }
     return $u;
 }
 /** Administration ouverte depuis l'application : elle vit et meurt avec l'accès de l'application sur cet appareil.
@@ -816,6 +819,50 @@ function exc_soldout_migrate(): void {
     } catch (Throwable $e) { error_log('exc_soldout_migrate: ' . $e->getMessage()); }
 }
 
+/* Les Trois Vallées (30-12) : une seule fois (marqueur « exc_tv »). Prix réel donné par Mohamed ; l'équipe modifie ensuite dans l'admin. */
+function exc_tv_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return; // base neuve : l'installation sème tout
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_tv'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        $seed = json_decode((string)@file_get_contents(__DIR__ . '/seed.json'), true);
+        $o = (int)(q("SELECT MAX(ord) m FROM docs WHERE kind='exc'")->fetch()['m'] ?? 0);
+        $n = 0;
+        foreach ($seed['exc'] ?? [] as $d) {
+            $id = $d['id'] ?? '';
+            if ($id !== 'trois-vallees' || doc_get('exc', $id) !== null) continue;
+            unset($d['id']); $d['o'] = ++$o;
+            doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_tv', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_tv_migrate: ' . $e->getMessage()); }
+}
+
+/* Cooking class et Merzouga (30-12) : mêmes principes, une seule fois (marqueur « exc_new3 »). Prix, durées et photos provisoires : Badr les corrige ensuite dans l'admin. */
+function exc_new3_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return; // base neuve : l'installation sème tout
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_new3'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        $seed = json_decode((string)@file_get_contents(__DIR__ . '/seed.json'), true);
+        $o = (int)(q("SELECT MAX(ord) m FROM docs WHERE kind='exc'")->fetch()['m'] ?? 0);
+        $n = 0;
+        foreach ($seed['exc'] ?? [] as $d) {
+            $id = $d['id'] ?? '';
+            if (!in_array($id, ['cooking-class', 'merzouga'], true) || doc_get('exc', $id) !== null) continue;
+            unset($d['id']); $d['o'] = ++$o;
+            doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_new3', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_new3_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -824,6 +871,8 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    exc_tv_migrate();
+    exc_new3_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
     sp_limoune_migrate();

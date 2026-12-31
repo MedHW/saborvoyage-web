@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /* Trajet sur mesure : l'équipe fixe un trajet et son prix, le client reçoit un lien secret et le règle en ligne.
-   - Page d'administration /sur-mesure : départ, arrivée, date, heure, personnes, prix, langue du client.
+   - Se crée dans « Réservations externes » (dcr.php), choix « En ligne, par lien » : départ, arrivée, date, heure, personnes, prix, langue du client.
    - Le lien public saborvoyage.com/t/<22 caractères au hasard> montre le trajet et le prix ; le client saisit ses coordonnées et paie sur la page de Payzone.
    - Le prix vient TOUJOURS de cette table (jamais du navigateur). Un lien ne se paie qu'une fois ; retiré ou date passée : il s'éteint. Rien n'est effacé. */
 
@@ -116,45 +116,31 @@ function quo_api(string $token): never {
 function quo_msg(array $o): string {
     $d = $o['d']; return strtr(quo_t((string)$o['lang'])['wa'], ['{trip}' => $d['from']['name'] . ' → ' . $d['to']['name'], '{date}' => fdate((string)$d['date']), '{time}' => (string)$d['time'], '{price}' => quo_mad((int)$o['price_c']), '{url}' => quo_url((string)$o['token'])]);
 }
-function quo_page(array $u, string $method): never {
-    if (!quo_role($u)) { http_response_code(403); shell($u, '', 'Accès refusé', '<div class="rs"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d\'ouvrir cette page.</p></div>'); }
-    ensure_booking_schema(); quo_schema(); $err = ''; $old = [];
-    if ($method === 'POST') {
-        $go = function (?string $ok, ?string $er = null, int $id = 0) { rs_flash($ok, $er); if ($id) $_SESSION['quo_new'] = $id; header('Location: /sur-mesure', true, 303); exit; };
-        if (!csrf_ok($_POST['csrf'] ?? null)) { $err = 'Session expirée : vérifiez et envoyez de nouveau.'; $old = $_POST; }
-        elseif (($_POST['do'] ?? '') === 'close') { quo_close((int)($_POST['id'] ?? 0), $u) ? $go('Lien retiré. Il n\'affiche plus le trajet.') : $go(null, 'Ce lien ne peut plus être retiré.'); }
-        else {
-            $once = is_string($_POST['once'] ?? null) ? $_POST['once'] : ''; $seen = $_SESSION['quo_once'] ?? [];
-            if ($once !== '' && isset($seen[$once])) $go('Lien créé.', null, (int)$seen[$once]);   // double clic
-            try { $o = quo_create($_POST, $u); $_SESSION['quo_once'] = array_slice($seen + [$once => (int)$o['id']], -20, null, true); $go('Lien créé.', null, (int)$o['id']); }
-            catch (BookingError $e) { $err = $e->getMessage(); $old = $_POST; }
-        }
-    }
-    $fl = rs_flash_take(); $new = (int)($_SESSION['quo_new'] ?? 0); unset($_SESSION['quo_new']);
-    $v = fn(string $n, string $def = '') => isset($old[$n]) && is_string($old[$n]) ? $old[$n] : $def;
-    $place = function (string $l, string $n) use ($v) { $j = $v($n); $p = json_decode($j, true); $nm = is_array($p) ? (string)($p['name'] ?? '') : ''; if ($nm === '') $j = '';
-        return '<div class="sv-f dc-pl full"><label for="dc-' . $n . '"><span>' . $l . '</span></label><input id="dc-' . $n . '" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="dcl-' . $n . '" autocomplete="off" placeholder="Hôtel, riad, adresse ou aéroport" value="' . h($nm) . '" required><input type="hidden" name="' . $n . '" value="' . h($j) . '"><ul id="dcl-' . $n . '" role="listbox" hidden></ul></div>'; };
-    $LG = ['fr' => 'Français', 'en' => 'English', 'es' => 'Español', 'ar' => 'العربية']; $lg = ''; $cur = quo_lang($v('lang', 'fr'));
-    foreach ($LG as $k => $n) $lg .= '<label><input type="radio" name="lang" value="' . $k . '"' . ($k === $cur ? ' checked' : '') . '><span>' . $n . '</span></label>';
-    $veh = '<option value="">À préciser plus tard</option>'; foreach (doc_all()['fleet'] ?? [] as $x) $veh .= '<option' . ($v('vehicle') === (string)($x['n'] ?? '') ? ' selected' : '') . '>' . h((string)($x['n'] ?? '')) . '</option>';
-    $form = '<form method="post" class="sv-card dc-f qu-f"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="once" value="' . bin2hex(random_bytes(8)) . '">'
-        . $place('Départ', 'from') . $place('Arrivée', 'to') . '<div class="dc-map" data-map="from,to"></div>'
-        . field('Date', 'date', 'date', 'required min="' . today_ma() . '"', $v('date')) . field('Heure', 'time', 'time', 'required', $v('time'))
-        . field('Personnes', 'pax', 'number', 'min="1" max="50" required inputmode="numeric"', $v('pax', '2')) . '<label class="sv-f"><span>Véhicule (facultatif)</span><select name="vehicle">' . $veh . '</select></label>'
-        . '<div class="full qu-p">' . field('Prix total en MAD', 'price', 'text', 'inputmode="numeric" maxlength="7" required autocomplete="off"', $v('price')) . '</div>'
-        . '<fieldset class="full qu-lg"><legend>Langue du client</legend><div>' . $lg . '</div></fieldset><button class="sv-btn">Créer le lien</button></form>';
-    $rows = ''; $ST = ['open' => ['En attente', 'warn'], 'paid' => ['Payé', 'ok'], 'off' => ['Retiré', 'mute'], 'late' => ['Date passée', 'mute']];
-    foreach (q('SELECT * FROM trip_quotes ORDER BY id DESC LIMIT 60')->fetchAll() as $o) {
+/** Liste des liens de paiement (affichée dans « Réservations externes »). $only : un seul lien ; $skip : tous sauf celui-là. */
+function quo_rows(int $only = 0, int $skip = 0): string {
+    quo_schema(); $rows = ''; $ST = ['open' => ['En attente', 'warn'], 'paid' => ['Payé', 'ok'], 'off' => ['Retiré', 'mute'], 'late' => ['Date passée', 'mute']];
+    foreach (($only ? q('SELECT * FROM trip_quotes WHERE id=?', [$only]) : q('SELECT * FROM trip_quotes WHERE id<>? ORDER BY id DESC LIMIT 60', [$skip]))->fetchAll() as $o) {
         $o['d'] = $d = json_decode((string)$o['details'], true) ?: []; $s = quo_status($o); $pd = $s === 'paid' ? quo_paid((int)$o['id']) : null; $url = quo_url((string)$o['token']);
-        $rows .= '<li class="qu-r' . ((int)$o['id'] === $new ? ' new' : '') . ($s === 'off' || $s === 'late' ? ' dim' : '') . '"><div class="qu-t"><b>' . h($d['from']['name'] . ' → ' . $d['to']['name']) . '</b><span>' . h(fdate((string)$d['date']) . ', ' . $d['time'] . ' · ' . $d['passengers'] . ' pers.' . ($pd ? ' · ' . $pd['customer_name'] : '')) . '</span></div>'
+        $rows .= '<li class="qu-r' . ($only ? ' new' : '') . ($s === 'off' || $s === 'late' ? ' dim' : '') . '"><div class="qu-t"><b>' . h($d['from']['name'] . ' → ' . $d['to']['name']) . '</b><span>' . h(fdate((string)$d['date']) . ', ' . $d['time'] . ' · ' . $d['passengers'] . ' pers.' . ($pd ? ' · ' . $pd['customer_name'] : '')) . '</span></div>'
             . '<strong>' . h(quo_mad((int)$o['price_c'])) . ' MAD</strong><span class="tg ' . $ST[$s][1] . '">' . $ST[$s][0] . '</span>'
             . ($s === 'open' ? '<div class="qu-a"><code>' . h(preg_replace('#^https?://#', '', $url)) . '</code><button type="button" class="sv-btn" data-copy="' . h($url) . '">Copier le lien</button><a class="sv-btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' . rawurlencode(quo_msg($o)) . '">WhatsApp</a>'
-                . '<form method="post" data-c="Retirer ce lien ? Le client ne pourra plus payer."><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="close"><input type="hidden" name="id" value="' . (int)$o['id'] . '"><button class="sv-btn ghost">Retirer</button></form></div>'
+                . '<form method="post" action="/reservations-externes?p=lien" data-c="Retirer ce lien ? Le client ne pourra plus payer."><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="close"><input type="hidden" name="id" value="' . (int)$o['id'] . '"><button class="sv-btn ghost">Retirer</button></form></div>'
               : ($pd ? '<div class="qu-a"><a class="sv-btn ghost" href="/reservations/' . h((string)$pd['ref']) . '">Voir la réservation</a></div>' : '')) . '</li>';
     }
-    $GLOBALS['sv_csp_map'] = true;
-    shell($u, '/sur-mesure', 'Trajet sur mesure', '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><link rel="stylesheet" href="/assets/route.css?v=' . av('route.css') . '"><link rel="stylesheet" href="/assets/quote.css?v=' . av('quote.css') . '"><div class="dc qu"><h1>Trajet sur mesure</h1><p class="qu-in">Fixez le trajet et son prix. Le client reçoit un lien et paie en ligne.</p>'
-        . ($fl['ok'] ? '<p class="rs-note ok" role="status">' . h($fl['ok']) . '</p>' : '') . (($er = $err ?: (string)$fl['err']) ? '<p class="rs-note bad" role="alert">' . h($er) . '</p>' : '')
-        . '<div class="qu-g">' . ($new ? '' : $form) . '<section><h2>Liens envoyés</h2>' . ($rows ? '<ul class="qu-l">' . $rows . '</ul>' : '<p class="hint">Aucun pour le moment.</p>') . '</section>' . ($new ? '<p><a class="sv-btn ghost" href="/sur-mesure">Créer un autre lien</a></p>' : '') . '</div></div>'
-        . '<script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script>window.SV_MAPLIB="/assets/maplibre/";</script><script src="/assets/route.js?v=' . av('route.js') . '"></script><script defer src="/assets/dcr.js?v=' . av('dcr.js') . '"></script><script defer src="/assets/quote.js?v=' . av('quote.js') . '"></script>');
+    return $rows === '' ? '' : '<ul class="qu-l">' . $rows . '</ul>';
+}
+/** POST « créer un lien » ou « retirer un lien » : quo_create() et quo_close() revérifient le rôle. Retourne l'erreur à afficher, sinon redirige. */
+function quo_post(array $in, array $u): string {
+    $go = function (?string $ok, ?string $er = null, int $id = 0) { rs_flash($ok, $er); if ($id) $_SESSION['quo_new'] = $id; header('Location: /reservations-externes?p=lien', true, 303); exit; };
+    if (($in['do'] ?? '') === 'close') { quo_close((int)($in['id'] ?? 0), $u) ? $go('Lien retiré. Il n\'affiche plus le trajet.') : $go(null, 'Ce lien ne peut plus être retiré.'); }
+    $once = is_string($in['once'] ?? null) ? $in['once'] : ''; $seen = $_SESSION['quo_once'] ?? [];
+    if ($once !== '' && isset($seen[$once])) $go('Lien créé.', null, (int)$seen[$once]);   // double clic
+    try { $o = quo_create($in, $u); } catch (BookingError $e) { return $e->getMessage(); }
+    $_SESSION['quo_once'] = array_slice($seen + [$once => (int)$o['id']], -20, null, true); $go('Lien créé.', null, (int)$o['id']);
+}
+/** Ancienne adresse /sur-mesure : la page est maintenant « Réservations externes ». Un formulaire resté ouvert dans un onglet fonctionne encore. */
+function quo_page(array $u, string $method): never {
+    if (!quo_role($u)) { http_response_code(403); shell($u, '', 'Accès refusé', '<div class="rs"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d\'ouvrir cette page.</p></div>'); }
+    if ($method !== 'POST') { header('Location: /reservations-externes?p=lien', true, 302); exit; }
+    $_POST['pay'] = 'lien'; $_POST['do'] = ($_POST['do'] ?? '') === 'close' ? 'close' : 'create'; dcr_page($u);
 }

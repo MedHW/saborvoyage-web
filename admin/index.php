@@ -414,6 +414,8 @@ if ($path === '/live.json') {
     json_out(['v' => substr(md5(json_encode(array_values($r ?: [])) . '|' . (string)nt_meta_get('app_rev')), 0, 12)]);
 }
 
+vw_route($u, $path, $method);
+vw_gate($u, $path, $method);
 team_cookie();   // ses visites sur le site public ne comptent plus dans les statistiques
 sup_gate($u, $path);
 rcp_gate($u, $path, $method);

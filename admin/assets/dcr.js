@@ -73,6 +73,15 @@
     var a = f.elements.date, b = f.elements.end || f.elements.rdate;
     if (a && b) a.addEventListener('change', function () { if (!a.value) return; var d = new Date(a.value + 'T12:00:00Z'); if (f.elements.end) d.setUTCDate(d.getUTCDate() + 1); b.min = d.toISOString().slice(0, 10); if (b.value && b.value < b.min) b.value = b.min; });
   }
+  /* Payer sur place ou par lien : un seul formulaire, ce qui est déjà saisi reste. Les champs de l'autre choix sont coupés, pas seulement cachés. */
+  var pays = f ? f.querySelectorAll('[name=pay][type=radio]') : [];
+  function pay() {
+    var m = 'place'; pays.forEach(function (r) { if (r.checked) m = r.value; });
+    f.querySelectorAll('[data-pay]').forEach(function (x) { var on = x.dataset.pay === m; x.hidden = !on; x.querySelectorAll('input,select,textarea').forEach(function (i) { i.disabled = !on; }); });
+    f.elements.price.required = m === 'lien';
+    var b = f.querySelector('button[data-lien]'), w = b && b.dataset[m]; if (b) b.textContent = window.ADM && ADM.t ? ADM.t(w) : w;
+  }
+  if (pays.length) { pays.forEach(function (r) { r.addEventListener('change', pay); }); pay(); window.addEventListener('pageshow', pay); }
   /* une annulation se confirme toujours dans une fenêtre */
   var dlg = document.querySelector('.dc-d'), cur = null;
   document.addEventListener('submit', function (e) {

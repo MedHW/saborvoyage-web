@@ -46,7 +46,7 @@ function dcr_create(array $in, array $u): string {
     $item = ''; $unit = ''; $label = '';
     if ($k === 'transfer') {
         $date = ok_date($in['date'] ?? ''); $time = ok_time($in['time'] ?? ''); $ends = $date;
-        $pax = max(1, min(30, (int)($in['pax'] ?? 2)));
+        $pax = max(1, min(50, (int)($in['pax'] ?? 2)));
         $f = dcr_place($in['from'] ?? '', 'Départ'); $t = dcr_place($in['to'] ?? '', 'Arrivée');
         if ($f['id'] === $t['id']) throw new BookingError('Le départ et l\'arrivée sont identiques.');
         $d += ['date' => $date, 'time' => $time, 'trip' => 'one', 'passengers' => $pax, 'from' => $f, 'to' => $t, 'vehicle_label' => dcr_clean((string)($in['vehicle'] ?? ''), 40), 'flight' => dcr_clean((string)($in['flight'] ?? ''), 20), 'km' => haversine_km([$f['lat'], $f['lng']], [$t['lat'], $t['lng']]), 'child_seats' => max(0, min(6, (int)($in['seats'] ?? 0)))];
@@ -102,7 +102,8 @@ function dcr_cancel(string $ref, array $u): bool {
 
 /** Dernière saisie (gardée si une donnée est refusée). */
 function dcr_v(array $o, string $n, string $def = ''): string { return isset($o[$n]) && is_string($o[$n]) ? $o[$n] : $def; }
-function dcr_form(string $k, array $o): string {
+/** $can : 'both' (sur place ou par lien) · 'link' (seulement par lien : rôle Gestion) · 'place' (réception, et tout ce qui n'est pas un transfert). $pay : choix affiché. */
+function dcr_form(string $k, array $o, string $can = 'place', string $pay = 'place'): string {
     $f = fn(string $l, string $n, string $t = 'text', string $x = '', string $def = '') => field($l, $n, $t, $x, dcr_v($o, $n, $def));
     $sel = function (string $l, string $n, array $op) use ($o) { $s = '<label class="sv-f"><span>' . $l . '</span><select name="' . $n . '">'; foreach ($op as $v => $t) $s .= '<option value="' . h((string)$v) . '"' . (dcr_v($o, $n) === (string)$v ? ' selected' : '') . '>' . h($t) . '</option>'; return $s . '</select></label>'; };
     $place = function (string $l, string $n, bool $need = true) use ($o) {   // le champ visible sert à chercher ; seul un lieu choisi dans la liste est envoyé
@@ -111,10 +112,16 @@ function dcr_form(string $k, array $o): string {
     };
     $min = 'required min="' . today_ma() . '"'; $sec = fn(string $t) => '<h3 class="full">' . $t . '</h3>';
     $b = $sec('Service');
+    $link = $k === 'transfer' && $can !== 'place'; if (!$link) $pay = 'place';
+    $only = fn(string $m, string $x) => '<div class="dc-p" data-pay="' . $m . '"' . ($link && $pay !== $m ? ' hidden' : '') . '>' . $x . '</div>';   // champs propres à un seul choix
     if ($k === 'transfer') {
+        $op = ['' => 'À préciser plus tard']; foreach (doc_all()['fleet'] ?? [] as $x) if (($x['n'] ?? '') !== '') $op[(string)$x['n']] = (string)$x['n'];
+        if ($can === 'both') $b = '<fieldset class="full dc-pay"><legend>Comment paie le client ?</legend><div><label><input type="radio" name="pay" value="place"' . ($pay === 'place' ? ' checked' : '') . '><span><b>Sur place</b><small>Il règle le jour du service.</small></span></label><label><input type="radio" name="pay" value="lien"' . ($pay === 'lien' ? ' checked' : '') . '><span><b>En ligne</b><small>Il reçoit un lien pour payer.</small></span></label></div></fieldset>';
         $b .= $place('Départ', 'from') . $place('Arrivée', 'to') . '<div class="dc-map" data-map="from,to"></div>' . $f('Date', 'date', 'date', $min) . $f('Heure', 'time', 'time', 'required')
-            . $f('Personnes', 'pax', 'number', 'min="1" max="30" required', '2') . $f('Sièges enfant', 'seats', 'number', 'min="0" max="6"', '0') . $f('Numéro de vol (facultatif)', 'flight', 'text', 'maxlength="20"') . $f('Véhicule (facultatif)', 'vehicle', 'text', 'maxlength="40"')
-            . '<details class="full dc-ret"' . (dcr_v($o, 'rdate') !== '' ? ' open' : '') . '><summary>Ajouter un retour</summary><div class="dc-2">' . $f('Date du retour', 'rdate', 'date', 'min="' . today_ma() . '"') . $f('Heure du retour', 'rtime', 'time') . '</div></details>';
+            . $f('Personnes', 'pax', 'number', 'min="1" max="50" required inputmode="numeric"', '2') . $sel('Véhicule (facultatif)', 'vehicle', $op)
+            . $f('Prix total en MAD', 'price', 'text', 'inputmode="decimal" maxlength="9" autocomplete="off"' . ($pay === 'lien' ? ' required' : '')) . $sel('Langue du client', 'lang', ['fr' => 'Français', 'en' => 'English', 'es' => 'Español', 'ar' => 'العربية'])
+            . $only('place', $f('Sièges enfant', 'seats', 'number', 'min="0" max="6"', '0') . $f('Numéro de vol (facultatif)', 'flight', 'text', 'maxlength="20"')
+            . '<details class="full dc-ret"' . (dcr_v($o, 'rdate') !== '' ? ' open' : '') . '><summary>Ajouter un retour</summary><div class="dc-2">' . $f('Date du retour', 'rdate', 'date', 'min="' . today_ma() . '"') . $f('Heure du retour', 'rtime', 'time') . '</div></details>');
     } elseif ($k === 'chauf') {
         $b .= $place('Prise en charge', 'from') . '<div class="dc-map" data-map="from"></div>' . $f('Date', 'date', 'date', $min) . $f('Heure', 'time', 'time', 'required') . $f('Durée (heures)', 'hours', 'number', 'min="1" max="14" required', '4') . $f('Personnes', 'pax', 'number', 'min="1" max="8" required', '2');
     } elseif ($k === 'exc') {
@@ -124,20 +131,28 @@ function dcr_form(string $k, array $o): string {
         $op = ['' => 'Choisir…']; foreach (doc_all()['acc'] as $r) foreach ($r['units'] ?? [] as $x) $op[$r['id'] . '|' . ($x['id'] ?? '')] = (string)$r['name'] . ' · ' . (string)($x['n'] ?? '');
         $b .= $sel('Logement', 'acc', $op) . $f('Personnes', 'pax', 'number', 'min="1" max="20" required', '2') . $f('Arrivée', 'date', 'date', $min) . $f('Départ', 'end', 'date', $min) . $f('Heure d\'arrivée', 'time', 'time', '', '15:00');
     }
-    $b .= $sec('Client') . $f('Nom du client', 'name', 'text', 'required maxlength="80" autocomplete="off"') . $f('Téléphone', 'phone', 'tel', 'maxlength="30" autocomplete="off" placeholder="+212 6…"') . $f('E-mail (facultatif)', 'email', 'email', 'autocomplete="off"') . $sel('Langue du client', 'lang', ['fr' => 'Français', 'en' => 'English', 'es' => 'Español', 'ar' => 'العربية'])
-        . $sec('Suivi') . $f('Prix total en MAD, à régler sur place', 'price', 'text', 'inputmode="decimal"', '0') . $sel('Origine', 'src', ['WhatsApp' => 'WhatsApp', 'Téléphone' => 'Téléphone', 'Comptoir' => 'Comptoir', 'Autre' => 'Autre']);
-    if ($k !== 'acc') $b .= $sel('Chauffeur', 'who', ['' => 'À attribuer plus tard'] + array_combine($n = array_column(q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll(), 'name'), $n));
-    $b .= '<label class="sv-f full"><span>Note pour l\'équipe</span><textarea name="note" rows="2" maxlength="400">' . h(dcr_v($o, 'note')) . '</textarea></label>';
-    return '<form method="post" action="/reservations-externes?k=' . h($k) . '" class="sv-card g2 dc-f" style="max-width:820px"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="create"><input type="hidden" name="once" value="' . bin2hex(random_bytes(8)) . '"><input type="hidden" name="kind" value="' . h($k) . '">' . $b . '<button class="sv-btn">Créer la réservation</button></form>';
+    $tr = $k === 'transfer'; $c = $sec('Client') . $f('Nom du client', 'name', 'text', 'required maxlength="80" autocomplete="off"') . $f('Téléphone', 'phone', 'tel', 'maxlength="30" autocomplete="off" placeholder="+212 6…"') . $f('E-mail (facultatif)', 'email', 'email', 'autocomplete="off"');
+    $c .= ($tr ? '' : $sel('Langue du client', 'lang', ['fr' => 'Français', 'en' => 'English', 'es' => 'Español', 'ar' => 'العربية']) . $sec('Suivi') . $f('Prix total en MAD, à régler sur place', 'price', 'text', 'inputmode="decimal"', '0'))
+        . $sel('Origine', 'src', ['WhatsApp' => 'WhatsApp', 'Téléphone' => 'Téléphone', 'Comptoir' => 'Comptoir', 'Autre' => 'Autre']);
+    if ($k !== 'acc') $c .= $sel('Chauffeur', 'who', ['' => 'À attribuer plus tard'] + array_combine($n = array_column(q("SELECT * FROM cal_users WHERE role='driver' AND active=1 ORDER BY name")->fetchAll(), 'name'), $n));
+    $c .= '<label class="sv-f full"><span>Note pour l\'équipe</span><textarea name="note" rows="2" maxlength="400">' . h(dcr_v($o, 'note')) . '</textarea></label>';
+    if ($can === 'link') { $b .= '<input type="hidden" name="pay" value="lien">'; $c = ''; }   // la gestion ne reçoit même pas les champs de l'autre choix
+    $b .= $c === '' ? '' : $only('place', $c);
+    return '<form method="post" action="/reservations-externes?k=' . h($k) . '" class="sv-card g2 dc-f" style="max-width:820px"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="create"><input type="hidden" name="once" value="' . bin2hex(random_bytes(8)) . '"><input type="hidden" name="kind" value="' . h($k) . '">' . $b . '<button class="sv-btn"' . ($link ? ' data-place="Créer la réservation" data-lien="Créer le lien"' : '') . '>' . ($pay === 'lien' ? 'Créer le lien' : 'Créer la réservation') . '</button></form>';
 }
 
 function dcr_page(array $u): never {
     ensure_booking_schema(); ensure_tc_schema();
-    $rcp = ($u['role'] ?? '') === 'reception'; $edit = can_edit($u); $err = ''; $old = [];
+    $rcp = ($u['role'] ?? '') === 'reception'; $lk = quo_role($u); $gst = ($u['role'] ?? '') === 'gestion'; $edit = can_edit($u); $err = ''; $old = [];   // $lk : peut envoyer un lien de paiement ; $gst : ne fait que cela
     $k = isset(DCR_KINDS[$_GET['k'] ?? '']) ? $_GET['k'] : 'transfer'; $self = '/reservations-externes?k=' . $k;
+    if ($gst) $k = 'transfer'; $pay = $gst || ($lk && $k === 'transfer' && ($_GET['p'] ?? '') === 'lien') ? 'lien' : 'place';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$edit) { http_response_code(403); $err = 'Votre rôle ne permet pas de créer une réservation.'; }
-        elseif (!csrf_ok($_POST['csrf'] ?? null)) { $err = 'Session expirée : vérifiez et envoyez de nouveau.'; $old = $_POST; }
+        elseif (!csrf_ok($_POST['csrf'] ?? null)) { $err = 'Session expirée : vérifiez et envoyez de nouveau.'; $old = $_POST; if ($lk && ($_POST['pay'] ?? '') === 'lien') $pay = 'lien'; }
+        elseif (($_POST['do'] ?? '') === 'close' || ($_POST['pay'] ?? '') === 'lien') {
+            if (!$lk) { http_response_code(403); $err = 'Votre rôle ne permet pas de créer ce lien.'; } else { $err = quo_post($_POST, $u); $old = $_POST; $k = 'transfer'; $pay = 'lien'; }
+        }
+        elseif ($gst) { http_response_code(403); $err = 'Votre rôle ne permet pas de créer une réservation.'; }   // la gestion n'envoie que des liens
         else {
             $go = function (string $m, string $r = '') use ($self) { $_SESSION['dcr_ok'] = [$m, $r]; header('Location: ' . $self, true, 303); exit; };
             if (($_POST['do'] ?? '') === 'cancel') $go(dcr_cancel((string)($_POST['ref'] ?? ''), $u) ? 'Réservation annulée. Elle reste dans l\'historique.' : 'Réservation introuvable ou déjà annulée.');
@@ -154,7 +169,7 @@ function dcr_page(array $u): never {
     }
     $ok = $_SESSION['dcr_ok'] ?? null; unset($_SESSION['dcr_ok']);
     $tabs = ''; foreach (DCR_KINDS as $c => $l) $tabs .= '<a href="/reservations-externes?k=' . $c . '"' . ($c === $k ? ' class="on" aria-current="page"' : '') . '>' . h($l) . '</a>';
-    $rows = ''; $all = q("SELECT * FROM bookings WHERE gateway='manual' ORDER BY CASE WHEN ends_on>=? THEN 0 ELSE 1 END, CASE WHEN ends_on>=? THEN starts_on END, starts_on DESC, id DESC LIMIT 60", [today_ma(), today_ma()])->fetchAll();
+    $rows = ''; $all = $gst ? [] : q("SELECT * FROM bookings WHERE gateway='manual' ORDER BY CASE WHEN ends_on>=? THEN 0 ELSE 1 END, CASE WHEN ends_on>=? THEN starts_on END, starts_on DESC, id DESC LIMIT 60", [today_ma(), today_ma()])->fetchAll();
     $evs = []; foreach ($all as $b) { array_push($evs, $b['ref'], ...array_column(svc_legs($b), 0)); } $as = tc_assignments($evs); $th = $evs ? third_map($evs) : []; $can = admcal_can_assign($u);
     foreach ($all as $b) {
         $d = json_decode((string)$b['details'], true) ?: []; $on = $b['status'] === 'paid'; $ref = h($b['ref']); $n = bk_pax((string)$b['kind'], $d); $dw = $as[$b['ref'] . '-out'] ?? $as[$b['ref']] ?? '';
@@ -163,12 +178,18 @@ function dcr_page(array $u): never {
         $rows .= '<li class="dc-r' . ($on ? '' : ' off') . '"><div class="dc-w"><b>' . h(date('d/m', strtotime((string)$b['starts_on']))) . '</b><span>' . h($tm) . '</span></div><div class="dc-m"><b>' . h($b['item_label']) . '</b><span>' . h(implode(' · ', $meta)) . '</span><small>' . ($rcp ? $ref : '<a href="/reservations/' . $ref . '">' . $ref . '</a>') . '</small>' . ($can ? resa_who($b, $as, $th, true) : '') . '</div>'
             . ($on && $edit && $b['ends_on'] >= today_ma() ? '<form method="post" action="' . $self . '" class="dc-x" data-n="' . h($b['customer_name']) . '" data-l="' . h($b['item_label']) . '"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="cancel"><input type="hidden" name="ref" value="' . $ref . '"><button class="sv-btn ghost">Annuler</button></form>' : ($on ? '' : '<span class="dc-off">Annulée</span>')) . '</li>';
     }
-    $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><link rel="stylesheet" href="/assets/route.css?v=' . av('route.css') . '"><div class="dc"><h1>Réservations externes</h1><p class="dc-ban">Réservations prises hors du site. Elles portent un cadre jaune dans les calendriers et l\'application. Avec un e-mail, le client reçoit seulement le rappel de la veille.</p>'
-        . ($ok ? '<p class="rs-note ok" role="status">' . h($ok[0]) . ($ok[1] !== '' ? ' <b>' . h($ok[1]) . '</b>' : '') . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
-        . ($edit ? '<nav class="dc-k" aria-label="Type de service">' . $tabs . '</nav>' . dcr_form($k, $old) : '<p class="hint">Lecture seule.</p>')
-        . '<h2>Réservations externes enregistrées</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul>' : '<p class="hint">Aucune pour le moment.</p>')
+    $new = 0; $links = $fresh = ''; $fl = ['ok' => null, 'err' => null];
+    if ($lk) { $fl = rs_flash_take(); $new = (int)($_SESSION['quo_new'] ?? 0); unset($_SESSION['quo_new']); $links = quo_rows(0, $new); $fresh = $new ? quo_rows($new) : ''; }
+    $err = $err ?: (string)$fl['err'];
+    $inner = '<link rel="stylesheet" href="/assets/dcr.css?v=' . av('dcr.css') . '"><link rel="stylesheet" href="/assets/route.css?v=' . av('route.css') . '">' . ($lk ? '<link rel="stylesheet" href="/assets/quote.css?v=' . av('quote.css') . '">' : '')
+        . '<div class="dc"><h1>Réservations externes</h1><p class="dc-in">' . ($gst ? 'Fixez le trajet et son prix. Le client reçoit un lien et paie en ligne.' : 'Pour toute réservation prise hors du site. Cadre jaune dans le calendrier et l\'application.') . '</p>'
+        . ($ok ? '<p class="rs-note ok" role="status">' . h($ok[0]) . ($ok[1] !== '' ? ' <b>' . h($ok[1]) . '</b>' : '') . '</p>' : '') . ($fl['ok'] ? '<p class="rs-note ok" role="status">' . h($fl['ok']) . '</p>' : '') . ($err ? '<p class="rs-note bad" role="alert">' . h($err) . '</p>' : '')
+        . ($fresh !== '' ? $fresh . '<h2>Une autre réservation</h2>' : '')
+        . ($edit ? ($gst ? '' : '<nav class="dc-k" aria-label="Type de service">' . $tabs . '</nav>') . dcr_form($k, $old, $gst ? 'link' : ($lk ? 'both' : 'place'), $pay) : '<p class="hint">Lecture seule.</p>')
+        . ($links !== '' || $gst ? '<h2>Liens envoyés</h2>' . ($links ?: '<p class="hint">Aucun pour le moment.</p>') : '')
+        . ($gst ? '' : '<h2>Réservations externes enregistrées</h2>' . ($rows ? '<ul class="dc-l">' . $rows . '</ul>' : '<p class="hint">Aucune pour le moment.</p>'))
         . '<dialog class="dc-d" aria-labelledby="dc-dt"><h2 id="dc-dt">Annuler cette réservation ?</h2><p><b></b><span></span></p><p class="hint">Elle disparaît des calendriers et de l\'application. L\'historique la conserve.</p><div><button type="button" class="sv-btn ghost" value="no">Garder</button><button type="button" class="sv-btn danger" value="yes">Annuler la réservation</button></div></dialog></div>'
-        . '<script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script>window.SV_MAPLIB="/assets/maplibre/";</script><script src="/assets/route.js?v=' . av('route.js') . '"></script><script defer src="/assets/dcr.js?v=' . av('dcr.js') . '"></script>';
+        . '<script src="/assets/loc.js?v=' . av('loc.js') . '"></script><script>window.SV_MAPLIB="/assets/maplibre/";</script><script src="/assets/route.js?v=' . av('route.js') . '"></script><script defer src="/assets/dcr.js?v=' . av('dcr.js') . '"></script>' . ($lk ? '<script defer src="/assets/quote.js?v=' . av('quote.js') . '"></script>' : '');
     $GLOBALS['sv_csp_map'] = true;
     shell($u, '/reservations-externes', 'Réservations externes', $inner);
 }
