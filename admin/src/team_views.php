@@ -11,17 +11,18 @@ declare(strict_types=1);
 const TM_GROUPS = [
     'admin'   => ['Propriétaires', 'Accès complet, comptes compris. Seul un propriétaire peut en créer un.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
-    'gestion' => ['Gestion', 'Réservations et ce qui reste à payer, factures, état des véhicules et des appartements, chauffeurs à attribuer, Guesser. Rien d\'autre. Un seul identifiant et une seule clé pour l\'administration et l\'application (même accès limité).'],
+    'gestion' => ['Coordination', 'Réservations et ce qui reste à payer, factures, état des véhicules et des appartements, chauffeurs à attribuer, check-in et check-out, tâches, Guesser. Rien d\'autre. Un seul identifiant et une seule clé pour l\'administration et l\'application (même accès limité).'],
     'reception' => ['Réception', 'Gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
-    'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
+    'coord'   => ['Coordination (application seule)', 'Ancien accès : voit les calendriers cochés et attribue les chauffeurs. Pour l\'administration aussi, ouvrez-lui l\'accès sur sa fiche.'],
     'fleet'   => ['Chef des chauffeurs', 'Fait ses propres trajets, répartit ceux qui n\'ont pas commencé et suit les véhicules. Application seulement, sans prix ni e-mails.'],
     'driver'  => ['Chauffeurs', 'Ne voit que ses propres services (calendrier et application).'],
     'clean'   => ['Ménage', 'Application seulement : ne voit que ses ménages (appartement, horaires, contrôles, problèmes). Ni clients, ni prix, ni calendrier.'],
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'gestion' => 'Gestion', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'fleet' => 'Chef des chauffeurs', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_ADD = ['admin', 'gestion', 'driver', 'fleet', 'clean'];   // 31-déc (Mohamed) : quatre rôles — Propriétaire, Coordination, Chauffeur (avec chef), Ménage. Les autres ne se créent plus ; les comptes existants restent tels quels.
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'gestion' => 'Coordination', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'fleet' => 'Chef des chauffeurs', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
 const TM_FLEET_DESC = 'Fait ses propres trajets, répartit ceux qui n\'ont pas commencé et suit les véhicules. Application seulement, sans prix ni e-mails.';
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
@@ -247,6 +248,20 @@ function team_route(array $u, string $path, string $method): never {
                 [$okr, $er] = app_acct_rank_apply($u, $cal, $new);
                 tm_back($type === 'a' ? '/users' : $path, $okr ? 'ok' : 'err', $okr ? 'Rang modifié : sessions fermées.' : ($er === 'dupname' ? 'Un chauffeur porte déjà ce nom.' : 'Rang impossible.'));
             }
+            if ($type === 'c' && $do === 'webopen') {   // ancienne Coordination (application seule) : on lui ouvre l'administration, même identifiant et même clé ; ses droits d'application ne changent pas
+                if (($u['role'] ?? '') !== 'owner') tm_back($path, 'err', 'Réservé aux propriétaires.');
+                $b = (string)$r['username'];
+                if (app_acct_kind($r) !== 'coord' || !(int)$r['active'] || (string)$r['pass_hash'] === '' || str_ends_with($b, '.app') || !preg_match('/^[a-z0-9._-]{3,36}$/', $b)) tm_back($path, 'err', 'Ce compte ne peut pas recevoir l\'accès administration ici.');
+                if (q('SELECT 1 FROM users WHERE username=?', [$b])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$b . '.app'])->fetch()) tm_back($path, 'err', 'Cet identifiant existe déjà côté administration.');
+                $p = db(); $p->beginTransaction();
+                try {
+                    q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$b, $r['name'], 'gestion', $r['pass_hash'], gmdate('Y-m-d H:i:s'), null]);
+                    q('UPDATE cal_users SET username=? WHERE id=?', [$b . '.app', $id]); q('UPDATE app_svc SET by_user=? WHERE by_user=?', [$b . '.app', $b]);
+                    $p->commit();
+                } catch (Throwable $e) { $p->rollBack(); tm_back($path, 'err', 'Impossible : cet identifiant existe déjà.'); }
+                app_revoke_all($id); app_rev_bump(); audit('cal_user_admin_ouvert', $u, 'user', 'cal:' . $b . '.app', 'accès administration');
+                tm_back($path, 'ok', 'Accès administration ouvert : même identifiant, même clé. À sa première connexion il enregistre le code à 6 chiffres.');
+            }
             if ($type === 'a' && $do === 'twin') {   // personne « Gestion » déjà créée sans accès application : on lui ouvre le jumeau, même identifiant et même clé (empreinte copiée, jamais affichée)
                 if (($r['role'] ?? '') !== 'gestion' || !(int)$r['active']) tm_back($path, 'err', 'Seul un compte Gestion actif a un accès application jumeau.');
                 if (twin_app($r)) tm_back($path, 'err', 'L\'accès application existe déjà.');
@@ -321,16 +336,17 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver' && !$login && ($u['role'] ?? '') === 'owner') $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('login') . '<label class="sv-f"><span>Utilisateur</span><input name="username" value="' . h($r['username']) . '" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]+"></label><button class="sv-btn">Changer l\'utilisateur</button></form>' . $pw;
         $acts = '<div class="acts">';
         if ($type === 'a') {
-            $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
+            $opts = ''; foreach (ROLES as $k => $v) if (in_array($k, ['owner', 'gestion', $r['role']], true)) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
             $acts .= '<form method="post" class="inl">' . tm_hidden('role') . '<select name="role" onchange="this.form.submit()" aria-label="Rôle"' . ($self ? ' disabled' : '') . '>' . $opts . '</select></form>'
                   . '<form method="post" class="inl">' . tm_hidden('reset2fa') . '<button class="sv-txt">Réinit. 2FA</button></form>'
                   . (($r['role'] ?? '') === 'gestion' && (int)$r['active'] && !twin_app($r) ? '<form method="post" class="inl">' . tm_hidden('twin') . '<button class="sv-txt">Ouvrir l\'accès application</button></form>' : '');
         }
+        if ($type === 'c' && ($u['role'] ?? '') === 'owner' && app_acct_kind($r) === 'coord' && (int)$r['active'] && (string)$r['pass_hash'] !== '' && !str_ends_with((string)$r['username'], '.app')) $acts .= '<form method="post" class="inl" onsubmit="return confirm(\'Ouvrir aussi l administration ? Même identifiant, même clé.\')">' . tm_hidden('webopen') . '<button class="sv-txt">Ouvrir l\'accès administration</button></form>';
         $kindNow = $type === 'c' ? app_acct_kind($r) : ($r['role'] === 'reception' ? 'reception' : '');
         if (!$self && $kindNow !== '' && $kindNow !== 'owner' && $kindNow !== 'gestion') {
             $ro = ''; $isFleet = $type === 'c' && (int)($r['fleet'] ?? 0) === 1 && $kindNow === 'driver';
-            foreach (['boss' => 'Direction', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'fleet' => 'Chef des chauffeurs'] as $k => $v) { if ($k === 'fleet' && ($u['role'] ?? '') !== 'owner') continue; $sel = $k === 'fleet' ? $isFleet : ($kindNow === $k && !($k === 'driver' && $isFleet)); $ro .= '<option value="' . $k . '"' . ($sel ? ' selected' : '') . '>' . h($v) . '</option>'; }
-            $acts .= '<form method="post" class="inl" onsubmit="return this.rank.value===\'fleet\'||confirm(\'Changer le rang ? Ses sessions seront fermées.\')">' . tm_hidden('rank') . '<select name="rank" aria-label="Rang" onchange="this.form.requestSubmit()">' . ($kindNow === 'reception' ? '<option value="reception" selected>Réception</option>' : '') . ($kindNow === 'stays' || $kindNow === 'tours' ? '<option value="' . $kindNow . '" selected>' . h(TM_NEW[$kindNow]) . '</option>' : '') . $ro . '</select></form>';
+            foreach (['coord' => 'Coordination', 'driver' => 'Chauffeur', 'fleet' => 'Chef des chauffeurs'] as $k => $v) { if ($k === 'fleet' && ($u['role'] ?? '') !== 'owner') continue; $sel = $k === 'fleet' ? $isFleet : ($kindNow === $k && !($k === 'driver' && $isFleet)); $ro .= '<option value="' . $k . '"' . ($sel ? ' selected' : '') . '>' . h($v) . '</option>'; }
+            $acts .= '<form method="post" class="inl" onsubmit="return this.rank.value===\'fleet\'||confirm(\'Changer le rang ? Ses sessions seront fermées.\')">' . tm_hidden('rank') . '<select name="rank" aria-label="Rang" onchange="this.form.requestSubmit()">' . ($kindNow === 'reception' ? '<option value="reception" selected>Réception</option>' : '') . ($kindNow === 'boss' ? '<option value="boss" selected>Direction (ancien rang)</option>' : '') . ($kindNow === 'stays' || $kindNow === 'tours' ? '<option value="' . $kindNow . '" selected>' . h(TM_NEW[$kindNow]) . '</option>' : '') . $ro . '</select></form>';
         }
         if (!$self) $acts .= '<form method="post" class="inl">' . tm_hidden('toggle') . '<button class="' . ($r['active'] ? 'sv-txt x' : 'sv-txt') . '">' . ($r['active'] ? 'Désactiver' : 'Réactiver') . '</button></form>';
         if ($type === 'c') $acts .= '<form method="post" class="inl" onsubmit="return confirm(\'Retirer cette personne de l\\\'équipe ?\')">' . tm_hidden('del') . '<button class="sv-txt x">Retirer de l\'équipe</button></form>';
@@ -356,7 +372,7 @@ function team_route(array $u, string $path, string $method): never {
     if ($path === '/users/new') {
         $g = (string)($_GET['role'] ?? $_POST['role'] ?? '');
         $chief = $g === 'fleet';   // « Chef des chauffeurs » : un chauffeur marqué chef, avec accès obligatoire
-        if ($post && isset(TM_NEW[$g])) {
+        if ($post && in_array($g, TM_ADD, true)) {
             $here0 = '/users/new?role=' . $g; if ($chief) $g = 'driver';
             $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80); $here = $here0;
             $un = mb_strtolower(trim((string)($_POST['username'] ?? ''))); $pw = trim((string)($_POST['password'] ?? ''));
@@ -412,8 +428,8 @@ function team_route(array $u, string $path, string $method): never {
             if ($photoFile && ($photoFile['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) { $e = tm_set_photo($tbl, $id, $photoFile); if ($e) $msg .= ' Photo non enregistrée : ' . $e; }
             tm_back($dest, 'ok', $msg);
         }
-        if (!isset(TM_NEW[$g])) {
-            $cards = ''; foreach (TM_NEW as $k => $v) $cards .= '<a class="sv-tm-role-card" href="/users/new?role=' . $k . '"><b>' . h($v) . '</b><span>' . h($k === 'fleet' ? TM_FLEET_DESC : TM_GROUPS[$k][1]) . '</span></a>';
+        if (!in_array($g, TM_ADD, true)) {
+            $cards = ''; foreach (TM_ADD as $k) { $v = TM_NEW[$k]; $cards .= '<a class="sv-tm-role-card" href="/users/new?role=' . $k . '"><b>' . h($v) . '</b><span>' . h($k === 'fleet' ? TM_FLEET_DESC : TM_GROUPS[$k][1]) . '</span></a>'; }
             tm_page($u, 'Ajouter une personne', '<p class="hint">Quel est son rôle ? Le formulaire s\'adapte au choix.</p><div class="sv-tm-roles">' . $cards . '</div>', '1');
         }
         $gf = $g; if ($chief) $g = 'driver';

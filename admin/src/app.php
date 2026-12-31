@@ -873,7 +873,7 @@ function app_acct_remove(array $by, array $c): void {
    Le propriétaire change le rang de tous ; la direction seulement celui d'un rang STRICTEMENT inférieur au sien, et vers un rang inférieur au sien :
    personne ne se promeut ni ne promeut un autre à son propre niveau. Tout ce qui tient au rang précédent disparaît avec le changement. */
 const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'gestion' => 2, 'coord' => 2, 'driver' => 1, 'clean' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
-const ACCT_CAL_TARGETS = ['boss', 'coord', 'driver'];   // rangs vers lesquels un compte de l'application peut passer (les gestionnaires ont une liste d'éléments : leur fiche)
+const ACCT_CAL_TARGETS = ['coord', 'driver'];   // rangs vers lesquels un compte de l'application peut passer (les gestionnaires ont une liste d'éléments : leur fiche)
 /** Rang d'un compte de l'application (cal_users) : « owner » pour la propriété et les accès liés à un propriétaire, « reception » pour l'accès .app d'une réceptionniste. */
 function app_acct_kind(array $c): string {
     if (app_acct_protected($c)) return 'owner';
