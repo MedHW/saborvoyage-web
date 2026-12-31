@@ -28,3 +28,7 @@ Cooking class: lugar alternativo (terraza Prestigia) cuando la villa esté ocupa
 ## Añadido tras unir con la ficha nueva (#356)
 - Cooking class: «Lieu de rendez-vous» rellenado con Cycas Villa Targa (Targa, Marrakech) y su punto en el mapa. Pantalla: Admin > Contenu > Excursions > Cooking class. Antes: vacío. Después: `Cycas Villa Targa / Targa, Marrakech`, coordenadas de la villa. Entorno: web real y essai (migración única).
 - Para deshacer: vaciar esos dos campos en la misma pantalla.
+
+## Precio de la oferta en la ficha
+- La ficha de Les Trois Vallées enseñaba 700 MAD sin elegir fecha. Ahora, si hay una oferta flash hoy, enseña 700 tachado, 490 MAD, «−30 % · Offre flash» y «Jusqu'au 06/01/2027». El cobro no cambia: el servidor ya aplicaba 490 en las fechas de la oferta.
+- Deshacer: quitar el cambio en `index.html` (función `exc`) o desactivar la oferta en Admin > Offres flash.
