@@ -179,6 +179,8 @@ jobs:
         run: php admin/tests/rent_test.php
       - name: Excursions (minimum de personnes, prix par personne)
         run: php admin/tests/exc_min_test.php
+      - name: Excursions (Les Trois Vallées ajoutée une seule fois, minimum 2, offre −30 %)
+        run: php admin/tests/exc_tv_test.php
       - name: Logements nouveaux (clé iCal, lien exporté, lecture automatique)
         run: php admin/tests/ical_new_unit_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)
@@ -238,4 +240,4 @@ jobs:
           sleep 1
           PORT=8081 node tests/places.test.js
       - name: Idiomas nuevos (alemán, ruso, chino, japonés, coreano) sin textos por traducir
-        run: node tests/lang.test.js
+        run: node tests/lang.test.js && node tests/js-names.test.js

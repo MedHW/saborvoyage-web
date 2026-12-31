@@ -351,10 +351,10 @@ function invoice_after_refund(array $b, ?array $u): void {
 function inv_err(Throwable $e): string { return mb_substr(get_class($e) . ' : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')', 0, 600); }
 /** Reservas con dinero cobrado y sin la factura que les toca (pago, y saldo si ya se cobro). [[booking,stage], ...] */
 function invoices_missing(int $limit = 50): array {
-    ensure_bureau_schema(); $o = [];
+    ensure_bureau_schema(); ensure_collect_columns(); third_schema(); $o = [];
     $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.paid_c>0 AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='pay') ORDER BY b.id LIMIT " . (int)$limit)->fetchAll();
     foreach ($rows as $b) $o[] = [booking_get($b['ref']) ?: $b, 'pay'];
-    $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.balance_paid_at IS NOT NULL AND b.paid_c<b.total_c AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='balance') ORDER BY b.id LIMIT " . (int)$limit)->fetchAll();
+    $rows = q("SELECT b.* FROM bookings b WHERE b.status='paid' AND b.balance_paid_at IS NOT NULL AND COALESCE(b.balance_how,'')<>'third' AND NOT EXISTS (SELECT 1 FROM svc_third t WHERE t.ref=b.ref AND t.took=1 AND t.at_ts>?) AND b.paid_c<b.total_c AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=b.id AND i.type='FA' AND i.stage='balance') ORDER BY b.id LIMIT " . (int)$limit, [gmdate('Y-m-d H:i:s', time() - 60 * THIRD_WAIT)])->fetchAll();
     foreach ($rows as $b) $o[] = [booking_get($b['ref']) ?: $b, 'balance'];
     return $o;
 }
@@ -377,7 +377,7 @@ function invoices_sweep(int $limit = 10, ?array $u = null): array {
 /** Bouton manuel: emite lo que falte para esta reserva y reenvia el correo si nunca salio. Devuelve un mensaje. */
 function invoice_regenerate(array $b, ?array $u): array {
     ensure_bureau_schema(); $b = booking_get($b['ref']); $made = []; $err = '';
-    foreach (['pay' => $b['status'] === 'paid' && (int)$b['paid_c'] > 0, 'balance' => $b['status'] === 'paid' && !empty($b['balance_paid_at']) && (int)$b['paid_c'] < (int)$b['total_c']] as $stage => $due) {
+    foreach (['pay' => $b['status'] === 'paid' && (int)$b['paid_c'] > 0, 'balance' => $b['status'] === 'paid' && !empty($b['balance_paid_at']) && ($b['balance_how'] ?? '') !== 'third' && (int)$b['paid_c'] < (int)$b['total_c']] as $stage => $due) {
         if (!$due) continue;
         try {
             $had = (bool)q('SELECT 1 FROM invoices WHERE uniq=?', ['FA:' . $b['id'] . ':' . $stage])->fetch();

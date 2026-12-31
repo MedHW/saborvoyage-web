@@ -69,7 +69,7 @@ function nav_todo(): int {
     try { return (int)q('SELECT COUNT(*) c FROM bookings WHERE ' . SV_SQL_REAL . ' AND (' . RS_CHECK_SQL . ' OR ' . RS_BAL_SQL . ')')->fetch()['c']; } catch (Throwable $e) { return 0; }
 }
 function shell(array $u, string $cur, string $title, string $inner): never {
-    page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>' . ($cur === 'home' || $cur === 'today' || $title === 'Réservations' ? '<script src="/assets/live.js?v=' . av('live.js') . '"></script>' : ''), 'pn-page');
+    page($title, topbar($u, $cur) . '<main class="pn">' . $inner . '</main>' . ($cur === 'home' || $cur === 'today' || $title === 'Réservations' ? '<script src="/assets/live.js?v=' . av('live.js') . '"></script>' : '') . (function_exists('ptn_live_js') ? ptn_live_js($u) : ''), 'pn-page');
 }
 function panel_page(array $u): never {
     if (function_exists('cal_ext_tag_once')) cal_ext_tag_once();

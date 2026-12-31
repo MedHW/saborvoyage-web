@@ -104,12 +104,13 @@ function sup_gate(array $u, string $path): void {
 function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
     static $get = ['/', '/aujourdhui', '/sur-mesure', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
-        '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/account', '/logout'];
+        '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
     if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
     if ($method !== 'POST') return false;
     $do = (string)($_POST['do'] ?? '');
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path)) return $do === 'note';
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/chauffeur$#', $path)) return true;
+    if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/tiers$#', $path)) return in_array($do, ['set', 'undo'], true);   // géré par un tiers : vérifié dans third_api()
     if ($path === '/sur-mesure') return true;   // créer ou retirer un lien : vérifié dans quo_page()
     if ($path === '/prix') return in_array($do, ['price', 'pause', 'resume'], true);
     if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;

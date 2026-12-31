@@ -41,11 +41,12 @@ function home_page(array $u): never {
     $what = fn(array $e) => match ($e['kc'] ?? '') { 'ci' => 'Arrivée', 'co' => 'Départ', default => (string)(($e['label'] ?? '') !== '' ? $e['label'] : trim(($e['from'] ?? '') . ' → ' . ($e['to'] ?? ''), ' →')) };
     $strip = ''; $tom = $fil = '';
     $cal = sup_allows($u, 'calendriers');   // le lien n'apparaît que si la page s'ouvre
-    $slip = fn(array $e) => '<a href="/reservations/' . h((string)$e['ref']) . '" class="' . $kc($e) . '"><time>' . h((string)($e['time'] ?? '') ?: '—') . '</time><span><b class="notranslate">' . h((string)($e['client'] ?? '')) . '</b><small>' . h($what($e)) . '</small></span></a>';
+    $pmk = []; if (function_exists('ptn_marks') && ptn_role($u)) { try { foreach (ptn_marks(array_column(array_merge(...array_values($week)) ?: [], 'ref')) as $k0 => $m0) if ($m0['st'] !== 'no') $pmk[$k0] = ptn_label($m0); } catch (Throwable $e) {} }   // déléguée à un partenaire : direction uniquement
+    $slip = fn(array $e) => '<a href="/reservations/' . h((string)$e['ref']) . '" class="' . $kc($e) . (isset($pmk[$e['ref'] ?? '']) ? ' ptn' : '') . '"><time>' . h((string)($e['time'] ?? '') ?: '—') . '</time><span><b class="notranslate">' . h((string)($e['client'] ?? '')) . '</b><small>' . h($what($e)) . '</small>' . (isset($pmk[$e['ref'] ?? '']) ? '<small class="ptn-chip ' . $pmk[$e['ref']][0] . '">' . $pmk[$e['ref']][1] . '</small>' : '') . '</span></a>';
     foreach (array_keys($week) as $i => $d) {
         $l = $week[$d]; usort($l, fn($x, $y) => strcmp((string)($x['time'] ?? ''), (string)($y['time'] ?? ''))); $n = count($l);
         $strip .= '<div><header><b>' . ($i ? $JC[(int)date('w', strtotime($d))] . ' ' . (int)substr($d, 8) : 'Aujourd\'hui') . '</b><span>' . ($n ?: '') . '</span></header>';
-        foreach (array_slice($l, 0, 5) as $e) $strip .= '<a href="/reservations/' . h((string)$e['ref']) . '" class="' . $kc($e) . '" title="' . h($what($e)) . '"><span>' . h((string)($e['time'] ?? '')) . '</span><b class="notranslate">' . h((string)($e['client'] ?? '')) . '</b></a>';
+        foreach (array_slice($l, 0, 5) as $e) $strip .= '<a href="/reservations/' . h((string)$e['ref']) . '" class="' . $kc($e) . (isset($pmk[$e['ref'] ?? '']) ? ' ptn' : '') . '" title="' . h($what($e) . (isset($pmk[$e['ref'] ?? '']) ? ' · Déléguée' : '')) . '"><span>' . h((string)($e['time'] ?? '')) . '</span><b class="notranslate">' . h((string)($e['client'] ?? '')) . '</b></a>';
         $strip .= $n > 5 ? ($cal ? '<a class="more" href="/calendriers">+ ' . ($n - 5) . '</a></div>' : '<small>+ ' . ($n - 5) . '</small></div>') : ($n ? '</div>' : '<small>Rien de prévu</small></div>');
         if ($i === 0) $fil = implode('', array_map($slip, $l)); if ($i === 1) $tom = implode('', array_map($slip, $l));
     }

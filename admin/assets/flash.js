@@ -165,7 +165,7 @@ async function save() {
   catch (x) { S.busy = false; S.err = x.message; draw(); }
 }
 async function remove(id) {
-  if (!confirm('Supprimer cette offre ?')) return;
+  if (!await svAsk('Supprimer cette offre ?', 'Supprimer')) return;
   try { await call('/offres-flash/delete', { id }); S.edit = null; await load(); note('Offre supprimée.'); } catch (x) { note(x.message, true); }
 }
 async function flip(o, on) { try { await call('/offres-flash/toggle', { id: o.id, on }); await load(); note(on ? 'Offre activée.' : 'Offre désactivée.'); } catch (x) { note(x.message, true); } }

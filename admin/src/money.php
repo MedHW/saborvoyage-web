@@ -14,7 +14,7 @@ function pay_rows(string $acc = '', ?string $from = null, ?string $to = null, in
     if ($acc !== 'pz') {
         foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
             $o[] = $base($b) + ['id' => $b['ref'] . '|1', 'at' => (string)$b['paid_at'], 'c' => (int)$b['paid_c'] - (int)$b['refunded_c'], 'acc' => 'hand', 'how' => 'Autre paiement'];
-        foreach (q("SELECT * FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND total_c>paid_c AND $real" . $w('balance_paid_at') . " ORDER BY balance_paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
+        foreach (q("SELECT * FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND $real" . $w('balance_paid_at') . " ORDER BY balance_paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
             $o[] = $base($b) + ['id' => $b['ref'] . '|2', 'at' => (string)$b['balance_paid_at'], 'c' => (int)$b['total_c'] - (int)$b['paid_c'], 'acc' => 'hand', 'how' => B_COLLECT[$b['balance_how'] ?? ''] ?? B_COLLECT['cash']];
     }
     usort($o, fn($a, $b) => strcmp($b['at'], $a['at']));

@@ -343,7 +343,8 @@ if ($path === '/sso') {   // entrée depuis l'application (réception) : jeton �
     /* propriétaire : seulement si l'entrée directe est ouverte ici et si ce compte est bien l'un des deux liés à l'application (revérifié à l'arrivée) */
     if ($ur && $ur['role'] === 'owner' && !(app_owner_sso_on() && in_array($ur['username'], APP_OWNER_ADMIN, true))) $ur = null;
     if (!$ur) { header('Location: /login'); exit; }
-    start_session(); pk_open_session($ur, true); $_SESSION['app_dev'] = $dev; audit('login', $ur, '', '', 'depuis l\'application'); header('Location: ' . ($ur['role'] === 'owner' ? '/' : '/contenu')); exit;
+    start_session(); pk_open_session($ur, true); $_SESSION['app_dev'] = $dev; audit('login', $ur, '', '', 'depuis l\'application'); $to = $ur['role'] === 'owner' && is_string($_GET['r'] ?? null) && preg_match('/^SV-[A-Z0-9]{7}$/D', $_GET['r']) ? '/reservations/' . $_GET['r'] . (($_GET['at'] ?? '') === 'd' ? '/sous-traiter' : '') : '';   // depuis une fiche de l'application : jamais une adresse libre
+    header('Location: ' . ($to ?: ($ur['role'] === 'owner' ? '/' : '/contenu'))); exit;
 }
 if ($path === '/login' && $method === 'POST') {
     if (!csrf_ok($_POST['csrf'] ?? null)) login_page('Session expirée, réessayez.');
@@ -618,7 +619,9 @@ if ($path === '/stats/export') { if (!can_edit($u)) json_out(['error' => 'forbid
 if ($path === '/stats/dictionary') json_out(['schema_version' => ST_SCHEMA, 'tables' => st_dictionary()]);
 
 /* ---------- Reservas y pagos (todos los roles ven; solo propietario y gestor modifican) ---------- */
+if ($path === '/reservations/delegations.json' && $method === 'GET') ptn_live_api($u);   // avis en direct : direction et gestion (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/sous-traiter$#', $path, $pm)) ptn_page($u, $pm[1], $method);   // direction uniquement (vérifié dedans)
+if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/tiers$#', $path, $pm) && $method === 'POST') third_api($u, $pm[1]);   // direction et gestion (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/chauffeur$#', $path, $pm) && $method === 'POST') svc_api($u, $pm[1]);   // direction uniquement (vérifié dedans)
 if (preg_match('#^/reservations/(SV-[A-Z0-9]{7})/contrat\.pdf$#', $path, $pm) && $method === 'GET') {   // mêmes droits que la réservation
     ensure_booking_schema(); ensure_bureau_schema(); $b = booking_get($pm[1]);
