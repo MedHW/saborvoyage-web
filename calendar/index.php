@@ -160,6 +160,12 @@ if (str_starts_with($path, '/app/api/')) {
         json_out(bank_driver_payload($au));
     }
     if ($api === 'crew') { if (!app_is_fleet($au)) json_out(['error' => 'forbidden'], 403); json_out(['drivers' => veh_fleet_view($au), 'cars' => veh_cars_view(), 'now' => gmdate('c')]); }   // jefe de conductores: sin importes
+    if ($api === 'crew/plan') { $pl = crew_plan($au); isset($pl['forbidden']) ? json_out(['error' => 'forbidden'], 403) : json_out($pl); }   // jefe: servicios por repartir, sin importes ni correos
+    if ($api === 'crew/assign') {
+        if ($method !== 'POST') json_out(['error' => 'method'], 405);
+        [$oka, $ra, $ha] = crew_assign($au, (string)($in['ev'] ?? ''), (string)($in['who'] ?? ''));
+        $oka ? json_out(['ok' => true, 'who' => $ra]) : json_out(['error' => $ra], $ha);
+    }
     if ($api === 'veh') {   // estado del vehículo: cada chófer (jefe incluido) declara y ve SOLO lo suyo; no se edita ni se borra
         if (app_role($au) !== 'driver') json_out(['error' => 'forbidden'], 403);
         if ($method === 'POST') { [$okv, $ev2] = veh_log($au, (string)($in['ev'] ?? ''), (string)($in['phase'] ?? 'check'), ['strict' => true] + $in); $okv ? json_out(['ok' => true, 'warn' => $ev2]) : json_out(['error' => $ev2], $ev2 === 'forbidden' ? 403 : 400); }

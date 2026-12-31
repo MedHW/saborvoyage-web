@@ -125,6 +125,7 @@ I18N.addX({
 "Un petit sac pour la nuit":"Eine kleine Tasche für die Nacht",
 "Les nuits sont fraîches dans le désert":"Die Nächte in der Wüste sind kühl",
 "De longues routes de montagne":"Lange Bergstraßen",
+"Ce jour-là, l'atelier a lieu à":"An diesem Tag findet der Kurs hier statt:",
 "Atelier, ingrédients, thé à la menthe et repas.":"Kurs, Zutaten, Minztee und Mahlzeit.",
 "Vous mangez ce que vous avez cuisiné":"Sie essen, was Sie gekocht haben",
 "Jour 2":"Tag 2",
@@ -937,6 +938,17 @@ I18N.addX({
 "Avec un guide":"Mit Guide",
 "Une balade à dromadaire entre les palmiers":"Ein Kamelritt zwischen Palmen",
 "Thé d'accueil":"Willkommenstee",
+"Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.":"Eine Wüste aus Stein und Licht, vierzig Minuten von Marrakesch entfernt. Quad auf den Pisten, Tee im Camp, marokkanisches Mittagessen im Zelt und zum Tagesende ein Kamelritt.",
+"Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.":"Ein Tag am Atlantik: der Hafen, die Stadtmauern und die weiße Medina, dazu ein Halt an einer Arganöl-Kooperative auf dem Weg. Freie Zeit zum Bummeln.",
+"Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.":"Ein Tag im Tal am Fuß des Atlas: ein Berberdorf von oben, eine Pause in einem Landhaus, dessen Terrasse über dem Tal liegt, dann das Mittagessen am Fluss.",
+"Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.":"Über den Tichka-Pass auf 2 260 Metern zum Ksar Aït Ben Haddou, einem Lehmdorf im UNESCO-Welterbe. Mittagessen, dann die Strecke nach Ouarzazate und zurück nach Marrakesch.",
+"La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.":"Die blaue Stadt des Rif: eine Medina mit blauen Gassen, der Platz Outa el Hammam und die Quelle Ras El Maa, am Nachmittag mit freier Zeit.",
+"Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.":"Ein Kamelritt zwischen den Palmen der Palmeraie bei Sonnenuntergang, nach einem Willkommenstee.",
+"Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"Bergpisten im 4×4, Halte in Berberdörfern und ein Panorama über den Hohen Atlas vom Kik-Plateau. Ein privater Ausflug mit Fahrer, Abholung und Rückfahrt zu Ihrem Hotel.",
+"Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"Die Agafay-Wüste im Abendlicht: Quad und Kamelritt, dann marokkanisches Abendessen im Zelt und eine Show mit Musik und Tanz am Feuer. Rückkehr zum Hotel zwischen 21 und 22 Uhr.",
+"Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"Ein Flug über die Agafay-Wüste, mit dem Atlas am Horizont. Wir holen Sie an Ihrer Unterkunft ab und bringen Sie zurück.",
+"Transport aller-retour climatisé, chauffeur, guide local et déjeuner.":"Klimatisierte Hin- und Rückfahrt, Fahrer, örtlicher Guide und Mittagessen.",
+"Boissons et pourboires.":"Getränke und Trinkgelder.",
 });
 })();
 /* location de voitures */

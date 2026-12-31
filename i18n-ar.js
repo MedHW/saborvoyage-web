@@ -141,6 +141,7 @@ addAr({
 "Un petit sac pour la nuit":"حقيبة صغيرة لليل",
 "Les nuits sont fraîches dans le désert":"الليالي باردة في الصحراء",
 "De longues routes de montagne":"طرق جبلية طويلة",
+"Ce jour-là, l'atelier a lieu à":"في هذا اليوم تقام الورشة في",
 "Atelier, ingrédients, thé à la menthe et repas.":"الورشة والمكوّنات والشاي بالنعناع والوجبة.",
 "Vous mangez ce que vous avez cuisiné":"تتناولون ما طهوتموه",
 "Jour 2":"اليوم 2",
@@ -766,6 +767,17 @@ addAr({
 "Avec un guide":"مع مرشد",
 "Une balade à dromadaire entre les palmiers":"جولة على الجمل بين النخيل",
 "Thé d'accueil":"شاي الترحيب",
+"Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.":"صحراء من الحجر والضوء على بعد أربعين دقيقة من مراكش. دراجة رباعية على المسالك، وشاي في المخيم، وغداء مغربي تحت الخيمة، ثم جولة على الجمل في آخر النهار.",
+"Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.":"يوم على ضفاف الأطلسي: الميناء والأسوار والمدينة البيضاء، مع توقف في تعاونية لزيت الأرغان في الطريق. وقت حر للتجول.",
+"Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.":"يوم في الوادي عند سفح الأطلس: قرية أمازيغية تُرى من الأعالي، واستراحة في بيت ريفي تطل شرفته على الوادي، ثم الغداء على ضفة النهر.",
+"Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.":"عبر ممر تيشكا على ارتفاع 2260 مترًا إلى قصر آيت بن حدو، القرية الطينية المصنّفة لدى اليونسكو. غداء، ثم الطريق نحو ورزازات قبل العودة إلى مراكش.",
+"La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.":"المدينة الزرقاء في الريف: مدينة عتيقة بأزقة زرقاء، وساحة وطاء الحمام، وعين رأس الماء، مع وقت حر بعد الظهر.",
+"Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.":"جولة على الجمل بين نخيل واحة النخيل عند الغروب، بعد شاي الترحيب.",
+"Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.":"مسالك جبلية بسيارة رباعية الدفع، وتوقفات في قرى أمازيغية، وإطلالة على الأطلس الكبير من هضبة كيك. نزهة خاصة مع سائق، مع الاستقبال والعودة إلى فندقكم.",
+"Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.":"صحراء أغافاي في ضوء المساء: دراجة رباعية وجمل، ثم عشاء مغربي تحت الخيمة وعرض موسيقى ورقص حول النار. العودة إلى فندقكم بين التاسعة والعاشرة مساءً.",
+"Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.":"رحلة فوق صحراء أغافاي والأطلس في الأفق. نستقبلكم من عنوان إقامتكم ونعيدكم إليه.",
+"Transport aller-retour climatisé, chauffeur, guide local et déjeuner.":"نقل ذهاب وإياب مكيّف، سائق، مرشد محلي وغداء.",
+"Boissons et pourboires.":"المشروبات والبقشيش.",
 });
 
 /* noms de villes et de lieux (la base de lieux est en français/latin) */

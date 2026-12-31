@@ -491,6 +491,14 @@ if (str_starts_with($path, '/api/')) {
             if ($kind === 'sg') { if ($id !== 'main') json_out(['error' => 'key'], 400); $d = sg_clean($d); }
             if ($kind === 'px') { if (!preg_match('/^[a-z0-9_-]{1,64}--u[0-9a-z]*$/i', $id)) json_out(['error' => 'key'], 400); $d = px_clean($d); }
             if (!in_array($kind, ['site', 'cal'], true) && !is_string($d['n'] ?? $d['name'] ?? null)) { /* tarif/loc admiten otras formas */ }
+            if ($kind === 'tarif' && $id === 'conf') {   // courbe de prix : valeurs vérifiées ici ; un ancien éditeur qui réécrit le document ne l'efface pas ; seuls les comptes qui gèrent les prix la modifient
+                $oc = is_array($old) ? ($old['curve'] ?? null) : null;
+                if (!array_key_exists('curve', $d) && $oc !== null) $d['curve'] = $oc;
+                if (array_key_exists('curve', $d)) {
+                    $d['curve'] = curve_conf($d['curve']);
+                    if ($d['curve'] != curve_conf($oc) && !(can_edit_money($u) && sup_allows($u, 'contenu'))) json_out(['error' => 'forbidden'], 403);
+                }
+            }
             if ($old !== null && $kind !== 'px' && $old != $d) rev_save($kind, $id, 'modification', $old, $u['username']);   // historial
             doc_put($kind, $id, $d, $u['username']);
             audit($old === null ? 'creation' : 'modification', $u, $kind, $id, diff_summary($old, $d));

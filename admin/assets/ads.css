@@ -167,3 +167,16 @@
 .ad-start li b{display:block;font-size:14.5px}.ad-start li span{display:block;color:var(--mute);font-size:13.5px;line-height:1.4;margin-top:2px}
 .ad-start .ad-act small{color:var(--mute);font-size:13px}
 @media(max-width:860px){.ad-start ol{grid-template-columns:1fr}}
+/* toutes les plateformes */
+.ad-sum{margin:14px 0 18px}
+.ad-sum-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.ad-sum-h h2{margin:0}.ad-sum-h span{color:var(--mute);font-size:13.5px}
+.ad-sum table{width:100%;border-collapse:collapse;min-width:620px}
+.ad-sum th,.ad-sum td{padding:10px 8px;text-align:right;font-size:14.5px;border-top:1px solid var(--line2);white-space:nowrap}
+.ad-sum thead th{border-top:0;font-size:12.5px;font-weight:600;color:var(--mute)}
+.ad-sum th:first-child{text-align:left}
+.ad-sum td{font-weight:600}.ad-sum td.ok{color:var(--ok)}.ad-sum td.bad{color:var(--bad)}
+.ad-sum tr.on th[scope=row] button{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ad-sum th[scope=row] button{font:inherit;font-weight:700;font-size:14px;background:none;border:1px solid var(--line);border-radius:99px;min-height:34px;padding:0 14px;cursor:pointer;color:var(--ink)}
+.ad-sum th[scope=row] button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ad-sum .ad-scroll{overflow-x:auto}

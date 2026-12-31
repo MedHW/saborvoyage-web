@@ -484,6 +484,62 @@ function exc_fiche_migrate(): void {
     } catch (Throwable $e) { error_log('exc_fiche_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : courte description (champ « more ») pour les excursions qui n'en ont pas, écrite à partir de ce que leur fiche disait déjà.
+   Une seule fois, seulement si le champ est VIDE ; ne touche ni aux prix, ni aux offres, ni aux photos. Les fiches Trois Vallées, cooking class et Merzouga ne sont pas concernées. */
+function exc_more_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_more_1231'])->fetch()) return;
+        $k = [
+            'agafay' => "Un désert de pierre et de lumière à quarante minutes de Marrakech. Quad sur les pistes, thé au campement, déjeuner marocain sous la tente, puis dromadaire en fin de journée.",
+            'essaouira' => "Une journée au bord de l'Atlantique : le port, les remparts et la médina blanche, avec un arrêt dans une coopérative d'huile d'argan sur la route. Temps libre pour flâner.",
+            'ourika' => "Une journée dans la vallée, au pied de l'Atlas : un village berbère vu des hauteurs, une pause dans une maison rurale dont la terrasse domine la vallée, puis le déjeuner au bord de la rivière.",
+            'aitbenhaddou' => "Par le col du Tichka, à 2 260 mètres, jusqu'au ksar d'Aït-Ben-Haddou, village de terre classé à l'Unesco. Déjeuner, puis route vers Ouarzazate avant le retour à Marrakech.",
+            'chefchaouen' => "La ville bleue du Rif : une médina aux ruelles bleues, la place Outa el Hammam et la source de Ras El Maa, avec du temps libre dans l'après-midi.",
+            'chameau-palmeraie' => "Une balade à dromadaire entre les palmiers de la Palmeraie, au coucher du soleil, après un thé d'accueil.",
+            'kik' => "Pistes de montagne en 4×4, arrêts dans les villages berbères et panorama sur le Haut Atlas depuis le plateau du Kik. Une sortie privée avec chauffeur, prise en charge et retour à votre hôtel.",
+            'agafay-sunset' => "Le désert d'Agafay à la lumière du soir : quad et dromadaire, puis dîner marocain sous la tente et spectacle de musique et de danses autour du feu. Retour à votre hôtel entre 21 h et 22 h.",
+            'montgolfiere-agafay' => "Un vol au-dessus du désert d'Agafay, avec l'Atlas à l'horizon. Nous vous prenons à l'adresse de votre hébergement et vous y ramenons.",
+        ];
+        $n = 0;
+        foreach ($k as $id => $t) {
+            $d = doc_get('exc', $id);
+            if (!$d || trim((string)($d['more'] ?? '')) !== '') continue;
+            $d['more'] = $t; doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_more_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_more_migrate: ' . $e->getMessage()); }
+}
+
+/* 31-12-2026 : le déjeuner (réponse de Mohamed). Compris : Ourika, Aït-Ben-Haddou, Les Trois Vallées (Agafay le disait déjà).
+   Non compris : Chefchaouen, Essaouira. Une seule fois, et seulement si le texte est encore celui d'origine : une fiche corrigée à la main n'est pas touchée. Rien d'autre ne change (prix, offres, photos, ordre). */
+function exc_lunch_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_lunch_1231'])->fetch()) return;
+        $g = 'Transport aller-retour climatisé, chauffeur, guide local.';
+        $n = 0;
+        foreach (['ourika', 'aitbenhaddou', 'trois-vallees'] as $id) {
+            $d = doc_get('exc', $id);
+            if (!$d) continue;
+            $ch = false;
+            if (trim((string)($d['inc'] ?? '')) === $g) { $d['inc'] = 'Transport aller-retour climatisé, chauffeur, guide local et déjeuner.'; $ch = true; }
+            if ($id === 'trois-vallees' && trim((string)($d['ninc'] ?? '')) === 'Déjeuner, boissons et pourboires.') { $d['ninc'] = 'Boissons et pourboires.'; $ch = true; }
+            if ($ch) { doc_put('exc', $id, $d, 'migration'); $n++; }
+        }
+        foreach (['chefchaouen', 'essaouira'] as $id) {
+            $d = doc_get('exc', $id);
+            if (!$d || trim((string)($d['ninc'] ?? '')) !== '') continue;
+            $d['ninc'] = 'Déjeuner'; doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_lunch_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_lunch_migrate: ' . $e->getMessage()); }
+}
+
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -978,6 +1034,25 @@ function exc_content_migrate(): void {
     } catch (Throwable $e) { error_log('exc_content_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : la cooking class se fait à la villa (Cycas Villa Targa) ; si la villa est prise ce jour-là, sur la terrasse de la résidence Prestigia.
+   Une seule fois (marqueur « cooking_place_1231 »). Ne touche pas une fiche où l'équipe a déjà réglé `host` ou `alt`. */
+function exc_cooking_place_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['cooking_place_1231'])->fetch()) return;
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_content_1231'])->fetch()) return;
+        $c = doc_get('exc', 'cooking-class');
+        if ($c !== null) {
+            if (empty($c['host'])) $c['host'] = ['acc' => 'villa', 'unit' => 'u1'];
+            if (empty($c['alt'])) $c['alt'] = ['acc' => 'prestigia-luxury-golf-pool-view-residenc', 'unit' => 'umxnu73hu', 'n' => 'Terrasse de la résidence Prestigia', 'meet' => "Terrasse de la résidence Prestigia\nAvenue du golf, Agdal, Marrakech", 'mgeo' => '31.595996, -8.007861'];
+            doc_put('exc', 'cooking-class', $c, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['cooking_place_1231', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('exc_cooking_place_migrate: ' . $e->getMessage()); }
+}
+
 /* 31-12 : Plateau du Kik redevient une excursion normale (plus de cadre « spéciale »), et Les Trois Vallées passe de la promotion fixe à une offre flash −30 % jusqu'au 6 janvier 23:59 (heure du Maroc).
    Une seule fois (marqueur « tv_flash »). Les nouvelles photos (u_tv_*) ne remplacent que les photos de départ : une photo choisie ensuite dans l'admin n'est pas touchée. */
 function exc_tv_flash_migrate(): void {
@@ -1053,6 +1128,7 @@ function doc_migrate_all(): void {
     exc_tv_flash_migrate();
     exc_prices_migrate();
     exc_content_migrate();
+    exc_cooking_place_migrate();
     exc_new3_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
@@ -1066,6 +1142,8 @@ function doc_migrate_all(): void {
     desc_migrate();
     exc_short_migrate();
     exc_fiche_migrate();
+    exc_more_migrate();
+    exc_lunch_migrate();
     exc_fix900_migrate();
     exc_fix900_att_migrate();
     geo_seed_migrate();
@@ -1133,7 +1211,7 @@ function catalogue(): array {
     $d['px'] = $px ?: new stdClass();
     $d['rent'] = rent_public();     // location de voitures : prix déjà calculés, sans le nombre de voitures
     $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
-    foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
+    foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); if (!empty($x['host']['acc'])) $x['pl'] = true; unset($x['host'], $x['alt']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
     $d['rev'] = array_values(array_filter(array_map(function ($r) {
