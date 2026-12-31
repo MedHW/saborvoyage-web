@@ -41,9 +41,20 @@ function ensure_app_schema(): void {
     nt_meta_table();
     app_seed_bosses();
     app_chat_migrate();
+    twin_gst_migrate();
     if (function_exists('veh_schema')) veh_schema();
 }
 
+/** Una sola vez (meta twin_gst_v2, decisión de Mohamed 31-dic): los accesos de app ya creados para personas «Gestion» pasan a poder confirmar check-in/out y ver las tareas, igual que los nuevos. Nada más cambia. */
+function twin_gst_migrate(): void {
+    if (nt_meta_get('twin_gst_v2') !== null) return;
+    try {
+        foreach (q("SELECT c.id FROM cal_users c JOIN users u ON c.username = CONCAT(u.username, '.app') WHERE u.role='gestion' AND c.role='coord'")->fetchAll() as $r) q('UPDATE cal_users SET tasks=1, cico=1 WHERE id=?', [(int)$r['id']]);
+    } catch (Throwable $e) {   // SQLite (pruebas) no tiene CONCAT
+        foreach (q("SELECT c.id FROM cal_users c JOIN users u ON c.username = u.username || '.app' WHERE u.role='gestion' AND c.role='coord'")->fetchAll() as $r) q('UPDATE cal_users SET tasks=1, cico=1 WHERE id=?', [(int)$r['id']]);
+    }
+    nt_meta_set('twin_gst_v2', gmdate('Y-m-d H:i:s'));
+}
 /** Una sola vez (meta app_seed2): Mohamed y Badr pidieron expresamente estas dos cuentas. Si el usuario ya existía en el calendario (otra clave, otro rol) se pone al día
  *  en lugar de dejarlo como estaba, para que usuario y clave valgan en el calendario y en la app. Después, cada uno cambia su clave en Équipe. */
 function app_seed_bosses(): void {
