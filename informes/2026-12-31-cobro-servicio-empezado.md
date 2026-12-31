@@ -10,7 +10,7 @@
 
 **Cuentas.** El cobro pasa por la misma función de siempre, así que cuenta una sola vez (una segunda vez se rechaza). Si el chófer ya había declarado el cobro, la declaración no suma dinero a las cuentas: solo cuenta lo marcado en la reserva. Reservas externas: sin cambios (siguen en su propia cuenta).
 
-**Permisos.** Solo dirección, gestor y el rol «gestión», igual que antes; recepción, lectura y sin acceso reciben «prohibido». Se comprueba en el servidor.
+**Permisos.** El cobro de un servicio ya empezado o terminado lo anotan solo dirección y gestor (como «Encaisser»). El rol «gestión» no puede: sigue con lo que ya tenía (la pregunta del tercero en servicios sin empezar). Recepción, lectura y sin acceso: «prohibido». Se comprueba en el servidor.
 
 **Cómo se comprobó.** Prueba automática por rol (`admin/tests/quote_test.php`): servicio en curso y terminado, cada rol, cobro una sola vez, servicio y chófer intactos.
 

@@ -41,6 +41,7 @@ function third_set(array $u, array $b, string $how): array {
     $started = in_array('doing', $st, true) || count(array_filter($legs, fn($e) => ($st[$e] ?? '') === 'done')) > 0;
     if ($started) {   // un service déjà commencé ou fait ne passe pas chez un tiers ; mais son encaissement se note quand même, sans toucher au chauffeur ni au service (31-déc)
         if (!isset(B_COLLECT[$how])) return ['err' => in_array('doing', $st, true) ? 'Un chauffeur a déjà commencé ce service : il ne peut plus être confié à un tiers. Pour noter l\'encaissement, utilisez « Encaisser ».' : 'Ce service est déjà terminé : il ne peut plus être confié à un tiers. Pour noter l\'encaissement, utilisez « Encaisser ».'];
+        if (($u['role'] ?? '') === 'gestion') return ['err' => 'Un service déjà commencé ou fait ne se note pas ici : demandez à la direction de l\'encaisser.'];   // la gestion n\'a pas les encaissements ordinaires (Mohamed) : seule la porte « tiers » d\'avant lui reste ouverte
         if (balance_c($b) <= 0) return ['err' => 'Rien à encaisser : tout est déjà payé.'];
         $by = mb_substr((string)(($u['name'] ?? '') ?: $u['username']), 0, 80);
         $r = booking_collect($b, $how, ['id' => $u['id'] ?? null, 'username' => (string)$u['username'], 'name' => $by], 'service déjà commencé ou fait');
