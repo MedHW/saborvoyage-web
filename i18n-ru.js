@@ -125,6 +125,7 @@ I18N.addX({
 "Un petit sac pour la nuit":"Небольшая сумка на ночь",
 "Les nuits sont fraîches dans le désert":"Ночи в пустыне прохладные",
 "De longues routes de montagne":"Долгие горные дороги",
+"Ce jour-là, l'atelier a lieu à":"В этот день мастер-класс проходит здесь:",
 "Atelier, ingrédients, thé à la menthe et repas.":"Мастер-класс, продукты, мятный чай и обед.",
 "Vous mangez ce que vous avez cuisiné":"Вы едите то, что приготовили",
 "Jour 2":"День 2",

@@ -141,6 +141,7 @@ addAr({
 "Un petit sac pour la nuit":"حقيبة صغيرة لليل",
 "Les nuits sont fraîches dans le désert":"الليالي باردة في الصحراء",
 "De longues routes de montagne":"طرق جبلية طويلة",
+"Ce jour-là, l'atelier a lieu à":"في هذا اليوم تقام الورشة في",
 "Atelier, ingrédients, thé à la menthe et repas.":"الورشة والمكوّنات والشاي بالنعناع والوجبة.",
 "Vous mangez ce que vous avez cuisiné":"تتناولون ما طهوتموه",
 "Jour 2":"اليوم 2",

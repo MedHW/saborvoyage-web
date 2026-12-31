@@ -142,6 +142,7 @@ function tg_concept(array $b): array {
     } else {
         $L[] = 'Excursion : ' . $b['item_label'];
         $L[] = 'Date : ' . fdate((string)$b['starts_on']) . (!empty($d['people']) ? ' · ' . $d['people'] . ' ' . $T('pers.', 'pers.') : '') . (!empty($d['slot_label']) ? ' · ' . $d['slot_label'] : '') . (!empty($d['hotel']) ? ' · ' . $T('prise en charge', 'recogida') . ' : ' . $d['hotel'] : '');
+        if (!empty($d['place'])) $L[] = $T('Lieu', 'Lugar') . ' : ' . str_replace("\n", ', ', (string)$d['place']['meet']) . (!empty($d['place']['map']) ? ' · ' . $d['place']['map'] : '');
     }
     return $L;
 }

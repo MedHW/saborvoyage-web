@@ -125,6 +125,7 @@ I18N.addX({
 "Un petit sac pour la nuit":"夜间用的小包",
 "Les nuits sont fraîches dans le désert":"沙漠的夜晚很凉",
 "De longues routes de montagne":"漫长的山路",
+"Ce jour-là, l'atelier a lieu à":"当天的烹饪课在",
 "Atelier, ingrédients, thé à la menthe et repas.":"烹饪课、食材、薄荷茶和餐食。",
 "Vous mangez ce que vous avez cuisiné":"享用你亲手做的菜",
 "Jour 2":"第 2 天",

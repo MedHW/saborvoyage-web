@@ -978,6 +978,25 @@ function exc_content_migrate(): void {
     } catch (Throwable $e) { error_log('exc_content_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : la cooking class se fait à la villa (Cycas Villa Targa) ; si la villa est prise ce jour-là, sur la terrasse de la résidence Prestigia.
+   Une seule fois (marqueur « cooking_place_1231 »). Ne touche pas une fiche où l'équipe a déjà réglé `host` ou `alt`. */
+function exc_cooking_place_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['cooking_place_1231'])->fetch()) return;
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_content_1231'])->fetch()) return;
+        $c = doc_get('exc', 'cooking-class');
+        if ($c !== null) {
+            if (empty($c['host'])) $c['host'] = ['acc' => 'villa', 'unit' => 'u1'];
+            if (empty($c['alt'])) $c['alt'] = ['acc' => 'prestigia-luxury-golf-pool-view-residenc', 'unit' => 'umxnu73hu', 'n' => 'Terrasse de la résidence Prestigia', 'meet' => "Terrasse de la résidence Prestigia\nAvenue du golf, Agdal, Marrakech", 'mgeo' => '31.595996, -8.007861'];
+            doc_put('exc', 'cooking-class', $c, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['cooking_place_1231', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('exc_cooking_place_migrate: ' . $e->getMessage()); }
+}
+
 /* 31-12 : Plateau du Kik redevient une excursion normale (plus de cadre « spéciale »), et Les Trois Vallées passe de la promotion fixe à une offre flash −30 % jusqu'au 6 janvier 23:59 (heure du Maroc).
    Une seule fois (marqueur « tv_flash »). Les nouvelles photos (u_tv_*) ne remplacent que les photos de départ : une photo choisie ensuite dans l'admin n'est pas touchée. */
 function exc_tv_flash_migrate(): void {
@@ -1022,6 +1041,7 @@ function doc_all(): array {
     exc_tv_flash_migrate();
     exc_prices_migrate();
     exc_content_migrate();
+    exc_cooking_place_migrate();
     exc_new3_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
@@ -1080,7 +1100,7 @@ function catalogue(): array {
     $d['px'] = $px ?: new stdClass();
     $d['rent'] = rent_public();     // location de voitures : prix déjà calculés, sans le nombre de voitures
     $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
-    foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
+    foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); if (!empty($x['host']['acc'])) $x['pl'] = true; unset($x['host'], $x['alt']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
     /* avis: solo los marcados «afficher», en el orden elegido; el resto no sale nunca del admin */
     $d['rev'] = array_values(array_filter(array_map(function ($r) {

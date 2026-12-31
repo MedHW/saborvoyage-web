@@ -140,7 +140,7 @@ function render(){
     }else if(B.kind==='exc'){
       if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>{const e=eprice(it,m[0],B.d),pf=eprice(it,'priv',B.d).fix;return '<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(e.price)+'</em>'+(e.fix?'<small>'+fixNote(e.fix)+'</small>':pf?'<small>Par personne</small>':'')+'<small>'+m[3]+'</small></button>'}).join('')+'</div></div>';
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today),src:'exc:'+it.id})+calNote(it,B.mode)+'</div>'+
-      '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div>'+(B.kind==='exc'&&+it.min>1?'<p class="k-note">Cette sortie se réserve à partir de '+(+it.min)+' personnes.</p>':'')+'</div></div>'+seatHtml(it,B.d)+flashHtml(it,B.d);
+      '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div>'+(B.kind==='exc'&&+it.min>1?'<p class="k-note">Cette sortie se réserve à partir de '+(+it.min)+' personnes.</p>':'')+'</div></div>'+placeHtml(it,B.d)+seatHtml(it,B.d)+flashHtml(it,B.d);
       if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
       else h+=field('Hôtel ou riad de prise en charge','k-h','<input id="k-h" placeholder="Nom de l\'hôtel ou adresse" value="'+esc(B.h||'')+'">');
       if(it.slots&&it.slots.length)h+='<fieldset class="k-pay k-slots"><legend>Horaire</legend>'+it.slots.map(sl=>'<label class="k-opt'+(B.slot===sl[0]?' on':'')+'"><input type="radio" name="kslot" value="'+esc(sl[0])+'"'+(B.slot===sl[0]?' checked':'')+'><span><b>'+esc(sl[1])+'</b></span></label>').join('')+'<p class="k-err" id="k-se" role="alert" hidden></p></fieldset>';
@@ -298,12 +298,17 @@ function exClosed(x,d){const doc=window.SV&&SV.px&&SV.px['x-'+x.id+'--u'];return
    Sans réponse du serveur, rien ne s'affiche ; de toute façon le serveur refuse au-delà des places. */
 const SEATS={};
 function loadSeats(x){
-  if(!x||!x.lim)return Promise.resolve(false);
-  return fetch((window.SV_API||'')+'/api/places?exc='+encodeURIComponent(x.id),{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{SEATS[x.id]={z:j.z||{},d:j.d||{}};return true}).catch(()=>false);
+  if(!x||!(x.lim||x.pl))return Promise.resolve(false);
+  return fetch((window.SV_API||'')+'/api/places?exc='+encodeURIComponent(x.id),{credentials:'omit',cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{SEATS[x.id]={z:j.z||{},d:j.d||{},pl:j.pl||null};return true}).catch(()=>false);
 }
 function seatOf(x,d){const s=x&&x.lim&&SEATS[x.id];return s?s.d[d]||s.z:null}
 function seatFull(x,d){const s=seatOf(x,d);return !!s&&s.l!=null&&s.l<Math.max(1,+x.min||1)}
-function exShut(x,d){return exClosed(x,d)||seatFull(x,d)}
+/* Lieu du jour (fiche avec `pl`) : le serveur ne liste que les jours où il change. a = lieu de remplacement, x = aucun lieu libre (jour fermé). */
+function placeOf(x,d){const s=x&&x.pl&&SEATS[x.id],p=s&&s.pl;return p?p.d[d]||'':''}
+function exShut(x,d){return exClosed(x,d)||seatFull(x,d)||placeOf(x,d)==='x'}
+function placeHtml(x,d){
+  const s=x&&x.pl&&SEATS[x.id],p=s&&s.pl;if(!p||exShut(x,d))return '';
+  return placeOf(x,d)==='a'?'<p class="k-seat few" role="status"><span>Ce jour-là, l\'atelier a lieu à</span> <b class="notranslate">'+esc(p.a)+'</b>.</p>':'<p class="k-seat" role="status"><span>Lieu</span> : <b class="notranslate">'+esc(p.m)+'</b></p>'}
 function seatHtml(x,d){
   const s=seatOf(x,d);if(!s||exShut(x,d))return '';
   const t=s.l!=null&&s.l<10?(s.l===1?'Plus qu\'une place ce jour-là.':'Plus que '+s.l+' places ce jour-là.'):s.p?'Il reste environ '+s.p+' % des places ce jour-là.':'';
