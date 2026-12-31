@@ -39,11 +39,14 @@ function norm(){
   if(window.Avail&&window.PX)SV.acc.forEach(r=>{r.from=Avail.from(r).p||r.from});
 }
 ['acc','exc','fleet'].forEach(k=>SV[k].forEach((x,i)=>{if(x.o==null)x.o=i}));
+/* ofertas flash : la última lista conocida se muestra al instante (el catálogo tarda hasta ~1 s o puede fallar) ; flash.js ignora las ya caducadas */
+const FK='sv-flash';
+try{const c=JSON.parse(localStorage.getItem(FK)||'null');if(c&&Array.isArray(c.f)&&Date.now()-c.t<432e5)SV.flash=c.f}catch(e){}
 norm();
 let t=0;
 function emit(){clearTimeout(t);t=setTimeout(()=>{norm();dispatchEvent(new CustomEvent('sv:data'))},40)}
 S.emit=emit;
-fetch(API+'/api/catalogue',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+function load(n){fetch(API+'/api/catalogue',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
   /* solo se acepta si trae contenido: una base vacia no debe borrar la web */
   if(!d||!Array.isArray(d.acc)||!d.acc.length)throw 0;
   ['acc','exc','fleet','loc','tarif'].forEach(k=>{if(Array.isArray(d[k])&&(d[k].length||k==='loc'))SV[k]=d[k]});
@@ -55,6 +58,8 @@ fetch(API+'/api/catalogue',{credentials:'omit'}).then(r=>r.ok?r.json():Promise.r
   SV.rev=Array.isArray(d.rev)?d.rev:[];
   SV.rent=d.rent&&!Array.isArray(d.rent)?d.rent:null;   /* location de voitures (rent.js) */
   SV.flash=Array.isArray(d.flash)?d.flash:[];   /* ofertas flash (flash.js) */
+  try{localStorage.setItem(FK,JSON.stringify({t:Date.now(),f:SV.flash}))}catch(e){}
   S.live=true;S.state='ok';emit();
-}).catch(()=>{S.state='off'});
+}).catch(()=>{S.state='off';if(n<3)setTimeout(()=>load(n+1),3000*(n+1))})}
+load(0);
 })();

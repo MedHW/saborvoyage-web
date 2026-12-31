@@ -43,6 +43,29 @@ async function post(path, body, okText) {
   catch (e) { S.busy = false; flash(e.message, true); return null; }
 }
 
+/* ---------- premier pas : rien n'existe encore sur cette plateforme ---------- */
+async function startCamp() {
+  const D = S.data, plan = { svc: 'exc', budget: 25, days: 10, cpc: .6, conv: 2, basket: BASKET.exc, margin: +D.conf.margin.exc || 30, cur: D.platforms[S.p].cur };
+  const r = await post('/ads/camp', { platform: S.p, name: 'Excursions depuis Marrakech', service: 'exc', budget: 25, status: 'draft' });
+  if (!r || !r.id) return;
+  S.view = 'camps';
+  await post('/ads/plan', { id: r.id, plan }, 'Campagne préparée en brouillon. Copiez son adresse dans l\'annonce.');
+  const c = S.data.camps.find(x => x.id === r.id); if (c) { S.study = studyFor(c); draw(); }
+}
+function startBox() {
+  const st = (n, t, d) => el('li', {}, el('i', { translate: 'no' }, n), el('div', {}, el('b', {}, t), el('span', {}, d)));
+  return el('section', { cls: 'ad-start' },
+    el('div', { cls: 'ad-start-h' }, el('h2', {}, 'Pour commencer'), el('p', {}, 'Rien n\'est encore lancé sur cette plateforme. Trois gestes suffisent.')),
+    el('ol', {},
+      st('1', 'Préparer la campagne ici', 'Elle reçoit un code et une adresse à coller dans l\'annonce.'),
+      st('2', 'Créer l\'annonce sur la plateforme', 'Avec cette adresse comme page de destination.'),
+      st('3', 'Reporter la dépense et les clics', 'À la main ou avec le fichier de la plateforme. Les réservations arrivent seules.')),
+    el('div', { cls: 'ad-act' },
+      el('button', { type: 'button', cls: 'sv-btn', onclick: startCamp }, 'Préparer la campagne conseillée'),
+      el('button', { type: 'button', cls: 'sv-btn ghost', onclick: () => { S.view = 'camps'; S.edit = {}; draw(); } }, 'Créer la mienne'),
+      el('small', {}, 'Conseillée : excursions depuis Marrakech, en brouillon. Rien n\'est dépensé ici.')));
+}
+
 /* ---------- étude : hypothèses et calcul ---------- */
 const BASKET = { transfer: 350, acc: 2100, exc: 900, chauf: 1200, all: 800 };
 function studyFor(c, svc) {
@@ -71,6 +94,7 @@ function draw() {
   const views = [['study', 'Étude'], ['real', 'Réel'], ['camps', 'Campagnes et liens']];
   root.replaceChildren(...[
     el('header', { cls: 'ad-h' }, el('div', {}, el('h1', {}, 'Publicité'), el('p', {}, 'Ce que l\'on prévoit, ce que l\'on dépense et ce qui revient.')), tabs),
+    !D.camps.length && !S.edit ? startBox() : null,
     el('nav', { cls: 'ad-views', role: 'tablist' }, views.map(([k, l]) => el('button', { type: 'button', role: 'tab', 'aria-selected': S.view === k ? 'true' : 'false', cls: S.view === k ? 'on' : '', onclick: () => { S.view = k; draw(); } }, l))),
     S.msg ? el('p', { cls: 'ad-flash' + (S.msg.bad ? ' bad' : ''), role: 'status' }, S.msg.text) : null,
     S.view === 'study' ? viewStudy() : S.view === 'real' ? viewReal() : viewCamps()].filter(Boolean));
