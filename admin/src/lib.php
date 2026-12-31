@@ -513,6 +513,33 @@ function exc_more_migrate(): void {
     } catch (Throwable $e) { error_log('exc_more_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : le déjeuner (réponse de Mohamed). Compris : Ourika, Aït-Ben-Haddou, Les Trois Vallées (Agafay le disait déjà).
+   Non compris : Chefchaouen, Essaouira. Une seule fois, et seulement si le texte est encore celui d'origine : une fiche corrigée à la main n'est pas touchée. Rien d'autre ne change (prix, offres, photos, ordre). */
+function exc_lunch_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_lunch_1231'])->fetch()) return;
+        $g = 'Transport aller-retour climatisé, chauffeur, guide local.';
+        $n = 0;
+        foreach (['ourika', 'aitbenhaddou', 'trois-vallees'] as $id) {
+            $d = doc_get('exc', $id);
+            if (!$d) continue;
+            $ch = false;
+            if (trim((string)($d['inc'] ?? '')) === $g) { $d['inc'] = 'Transport aller-retour climatisé, chauffeur, guide local et déjeuner.'; $ch = true; }
+            if ($id === 'trois-vallees' && trim((string)($d['ninc'] ?? '')) === 'Déjeuner, boissons et pourboires.') { $d['ninc'] = 'Boissons et pourboires.'; $ch = true; }
+            if ($ch) { doc_put('exc', $id, $d, 'migration'); $n++; }
+        }
+        foreach (['chefchaouen', 'essaouira'] as $id) {
+            $d = doc_get('exc', $id);
+            if (!$d || trim((string)($d['ninc'] ?? '')) !== '') continue;
+            $d['ninc'] = 'Déjeuner'; doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_lunch_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_lunch_migrate: ' . $e->getMessage()); }
+}
+
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -1085,6 +1112,7 @@ function doc_all(): array {
     exc_short_migrate();
     exc_fiche_migrate();
     exc_more_migrate();
+    exc_lunch_migrate();
     exc_fix900_migrate();
     exc_fix900_att_migrate();
     geo_seed_migrate();
