@@ -154,6 +154,7 @@ I18N.addX({
 "Privée":"Privat",
 "Vous partagez la sortie avec d'autres voyageurs.":"Sie teilen den Ausflug mit anderen Reisenden.",
 "Rien que pour vous, jusqu'à 4 personnes.":"Nur für Sie, bis zu 4 Personen.",
+"Rien que pour vous, jusqu'à 17 personnes.":"Nur für Sie, bis zu 17 Personen.",
 "Complet ce jour-là. Choisissez une autre date.":"An diesem Tag ausgebucht. Bitte wählen Sie ein anderes Datum.",
 "Plus qu'une place ce jour-là.":"Nur noch ein Platz an diesem Tag.",
 "Prix et disponibilité, jour par jour, dans le calendrier.":"Preise und Verfügbarkeit, Tag für Tag, im Kalender.",

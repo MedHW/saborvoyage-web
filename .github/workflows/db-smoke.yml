@@ -199,6 +199,8 @@ jobs:
           php admin/tests/exc_place_test.php
       - name: Fiche excursion
         run: php admin/tests/exc_fiche_test.php
+      - name: Ourika (photos, groupe 300, privée avec minimum et maximum propres)
+        run: php admin/tests/exc_ourika_test.php
       - name: Logements nouveaux (clé iCal, lien exporté, lecture automatique)
         run: php admin/tests/ical_new_unit_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)

@@ -217,6 +217,8 @@ must(function () {
     $ti = transfer_info(31.5125, -9.7700, 30.4005, -9.2005);
     ok(($ti['pv']['berline'] ?? 0) === 1500 && ($ti['pv']['minivan'] ?? 0) === 1700 && ($ti['pv']['classev'] ?? 0) === 1900 && ($ti['pv']['landcruiser'] ?? 0) === 2200, 'limoune : prix par véhicule 1500 / 1700 / 1900 / 2200');
     q("DELETE FROM meta WHERE k='sp_limoune_ov'"); sp_limoune_ov_migrate();
+    /* la règle temporaire a une échéance réelle (31-12-2026 03:20 UTC) : le test la repousse pour ne plus dépendre de la date du jour */
+    $cc = doc_get('tarif', 'conf'); foreach ($cc['special'] as &$rr) if (isset($rr['tmp'])) $rr['tmp']['until'] = gmdate('Y-m-d\TH:i:s\Z', time() + 3600); unset($rr); doc_put('tarif', 'conf', $cc, 'test');
     $ti = transfer_info(31.5125, -9.7700, 30.4005, -9.2005);
     ok(($ti['pv'] ?? []) === ['berline' => 1500] && $ti['ov'] === true && $ti['short'] === 1500, 'limoune : avant l\'échéance, seule la berline est proposée, à 1500');
     $cc = doc_get('tarif', 'conf'); foreach ($cc['special'] as &$rr) if (isset($rr['tmp'])) $rr['tmp']['until'] = '2020-01-01T00:00:00Z'; unset($rr); doc_put('tarif', 'conf', $cc, 'test');
