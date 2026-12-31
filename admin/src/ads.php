@@ -335,10 +335,12 @@ function ads_camp_save(array $in, array $u): array {
     }
     /* le code ne change plus jamais après la création : les liens déjà publiés doivent continuer à compter */
     $base = ADS_PLATFORMS[$platform]['pre'] . '-' . (ads_slug($name) ?: 'campagne'); $code = $base;
+    /* « once » (bouton « campagne conseillée ») : deux appuis, ou un appui dont la réponse s'est perdue, ne créent jamais un double */
+    if (!empty($in['once']) && ($had = q('SELECT id, code FROM ad_camp WHERE code=?', [$code])->fetch())) return ['ok' => true, 'id' => (int)$had['id'], 'code' => (string)$had['code'], 'existing' => true];
     for ($i = 2; $i < 200 && q('SELECT 1 FROM ad_camp WHERE code=?', [$code])->fetch(); $i++) $code = substr($base, 0, 34) . '-' . $i;
     if (!ads_code_ok($code)) return ['error' => 'Nom de campagne invalide.'];
     q('INSERT INTO ad_camp (platform,code,name,ext_id,service,landing,cur,budget_c,starts,ends,status,plan,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      [$platform, $code, $name, $ext, $service, $land, $cur, $budget, $starts, $ends, $status, null, (string)$u['username'], now_utc(), now_utc()]);
+      [$platform, $code, $name, $ext, $service, $land, $cur, $budget, $starts, $ends, $status, is_array($in['plan'] ?? null) ? json_encode(ads_plan_clean($in['plan'])) : null, (string)$u['username'], now_utc(), now_utc()]);
     $new = (int)db()->lastInsertId();   // avant le journal, qui insère lui aussi
     audit('ads_campagne', $u, 'ads', $code, 'Campagne créée : ' . $name);
     return ['ok' => true, 'id' => $new, 'code' => $code];
