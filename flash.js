@@ -131,8 +131,8 @@ function spin(){
 function band(){
   const el=document.getElementById('flashband');if(!el)return;
   if(!OFF.length){el.hidden=true;el.innerHTML='';last='';clearInterval(rot);document.documentElement.classList.remove('has-fb');return}
-  const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><span class="fl-ic">'+BOLT+'</span><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
-  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog" aria-label="'+T('Opportunités flash')+'">'+BOLT+'<span>'+T('Opportunités flash')+'</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
+  const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><img class="fl-md" src="'+E(x.i.img)+'" alt="" loading="lazy" decoding="async"><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
+  const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog" aria-label="'+T('Opportunités flash')+'"><span>'+T('Opportunités flash')+'</span><span class="fl-sh notranslate" aria-hidden="true">Flash</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
   if(html!==last){el.innerHTML=html;last=html;if(cur>=OFF.length)cur=0;show(cur,true);spin();
     const tw=el.querySelector('.fl-tw');tw.addEventListener('mouseenter',()=>hold=true);tw.addEventListener('mouseleave',()=>hold=false);tw.addEventListener('focusin',()=>hold=true);tw.addEventListener('focusout',()=>hold=false)}
   el.hidden=false;document.documentElement.classList.add('has-fb');
@@ -140,7 +140,7 @@ function band(){
 function drawer(){
   const cats=Object.keys(CAT).filter(c=>OFF.some(x=>x.o.cat===c));if(!cats.includes(chip)&&chip!=='all')chip='all';
   const rows=OFF.filter(x=>chip==='all'||x.o.cat===chip);
-  const h='<div class="fl-sc" data-fl-close></div><aside class="fl-dw" role="dialog" aria-modal="true" aria-labelledby="fl-h"><header><h2 id="fl-h">'+BOLT+' '+T('Opportunités flash')+'</h2><button type="button" class="fl-x" data-fl-close aria-label="'+T('Fermer')+'">×</button></header>'
+  const h='<div class="fl-sc" data-fl-close></div><aside class="fl-dw" role="dialog" aria-modal="true" aria-labelledby="fl-h"><header><h2 id="fl-h">'+T('Opportunités flash')+'</h2><button type="button" class="fl-x" data-fl-close aria-label="'+T('Fermer')+'">×</button></header>'
    +(cats.length>1?'<div class="fl-ch" role="group">'+['all',...cats].map(c=>'<button type="button" data-fl-chip="'+c+'" aria-pressed="'+(c===chip)+'" class="'+(c===chip?'on':'')+'">'+T(c==='all'?'Tout':CHIP[c])+'<em>'+(c==='all'?OFF.length:OFF.filter(x=>x.o.cat===c).length)+'</em></button>').join('')+'</div>':'')
    +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E(when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
   const el=document.getElementById('fl-drawer');if(el)el.innerHTML=h;
