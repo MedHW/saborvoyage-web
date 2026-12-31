@@ -62,6 +62,12 @@ if ($unit) {
     ok(acc_race_lost($b), 'el segundo (id mayor) las pierde');
     q("UPDATE bookings SET status='expired' WHERE id=?", [$a['id']]);
     ok(!acc_race_lost($b), 'si el primero caduca sin pagar, el segundo ya puede seguir');
+    // pago abandonado: pasado el plazo de retención ya no bloquea a nadie
+    q("UPDATE bookings SET status='expired' WHERE id=?", [$b['id']]);
+    $c = $mk('198.51.100.3'); $old = gmdate('Y-m-d H:i:s', time() - 60 * ((int)pay_cfg()['hold_minutes'] + 5));
+    q('UPDATE bookings SET created_at=?, updated_at=? WHERE id=?', [$old, $old, $c['id']]);
+    $d2 = $mk('198.51.100.4');
+    ok(!acc_race_lost($d2) && acc_clash($acc['id'], $unit['id'], '2027-03-10', '2027-03-13', $d2['ref'], '198.51.100.4') === null, 'pago abandonado fuera del plazo: no bloquea las fechas a otro cliente');
 } else echo "SKIP (4) la semilla no trae unidades\n";
 
 /* (1) y (5): servidor web real con sesiones en una carpeta vacía */
