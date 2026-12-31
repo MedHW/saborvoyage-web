@@ -306,7 +306,7 @@ function resa_detail(array $u, string $ref): never {
     $tl = preg_replace('/[^+\d]/', '', (string)$b['phone']);
     $ctc = (strlen((string)$tl) > 6 ? '<a class="sv-btn ghost" href="tel:' . h($tl) . '">Appeler</a><a class="sv-btn ghost" href="' . h((string)strtok((string)wa_link($b, ''), '?')) . '" target="_blank" rel="noopener">WhatsApp</a>' : '') . (filter_var($b['email'], FILTER_VALIDATE_EMAIL) ? '<a class="sv-btn ghost" href="mailto:' . h($b['email']) . '">E-mail</a>' : '') . $ctc;
     $t3 = '';
-    if (third_role($u) && $b['status'] === 'paid' && !third_of($ref) && third_legs($b) && !b_test($b)) {
+    if (third_role($u) && $b['status'] === 'paid' && !third_of($ref) && third_legs($b) && !b_test($b) && !third_started($b)) {
         $t3 = '<form method="post" action="/reservations/' . h($ref) . '/tiers" class="rs-t3"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="set">' . ($bal > 0 ? '<p>Déjà gérée par un tiers : comment a-t-elle été encaissée ?</p><span>' : '');
         if ($bal > 0) { foreach (THIRD_HOW as $k3 => $l3) $t3 .= '<button class="sv-btn ghost" name="how" value="' . h($k3) . '">' . h($l3) . '</button>'; $t3 .= '</span></form>'; } else $t3 .= '<button class="sv-btn ghost">Déjà gérée par un tiers</button></form>';
     }

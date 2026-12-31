@@ -52,8 +52,8 @@ function twin_app(array $u): ?array {
     $c = q('SELECT * FROM cal_users WHERE username=?', [$u['username'] . '.app'])->fetch(); return $c ?: null;
 }
 /** Droits de départ de l'accès application d'une personne « Gestion » : exactement ce que Gestion ouvre sur le web (calendriers trajets, excursions, logements ; attribuer les chauffeurs ; Guesser).
- *  Confirmer check-in/out, tâches, argent, Admin : fermés (à demander à Mohamed avant d'ouvrir). */
-const TWIN_GESTION_APP = ['cals' => 'tr,ex,ac', 'level' => 'edit', 'tasks' => 0, 'cico' => 0, 'gs' => 1];
+ *  Confirmer check-in/out et tâches : ouverts (décision de Mohamed, 31-déc). Argent, Admin : fermés (à demander à Mohamed avant d'ouvrir). */
+const TWIN_GESTION_APP = ['cals' => 'tr,ex,ac', 'level' => 'edit', 'tasks' => 1, 'cico' => 1, 'gs' => 1];
 /** Accueil de la réception : trois grandes entrées. */
 function rcp_home(array $u): never {
     $c = fn($href, $t, $d) => '<a class="sv-tm-role-card" href="' . $href . '"><b>' . h($t) . '</b><span>' . h($d) . '</span></a>';

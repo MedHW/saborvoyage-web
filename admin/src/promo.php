@@ -169,6 +169,10 @@ function promo_fail(string $why = ''): never {
     throw new BookingError('Ce code n\'est pas valable ou a déjà été utilisé.', 422, ['code' => 'promo']);
 }
 
+/* ---------- Interruptor general: apaga TODOS los codigos (tambien los de embajadores). No borra ni cambia nada: al volver a encender, cada codigo queda como estaba. ---------- */
+function promo_paused(): bool { try { return nt_meta_get('promo_off') === '1'; } catch (Throwable $e) { return false; } }
+function promo_paused_fail(): never { throw new BookingError('Les codes promo sont suspendus pour le moment.', 422, ['code' => 'promo_off']); }
+
 /* ---------- Validacion y calculo ---------- */
 /** Condicion SQL «el codigo esta libre»: emitido, o retenido por una reserva que ya no esta pendiente o cuya retencion caduco. */
 function promo_free_sql(string $ref = ''): array {
@@ -200,6 +204,7 @@ function promo_is_att(string $kind, string $itemId): bool {
 function promo_att_fail(): never { throw new BookingError('Les codes promo ne s\'appliquent pas à cette fiche.', 422, ['code' => 'promo_att']); }
 function promo_validate(string $code, string $kind, string $email, int $totalC, string $ref = '', string $mode = '', string $itemId = ''): array {
     promo_ensure();
+    if (promo_paused()) promo_paused_fail();
     if (promo_is_att($kind, $itemId)) promo_att_fail();
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code, $ref);
@@ -332,6 +337,7 @@ function promo_api_check(array $in): array {
         } catch (BookingError $e) { if (($e->extra['code'] ?? '') === 'promo_flash') throw $e; } catch (Throwable $e) {}
     }
     if (essai_is_code($code)) return essai_check_reply();   // código de ensayo del equipo (solo con el modo ensayo abierto)
+    if (promo_paused()) promo_paused_fail();                 // interruptor general de /promos
     if (promo_throttled()) throw new BookingError('Trop d\'essais. Réessayez dans quelques minutes.', 429, ['code' => 'promo']);
     $r = promo_find($code);
     if (!$r || !(int)$r['active'] || ($r['expires_on'] !== '' && $r['expires_on'] < today_ma()) || !in_array($kind, explode(',', $r['scope']), true)) promo_fail();
