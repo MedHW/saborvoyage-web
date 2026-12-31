@@ -171,3 +171,11 @@ p.mt.pkw,#lay p.mt.pkw{margin:10px 0;padding:12px 14px;border-radius:12px;backgr
 #lay .tpa .bt.out,.tpa .bt.out{background:#fff !important;color:#B3261E !important;border:1.5px solid #B3261E !important}#lay .tpa .bt.out[data-armed],.tpa .bt.out[data-armed]{background:#B3261E !important;color:#fff !important}
 #lay .svc-i.ptn-ok,#lay .svc-i.ptn-wait,#lay .svc-i.ptn-th,.svc .svc-i.ptn-ok,.svc .svc-i.ptn-wait,.svc .svc-i.ptn-th{box-shadow:inset 0 0 0 2.5px #2F6FB0 !important}
 .notes.ptn{border:2px solid #2F6FB0}.notes.ptn .nc svg{color:#2F6FB0}
+/* chef des chauffeurs : services à répartir */
+.sec.sub{margin-top:6px;text-transform:capitalize;opacity:.8}
+.crw.pl.need{border-inline-start:3px solid var(--acc,#b4532a)}
+.crw.pl .crh time{font-variant-numeric:tabular-nums;font-weight:600;min-width:46px}
+.crw.pl .crh .m small{display:block;opacity:.7}
+.crw.pl .crh .bt{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.crw.pl .crh .bt .av{width:20px;height:20px;font-size:11px}
+.crw.pl .ch.car{margin-top:10px;flex-wrap:wrap}

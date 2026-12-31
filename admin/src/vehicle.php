@@ -239,3 +239,45 @@ function veh_cars_view(): array {
     usort($o, fn($a, $b) => (count($b['faults']) <=> count($a['faults'])) ?: strcmp($a['plate'], $b['plate']));   // los coches con averías primero
     return $o;
 }
+
+/* ---------- Chef des chauffeurs : répartir les services (31-déc) ----------
+   Le chef voit les trajets et excursions des 7 prochains jours (sans prix, sans e-mail, sans téléphone) et les confie à un chauffeur
+   ou à lui-même, tant que le service n'a pas commencé. Toutes les règles sont ici, côté serveur ; l'écran ne fait que les dessiner. */
+const CREW_DAYS = 7;
+/** Chauffeurs actifs, avec accès et non retirés : les seuls à qui l'on peut confier un service. */
+function crew_pickable(): array {
+    $o = []; foreach (q("SELECT * FROM cal_users WHERE role='driver' AND active=1 AND removed_at='' AND pass_hash<>'' ORDER BY name, username")->fetchAll() as $d) $o[tc_label($d)] = ['id' => (int)$d['id'], 'name' => tc_label($d), 'chief' => (int)($d['fleet'] ?? 0) === 1];
+    $col = tc_colors(array_keys($o)); foreach ($o as $n => &$x) $x['color'] = $col[$n] ?? '#555';
+    return array_values($o);
+}
+/** Services à répartir : trajets et excursions (jamais check-in/out, jamais TEST), avec seulement ce qu'il faut pour choisir. */
+function crew_plan(array $u): array {
+    if (!app_is_fleet($u)) return ['forbidden' => true];
+    $t = today_ma(); $evs = [];
+    $sv = app_services_range($t, ics_add_days($t, CREW_DAYS - 1));
+    $sv = array_values(array_filter($sv, fn($s) => ($s['type'] ?? '') !== 'acc'));
+    $th = third_map(array_column($sv, 'id')); $me = tc_label($u); $out = [];
+    foreach ($sv as $s) {
+        $ref = (string)($s['ref'] ?? ''); $ptn = $ref !== '' && function_exists('ptn_active') ? ptn_active($ref) : null;
+        $out[] = ['id' => (string)$s['id'], 'day' => (string)$s['day'], 'time' => (string)($s['time'] ?? ''), 'type' => (string)$s['type'], 'label' => (string)($s['label'] ?? ''),
+            'from' => (string)($s['from'] ?? ''), 'to' => (string)($s['to'] ?? ''), 'pax' => $s['pax'] ?? '', 'client' => (string)($s['client'] ?? ''), 'who' => (string)($s['who'] ?? ''),
+            'state' => (string)($s['state'] ?? 'todo'), 'mine' => ($s['who'] ?? '') === $me, 'locked' => isset($th[$s['id']]) || (bool)$ptn];
+    }
+    usort($out, fn($a, $b) => [$a['day'], $a['time']] <=> [$b['day'], $b['time']]);
+    return ['days' => CREW_DAYS, 'today' => $t, 'services' => $out, 'drivers' => crew_pickable()];
+}
+/** Confie (ou retire, who vide) un service non commencé. Retourne [ok, nom|message, http]. */
+function crew_assign(array $u, string $ev, string $who): array {
+    if (!app_is_fleet($u)) return [false, 'forbidden', 403];
+    if (!preg_match('/^SV-[A-Z0-9]{7}(-out|-back)?$/', $ev)) return [false, 'Service inconnu.', 400];
+    $plan = crew_plan($u); $s = null; foreach ($plan['services'] as $x) if ($x['id'] === $ev) { $s = $x; break; }
+    if (!$s) return [false, 'Service introuvable parmi les 7 prochains jours.', 404];
+    if ($s['state'] !== 'todo' || (function_exists('task_get') && ($tk = task_get($ev)) && $tk['status'] !== 'run')) return [false, 'Ce service a déjà commencé : le chauffeur ne change plus.', 409];
+    if ($s['locked']) return [false, 'Service confié à un tiers : seule la direction le reprend.', 409];
+    $who = trim($who);
+    if ($who !== '' && !in_array($who, array_column($plan['drivers'], 'name'), true)) return [false, 'Choisissez un chauffeur de la liste.', 400];
+    $as = ['id' => null, 'username' => (string)$u['username'], 'name' => tc_label($u), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];   // droit limité à cette seule action, décidé ci-dessus
+    [$ok, $r] = svc_assign($as, $ev, $who);
+    if ($ok) audit('crew_assign', ['id' => (int)$u['id'], 'username' => 'cal:' . $u['username']], 'service', $ev, $who === '' ? 'retiré' : $who);
+    return [$ok, $r, $ok ? 200 : 400];
+}
