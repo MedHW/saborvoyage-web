@@ -9,7 +9,7 @@ const N3_ICO = [
     'jour' => '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>', 'ventes' => '<path d="M3 7h18v3a2 2 0 000 4v3H3v-3a2 2 0 000-4z"/><path d="M14 7v2M14 11v2M14 15v2"/>',
     'offre' => '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.4"/>', 'terrain' => '<path d="M5 16l1.5-5h11L19 16M3 16h18v3H3zM7 19v2M17 19v2M7.5 13.5h.01M16.5 13.5h.01"/>',
     'argent' => '<rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 10h18M16 15h2"/>', 'croissance' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-    'now' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.200l3.400 2"/>', 'res' => '<path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/>', 'prix' => '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.4"/>', 'mesure' => '<path d="M10 14l4-4M8.500 11L6 13.500a3.200 3.200 0 004.500 4.500L13 15.500M11 8.500L13.500 6A3.200 3.200 0 0118 10.500L15.500 13"/>',
+    'now' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.200l3.400 2"/>', 'res' => '<path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4"/>', 'prix' => '<path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
     'reglages' => '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', 'menu' => '<path d="M4 7h16M4 12h16M4 17h16"/>',
     's' => '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/>', 'bell' => '<path d="M6 16v-5a6 6 0 0112 0v5l1.500 2h-15zM10 21h4"/>', 'x' => '<path d="M6 6l12 12M18 6L6 18"/>',
 ];
@@ -21,7 +21,7 @@ function n3_tree(array $u): array {
     $can = fn(string $p) => ($role === 'gestion' || sup_allows($u, sup_section_of($p))) && rcp_page($u, $p) && gst_page($u, $p);   // gestion : liste blanche de gst_page(), la même que la barrière du serveur
     $n = function (string $p, callable $f) use ($can) { if (!$can($p)) return 0; try { return (int)$f(); } catch (Throwable $e) { return 0; } };
     $t = fn(string $href, string $label, int $badge = 0, bool $ok = true) => $ok && $can($href) ? [$href, $label, $badge] : null;
-    /* Direction et gestion : cinq boutons (choix de Mohamed, 30-déc). Le reste, propre à la direction, est rangé dans « Bureau ». */
+    /* Direction et gestion : les mêmes boutons (choix de Mohamed, 30-déc ; « Sur mesure » est entré dans Réservations › Externes). Le reste, propre à la direction, est rangé dans « Bureau ». */
     if (function_exists('day_role') && day_role($u)) $tree = [
         ['now', 'Aujourd\'hui', [
             ['Aujourd\'hui', [$t('/aujourdhui', 'Aujourd\'hui')]],
@@ -40,7 +40,6 @@ function n3_tree(array $u): array {
             ['Appartements', [$t('/appartements', 'Appartements', 0, function_exists('clean_route'))]],
             ['Véhicules', [$t('/vehicules', 'Véhicules', 0, $own || $role === 'gestion')]],
         ]],
-        ['mesure', 'Sur mesure', [['Sur mesure', [$t('/sur-mesure', 'Sur mesure', 0, function_exists('quo_role') && quo_role($u))]]]],
         ['argent', 'Argent', [
             ['Encaissements', [$t('/encaissements', 'À encaisser'), $t('/encaissements/payzone', 'Payzone'), $t('/encaissements/hors-payzone', 'Hors Payzone')]],
             ['Factures', [$t('/bureaucratie', 'Factures')]],
@@ -127,7 +126,7 @@ function topbar(array $u, string $cur = ''): string {
     $nb = fn(int $n) => $n ? '<em>' . ($n > 99 ? '99+' : $n) . '</em>' : '';
     $sum = fn(array $tabs) => array_sum(array_column($tabs, 2));
     $gs = $bot = $menu = ''; $nbot = 0; $five = ($tree[0][0] ?? '') === 'now';
-    $long = ['/reservations' => 'Réservations', '/reservations-externes' => 'Réservations externes', '/sur-mesure' => 'Trajet sur mesure', '/clients' => 'Clients', '/avis-clients' => 'Avis clients', '/synchronisation' => 'Synchronisation', '/moyens-paiement' => 'Moyens de paiement'];   // hors de sa section, l'onglet porte son nom complet
+    $long = ['/reservations' => 'Réservations', '/reservations-externes' => 'Réservations externes', '/clients' => 'Clients', '/avis-clients' => 'Avis clients', '/synchronisation' => 'Synchronisation', '/moyens-paiement' => 'Moyens de paiement'];   // hors de sa section, l'onglet porte son nom complet
     foreach ($tree as $g => [$id, $name, $secs]) {
         $on = $at && $at[0] === $g; $href = $secs[0][1][0][0]; $dot = array_sum(array_map(fn($s) => $sum($s[1]), $secs));
         $gs .= '<a href="' . $href . '"' . ($on ? ' class="on"' : '') . '>' . $name . ($dot && !$on ? '<b class="n3-dot" aria-hidden="true"></b>' : '') . '</a>';

@@ -64,9 +64,20 @@ $nq = fn() => (int)q('SELECT COUNT(*) c FROM trip_quotes')->fetch()['c']; $last 
 $anon = new Nav; $anon->go("$A/sur-mesure", $F); ok($anon->go("$A/sur-mesure")[0] !== 200 && $nq() === 0, 'sans session : rien');
 foreach (['lector', 'nada'] as $w) ok(admin($w)->go("$A/api/lieux?q=x")[0] === 403, "$w : recherche d'adresses fermée");
 foreach (['lector', 'soloresa', 'nada', 'recep'] as $w) { $x = admin($w); [$c1, $b1] = $x->go("$A/sur-mesure"); [$c2] = $x->go("$A/sur-mesure", $F); ok($c1 === 403 && !str_contains($b1, 'name="price"') && $c2 === 403 && $nq() === 0, "$w : page et création refusées ($c1/$c2)"); ok(!str_contains($x->go("$A/account")[1], '"/sur-mesure"'), "$w : absent du menu"); }
-foreach (['jefe', 'gestor', 'gest'] as $w) { $x = admin($w); [$c1, $b1] = $x->go("$A/sur-mesure"); $n0 = $nq(); [$c2] = $x->go("$A/sur-mesure", $F + ['once' => "o$w"]); $x->go("$A/sur-mesure", $F + ['once' => "o$w"]);
+$EX = "$A/reservations-externes"; $PL = ['pay' => 'lien', 'do' => 'create'];
+foreach (['jefe', 'gestor', 'gest'] as $w) { $x = admin($w); [$c1, $b1] = $x->go("$EX?p=lien"); $n0 = $nq(); [$c2] = $x->go($EX, $PL + $F + ['once' => "o$w"]); $x->go($EX, $PL + $F + ['once' => "o$w"]);
     ok($c1 === 200 && str_contains($b1, 'name="price"') && $c2 === 303 && $nq() === $n0 + 1, "$w : crée un lien, le double clic n'en fait pas deux ($c1/$c2)"); ok($x->go("$A/api/lieux?q=marrakech")[0] !== 403, "$w : recherche d'adresses"); }
-$g = admin('gest'); $n0 = $nq(); $g->go("$A/sur-mesure", ['csrf' => 'faux'] + $F); ok($nq() === $n0, 'jeton de formulaire faux : rien');
+/* Une seule entrée : « Externes ». La gestion n'y fait que des liens ; la réception, que des réservations sans lien. */
+$nm = fn() => (int)q("SELECT COUNT(*) c FROM bookings WHERE gateway='manual'")->fetch()['c'];
+$own = admin('jefe'); $R = $PL; unset($R['pay']); $R += ['name' => 'Externe Secret', 'phone' => '+33600000000'] + $F; $own->go("$EX?k=transfer", $R); ok($nm() === 1, 'direction : réservation réglée sur place'); $rx = q("SELECT * FROM bookings WHERE gateway='manual'")->fetch();
+[, $b] = $own->go($EX); ok(str_contains($b, 'value="place" checked') && str_contains($b, 'value="lien"') && str_contains($b, 'Externe Secret') && str_contains($b, 'Liens envoyés'), 'direction : les deux choix et les deux listes sur la même page');
+$g = admin('gest'); [$c, $b] = $g->go($EX); ok($c === 200 && !str_contains($b, 'Externe Secret') && !str_contains($b, $rx['ref']) && !str_contains($b, 'name="name"') && !str_contains($b, 'value="place"') && !str_contains($b, 'k=exc'), 'gestion : le lien seulement, aucune réservation externe');
+foreach (['exc', 'acc', 'chauf'] as $k) ok(!str_contains($b = $g->go("$EX?k=$k")[1], 'name="name"') && str_contains($b, 'value="lien"'), "gestion : ?k=$k ne change rien");
+$n0 = $nq(); foreach ([['pay' => 'place'], ['pay' => ''], ['pay' => ['lien']], ['do' => 'cancel', 'ref' => $rx['ref']], ['do' => 'cancel', 'pay' => 'lien', 'ref' => $rx['ref']]] as $i => $z) { [$c] = $g->go("$EX?p=lien", $z + $R); ok($c === 403 && $nm() === 1 && $nq() === $n0 && booking_get($rx['ref'])['status'] === 'paid', "gestion : autre écriture refusée #$i ($c)"); }
+foreach (['recep', 'lector', 'soloresa', 'nada'] as $w) { $x = admin($w); [, $b] = $x->go("$EX?p=lien"); if (preg_match('/name="csrf" value="([^"]+)"/', $b, $m)) $x->csrf = $m[1]; [$c] = $x->go("$EX?p=lien", $PL + $F); ok(!str_contains($b, 'value="lien"') && !str_contains($b, 'Liens envoyés') && !str_contains($b, '/t/') && $c === 403 && $nq() === $n0, "$w : ni liens ni choix « En ligne » ($c)"); }
+[$c, , , $hd] = $g->go("$A/sur-mesure"); ok($c === 302 && str_contains($hd, '/reservations-externes?p=lien'), "l'ancienne adresse mène à la nouvelle ($c)"); foreach (['jefe', 'gest'] as $w) ok(!str_contains($m = admin($w)->go("$A/account")[1], '"/sur-mesure"') && str_contains($m, '"/reservations-externes"'), "$w : une seule entrée au menu");
+$n0 = $nq(); $g->go("$A/sur-mesure", $F + ['once' => 'vieux']); ok($nq() === $n0 + 1, 'un ancien formulaire resté ouvert crée encore son lien');
+$n0 = $nq(); $g->go("$A/sur-mesure", ['csrf' => 'faux'] + $F); ok($nq() === $n0, 'jeton de formulaire faux : rien');
 foreach (['price' => '10', 'pax' => '0', 'date' => $past, 'time' => '99:99', 'from' => '{"id":"inventé"}', 'to' => json_encode($air)] as $k => $v) { $g->go("$A/sur-mesure", [$k => $v] + $F); ok($nq() === $n0, "saisie refusée : $k"); }
 
 /* ---------- 2. Le lien public ---------- */
@@ -84,12 +95,12 @@ ok($bk && $bk['kind'] === 'transfer' && (int)$bk['total_c'] === 420000 && (int)$
 [$c, , $j] = $buy($tk); $ref2 = $j['ref']; ok($ref2 !== $ref1 && booking_get($ref1)['status'] === 'expired' && booking_get($ref2)['status'] === 'pending', 'un nouvel essai remplace le précédent');
 q("UPDATE bookings SET status='paid', paid_c=due_c, paid_at=? WHERE ref=?", [gmdate('Y-m-d H:i:s'), $ref2]);
 [$c, , $j] = $api($tk); ok($j['status'] === 'paid' && !isset($j['price']) && !isset($j['from']), 'payé : le lien se ferme'); [$c, , $j] = $buy($tk); ok($c === 410 && empty($j['pay_url']), "payé : impossible de payer deux fois ($c)");
-[, $b] = $g->go("$A/sur-mesure"); ok(str_contains($b, "/reservations/$ref2") && str_contains($b, 'Payé'), 'la liste montre qui a payé'); $g->go("$A/sur-mesure", ['do' => 'close', 'id' => $o['id']]); ok($last()['status'] === 'open', 'un lien payé ne se retire pas');
+[, $b] = $g->go($EX); ok(str_contains($b, "/reservations/$ref2") && str_contains($b, 'Payé'), 'la liste montre qui a payé'); $g->go($EX, ['do' => 'close', 'id' => $o['id']]); ok($last()['status'] === 'open', 'un lien payé ne se retire pas');
 q('UPDATE bookings SET is_test=0, gateway=? WHERE ref=?', ['payzone', $ref2]); ok(count(array_filter(tc_events('tr', $day, $day), fn($e) => $e['ref'] === $ref2)) === 1, 'le trajet payé arrive au calendrier'); ok(str_contains($g->go("$A/reservations/$ref2")[1], 'svc-as'), 'et attend son chauffeur');
 
 /* ---------- 4. Retrait et date passée ---------- */
-$g->go("$A/sur-mesure", $F); $o = $last(); admin('recep')->go("$A/sur-mesure", ['do' => 'close', 'id' => $o['id']]); ok($last()['status'] === 'open', 'la réception ne retire rien');
-$g->go("$A/sur-mesure", ['do' => 'close', 'id' => $o['id']]); [$c, , $j] = $api($o['token']); ok($j['status'] === 'off' && !isset($j['price']) && $buy($o['token'])[0] === 410, 'retiré : ni prix ni paiement');
+$g->go("$A/sur-mesure", $F); $o = $last(); admin('recep')->go($EX, ['do' => 'close', 'id' => $o['id']]); ok($last()['status'] === 'open', 'la réception ne retire rien');
+$g->go($EX, ['do' => 'close', 'id' => $o['id']]); [$c, , $j] = $api($o['token']); ok($j['status'] === 'off' && !isset($j['price']) && $buy($o['token'])[0] === 410, 'retiré : ni prix ni paiement');
 $g->go("$A/sur-mesure", $F); $o = $last(); q('UPDATE trip_quotes SET starts=? WHERE id=?', [$past . ' 10:00', $o['id']]); ok($api($o['token'])[2]['status'] === 'late' && $buy($o['token'])[0] === 410, 'date passée : le lien s\'éteint');
 
 /* ---------- 5. Aujourd'hui ---------- */

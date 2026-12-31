@@ -199,7 +199,7 @@ body.ui .rs-row.wph{padding-left:92px;min-height:84px;box-sizing:border-box}.rs-
 body.ui .rs-top.wph{min-height:190px;box-sizing:border-box;padding:24px;border:0;border-radius:18px;background:var(--k,#0c0c0d) center/cover no-repeat;color:#fff;align-items:flex-end}body.ui .rs-top.wph :is(h1,p,small){color:#fff}
 @media(max-width:899px){.v3-pay a.wph{padding-left:84px}.v3-pay a.wph>.ph{left:14px}body.ui .rs-row.wph{padding-left:88px}.rs-row.wph>.ph{left:14px;top:14px}body.ui .rs-top.wph{min-height:210px;padding:18px 16px;align-content:flex-end}}
 /* cinq boutons en bas du téléphone ; le menu complet passe en haut */
-.n3-bot.five{grid-template-columns:repeat(5,minmax(0,1fr))}body.ui .n3-bot.five span{white-space:nowrap;letter-spacing:-.01em}
+body.ui .n3-bot.five span{white-space:nowrap;letter-spacing:-.01em}
 @media(max-width:899px){body.ui .n3-mb.up{display:grid}body.ui .n3-logo~.n3-mb.up{order:3;margin-right:-2px}
   .rs-h p,.rs-sub:has(+.rs-tabs),.rs-kp>div:nth-child(n+3){display:none}body.ui .rs-row.wph .c-cli{order:0;grid-column:1/-1}body.ui .rs-row.wph .c-cli b{font-size:16.5px}body.ui .rs-row.wph :is(.c-cli small,.c-svc .k,.c-ref){display:none}}
 body.emb .n3-mb.up{order:0}
