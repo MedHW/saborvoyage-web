@@ -155,7 +155,7 @@ function create_booking_schema(): void {
       item_id VARCHAR(64) NOT NULL DEFAULT '', unit_id VARCHAR(64) NOT NULL DEFAULT '', item_label VARCHAR(200) NOT NULL DEFAULT '', starts_on VARCHAR(10) NOT NULL DEFAULT '', ends_on VARCHAR(10) NOT NULL DEFAULT '',
       details $txt, gateway VARCHAR(16) NOT NULL DEFAULT '', gw_token VARCHAR(80) NOT NULL DEFAULT '', gw_ctoken VARCHAR(80) NOT NULL DEFAULT '', gw_tx VARCHAR(80) NOT NULL DEFAULT '',
       balance_paid_at VARCHAR(19) NULL, is_test TINYINT NOT NULL DEFAULT 0, note $txt, ip VARCHAR(45) NOT NULL DEFAULT '', created_at VARCHAR(19) NOT NULL, updated_at VARCHAR(19) NOT NULL, paid_at VARCHAR(19) NULL)$eng");
-    foreach (['CREATE INDEX idx_bookings_status ON bookings (status, created_at)', 'CREATE INDEX idx_bookings_tok ON bookings (gw_token)'] as $ix) { try { $p->exec($ix); } catch (Throwable $e) {} }
+    foreach (['CREATE INDEX idx_bookings_status ON bookings (status, created_at)', 'CREATE INDEX idx_bookings_tok ON bookings (gw_token)', 'CREATE INDEX idx_bookings_item ON bookings (kind, item_id, starts_on)', 'CREATE INDEX idx_bookings_ip ON bookings (ip, created_at)'] as $ix) { try { $p->exec($ix); } catch (Throwable $e) {} }
     $p->exec("CREATE TABLE IF NOT EXISTS payments (id $ai, booking_id INT NOT NULL, gateway VARCHAR(16) NOT NULL, status VARCHAR(16) NOT NULL, amount_c INT NOT NULL DEFAULT 0, currency VARCHAR(3) NOT NULL DEFAULT 'EUR', tx VARCHAR(80) NOT NULL DEFAULT '', raw $txt, created_at VARCHAR(19) NOT NULL)$eng");
     try { $p->exec('CREATE INDEX idx_payments_b ON payments (booking_id)'); } catch (Throwable $e) {}
     // un registro por cada intento de pago abierto en la pasarela (un reintento no borra el anterior)
@@ -222,12 +222,23 @@ function app_demo_migrate(): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['app_demo_20261219', gmdate('Y-m-d H:i:s') . ' · ' . $ref . ' · ' . $hhmm]);
     } catch (Throwable $e) { error_log('app_demo_migrate: ' . $e->getMessage()); }
 }
+/** Índices que faltaban en las bases ya creadas (consultas de plazas, disponibilidad y límite por IP). Se hace una vez; el marcador es un archivo, sin consultas. */
+function booking_index_migrate(): void {
+    $m = store_dir() . '/idx-' . store_key() . '-1.ok';
+    if (store_on() && is_file($m)) return;
+    try {
+        db()->query('SELECT 1 FROM bookings LIMIT 1');   // sin tabla todavía: se hará cuando exista
+        foreach (['CREATE INDEX idx_bookings_item ON bookings (kind, item_id, starts_on)', 'CREATE INDEX idx_bookings_ip ON bookings (ip, created_at)'] as $ix) { try { db()->exec($ix); } catch (Throwable $e) {} }
+        if (store_on()) @file_put_contents($m, gmdate('c'));
+    } catch (Throwable $e) {}
+}
 function ensure_booking_schema(): void {
     static $done = false;
     if ($done) return;
     $done = true;
     ensure_test_column();
-    register_shutdown_function('test_mark_migrate'); register_shutdown_function('app_demo_migrate');   // al final de la peticion: nunca retrasa ni rompe una reserva o un pago
+    booking_index_migrate();
+    if (hourly('bk')) { register_shutdown_function('test_mark_migrate'); register_shutdown_function('app_demo_migrate'); }   // al final de la peticion: nunca retrasa ni rompe una reserva o un pago
     try { db()->query('SELECT 1 FROM bookings LIMIT 1'); db()->query('SELECT 1 FROM pay_tokens LIMIT 1'); db()->query('SELECT 1 FROM geo_cache LIMIT 1'); promo_ensure(); return; } catch (Throwable $e) {}
     try { create_booking_schema(); } catch (Throwable $e) { /* indice ya existente en carrera: ignorar */ }
     promo_ensure();
@@ -778,6 +789,13 @@ function acc_clash(string $acc, string $unit, string $a, string $b, string $exce
     return $r ?: null;
 }
 
+/** ¿Otra reserva más antigua (id menor), pagada o con pago en curso, ocupa ya esas fechas? Se llama justo después de insertar la propia: de dos clientes simultáneos solo uno puede ganar. */
+function acc_race_lost(array $b): bool {
+    $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
+    return (bool)q("SELECT 1 FROM bookings WHERE kind='acc' AND item_id=? AND unit_id=? AND id<? AND is_test=0 AND starts_on<? AND ?<ends_on AND (status='paid' OR (status='pending' AND created_at>?)) LIMIT 1",
+        [$b['item_id'], $b['unit_id'], $b['id'], $b['ends_on'], $b['starts_on'], $hold])->fetch();
+}
+
 /* ---------- Creacion ---------- */
 function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiBy: propietario que crea un ENSAYO desde /essais (sin anti-bots ni plazos; nunca desde la web pública)
     ensure_booking_schema();
@@ -852,6 +870,14 @@ function booking_create(array $in, ?array $essaiBy = null): array {   // $essaiB
     if ($promo) q('UPDATE bookings SET promo_code=?, promo_c=? WHERE ref=?', [$pcode, $disc, $ref]);
     if (gw_is_test()) q('UPDATE bookings SET is_test=1 WHERE ref=?', [$ref]);   // claves de TEST de Payzone: nace marcada como prueba
     } catch (Throwable $e) { if ($promo) promo_release($ref); throw $e; }
+    /* deux clients au même instant sur le même logement : la réservation la plus récente (id plus grand) laisse les dates, avant tout paiement */
+    if ($p['kind'] === 'acc') {
+        $me = booking_get($ref);
+        if ($me && acc_race_lost($me)) {
+            q("UPDATE bookings SET status='expired', note='Dates prises au même moment', updated_at=? WHERE ref=?", [now_utc(), $ref]); if ($promo) promo_release($ref);
+            throw new BookingError('Ce logement vient d\'être réservé par quelqu\'un d\'autre sur ces dates.', 409, ['code' => 'dates']);
+        }
+    }
     /* deux clients au même instant : celui dont la réservation est la plus récente laisse la place */
     if ($p['kind'] === 'exc') {
         $xs = doc_get('exc', (string)$p['item_id']); $me = booking_get($ref);
