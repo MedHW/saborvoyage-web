@@ -352,12 +352,12 @@ window.CalSrc=function(s){
 function exFix(x,m){
   if(+x.g>0&&m!=='priv')return null;
   if(x.pe==null||x.pe===''||!(+x.pe>=0))return null;
-  return {incl:Math.max(1,Math.min(20,Math.round(+x.pn)||1)),extra:+x.pe};
+  return {incl:Math.max(1,Math.min(20,Math.round(+x.pn)||1)),extra:+x.pe,min:m==='priv'&&+x.pmin>=1?Math.round(+x.pmin):1};
 }
 function eprice(x,m,d){
   const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct,f=exFix(x,m);
   const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to),cut=n=>on?Math.round(n*(100-v)/100):n;
-  const r={base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra)}:null};
+  const r={base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra),min:f.min}:null};
   /* offre flash (flash.js) : la meilleure remise, sans cumul avec la promotion fixe ; même règle que exc_price() côté serveur */
   const fl=d&&window.Flash?Flash.eprice(base,d,x.id,r.pct,r.price):null;
   if(fl){const k=fl.pct;r.pct=k;r.price=fl.price;r.flash=fl.id;r.label='';if(f)r.fix={incl:f.incl,extra:Math.round(f.extra*(100-k))/100}}
@@ -369,7 +369,7 @@ function etotal(x,m,d,n){
   const k=Math.max(0,n-e.fix.incl);return {...e,fix:{...e.fix,n:k},total:e.price+k*e.fix.extra};
 }
 /* « Prix pour 1 à 2 personnes » et « 200 MAD par voyageur supplémentaire » : deux textes courts, traduits par règle. */
-function fixTxt(f,cap){return (cap?'Prix pour ':'pour ')+(f.incl>1?'1 à '+f.incl+' personnes':'1 personne')}
+function fixTxt(f,cap){return (cap?'Prix pour ':'pour ')+(f.min>1&&f.incl<=f.min?f.incl+' personnes':f.incl>1?'1 à '+f.incl+' personnes':'1 personne')}
 function fixNote(f){return '<span>'+fixTxt(f,1)+'</span> · <span>'+money(f.extra)+' par voyageur supplémentaire</span>'}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
 window.K={eprice,etotal,fixTxt,fixNote,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};
