@@ -282,6 +282,7 @@ function team_route(array $u, string $path, string $method): never {
                 if (($ta = q('SELECT * FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) {   // accès application jumeau : il suit le nouveau rôle, ou se ferme si le nouveau rôle n'existe pas dans l'application
                     app_revoke_all((int)$ta['id']);
                     if ($_POST['role'] === 'gestion') q("UPDATE cal_users SET role='coord', cals=?, level=?, tasks=?, cico=?, gs=?, scope='', pw_req='', active=1 WHERE id=?", [TWIN_GESTION_APP['cals'], TWIN_GESTION_APP['level'], TWIN_GESTION_APP['tasks'], TWIN_GESTION_APP['cico'], TWIN_GESTION_APP['gs'], $ta['id']]);
+                    elseif ($_POST['role'] === 'owner') q("UPDATE cal_users SET role='boss', cals=?, level=?, tasks=?, cico=?, gs=?, scope='', pw_req='', active=1 WHERE id=?", [TWIN_OWNER_APP['cals'], TWIN_OWNER_APP['level'], TWIN_OWNER_APP['tasks'], TWIN_OWNER_APP['cico'], TWIN_OWNER_APP['gs'], $ta['id']]);
                     elseif ($_POST['role'] === 'reception') q("UPDATE cal_users SET role='boss', cals='tr,ex,ac', level='edit', tasks=0, cico=0, gs=0, scope='', pw_req='', active=1 WHERE id=?", [$ta['id']]);
                     else q('UPDATE cal_users SET active=0 WHERE id=?', [$ta['id']]);
                 } audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
@@ -394,6 +395,10 @@ function team_route(array $u, string $path, string $method): never {
             if ($g === 'admin' || $g === 'support' || $g === 'reception' || $g === 'gestion') {
                 $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : null;
                 q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : ($g === 'reception' ? 'reception' : ($g === 'gestion' ? 'gestion' : 'viewer')), pw_hash($pw), $now, $sc]);
+                if ($g === 'admin') {   // propriétaire créé par un propriétaire : même personne dans l'application (direction complète, sans onglet Admin), même identifiant et même clé
+                    $ua = $un . '.app'; $T = TWIN_OWNER_APP;
+                    if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,cico,gs) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), $T['cals'], $T['level'], $T['tasks'], 'boss', '', $now, $T['cico'], $T['gs']]);
+                }
                 if ($g === 'gestion') {   // même personne dans l'application : coordination limitée à ce que Gestion ouvre sur le web, même identifiant et même clé
                     $ua = $un . '.app'; $T = TWIN_GESTION_APP;
                     if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,cico,gs) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), $T['cals'], $T['level'], $T['tasks'], 'coord', '', $now, $T['cico'], $T['gs']]);

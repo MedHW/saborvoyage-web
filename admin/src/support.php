@@ -39,7 +39,7 @@ function rcp_pair_off(array $c): bool {
     return $r && (!(int)$r['active'] || !in_array($r['role'], ['reception', 'gestion', 'owner'], true));
 }
 /** Comptes qui existent des deux côtés (administration web + application) avec le même identifiant et la même clé : « <utilisateur> » et « <utilisateur>.app ». Chauffeurs, ménage, etc. : application seulement. */
-const TWIN_ROLES = ['reception', 'gestion'];
+const TWIN_ROLES = ['reception', 'gestion', 'owner'];   // owner : un propriétaire créé par un autre propriétaire (31-déc) ; les deux propriétaires d'origine gardent leur lien propre (APP_OWNER_ADMIN)
 /** Compte web (table users) lié à cet accès de l'application, si c'est un jumeau ; sinon null. */
 function twin_web(array $c): ?array {
     $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return null;
@@ -51,6 +51,8 @@ function twin_app(array $u): ?array {
     if (!in_array($u['role'] ?? '', TWIN_ROLES, true)) return null;
     $c = q('SELECT * FROM cal_users WHERE username=?', [$u['username'] . '.app'])->fetch(); return $c ?: null;
 }
+/** Droits de l'accès application d'un propriétaire créé dans Équipe : direction complète (importes compris, comme son administration) ; pas d'onglet Admin dans l'app (il est réservé aux deux propriétaires d'origine). */
+const TWIN_OWNER_APP = ['cals' => 'tr,ex,ac', 'level' => 'edit', 'tasks' => 1, 'cico' => 0, 'gs' => 0];
 /** Droits de départ de l'accès application d'une personne « Gestion » : exactement ce que Gestion ouvre sur le web (calendriers trajets, excursions, logements ; attribuer les chauffeurs ; Guesser).
  *  Confirmer check-in/out et tâches : ouverts (décision de Mohamed, 31-déc). Argent, Admin : fermés (à demander à Mohamed avant d'ouvrir). */
 const TWIN_GESTION_APP = ['cals' => 'tr,ex,ac', 'level' => 'edit', 'tasks' => 1, 'cico' => 1, 'gs' => 1];

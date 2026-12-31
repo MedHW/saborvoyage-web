@@ -235,7 +235,7 @@ function app_logout(): void {
 function app_login_name(string $un, string $pw): string {
     ensure_app_schema();
     $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
-    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role IN ('reception','gestion') AND active=1", [$ul])->fetch())) {
+    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND active=1 AND (role IN ('reception','gestion') OR (role='owner' AND EXISTS (SELECT 1 FROM cal_users c WHERE c.username=? AND c.role='boss')))", [$ul, $ul . '.app'])->fetch())) {
         $un = $ul . '.app';
         /* un solo usuario y una sola clave : si la clave vale en el administrador, el acceso de la app se pone al día solo */
         if ($pw !== '' && pw_ok($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {

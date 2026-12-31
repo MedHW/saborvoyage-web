@@ -1243,7 +1243,7 @@ foreach (['gestion' => ['rg_gestion', []], 'admin' => ['rg_owner', []], 'driver'
     $web = $real($un, $RP); $webOk = $web !== null && $web->go("$A/")[0] === 200;
     app($un, null, $RP); $appOk = $code === 200; $calOk = (function () use ($un, $RP) { web($un, null, $RP); global $code; return $code === 302; })();
     $rows[$role] = [$webOk, $appOk];
-    $needWeb = in_array($role, ['gestion', 'reception', 'support', 'admin'], true); $needApp = in_array($role, ['gestion', 'reception', 'coord', 'boss', 'driver', 'clean'], true);
+    $needWeb = in_array($role, ['gestion', 'reception', 'support', 'admin'], true); $needApp = in_array($role, ['gestion', 'reception', 'coord', 'boss', 'driver', 'clean', 'admin'], true);
     ok($webOk === $needWeb, "recorrido real · $role: admin web " . ($webOk ? 'entra' : 'no entra') . ' (esperado ' . ($needWeb ? 'sí' : 'no') . ')');
     ok($appOk === $needApp, "recorrido real · $role: app " . ($appOk ? 'entra' : 'no entra') . ' (esperado ' . ($needApp ? 'sí' : 'no') . ')');
     if ($appOk && !in_array($role, ['boss'], true)) { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403 || ($role === 'reception' && $c === 200), "recorrido real · $role: pestaña Admin de la app " . ($c === 403 ? 'cerrada' : 'solo recepción por enlace')); }
@@ -1271,6 +1271,15 @@ $tkj = $jf->csrf("$A/users/a/$gidp"); $X = ['_hdr' => ['X-Fetch: 1']];
 app('gemela', null, 'gemela-nueva-88'); ok($code !== 200, 'clave en la ficha · la clave vieja ya no vale'); app('gemela', null, 'otra-clave-nueva-5'); ok($code === 200, 'clave en la ficha · la nueva vale en la app'); ok(pw_ok('otra-clave-nueva-5', q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash']) && !str_contains(q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash'], 'otra-clave'), 'clave en la ficha · se guarda solo la huella cifrada, nunca en claro');
 foreach (['gestor', 'recep', 'lector'] as $as) { [$c] = admin($as)->go("$A/users/a/$gidp", ['do' => 'setpw', 'password' => 'intruso-clave-12', 'csrf' => 'x'] + $X); ok($c === 403 && pw_ok('otra-clave-nueva-5', q('SELECT pass_hash FROM users WHERE id=?', [$gidp])->fetch()['pass_hash']), "clave en la ficha · $as no puede cambiarla ($c)"); }
 [, $nf] = $jf->go("$A/users/new?role=gestion"); preg_match('/<input[^>]*name="password"[^>]*>/', $nf, $pm); ok(isset($pm[0]) && substr_count($pm[0], 'value=') === 1 && preg_match('/value="[A-Za-z0-9]{10}"/', $pm[0]) === 1, 'alta · el campo de clave trae la clave generada (un solo atributo value; antes salía vacío)');
+/* propietario creado por un propietario (31-dic): entra también en la app con el mismo usuario y clave, como dirección, sin pestaña Admin ni nada de más ; los dos propietarios de origen no cambian */
+$ot = q("SELECT * FROM cal_users WHERE username='rg_owner.app'")->fetch(); ok($ot && $ot['role'] === 'boss' && $ot['cals'] === 'tr,ex,ac' && $ot['level'] === 'edit', 'propietario nuevo · tiene su acceso de app (dirección) con el mismo usuario');
+[$c] = app('rg_owner', null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, 'propietario nuevo · en la app: sin pestaña Admin (reservada a los dos propietarios de origen)');
+[$c] = app('rg_owner', null, $RP)->go("$C/app/api/feed", ['_json' => true]); ok($c === 403, "propietario nuevo · no abre el Accueil del día ni el Guesser de la app ($c)");
+$ro = $uid('users', 'rg_owner'); $own->go("$A/users/a/$ro", ['do' => 'toggle', 'csrf' => $own->csrf("$A/users/a/$ro")]); app('rg_owner', null, $RP); ok($code !== 200, 'propietario nuevo · desactivado en el admin: fuera también de la app');
+$own->go("$A/users/a/$ro", ['do' => 'toggle', 'csrf' => $own->csrf("$A/users/a/$ro")]); app('rg_owner', null, $RP); ok($code === 200, 'propietario nuevo · reactivado: vuelve a entrar');
+$own->go("$A/users/a/$ro", ['do' => 'role', 'role' => 'viewer', 'csrf' => $own->csrf("$A/users/a/$ro")]); app('rg_owner', null, $RP); ok($code !== 200, 'propietario nuevo · si deja de ser propietario, la app se cierra');
+$ob = admin('gestor'); [$c] = $ob->go("$A/users/c/" . (int)$ot['id'], ['do' => 'rank', 'rank' => 'driver', 'csrf' => 'x']); ok($c === 403 && q("SELECT role FROM cal_users WHERE username='rg_owner.app'")->fetch()['role'] === 'boss', 'propietario nuevo · nadie le baja el rango desde la app');
+foreach (['mohamed'] as $so) { app($so); ok($code === 200, 'propietario nuevo · Mohamed (origen) sigue entrando igual en la app'); }
 /* chóferes y limpieza: solo la app; el admin web no los reconoce */
 foreach (['chofer', 'otro'] as $dv) { $wn = new Nav; $wn->go("$A/login", ['csrf' => $wn->csrf("$A/login"), 'username' => $dv, 'password' => PW]); ok($wn->go("$A/")[0] !== 200, "cuenta única · $dv no entra en el admin web"); }
 
