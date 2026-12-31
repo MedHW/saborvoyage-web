@@ -89,7 +89,7 @@ function info(o){if(!g.K)return null;
   else if(o.cat==='trf'){const v=(SV.fleet||[]).find(f=>f.id===o.item);t=v?v.n:T('Transferts');h='transferts';im=IMG.trf}
   else{t=T('Voiture avec chauffeur privé');h='chauffeur-prive';im=IMG.chauf}
   if(o.img)im=/^\//.test(o.img)?o.img:(/^img\//.test(o.img)?o.img:K.img(o.img));
-  return {t:t,lb:o.label||'',href:PRE+'/'+h,img:im,cat:o.cat};
+  return {t:t,st:(o.cat==='acc'&&!o.label?(K.findAcc(o.item)||{}).name:'')||t,lb:o.label||'',href:PRE+'/'+h,img:im,cat:o.cat};
 }
 function when(o){
   try{const f=new Intl.DateTimeFormat(LOC(),{day:'numeric',month:'short',timeZone:'UTC'}),a=new Date(o.from+'T12:00:00Z'),b=new Date(o.to+'T12:00:00Z');
@@ -132,7 +132,7 @@ function spin(){
 function band(){
   const el=document.getElementById('flashband');if(!el)return;
   if(!OFF.length){el.hidden=true;el.innerHTML='';last='';clearInterval(rot);document.documentElement.classList.remove('has-fb');return}
-  const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><img class="fl-md" src="'+E(th(x.i.img))+'" data-o="'+E(x.i.img)+'" alt="" decoding="async" onerror="if(this.dataset.o&&this.src.indexOf(this.dataset.o)<0)this.src=this.dataset.o"><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
+  const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><img class="fl-md" src="'+E(th(x.i.img))+'" data-o="'+E(x.i.img)+'" alt="" decoding="async" onerror="if(this.dataset.o&&this.src.indexOf(this.dataset.o)<0)this.src=this.dataset.o"><span class="fl-t notranslate">'+E(x.i.st)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
   const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog" aria-label="'+T('Opportunités flash')+'"><span>'+T('Opportunités flash')+'</span><span class="fl-sh notranslate" aria-hidden="true">Flash</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
   if(html!==last){el.innerHTML=html;last=html;if(cur>=OFF.length)cur=0;show(cur,true);spin();
     const tw=el.querySelector('.fl-tw');tw.addEventListener('mouseenter',()=>hold=true);tw.addEventListener('mouseleave',()=>hold=false);tw.addEventListener('focusin',()=>hold=true);tw.addEventListener('focusout',()=>hold=false)}
