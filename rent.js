@@ -73,14 +73,14 @@ function search(){
   if(!L.length||!airs().length)return '<div class="wrap rc-pg"><h1>Location de voitures</h1><p class="rc-sub">Écrivez-nous sur WhatsApp : nous vous réservons une voiture.</p><p><a class="btn wa" href="'+esc(manager().wa)+'" target="_blank" rel="noopener">Écrire sur WhatsApp</a></p></div>';
   if(!airs().some(a=>a.id===R.air))R.air=airs()[0].id;
   return '<div class="wrap rc-pg"><header class="rc-head">'+MARK+'<h1>Location de voitures</h1><p class="rc-sub">Elle vous attend à l\'aéroport.</p></header>'+finder()+incl()
-   +'<section class="rc-list">'+L.map(c=>'<article class="rc-car"><div class="rc-ph"><img src="'+pic(CATS[c.id][1][0])+'" alt="" width="800" height="334" loading="lazy"></div><div><h2>'+CATS[c.id][0]+'</h2><p class="rc-sp"><span class="notranslate">'+esc(names(c.id))+'</span> <span>ou similaire</span></p><p class="rc-sp">'+places(c)+'</p></div>'+gears(c)+'</article>').join('')+'</section>'+credits()+'</div>';
+   +'<section class="rc-list">'+L.map(c=>'<article class="rc-car"><div class="rc-ph"><img src="'+pic(CATS[c.id][1][0])+'" alt="" width="800" height="334" loading="lazy"></div><div><h2>'+CATS[c.id][0]+'</h2><p class="rc-sp"><span class="notranslate">'+esc(names(c.id))+'</span> <span>ou similaire, selon disponibilité</span></p><p class="rc-sp">'+places(c)+'</p></div>'+gears(c)+'</article>').join('')+'</section>'+credits()+'</div>';
 }
 /* ---------- réservation ---------- */
 function sums(){const p=rate(catOf(R.cat),R.gear)*days(),dd=window.Promo?Promo.disc(p,'rent',R.pay):0;return {p,dd,S:K.split(p,dd,R.pay),dep:K.split(p,dd,'dep').dep}}
 const row=(a,b,cl)=>'<p class="trow'+(cl||'')+'"><span>'+a+'</span><span>'+b+'</span></p>';
 function sumBox(c){
   const {p,dd,S}=sums(),a=airs().find(x=>x.id===R.air);
-  return '<aside class="ch-sum"><h3>Votre réservation</h3>'+row('Voiture','<span>'+CATS[c.id][0]+'</span>, <span>'+(R.gear==='m'?'Manuelle':'Automatique')+'</span>')+row('Prise en charge',esc(a.name))
+  return '<aside class="ch-sum"><h3>Votre réservation</h3>'+row('Voiture','<span>'+CATS[c.id][0]+'</span>, <span>'+(R.gear==='m'?'Manuelle':'Automatique')+'</span>')+'<p class="rc-sim"><span class="notranslate">'+esc(names(c.id))+'</span> <span>ou similaire, selon disponibilité</span></p>'+row('Prise en charge',esc(a.name))
    +row('Départ',esc(dfr(R.d1))+' · '+esc(R.h1))+row('Retour',esc(dfr(R.d2))+' · '+esc(R.h2))+row('Durée',jours(days()))+(R.seat?row('Sièges bébé',R.seat):'')
    +'<div class="ch-due">'+row(payAmt(rate(c,R.gear))+' × '+days(),payAmt(p))+(dd?row('Remise (code promo)','−'+payAmt(dd)):'')+row('Total',payAmt(S.net))+K.dueBox(S,'k-duebox tduebox','Reste à payer sur place')+'</div>'
    +'<button class="btn ch-cta" data-rc-pay>'+IC.lock+'<span>Réserver maintenant</span></button><p class="ch-secure">'+IC.lock+' <span>Paiement sécurisé par Payzone</span></p></aside>';
@@ -89,7 +89,7 @@ function book(){
   const c=catOf(R.cat),cf=conf(),t=R.c,L=CATS[c.id][1];if(!L.includes(R.mod))R.mod=L[0];
   const {S,dep}=sums();
   if(window.Promo)Promo.attach({kind:'rent',email:()=>R.c.mail,redraw:()=>page()});
-  return '<div class="wrap rc-pg rc-bk"><p class="rc-back"><a href="/location-voitures">Toutes les voitures</a></p><header class="rc-head"><h1>'+CATS[c.id][0]+'</h1><p class="rc-sub"><span class="notranslate">'+esc(names(c.id))+'</span> <span>ou similaire</span> · <span>'+places(c)+'</span></p></header>'
+  return '<div class="wrap rc-pg rc-bk"><p class="rc-back"><a href="/location-voitures">Toutes les voitures</a></p><header class="rc-head"><h1>'+CATS[c.id][0]+'</h1><p class="rc-sub"><span class="notranslate">'+esc(names(c.id))+'</span> <span>ou similaire, selon disponibilité</span> · <span>'+places(c)+'</span></p></header>'
    +'<div class="ch-book"><div class="ch-form"><div class="rc-gal"><img src="'+pic(R.mod)+'" alt="'+esc(MODEL[R.mod])+'" width="800" height="334">'+(L.length>1?'<div class="rc-mods notranslate">'+L.map(m=>'<button type="button" data-rm="'+m+'" aria-pressed="'+(m===R.mod)+'">'+esc(MODEL[m])+'</button>').join('')+'</div>':'')+'</div>'
    +gears(c,R.gear)+finder()
    +'<div class="rc-rows"><div class="rc-row"><div><b>Livraison et reprise</b><small>À l\'aéroport choisi</small></div><span>Gratuit</span></div>'

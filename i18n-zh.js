@@ -966,7 +966,7 @@ I18N.addX({
 "SUV":"SUV",
 "Familiale":"家庭型",
 "Minibus":"小巴",
-"ou similaire":"或同级车型",
+"ou similaire, selon disponibilité":"或同级车型，视供应情况而定",
 "Boîte de vitesses":"变速箱",
 "Manuelle":"手动挡",
 "Automatique":"自动挡",

@@ -42,7 +42,7 @@ let timer=0;
 function page(ref,k){
   const V=document.getElementById('view');let n=0;clearTimeout(timer);
   const shell=(ic,h,body,cls)=>{V.innerHTML='<div class="wrap tp"><section class="tcard tdone '+(cls||'')+'"><div class="k-tick" aria-hidden="true">'+ic+'</div><h2>'+h+'</h2>'+body+'</section></div>'};
-  const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b>'+(d.code?'<br>Code <b>'+esc(d.code)+'</b>':'')+'<br>'+esc(d.label)+'</p>';
+  const recap=d=>'<p>Référence <b>'+esc(d.ref)+'</b>'+(d.code?'<br>Code <b>'+esc(d.code)+'</b>':'')+'<br>'+esc(d.label)+(d.car?'<br><span class="notranslate">'+esc(d.car)+'</span> <span>ou similaire, selon disponibilité</span>':'')+'</p>';
   const docs=d=>(d.invoices&&d.invoices.length)?'<div class="tdone-docs">'+d.invoices.map(i=>'<a class="btn" href="'+esc(i.url)+'" target="_blank" rel="noopener" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>'+(i.type==='AV'?'Télécharger l\'avoir':'Télécharger ma facture')+'</span><small>'+esc(i.n)+' · PDF</small></a>').join('')+'</div>':'';
   const ctr=d=>d.contract?'<div class="tdone-docs"><a class="btn" href="'+esc(d.contract)+'" target="_blank" rel="noopener" download><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>Télécharger mon contrat</span><small>PDF</small></a></div>':'';
   const back='<a class="btn" href="/">Retour à l\'accueil</a>';

@@ -966,7 +966,7 @@ I18N.addX({
 "SUV":"SUV",
 "Familiale":"ファミリー",
 "Minibus":"ミニバス",
-"ou similaire":"または同等車種",
+"ou similaire, selon disponibilité":"または同等車種（空車状況による）",
 "Boîte de vitesses":"トランスミッション",
 "Manuelle":"マニュアル",
 "Automatique":"オートマ",
