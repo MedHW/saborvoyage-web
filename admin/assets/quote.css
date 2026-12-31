@@ -1,8 +1,4 @@
-/* Trajet sur mesure : formulaire court à gauche, liens à droite. */
-.dc.qu{max-width:1180px}.qu-in{margin:6px 0 20px;color:var(--mute)}.qu-g{display:grid;gap:28px}.qu-g>section>h2{margin-top:0}
-.qu-p input{font-size:24px!important;font-weight:650;height:58px}
-.qu-lg{border:0;margin:0;padding:0}.qu-lg legend{padding:0;margin-bottom:6px;font-size:inherit}.qu-lg div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.qu-lg label{position:relative;display:block}.qu-lg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}.qu-lg span{display:grid;place-items:center;min-height:46px;border:1px solid var(--line);border-radius:8px;font-weight:600}.qu-lg input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff}.qu-lg input:focus-visible+span{outline:3px solid #3b82f6;outline-offset:2px}
+/* Liens de paiement, dans « Réservations externes ». */
 .qu-l{list-style:none;margin:0;padding:0;display:grid;gap:10px}.qu-r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.qu-r.new{border:2px solid var(--ink)}.qu-r.dim>*{opacity:.62}
 .qu-t b{display:block;line-height:1.3}.qu-t span{color:var(--mute);font-size:14.5px}.qu-r strong{white-space:nowrap}.qu-a{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}.qu-a code{flex:1 1 100%;font-size:14px;overflow-wrap:anywhere;color:var(--mute);background:none;padding:0}.qu-a form{margin:0}.qu-a .sv-btn{min-height:44px}
-@media(min-width:1080px){.qu-g:has(.qu-f){grid-template-columns:minmax(0,500px) minmax(0,1fr);align-items:start}}
-@media(max-width:560px){.qu-lg div{grid-template-columns:1fr 1fr}.qu-r{grid-template-columns:1fr auto}.qu-t{grid-column:1/-1}}
+@media(max-width:560px){.qu-r{grid-template-columns:1fr auto}.qu-t{grid-column:1/-1}}
