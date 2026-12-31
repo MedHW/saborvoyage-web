@@ -1117,6 +1117,27 @@ function doc_all(): array {
     if (!migr_fresh()) { doc_migrate_all(); migr_mark(); }
     return doc_all_read();
 }
+/* Coralia : la photo du salon passe en premier (avant la terrasse avec la voiture). Une seule fois (marqueur « coralia_first »). */
+function coralia_first_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['coralia_first'])->fetch()) return;
+        $d = doc_get('acc', 'coralia');
+        $n = 0;
+        if (is_array($d)) {
+            $d['cover'] = 'p157';
+            foreach (($d['units'] ?? []) as $i => $u) {
+                $ph = array_values(array_filter((array)($u['ph'] ?? []), fn($x) => $x !== 'p157'));
+                if ($i === 0) $d['units'][$i]['ph'] = array_merge(['p157'], $ph);
+            }
+            doc_put('acc', 'coralia', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['coralia_first', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('coralia_first_migrate: ' . $e->getMessage()); }
+}
+
 function doc_migrate_all(): void {
     mad_migrate();
     mail_migrate();
@@ -1136,6 +1157,7 @@ function doc_migrate_all(): void {
     sp_limoune_pv_migrate();
     sp_limoune_ov_migrate();
     exc_sunset_ph_migrate();
+    coralia_first_migrate();
     exc_ballon_migrate();
     exc_ourika_migrate();
     exc_soldout_migrate();

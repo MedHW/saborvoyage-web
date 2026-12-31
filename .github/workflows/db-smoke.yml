@@ -185,6 +185,8 @@ jobs:
         run: php admin/tests/exc_min_test.php
       - name: Excursions (Les Trois Vallées ajoutée une seule fois, minimum 2)
         run: php admin/tests/exc_tv_test.php
+      - name: Logements (Coralia : le salon passe en premier, une seule fois)
+        run: php admin/tests/coralia_first_test.php
       - name: Excursions (Kik normal, Trois Vallées en offre flash −30 % jusqu'au 6 janvier)
         run: php admin/tests/exc_tv_flash_test.php
       - name: Excursions (cooking class et Merzouga ajoutées une seule fois)
