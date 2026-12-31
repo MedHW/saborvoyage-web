@@ -43,6 +43,8 @@ jobs:
         run: php admin/tests/transfer_places.php
       - name: Supplément hôtels de luxe (transferts)
         run: php admin/tests/lux_test.php && node tests/lux-parity.js
+      - name: Courbe de prix des transferts
+        run: php admin/tests/curve_test.php && node tests/curve-parity.js
       - name: Offres flash (prix du serveur, droits, même prix que le site)
         run: php admin/tests/flash_test.php && node tests/flash-parity.js
       - name: Permisos y cruces de permisos, con cada rol
