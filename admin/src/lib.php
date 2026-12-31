@@ -1086,7 +1086,38 @@ function exc_tv_flash_migrate(): void {
 }
 
 /* ---------- Documentos ---------- */
+/* ---------- Carga: marcadores en admin/storage (cerrado al público) ----------
+   Cada visita a la ficha de un cliente leía 50 marcadores de migración en la base. Ahora, una vez comprobados, se anota en un archivo
+   (válido 5 min y solo para esta versión del código y esta base) y las visitas siguientes no repiten esa comprobación.
+   Cualquier escritura de un documento (doc_put / doc_del) lo borra: lo que cambia el equipo se revisa de nuevo enseguida. */
+function store_dir(): string { return root_dir() . '/storage'; }
+/** Los marcadores y la copia del catálogo solo se usan en el servidor web: las pruebas y los procesos de línea de comandos (varias bases con el mismo nombre) siempre comprueban todo. */
+function store_on(): bool { return PHP_SAPI !== 'cli' || getenv('SV_STORE') === '1'; }
+function store_key(): string { return substr(md5((string)(cfg()['dsn'] ?? '') . (essai_env() ? 'e' : 'r')), 0, 10); }
+function migr_file(): string { return store_dir() . '/migr-' . store_key() . '.ok'; }
+function migr_print(): string { return (string)(@filemtime(__FILE__) ?: 0) . ':' . (string)(@filesize(__FILE__) ?: 0) . ':' . (string)(@filemtime(__DIR__ . '/chauf.php') ?: 0); }
+function migr_fresh(): bool {
+    if (!store_on()) return false;
+    $f = migr_file();
+    return is_file($f) && time() - (int)@filemtime($f) < 300 && @file_get_contents($f) === migr_print();
+}
+function migr_mark(): void { if (store_on()) @file_put_contents(migr_file(), migr_print(), LOCK_EX); }
+/** ¿Toca ejecutar una comprobación «de una sola vez» (siembras y migraciones al final de la petición)? Sí si no se hizo en la última hora o si cambió el código.
+ *  Se anota al decidir (antes de ejecutarla), para que mil visitas a la vez no la repitan mil veces. */
+function hourly(string $name): bool {
+    if (!store_on()) return true;
+    $f = store_dir() . '/h-' . $name . '-' . store_key() . '.ok'; $fp = migr_print();
+    if (is_file($f) && time() - (int)@filemtime($f) < 3600 && @file_get_contents($f) === $fp) return false;
+    @file_put_contents($f, $fp, LOCK_EX);
+    return true;
+}
+function migr_forget(): void { @unlink(migr_file()); @unlink(store_dir() . '/cat-' . store_key() . '.json'); }
+
 function doc_all(): array {
+    if (!migr_fresh()) { doc_migrate_all(); migr_mark(); }
+    return doc_all_read();
+}
+function doc_migrate_all(): void {
     mad_migrate();
     mail_migrate();
     brand_migrate();
@@ -1117,6 +1148,8 @@ function doc_all(): array {
     exc_fix900_att_migrate();
     geo_seed_migrate();
     if (function_exists('chauf_prices_migrate')) chauf_prices_migrate();
+}
+function doc_all_read(): array {
     $o = array_fill_keys(KINDS, []);
     foreach (q('SELECT kind,id,ord,data FROM docs ORDER BY ord, id')->fetchAll() as $r) {
         $d = json_decode($r['data'], true);
@@ -1144,10 +1177,30 @@ function doc_put(string $k, string $id, array $d, string $by): void {
     $ex = q('SELECT 1 FROM docs WHERE kind=? AND id=?', [$k, $id])->fetch();
     if ($ex) q('UPDATE docs SET ord=?, data=?, updated_at=?, updated_by=? WHERE kind=? AND id=?', [$ord, $j, gmdate('Y-m-d H:i:s'), $by, $k, $id]);
     else q('INSERT INTO docs (kind,id,ord,data,updated_at,updated_by) VALUES (?,?,?,?,?,?)', [$k, $id, $ord, $j, gmdate('Y-m-d H:i:s'), $by]);
+    migr_forget();
 }
-function doc_del(string $k, string $id): void { q('DELETE FROM docs WHERE kind=? AND id=?', [$k, $id]); }
+function doc_del(string $k, string $id): void { q('DELETE FROM docs WHERE kind=? AND id=?', [$k, $id]); migr_forget(); }
 
 /** Version publica: sin URLs de calendarios (privadas) ni datos internos. */
+/** Catálogo público ya serializado. Se guarda 30 s en un archivo: miles de visitas leen ese archivo en vez de reconstruir el catálogo (≈60 consultas) cada vez.
+ *  Un solo proceso lo reconstruye (candado); los demás sirven la copia anterior. Sin carpeta escribible: se construye como antes. */
+function catalogue_json(): string {
+    $f = store_dir() . '/cat-' . store_key() . '.json';
+    $build = function () { return json_encode(catalogue(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); };
+    if (!store_on()) return $build();
+    $age = is_file($f) ? time() - (int)@filemtime($f) : PHP_INT_MAX;
+    if ($age < 30) { $j = @file_get_contents($f); if (is_string($j) && $j !== '') return $j; }
+    $lk = @fopen($f . '.lock', 'c');
+    if ($lk && !flock($lk, LOCK_EX | LOCK_NB)) {
+        if ($age < 600 && ($j = @file_get_contents($f)) && $j !== '') { fclose($lk); return $j; }   // otro proceso la rehace: se sirve la anterior
+        flock($lk, LOCK_EX);                                                                             // sin copia anterior: se espera a que termine
+        $j = @file_get_contents($f); if ($j !== false && $j !== '' && time() - (int)@filemtime($f) < 30) { fclose($lk); return $j; }
+    }
+    $j = $build();
+    if ($j !== false && $j !== '' && is_dir(dirname($f)) && is_writable(dirname($f))) { $t = $f . '.' . getmypid() . '.tmp'; if (@file_put_contents($t, $j) !== false) @rename($t, $f); }
+    if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
+    return (string)$j;
+}
 function catalogue(): array {
     $d = doc_all();
     $cal = [];

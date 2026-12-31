@@ -239,12 +239,28 @@ function ical_sync_due(int $maxAge = 900, float $budget = 40): array {
 
 /** Disponibilidad publica de un apartamento (para la ficha del sitio): fechas ocupadas (iCal Airbnb/Booking/terceros, bloqueos manuales,
     reservas del sitio pagadas o en curso de pago) sin origen ni notas, y antiguedad de la ultima lectura. Relee los enlaces si tienen mas de 2 min. */
+/** Relee los calendarios de Airbnb/Booking de un apartamento DESPUÉS de responder al visitante, y solo un proceso a la vez por apartamento.
+ *  Antes cada visita con datos de más de 2 min esperaba esa lectura (hasta 12 s por plataforma) y, con muchas visitas a la vez, todas iban a Airbnb/Booking juntas.
+ *  La comprobación real de fechas al reservar (acc_clash) sigue leyendo el calendario en el momento. */
+function ical_refresh_later(string $key, array $doc, int $minAge): void {
+    $due = false;
+    foreach (ICAL_SRC_IMPORT as $src) if (ical_clean_url((string)($doc['urls'][$src] ?? '')) !== '' && ical_age($doc['sync'][$src]['tried'] ?? null) >= $minAge) $due = true;
+    if (!$due) return;
+    $lk = @fopen(store_dir() . '/ical-' . substr(md5($key), 0, 12) . '.lock', 'c');
+    if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) { if ($lk) fclose($lk); return; }
+    register_shutdown_function(function () use ($key, $minAge, $lk) {
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+        @ignore_user_abort(true);
+        try { ical_sync_unit($key, $minAge); } catch (Throwable $e) {}
+        flock($lk, LOCK_UN); fclose($lk);
+    });
+}
 function avail_public(string $acc, string $unit): array {
     $key = $acc . '--' . $unit;
     $doc = doc_get('cal', $key) ?? [];
     $linked = [];
     foreach (ICAL_SRC_IMPORT as $s) if (ical_clean_url((string)($doc['urls'][$s] ?? '')) !== '') $linked[] = $s;
-    if ($linked) { try { $doc = ical_sync_unit($key, 120) ?: $doc; } catch (Throwable $e) {} }
+    if ($linked) ical_refresh_later($key, $doc, 120);   // la lectura de Airbnb/Booking ya no retiene al visitante ni se repite en paralelo
     $out = [];
     foreach ($doc['blocks'] ?? [] as $k) if (!empty($k['a']) && !empty($k['b']) && $k['b'] > today_ma()) $out[] = ['a' => $k['a'], 'b' => $k['b']];
     $hold = gmdate('Y-m-d H:i:s', time() - 60 * (int)pay_cfg()['hold_minutes']);
@@ -253,7 +269,7 @@ function avail_public(string $acc, string $unit): array {
     $age = null;
     foreach ($linked as $s) { $a = ical_age($doc['sync'][$s]['at'] ?? null); if ($a !== PHP_INT_MAX) $age = max($age ?? 0, $a); else { $age = null; break; } }
     $w = ['first' => today_ma(), 'last' => null];
-    foreach (doc_all()['acc'] as $r) if (($r['id'] ?? '') === $acc) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $unit) $w = acc_window($u);
+    foreach ((doc_get('acc', $acc)['units'] ?? []) as $u) if (($u['id'] ?? '') === $unit) $w = acc_window($u);
     return ['blocks' => $out, 'linked' => $linked, 'age' => $age === null ? null : (int)$age, 'now' => gmdate('c'), 'first' => $w['first'], 'last' => $w['last']];
 }
 
