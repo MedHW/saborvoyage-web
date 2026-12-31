@@ -886,7 +886,7 @@ function planBlock() {
     const route = x.from ? x.from + ' → ' + x.to : x.label || '';
     h += `<section class="crw pl${x.who ? '' : ' need'}"><div class="crh"><time>${esc(x.time || '')}</time><span class="m"><b>${esc(route)}</b><small>${esc([x.client, x.pax ? x.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span>`
       + (lock ? `<span class="flx off">${esc(T(x.locked ? 'pl_lock' : 'pl_run'))}${x.who ? ' · ' + esc(x.who) : ''}</span>`
-        : `<button type="button" class="bt" data-crewop="${esc(x.id)}" aria-expanded="${open}">${x.who ? `<span class="av" style="background:${esc(col(x.who))}">${esc(x.who[0])}</span>${esc(x.who)}` : esc(T('pl_to'))}</button>`) + `</div>`
+        : `<button type="button" class="bt${x.who ? '' : ' go'}" data-crewop="${esc(x.id)}" aria-expanded="${open}">${x.who ? `<span class="av" style="background:${esc(col(x.who))}">${esc(x.who[0])}</span>${esc(x.who)}` : esc(T('pl_to'))}</button>`) + `</div>`
       + (open ? `<div class="ch car">${P.drivers.map(d => `<button type="button" data-crewas="${esc(x.id)}" data-who="${esc(d.name)}" aria-pressed="${x.who === d.name}"><b>${esc(d.name === me ? T('pl_me') + ' · ' + d.name : d.name)}</b></button>`).join('')}${x.who ? `<button type="button" data-crewas="${esc(x.id)}" data-who="">${esc(T('pl_rm'))}</button>` : ''}</div>` : '') + `</section>`;
   });
   return h;
