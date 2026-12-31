@@ -89,7 +89,7 @@ function info(o){if(!g.K)return null;
   else if(o.cat==='trf'){const v=(SV.fleet||[]).find(f=>f.id===o.item);t=v?v.n:T('Transferts');h='transferts';im=IMG.trf}
   else{t=T('Voiture avec chauffeur privé');h='chauffeur-prive';im=IMG.chauf}
   if(o.img)im=/^\//.test(o.img)?o.img:(/^img\//.test(o.img)?o.img:K.img(o.img));
-  return {t:o.label||t,href:PRE+'/'+h,img:im,cat:o.cat};
+  return {t:t,lb:o.label||'',href:PRE+'/'+h,img:im,cat:o.cat};
 }
 function when(o){
   try{const f=new Intl.DateTimeFormat(LOC(),{day:'numeric',month:'short',timeZone:'UTC'}),a=new Date(o.from+'T12:00:00Z'),b=new Date(o.to+'T12:00:00Z');
@@ -143,7 +143,7 @@ function drawer(){
   const rows=OFF.filter(x=>chip==='all'||x.o.cat===chip);
   const h='<div class="fl-sc" data-fl-close></div><aside class="fl-dw" role="dialog" aria-modal="true" aria-labelledby="fl-h"><header><h2 id="fl-h">'+T('Opportunités flash')+'</h2><button type="button" class="fl-x" data-fl-close aria-label="'+T('Fermer')+'">×</button></header>'
    +(cats.length>1?'<div class="fl-ch" role="group">'+['all',...cats].map(c=>'<button type="button" data-fl-chip="'+c+'" aria-pressed="'+(c===chip)+'" class="'+(c===chip?'on':'')+'">'+T(c==='all'?'Tout':CHIP[c])+'<em>'+(c==='all'?OFF.length:OFF.filter(x=>x.o.cat===c).length)+'</em></button>').join('')+'</div>':'')
-   +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E(when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
+   +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E((x.i.lb?x.i.lb+' · ':'')+when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
   const el=document.getElementById('fl-drawer');if(el)el.innerHTML=h;
 }
 function ensure(){
