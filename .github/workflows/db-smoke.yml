@@ -181,6 +181,8 @@ jobs:
         run: php admin/tests/exc_min_test.php
       - name: Excursions (Les Trois Vallées ajoutée une seule fois, minimum 2, offre −30 %)
         run: php admin/tests/exc_tv_test.php
+      - name: Excursions (cooking class et Merzouga ajoutées une seule fois)
+        run: php admin/tests/exc_new3_test.php
       - name: Logements nouveaux (clé iCal, lien exporté, lecture automatique)
         run: php admin/tests/ical_new_unit_test.php
       - name: Logements (avance minimum et date d'ouverture par appartement)
