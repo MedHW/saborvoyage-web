@@ -125,6 +125,7 @@ I18N.addX({
 "Un petit sac pour la nuit":"하룻밤용 작은 가방",
 "Les nuits sont fraîches dans le désert":"사막의 밤은 쌀쌀합니다",
 "De longues routes de montagne":"긴 산길",
+"Ce jour-là, l'atelier a lieu à":"이날 실습은 다음 장소에서 열립니다:",
 "Atelier, ingrédients, thé à la menthe et repas.":"실습, 재료, 민트 티, 식사가 포함됩니다.",
 "Vous mangez ce que vous avez cuisiné":"직접 만든 요리를 맛봅니다",
 "Jour 2":"2일차",

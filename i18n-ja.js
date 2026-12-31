@@ -125,6 +125,7 @@ I18N.addX({
 "Un petit sac pour la nuit":"一泊用の小さなバッグ",
 "Les nuits sont fraîches dans le désert":"砂漠の夜は冷えます",
 "De longues routes de montagne":"長い山道",
+"Ce jour-là, l'atelier a lieu à":"この日の実習の会場は",
 "Atelier, ingrédients, thé à la menthe et repas.":"実習、食材、ミントティー、食事を含みます。",
 "Vous mangez ce que vous avez cuisiné":"作った料理をその場でいただきます",
 "Jour 2":"2日目",
