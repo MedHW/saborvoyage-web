@@ -150,6 +150,12 @@ function promo_home_post(array $u): never {
         audit('promo_campagne', $u, 'promo', (string)$id, $name . ' · ' . pr_offer($camp) . ' · ' . pr_scope($camp['scope']) . ' · ' . $n . ' code(s) générés' . ($unl ? ' · illimité' : '') . ($full ? ' · paiement total obligatoire' : '') . ($partner !== '' ? ' · collaborateur ' . $partner . ' (' . promo_comm_text((int)$comm) . ')' : '') . ($pmail !== '' ? ' · avis à ' . $pmail : '') . ($L ? ' pour la liste « ' . $L['name'] . ' »' : ''));
         pr_redirect('/promos/c/' . $id, $unl ? 'Code créé. Il peut servir un nombre illimité de fois.' : $n . ' code' . ($n > 1 ? 's' : '') . ' généré' . ($n > 1 ? 's' : '') . '. Chacun ne peut servir qu\'une seule fois.');
     }
+    if ($a === 'pause') {
+        $off = !empty($_POST['off']);
+        nt_meta_set('promo_off', $off ? '1' : '0');
+        audit('promo_pause', $u, 'promo', 'all', $off ? 'Tous les codes promo désactivés' : 'Codes promo réactivés');
+        pr_redirect('/promos', $off ? 'Tous les codes promo sont désactivés. Aucun code ne fonctionne tant que vous ne les réactivez pas.' : 'Codes promo réactivés : chaque code est comme avant.');
+    }
     if ($a === 'new_list') {
         $name = s_clean($_POST['name'] ?? '', 80); $auto = ($_POST['kind'] ?? '') === 'auto';
         if ($name === '') pr_redirect('/promos', null, 'Donnez un nom à la liste.');
@@ -192,6 +198,11 @@ function promo_home(array $u): never {
     $opts = '<option value="">—</option>'; foreach ($ls as $l) $opts .= '<option value="' . $l['id'] . '">' . h($l['name']) . '</option>';
     $sc = '<label class="chk"><input type="checkbox" id="pr-all"> <b>Tous les services</b></label>'; foreach (PROMO_SCOPES as $k => $v) $sc .= '<label class="chk"><input type="checkbox" class="pr-sc" name="scope[]" value="' . $k . '"> ' . h($v) . '</label>';
     $sc .= '<script>(function(){var a=document.getElementById("pr-all"),s=document.querySelectorAll(".pr-sc");if(!a)return;a.onchange=function(){s.forEach(function(x){x.checked=a.checked})};s.forEach(function(x){x.onchange=function(){a.checked=[].every.call(s,function(y){return y.checked})}})})()</script>';
+    $off = promo_paused();
+    $pause = $edit ? '<div class="sv-card flat pr-pause">' . ($off ? '<p><b>Tous les codes sont désactivés.</b> Aucun client ne peut en utiliser, y compris les codes des ambassadeurs.</p>' : '<p>Désactivez tous les codes d\'un coup. Les réservations déjà faites ne changent pas.</p>')
+      . pr_form('/promos', '<input type="hidden" name="do" value="pause"><input type="hidden" name="off" value="' . ($off ? '0' : '1') . '"><button class="sv-btn ' . ($off ? '' : 'ghost') . '">' . ($off ? 'Réactiver les codes promo' : 'Désactiver tous les codes promo') . '</button>',
+          $off ? '' : 'Désactiver TOUS les codes promo, y compris ceux des ambassadeurs ? Vous pourrez les réactiver : chaque code reviendra comme avant.') . '</div>'
+      : ($off ? '<p class="hint">Tous les codes promo sont désactivés.</p>' : '');
     $forms = $edit ? '<details class="sv-card flat pr-new"><summary class="sv-btn">Nouvelle campagne de codes</summary>'
       . '<form method="post" action="/promos"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="new_camp">'
       . field('Nom (pour vous)', 'name', 'text', 'required maxlength="100" placeholder="Ex. VIP Noël 2026"')
@@ -217,7 +228,7 @@ function promo_home(array $u): never {
       . '<label class="sv-f"><span>Service</span><select name="skind"><option value="">Tous</option>' . implode('', array_map(fn($k, $v) => '<option value="' . $k . '">' . h($v) . '</option>', array_keys(B_KIND), B_KIND)) . '</select></label>'
       . '<button class="sv-btn">Créer la liste</button></form></details>' : '';
     shell($u, 'promos', 'Codes promo', '<div class="rs"><header class="rs-h"><h1>Codes promotionnels</h1><p>Chaque code est unique, impossible à deviner et ne sert qu\'une seule fois. On crée une <b>campagne</b> (la remise, les services, la date de fin) et le site génère le nombre de codes voulu : vous les donnez à qui vous voulez.</p></header>'
-      . pr_flash_html() . $forms
+      . pr_flash_html() . $pause . $forms
       . '<p><a class="sv-btn ghost" href="/promos/codes">Voir tous les codes et leur utilisation</a></p><h2 class="pr-h">Campagnes</h2>' . $chips . ($camps ?: '<div class="rs-empty"><b>Aucune campagne</b><span>' . ($cat !== '' ? 'Aucune campagne ne concerne ce service.' : 'Créez-en une pour générer vos premiers codes.') . '</span></div>')
       . '</div>' . rs_js());
 }
