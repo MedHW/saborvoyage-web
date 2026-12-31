@@ -849,7 +849,20 @@ I18N.addX({
 "Minivan":"Минивэн",
 "Aït-Ben-Haddou":"Айт-Бен-Хадду",
 "Précédentes":"Назад",
-"Suivantes":"Вперёд"
+"Suivantes":"Вперёд",
+"Lieu":"Место",
+"À votre hôtel ou riad":"От вашего отеля или риада",
+"En groupe ou privée":"Группа или частная",
+"En ligne ou acompte de 30 %":"Онлайн или аванс 30 %",
+"Points forts":"Главное",
+"Itinéraire":"Маршрут",
+"Informations utiles":"Полезная информация",
+"À emporter":"Что взять с собой",
+"Bon à savoir":"Полезно знать",
+"Lieu de rendez-vous":"Место встречи",
+"Ne peuvent pas participer":"Участие невозможно",
+"Interdit sur place":"Запрещено на месте",
+"Voir sur la carte":"Показать на карте",
 });
 })();
 /* location de voitures */

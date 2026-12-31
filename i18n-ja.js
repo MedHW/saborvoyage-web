@@ -849,7 +849,20 @@ I18N.addX({
 "Minivan":"ミニバン",
 "Aït-Ben-Haddou":"アイット・ベン・ハドゥ",
 "Précédentes":"前へ",
-"Suivantes":"次へ"
+"Suivantes":"次へ",
+"Lieu":"場所",
+"À votre hôtel ou riad":"ホテルまたはリヤドまでお迎え",
+"En groupe ou privée":"グループまたはプライベート",
+"En ligne ou acompte de 30 %":"オンライン決済、または30％の前払い",
+"Points forts":"見どころ",
+"Itinéraire":"ルート",
+"Informations utiles":"役立つ情報",
+"À emporter":"持ち物",
+"Bon à savoir":"ご案内",
+"Lieu de rendez-vous":"集合場所",
+"Ne peuvent pas participer":"参加できない方",
+"Interdit sur place":"現地での禁止事項",
+"Voir sur la carte":"地図で見る",
 });
 })();
 /* location de voitures */

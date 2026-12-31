@@ -100,7 +100,7 @@ function tc_login(string $username, string $password): array {
     if (throttled($key)) return [null, 'Trop d\'essais. Patientez un quart d\'heure.'];
     $u = q('SELECT * FROM cal_users WHERE username=? AND active=1', [$un])->fetch();
     if ($u && ($u['pass_hash'] === '' || rcp_pair_off($u))) $u = null; // fiche sans accès (chauffeur sans connexion)
-    $ok = password_verify($password, $u['pass_hash'] ?? '$2y$10$usesomesillystringforsaltuQyMmd0hx0b6gX2n1b8e9o3yCnqXe');
+    $ok = pw_ok($password, $u['pass_hash'] ?? '$2y$10$usesomesillystringforsaltuQyMmd0hx0b6gX2n1b8e9o3yCnqXe');
     note_attempt($key, $u && $ok);
     if (!$u || !$ok) return [null, 'Identifiant ou mot de passe incorrect.'];
     q('UPDATE cal_users SET last_login=? WHERE id=?', [gmdate('Y-m-d H:i:s'), $u['id']]);

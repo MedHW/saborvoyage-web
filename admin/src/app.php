@@ -224,10 +224,10 @@ function app_logout(): void {
 function app_login_name(string $un, string $pw): string {
     ensure_app_schema();
     $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
-    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role='reception' AND active=1", [$ul])->fetch())) {
+    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role IN ('reception','gestion') AND active=1", [$ul])->fetch())) {
         $un = $ul . '.app';
         /* un solo usuario y una sola clave : si la clave vale en el administrador, el acceso de la app se pone al día solo */
-        if ($pw !== '' && password_verify($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {
+        if ($pw !== '' && pw_ok($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {
             q('UPDATE cal_users SET pass_hash=? WHERE id=?', [$ra['pass_hash'], $ca['id']]); app_revoke_all((int)$ca['id']);
         }
     }
@@ -855,23 +855,25 @@ function app_driver_rename(array $by, array $c, string $new): array {
 function app_acct_remove(array $by, array $c): void {
     q("UPDATE cal_users SET active=0, removed_at=?, pw_req='', tg_chat='' WHERE id=?", [gmdate('Y-m-d H:i:s'), (int)$c['id']]);
     app_revoke_all((int)$c['id']); q('DELETE FROM app_push WHERE user_id=?', [(int)$c['id']]); app_rev_bump();
-    if (str_ends_with((string)$c['username'], '.app')) q("UPDATE users SET active=0 WHERE username=? AND role='reception'", [substr((string)$c['username'], 0, -4)]);
+    if (str_ends_with((string)$c['username'], '.app')) q("UPDATE users SET active=0 WHERE username=? AND role IN ('reception','gestion')", [substr((string)$c['username'], 0, -4)]);
     audit('cal_user_supprime', ['id' => $by['id'] ?? null, 'username' => 'cal:' . ($by['username'] ?? 'admin')], 'user', 'cal:' . $c['username'], 'retiré');
 }
 /* ---------- Rangs (26-dic) : propriétaire (4) > direction (3) > réception, coordination (2) > chauffeur, gestionnaires, soutien (1) ----------
    Le propriétaire change le rang de tous ; la direction seulement celui d'un rang STRICTEMENT inférieur au sien, et vers un rang inférieur au sien :
    personne ne se promeut ni ne promeut un autre à son propre niveau. Tout ce qui tient au rang précédent disparaît avec le changement. */
-const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'coord' => 2, 'driver' => 1, 'clean' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
+const ACCT_RANK = ['owner' => 4, 'boss' => 3, 'reception' => 2, 'gestion' => 2, 'coord' => 2, 'driver' => 1, 'clean' => 1, 'stays' => 1, 'tours' => 1, 'support' => 1];
 const ACCT_CAL_TARGETS = ['boss', 'coord', 'driver'];   // rangs vers lesquels un compte de l'application peut passer (les gestionnaires ont une liste d'éléments : leur fiche)
 /** Rang d'un compte de l'application (cal_users) : « owner » pour la propriété et les accès liés à un propriétaire, « reception » pour l'accès .app d'une réceptionniste. */
 function app_acct_kind(array $c): string {
     if (app_acct_protected($c)) return 'owner';
     if (rcp_locked_cal($c)) return 'reception';
+    if (twin_web($c)) return 'gestion';
     return tc_role($c);
 }
 /** Change le rang d'un compte de l'application sans contrôler QUI le demande (appelé après vérification : voir app_acct_rank et Équipe). */
 function app_acct_rank_apply(array $by, array $c, string $new): array {
     if (!in_array($new, ACCT_CAL_TARGETS, true)) return [false, 'rank'];
+    if ((($tw = twin_web($c)) && $tw['role'] === 'gestion')) return [false, 'rank'];   // jumeau de Gestion : le rang web et le rang application ne se séparent jamais ; on change le rôle du compte web
     $id = (int)$c['id']; $name = tc_label($c); $old = app_acct_kind($c);
     if ($old === $new) return [true, ''];
     if ($new === 'driver') foreach (q("SELECT * FROM cal_users WHERE role='driver' AND id<>? AND removed_at=''", [$id])->fetchAll() as $o) if (mb_strtolower(tc_label($o)) === mb_strtolower($name)) return [false, 'dupname'];

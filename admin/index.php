@@ -352,7 +352,7 @@ if ($path === '/login' && $method === 'POST') {
     if (throttled($un)) { audit('login_bloque', null, '', $un); login_alert($un); login_page('Trop de tentatives. Patientez 15 minutes.', $un); }
     $u = q('SELECT * FROM users WHERE username=? AND active=1', [$un])->fetch();
     // mismo coste aunque el usuario no exista (evita enumerar usuarios)
-    $ok = password_verify((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');
+    $ok = pw_ok((string)($_POST['password'] ?? ''), $u['pass_hash'] ?? '$2y$10$abcdefghijklmnopqrstuuF4xYzJ9o6c6l7Z8y1Qb5v5l3k1m1m1m');
     if (!$u || !$ok) { note_attempt($un, false); audit('login_echec', null, '', $un); usleep(400000); login_page('Utilisateur ou mot de passe incorrect.', $un); }
     $rem = !empty($_POST['remember']);
     if ($u['role'] === 'reception') {   // réception : accès limité aux logements, sans argent ni factures → pas de 2FA, session longue

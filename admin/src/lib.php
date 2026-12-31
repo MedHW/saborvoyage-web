@@ -167,6 +167,11 @@ function pw_hash(string $p): string {
     return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
 }
 const PW_MIN = 10;
+/** Vérifie un mot de passe en tolérant les espaces ou sauts de ligne copiés en trop au début ou à la fin (clé collée depuis un message) : seule la version exacte OU la version rognée peut valoir. */
+function pw_ok(string $pw, string $hash): bool {
+    if (password_verify($pw, $hash)) return true;
+    $t = trim($pw); return $t !== $pw && $t !== '' && password_verify($t, $hash);
+}
 function pw_strong(string $p): ?string {
     if (mb_strlen($p) < PW_MIN) return 'Le mot de passe doit contenir au moins ' . PW_MIN . ' caractères.';
     return null;
@@ -440,6 +445,45 @@ function exc_fix900_att_migrate(bool $again = false): void {
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fix900_att_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
     } catch (Throwable $e) { error_log('exc_fix900_att_migrate: ' . $e->getMessage()); }
 }
+/* 31-12-2026 : nouvelle fiche d'excursion (points forts, à emporter, carte). Une seule fois, remplit seulement les champs VIDES
+   avec ce que la fiche disait déjà (jamais de prix, d'offre, de photo ni d'ordre). L'équipe garde la main dans Admin > Contenu. */
+function exc_fiche_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_fiche_1231'])->fetch()) return;
+        $ag = '31.4300, -8.2000';
+        $k = [
+            'essaouira' => ['31.5085, -9.7595', ["Le port et les remparts", "Une coopérative d'huile d'argan", "Temps libre dans la médina blanche"], []],
+            'ouzoud' => ['32.0147, -6.7189', ["Les plus hautes chutes du Maroc", "Descente au pied des chutes avec un guide local", "Déjeuner face aux cascades", "Les singes magots"], ["Chaussures confortables", "Eau", "Protection solaire"]],
+            'ourika' => ['31.2333, -7.6833', ["Un village berbère et son panorama", "Une maison rurale, terrasse sur la vallée", "Déjeuner au bord de la rivière"], []],
+            'aitbenhaddou' => ['31.0472, -7.1292', ["Le col du Tichka, à 2 260 m", "Le ksar classé à l'Unesco", "La route vers Ouarzazate"], []],
+            'chefchaouen' => ['35.1688, -5.2636', ["La médina bleue", "La place Outa el Hammam", "La source de Ras El Maa"], []],
+            'agafay' => [$ag, ["Quad sur les pistes du désert", "Déjeuner marocain sous la tente", "Balade à dromadaire"], []],
+            'agafay-sunset' => [$ag, ["Quad et dromadaire à la tombée du jour", "Dîner marocain sous la tente", "Musique et danses autour du feu"], []],
+            'montgolfiere-agafay' => [$ag, ["Un vol au lever du soleil", "Le désert d'Agafay et l'Atlas à l'horizon", "Prise en charge et retour à votre hébergement"], []],
+            'kik' => ['', ["Pistes de montagne en 4×4", "Villages berbères", "Panorama sur le Haut Atlas"], []],
+            'trois-vallees' => ['', ["Trois vallées de l'Atlas", "Un village berbère", "Déjeuner en chemin"], []],
+            'cooking-class' => ['', ["Le thé à la menthe, versé de haut", "Un tajine préparé de vos mains", "Vous mangez ce que vous avez cuisiné"], []],
+            'merzouga' => ['31.0996, -4.0126', ["Les dunes de l'Erg Chebbi", "Une nuit sous la tente", "Les gorges du Todra", "Aït-Ben-Haddou"], []],
+            'quad-palmeraie' => ['', ["Un circuit en quad dans la Palmeraie", "Briefing, casque et consignes de sécurité", "Avec un guide"], []],
+            'chameau-palmeraie' => ['', ["Une balade à dromadaire entre les palmiers", "Thé d'accueil"], []],
+        ];
+        $n = 0;
+        foreach ($k as $id => [$geo, $hl, $take]) {
+            $d = doc_get('exc', $id);
+            if (!$d) continue;
+            $ch = false;
+            if ($geo !== '' && trim((string)($d['geo'] ?? '')) === '' && ($d['t'] ?? 'exc') !== 'att') { $d['geo'] = $geo; $ch = true; }
+            if ($hl && trim((string)($d['hl'] ?? '')) === '') { $d['hl'] = implode("\n", $hl); $ch = true; }
+            if ($take && trim((string)($d['take'] ?? '')) === '') { $d['take'] = implode("\n", $take); $ch = true; }
+            if ($ch) { doc_put('exc', $id, $d, 'migration'); $n++; }
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_fiche_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_fiche_migrate: ' . $e->getMessage()); }
+}
+
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -689,6 +733,7 @@ function flash_coralia_migrate(): void {
     flash_coralia_fam_run();
     flash_coralia_img_run();
     flash_coralia_np_run();
+    flash_globo_run();
 }
 function flash_coralia_run(): void {
     try {
@@ -755,6 +800,22 @@ function exc_ourika_migrate(): void {
         }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ourika_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
     } catch (Throwable $e) { error_log('exc_ourika_migrate: ' . $e->getMessage()); }
+}
+
+/* Montgolfière d'Agafay : offre flash jusqu'au 2 janvier, formule en groupe seulement (pas de formule privée) à 1 200 MAD, offre à 550 MAD, première des excursions. Une seule fois (marqueur « flash_globo », copie de l'ancienne fiche dans meta « bak_exc_montgolfiere-agafay »). */
+function flash_globo_run(): void {
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['flash_globo'])->fetch()) return;
+        $x = doc_get('exc', 'montgolfiere-agafay');
+        if ($x === null) return;
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_montgolfiere-agafay', json_encode(['g' => $x['g'] ?? null, 'p' => $x['p'] ?? null, 'o' => $x['o'] ?? null])]);
+        $x['g'] = 0; $x['p'] = 1200; $x['o'] = -1;   // un seul prix (1 200 MAD par personne), sans choix privé / groupe
+        doc_put('exc', 'montgolfiere-agafay', $x, 'migration');
+        if (doc_get('flash', 'globo-2027') === null)
+            doc_put('flash', 'globo-2027', ['cat' => 'exc', 'item' => 'montgolfiere-agafay', 'unit' => '', 'from' => '2026-12-31', 'to' => '2027-01-02', 'mode' => 'fix', 'v' => 550.0, 'timer' => true, 'until' => '2027-01-02T23:59',
+                'label' => '', 'on' => true, 'min' => 1, 'pax' => 0, 'tr' => false, 'web' => false, 'fam' => false, 'np' => false, 'img' => '', 'o' => time()], 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['flash_globo', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('flash_globo_run: ' . $e->getMessage()); }
 }
 
 function exc_sunset_ph_migrate(): void {
@@ -911,6 +972,7 @@ function doc_all(): array {
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
+    exc_fiche_migrate();
     exc_fix900_migrate();
     exc_fix900_att_migrate();
     geo_seed_migrate();

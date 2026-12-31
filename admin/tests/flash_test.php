@@ -114,4 +114,14 @@ foreach (['fam' => $base, 'promo_flash' => $base + ['fam_ok' => 1, 'promo' => 'Z
     ok($got === $want, 'réservation : ' . $want . ' refusé par le serveur (obtenu : ' . $got . ')');
 }
 doc_del('flash', 'coralia-2027');
+/* montgolfière : un seul prix (1 200), offre à 550 jusqu'au 2 janvier, première de la liste ; l'ancienne fiche est sauvegardée */
+doc_put('exc', 'montgolfiere-agafay', ['id' => 'montgolfiere-agafay', 'n' => 'Montgolfière', 't' => 'att', 'p' => 1200, 'g' => 900, 'o' => 11], 'test');
+q('DELETE FROM meta WHERE k=?', ['flash_globo']); doc_del('flash', 'globo-2027'); flash_globo_run();
+$gx = doc_get('exc', 'montgolfiere-agafay'); $gf = doc_get('flash', 'globo-2027');
+ok($gx && (float)$gx['g'] === 0.0 && (float)$gx['p'] === 1200.0 && (int)$gx['o'] === -1, 'montgolfière : sans formule groupe/privée, première');
+ok($gf && (float)$gf['v'] === 550.0 && $gf['until'] === '2027-01-02T23:59' && $gf['to'] === '2027-01-02', 'offre flash montgolfière créée');
+$r = exc_price($gx, '2026-12-31', '', '2027-01-01'); ok($r['price_c'] === 55000 && ($r['flash'] ?? '') === 'globo-2027', 'le serveur facture 550 MAD pendant l\'offre');
+$r = exc_price($gx, '2026-12-31', '', '2027-01-03'); ok($r['price_c'] === 120000, 'après le 2 janvier : 1 200 MAD');
+flash_globo_run(); ok((float)doc_get('exc', 'montgolfiere-agafay')['g'] === 0.0, 'migration une seule fois');
+doc_del('flash', 'globo-2027');
 echo $fail ? "\n$fail échec(s)\n" : "\nTout est bon.\n"; exit($fail ? 1 : 0);
