@@ -1178,7 +1178,7 @@ db()->exec('DELETE FROM cv_rev');
 $jf = admin('jefe'); $GP = 'gemela-clave-77'; $nw = $jf->csrf("$A/users/new?role=gestion");
 ok($jf->go("$A/users/new?role=gestion", ['do' => 'create', 'role' => 'gestion', 'name' => 'Gemela Uno', 'username' => 'gemela', 'password' => $GP, 'csrf' => $nw])[0] === 303, 'cuenta única · el propietario crea a una persona Gestion');
 $tw = q("SELECT * FROM cal_users WHERE username='gemela.app'")->fetch();
-ok($tw && $tw['role'] === 'coord' && $tw['cals'] === 'tr,ex,ac' && $tw['level'] === 'edit' && (int)$tw['tasks'] === 0 && (int)$tw['cico'] === 0 && (int)$tw['gs'] === 1, 'cuenta única · el acceso de la app nace con los límites de Gestion (sin tareas ni confirmar check-in/out)');
+ok($tw && $tw['role'] === 'coord' && $tw['cals'] === 'tr,ex,ac' && $tw['level'] === 'edit' && (int)$tw['tasks'] === 1 && (int)$tw['cico'] === 1 && (int)$tw['gs'] === 1, 'cuenta única · el acceso de la app nace con los límites de Gestion (tareas y confirmar check-in/out abiertos, sin importes)');
 $ga = app('gemela', null, $GP); ok($code === 200, "cuenta única · mismo usuario y clave abren la app ($code)");
 [$c, $t] = $ga->go("$C/app/api/day?d=$day"); ok($c === 200 && !preg_match('/777100|7771(?!\d)|secreto@leakmail/', (string)$t), 'cuenta única · la app no muestra importes ni correos');
 [$c] = $ga->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "cuenta única · sin enlace a la administración desde la app ($c)");
@@ -1194,6 +1194,13 @@ $gpost("/users/a/$gid", ['do' => 'role', 'role' => 'gestion']); app('gemela', nu
 /* alta de una persona Gestion antigua sin app: botón de la ficha; con un doblón de nombre no se toca nada */
 $adm('antigua', 'gestion'); $oid = $uid('users', 'antigua'); $gpost("/users/a/$oid", ['do' => 'twin']); ok(q("SELECT role FROM cal_users WHERE username='antigua.app'")->fetch()['role'] === 'coord', 'cuenta única · una cuenta Gestion ya existente recibe su acceso de app con un botón');
 $adm('doblon', 'gestion'); $cu('doblon', 'coord', 'tr', 'edit'); $dd = $uid('users', 'doblon'); $gpost("/users/a/$dd", ['do' => 'twin']); ok(!q("SELECT 1 FROM cal_users WHERE username='doblon.app'")->fetch(), 'cuenta única · con una cuenta de app de igual nombre (doblón) no se crea nada solo');
+/* 31-dic (Mohamed): el acceso de app de Gestion confirma check-in/out y ve las tareas; las cuentas gemelas ya creadas se ponen al día una sola vez, sin tocar nada más */
+$ga2 = app('gemela', null, 'gemela-nueva-88'); [$c, $tj] = $ga2->go("$C/app/api/me", ['_json' => true]); ok(app_cico_ok(q("SELECT * FROM cal_users WHERE username='gemela.app'")->fetch()) && tc_can_tasks(q("SELECT * FROM cal_users WHERE username='gemela.app'")->fetch()), 'cuenta única · Gestion en la app: confirma check-in/out y tiene tareas');
+q("UPDATE cal_users SET tasks=0, cico=0 WHERE username='antigua.app'"); $before = q("SELECT cals,level,gs,role FROM cal_users WHERE username='antigua.app'")->fetch(); db()->exec("DELETE FROM meta WHERE k='twin_gst_v2'"); twin_gst_migrate();
+$aft = q("SELECT * FROM cal_users WHERE username='antigua.app'")->fetch(); ok((int)$aft['tasks'] === 1 && (int)$aft['cico'] === 1 && $aft['cals'] === $before['cals'] && $aft['level'] === $before['level'] && $aft['role'] === 'coord', 'cuenta única · migración: la cuenta gemela existente recibe tareas y check-in/out, nada más');
+$dob = q("SELECT tasks,cico FROM cal_users WHERE username='doblon'")->fetch(); ok((int)$dob['tasks'] === 0 && (int)$dob['cico'] === 0, 'cuenta única · migración: la cuenta de app independiente (doblón) no se toca');
+q("UPDATE cal_users SET tasks=0 WHERE username='antigua.app'"); twin_gst_migrate(); ok((int)q("SELECT tasks FROM cal_users WHERE username='antigua.app'")->fetch()['tasks'] === 0, 'cuenta única · la migración no se repite: un cambio posterior del propietario se respeta');
+[$c] = $ga2->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, 'cuenta única · con tareas y check-in sigue sin pestaña Admin');
 /* entrada de una cuenta recién creada: mayúsculas y espacios en el usuario, clave pegada con espacio o salto de línea, en la app, el calendario y el admin web */
 $nw2 = $jf->csrf("$A/users/new?role=gestion"); $jf->go("$A/users/new?role=gestion", ['do' => 'create', 'role' => 'gestion', 'name' => 'Pegada', 'username' => ' Pegada ', 'password' => "pegada-clave-12 \n", 'csrf' => $nw2]);
 ok(q("SELECT 1 FROM users WHERE username='pegada'")->fetch() && q("SELECT 1 FROM cal_users WHERE username='pegada.app'")->fetch(), 'cuenta nueva · el usuario se guarda en minúsculas y sin espacios');
