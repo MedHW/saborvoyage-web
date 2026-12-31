@@ -849,7 +849,20 @@ I18N.addX({
 "Minivan":"小型商务车",
 "Aït-Ben-Haddou":"阿伊特本哈杜",
 "Précédentes":"上一组",
-"Suivantes":"下一组"
+"Suivantes":"下一组",
+"Lieu":"地点",
+"À votre hôtel ou riad":"在您的酒店或庭院旅馆接送",
+"En groupe ou privée":"拼团或私人",
+"En ligne ou acompte de 30 %":"在线支付，或预付30%",
+"Points forts":"亮点",
+"Itinéraire":"路线",
+"Informations utiles":"实用信息",
+"À emporter":"随身携带",
+"Bon à savoir":"温馨提示",
+"Lieu de rendez-vous":"集合地点",
+"Ne peuvent pas participer":"不适合参加",
+"Interdit sur place":"现场禁止",
+"Voir sur la carte":"在地图上查看",
 });
 })();
 /* location de voitures */

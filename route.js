@@ -258,8 +258,13 @@ function mount(el,a,b,info){
   if(!el||!ok(a)||!ok(b))return;
   const m=mk();el.replaceChildren(m.root);m.set(a,b,info);
   const w=new MutationObserver(()=>{if(!el.isConnected){m.kill();w.disconnect()}});w.observe(document.body,{childList:true,subtree:true})}
+/* un seul lieu (point de rendez-vous) */
+function pin(el,p){
+  if(!el||!ok(p))return;
+  const m=mk();el.replaceChildren(m.root);m.set(p,null);
+  const w=new MutationObserver(()=>{if(!el.isConnected){m.kill();w.disconnect()}});w.observe(document.body,{childList:true,subtree:true})}
 /* précharge MapLibre dès que le visiteur touche au formulaire : la carte est prête quand il choisit le départ */
 function warm(){if(webgl())load().catch(()=>{})}
 /* drive/lib/tint/webgl : la carte des logements (stays-map.js) réutilise le même calcul de route, le même MapLibre et les mêmes couleurs */
-window.Route={mount,live,warm,drive:line,lib:load,tint,webgl,hav};
+window.Route={pin,mount,live,warm,drive:line,lib:load,tint,webgl,hav};
 })();

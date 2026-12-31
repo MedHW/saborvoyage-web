@@ -678,7 +678,20 @@ addAr({
 "Résidence Nacarat":"إقامة ناكارات",
 "Guéliz":"جيليز",
 "Minivan":"ميني فان",
-"Aït-Ben-Haddou":"آيت بن حدو"
+"Aït-Ben-Haddou":"آيت بن حدو",
+"Lieu":"المكان",
+"À votre hôtel ou riad":"من فندقك أو الرياض",
+"En groupe ou privée":"جماعية أو خاصة",
+"En ligne ou acompte de 30 %":"عبر الإنترنت أو دفعة مقدمة 30٪",
+"Points forts":"أبرز المحطات",
+"Itinéraire":"خط السير",
+"Informations utiles":"معلومات مفيدة",
+"À emporter":"ما يجب إحضاره",
+"Bon à savoir":"من المفيد معرفته",
+"Lieu de rendez-vous":"مكان اللقاء",
+"Ne peuvent pas participer":"غير مسموح بالمشاركة",
+"Interdit sur place":"ممنوع في الموقع",
+"Voir sur la carte":"عرض على الخريطة",
 });
 
 /* noms de villes et de lieux (la base de lieux est en français/latin) */
