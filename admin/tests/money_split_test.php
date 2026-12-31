@@ -22,10 +22,15 @@ bk('exc', 50000, 25000, 0, '2026-12-04 09:00:00', 'card');            // 25 000 
 bk('transfer', 40000, 40000, 10000);                                  // reembolso parcial: 30 000 netos
 bk('transfer', 99900, 99900, 0, null, null, 1);                       // TEST: ignorada
 bk('acc', 80000, 20000);                                              // saldo aún sin cobrar: no cuenta
+bk('transfer', 60000, 0, 0, null, null, 0, 'manual');                  // externa sin cobrar: solo en su cuenta
+bk('acc', 90000, 0, 0, '2026-12-05 09:00:00', 'cash', 0, 'manual');     // externa cobrada en mano: tampoco entra en «fuera de Payzone»
 $m = money_split('2026-12-01', '2026-12-31');
 ok($m['payzone'] === 100000 + 30000 + 25000 + 30000 + 20000, 'Payzone = solo lo pasado por la pasarela, neto de reembolsos');
 ok($m['hand']['cash'] === 70000 && $m['hand']['card'] === 25000 && $m['hand']['transfer'] === 0, 'fuera de Payzone por forma de cobro');
 ok($m['outside'] === 95000 && $m['hand_n'] === 2, 'total fuera de Payzone y nº de reservas');
 ok(money_split('2026-12-05', '2026-12-31')['outside'] === 0, 'el periodo se aplica a la fecha de cada cuenta');
 ok(money_split('2026-12-01', '2026-12-31', 'exc')['payzone'] === 25000, 'filtro por servicio');
+$x = $m['ext'];
+ok($x['sold'] === 150000 && $x['sold_n'] === 2 && $x['collected'] === 90000 && $x['pending'] === 60000 && $x['pending_n'] === 1, 'externas: vendido, cobrado y por cobrar, aparte');
+ok(money_split('2026-12-01', '2026-12-31', 'acc')['ext']['sold'] === 90000, 'externas: filtro por servicio');
 echo $fail ? "$fail fallos\n" : "OK\n"; exit($fail ? 1 : 0);

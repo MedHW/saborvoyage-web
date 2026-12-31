@@ -41,7 +41,7 @@ function n3_tree(array $u): array {
             ['Véhicules', [$t('/vehicules', 'Véhicules', 0, $own || $role === 'gestion')]],
         ]],
         ['argent', 'Argent', [
-            ['Encaissements', [$t('/encaissements', 'À encaisser'), $t('/encaissements/payzone', 'Payzone'), $t('/encaissements/hors-payzone', 'Hors Payzone')]],
+            ['Encaissements', [$t('/encaissements', 'À encaisser'), $t('/encaissements/payzone', 'Payzone'), $t('/encaissements/hors-payzone', 'Hors Payzone'), $t('/encaissements/externes', 'Externes')]],
             ['Factures', [$t('/bureaucratie', 'Factures')]],
             ['Chauffeurs', [$t('/gains', 'Argent des chauffeurs')]],
         ]],
@@ -82,7 +82,7 @@ function n3_tree(array $u): array {
             ['Trajets et alertes', [$rcp ? ['/trajets', 'Trajets et alertes', 0] : null]],
         ]],
         ['argent', 'Argent', [
-            ['Encaissements', [$t('/encaissements', 'À encaisser'), $t('/encaissements/payzone', 'Payzone'), $t('/encaissements/hors-payzone', 'Hors Payzone')]],
+            ['Encaissements', [$t('/encaissements', 'À encaisser'), $t('/encaissements/payzone', 'Payzone'), $t('/encaissements/hors-payzone', 'Hors Payzone'), $t('/encaissements/externes', 'Externes')]],
             ['Chauffeurs', [$t('/gains', 'Argent des chauffeurs')]],
             ['Factures', [$t('/bureaucratie', 'Factures et bureaucratie')]],
         ]],

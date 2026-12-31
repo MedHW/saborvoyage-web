@@ -203,11 +203,11 @@ function resa_csv(array $u): never {
     $o = fopen('php://output', 'w'); fwrite($o, "\xEF\xBB\xBF");
     $safe = fn($v) => is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") ? "'" . $v : $v;
     $put = fn(array $r) => fputcsv($o, array_map($safe, $r), ';');
-    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Test', 'Note']);
+    $put(['Référence', 'Créée (UTC)', 'Type', 'Service', 'Début', 'Fin', 'Client', 'E-mail', 'Téléphone', 'État', 'Mode', 'Total', 'Payé', 'Solde', 'Remboursé', 'Montant débité', 'Devise débitée', 'Origine', 'Passerelle', 'Transaction', 'Payée le (UTC)', 'Solde encaissé le', 'Test', 'Note']);
     $rs = db()->prepare("SELECT * FROM bookings$W ORDER BY id DESC"); $rs->execute($P);
     $n = fn(int $c) => number_format($c / 100, 2, ',', '');
     foreach ($rs as $b) $put([$b['ref'], $b['created_at'], B_KIND[$b['kind']] ?? $b['kind'], $b['item_label'], $b['starts_on'], $b['ends_on'], $b['customer_name'], $b['email'], $b['phone'], B_STATUS[booking_view_status($b)] ?? $b['status'], $b['pay_mode'] === 'dep' ? 'Acompte' : 'Total',
-        $n((int)$b['total_c']), $n((int)$b['paid_c']), $n(balance_c($b)), $n((int)$b['refunded_c']), $n((int)$b['charge_c']), $b['charge_currency'], $b['gateway'], $b['gw_tx'], (string)$b['paid_at'], (string)$b['balance_paid_at'], b_test($b) ? 'TEST' : '', (string)$b['note']]);
+        $n((int)$b['total_c']), $n((int)$b['paid_c']), $n(balance_c($b)), $n((int)$b['refunded_c']), $n((int)$b['charge_c']), $b['charge_currency'], $b['gateway'] === 'manual' ? 'Externe (hors Payzone)' : ($b['gateway'] === 'payzone' ? 'Payzone' : 'Site'), $b['gateway'], $b['gw_tx'], (string)$b['paid_at'], (string)$b['balance_paid_at'], b_test($b) ? 'TEST' : '', (string)$b['note']]);
     exit;
 }
 

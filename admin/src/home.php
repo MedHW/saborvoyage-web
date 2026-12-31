@@ -16,8 +16,8 @@ function home_page(array $u): never {
     $paidToday = $mT['payzone'];
     $newToday = $c("SELECT COUNT(*) FROM bookings WHERE $real AND created_at>=?", [$utc($d0)]);
     $m7 = money_split((clone $d0)->modify('-6 days')->format('Y-m-d'), $today);
-    $bal = $c("SELECT COALESCE(SUM(total_c-paid_c),0) FROM bookings WHERE $real AND " . RS_BAL_SQL);
-    $nBal = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . RS_BAL_SQL);
+    $bal = $c("SELECT COALESCE(SUM(total_c-paid_c),0) FROM bookings WHERE $real AND gateway<>'manual' AND " . RS_BAL_SQL);
+    $nBal = $c("SELECT COUNT(*) FROM bookings WHERE $real AND gateway<>'manual' AND " . RS_BAL_SQL);
     $nChk = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . RS_CHECK_SQL);
     $nFail = $c("SELECT COUNT(*) FROM bookings WHERE $real AND status='failed' AND created_at>=?", [$utc((clone $d0)->modify('-7 days'))]);
     $nPend = $c("SELECT COUNT(*) FROM bookings WHERE $real AND " . rs_state_sql('pending'));
@@ -73,6 +73,7 @@ function home_page(array $u): never {
       . '<div class="kpi">' . $kp('Payzone · aujourd\'hui', h(rs_mad($paidToday)), $newToday . ' nouvelle' . ($newToday > 1 ? 's' : '') . ' réservation' . ($newToday > 1 ? 's' : ''))
       . $kp('Payzone · 7 jours', h(rs_mad($m7['payzone'])))
       . $kp('Hors Payzone · 7 jours', h(rs_mad($m7['outside'])), 'Espèces, TPE, virement')
+      . $kp('Externes · 7 jours', h(rs_mad($m7['ext']['sold'])), $m7['ext']['sold_n'] . ' vendue' . ($m7['ext']['sold_n'] > 1 ? 's' : '') . ' · compte à part')
       . $kp('Soldes à encaisser', h(rs_mad($bal)), $nBal . ' réservation' . ($nBal > 1 ? 's' : ''))
       . $kp('Visiteurs · 7 jours', number_format($vis, 0, ',', "\u{202F}"), $go . ' ont commencé à réserver') . '</div>'
       . '<div class="v3-g2">' . $sheet('À traiter', '<ul class="todo">' . $todoH . '</ul>') . $sheet('Derniers paiements', $last !== '' ? '<div class="v3-pay nt">' . $last . '</div>' : $none('Aucun paiement reçu pour l\'instant.'), '<a href="' . $all . '">Tout voir</a>') . '</div>'
