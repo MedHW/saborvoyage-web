@@ -878,7 +878,7 @@ function exc_tv_flash_migrate(): void {
         /* Cooking class : activité sur place à la villa Targa (photos de la villa), plus de « prise en charge » ; seulement si la fiche est encore celle de départ. */
         $c = doc_get('exc', 'cooking-class');
         if ($c !== null && ($c['t'] ?? '') === 'exc' && ($c['ph'][0] ?? '') === 'u_cooking_1') {
-            $c['t'] = 'att'; $c['w'] = 'Villa Targa, Marrakech'; $c['ph'] = ['u_cooking_1', 'p127', 'p138', 'u_cooking_2', 'p128'];
+            $c['t'] = 'att'; $c['w'] = 'Cycas Villa Targa, Marrakech'; $c['ph'] = ['u_cooking_1', 'p127', 'p139', 'u_cooking_2', 'p131'];
             $c['cr'] = '© Thibaut Démare (CC BY-SA 2.0) · patrick janicek (CC BY 2.0) · Flickr';
             doc_put('exc', 'cooking-class', $c, 'migration');
         }

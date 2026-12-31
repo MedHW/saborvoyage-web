@@ -14,7 +14,7 @@ Lo pidió Mohamed el 31-12. Las fotos del anuncio de otra empresa NO se usan.
 Web real, Admin > Contenu > Excursions y Offres flash:
 - Kik: antes con cuadro especial, ahora normal. Precio sin cambios.
 - Trois Vallées: antes promoción fija 30 %, ahora oferta flash «Offre de lancement» −30 % (700 → 490 MAD por persona), solo del 31-12 al 6-1; después vuelve a 700. Fotos nuevas, sin crédito Flickr.
-- Cooking class: antes excursión en «Marrakech» con fotos de Flickr de souk, ahora actividad en «Villa Targa, Marrakech», fotos de la villa (cocina, patio, jardín) más té y tajine. Precio 400 MAD sin cambios.
+- Cooking class: antes excursión en «Marrakech» con fotos de Flickr de souk, ahora actividad en «Cycas Villa Targa, Marrakech», fotos de la villa (cocina, patio, jardín) más té y tajine. Precio 400 MAD sin cambios.
 
 ## Cómo se ha comprobado
 Pruebas nuevas `exc_tv_flash_test.php` (el 30 % se aplica una sola vez, termina el 6-1 a las 23:59) y las de excursiones, ofertas flash, permisos (1833 comprobaciones) y textos. Subido el `?v=`.
