@@ -30,14 +30,30 @@ function sso_key(string $prefix, string $t): string { return $prefix . substr(ha
 function rcp_locked_cal(array $c): bool {
     $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
     $r = q('SELECT role FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
-    return $r && $r['role'] !== 'owner';   // si le propriétaire change ensuite son rôle, l'accès application ne devient pas « direction » pour autant
+    return $r && !in_array($r['role'], ['owner', 'gestion'], true);   // Gestion a son propre accès jumeau (twin_cal) : jamais l'onglet Admin ni le lien de la réception ; si le propriétaire change ensuite son rôle, l'accès application ne devient pas « direction » pour autant
 }
 /** L'accès application d'une réceptionniste suit son compte : désactivé dans l'administration, il l'est partout, tout de suite. */
 function rcp_pair_off(array $c): bool {
     $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return false;
     $r = q('SELECT role, active FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
-    return $r && (!(int)$r['active'] || !in_array($r['role'], ['reception', 'owner'], true));
+    return $r && (!(int)$r['active'] || !in_array($r['role'], ['reception', 'gestion', 'owner'], true));
 }
+/** Comptes qui existent des deux côtés (administration web + application) avec le même identifiant et la même clé : « <utilisateur> » et « <utilisateur>.app ». Chauffeurs, ménage, etc. : application seulement. */
+const TWIN_ROLES = ['reception', 'gestion'];
+/** Compte web (table users) lié à cet accès de l'application, si c'est un jumeau ; sinon null. */
+function twin_web(array $c): ?array {
+    $un = (string)($c['username'] ?? ''); if (!str_ends_with($un, '.app')) return null;
+    $r = q('SELECT * FROM users WHERE username=?', [substr($un, 0, -4)])->fetch();
+    return $r && in_array($r['role'], TWIN_ROLES, true) ? $r : null;
+}
+/** Accès application jumeau d'un compte web, ou null. */
+function twin_app(array $u): ?array {
+    if (!in_array($u['role'] ?? '', TWIN_ROLES, true)) return null;
+    $c = q('SELECT * FROM cal_users WHERE username=?', [$u['username'] . '.app'])->fetch(); return $c ?: null;
+}
+/** Droits de départ de l'accès application d'une personne « Gestion » : exactement ce que Gestion ouvre sur le web (calendriers trajets, excursions, logements ; attribuer les chauffeurs ; Guesser).
+ *  Confirmer check-in/out, tâches, argent, Admin : fermés (à demander à Mohamed avant d'ouvrir). */
+const TWIN_GESTION_APP = ['cals' => 'tr,ex,ac', 'level' => 'edit', 'tasks' => 0, 'cico' => 0, 'gs' => 1];
 /** Accueil de la réception : trois grandes entrées. */
 function rcp_home(array $u): never {
     $c = fn($href, $t, $d) => '<a class="sv-tm-role-card" href="' . $href . '"><b>' . h($t) . '</b><span>' . h($d) . '</span></a>';

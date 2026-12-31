@@ -164,6 +164,11 @@ function pw_hash(string $p): string {
     return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
 }
 const PW_MIN = 10;
+/** Vérifie un mot de passe en tolérant les espaces ou sauts de ligne copiés en trop au début ou à la fin (clé collée depuis un message) : seule la version exacte OU la version rognée peut valoir. */
+function pw_ok(string $pw, string $hash): bool {
+    if (password_verify($pw, $hash)) return true;
+    $t = trim($pw); return $t !== $pw && $t !== '' && password_verify($t, $hash);
+}
 function pw_strong(string $p): ?string {
     if (mb_strlen($p) < PW_MIN) return 'Le mot de passe doit contenir au moins ' . PW_MIN . ' caractères.';
     return null;

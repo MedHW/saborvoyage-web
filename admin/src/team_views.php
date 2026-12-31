@@ -11,7 +11,7 @@ declare(strict_types=1);
 const TM_GROUPS = [
     'admin'   => ['Propriétaires', 'Accès complet, comptes compris. Seul un propriétaire peut en créer un.'],
     'support' => ['Support technique', 'Lecture seule, uniquement les sections cochées.'],
-    'gestion' => ['Gestion', 'Réservations et ce qui reste à payer, factures, état des véhicules et des appartements, chauffeurs à attribuer, Guesser. Rien d\'autre.'],
+    'gestion' => ['Gestion', 'Réservations et ce qui reste à payer, factures, état des véhicules et des appartements, chauffeurs à attribuer, Guesser. Rien d\'autre. Un seul identifiant et une seule clé pour l\'administration et l\'application (même accès limité).'],
     'reception' => ['Réception', 'Gère les logements, crée et attribue les chauffeurs, voit le calendrier et les alertes. Rien d\'autre (ni prix du site, ni factures, ni promos).'],
     'boss'    => ['Direction (application)', 'Voit tous les services dans l\'application, reçoit les alertes de retard, appelle les chauffeurs.'],
     'coord'   => ['Coordination', 'Voit les calendriers cochés et attribue les chauffeurs.'],
@@ -163,7 +163,7 @@ function tm_role_matrix(): array {
 function tm_roles_page(array $u): never {
     $mat = tm_role_matrix(); $mem = [];
     foreach (q('SELECT * FROM users WHERE active=1 ORDER BY id')->fetchAll() as $r) $mem[$r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : ($r['role'] === 'gestion' ? 'gestion' : ($r['role'] === 'manager' ? 'manager' : 'admin')))][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
-    foreach (q('SELECT * FROM cal_users WHERE active=1 ORDER BY name')->fetchAll() as $r) if (!rcp_locked_cal($r)) $mem[tc_role($r) === 'driver' && (int)($r['fleet'] ?? 0) === 1 ? 'fleet' : tc_role($r)][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+    foreach (q('SELECT * FROM cal_users WHERE active=1 ORDER BY name')->fetchAll() as $r) if (!rcp_locked_cal($r) && !twin_web($r)) $mem[tc_role($r) === 'driver' && (int)($r['fleet'] ?? 0) === 1 ? 'fleet' : tc_role($r)][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
     $li = fn(array $a, string $none) => $a ? implode('', array_map(fn($x) => '<span class="sv-tm-b on">' . h($x) . '</span>', $a)) : '<span class="sv-tm-none">' . h($none) . '</span>';
     $o = '<p class="hint">Ce tableau se calcule avec les barrières réelles du serveur : ce qui est écrit ici est exactement ce que chaque personne peut ouvrir. Seul l\'administrateur voit tout.</p><style>.rm{display:grid;gap:14px;margin-top:14px}.rm section{border:1px solid var(--line);padding:14px 16px;background:var(--surface)}.rm h2{margin:0 0 2px;font-size:17px}.rm .d{color:var(--mute);font-size:13.5px;margin:0 0 10px}.rm dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;margin:0}.rm dt{color:var(--mute);font-size:13px;padding-top:3px}.rm dd{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rm .n{font-size:13px;color:var(--mute);margin:10px 0 0}@media(max-width:600px){.rm dl{grid-template-columns:1fr}.rm dt{padding:0}}</style><div class="rm">';
     foreach ($mat as $k => [$title, $desc, $adm, $app, $cals, $note]) {
@@ -212,19 +212,19 @@ function team_route(array $u, string $path, string $method): never {
             if ($do === 'toggle') {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas désactiver votre propre compte.');
                 q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]);
-                if ($type === 'a') { pk_forget($id, false); if ($r['role'] === 'reception') q('UPDATE cal_users SET active=? WHERE username=?', [$r['active'] ? 0 : 1, $r['username'] . '.app']); }
+                if ($type === 'a') { pk_forget($id, false); if (in_array($r['role'], TWIN_ROLES, true) && ($ta = twin_app($r))) { q('UPDATE cal_users SET active=? WHERE id=?', [$r['active'] ? 0 : 1, $ta['id']]); } }
                 if ($type === 'c' && $r['active']) app_revoke_all($id);
                 audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
             }
             if ($type === 'c' && $do === 'dev_revoke1') { $okd = app_revoke_dev($id, (int)($_POST['dev'] ?? 0)); audit('app_appareil_deconnecte', $u, 'user', 'cal:' . $r['username'], '#' . (int)($_POST['dev'] ?? 0)); tm_back($path, $okd ? 'ok' : 'err', $okd ? 'Appareil déconnecté.' : 'Appareil introuvable.'); }
             if ($type === 'c' && $do === 'dev_revoke') { $n = app_revoke_all($id); audit('app_appareils_deconnectes', $u, 'user', 'cal:' . $r['username'], $n . ' appareil(s)'); tm_back($path, 'ok', 'Tous les appareils sont déconnectés (' . $n . ').'); }
             if ($do === 'setpw') {
-                $pw = (string)($_POST['password'] ?? ''); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
+                $pw = trim((string)($_POST['password'] ?? '')); if ($e = pw_strong($pw)) tm_back($path, 'err', $e);
                 q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') { app_revoke_all($id); q("UPDATE cal_users SET pw_req='' WHERE id=?", [$id]); app_rev_bump(); } else pk_forget($id, false);
                 if ($self) $_SESSION['pv'] = pw_mark(q('SELECT pass_hash FROM users WHERE id=?', [$id])->fetch());
                 /* réception : un seul identifiant et un seul mot de passe pour l'administration et l'application */
-                if ($type === 'a' && $r['role'] === 'reception' && ($ca = q('SELECT id FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
-                if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = q("SELECT id FROM users WHERE username=? AND role='reception'", [substr($r['username'], 0, -4)])->fetch())) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
+                if ($type === 'a' && in_array($r['role'], TWIN_ROLES, true) && ($ca = twin_app($r))) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
+                if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = twin_web($r))) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
             if ($do === 'login') { if ($type !== 'c') tm_back($path, 'err', 'Action inconnue.'); [$okl, $ml] = app_driver_rename($u, $r, (string)($_POST['username'] ?? '')); tm_back($path, $okl ? 'ok' : 'err', $ml); }
             if ($do === 'rank') {   // propriétaire : change le rang de n'importe qui (sauf le sien) vers Direction, Coordination ou Chauffeur ; sessions coupées, plus aucun droit de l'ancien rang
@@ -236,12 +236,26 @@ function team_route(array $u, string $path, string $method): never {
                 [$okr, $er] = app_acct_rank_apply($u, $cal, $new);
                 tm_back($type === 'a' ? '/users' : $path, $okr ? 'ok' : 'err', $okr ? 'Rang modifié : sessions fermées.' : ($er === 'dupname' ? 'Un chauffeur porte déjà ce nom.' : 'Rang impossible.'));
             }
+            if ($type === 'a' && $do === 'twin') {   // personne « Gestion » déjà créée sans accès application : on lui ouvre le jumeau, même identifiant et même clé (empreinte copiée, jamais affichée)
+                if (($r['role'] ?? '') !== 'gestion' || !(int)$r['active']) tm_back($path, 'err', 'Seul un compte Gestion actif a un accès application jumeau.');
+                if (twin_app($r)) tm_back($path, 'err', 'L\'accès application existe déjà.');
+                if (q('SELECT 1 FROM cal_users WHERE username=?', [$r['username']])->fetch()) tm_back($path, 'err', 'Il existe déjà un accès application séparé au même nom (doublon) : retirez-le dans la liste d\'abord, puis recommencez.');
+                ensure_app_schema(); $T = TWIN_GESTION_APP;
+                q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,cico,gs) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$r['username'] . '.app', $r['name'], $r['pass_hash'], $T['cals'], $T['level'], $T['tasks'], 'coord', '', gmdate('Y-m-d H:i:s'), $T['cico'], $T['gs']]);
+                audit('user_jumeau_cree', $u, 'user', $r['username'], 'accès application'); tm_back($path, 'ok', 'Accès application ouvert : même identifiant, même clé.');
+            }
             if ($type === 'a' && $do === 'reset2fa') { q("UPDATE users SET totp_secret='', totp_ok=0, totp_last=0 WHERE id=?", [$id]); pk_forget($id, true); audit('user_2fa_reset', $u, 'user', $r['username']); tm_back($path, 'ok', 'Double vérification réinitialisée.'); }
             if ($type === 'a' && $do === 'role' && isset(ROLES[$_POST['role'] ?? ''])) {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas changer votre propre rôle.');
                 if ($r['role'] === 'owner' && $_POST['role'] !== 'owner' && (int)q("SELECT COUNT(*) c FROM users WHERE role='owner' AND active=1 AND id<>?", [$id])->fetch()['c'] < 1) tm_back($path, 'err', 'Il doit rester au moins un propriétaire.');
                 $sc = $_POST['role'] === $r['role'] ? $r['scope'] : ($_POST['role'] === 'viewer' ? '-' : null);   // nouveau rôle : aucune option héritée ; un support technique commence sans aucune section
-                q('UPDATE users SET role=?, scope=? WHERE id=?', [$_POST['role'], $sc, $id]); pk_forget($id, false); audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
+                q('UPDATE users SET role=?, scope=? WHERE id=?', [$_POST['role'], $sc, $id]); pk_forget($id, false);
+                if (($ta = q('SELECT * FROM cal_users WHERE username=?', [$r['username'] . '.app'])->fetch())) {   // accès application jumeau : il suit le nouveau rôle, ou se ferme si le nouveau rôle n'existe pas dans l'application
+                    app_revoke_all((int)$ta['id']);
+                    if ($_POST['role'] === 'gestion') q("UPDATE cal_users SET role='coord', cals=?, level=?, tasks=?, cico=?, gs=?, scope='', pw_req='', active=1 WHERE id=?", [TWIN_GESTION_APP['cals'], TWIN_GESTION_APP['level'], TWIN_GESTION_APP['tasks'], TWIN_GESTION_APP['cico'], TWIN_GESTION_APP['gs'], $ta['id']]);
+                    elseif ($_POST['role'] === 'reception') q("UPDATE cal_users SET role='boss', cals='tr,ex,ac', level='edit', tasks=0, cico=0, gs=0, scope='', pw_req='', active=1 WHERE id=?", [$ta['id']]);
+                    else q('UPDATE cal_users SET active=0 WHERE id=?', [$ta['id']]);
+                } audit('user_role', $u, 'user', $r['username'], $r['role'] . ' → ' . $_POST['role']); tm_back($path, 'ok', 'Rôle modifié.');
             }
             if ($type === 'c' && $do === 'tg_unlink') { q('UPDATE cal_users SET tg_chat=? WHERE id=?', ['', $id]); audit('telegram_delie', $u, 'user', 'cal:' . $r['username']); tm_back($path, 'ok', 'Telegram délié.'); }
             if ($type === 'c' && $do === 'del') {
@@ -298,10 +312,11 @@ function team_route(array $u, string $path, string $method): never {
         if ($type === 'a') {
             $opts = ''; foreach (ROLES as $k => $v) $opts .= '<option value="' . $k . '"' . ($r['role'] === $k ? ' selected' : '') . '>' . h($k === 'owner' ? 'Administrateur' : ($k === 'viewer' ? 'Support technique' : $v)) . '</option>';
             $acts .= '<form method="post" class="inl">' . tm_hidden('role') . '<select name="role" onchange="this.form.submit()" aria-label="Rôle"' . ($self ? ' disabled' : '') . '>' . $opts . '</select></form>'
-                  . '<form method="post" class="inl">' . tm_hidden('reset2fa') . '<button class="sv-txt">Réinit. 2FA</button></form>';
+                  . '<form method="post" class="inl">' . tm_hidden('reset2fa') . '<button class="sv-txt">Réinit. 2FA</button></form>'
+                  . (($r['role'] ?? '') === 'gestion' && (int)$r['active'] && !twin_app($r) ? '<form method="post" class="inl">' . tm_hidden('twin') . '<button class="sv-txt">Ouvrir l\'accès application</button></form>' : '');
         }
         $kindNow = $type === 'c' ? app_acct_kind($r) : ($r['role'] === 'reception' ? 'reception' : '');
-        if (!$self && $kindNow !== '' && $kindNow !== 'owner') {
+        if (!$self && $kindNow !== '' && $kindNow !== 'owner' && $kindNow !== 'gestion') {
             $ro = ''; foreach (['boss' => 'Direction', 'coord' => 'Coordination', 'driver' => 'Chauffeur'] as $k => $v) $ro .= '<option value="' . $k . '"' . ($kindNow === $k ? ' selected' : '') . '>' . h($v) . '</option>';
             $acts .= '<form method="post" class="inl" onsubmit="return confirm(\'Changer le rang ? Ses sessions seront fermées.\')">' . tm_hidden('rank') . '<select name="rank" aria-label="Rang" onchange="this.form.requestSubmit()">' . ($kindNow === 'reception' ? '<option value="reception" selected>Réception</option>' : '') . ($kindNow === 'stays' || $kindNow === 'tours' ? '<option value="' . $kindNow . '" selected>' . h(TM_NEW[$kindNow]) . '</option>' : '') . $ro . '</select></form>';
         }
@@ -330,7 +345,7 @@ function team_route(array $u, string $path, string $method): never {
         $g = (string)($_GET['role'] ?? $_POST['role'] ?? '');
         if ($post && isset(TM_NEW[$g])) {
             $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80); $here = '/users/new?role=' . $g;
-            $un = mb_strtolower(trim((string)($_POST['username'] ?? ''))); $pw = (string)($_POST['password'] ?? '');
+            $un = mb_strtolower(trim((string)($_POST['username'] ?? ''))); $pw = trim((string)($_POST['password'] ?? ''));
             if ($nn === '') tm_back($here, 'err', 'Le nom est obligatoire.');
             $needLogin = !in_array($g, ['driver'], true) || $un !== '' || $pw !== '';
             if ($needLogin) {
@@ -342,6 +357,10 @@ function team_route(array $u, string $path, string $method): never {
             if ($g === 'admin' || $g === 'support' || $g === 'reception' || $g === 'gestion') {
                 $sc = $g === 'support' ? tm_sections_clean($_POST['sections'] ?? []) : null;
                 q('INSERT INTO users (username,name,role,pass_hash,created_at,scope) VALUES (?,?,?,?,?,?)', [$un, $nn, $g === 'admin' ? 'owner' : ($g === 'reception' ? 'reception' : ($g === 'gestion' ? 'gestion' : 'viewer')), pw_hash($pw), $now, $sc]);
+                if ($g === 'gestion') {   // même personne dans l'application : coordination limitée à ce que Gestion ouvre sur le web, même identifiant et même clé
+                    $ua = $un . '.app'; $T = TWIN_GESTION_APP;
+                    if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,cico,gs) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), $T['cals'], $T['level'], $T['tasks'], 'coord', '', $now, $T['cico'], $T['gs']]);
+                }
                 if ($g === 'reception') {   // même personne dans l'application : direction sans accès aux chiffres, avec le même mot de passe
                     $ua = $un . '.app';
                     if (!q('SELECT 1 FROM cal_users WHERE username=?', [$ua])->fetch()) q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$ua, $nn, pw_hash($pw), 'tr,ex,ac', 'edit', 0, 'boss', '', $now]);
