@@ -95,6 +95,7 @@ function openBooking(kind,item,unit,avail,cal){
   if(kind==='acc'&&!unit)B.unit=item.units.find(u=>u.p)||item.units[0];
   if(kind==='acc'&&B.unit){const f=firstFree(item,B.unit);B.a=f[0];B.b=f[1]}
   if(kind==='exc'){
+    {const fd=(()=>{for(let i=1;i<=30;i++){const d=iso(addDays(today,i));if(!exShut(item,d)&&flashOf(item,d))return d}return ''})();if(fd)B.d=fd}   /* offre flash proche : on ouvre sur le premier jour de l'offre */
     firstOpen();const me=B;
     /* places du jour : lues au moment de réserver, le formulaire se met à jour dès qu'elles arrivent */
     loadSeats(item).then(ok=>{if(!ok||B!==me||bk.hidden||B.step!==1)return;keepH();if(!B.dt)firstOpen();fitN();render()});
@@ -320,7 +321,7 @@ function cheapDays(x,m){
 function calNote(x,m){const c=cheapDays(x,m||(+x.g?'grp':'priv'));return '<p class="k-note k-cn">'+(c.min?'Certains jours dès '+money(c.min)+' : ouvrez le calendrier.':'Prix et disponibilité, jour par jour, dans le calendrier.')+'</p>'}
 /* Offre flash du jour (window.Flash, s'il est chargé) : le prix vient déjà d'eprice ; ici, l'étiquette et le compte à rebours. */
 function flashOf(x,d){try{const f=window.Flash&&Flash.of?Flash.of('exc',x.id,'',d):null;return f&&+f.pct>0&&(!f.until||+new Date(f.until)>Date.now())?f:null}catch(_){return null}}
-function flashHtml(x,d){const f=exShut(x,d)?null:flashOf(x,d);return f?'<p class="k-flash"><b>Offre flash</b> <span class="notranslate">−'+(+f.pct)+' %</span>'+(f.until?' · <span>Se termine dans</span> <time class="notranslate" dir="ltr" data-until="'+esc(f.until)+'"></time>':'')+'</p>':''}
+function flashHtml(x,d){const f=exShut(x,d)?null:flashOf(x,d);return f?'<p class="k-flash"><b>Offre flash</b> <span class="notranslate">−'+Math.round(+f.pct)+' %</span>'+(f.until?' · <span>Se termine dans</span> <time class="notranslate" dir="ltr" data-until="'+esc(f.until)+'"></time>':'')+'</p>':''}
 let flT=0;
 function flashTick(){
   clearInterval(flT);const el=body.querySelector('.k-flash time[data-until]');if(!el)return;
