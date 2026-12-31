@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception', 'gestion' => 'Gestion'];
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception', 'gestion' => 'Coordination'];
 const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }

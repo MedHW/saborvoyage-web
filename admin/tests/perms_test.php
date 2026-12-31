@@ -1227,7 +1227,7 @@ $real = function (string $un, string $pw) use ($A): ?Nav {   // entrada real al 
 $own = $real('jefe', PW); ok($own !== null && $own->go("$A/users")[0] === 200, 'recorrido real · el propietario entra con clave y código');
 $mk2 = function (string $role, string $un, array $extra = []) use ($own, $A) { $k = $own->csrf("$A/users/new?role=$role"); return $own->go("$A/users/new?role=$role", ['do' => 'create', 'role' => $role, 'name' => ucfirst($un), 'username' => $un, 'password' => 'recorrido-clave-9', 'csrf' => $k] + $extra)[0]; };
 $RP = 'recorrido-clave-9'; $rows = [];
-foreach (['gestion' => ['rg_gestion', []], 'reception' => ['rg_recep', []], 'support' => ['rg_support', ['sections' => ['resa']]], 'admin' => ['rg_owner', []], 'coord' => ['rg_coord', ['cals' => ['tr'], 'level' => 'edit']], 'boss' => ['rg_boss', []], 'driver' => ['rg_driver', []], 'clean' => ['rg_clean', []]] as $role => [$un, $ex]) {
+foreach (['gestion' => ['rg_gestion', []], 'admin' => ['rg_owner', []], 'driver' => ['rg_driver', []], 'clean' => ['rg_clean', []]] as $role => [$un, $ex]) {
     ok($mk2($role, $un, $ex) === 303, "recorrido real · $role: alta desde la pantalla de Équipe");
     $web = $real($un, $RP); $webOk = $web !== null && $web->go("$A/")[0] === 200;
     app($un, null, $RP); $appOk = $code === 200; $calOk = (function () use ($un, $RP) { web($un, null, $RP); global $code; return $code === 302; })();
@@ -1238,6 +1238,16 @@ foreach (['gestion' => ['rg_gestion', []], 'reception' => ['rg_recep', []], 'sup
     if ($appOk && !in_array($role, ['boss'], true)) { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403 || ($role === 'reception' && $c === 200), "recorrido real · $role: pestaña Admin de la app " . ($c === 403 ? 'cerrada' : 'solo recepción por enlace')); }
     if ($appOk && $role === 'boss') { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, 'recorrido real · dirección nueva (no propietaria): pestaña Admin cerrada'); }
 }
+/* cuatro roles (31-dic): ya no se crean Réception, Support, Dirección ni Coordination solo de app; el servidor lo rechaza aunque se fuerce el formulario */
+foreach (['reception' => 'rg_x1', 'support' => 'rg_x2', 'boss' => 'rg_x3', 'coord' => 'rg_x4', 'stays' => 'rg_x5', 'tours' => 'rg_x6', 'manager' => 'rg_x7'] as $oldRole => $oldUn) { $mk2($oldRole, $oldUn, ['cals' => ['tr'], 'scope' => ['*']]); ok(!q('SELECT 1 FROM users WHERE username=?', [$oldUn])->fetch() && !q('SELECT 1 FROM cal_users WHERE username=?', [$oldUn])->fetch(), "cuatro roles · $oldRole ya no se puede crear"); }
+$cardsPage = $own->go("$A/users/new")[1]; ok(str_contains($cardsPage, 'Coordination') && str_contains($cardsPage, 'Chauffeur') && str_contains($cardsPage, 'Ménage') && !str_contains($cardsPage, 'Support technique') && !str_contains($cardsPage, 'Réceptionniste') && !str_contains($cardsPage, 'Direction (application)'), 'cuatro roles · la pantalla de alta ofrece solo Propietario, Coordination, Chófer y Limpieza');
+/* ancienne Coordination (solo app, como Yassine): el propietario le abre el admin con el mismo usuario y clave, sin cambiar sus derechos de app */
+$cu('yassx', 'coord', 'tr,ex', 'edit'); $yid = $uid('cal_users', 'yassx'); $y0 = q('SELECT cals,level,tasks,cico,gs FROM cal_users WHERE id=?', [$yid])->fetch(); $yh = q('SELECT pass_hash FROM cal_users WHERE id=?', [$yid])->fetch()['pass_hash'];
+ok(admin('gestor')->go("$A/users/c/$yid", ['do' => 'webopen', 'csrf' => 'x'])[0] === 403, 'cuatro roles · solo un propietario abre el admin a una Coordination antigua');
+$own->go("$A/users/c/$yid", ['do' => 'webopen', 'csrf' => $own->csrf("$A/users/c/$yid")]); $yw = q("SELECT * FROM users WHERE username='yassx'")->fetch(); $ya = q('SELECT * FROM cal_users WHERE id=?', [$yid])->fetch();
+ok($yw && $yw['role'] === 'gestion' && $yw['pass_hash'] === $yh && $ya['username'] === 'yassx.app' && $ya['cals'] === $y0['cals'] && $ya['level'] === $y0['level'] && (int)$ya['tasks'] === (int)$y0['tasks'] && (int)$ya['cico'] === (int)$y0['cico'] && (int)$ya['gs'] === (int)$y0['gs'], 'cuatro roles · la Coordination antigua pasa a cuenta única sin cambiar sus derechos de app');
+app('yassx'); ok($code === 200, 'cuatro roles · sigue entrando en la app con el mismo usuario y clave'); $ywn = admin('yassx'); ok($ywn->go("$A/aujourdhui")[0] === 200 && $ywn->go("$A/stats")[0] !== 200 && $ywn->go("$A/users")[0] !== 200, 'cuatro roles · y en el admin entra solo como Coordination (nada más)');
+$own->go("$A/users/c/$yid", ['do' => 'webopen', 'csrf' => $own->csrf("$A/users/c/$yid")]); ok((int)q("SELECT COUNT(*) c FROM users WHERE username='yassx'")->fetch()['c'] === 1, 'cuatro roles · pulsar dos veces no duplica');
 /* chóferes y limpieza: solo la app; el admin web no los reconoce */
 foreach (['chofer', 'otro'] as $dv) { $wn = new Nav; $wn->go("$A/login", ['csrf' => $wn->csrf("$A/login"), 'username' => $dv, 'password' => PW]); ok($wn->go("$A/")[0] !== 200, "cuenta única · $dv no entra en el admin web"); }
 
