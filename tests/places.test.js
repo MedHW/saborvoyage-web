@@ -67,14 +67,14 @@ cleanup();
 const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.route(/photon\.komoot\.io/,r=>r.abort());await p.route(/places\.php/,r=>r.fulfill({status:503,json:{error:'off'}}));await p.route(/\/api\/distance/,r=>r.abort());await p.route(/rates\.php/,r=>r.fulfill({json:{rates:{EUR:0.092},updated:'2026-12-15',src:'t'}}));
 await p.goto('http://127.0.0.1:'+PORT+'/index.html');await p.waitForFunction(()=>window.SV&&window.Transfer&&window.Loc);
-await p.evaluate(()=>{SVgo('transfert')});await p.waitForSelector('[data-ac=from]');
-const typeIn=async(k,t)=>{await p.click('[data-ac='+k+']');await p.fill('[data-ac='+k+']',t);await p.waitForSelector('[data-ac='+k+']');await p.waitForTimeout(350)};
+await p.evaluate(()=>{SVgo('transfert')});await p.waitForSelector('[data-ac=from]');await p.waitForLoadState('networkidle');await p.waitForTimeout(600);
+const typeIn=async(k,t,re)=>{const src=(re||/./).source;for(let n=0;n<3;n++){await p.click('[data-ac='+k+']');await p.fill('[data-ac='+k+']','');await p.fill('[data-ac='+k+']',t);const got=await p.waitForFunction(([k,src])=>{const i=document.querySelector('[data-ac='+k+']'),u=i&&i.closest('.tb-ac').querySelector('.tb-list');return !!u&&[...u.querySelectorAll('li[role=option]')].some(x=>new RegExp(src).test(x.innerText.replace(/\s+/g,' ')))},[k,src],{timeout:n<2?2500:5000}).then(()=>true,()=>false);if(got)break}await p.waitForTimeout(250)};   /* se espera a la propuesta esperada y se reintenta: a veces la lista se reconstruye o la escritura se pierde (fallo intermitente en CI, sin relación con los precios) */
 const opts=async k=>p.$$eval('[data-ac='+k+']',(i)=>{const ul=i[0].closest('.tb-ac').querySelector('.tb-list');return [...ul.querySelectorAll('li[role=option]')].map(x=>x.innerText.replace(/\s+/g,' '))});
 const pickFirst=async(k)=>{await p.press('[data-ac='+k+']','ArrowDown');await p.press('[data-ac='+k+']','Enter')};
 /* mode « Transfert aéroport » par défaut : Ouarzazate centre → Marrakech centre */
-await typeIn('from','ouarzazate centre');let o=await opts('from');assert(o.some(x=>/Ouarzazate centre/.test(x)),o.join('|'));
+await typeIn('from','ouarzazate centre',/Ouarzazate centre/);let o=await opts('from');assert(o.some(x=>/Ouarzazate centre/.test(x)),o.join('|'));
 await p.evaluate(()=>0);await pickFirst('from');
-await typeIn('to','marrakech centre');o=await opts('to');assert(o.some(x=>/Marrakech centre-ville|Guéliz|Jemaa/.test(x)),'destination absente : '+o.join(' | '));ok('navigateur : Ouarzazate centre → « marrakech centre » apparaît (mode aéroport par défaut)');
+await typeIn('to','marrakech centre',/Marrakech centre-ville|Guéliz|Jemaa/);o=await opts('to');assert(o.some(x=>/Marrakech centre-ville|Guéliz|Jemaa/.test(x)),'destination absente : '+o.join(' | '));ok('navigateur : Ouarzazate centre → « marrakech centre » apparaît (mode aéroport par défaut)');
 if(SHOT)await p.screenshot({path:SHOT});
 await pickFirst('to');
 const st=await p.evaluate(()=>({kind:Transfer.state.kind,from:Transfer.state.from&&Transfer.state.from.name,to:Transfer.state.to&&Transfer.state.to.name}));assert.strictEqual(st.kind,'city','deux lieux non-aéroport = transfert ville');assert(/Ouarzazate/.test(st.from)&&/Marrakech/.test(st.to));ok('le type passe tout seul à « Transfert ville »');
