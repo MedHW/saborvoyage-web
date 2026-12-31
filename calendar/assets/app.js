@@ -359,7 +359,7 @@ async function load(day, quiet) {
     const d = await api('day' + (day ? '?d=' + day : ''));
     if (n !== loadN) return;   // une demande plus récente est partie : on garde la dernière
     const sig = JSON.stringify(d, (k, v) => k === 'now' ? undefined : v);
-    if (!S.offline && S.data && S.sig === sig && d.day === S.day && quiet) { S.data.now = d.now; return; }
+    if (!S.offline && S.data && S.sig === sig && d.day === S.day && quiet) { S.data.now = d.now; if (d.review && S.revs === null) aux(); return; }
     S.sig = sig; S.data = d; S.day = d.day; S.offline = false; inSet(true);
     try { localStorage.setItem('sv_day_' + d.day, JSON.stringify(d)); } catch (e) {}
   } catch (e) {
@@ -927,7 +927,11 @@ function layout() {
   srS = SVCal.sheet($('#lay'), { lang: LANG, cls: 'up', top: true });
   revS = SVTask.review($('#lay'), { lang: () => LANG, lazy: true,
     get: ev => api('task?ev=' + encodeURIComponent(ev)).then(r => r.task), act: (ev, a, text, f) => api('task', { ev, act: a, text, f }),
-    onDone: (ev, a, m) => { toast(m); S.revs = null; load(); } });
+    onDone: (ev, a, m) => {
+      toast(m);
+      /* Sale de la lista al instante (sin esperar a la red); después se recarga lo real. */
+      if (S.data) { const had = (S.revs || []).some(t => t.ev === ev); S.revs = (S.revs || []).filter(t => t.ev !== ev); if (typeof S.data.review === 'number' && S.data.review > 0 && (had || S.revs === null)) S.data.review--; S.data.services.forEach(v => { if (v.id === ev && v.task) v.task.status = a === 'ok' ? 'ok' : 'back'; }); S.sig = ''; render(); }
+      load(); } });
 }
 function render(dir) {
   const d = S.data; if (!d) return; setDir();

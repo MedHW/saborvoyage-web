@@ -103,7 +103,7 @@ function sup_gate(array $u, string $path): void {
    remboursements, avoirs, exports, statistiques, publicité, promos, contenu, recherche globale. */
 function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
-    static $get = ['/', '/aujourdhui', '/sur-mesure', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/encaissements/externes', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
+    static $get = ['/', '/aujourdhui', '/sur-mesure', '/reservations-externes', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/encaissements/externes', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
         '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
     if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
     if ($method !== 'POST') return false;
@@ -111,12 +111,30 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path)) return $do === 'note';
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/chauffeur$#', $path)) return true;
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/tiers$#', $path)) return in_array($do, ['set', 'undo'], true);   // géré par un tiers : vérifié dans third_api()
-    if ($path === '/sur-mesure') return true;   // créer ou retirer un lien : vérifié dans quo_page()
+    if ($path === '/sur-mesure') return true;   // ancienne adresse des liens : vérifié dans quo_page()
+    if ($path === '/reservations-externes') return $do === 'close' || ($do === 'create' && ($_POST['pay'] ?? '') === 'lien');   // liens de paiement seulement, jamais une réservation réglée hors ligne
     if ($path === '/prix') return in_array($do, ['price', 'pause', 'resume'], true);
     if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;
     if ($path === '/appartements/fiche') return in_array($do, ['solve', 'task', 'block', 'mark_ready', 'mark_clean', 'issue'], true);
     if ($path === '/appartements/tache') return in_array($do, ['assign', 'void'], true);
     return false;
+}
+
+/** « Voir comme Gestion » : un propriétaire regarde l'administration telle que la voit Gestion, en lecture seule (aucune écriture, quoi qu'il arrive). */
+function vw_active(array $u): bool { return ($u['view_real'] ?? '') === 'owner'; }
+function vw_route(array $u, string $path, string $method): void {
+    if ($path !== '/voir-comme' && $path !== '/voir-comme/fin') return;
+    $back = function () { header('Location: /', true, 303); exit; };
+    if ($method !== 'POST' || !csrf_ok((string)($_POST['csrf'] ?? ''))) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1>'); }
+    if ($path === '/voir-comme/fin') { if (vw_active($u)) { unset($_SESSION['view_as']); audit('vue_gestion_fin', ['id' => $u['id'], 'username' => $u['username']]); } $back(); }
+    if (($u['role'] ?? '') !== 'owner' || vw_active($u)) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Seul un propriétaire peut regarder comme Gestion.</p>'); }
+    $_SESSION['view_as'] = 'gestion'; audit('vue_gestion', $u); $back();
+}
+/** Pendant la vue Gestion : rien ne s'écrit, sauf la sortie de ce mode. */
+function vw_gate(array $u, string $path, string $method): void {
+    if (!vw_active($u) || $method === 'GET' || $path === '/voir-comme/fin') return;
+    if (str_starts_with($path, '/api/') || str_ends_with($path, '.json')) json_out(['error' => 'Vue Gestion : lecture seule.'], 403);
+    http_response_code(403); shell($u, '', 'Lecture seule', '<h1>Lecture seule</h1><p>Vous regardez comme Gestion : rien ne s\'enregistre dans ce mode.</p>');
 }
 function gst_gate(array $u, string $path, string $method): void {
     if (($u['role'] ?? '') !== 'gestion') return;
