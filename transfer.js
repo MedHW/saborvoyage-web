@@ -356,11 +356,14 @@ function page(){
   if(!ready)T.step='opt';
   if(T.step!=='opt'&&!T.veh)T.step='opt';
   const wait=ready&&road()||(ready&&T.pend===tripKey());
+  /* si la page se reconstruit (données reçues) pendant que le client écrit : on garde le texte et le focus */
+  const keep={};V.querySelectorAll('.tp-bar [data-ac]').forEach(i=>{if(i.value&&!T[i.dataset.ac])keep[i.dataset.ac]={v:i.value,f:document.activeElement===i,s:i.selectionStart}});
   V.innerHTML='<div class="wrap tp"><div class="crumb"><a href="/">Accueil</a> / '+(T.kind==='air'?'Transfert aéroport':'Transfert ville')+'</div>'+
    (T.step==='opt'?'<div class="tp-bar" id="tp-bar"></div>':'')+
    (ready&&wait?'<div class="tcard thint"><h2>Calcul de l\'itinéraire…</h2><p>Nous mesurons la distance par la route pour vous donner le prix exact.</p></div>':ready&&T.step==='opt'&&leadErr()?'<div class="tcard thint">'+lateHTML(leadErr())+'</div>':ready?'<div class="dgrid"><div class="tmain">'+(T.step==='opt'?options():T.step==='contact'?contact():T.step==='pay'?pay():'')+'</div><aside class="tside">'+journey()+'</aside></div>'
      :'<div class="tcard thint"><h2>Où allez-vous ?</h2><p>Indiquez le départ et la destination : les prix par véhicule s\'affichent tout de suite. Aéroports, gares, hôtels et riads de tout le Maroc.</p></div>')+'</div>';
   const b=document.getElementById('tp-bar');if(b)mount(b);
+  for(const k in keep){const i=V.querySelector('.tp-bar [data-ac='+k+']');if(i&&!i.value){i.value=keep[k].v;if(keep[k].f){i.focus();try{i.setSelectionRange(keep[k].s,keep[k].s)}catch(e){}}i.dispatchEvent(new Event('input',{bubbles:true}))}}
   fitSigns(V);
   if(ready&&window.Route){const {k,m}=trip();V.querySelectorAll('[data-route]').forEach(el=>Route.mount(el,T.from,T.to,{time:dur(m),km:k+' km'}))}
 }
