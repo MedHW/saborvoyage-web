@@ -23,6 +23,11 @@ function third_map(array $evs): array {
 function third_of(string $ref): array { third_schema(); return q('SELECT * FROM svc_third WHERE ref=? ORDER BY ev', [$ref])->fetchAll(); }
 /** Les services d'une réservation qui peuvent passer chez un tiers. */
 function third_legs(array $b): array { return $b['kind'] === 'rent' ? [$b['ref'] . '-p', $b['ref'] . '-r'] : array_column(svc_legs($b), 0); }
+/** Un des services de la réservation est déjà en cours ou terminé : l'option « tiers » n'a plus de sens, « Encaisser » reste. */
+function third_started(array $b): bool {
+    $legs = third_legs($b); if (!$legs) return false; ensure_app_schema();
+    return (bool)q('SELECT 1 FROM app_svc WHERE state IN (\'doing\',\'done\') AND ev IN (' . implode(',', array_fill(0, count($legs), '?')) . ') LIMIT 1', $legs)->fetch();
+}
 function third_as(array $u): array { return ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac']; }
 
 function third_set(array $u, array $b, string $how): array {
@@ -33,8 +38,15 @@ function third_set(array $u, array $b, string $how): array {
     if (third_of($ref)) return ['err' => 'Cette réservation est déjà gérée par un tiers.'];
     $in = implode(',', array_fill(0, count($legs), '?')); $st = [];
     foreach (q("SELECT ev,state FROM app_svc WHERE ev IN ($in)", $legs)->fetchAll() as $r) $st[$r['ev']] = $r['state'];
-    if (in_array('doing', $st, true)) return ['err' => 'Un chauffeur a déjà commencé ce service.'];
-    $legs = array_values(array_filter($legs, fn($e) => ($st[$e] ?? '') !== 'done')); if (!$legs) return ['err' => 'Ce service est déjà terminé.'];
+    $started = in_array('doing', $st, true) || count(array_filter($legs, fn($e) => ($st[$e] ?? '') === 'done')) > 0;
+    if ($started) {   // un service déjà commencé ou fait ne passe pas chez un tiers ; mais son encaissement se note quand même, sans toucher au chauffeur ni au service (31-déc)
+        if (!isset(B_COLLECT[$how])) return ['err' => in_array('doing', $st, true) ? 'Un chauffeur a déjà commencé ce service : il ne peut plus être confié à un tiers. Pour noter l\'encaissement, utilisez « Encaisser ».' : 'Ce service est déjà terminé : il ne peut plus être confié à un tiers. Pour noter l\'encaissement, utilisez « Encaisser ».'];
+        if (($u['role'] ?? '') === 'gestion') return ['err' => 'Un service déjà commencé ou fait ne se note pas ici : demandez à la direction de l\'encaisser.'];   // la gestion n\'a pas les encaissements ordinaires (Mohamed) : seule la porte « tiers » d\'avant lui reste ouverte
+        if (balance_c($b) <= 0) return ['err' => 'Rien à encaisser : tout est déjà payé.'];
+        $by = mb_substr((string)(($u['name'] ?? '') ?: $u['username']), 0, 80);
+        $r = booking_collect($b, $how, ['id' => $u['id'] ?? null, 'username' => (string)$u['username'], 'name' => $by], 'service déjà commencé ou fait');
+        return isset($r['ok']) ? ['ok' => $r['ok'] . ' Le chauffeur et le service restent inchangés.'] : $r;
+    }
     $rest = balance_c($b); if ($rest <= 0) $how = ''; elseif (!isset(THIRD_HOW[$how])) return ['err' => 'Choisissez comment elle a été encaissée.'];
     $by = mb_substr((string)(($u['name'] ?? '') ?: $u['username']), 0, 80); $now = now_utc(); $old = [];
     foreach (q('SELECT ev,who FROM cal_assign WHERE ev IN (' . implode(',', array_fill(0, count($legs), '?')) . ')', $legs)->fetchAll() as $r) $old[$r['ev']] = (string)$r['who'];
