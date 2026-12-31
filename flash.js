@@ -89,7 +89,7 @@ function info(o){if(!g.K)return null;
   else if(o.cat==='trf'){const v=(SV.fleet||[]).find(f=>f.id===o.item);t=v?v.n:T('Transferts');h='transferts';im=IMG.trf}
   else{t=T('Voiture avec chauffeur privé');h='chauffeur-prive';im=IMG.chauf}
   if(o.img)im=/^\//.test(o.img)?o.img:(/^img\//.test(o.img)?o.img:K.img(o.img));
-  return {t:t,st:(o.cat==='acc'&&!o.label?(K.findAcc(o.item)||{}).name:'')||t,lb:o.label||'',href:PRE+'/'+h,img:im,cat:o.cat};
+  return {t:t,st:(o.cat==='acc'?(K.findAcc(o.item)||{}).name:'')||t,lb:o.label||'',href:PRE+'/'+h,img:im,cat:o.cat};
 }
 function when(o){
   try{const f=new Intl.DateTimeFormat(LOC(),{day:'numeric',month:'short',timeZone:'UTC'}),a=new Date(o.from+'T12:00:00Z'),b=new Date(o.to+'T12:00:00Z');
@@ -99,7 +99,7 @@ function offer(o){   /* prix ou pourcentage : un prix fixe annonce le prix, avec
   if(o.mode!=='fix')return '<b class="fl-p">−'+(+o.v)+' %</b>';
   let pc='';
   try{const x=o.cat==='exc'&&g.K?K.findExc(o.item):null,b=x?(+x.g>0?+x.g:+x.p):0;if(b>+o.v)pc='<b class="fl-pc notranslate">−'+Math.round(100*(1-(+o.v)/b))+' %</b>'}catch(e){}
-  return '<b class="fl-p">'+K.money(+o.v)+'</b>'+pc;
+  return '<b class="fl-p">'+K.money(+o.v)+(o.cat==='acc'?' <i class="fl-pn">'+T('/ nuit')+'</i>':'')+'</b>'+pc;
 }
 function perks(o){   /* conditions de l'offre : courtes, traduites */
   const a=[];if(+o.min>1)a.push(o.min+' '+T('nuits minimum'));if(+o.pax>0)a.push(T("Jusqu'à")+' '+o.pax+' '+T('personnes'));if(o.tr)a.push(T('Transferts inclus'));if(o.fam)a.push(T('Familles et couples mariés'));
