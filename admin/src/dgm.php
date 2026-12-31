@@ -288,6 +288,10 @@ function dgm_apply_changes(array $b, array $changes, int $delta = 0, string $by 
     if ($moved && $b['kind'] === 'transfer') { $d['map'] = 'https://www.google.com/maps/dir/?api=1&origin=' . rawurlencode((string)($d['from']['name'] ?? '')) . '&destination=' . rawurlencode((string)($d['to']['name'] ?? '')); }
     if ($moved && $b['kind'] === 'chauf') $d['map'] = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((string)$d['pick']['name']);
     if ($b['kind'] === 'rent') $d['days'] = rent_days(['grace_min' => (int)($d['grace_min'] ?? 60)], (string)$d['date'], (string)$d['time'], (string)$d['rdate'], (string)$d['rtime']);
+    if ($b['kind'] === 'exc' && $dateChanged && !empty($d['place'])) {   // le lieu suit la nouvelle date (le client l'a vu avant de la demander)
+        $xe = null; foreach (doc_all()['exc'] as $e) if ($e['id'] === (string)$b['item_id']) $xe = $e;
+        if ($xe && ($pl = exc_place($xe, $start)) && $pl['k'] !== 'none') $d['place'] = ['name' => $pl['name'], 'meet' => $pl['meet'], 'map' => $pl['map'], 'alt' => $pl['k'] === 'alt'];
+    }
     if ($b['kind'] === 'acc' && $dateChanged) {
         $d['nights'] = nights_between($start, $end);
         $s = null; foreach (doc_all()['acc'] as $r) if ($r['id'] === $b['item_id']) foreach ($r['units'] ?? [] as $u) if (($u['id'] ?? '') === $b['unit_id']) $s = px_stay(doc_get('px', $r['id'] . '--' . $u['id']), (float)($u['p'] ?? 0), $start, $end, sg_rules());
@@ -404,6 +408,7 @@ function dgm_plan(array $b, array $in, bool $manual = false, string $lang = ''):
     $new = dgm_clean($b, $in, $lang, $manual);
     // jour fermé : le client ne peut pas le demander ; l'équipe garde la main
     if (!$manual && $b['kind'] === 'exc' && isset($new['date']) && exc_closed(['id' => (string)$b['item_id']], (string)$new['date'])) throw new BookingError(dgm_t($lang, 'e_busy'), 409);
+    if (!$manual && $b['kind'] === 'exc' && isset($new['date']) && ($xe = array_values(array_filter(doc_all()['exc'], fn($e) => $e['id'] === (string)$b['item_id']))[0] ?? null) && ($pl = exc_place($xe, (string)$new['date'])) && $pl['k'] === 'none') throw new BookingError(dgm_t($lang, 'e_busy'), 409);
     if (!$manual && $b['kind'] === 'exc' && isset($new['date'])) dgm_seats($b, $new, $lang);
     $fields = dgm_fields($b, $manual); $sch = array_values(array_filter(array_keys($new), fn($f) => $fields[$f] === 'sch'));
     $tot = null;   // nouveau total saisi par le propriétaire (facultatif)

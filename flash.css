@@ -1,7 +1,7 @@
 /* Offres flash : bandeau d'or qui défile sous l'en-tête, tiroir par catégorie, pastilles sur les cartes.
    Or de l'offre : #C49A47, ombre #8A6A24, lumière #E6C77E. Il vit avec le papier, l'encre et l'argile du look « sobre ». */
 :root{--fl:#C49A47;--fl-d:#8A6A24;--fl-l:#E6C77E}
-#flashband{position:relative;z-index:30;display:flex;align-items:stretch;height:40px;background:#C9A24B;color:#1A1512;font:600 13.5px/1 var(--k-font,'Plus Jakarta Sans',system-ui,sans-serif);overflow:hidden}
+#flashband{position:sticky;top:var(--fl-top,64px);z-index:38;display:flex;align-items:stretch;height:46px;background:#C9A24B;color:#1A1512;font:600 13.5px/1 var(--k-font,'Plus Jakarta Sans',system-ui,sans-serif);overflow:hidden}
 #flashband[hidden]{display:none}
 @keyframes fl-sh{to{background-position:-200% 0}}
 .fl-l,.fl-r{flex:none;display:flex;align-items:center;gap:8px;padding:0 18px;background:transparent;color:#1A1512;font:700 11.5px/1 inherit;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;border:0;transition:background .2s}
@@ -53,7 +53,7 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 /* pastilles sur les cartes et les fiches */
 .fl-badge{position:absolute;top:10px;left:10px;display:inline-flex;gap:6px;align-items:center;background:linear-gradient(120deg,#8A6A24,#C49A47 45%,#E6C77E 60%,#C49A47);background-size:220% 100%;color:#1A1512;font:700 11px/1 inherit;letter-spacing:.12em;text-transform:uppercase;padding:6px 9px;border-radius:3px;animation:fl-sh 6s linear infinite}
 @media(max-width:700px){
-  #flashband{height:38px;font-size:12.5px}
+  #flashband{height:42px;font-size:12.5px}
   .fl-l{padding:0 11px;letter-spacing:.1em}.fl-l span{width:min-content;white-space:normal;word-break:keep-all;text-align:start;font-size:10px;line-height:1.2;letter-spacing:.08em}html.rtl .fl-l span{font-size:11px;line-height:1.35}:is(html[lang=zh],html[lang=ja],html[lang=ko]) .fl-l span{width:auto;white-space:nowrap;letter-spacing:.04em;font-size:11px}
   .fl-r{padding:0 11px}.fl-r span{display:none}
   .fl-w{display:none}
@@ -86,3 +86,4 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 
 .fl-sh{display:none}
 .fl-md{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1.5px #C9A24B,0 0 0 2.5px #1A1512;background:#E6C77E}
+html.fb-off #flashband{display:none}

@@ -130,6 +130,7 @@ add({
 "Un petit sac pour la nuit":["A small bag for the night", "Una mochila pequeña para la noche"],
 "Les nuits sont fraîches dans le désert":["Nights are cool in the desert", "Las noches son frescas en el desierto"],
 "De longues routes de montagne":["Long mountain roads", "Largas carreteras de montaña"],
+"Ce jour-là, l'atelier a lieu à":["On this day the workshop takes place at", "Ese día el taller se hace en"],
 "Atelier, ingrédients, thé à la menthe et repas.":["Workshop, ingredients, mint tea and meal.", "Taller, ingredientes, té de menta y comida."],
 "Vous mangez ce que vous avez cuisiné":["You eat what you have cooked", "Comes lo que has cocinado"],
 "Jour 2":["Day 2", "Día 2"],

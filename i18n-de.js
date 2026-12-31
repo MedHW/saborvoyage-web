@@ -125,6 +125,7 @@ I18N.addX({
 "Un petit sac pour la nuit":"Eine kleine Tasche für die Nacht",
 "Les nuits sont fraîches dans le désert":"Die Nächte in der Wüste sind kühl",
 "De longues routes de montagne":"Lange Bergstraßen",
+"Ce jour-là, l'atelier a lieu à":"An diesem Tag findet der Kurs hier statt:",
 "Atelier, ingrédients, thé à la menthe et repas.":"Kurs, Zutaten, Minztee und Mahlzeit.",
 "Vous mangez ce que vous avez cuisiné":"Sie essen, was Sie gekocht haben",
 "Jour 2":"Tag 2",

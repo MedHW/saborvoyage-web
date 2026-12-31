@@ -149,6 +149,17 @@ $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb
 $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:berline', 'price' => $pb0 + 20, 'csrf' => $gtk]); ok((int)doc_get('tarif', 'air')['bands'][0]['p']['berline'] === $pb0, 'precios · los precios de transfers están cerrados para Gestion (decisión 30-dic)');
 $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:99:berline', 'price' => 10, 'csrf' => $gtk]); $gg->go("$A/prix", ['do' => 'price', 'key' => 'tb:air:0:inventado', 'price' => 10, 'csrf' => $gtk]); ok(!isset(doc_get('tarif', 'air')['bands'][99]) && !isset(doc_get('tarif', 'air')['bands'][0]['p']['inventado']), 'precios · una clave inventada no crea nada');
 app('gest'); ok($code === 401 || $code === 403, "gestion · no entra en la app con su cuenta web ($code)"); ok((new Nav)->go("$C/app/api/day")[0] === 401, 'gestion · app sin sesión 401');
+/* courbe de prix de los transfers (Admin > Transferts > Courbe de prix): solo quien gestiona precios la cambia, y el servidor comprueba y normaliza los valores */
+$cvBase = doc_get('tarif', 'conf') ?? []; unset($cvBase['curve']);
+$cvPut = function (string $as, array $cv) use ($A, $cvBase) { $nv = admin($as); return $nv->put("$A/api/doc/tarif/conf", $cvBase + ['curve' => $cv], $nv->csrf("$A/account") ?: 'x')[0]; };
+doc_put('tarif', 'conf', $cvBase, 't');
+ok($cvPut('jefe', ['b' => 'abc', 'e' => 9, 'min' => 150, 'on' => true]) === 200 && (doc_get('tarif', 'conf')['curve']['b'] ?? 0) == 65 && (doc_get('tarif', 'conf')['curve']['e'] ?? 0) == 0.85 && (doc_get('tarif', 'conf')['curve']['min'] ?? 0) == 150, 'curva · el propietario la guarda y el servidor corrige valores absurdos');
+ok($cvPut('gestor', ['min' => 160]) === 200 && (doc_get('tarif', 'conf')['curve']['min'] ?? 0) == 160, 'curva · dirección (manager) también');
+$cvNow = doc_get('tarif', 'conf')['curve'];
+foreach (['lector', 'soloresa', 'nada', 'recep', 'gest'] as $w) { $c = $cvPut($w, ['min' => 10, 'on' => false]); ok($c !== 200 && doc_get('tarif', 'conf')['curve'] == $cvNow, "curva · $w no puede cambiarla ($c)"); }
+$nv = admin('jefe'); $nv->put("$A/api/doc/tarif/conf", $cvBase + ['short_price' => 55], $nv->csrf("$A/account") ?: 'x');
+ok(doc_get('tarif', 'conf')['curve'] == $cvNow && (int)doc_get('tarif', 'conf')['short_price'] === 55, 'curva · un editor que reescribe el documento sin la clave no la borra');
+doc_put('tarif', 'conf', $cvBase, 't');
 $chp = doc_get('tarif', 'chauf'); $gg->go("$A/prix", ['do' => 'price', 'key' => 'ch:Marrakech:d2', 'price' => 400, 'csrf' => $gtk]); ok(doc_get('tarif', 'chauf') == $chp, 'precios · el chófer privado no se toca');
 [$ct, $tt] = $gg->go("$A/aujourdhui"); ok($ct === 200 && str_contains($tt, 'À faire') && str_contains($tt, 'En cours') && str_contains($tt, 'Terminés') && !str_contains(leaks($tt), 'correo') && !preg_match('/7771(?!\d)|777100/', $tt), 'hoy · gestion ve pendientes, en curso y acabados; solo lo que queda por pagar, sin totales ni correos');
 foreach (['gestor', 'jefe'] as $as) ok(admin($as)->go("$A/aujourdhui")[0] === 200, "hoy · $as la abre");
@@ -1285,6 +1296,20 @@ q('DELETE FROM app_svc WHERE ev=?', ["$rT-out"]);
 ok(q("SELECT 1 FROM audit WHERE action='crew_assign'")->fetch() !== false, 'jefe de choferes · cada reparto queda en el registro');
 $cb2 = app('chefnuevo', null, $FP); ok($cb2->go("$C/app/api/fleet")[0] === 403 && $cb2->go("$C/app/api/driver/fleet", ['_json' => true, 'id' => $uid('cal_users', 'chofer'), 'on' => true])[0] === 403 && $cb2->go("$C/app/api/accounts")[0] !== 200, 'jefe de choferes · no ve el mapa de dirección, no nombra jefes ni gestiona cuentas');
 db()->exec("UPDATE cal_users SET active=0 WHERE username='chefnuevo'"); ok($as($cb, "$rT2-out", 'Chofer')[0] === 401, 'jefe de choferes · desactivado en Équipe: fuera al instante');
+
+/* ---------- Chef des chauffeurs · promover a un chófer que ya existe (31-dic) ---------- */
+$cu('promovido', 'driver'); $pid = $uid('cal_users', 'promovido'); $hist = q('SELECT pass_hash, created_at FROM cal_users WHERE id=?', [$pid])->fetch();
+$lst = $jf->go("$A/users")[1]; ok(str_contains($lst, 'Chef des chauffeurs'), 'jefe de choferes · Équipe tiene apartado propio «Chef des chauffeurs»');
+app('promovido'); ok($code === 200 && $as(app('promovido'), "$rT2-out", 'Chofer')[0] === 403, 'jefe existente · antes de promover no puede repartir');
+$rcb = admin('recep'); $rcb->go("$A/users/c/$pid"); ok(($rcb->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'fleet', 'csrf' => $rcb->csrf("$A/users/c/$pid")])[0]) !== 303 || (int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0, 'jefe existente · recepción no puede promover');
+ok((int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0, 'jefe existente · recepción no cambió nada');
+$jf->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'fleet', 'csrf' => $jf->csrf("$A/users/c/$pid")]);
+$af = q('SELECT * FROM cal_users WHERE id=?', [$pid])->fetch();
+ok((int)$af['fleet'] === 1 && $af['role'] === 'driver' && $af['pass_hash'] === $hist['pass_hash'] && $af['created_at'] === $hist['created_at'] && $af['username'] === 'promovido', 'jefe existente · el propietario lo promueve y conserva usuario, clave e historial');
+$pb = app('promovido'); ok($code === 200 && $pb->go("$C/app/api/crew/plan")[0] === 200, 'jefe existente · ya ve el reparto');
+ok(str_contains($jf->go("$A/users")[1], 'Promovido'), 'jefe existente · sale en la lista');
+$jf->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'driver', 'csrf' => $jf->csrf("$A/users/c/$pid")]);
+ok((int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0 && app('promovido')->go("$C/app/api/crew/plan")[0] === 403, 'jefe existente · quitarle el cargo le cierra el reparto al instante');
 
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
