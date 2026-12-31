@@ -482,7 +482,7 @@ function vehicle_mult(array $conf, array $fleet, array $tarifs, string $vid): fl
 /** Trajets entre villes : prix au km DÉGRESSIF (7,0 jusqu'à 100 km, 5,5 jusqu'à 200 km, 3,5 au-delà), avec le tarif au km de la ville comme échelle (7,7 = tarif de base). Renvoie des « km équivalents au tarif au km ». */
 function km_equiv(float $km): float { $a = min($km, 100); $b = max(0, min($km, 200) - 100); $c = max(0, $km - 200); return ($a * 7.0 + $b * 5.5 + $c * 3.5) / 7.7; }
 function transfer_leg_price(array $bands, array $v, int $km, bool $out, float $rate, ?int $short = null, float $mult = 1.0, ?array $cv = null, bool $air = false, float $rate0 = 7.7): int {
-    if ($short !== null) return $short;   /* court trajet dans une ville : prix fixe, prioritaire sur les tranches */
+    if ($short !== null) return ($cv && $cv['on'] && $short > 0) ? max($short, (int)$cv['min']) : $short;   /* court trajet ou trajet spécial : prix fixe, prioritaire sur les tranches ; jamais sous le minimum (0 = véhicule non proposé) */
     if ($cv && $cv['on']) return curve_price($cv, $km, $air, $rate0 > 0 ? $rate / $rate0 : 1.0, (float)($cv['m'][$v['id']] ?? $mult));   /* courbe unique : plus de tranches ni de prix au km */
     usort($bands, fn($a, $b) => $a['km'] <=> $b['km']);
     if (!$out) foreach ($bands as $b0) if ($km <= $b0['km']) return (int)round((float)($b0['p'][$v['id']] ?? 0));
