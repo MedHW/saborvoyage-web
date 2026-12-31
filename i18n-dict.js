@@ -159,6 +159,7 @@ add({
 "Privée":["Private", "Privada"],
 "Vous partagez la sortie avec d'autres voyageurs.":["You share the trip with other travellers.", "Compartes la salida con otros viajeros."],
 "Rien que pour vous, jusqu'à 4 personnes.":["Just for you, up to 4 people.", "Solo para ti, hasta 4 personas."],
+"Rien que pour vous, jusqu'à 17 personnes.":["Just for you, up to 17 people.", "Solo para ti, hasta 17 personas."],
 "Complet ce jour-là. Choisissez une autre date.":["Sold out that day. Please choose another date.", "Completo ese día. Elija otra fecha."],
 "Plus qu'une place ce jour-là.":["Only one place left that day.", "Queda una sola plaza ese día."],
 "Prix et disponibilité, jour par jour, dans le calendrier.":["Prices and availability, day by day, in the calendar.", "Precio y disponibilidad, día a día, en el calendario."],

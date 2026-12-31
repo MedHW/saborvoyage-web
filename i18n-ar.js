@@ -170,6 +170,7 @@ addAr({
 "Privée":"خاصة",
 "Vous partagez la sortie avec d'autres voyageurs.":"تشاركون الرحلة مع مسافرين آخرين.",
 "Rien que pour vous, jusqu'à 4 personnes.":"لكم وحدكم، حتى 4 أشخاص.",
+"Rien que pour vous, jusqu'à 17 personnes.":"لكم وحدكم، حتى 17 أشخاص.",
 "Complet ce jour-là. Choisissez une autre date.":"اكتملت المقاعد في ذلك اليوم. اختاروا تاريخا آخر.",
 "Plus qu'une place ce jour-là.":"بقي مقعد واحد فقط في ذلك اليوم.",
 "Prix et disponibilité, jour par jour, dans le calendrier.":"الأسعار والتوفر، يوما بيوم، في التقويم.",

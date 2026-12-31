@@ -741,8 +741,9 @@ function price_booking(array $in): array {
         $two = (float)($x['g'] ?? 0) > 0; // deux formules : en groupe (g) ou privée (p, 4 personnes au maximum)
         $mode = $two ? (($in['mode'] ?? '') === 'priv' ? 'priv' : 'grp') : '';
         $max = max(1, min(20, (int)($x['max'] ?? 20)));
-        if ($mode === 'priv') $max = min($max, 4);
-        $min = max(1, min($max, (int)($x['min'] ?? 1)));
+        /* privée : 4 personnes au maximum, sauf si la fiche donne son propre maximum (`pmax`) et son propre minimum (`pmin`) */
+        if ($mode === 'priv') $max = (int)($x['pmax'] ?? 0) >= 1 ? max(1, min(30, (int)$x['pmax'])) : min($max, 4);
+        $min = max(1, min($max, ($mode === 'priv' && (int)($x['pmin'] ?? 0) >= 1) ? (int)$x['pmin'] : (int)($x['min'] ?? 1)));
         if ($n < $min) throw new BookingError('Cette sortie se réserve à partir de ' . $min . ' personnes.', 400, ['code' => 'min']);
         if ($n < 1 || $n > $max) throw new BookingError($max < 20 ? 'Cette activité accepte ' . $max . ' personnes au maximum.' : 'Nombre de personnes invalide.');
         exc_seat_check(exc_left($x, $d, '', (string)(is_array($in['customer'] ?? null) && is_string($in['customer']['email'] ?? null) ? trim($in['customer']['email']) : '')), $n, $min);
