@@ -30,7 +30,10 @@ function tm_take_flash(): string {
     start_session(); $f = $_SESSION['tm_flash'] ?? null; unset($_SESSION['tm_flash']);
     return $f ? '<p class="' . ($f[0] === 'err' ? 'sv-err' : 'sv-ok') . ' sv-tm-fl" role="status">' . h($f[1]) . '</p>' : '';
 }
-function tm_back(string $to, string $kind, string $msg): never { if ($kind === 'ok' && function_exists('app_rev_bump')) app_rev_bump(); tm_flash($kind, $msg); header('Location: ' . $to, true, 303); exit; }
+function tm_back(string $to, string $kind, string $msg): never {
+    if ($kind === 'ok' && function_exists('app_rev_bump')) app_rev_bump();
+    if (($_SERVER['HTTP_X_FETCH'] ?? '') === '1') json_out(['ok' => $kind === 'ok', 'msg' => $msg, 'to' => $to], $kind === 'ok' ? 200 : 422);   // fenêtre « mot de passe » et alta : réponse sans rechargement ; rien de secret n'est renvoyé
+    tm_flash($kind, $msg); header('Location: ' . $to, true, 303); exit; }
 function tm_hidden(string $do, array $more = []): string {
     $h = '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . h($do) . '">';
     foreach ($more as $k => $v) $h .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
@@ -56,7 +59,7 @@ function tm_clear_photo(string $table, int $id): void {
     if (!essai_env() && preg_match('/^ph-[a-f0-9]{16}$/', $old)) @unlink(__DIR__ . '/../uploads/' . $old . '.jpg');
 }
 function tm_page(array $u, string $title, string $body, string $crumb = ''): never {
-    shell($u, 'users', 'Équipe', ($crumb ? '<p class="sv-tm-crumb"><a href="/users">Équipe</a></p>' : '') . '<h1>' . $title . '</h1>' . tm_take_flash() . $body);
+    shell($u, 'users', 'Équipe', '<link rel="stylesheet" href="/assets/tm-pw.css?v=' . av('tm-pw.css') . '"><script src="/assets/tm-pw.js?v=' . av('tm-pw.js') . '" defer></script>' . ($crumb ? '<p class="sv-tm-crumb"><a href="/users">Équipe</a></p>' : '') . '<h1>' . $title . '</h1>' . tm_take_flash() . $body);
 }
 
 /** Rôle « interface » d'une ligne : [type a|c, clé de groupe]. */
@@ -332,7 +335,11 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $form .= tm_field('Couleur dans le calendrier', tm_palette($color, $name), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $form .= tm_role_fields($g, $r) . '<button class="sv-btn">Enregistrer</button></form>';
         $login = $type === 'c' && $r['pass_hash'] === '';
-        $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('setpw') . '<label class="sv-f"><span>' . ($login ? 'Donner un accès au calendrier : mot de passe' : 'Nouveau mot de passe') . '</span><input name="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"><small class="hint">Clé de 10 caractères générée pour vous : notez-la et transmettez-la. Elle ne sera plus affichée. Actualisez la page pour une autre.</small></label><button class="sv-btn ghost">' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></form>';
+        $wu = twin_web($r) ? substr((string)$r['username'], 0, -4) : (string)$r['username'];   // l'utilisateur qu'on tape pour entrer (le jumeau .app se tape sans suffixe)
+        $pw = '<div class="sv-pwrow"><div><span class="sv-pwl">Mot de passe</span><b class="sv-pwd" aria-label="' . ($login ? 'Aucun accès' : 'Mot de passe défini') . '">' . ($login ? 'Aucun accès' : '••••••••••') . '</b></div><button type="button" class="sv-btn ghost" data-pw-open>' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</button></div>'
+          . '<dialog class="sv-pwdlg" data-pw-dlg data-user="' . h($wu) . '"><form method="post" class="sv-tm-f" data-pw-form>' . tm_hidden('setpw') . '<h3>' . ($login ? 'Créer l\'accès' : 'Changer le mot de passe') . '</h3><p class="hint">Utilisateur : <b>' . h($wu) . '</b></p>'
+          . '<label class="sv-f"><span>Nouveau mot de passe</span><input name="password" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" required minlength="10"><small class="hint">10 caractères au minimum.</small></label>'
+          . '<button type="button" class="sv-txt" data-pw-gen>Générer un mot de passe</button><p class="sv-err" data-pw-err hidden></p><div class="acts"><button type="button" class="sv-txt" data-pw-cancel>Annuler</button><button class="sv-btn">OK</button></div></form><div data-pw-done hidden></div></dialog>';
         if ($g === 'driver' && !$login && ($u['role'] ?? '') === 'owner') $pw = '<form method="post" class="sv-tm-f">' . tm_hidden('login') . '<label class="sv-f"><span>Utilisateur</span><input name="username" value="' . h($r['username']) . '" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="40" pattern="[a-z0-9._\-]+"></label><button class="sv-btn">Changer l\'utilisateur</button></form>' . $pw;
         $acts = '<div class="acts">';
         if ($type === 'a') {
@@ -433,7 +440,7 @@ function team_route(array $u, string $path, string $method): never {
             tm_page($u, 'Ajouter une personne', '<p class="hint">Quel est son rôle ? Le formulaire s\'adapte au choix.</p><div class="sv-tm-roles">' . $cards . '</div>', '1');
         }
         $gf = $g; if ($chief) $g = 'driver';
-        $f = '<form method="post" enctype="multipart/form-data" class="sv-tm-f">' . tm_hidden('create', ['role' => $gf]) . '<label class="sv-f"><span>Nom affiché</span><input name="name" maxlength="80" required autofocus value="' . h(mb_substr(trim((string)($_GET['name'] ?? '')), 0, 80)) . '"></label>'
+        $f = '<form method="post" enctype="multipart/form-data" class="sv-tm-f" data-create>' . tm_hidden('create', ['role' => $gf]) . '<label class="sv-f"><span>Nom affiché</span><input name="name" maxlength="80" required autofocus value="' . h(mb_substr(trim((string)($_GET['name'] ?? '')), 0, 80)) . '"></label>'
            . '<label class="sv-f"><span>Photo (facultatif)</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>';
         if ($g === 'driver') $f .= tm_field('Couleur dans le calendrier', tm_palette(tm_free_color()), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $f .= tm_role_fields($g, null);
@@ -441,8 +448,8 @@ function team_route(array $u, string $path, string $method): never {
            . (in_array($g, ['admin', 'gestion', 'support'], true) ? '<p class="hint">À sa première connexion à l\'administration, la personne enregistre un code à 6 chiffres dans une application d\'authentification : prévoyez son téléphone. La même clé ouvre aussi l\'application' . ($g === 'gestion' ? '.' : ' seulement si son rôle y a un accès.') . '</p>' : '')
            . ($g === 'driver' && !$chief ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' && !$chief ? '' : ' required'))
-           . field('Clé d\'accès générée (10 caractères, à noter et transmettre : elle ne sera plus affichée)', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' && !$chief ? '' : ' required'))
-           . '<button class="sv-btn">Ajouter</button></form>';
+           . field('Mot de passe (généré pour vous, modifiable) : il s\'affichera une fois après l\'ajout', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' && !$chief ? '' : ' required'), pw_gen())
+           . '<p class="sv-err" data-create-msg hidden></p><button class="sv-btn">Ajouter</button></form>';
         tm_page($u, h(TM_NEW[$gf]), '<p class="hint">' . h($chief ? TM_FLEET_DESC : TM_GROUPS[$g][1]) . '</p>' . $f, '1');
     }
 
