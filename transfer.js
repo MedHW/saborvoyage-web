@@ -95,9 +95,9 @@ function one(v,t,back){
   t=t||trip();
   const x=+t.lux||0;
   if(t.short!=null){const q=t.pv&&+t.pv[v.id];if(t.pv&&t.pv._ov&&!(q>0))return 0;const cv=conf().curve,f=q>0?q:t.short;return (cv.on&&f>0?Math.max(f,t.air?cv.amin:cv.min):f)+x}   /* jamais sous le minimum de la courbe (même règle que transfer_leg_price) */
-  if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b){const p=+((b.p||{})[v.id])||0;return p?p+x:0}}
   const c=conf(),cv=c.curve;
-  if(cv.on&&t.k>0){const p=curvePrice(cv,t.k,!!t.air,(back?t.rb:t.r)/c.rate,cv.m[v.id]??vmult(v));return p?p+x:0}
+  if(cv.on&&t.k>0){const p=curvePrice(cv,t.k,!!t.air,(back?t.rb:t.r)/c.rate,cv.m[v.id]??vmult(v));return p?p+x:0}   /* la courbe passe AVANT les tranches (même ordre que transfer_leg_price) */
+  if(!t.out){const b=bands(T.kind).slice().sort((a,b)=>a.km-b.km).find(x=>t.k<=x.km);if(b){const p=+((b.p||{})[v.id])||0;return p?p+x:0}}
   const p=Math.round(kmEq(t.k)*(back?t.rb:t.r)*vmult(v));return p?p+x:0;
 }
 const API=window.SV_API||'https://admin.saborvoyage.com';
