@@ -103,7 +103,7 @@ function rent_price_booking(array $in): array {
     return ['kind' => 'rent', 'item_id' => $cat, 'unit_id' => $gear, 'label' => rent_label($cat, $gear), 'starts' => $d, 'ends' => $rd, 'total_c' => $n * $rate * 100,
         'details' => ['cat' => $cat, 'gear' => $gear, 'models' => implode(', ', $c['models']), 'air' => $air, 'city' => $a['city'], 'pick' => ['name' => $a['name'], 'city' => $a['city'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'src' => 'base'],
             'date' => $d, 'time' => $t, 'rdate' => $rd, 'rtime' => $rt, 'trip' => 'ret', 'days' => $n, 'rate_c' => $rate * 100, 'grace_min' => $conf['grace_min'], 'child_seats' => $seats, 'franchise_eur' => $c['fr'], 'places' => $c['seats'],
-            'min_age' => $conf['min_age'], 'lic_years' => $conf['lic_years'], 'cancel_days' => RENT_CANCEL_DAYS, 'flight' => s_clean($in['flight'] ?? '', 20), 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $a['lat'] . ',' . $a['lng']]];
+            'min_age' => $conf['min_age'], 'lic_years' => $conf['lic_years'], 'cancel_days' => RENT_CANCEL_DAYS, 'sim' => 1, 'flight' => s_clean($in['flight'] ?? '', 20), 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $a['lat'] . ',' . $a['lng']]];
 }
 
 /* ---------- Textes des courriers, factures et bons ---------- */

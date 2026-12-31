@@ -67,6 +67,8 @@ ok(str_contains(inv_description($b, 'es', 'pay', 30), 'Alquiler de coche'), 'fac
 foreach (SITE_LANGS as $l) { $w = rent_w($l, 'similar'); $b['lang'] = $l;
     ok(mb_strlen($w) > 9 && ($l === 'fr' || $w !== rent_w('fr', 'similar')) && str_contains(json_encode(voucher_lines($b, $l), JSON_UNESCAPED_UNICODE), 'Kia Picanto ' . $w) && str_contains(rent_service($b, $l), $w), "o similar, según disponibilidad: $l"); }
 foreach (['fr', 'en', 'es'] as $l) ok(str_contains(inv_description($b, $l, 'pay', 30), rent_w($l, 'similar')), "factura: o similar ($l)");
+$ctxt = function (array $x): string { $raw = rent_contract_pdf($x); $t = $raw; if (preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $raw, $m)) foreach ($m[1] as $z) $t .= (string)@gzuncompress($z); return $t; };
+$b['lang'] = 'es'; $bo = $b; unset($bo['d']['sim']); ok(str_contains($ctxt($b), 'o similar, seg') && str_contains($ctxt($bo), 'o similar)') && !str_contains($ctxt($bo), 'o similar, seg'), 'contrato nuevo con la frase; contrato anterior sin cambios');
 ok(str_contains(rent_team_text($b['d']), 'ou similaire, selon disponibilité'), 'aviso al equipo: o similar');
 
 /* 9. condiciones propias: aceptación aparte, prueba guardada y contrato */
