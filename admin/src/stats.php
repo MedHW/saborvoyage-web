@@ -659,7 +659,7 @@ function st_real(string $a, string $b, string $kind, bool $test): array {
                      'cancelled_n' => $g('cancelled', 'n'), 'to_refund' => $money($g('cancelled', 'paid') - $g('cancelled', 'ref')),
                      'refunded_n' => $g('refunded', 'n'), 'refunded_amount' => $money($g('refunded', 'ref'))],
         'searches' => ['sessions' => $intent, 'without_payment' => max(0, $intent - $paidSids), 'abandoned' => $aband, 'real' => $realN, 'conversion' => $intent ? round(100 * min($cntN, $intent) / $intent, 1) : 0.0],
-        'split' => (function () use ($a, $b, $kk, $test, $money) { $m = money_split($a, $b, $kk, $test); return ['payzone' => $money($m['payzone']), 'outside' => $money($m['outside']), 'hand' => array_map($money, $m['hand']), 'hand_n' => $m['hand_n'], 'other_online' => $money($m['other_online'])]; })(),
+        'split' => (function () use ($a, $b, $kk, $test, $money) { $m = money_split($a, $b, $kk, $test); return ['payzone' => $money($m['payzone']), 'outside' => $money($m['outside']), 'hand' => array_map($money, $m['hand']), 'hand_n' => $m['hand_n'], 'other_online' => $money($m['other_online']), 'ext' => $money($m['ext']['sold']), 'ext_n' => $m['ext']['sold_n']]; })(),
         'currency' => 'MAD',
     ];
 }

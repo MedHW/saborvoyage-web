@@ -9,13 +9,17 @@ function pay_rows(string $acc = '', ?string $from = null, ?string $to = null, in
     $pzc = essai_env() ? "gateway IN ('payzone','sandbox')" : "gateway='payzone'"; $real = SV_SQL_REAL; $o = [];
     $w = fn(string $col) => $from !== null ? " AND SUBSTR($col,1,10) BETWEEN ? AND ?" : ''; $p = $from !== null ? [$from, (string)$to] : [];
     $base = fn(array $b) => ['ref' => (string)$b['ref'], 'who' => (string)$b['customer_name'], 'what' => (string)$b['item_label'], 'kind' => (string)$b['kind'], 'ph' => bk_photo($b)];
-    if ($acc !== 'hand') foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND $pzc AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
+    if ($acc === '' || $acc === 'pz') foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND $pzc AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
         $o[] = $base($b) + ['id' => $b['ref'] . '|1', 'at' => (string)$b['paid_at'], 'c' => (int)$b['paid_c'] - (int)$b['refunded_c'], 'acc' => 'pz', 'how' => 'Payzone'];
-    if ($acc !== 'pz') {
-        foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
+    if ($acc === '' || $acc === 'hand') {
+        foreach (q("SELECT * FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND gateway<>'manual' AND paid_at IS NOT NULL AND $real" . $w('paid_at') . " ORDER BY paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
             $o[] = $base($b) + ['id' => $b['ref'] . '|1', 'at' => (string)$b['paid_at'], 'c' => (int)$b['paid_c'] - (int)$b['refunded_c'], 'acc' => 'hand', 'how' => 'Autre paiement'];
-        foreach (q("SELECT * FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND $real" . $w('balance_paid_at') . " ORDER BY balance_paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
+        foreach (q("SELECT * FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND gateway<>'manual' AND total_c>paid_c AND $real" . $w('balance_paid_at') . " ORDER BY balance_paid_at DESC LIMIT $max", $p)->fetchAll() as $b)
             $o[] = $base($b) + ['id' => $b['ref'] . '|2', 'at' => (string)$b['balance_paid_at'], 'c' => (int)$b['total_c'] - (int)$b['paid_c'], 'acc' => 'hand', 'how' => B_COLLECT[$b['balance_how'] ?? ''] ?? B_COLLECT['cash']];
+    }
+    if ($acc === 'ext') foreach (q("SELECT * FROM bookings WHERE gateway='manual' AND status='paid' AND total_c>0 AND $real" . $w('created_at') . " ORDER BY created_at DESC LIMIT $max", $p)->fetchAll() as $b) {
+        $got = !empty($b['balance_paid_at']) && ($b['balance_how'] ?? '') !== 'third';
+        $o[] = $base($b) + ['id' => $b['ref'] . '|x', 'at' => (string)$b['created_at'], 'c' => (int)$b['total_c'] - (int)$b['paid_c'], 'acc' => 'ext', 'how' => $got ? 'Externe · encaissée' : 'Externe · à encaisser'];
     }
     usort($o, fn($a, $b) => strcmp($b['at'], $a['at']));
     return array_slice($o, 0, $max);
@@ -41,7 +45,7 @@ function money_page(array $u, string $path): never {
     if (!sup_allows($u, '#dir')) { http_response_code(403); shell($u, '', 'Accès refusé', '<h1>Accès refusé</h1><p>Cette page est réservée à la direction.</p>'); }
     $sub = trim(substr($path, strlen('/encaissements')), '/');
     if ($sub === '') {
-        $rows = q('SELECT * FROM bookings WHERE ' . SV_SQL_REAL . ' AND ' . RS_BAL_SQL . ' ORDER BY starts_on, id')->fetchAll(); $t = today_ma();
+        $rows = q('SELECT * FROM bookings WHERE ' . SV_SQL_REAL . " AND gateway<>'manual' AND " . RS_BAL_SQL . ' ORDER BY starts_on, id')->fetchAll(); $t = today_ma();
         $past = array_filter($rows, fn($b) => $b['starts_on'] < $t); $sum = fn(array $l) => rs_mad(array_sum(array_map('balance_c', $l))); $o = '';
         foreach ([['En retard', $past], ['À venir', array_filter($rows, fn($b) => $b['starts_on'] >= $t)]] as [$name, $l]) {
             if (!$l) continue;
@@ -53,15 +57,17 @@ function money_page(array $u, string $path): never {
           . '<div><small>Reste à encaisser</small><b>' . h($sum($rows)) . '</b><span>' . count($rows) . ' réservation' . (count($rows) > 1 ? 's' : '') . '</span></div><div><small>En retard</small><b>' . h($sum($past)) . '</b><span>service déjà passé</span></div></div>'
           . ($o ?: '<section class="v3-sh"><p class="v3-no"><b>Rien à encaisser</b>Tout est payé.</p></section>'));
     }
-    $acc = ['payzone' => 'pz', 'hors-payzone' => 'hand'][$sub] ?? null;
+    $acc = ['payzone' => 'pz', 'hors-payzone' => 'hand', 'externes' => 'ext'][$sub] ?? null;
     if ($acc === null) { http_response_code(404); shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>'); }
     $per = in_array($_GET['p'] ?? '', ['7', '90'], true) ? (int)$_GET['p'] : 30; $to = gmdate('Y-m-d'); $from = gmdate('Y-m-d', time() - ($per - 1) * 86400);
     $m = money_split($from, $to); $rows = pay_rows($acc, $from, $to, 2000); $n = count($rows);
     $seg = ''; foreach ([7, 30, 90] as $d) $seg .= '<a href="/encaissements/' . $sub . '?p=' . $d . '"' . ($d === $per ? ' class="on" aria-current="true"' : '') . '>' . $d . ' jours</a>';
     $pay = fn($n) => $n . ' paiement' . ($n > 1 ? 's' : '');
-    $k = $acc === 'pz' ? '<div><small>Reçu par Payzone, net</small><b>' . h(rs_mad($m['payzone'])) . '</b><span>' . $pay($n) . '</span></div><div><small>Hors Payzone, même période</small><b>' . h(rs_mad($m['outside'])) . '</b><span>compté à part</span></div>'
+    $x = $m['ext'];
+    if ($acc === 'ext') $k = '<div><small>Vendues sur la période</small><b>' . h(rs_mad($x['sold'])) . '</b><span>' . $x['sold_n'] . ' réservation' . ($x['sold_n'] > 1 ? 's' : '') . '</span></div><div><small>Encaissé sur la période</small><b>' . h(rs_mad($x['collected'])) . '</b><span>' . $x['collected_n'] . ' réservation' . ($x['collected_n'] > 1 ? 's' : '') . '</span></div><div><small>Reste à encaisser</small><b>' . h(rs_mad($x['pending'])) . '</b><span>' . $x['pending_n'] . ' en cours</span></div>';
+    else $k = $acc === 'pz' ? '<div><small>Reçu par Payzone, net</small><b>' . h(rs_mad($m['payzone'])) . '</b><span>' . $pay($n) . '</span></div><div><small>Hors Payzone, même période</small><b>' . h(rs_mad($m['outside'])) . '</b><span>compté à part</span></div>'
       : '<div><small>Reçu hors Payzone</small><b>' . h(rs_mad($m['outside'])) . '</b><span>' . $pay($n) . '</span></div>' . implode('', array_map(fn($h, $l) => '<div><small>' . $l . '</small><b>' . h(rs_mad($m['hand'][$h])) . '</b></div>', array_keys(B_COLLECT), B_COLLECT)) . ($m['other_online'] ? '<div><small>Autre paiement</small><b>' . h(rs_mad($m['other_online'])) . '</b></div>' : '');
-    shell($u, 'enc', $acc === 'pz' ? 'Payzone' : 'Hors Payzone', '<header class="v3-h"><h1>' . ($acc === 'pz' ? 'Payzone' : 'Hors Payzone') . '</h1><nav class="v3-seg" aria-label="Période">' . $seg . '</nav></header><div class="kpi">' . $k . '</div>' . pay_list($rows, 'Aucun paiement sur cette période'));
+    shell($u, 'enc', $acc === 'pz' ? 'Payzone' : ($acc === 'ext' ? 'Externes' : 'Hors Payzone'), '<header class="v3-h"><h1>' . ($acc === 'pz' ? 'Payzone' : ($acc === 'ext' ? 'Réservations externes' : 'Hors Payzone')) . '</h1><nav class="v3-seg" aria-label="Période">' . $seg . '</nav></header><div class="kpi">' . $k . '</div>' . pay_list($rows, 'Aucun paiement sur cette période'));
 }
 
 /* ---------- Notifications de paiement (propriétaire seulement) ---------- */

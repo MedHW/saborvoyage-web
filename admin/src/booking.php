@@ -917,12 +917,18 @@ function money_split(string $from, string $to, string $kind = '', bool $test = f
     $pzc = essai_env() ? "gateway IN ('payzone','sandbox')" : "gateway='payzone'";   // en essai, la passerelle simulée joue le rôle de Payzone
     $d = fn(string $col) => "SUBSTR($col,1,10) BETWEEN ? AND ?";
     $pz = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND $pzc AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
-    $oth = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
+    $oth = (int)q("SELECT COALESCE(SUM(paid_c-refunded_c),0) FROM bookings WHERE paid_c>0 AND NOT ($pzc) AND gateway<>'manual' AND " . $d('paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch(PDO::FETCH_NUM)[0];
     $hand = array_fill_keys(array_keys(B_COLLECT), 0); $handN = 0;
-    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
+    foreach (q("SELECT balance_how h, COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND gateway<>'manual' AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw GROUP BY balance_how", [$from, $to, ...$kp])->fetchAll() as $r) {
         $h = isset(B_COLLECT[$r['h']]) ? $r['h'] : 'cash'; $hand[$h] += (int)$r['s']; $handN += (int)$r['n'];
     }
-    return ['payzone' => $pz, 'other_online' => $oth, 'hand' => $hand, 'hand_total' => array_sum($hand), 'hand_n' => $handN, 'outside' => $oth + array_sum($hand)];
+    // TROISIÈME compte, à part (31-déc, demande de Mohamed) : les réservations externes (gateway « manual », saisies par l'équipe) ne passent jamais par Payzone.
+    // Elles ne se mélangent ni à Payzone ni à « hors Payzone » ; elles restent toutes dans les registres, les exports et les factures.
+    $xs = q("SELECT COUNT(*) n, COALESCE(SUM(total_c),0) s FROM bookings WHERE gateway='manual' AND status='paid' AND " . $d('created_at') . "$sb$kw", [$from, $to, ...$kp])->fetch();
+    $xc = q("SELECT COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE gateway='manual' AND status='paid' AND balance_paid_at IS NOT NULL AND COALESCE(balance_how,'')<>'third' AND total_c>paid_c AND " . $d('balance_paid_at') . "$sb$kw", [$from, $to, ...$kp])->fetch();
+    $xp = q("SELECT COUNT(*) n, COALESCE(SUM(total_c-paid_c),0) s FROM bookings WHERE gateway='manual' AND status='paid' AND balance_paid_at IS NULL AND total_c>paid_c$sb$kw", $kp)->fetch();
+    $ext = ['sold_n' => (int)$xs['n'], 'sold' => (int)$xs['s'], 'collected_n' => (int)$xc['n'], 'collected' => (int)$xc['s'], 'pending_n' => (int)$xp['n'], 'pending' => (int)$xp['s']];
+    return ['payzone' => $pz, 'other_online' => $oth, 'hand' => $hand, 'hand_total' => array_sum($hand), 'hand_n' => $handN, 'outside' => $oth + array_sum($hand), 'ext' => $ext];
 }
 /** Ce que les chauffeurs ont déclaré à la dernière étape de leur service (espèces, TPE, ou « le client n'a pas payé »), par réservation :
     [ref => [[who, cat, amount, cur, at, status (run|sent|back|ok), body, ev], …]]. Lu tel quel dans le dossier du service : rien n'est recopié ailleurs. */
