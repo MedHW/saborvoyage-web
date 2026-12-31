@@ -57,6 +57,8 @@ $set(null);
 ok($mad($price($pl('rak'), $pl('mk-fourseasons'))) === 190, 'aéroport → Four Seasons : 190 MAD (minimum aéroport)');
 ok($mad($price($pl('rak'), $pl('cmn'))) === 1590, 'aéroport RAK → aéroport Casablanca : 1 590 MAD (avant : 1 355)');
 ok($mad($price($pl('rak'), $pl('mk-fourseasons'), 'air', 'ret')) === 380, 'aller-retour = deux fois le trajet');
+ok($mad($price($pl('mk-fourseasons'), $pl('mk-royalmansour'), 'city')) === 140, 'hôtel → hôtel (même près de l\'aéroport) : 140 MAD, pas 190');
+ok($mad($price($pl('mk-royalmansour'), $pl('rak'))) === 190 && $mad($price($pl('rak'), $pl('mk-royalmansour'))) === 190, 'avec l\'aéroport (dans les deux sens) : 190 MAD');
 $set(['on' => false]);
 ok($mad($price($pl('rak'), $pl('cmn'))) === 1355, 'courbe éteinte : les anciens tarifs reviennent (aéroport RAK → CMN : 1 355 MAD)');
 $set(['b' => 100, 'm' => ['berline' => 1.0]]);
