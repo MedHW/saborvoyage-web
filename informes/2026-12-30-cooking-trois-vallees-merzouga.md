@@ -1,4 +1,4 @@
-# Tres actividades nuevas: cooking class, Trois Vallées y Merzouga
+# Dos actividades nuevas: cooking class y Merzouga (Trois Vallées ya publicada aparte)
 
 - **Fecha:** 2026-12-30
 - **Quién:** Mohamed, con Claude

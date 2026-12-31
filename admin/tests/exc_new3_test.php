@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/* Cooking class, Trois Vallées et Merzouga : la migration les ajoute une seule fois, sans toucher aux fiches existantes, et le serveur les prix. Uso: php admin/tests/exc_new3_test.php */
+/* Cooking class et Merzouga : la migration les ajoute une seule fois, sans toucher aux fiches existantes, et le serveur les prix. Uso: php admin/tests/exc_new3_test.php */
 $root = dirname(__DIR__); $conf = $root . '/config.local.php';
 if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n"); exit(2); }
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_n3_' . getmypid() . '.db';
@@ -17,7 +17,7 @@ q('INSERT INTO meta (k,v) VALUES (?,?)', ['base_mad', 'test']);
 q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_att', 'test']);
 doc_put('exc', 'essaouira', ['n' => 'Essaouira', 'p' => 777, 't' => 'exc', 'o' => 1], 't');
 exc_new3_migrate();
-foreach (['cooking-class', 'trois-vallees', 'merzouga'] as $id) ok(doc_get('exc', $id) !== null && (doc_get('exc', $id)['t'] ?? '') === 'exc', "$id ajoutée");
+foreach (['cooking-class', 'merzouga'] as $id) ok(doc_get('exc', $id) !== null && (doc_get('exc', $id)['t'] ?? '') === 'exc', "$id ajoutée");
 ok((doc_get('exc', 'essaouira')['p'] ?? 0) === 777, 'fiche existante intacte');
 /* marqueur posé : la migration ne repasse plus (l'équipe peut modifier ou supprimer les fiches) */
 ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['exc_new3'])->fetch(), 'marqueur exc_new3 posé');
@@ -25,7 +25,4 @@ $m = doc_get('exc', 'merzouga'); $m['p'] = 2500; doc_put('exc', 'merzouga', $m, 
 $d = date('Y-m-d', strtotime('+10 days'));
 $try = function (string $item, int $n, string $mode = '') use ($d) { try { return price_booking(['kind' => 'exc', 'item' => $item, 'd' => $d, 'n' => $n, 'mode' => $mode]); } catch (BookingError $e) { return $e; } };
 $r = $try('cooking-class', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 80000, 'cooking class : 2 personnes = 800 MAD');
-$r = $try('trois-vallees', 1); ok($r instanceof BookingError, 'Trois Vallées : 1 personne refusée (minimum 2)');
-$r = $try('trois-vallees', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 98000, 'Trois Vallées : 700 MAD par personne, −30 % = 490 MAD, 2 personnes = 980 MAD');
-$r = $try('trois-vallees', 3, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === 147000, 'Trois Vallées : 3 personnes = 1 470 MAD, sans formule privée/groupe');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);
