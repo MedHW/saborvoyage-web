@@ -966,7 +966,7 @@ I18N.addX({
 "SUV":"Кроссовер",
 "Familiale":"Семейный",
 "Minibus":"Минивэн",
-"ou similaire":"или аналог",
+"ou similaire, selon disponibilité":"или аналогичный, при наличии",
 "Boîte de vitesses":"Коробка передач",
 "Manuelle":"Механика",
 "Automatique":"Автомат",

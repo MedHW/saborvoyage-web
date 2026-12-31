@@ -52,7 +52,7 @@ function inv_description(array $b, string $lang, string $stage, int $pct): strin
     if ($b['kind'] === 'acc') $s = $L('acc') . ' : ' . $b['item_label'] . ' · ' . $L('from') . ' ' . fdate($b['starts_on']) . ' ' . $L('to') . ' ' . fdate($b['ends_on']) . ' (' . ($d['nights'] ?? '?') . ' ' . $L('nights') . ')';
     elseif ($b['kind'] === 'exc') $s = $L('exc') . ' : ' . $b['item_label'] . ' · ' . fdate($b['starts_on']) . ' · ' . ($d['people'] ?? '?') . ' ' . $L('people');
     elseif ($b['kind'] === 'chauf') $s = $L('chauf') . ' : ' . $b['item_label'] . ' · ' . fdate($d['date'] ?? $b['starts_on']) . ' ' . ($d['time'] ?? '') . ' · ' . ($d['km_incl'] ?? '?') . ' km';
-    elseif ($b['kind'] === 'rent') $s = $L('rent') . ' : ' . rent_label((string)$d['cat'], (string)$d['gear'], $lang) . ' · ' . $L('from') . ' ' . fdate((string)$d['date']) . ' ' . $d['time'] . ' ' . $L('to') . ' ' . fdate((string)$d['rdate']) . ' ' . $d['rtime'] . ' (' . (int)$d['days'] . ' ' . rent_w($lang, 'days') . ')';
+    elseif ($b['kind'] === 'rent') $s = $L('rent') . ' : ' . rent_service($b, $lang) . ' · ' . $L('from') . ' ' . fdate((string)$d['date']) . ' ' . $d['time'] . ' ' . $L('to') . ' ' . fdate((string)$d['rdate']) . ' ' . $d['rtime'] . ' (' . (int)$d['days'] . ' ' . rent_w($lang, 'days') . ')';
     else $s = $L('transfer') . ' : ' . $b['item_label'] . ' · ' . fdate($d['date'] ?? $b['starts_on']) . ' ' . ($d['time'] ?? '') . ' · ' . ($d['vehicle_label'] ?? '') . ' · ' . ($d['passengers'] ?? '?') . ' ' . $L('pax');
     if ($stage === 'pay' && $b['pay_mode'] === 'dep') $s = $L('deposit') . ' ' . $pct . ' % : ' . $s;
     if ($stage === 'balance') $s = $L('balance') . ' : ' . $s;

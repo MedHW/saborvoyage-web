@@ -348,7 +348,7 @@ function dgm_mail_client(array $b, array $m, string $kind): void {
     try {
         $lang = dgm_lang($b); $t = fn(string $k, array $v = []) => dgm_t($lang, $k, $v);
         $title = $t($kind . '_title'); $intro = $t($kind . '_intro', ['amount' => money((int)$m['refund_c'])]);
-        $rows = [[$t('ref'), (string)(($b['code'] ?? '') !== '' ? $b['code'] : $b['ref']) . ' · ' . dgm_code($b, (int)$m['n'])], [$t('service'), (string)$b['item_label']]];
+        $rows = [[$t('ref'), (string)(($b['code'] ?? '') !== '' ? $b['code'] : $b['ref']) . ' · ' . dgm_code($b, (int)$m['n'])], [$t('service'), $b['kind'] === 'rent' ? rent_service($b, $lang) : (string)$b['item_label']]];
         if (dgm_pax($b) > 0) $rows[] = [dgm_pax_label($lang), (string)dgm_pax($b)];
         foreach ($m['ch'] ?? [] as $c) $rows[] = [dgm_label($c['f'], $lang), dgm_show($c['f'], (string)$c['old'], $lang) . ' → ' . dgm_show($c['f'], (string)$c['new'], $lang)];
         if ((int)($m['delta_c'] ?? 0) !== 0 && $kind !== 'rej') { $rows[] = [$t('delta'), dgm_signed((int)$m['delta_c'])]; $rows[] = [$t('newtotal'), money((int)$b['total_c'] + ($kind === 'req' ? (int)$m['delta_c'] : 0))]; }
@@ -549,7 +549,7 @@ function dgm_find(string $ref, string $name, string $email, string $lang): array
     $norm = fn(string $s) => preg_replace('/[^a-z0-9]/', '', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s));
     if ($b && $b['status'] === 'paid' && strtolower(trim($email)) === strtolower((string)$b['email']) && $norm($name) !== '' && $norm($name) === $norm((string)$b['customer_name']) && $slot('dgr' . substr(sha1($ref), 0, 14) . gmdate('YmdH'), 2)) {
         $bl = dgm_lang($b); $t = fn($k) => dgm_t($bl, $k);
-        $inner = '<p style="margin:0 0 10px">' . h($t('hello')) . ' ' . h((string)$b['customer_name']) . ',</p><p style="margin:0 0 14px">' . h($b['ref'] . ' · ' . $b['item_label']) . '</p>' . mail_button(dgm_manage_url($b), $t('manage'));
+        $inner = '<p style="margin:0 0 10px">' . h($t('hello')) . ' ' . h((string)$b['customer_name']) . ',</p><p style="margin:0 0 14px">' . h($b['ref'] . ' · ' . ($b['kind'] === 'rent' ? rent_service($b, $bl) : $b['item_label'])) . '</p>' . mail_button(dgm_manage_url($b), $t('manage'));
         mailer_send((string)$b['email'], $b['ref'] . ' · ' . $t('manage'), $t('manage') . ' : ' . dgm_manage_url($b), mail_layout($t('manage'), $inner, $bl), ['replyTo' => manager_mail()]);
     }
     return ['ok' => true, 'msg' => dgm_t($lang, 'find_ok')];

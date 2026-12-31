@@ -966,7 +966,7 @@ I18N.addX({
 "SUV":"SUV",
 "Familiale":"패밀리",
 "Minibus":"미니버스",
-"ou similaire":"또는 동급",
+"ou similaire, selon disponibilité":"또는 동급 차량(이용 가능 여부에 따름)",
 "Boîte de vitesses":"변속기",
 "Manuelle":"수동",
 "Automatique":"자동",

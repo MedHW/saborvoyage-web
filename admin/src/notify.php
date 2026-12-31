@@ -131,7 +131,7 @@ function tg_concept(array $b): array {
         if (!empty($d['pax'])) $L[] = $T('Passagers', 'Pasajeros') . ' : ' . (int)$d['pax'];
         if (!empty($d['sign'])) $L[] = $T('Pancarte', 'Cartel') . ' : ' . $d['sign'];
     } elseif ($b['kind'] === 'rent') {
-        $L[] = $T('Location de voiture', 'Alquiler de coche') . ' : ' . $b['item_label'] . ' (' . ($d['models'] ?? '') . ')';
+        $L[] = $T('Location de voiture', 'Alquiler de coche') . ' : ' . $b['item_label'] . ' (' . ($d['models'] ?? '') . ' ' . $T('ou similaire, selon disponibilité', 'o similar, según disponibilidad') . ')';
         $L[] = $T('Livraison', 'Entrega') . ' : ' . ($d['pick']['name'] ?? '?') . ' · ' . fdate((string)($d['date'] ?? $b['starts_on'])) . ' ' . ($d['time'] ?? '') . (!empty($d['flight']) ? ' · ' . $T('vol', 'vuelo') . ' ' . $d['flight'] : '');
         $L[] = $T('Retour', 'Devolución') . ' : ' . fdate((string)($d['rdate'] ?? $b['ends_on'])) . ' ' . ($d['rtime'] ?? '') . ' · ' . (int)($d['days'] ?? 0) . ' ' . $T('jour(s)', 'día(s)');
         if (!empty($d['child_seats'])) $L[] = $T('Sièges bébé', 'Asientos de bebé') . ' : ' . (int)$d['child_seats'];

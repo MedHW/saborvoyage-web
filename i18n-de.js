@@ -966,7 +966,7 @@ I18N.addX({
 "SUV":"SUV",
 "Familiale":"Familienwagen",
 "Minibus":"Kleinbus",
-"ou similaire":"oder ähnlich",
+"ou similaire, selon disponibilité":"oder ähnlich, je nach Verfügbarkeit",
 "Boîte de vitesses":"Getriebe",
 "Manuelle":"Schaltgetriebe",
 "Automatique":"Automatik",
