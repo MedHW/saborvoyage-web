@@ -104,6 +104,9 @@ function me(): ?array {
     if (!$u || !sess_pw_ok('pv', $u)) { if ($u) { $_SESSION = []; session_destroy(); } return null; }
     if (!empty($_SESSION['app_dev']) && !sess_app_ok((string)$_SESSION['app_dev'])) { $_SESSION = []; session_destroy(); return null; }
     $_SESSION['seen'] = time();
+    /* « Voir comme Gestion » (30-déc) : seulement un propriétaire, seulement pour regarder. Le rôle devient Gestion, donc les MÊMES barrières que pour Khadija et Yassine s'appliquent ;
+       on ne gagne jamais un droit. view_real n'est posé que ici, jamais lu d'une requête. */
+    if (($u['role'] ?? '') === 'owner' && ($_SESSION['view_as'] ?? '') === 'gestion') { $u['view_real'] = 'owner'; $u['role'] = 'gestion'; }
     return $u;
 }
 /** Administration ouverte depuis l'application : elle vit et meurt avec l'accès de l'application sur cet appareil.

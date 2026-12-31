@@ -117,9 +117,10 @@ function n3_who(array $u): string {
     $ok = function_exists('tc_first'); $n = $ok ? tc_first($u) : ''; $p = $ok ? photo_url((string)($u['photo'] ?? '')) : '';
     return '<details class="n3-w"><summary aria-label="Mon compte">' . ($n !== '' ? '<span class="notranslate">' . h($n) . '</span>' : '')
       . '<i style="--c:' . h($ok ? tc_color_of($u) : '#3b3e45') . '">' . h(mb_strtoupper(mb_substr($n !== '' ? $n : (string)$u['username'], 0, 1))) . ($p ? '<img src="' . h($p) . '" alt="" width="32" height="32">' : '') . '</i></summary>'
-      . '<div class="n3-pop"><a href="/account">Mon compte</a><div class="adm-langs"></div><a href="/logout">Se déconnecter</a></div></details>';
+      . '<div class="n3-pop"><a href="/account">Mon compte</a>' . (($u['role'] ?? '') === 'owner' ? '<form method="post" action="/voir-comme" style="margin:0"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><button style="all:unset;cursor:pointer;display:block;padding:10px 14px;width:100%;box-sizing:border-box">Voir comme Gestion</button></form>' : '') . '<div class="adm-langs"></div><a href="/logout">Se déconnecter</a></div></details>';
 }
 function topbar(array $u, string $cur = ''): string {
+    $vw = vw_active($u) ? '<div class="vw-bar" role="status" style="position:sticky;top:0;z-index:99;background:#9a2d12;color:#fff;padding:8px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px"><span><b>Vue Gestion</b> · lecture seule, rien ne s\'enregistre</span><form method="post" action="/voir-comme/fin" style="margin:0"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><button style="all:unset;cursor:pointer;font-weight:700;text-decoration:underline">Quitter</button></form></div>' : '';
     $path = '/' . trim((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH), '/');
     $tree = n3_tree($u); $at = $cur === '' && $path !== '/' ? null : n3_here($tree, $path);
     $nb = fn(int $n) => $n ? '<em>' . ($n > 99 ? '99+' : $n) . '</em>' : '';
@@ -142,7 +143,7 @@ function topbar(array $u, string $cur = ''): string {
     }
     $own = ($u['role'] ?? '') === 'owner'; $new = $own && function_exists('paynote_unseen') ? paynote_unseen($u) : 0;
     return '<script>if(self!==top)document.body.classList.add("emb")</script>'
-      . '<header class="n3"><div class="n3-b"><a class="n3-logo" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a>'
+      . $vw . '<header class="n3"><div class="n3-b"><a class="n3-logo" href="/"><img src="/assets/logo-v2.png" alt="Sabor Voyage" width="62" height="32"></a>'
       . '<button type="button" class="n3-mb' . ($five && ($u['role'] ?? '') !== 'gestion' ? ' up' : '') . '" data-n3menu aria-label="Menu">' . n3_i('menu') . '</button>'
       . '<nav class="n3-g" aria-label="Groupes">' . $gs . '</nav><div class="n3-u">' . (($u['role'] ?? '') === 'gestion' ? '' : '<button type="button" class="n3-ib" data-n3find aria-label="Rechercher">' . n3_i('s') . '</button>')
       . ($own ? '<a class="n3-ib" id="n3-bell" href="/notifications" aria-label="Notifications">' . n3_i('bell') . $nb($new) . '</a>' : '') . n3_who($u) . '</div></div>'
@@ -150,7 +151,7 @@ function topbar(array $u, string $cur = ''): string {
       . ($tab !== '' ? '<nav class="n3-t" aria-label="Onglets"><div>' . $tab . '</div></nav>' : '')
       . '<nav class="n3-bot' . ($five ? ' five' : '') . '" aria-label="Raccourcis">' . $bot . ($five ? '' : '<button type="button" data-n3menu>' . n3_i('menu', 22) . '<span>Menu</span></button>') . '</nav>'
       . '<dialog class="n3-menu" id="n3-menu" aria-label="Menu"><header><b>Menu</b><button type="button" class="n3-ib" data-n3close aria-label="Fermer">' . n3_i('x') . '</button></header><div class="n3-mc">' . $menu
-      . '<section><h2>Compte</h2><a href="/account"><span>Mon compte</span></a><a href="/logout"><span>Se déconnecter</span></a><div class="adm-langs"></div></section></div></dialog>'
+      . '<section><h2>Compte</h2><a href="/account"><span>Mon compte</span></a>' . (($u['role'] ?? '') === 'owner' ? '<form method="post" action="/voir-comme" style="margin:0"><input type="hidden" name="csrf" value="' . h(csrf()) . '"><button style="all:unset;cursor:pointer;display:block;padding:12px 0;width:100%">Voir comme Gestion</button></form>' : '') . '<a href="/logout"><span>Se déconnecter</span></a><div class="adm-langs"></div></section></div></dialog>'
       . '<dialog class="n3-find" id="n3-find" aria-label="Rechercher"><form action="/recherche" role="search"><input type="search" name="q" placeholder="Client, référence, page…" aria-label="Rechercher dans l\'administration" autocomplete="off"></form><div class="n3-fl"></div></dialog>'
       . '<script src="/assets/nav.js?v=' . av('nav.js') . '"' . ($own ? ' data-own="1"' : '') . '></script>';
 }
