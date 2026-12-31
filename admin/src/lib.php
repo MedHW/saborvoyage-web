@@ -541,8 +541,8 @@ function exc_lunch_migrate(): void {
 }
 
 /* 31-12-2026 (Mohamed) : Ourika retrouve les photos d'avant (p172 et u_ourika) : celles de #336 étaient de la sortie Trois Vallées,
-   et le prix en groupe passe à 300 MAD par personne. Une seule fois ; la liste de photos d'avant est gardée dans meta (bak_exc_ourika_ph).
-   Rien d'autre ne change (prix privé, offres, ordre, fiche Les Trois Vallées). */
+   le prix en groupe passe à 300 MAD par personne, et la formule privée à 800 MAD pour 2 (+200 par personne, de 2 à 17). Une seule fois ; la liste de photos d'avant est gardée dans meta (bak_exc_ourika_ph).
+   Rien d'autre ne change (offres, ordre, fiche Les Trois Vallées). */
 function exc_ourika_fix_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -557,6 +557,9 @@ function exc_ourika_fix_migrate(): void {
                 $d['ph'] = ['p172', 'u_ourika']; $n++;
             }
             if ((float)($d['g'] ?? 0) === 290.0) { $d['g'] = 300; $n++; }
+            /* privée (confirmé par Mohamed) : 800 MAD pour 2 personnes, +200 par personne en plus, de 2 à 17 */
+            if ((float)($d['p'] ?? 0) === 900.0 && (int)($d['pn'] ?? 0) === 2 && (float)($d['pe'] ?? -1) === 200.0) { $d['p'] = 800; $d['pmin'] = 2; $d['pmax'] = 17; if ((int)($d['min'] ?? 0) === 2) unset($d['min']); $n++; }   // le minimum de 2 ne vaut plus que pour la privée
+
             if ($n) doc_put('exc', 'ourika', $d, 'migration');
         }
         q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ourika_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);

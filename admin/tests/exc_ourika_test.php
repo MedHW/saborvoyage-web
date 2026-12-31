@@ -23,11 +23,11 @@ exc_ourika_fix_migrate();
 $o = doc_get('exc', 'ourika');
 ok(($o['ph'] ?? []) === ['p172', 'u_ourika'], 'photos d\'avant rétablies, dans leur ordre');
 ok(($o['g'] ?? 0) === 300, 'groupe : 300 MAD');
-ok(($o['p'] ?? 0) === 900 && ($o['pn'] ?? 0) === 2 && ($o['pe'] ?? 0) === 200 && ($o['o'] ?? 0) === 3, 'prix privé et ordre intacts (en attente de la réponse)');
+ok(($o['p'] ?? 0) === 800 && ($o['pn'] ?? 0) === 2 && ($o['pe'] ?? 0) === 200 && ($o['pmin'] ?? 0) === 2 && ($o['pmax'] ?? 0) === 17 && ($o['o'] ?? 0) === 3, 'privée : 800 pour 2, +200, de 2 à 17 ; ordre intact');
 ok(doc_get('exc', 'trois-vallees')['ph'] === ['u_tv_1', 'u_tv_2'], 'Les Trois Vallées garde ses photos');
 ok(json_decode((string)q('SELECT v FROM meta WHERE k=?', ['bak_exc_ourika_ph'])->fetch()['v'], true) === $old['ph'], 'liste des photos retirées gardée dans meta');
 /* règle privée : 800 pour 2, +200 par personne en plus, de 2 à 17 ; le groupe ne change pas */
-$o['p'] = 800; $o['pmin'] = 2; $o['pmax'] = 17; unset($o['min']); doc_put('exc', 'ourika', $o, 't');
+ok(!isset($o['min']), 'le minimum de 2 ne vaut plus que pour la privée');
 $d = date('Y-m-d', strtotime('+10 days'));
 $try = function (int $n, string $mode) use ($d) { try { return price_booking(['kind' => 'exc', 'item' => 'ourika', 'd' => $d, 'n' => $n, 'mode' => $mode]); } catch (BookingError $e) { return $e; } };
 foreach ([[2, 80000], [3, 100000], [17, 380000]] as [$n, $c]) { $r = $try($n, 'priv'); ok(!($r instanceof Throwable) && $r['total_c'] === $c, "privée $n personnes = " . ($c / 100) . ' MAD'); }
