@@ -22,7 +22,7 @@ const TM_GROUPS = [
 ];
 const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'gestion' => 'Gestion', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'fleet' => 'Chef des chauffeurs', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
-const TM_FLEET_DESC = 'Un chauffeur de confiance : fait ses propres trajets, attribue les trajets non commencés aux chauffeurs (et à lui-même) et suit les véhicules. Application seulement, ni prix ni encaissements des autres, ni e-mails, ni administration.';
+const TM_FLEET_DESC = 'Fait ses propres trajets, répartit ceux qui n\'ont pas commencé et suit les véhicules. Application seulement, sans prix ni e-mails.';
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
     start_session(); $f = $_SESSION['tm_flash'] ?? null; unset($_SESSION['tm_flash']);
