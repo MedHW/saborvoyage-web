@@ -63,7 +63,7 @@ if (preg_match('#^/assets/ph/(ph-[a-f0-9]{16})\.jpg$#', $path, $pm) && is_file($
 if ($path === '/cron/app') {
     if (!hash_equals(ical_token('cron-app'), (string)($_GET['t'] ?? ''))) { http_response_code(404); exit('Not found'); }
     header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store');
-    try { require_once $A . '/src/partner.php'; ptn_tick_all(); } catch (Throwable $e) {}   // sous-traitance : un délai dépassé passe le service au partenaire suivant
+    try { require_once $A . '/src/partner.php'; require_once $A . '/src/third.php'; ptn_tick_all(); } catch (Throwable $e) {}   // sous-traitance : un délai dépassé passe le service au partenaire suivant
     $r = app_tick(true); nt_meta_set('app_last', gmdate('Y-m-d H:i:s')); echo 'ok ' . json_encode($r) . "\n"; exit;
 }
 if ($path === '/app/sso') {   // entrée depuis l'administration (réception) : jeton à usage unique, 60 s
@@ -126,8 +126,11 @@ if (str_starts_with($path, '/app/api/')) {
     if ($api === 'day') {
         $d = (string)($_GET['d'] ?? today_ma()); if (!$okDay($d)) json_out(['error' => 'date'], 400);
         try { app_tick(); } catch (Throwable $e) {}
-        json_out(app_day_payload($au, $d));
+        $pl = app_day_payload($au, $d);
+        if (appshell_old_stop($au)) $pl = appshell_old_day($au, $pl);
+        json_out($pl);
     }
+    if (($api === 'range' || $api === 'search') && appshell_old_stop($au)) json_out(['events' => []]);   // paquete antiguo: solo la tarjeta que pide actualizar
     if ($api === 'range') {
         $a = (string)($_GET['from'] ?? ''); $b = (string)($_GET['to'] ?? '');
         if (!$okDay($a) || !$okDay($b) || $b < $a || nights_between($a, $b) > 45) json_out(['error' => 'dates'], 400);
@@ -199,13 +202,21 @@ if (str_starts_with($path, '/app/api/')) {
         [$ok, $err] = app_driver_create($au, (string)($in['name'] ?? ''), (string)($in['username'] ?? ''), (string)($in['password'] ?? ''), (string)($in['role'] ?? 'driver'));
         $ok ? json_out(['ok' => true]) : json_out(['error' => $err], 400);
     }
+    if ($api === 'ptn/release' && $method === 'POST') {   // « Retirer la délégation » depuis la fiche de l'application : seulement un propriétaire lié à son compte d'administration, vérifié ici
+        $ad = app_owner_admin($au); if (!$ad) json_out(['error' => 'forbidden'], 403);
+        require_once $A . '/src/partner.php'; require_once $A . '/src/third.php'; if (!ptn_role($ad)) json_out(['error' => 'forbidden'], 403);
+        $ref = is_string($in['ref'] ?? null) && preg_match('/^SV-[A-Z0-9]{7}$/D', $in['ref']) ? $in['ref'] : ''; ensure_booking_schema();
+        $b = $ref !== '' ? booking_get($ref) : null; if (!$b) json_out(['error' => 'not_found'], 404);
+        $r = ptn_release($b, $ad); isset($r['err']) ? json_out(['error' => $r['err']], 409) : json_out(['ok' => true]);
+    }
     if ($api === 'admin/link' && $method === 'POST') {   // (solo la recepción lo obtiene: ver rcp_locked_cal)   // réception : ouvre l'administration limitée sans second mot de passe
         $un = (string)$au['username'];
         $ur = rcp_locked_cal($au) ? q("SELECT * FROM users WHERE username=? AND active=1 AND role='reception'", [substr($un, 0, -4)])->fetch() : null;
         if (!$ur) $ur = app_owner_admin($au);   // propriétaire : son propre compte d'administration, sans mot de passe ni code (voir app_owner_admin)
         if (!$ur) json_out(['error' => 'forbidden'], 403);
         $t = bin2hex(random_bytes(24)); nt_meta_set(sso_key('asso:', $t), $ur['id'] . '|' . (time() + 60) . '|' . hash('sha256', app_tok()));   // lié à cet appareil : quand l'application se ferme, l'administration aussi
-        json_out(['url' => app_admin_url() . 'sso?t=' . $t]);
+        $r = is_string($in['r'] ?? null) && preg_match('/^SV-[A-Z0-9]{7}$/D', $in['r']) ? '&r=' . $in['r'] . (($in['at'] ?? '') === 'd' ? '&at=d' : '') : '';
+        json_out(['url' => app_admin_url() . 'sso?t=' . $t . $r]);
     }
     /* Conversations individuelles : seuls le chauffeur et la personne de la direction concernés les voient (même la propriété n'a pas accès aux autres). */
     if (str_starts_with($api, 'chat') && !in_array(app_role($au), ['admin', 'driver'], true)) json_out(['error' => 'forbidden'], 403);   // mensajería: solo chóferes y dirección
@@ -287,6 +298,10 @@ if (str_starts_with($path, '/app/api/')) {
             if (!tc_can_edit($au)) json_out(['error' => 'Lecture seule.'], 403);
             $who = (string)($in['who'] ?? ''); $old = (string)($s['who'] ?? '');
             if (array_key_exists('gain', $in) && $who !== '' && tc_sees_money($au) && ($s['type'] ?? '') !== 'acc' && ($ge = bank_plan_set($ev, (string)$in['gain'], 'cal:' . $au['username']))) json_out(['error' => $ge], 400);
+            if ($who !== '' && !empty($in['back']) && third_map([$ev])) {   // service chez un tiers : seule la direction le reprend, car l'encaissement noté est annulé
+                if (!tc_sees_money($au)) json_out(['error' => 'Seule la direction peut reprendre un service géré par un tiers.'], 403);
+                if (in_array($who, tc_people(), true) && ($te = third_back(['id' => null, 'username' => 'cal:' . $au['username'], 'name' => tc_label($au), 'role' => 'owner'], $ev))) json_out(['error' => $te], 409);
+            }
             [$ok, $r] = svc_assign($au, $ev, $who);
             if (!$ok) json_out(['error' => $r], 400);
             json_out(['ok' => true]);

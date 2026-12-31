@@ -82,9 +82,45 @@ function appshell_serve(string $path): never {
     if ($path === '/app/www.json') {
         header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
         if (!$now || time() - $now['at'] < APPSHELL_SETTLE) { echo '{"id":null}'; exit; }
-        echo json_encode(['id' => $now['id'], 'sha256' => hash('sha256', appshell_zip_cached($now)), 'at' => $now['at'], 'min' => (int)appshell_conf()['native']['min']]); exit;
+        echo json_encode(['id' => $now['id'], 'sha256' => hash('sha256', appshell_zip_cached($now)), 'at' => $now['at'], 'min' => (int)appshell_conf()['native']['min'], 'must' => (int)(appshell_conf()['native']['must'] ?? 0)]); exit;
     }
     if (!$now || $path !== "/app/www/{$now['id']}.zip") { http_response_code(404); header('Cache-Control: no-store'); exit('Not found'); }
     $z = appshell_zip_cached($now);
     header('Content-Type: application/zip'); header('Cache-Control: no-store'); header('Content-Length: ' . strlen($z)); echo $z; exit;
+}
+
+/* ---------- Versión obligatoria ----------
+   Desde la 9.6, la propia app cierra el paso cuando su paquete es menor que «must» (files.json) y Google Play ya le ofrece la nueva (app-up.js).
+   La 9.1 y la 9.2 no saben hacerlo: el servidor les entrega, en lugar del día, una sola tarjeta que pide actualizar. */
+
+/** ¿Pide datos un paquete anterior a la 9.4? Aquellos se servían a sí mismos desde «https://localhost»; ni la web ni los nuevos lo hacen. */
+function appshell_old(string $referer): bool { return str_starts_with($referer, 'https://localhost/') || $referer === 'https://localhost'; }
+
+/** Chófer con trabajo entre manos: servicio empezado o devuelto, o uno sin terminar que empieza en menos de una hora o empezó hace menos de doce. */
+function appshell_busy(array $u): bool {
+    if (app_role($u) !== 'driver') return false;
+    ensure_task_schema(); $who = tc_label($u);
+    if (q("SELECT 1 FROM app_task WHERE who=? AND status IN ('run','back') LIMIT 1", [$who])->fetch()) return true;
+    $now = app_now(); $a = (clone $now)->modify('-12 hours')->format('Y-m-d H:i'); $b = (clone $now)->modify('+60 minutes')->format('Y-m-d H:i');
+    $sv = app_services_range(substr($a, 0, 10), substr($b, 0, 10), $who); $mk = app_task_marks($u, $sv);
+    foreach ($sv as $s) {
+        if (($s['state'] ?? '') === 'doing') return true;
+        if (($s['state'] ?? '') === 'done' || in_array($mk[$s['id']]['status'] ?? '', ['sent', 'ok'], true)) continue;
+        $t = ($s['day'] ?? '') . ' ' . (($s['time'] ?? '') ?: '00:00'); if ($t >= $a && $t <= $b) return true;
+    }
+    return false;
+}
+
+const APPSHELL_OLD_TXT = ['fr' => ['Mettez l’application à jour', 'Mettre à jour', 'Ouvrez Google Play, cherchez Sabor Voyage Team et touchez « Mettre à jour ».'], 'en' => ['Update the app', 'Update', 'Open Google Play, find Sabor Voyage Team and tap “Update”.'],
+    'es' => ['Actualiza la aplicación', 'Actualizar', 'Abre Google Play, busca Sabor Voyage Team y pulsa «Actualizar».'], 'ar' => ['حدِّث التطبيق', 'تحديث', 'افتح Google Play وابحث عن Sabor Voyage Team ثم اضغط «تحديث».']];
+
+/** ¿Hay que pedir la actualización en lugar de contestar? En pruebas no: esa app no está en Google Play. */
+function appshell_old_stop(array $u): bool { return !essai_env() && (int)(appshell_conf()['native']['must'] ?? 0) > 0 && appshell_old((string)($_SERVER['HTTP_REFERER'] ?? '')) && !appshell_busy($u); }
+
+/** El día de un paquete antiguo: el propio usuario y la tarjeta; ni servicios, ni nombres, ni importes, ni otras pestañas. */
+function appshell_old_day(array $u, array $day): array {
+    [$t, $b, $h] = APPSHELL_OLD_TXT[app_lang_of($u)];
+    return ['role' => 'viewer', 'edit' => false, 'add' => false, 'cico' => false, 'me' => $day['me'], 'day' => $day['day'], 'today' => $day['today'], 'now' => $day['now'], 'open' => [], 'review' => null, 'drivers' => [], 'fleet' => false, 'vman' => false,
+        'tabs' => ['day'], 'cat' => $day['cat'], 'scope' => [], 'colors' => ['↑' => '#B4532A'], 'kinds' => $day['kinds'], 'admin_url' => '', 'admin_sso' => false, 'unread' => 0, 'chat_unread' => 0, 'push' => $day['push'],
+        'services' => [['id' => 'maj', 'type' => 'trf', 'kc' => 'ville', 'day' => $day['day'], 'time' => '', 'from' => $t, 'to' => 'Google Play', 'client' => $b, 'who' => '↑', 'note' => $h, 'state' => 'todo']]];
 }

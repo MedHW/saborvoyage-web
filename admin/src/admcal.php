@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 function admcal_money(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
 /** Attribuer un chauffeur (ou, pour un check-in / check-out, un gestionnaire de logements) : direction seulement, même logique et mêmes avis que dans l'application. */
-function admcal_can_assign(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true); }
+function admcal_can_assign(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true); }
 function admcal_assign_api(array $u): never {
     $in = json_decode((string)file_get_contents('php://input'), true);
     if (!is_array($in) || !csrf_ok((string)($in['csrf'] ?? ''))) json_out(['error' => 'csrf'], 403);
@@ -20,6 +20,10 @@ function admcal_assign_api(array $u): never {
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
     $as = ['username' => (string)$u['username'], 'name' => (string)($u['name'] ?? ''), 'role' => 'boss', 'level' => 'edit', 'cals' => 'tr,ex,ac'];
     if (array_key_exists('gain', $in) && function_exists('bank_plan_set') && function_exists('bank_allowed') && bank_allowed($u) && $who !== '' && ($ge = bank_plan_set($ev, (string)$in['gain'], (string)$u['username']))) json_out(['error' => $ge], 400);   // el importe lo fija solo quien ve los gains (owner)
+    if ($who !== '' && third_map([$ev])) {
+        if (empty($in['back'])) json_out(['error' => THIRD_BACK, 'back' => true], 409);   // la page demande confirmation, puis renvoie « back »
+        if (in_array($who, tc_people(), true) && ($te = third_back($u, $ev))) json_out(['error' => $te], 409);
+    }
     [$ok, $r] = svc_assign($as, $ev, $who);
     if (!$ok) json_out(['error' => $r], 400);
     $col = $r !== '' ? (tc_colors([$r])[$r] ?? '') : '';
@@ -130,11 +134,11 @@ function admcal_route(array $u, string $path): never {
         $mgr[] = ['name' => tc_label($c), 'role' => $c['role'], 'scope' => tc_scope($c)];
     $stays = array_map(fn($r) => trim((string)$r['name']) !== '' ? trim((string)$r['name']) : (string)$r['username'], q("SELECT name,username FROM cal_users WHERE active=1 AND role='stays' ORDER BY name, username")->fetchAll());
     $boot = ['today' => today_ma(), 'lang' => 'fr', 'assign' => admcal_can_assign($u), 'gain' => function_exists('bank_allowed') && bank_allowed($u), 'csrf' => csrf(), 'stays' => $stays, 'drivers' => $drivers, 'mgr' => $mgr, 'essai' => essai_env(),
-        'resa' => sup_allows($u, 'resa') && rcp_page($u, '/reservations'), 'add' => admcal_can_assign($u), 'exc' => array_values(array_map(fn($e) => ['id' => (string)$e['id'], 'n' => (string)($e['n'] ?? $e['id'])], doc_all()['exc'])), 'accs' => admcal_can_assign($u) ? admcal_units() : [], 'block' => can_edit($u), 'origins' => ADMCAL_ORIGINS, 'mods' => function_exists('dgm_role_view') && dgm_role_view($u), 'sync' => sup_allows($u, 'calendriers')];
+        'resa' => sup_allows($u, 'resa') && rcp_page($u, '/reservations'), 'add' => admcal_can_assign($u) && ($u['role'] ?? '') !== 'gestion', 'exc' => array_values(array_map(fn($e) => ['id' => (string)$e['id'], 'n' => (string)($e['n'] ?? $e['id'])], doc_all()['exc'])), 'accs' => admcal_can_assign($u) ? admcal_units() : [], 'block' => can_edit($u), 'origins' => ADMCAL_ORIGINS, 'mods' => function_exists('dgm_role_view') && dgm_role_view($u), 'sync' => sup_allows($u, 'calendriers')];
     $v = fn(string $f) => av($f);
     shell($u, 'cal', 'Calendrier',
         '<link rel="stylesheet" href="/assets/svcal.css?v=' . $v('svcal.css') . '"><link rel="stylesheet" href="/assets/admcal.css?v=' . $v('admcal.css') . '"><link rel="stylesheet" href="/assets/dcr.css?v=' . $v('dcr.css') . '"><link rel="stylesheet" href="/assets/admplan.css?v=' . $v('admplan.css') . '">'
-        . '<div class="cdr"><header class="cdr-top"><h1>Calendrier</h1><div class="cdr-mode" id="cdr-mode" role="tablist"><button type="button" role="tab" data-mode="plan" aria-selected="true">Planning</button><button type="button" role="tab" data-mode="agenda" aria-selected="false">Agenda</button></div>' . (admcal_can_assign($u) ? '<button type="button" class="cdr-add" id="cdr-add">+ Ajouter une tâche</button>' : '') . '<a class="cdr-sync" href="/synchronisation">Synchronisation <span aria-hidden="true">→</span></a></header>'
+        . '<div class="cdr"><header class="cdr-top"><h1>Calendrier</h1><div class="cdr-mode" id="cdr-mode" role="tablist"><button type="button" role="tab" data-mode="plan" aria-selected="true">Planning</button><button type="button" role="tab" data-mode="agenda" aria-selected="false">Agenda</button></div>' . (admcal_can_assign($u) && ($u['role'] ?? '') !== 'gestion' ? '<button type="button" class="cdr-add" id="cdr-add">+ Ajouter une tâche</button>' : '') . (($u['role'] ?? '') === 'gestion' ? '' : '<a class="cdr-sync" href="/synchronisation">Synchronisation <span aria-hidden="true">→</span></a>') . '</header>'
         . '<div class="cdr-tools" id="cdr-tools"></div><div class="apl" id="cdr-plan"></div><div id="cdr-cal" data-today="' . h(today_ma()) . '"></div></div>'
         . '<script id="cdrd" type="application/json">' . json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>'
         . '<script defer src="/assets/svcal.js?v=' . $v('svcal.js') . '"></script><script src="/assets/loc.js?v=' . $v('loc.js') . '"></script><script defer src="/assets/dcr.js?v=' . $v('dcr.js') . '"></script><script defer src="/assets/admplan.js?v=' . $v('admplan.js') . '"></script><script defer src="/assets/admcal.js?v=' . $v('admcal.js') . '"></script>');

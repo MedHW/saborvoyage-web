@@ -25,6 +25,7 @@ function ensure_tc_schema(): void {
     try { $p->query('SELECT photo FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT removed_at FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE cal_users ADD COLUMN removed_at VARCHAR(19) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT cico FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN cico TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
+    try { $p->query('SELECT gs FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN gs TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT tasks FROM cal_users LIMIT 1'); } catch (Throwable $e) { try { $p->exec('ALTER TABLE cal_users ADD COLUMN tasks TINYINT NOT NULL DEFAULT 0'); } catch (Throwable $e2) {} }
     try { $p->query('SELECT photo FROM users LIMIT 1'); } catch (Throwable $e) { try { $p->exec("ALTER TABLE users ADD COLUMN photo VARCHAR(40) NOT NULL DEFAULT ''"); } catch (Throwable $e2) {} }
     try { $p->query('SELECT role FROM cal_users LIMIT 1'); } catch (Throwable $e) {
@@ -51,11 +52,12 @@ function tc_cals_clean($v): string {
 }
 /** Usuario «poli» del entorno de pruebas (essai): una sola persona de prueba que cambia de rol. SOLO existe con essai_env(); en lo real todo esto responde «no». */
 const POLI_USER = 'poli';
-const POLI_ROLES = ['driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'coord' => 'Coordination', 'boss' => 'Direction'];
+const POLI_ROLES = ['driver' => 'Chauffeur', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions', 'coord' => 'Coordination', 'boss' => 'Direction', 'clean' => 'Ménage'];
 function poli_active(?array $u): bool { return $u !== null && function_exists('essai_env') && essai_env() && strtolower((string)($u['username'] ?? '')) === POLI_USER; }
 function poli_set_role(array $u, string $role): bool {
     if (!poli_active($u) || !isset(POLI_ROLES[$role])) return false;
-    q('UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope=? WHERE id=?', [$role, in_array($role, ['driver'], true) ? '' : 'tr,ex,ac', $role === 'boss' || $role === 'coord' ? 'edit' : 'view', $role === 'boss' ? 1 : 0, '', (int)$u['id']]);
+    q('UPDATE cal_users SET role=?, cals=?, level=?, tasks=?, scope=? WHERE id=?', [$role, in_array($role, ['driver', 'clean'], true) ? '' : 'tr,ex,ac', $role === 'boss' || $role === 'coord' ? 'edit' : 'view', $role === 'boss' ? 1 : 0, '', (int)$u['id']]);
+    if ($role === 'clean' && function_exists('cl_demo_seed')) cl_demo_seed((int)$u['id']);   // simulacro: unas limpiezas de prueba para hoy
     return true;
 }
 function poli_create(string $pw): ?string {
@@ -350,7 +352,8 @@ function tc_assign(array $u, string $ev, string $who): array {
     ensure_tc_schema(); ensure_booking_schema();
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $b = booking_get($m[1]);
-    if (!$b || $b['status'] !== 'paid' || (b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false)) return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
+    if ($b && b_test($b) && strpos((string)$b['details'], '"app_demo":1') === false) return [false, 'Réservation de TEST : aucun chauffeur à attribuer.'];
+    if (!$b || $b['status'] !== 'paid') return [false, 'Réservation introuvable.'];   // la réservation TEST de démonstration de l'application reste attribuable
     if (!tc_can_edit($u)) return [false, 'Lecture seule : vous ne pouvez pas attribuer.'];
     $co = ($m[2] ?? '') === '-co'; if ($co && $b['kind'] !== 'acc') return [false, 'Événement inconnu.'];
     if (function_exists('task_get') && ($tk = task_get($ev)) && $tk['status'] !== 'run') return [false, 'Service déjà réalisé : le chauffeur ne change plus.'];
@@ -375,15 +378,16 @@ function tc_assign(array $u, string $ev, string $who): array {
 function svc_assign(array $u, string $ev, string $who): array {
     if (!preg_match('/^(SV-[A-Z0-9]{7})(-out|-back|-co)?$/', $ev, $m)) return [false, 'Événement inconnu.'];
     $old = (string)(q('SELECT who FROM cal_assign WHERE ev=?', [$ev])->fetch()['who'] ?? '');
+    if ($who !== '' && third_map([$ev])) return [false, 'Service géré par un tiers : remettez-le d\'abord à faire.'];
     [$ok, $r] = tc_assign($u, $ev, $who);
     if (!$ok || $r === $old || !function_exists('app_services')) return [$ok, $r];
     $b = booking_get($m[1]); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
     $day = ($m[2] ?? '') === '-back' ? (string)($d['rdate'] ?? $b['starts_on']) : (($m[2] ?? '') === '-co' ? (string)$b['ends_on'] : (string)$b['starts_on']);
     $x = array_values(array_filter(app_services($day), fn($z) => $z['id'] === $ev))[0] ?? null;
-    if ($x) {
+    if ($x) after_reply(function () use ($x, $r, $old, $ev, $u) {
         if ($r !== '' && ($dr = app_driver_user($r))) app_notify((int)$dr['id'], 'assign', app_t('assign', app_lang_of($dr), ($x['time'] !== '' ? $x['time'] . ' ' : '') . ($x['from'] ?? $x['label'] ?? '')), app_summary($x), $ev, 'asg:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
         if ($old !== '' && ($dr = app_driver_user($old))) app_notify((int)$dr['id'], 'unassign', app_t('unassign', app_lang_of($dr), app_summary($x)), '', $ev, 'uas:' . $ev . ':' . $dr['id'] . ':' . time(), tc_label($u));
-    }
+    });
     if (function_exists('app_rev_bump')) app_rev_bump();
     return [true, $r];
 }

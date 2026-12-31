@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception'];
+const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception', 'gestion' => 'Gestion'];
 const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
 
 function root_dir(): string { return dirname(__DIR__); }
@@ -118,7 +118,9 @@ function sess_pw_ok(string $k, array $u): bool {
     if (!isset($_SESSION[$k])) { $_SESSION[$k] = pw_mark($u); return true; }   // sessions ouvertes avant cette version
     return hash_equals((string)$_SESSION[$k], pw_mark($u));
 }
-function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception'], true); }
+/** Droit d'agir sur l'argent et les documents (renvoi, avoir, encaissement, annulation) : tout compte qui modifie, SAUF Gestion (30-déc). */
+function can_edit_money(array $u): bool { return can_edit($u) && ($u['role'] ?? '') !== 'gestion'; }
+function can_edit(array $u): bool { return in_array($u['role'], ['owner', 'manager', 'reception', 'gestion'], true); }
 
 /* ---------- Registro de actividad ---------- */
 function audit(string $action, ?array $u, string $kind = '', string $ref = '', string $detail = ''): void {
@@ -729,6 +731,29 @@ function flash_coralia_np_run(): void {
     } catch (Throwable $e) { error_log('flash_coralia_np_run: ' . $e->getMessage()); }
 }
 
+/* Vallée de l'Ourika : photos réelles du 30-12-2026 et programme par étapes (Dar da Ali, déjeuner au bord de la rivière).
+   Une seule fois, et seulement si la fiche est encore celle d'origine (photos p172 + u_ourika). Fiche d'avant sauvegardée dans meta « bak_exc_ourika ». Prix et reste intacts. */
+function exc_ourika_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_ourika_v1'])->fetch()) return;
+        $d = doc_get('exc', 'ourika');
+        $n = 0;
+        if (is_array($d) && ($d['ph'] ?? []) === ['p172', 'u_ourika']) {
+            q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_ourika', json_encode(['s' => $d['s'] ?? '', 'w' => $d['w'] ?? '', 'ph' => $d['ph'], 'prog' => $d['prog'] ?? []], JSON_UNESCAPED_UNICODE)]);
+            $d['s'] = "Villages berbères, maison rurale sur la vallée et déjeuner au bord de la rivière.";
+            $d['w'] = "Vallée de l'Ourika, Dar da Ali · 31.2402737, -7.8762989";
+            $d['ph'] = ['u_ourika_village', 'u_ourika_dar_terrasse', 'u_ourika_dar_salon', 'u_ourika_dar_vue', 'u_ourika_riviere_haut'];
+            $d['prog'] = [['Départ', 'Prise en charge à Marrakech, route vers la vallée'], ['Panorama', 'Arrêt sur les hauteurs, face à un village berbère'], ['Dar da Ali', 'Pause dans une maison rurale, terrasse sur la vallée'], ['Déjeuner', "Table au bord de la rivière, au pied de l'Atlas"], ['Retour', 'Retour vers Marrakech']];
+            doc_put('exc', 'ourika', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ourika_v1', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_ourika_migrate: ' . $e->getMessage()); }
+}
+
 function exc_sunset_ph_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -786,6 +811,28 @@ function exc_soldout_migrate(): void {
     } catch (Throwable $e) { error_log('exc_soldout_migrate: ' . $e->getMessage()); }
 }
 
+/* Les Trois Vallées (30-12) : une seule fois (marqueur « exc_tv »). Prix réel donné par Mohamed ; l'équipe modifie ensuite dans l'admin. */
+function exc_tv_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['exc_att'])->fetch()) return; // base neuve : l'installation sème tout
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_tv'])->fetch()) return;
+        if (!q("SELECT 1 FROM docs WHERE kind='exc' LIMIT 1")->fetch()) return;
+        $seed = json_decode((string)@file_get_contents(__DIR__ . '/seed.json'), true);
+        $o = (int)(q("SELECT MAX(ord) m FROM docs WHERE kind='exc'")->fetch()['m'] ?? 0);
+        $n = 0;
+        foreach ($seed['exc'] ?? [] as $d) {
+            $id = $d['id'] ?? '';
+            if ($id !== 'trois-vallees' || doc_get('exc', $id) !== null) continue;
+            unset($d['id']); $d['o'] = ++$o;
+            doc_put('exc', $id, $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_tv', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_tv_migrate: ' . $e->getMessage()); }
+}
+
 /* ---------- Documentos ---------- */
 function doc_all(): array {
     mad_migrate();
@@ -794,6 +841,7 @@ function doc_all(): array {
     exc_att_migrate();
     exc_diner_migrate();
     exc_sunset_migrate();
+    exc_tv_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();
     sp_limoune_migrate();
@@ -801,6 +849,7 @@ function doc_all(): array {
     sp_limoune_ov_migrate();
     exc_sunset_ph_migrate();
     exc_ballon_migrate();
+    exc_ourika_migrate();
     exc_soldout_migrate();
     desc_migrate();
     exc_short_migrate();
@@ -967,6 +1016,17 @@ function rev_clean(array $d): array {
         'synced' => preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $sy) ? $sy : '', 'items' => $items];
 }
 
+/** À faire une fois la réponse partie (avis aux téléphones, Telegram) : personne n'attend un serveur extérieur devant un bouton. En ligne de commande : tout de suite. */
+function after_reply(callable $f): void {
+    static $todo = null;
+    if (PHP_SAPI === 'cli') { try { $f(); } catch (Throwable $e) {} return; }
+    if ($todo === null) { $todo = []; register_shutdown_function(function () use (&$todo) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close(); ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request(); elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+        foreach ($todo as $g) { try { $g(); } catch (Throwable $e) { error_log('after_reply: ' . $e->getMessage()); } }
+    }); }
+    $todo[] = $f;
+}
 function json_out($v, int $code = 200): never {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');

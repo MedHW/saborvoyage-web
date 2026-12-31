@@ -191,3 +191,18 @@ body.ui #adm .sv-tabs button,body.ui #adm .sv-btn{font-weight:600}
 dialog.n3-find input[type=search]:focus,dialog.n3-find input[type=search]:focus-visible{outline:0;box-shadow:none;border-radius:0}
 body.ui.sv-bare{margin:0}
 body.ui .adm-lang-f .adm-lang button{color:#A9AEB8}body.ui .adm-lang-f .adm-lang button[aria-pressed=true]{color:#fff}
+
+/* ---------- photos dans les listes et les fiches ---------- */
+.ph{display:block;background:var(--k,#565a63) center/cover no-repeat}
+.v3-pay a.wph,.rs-row.wph{position:relative}.v3-pay a.wph{padding-left:100px;min-height:76px}.v3-pay a.wph>.ph{position:absolute;left:24px;top:10px;width:56px;height:56px;border-radius:11px}
+body.ui .rs-row.wph{padding-left:92px;min-height:84px;box-sizing:border-box}.rs-row.wph>.ph{position:absolute;left:16px;top:12px;width:60px;height:60px;border-radius:12px}body.ui .rs-hd{padding-left:92px}
+body.ui .rs-top.wph{min-height:190px;box-sizing:border-box;padding:24px;border:0;border-radius:18px;background:var(--k,#0c0c0d) center/cover no-repeat;color:#fff;align-items:flex-end}body.ui .rs-top.wph :is(h1,p,small){color:#fff}
+@media(max-width:899px){.v3-pay a.wph{padding-left:84px}.v3-pay a.wph>.ph{left:14px}body.ui .rs-row.wph{padding-left:88px}.rs-row.wph>.ph{left:14px;top:14px}body.ui .rs-top.wph{min-height:210px;padding:18px 16px;align-content:flex-end}}
+/* cinq boutons en bas du téléphone ; le menu complet passe en haut */
+.n3-bot.five{grid-template-columns:repeat(5,minmax(0,1fr))}body.ui .n3-bot.five span{white-space:nowrap;letter-spacing:-.01em}
+@media(max-width:899px){body.ui .n3-mb.up{display:grid}body.ui .n3-logo~.n3-mb.up{order:3;margin-right:-2px}
+  .rs-h p,.rs-sub:has(+.rs-tabs),.rs-kp>div:nth-child(n+3){display:none}body.ui .rs-row.wph .c-cli{order:0;grid-column:1/-1}body.ui .rs-row.wph .c-cli b{font-size:16.5px}body.ui .rs-row.wph :is(.c-cli small,.c-svc .k,.c-ref){display:none}}
+body.emb .n3-mb.up{order:0}
+
+dialog.n3-ask{box-sizing:border-box;margin:auto;width:min(400px,calc(100vw - 32px));padding:24px;border:0;border-radius:18px;background:#fff;color:var(--ink);box-shadow:0 24px 60px #0005}dialog.n3-ask::backdrop{background:#0008}
+.n3-ask p{margin:0 0 20px;font-size:17px;line-height:1.45;font-weight:600}.n3-ask div{display:grid;grid-template-columns:1fr 1fr;gap:8px}body.ui .n3-ask button{min-height:52px;padding:8px 12px;border:0;border-radius:12px;background:#eceff3;color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}body.ui .n3-ask button.y{background:var(--ink);color:#fff}

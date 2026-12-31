@@ -51,7 +51,7 @@ function rent_contract_attach(array $b): array {
     try { return [[rent_contract_name($b), 'application/pdf', rent_contract_pdf($b)]]; } catch (Throwable $e) { audit('contrat_erreur', null, 'booking', (string)$b['ref'], mb_substr($e->getMessage(), 0, 300)); return []; }
 }
 function rent_contract_pdf(array $b): string {
-    $d = $b['d']; $l = rent_contract_lang(site_lang((string)$b['lang'])); $W = RENT_CONTRACT_W[$l]; $f = bureau_get('fiscal');
+    $d = $b['d']; $l = rent_contract_lang(site_lang((string)$b['lang'])); $W = RENT_CONTRACT_W[$l]; $f = bureau_get('fiscal'); if (trim((string)$f['raison']) === '') $f['raison'] = 'Sabor Voyage';   // un contrat nomme toujours le loueur, même si la société n'est pas encore remplie dans l'admin
     $acc = !empty($d['terms_v']) ? doc_get('rent', 't-' . $d['terms_v'] . '-' . $l) : null; $terms = $acc['a'] ?? rent_terms($l);
     $ink = [30, 26, 22]; $soft = [111, 101, 92]; $line = [226, 217, 204]; $clay = [143, 59, 31]; $X = SvPdf::W; $M = 40;
     $p = new SvPdf(); $p->addPage();
