@@ -81,6 +81,7 @@ const CAT={acc:'Logements',exc:'Excursions',trf:'Transferts',chauf:'Voiture avec
 const CHIP={acc:'Logements',exc:'Excursions',trf:'Transferts',chauf:'Chauffeur privé'};
 const BOLT='<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>';
 const IMG={chauf:'img/chauffeur-prive-v2.jpg',trf:'img/accueil-chauffeur-v2.jpg'};
+const th=u=>/(^|\/)img\/[^\/]+\.jpg$/.test(u)?u.replace(/img\/([^\/]+)$/,'img/th/$1'):u;
 function info(o){if(!g.K)return null;
   let t='',h='',im='';
   if(o.cat==='acc'){const r=K.findAcc(o.item);if(!r)return null;const u=(r.units||[]).find(x=>x.id===o.unit);t=r.name+(u&&u.n?' · '+u.n:'');h='logement/'+r.id;im=K.img((u&&u.ph&&u.ph[0])||r.cover)}
@@ -88,7 +89,7 @@ function info(o){if(!g.K)return null;
   else if(o.cat==='trf'){const v=(SV.fleet||[]).find(f=>f.id===o.item);t=v?v.n:T('Transferts');h='transferts';im=IMG.trf}
   else{t=T('Voiture avec chauffeur privé');h='chauffeur-prive';im=IMG.chauf}
   if(o.img)im=/^\//.test(o.img)?o.img:(/^img\//.test(o.img)?o.img:K.img(o.img));
-  return {t:o.label||t,href:PRE+'/'+h,img:im,cat:o.cat};
+  return {t:t,lb:o.label||'',href:PRE+'/'+h,img:im,cat:o.cat};
 }
 function when(o){
   try{const f=new Intl.DateTimeFormat(LOC(),{day:'numeric',month:'short',timeZone:'UTC'}),a=new Date(o.from+'T12:00:00Z'),b=new Date(o.to+'T12:00:00Z');
@@ -131,7 +132,7 @@ function spin(){
 function band(){
   const el=document.getElementById('flashband');if(!el)return;
   if(!OFF.length){el.hidden=true;el.innerHTML='';last='';clearInterval(rot);document.documentElement.classList.remove('has-fb');return}
-  const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><img class="fl-md" src="'+E(x.i.img)+'" alt="" loading="lazy" decoding="async"><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
+  const it=OFF.map(x=>'<a class="fl-i" href="'+E(x.i.href)+'"><img class="fl-md" src="'+E(th(x.i.img))+'" data-o="'+E(x.i.img)+'" alt="" decoding="async" onerror="if(this.dataset.o&&this.src.indexOf(this.dataset.o)<0)this.src=this.dataset.o"><span class="fl-t notranslate">'+E(x.i.t)+'</span><span class="fl-w notranslate">'+E(when(x.o))+'</span>'+offer(x.o)+cd(x.o)+'</a>').join('');
   const html='<button type="button" class="fl-l" data-fl-open aria-haspopup="dialog" aria-label="'+T('Opportunités flash')+'"><span>'+T('Opportunités flash')+'</span><span class="fl-sh notranslate" aria-hidden="true">Flash</span></button><div class="fl-tw"><div class="fl-st">'+it+'</div></div><button type="button" class="fl-r" data-fl-open aria-haspopup="dialog"><span>'+T('Voir tout')+'</span><em>'+OFF.length+'</em></button>';
   if(html!==last){el.innerHTML=html;last=html;if(cur>=OFF.length)cur=0;show(cur,true);spin();
     const tw=el.querySelector('.fl-tw');tw.addEventListener('mouseenter',()=>hold=true);tw.addEventListener('mouseleave',()=>hold=false);tw.addEventListener('focusin',()=>hold=true);tw.addEventListener('focusout',()=>hold=false)}
@@ -142,7 +143,7 @@ function drawer(){
   const rows=OFF.filter(x=>chip==='all'||x.o.cat===chip);
   const h='<div class="fl-sc" data-fl-close></div><aside class="fl-dw" role="dialog" aria-modal="true" aria-labelledby="fl-h"><header><h2 id="fl-h">'+T('Opportunités flash')+'</h2><button type="button" class="fl-x" data-fl-close aria-label="'+T('Fermer')+'">×</button></header>'
    +(cats.length>1?'<div class="fl-ch" role="group">'+['all',...cats].map(c=>'<button type="button" data-fl-chip="'+c+'" aria-pressed="'+(c===chip)+'" class="'+(c===chip?'on':'')+'">'+T(c==='all'?'Tout':CHIP[c])+'<em>'+(c==='all'?OFF.length:OFF.filter(x=>x.o.cat===c).length)+'</em></button>').join('')+'</div>':'')
-   +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E(when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
+   +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E((x.i.lb?x.i.lb+' · ':'')+when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
   const el=document.getElementById('fl-drawer');if(el)el.innerHTML=h;
 }
 function ensure(){
