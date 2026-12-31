@@ -1174,5 +1174,57 @@ ok((new Nav)->go("$A/api/rv/" . str_repeat('9', 32))[0] === 200 && json_decode((
 ok(strlen(q('SELECT tok FROM cv_rev WHERE id=?', [$cvS])->fetch()['tok']) === 64, 'avis clients · seule la huella est stockée');
 db()->exec('DELETE FROM cv_rev');
 
+/* ---------- Cuenta única (30-dic): «Gestion» creada en Équipe entra en el admin web Y en la app con el mismo usuario y la misma clave, con los mismos límites ---------- */
+$jf = admin('jefe'); $GP = 'gemela-clave-77'; $nw = $jf->csrf("$A/users/new?role=gestion");
+ok($jf->go("$A/users/new?role=gestion", ['do' => 'create', 'role' => 'gestion', 'name' => 'Gemela Uno', 'username' => 'gemela', 'password' => $GP, 'csrf' => $nw])[0] === 303, 'cuenta única · el propietario crea a una persona Gestion');
+$tw = q("SELECT * FROM cal_users WHERE username='gemela.app'")->fetch();
+ok($tw && $tw['role'] === 'coord' && $tw['cals'] === 'tr,ex,ac' && $tw['level'] === 'edit' && (int)$tw['tasks'] === 0 && (int)$tw['cico'] === 0 && (int)$tw['gs'] === 1, 'cuenta única · el acceso de la app nace con los límites de Gestion (sin tareas ni confirmar check-in/out)');
+$ga = app('gemela', null, $GP); ok($code === 200, "cuenta única · mismo usuario y clave abren la app ($code)");
+[$c, $t] = $ga->go("$C/app/api/day?d=$day"); ok($c === 200 && !preg_match('/777100|7771(?!\d)|secreto@leakmail/', (string)$t), 'cuenta única · la app no muestra importes ni correos');
+[$c] = $ga->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, "cuenta única · sin enlace a la administración desde la app ($c)");
+foreach (['/api/accounts', '/api/ptn/release'] as $pp) { [$c] = $ga->go("$C/app$pp", ['_json' => true, 'ref' => 'SV-TAAAAAA']); ok($c === 403 || $c === 404, "cuenta única · app $pp cerrado ($c)"); }
+$gw = admin('gemela'); ok($gw->go("$A/aujourdhui")[0] === 200 && $gw->go("$A/stats")[0] !== 200 && $gw->go("$A/users")[0] !== 200, 'cuenta única · el admin web es el de Gestion y nada más');
+$gid = $uid('users', 'gemela'); $tid = (int)$tw['id']; $gpost = fn(string $path, array $f) => $jf->go("$A$path", $f + ['csrf' => $jf->csrf("$A$path")]);
+$gpost("/users/c/$tid", ['do' => 'rank', 'rank' => 'boss']); ok(q('SELECT role FROM cal_users WHERE id=?', [$tid])->fetch()['role'] === 'coord', 'cuenta única · el acceso gemelo no se asciende por separado a Dirección');
+$gpost("/users/a/$gid", ['do' => 'toggle']); ok(app('gemela', null, $GP) && $code !== 200 && $ga->go("$C/app/api/day?d=$day")[0] !== 200, 'cuenta única · desactivada en el admin: fuera también de la app al instante');
+$gpost("/users/a/$gid", ['do' => 'toggle']); app('gemela', null, $GP); ok($code === 200, 'cuenta única · reactivada: vuelve a entrar');
+$gpost("/users/a/$gid", ['do' => 'setpw', 'password' => 'gemela-nueva-88']); app('gemela', null, $GP); ok($code !== 200, 'cuenta única · clave cambiada: la antigua ya no abre la app'); app('gemela', null, 'gemela-nueva-88'); ok($code === 200, 'cuenta única · y la nueva abre la app');
+$gpost("/users/a/$gid", ['do' => 'role', 'role' => 'viewer']); app('gemela', null, 'gemela-nueva-88'); ok($code !== 200, 'cuenta única · si deja de ser Gestion, la app se cierra');
+$gpost("/users/a/$gid", ['do' => 'role', 'role' => 'gestion']); app('gemela', null, 'gemela-nueva-88'); ok($code === 200, 'cuenta única · si vuelve a Gestion, entra con los mismos límites');
+/* alta de una persona Gestion antigua sin app: botón de la ficha; con un doblón de nombre no se toca nada */
+$adm('antigua', 'gestion'); $oid = $uid('users', 'antigua'); $gpost("/users/a/$oid", ['do' => 'twin']); ok(q("SELECT role FROM cal_users WHERE username='antigua.app'")->fetch()['role'] === 'coord', 'cuenta única · una cuenta Gestion ya existente recibe su acceso de app con un botón');
+$adm('doblon', 'gestion'); $cu('doblon', 'coord', 'tr', 'edit'); $dd = $uid('users', 'doblon'); $gpost("/users/a/$dd", ['do' => 'twin']); ok(!q("SELECT 1 FROM cal_users WHERE username='doblon.app'")->fetch(), 'cuenta única · con una cuenta de app de igual nombre (doblón) no se crea nada solo');
+/* entrada de una cuenta recién creada: mayúsculas y espacios en el usuario, clave pegada con espacio o salto de línea, en la app, el calendario y el admin web */
+$nw2 = $jf->csrf("$A/users/new?role=gestion"); $jf->go("$A/users/new?role=gestion", ['do' => 'create', 'role' => 'gestion', 'name' => 'Pegada', 'username' => ' Pegada ', 'password' => "pegada-clave-12 \n", 'csrf' => $nw2]);
+ok(q("SELECT 1 FROM users WHERE username='pegada'")->fetch() && q("SELECT 1 FROM cal_users WHERE username='pegada.app'")->fetch(), 'cuenta nueva · el usuario se guarda en minúsculas y sin espacios');
+app(' PEGADA ', null, "pegada-clave-12\n"); ok($code === 200, 'cuenta nueva · app: usuario con mayúsculas/espacios y clave con salto de línea entran'); app('pegada', null, 'pegada-clave-12'); ok($code === 200, 'cuenta nueva · app: la clave limpia entra');
+web('pegada', null, 'pegada-clave-12 '); ok($code === 302, 'cuenta nueva · calendario web: clave con espacio de más entra'); app('pegada', null, 'pegada-clave-99'); ok($code !== 200, 'cuenta nueva · una clave distinta sigue rechazada');
+
+/* ---------- Recorrido real: el propietario crea a cada rol desde la pantalla de Équipe (login y 2FA reales, sin atajos) y la persona entra por primera vez ---------- */
+db()->exec('DELETE FROM attempts');
+$real = function (string $un, string $pw) use ($A): ?Nav {   // entrada real al admin web: clave + código de la app de autenticación (primer acceso: se registra)
+    $n = new Nav; [$c1] = $n->go("$A/login", ['csrf' => $n->csrf("$A/login"), 'username' => $un, 'password' => $pw]);
+    if ($c1 !== 302) return null;
+    $row = q('SELECT totp_secret FROM users WHERE username=?', [mb_strtolower(trim($un))])->fetch(); if (!$row) return null;
+    $tk = $n->csrf("$A/login/2fa"); $code = totp_code((string)$row['totp_secret'], intdiv(time(), 30));
+    [$c2] = $n->go("$A/login/2fa", ['csrf' => $tk, 'code' => $code]); return $c2 === 302 ? $n : null;
+};
+$own = $real('jefe', PW); ok($own !== null && $own->go("$A/users")[0] === 200, 'recorrido real · el propietario entra con clave y código');
+$mk2 = function (string $role, string $un, array $extra = []) use ($own, $A) { $k = $own->csrf("$A/users/new?role=$role"); return $own->go("$A/users/new?role=$role", ['do' => 'create', 'role' => $role, 'name' => ucfirst($un), 'username' => $un, 'password' => 'recorrido-clave-9', 'csrf' => $k] + $extra)[0]; };
+$RP = 'recorrido-clave-9'; $rows = [];
+foreach (['gestion' => ['rg_gestion', []], 'reception' => ['rg_recep', []], 'support' => ['rg_support', ['sections' => ['resa']]], 'admin' => ['rg_owner', []], 'coord' => ['rg_coord', ['cals' => ['tr'], 'level' => 'edit']], 'boss' => ['rg_boss', []], 'driver' => ['rg_driver', []], 'clean' => ['rg_clean', []]] as $role => [$un, $ex]) {
+    ok($mk2($role, $un, $ex) === 303, "recorrido real · $role: alta desde la pantalla de Équipe");
+    $web = $real($un, $RP); $webOk = $web !== null && $web->go("$A/")[0] === 200;
+    app($un, null, $RP); $appOk = $code === 200; $calOk = (function () use ($un, $RP) { web($un, null, $RP); global $code; return $code === 302; })();
+    $rows[$role] = [$webOk, $appOk];
+    $needWeb = in_array($role, ['gestion', 'reception', 'support', 'admin'], true); $needApp = in_array($role, ['gestion', 'reception', 'coord', 'boss', 'driver', 'clean'], true);
+    ok($webOk === $needWeb, "recorrido real · $role: admin web " . ($webOk ? 'entra' : 'no entra') . ' (esperado ' . ($needWeb ? 'sí' : 'no') . ')');
+    ok($appOk === $needApp, "recorrido real · $role: app " . ($appOk ? 'entra' : 'no entra') . ' (esperado ' . ($needApp ? 'sí' : 'no') . ')');
+    if ($appOk && !in_array($role, ['boss'], true)) { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403 || ($role === 'reception' && $c === 200), "recorrido real · $role: pestaña Admin de la app " . ($c === 403 ? 'cerrada' : 'solo recepción por enlace')); }
+    if ($appOk && $role === 'boss') { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, 'recorrido real · dirección nueva (no propietaria): pestaña Admin cerrada'); }
+}
+/* chóferes y limpieza: solo la app; el admin web no los reconoce */
+foreach (['chofer', 'otro'] as $dv) { $wn = new Nav; $wn->go("$A/login", ['csrf' => $wn->csrf("$A/login"), 'username' => $dv, 'password' => PW]); ok($wn->go("$A/")[0] !== 200, "cuenta única · $dv no entra en el admin web"); }
+
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
