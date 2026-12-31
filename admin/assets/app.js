@@ -273,6 +273,39 @@ function luxSec(){
     :'<button type="button" class="tr-add rr" data-act="lx-add">'+tsvg('plus')+'Ajouter un hôtel</button>')+
    '<p class="tr-hint">'+(x.on?(n?'S\'ajoute au prix de chaque trajet, une seule fois, pour tous les véhicules. Aller-retour : sur l\'aller et sur le retour.':'Ajoutez les hôtels et riads concernés.'):'Désactivé : aucun supplément n\'est appliqué.')+'</p></section>';
 }
+/* ---------- Courbe de prix : un seul calcul pour tous les trajets (même règle que curve_conf()/curve_price() du serveur et que curvePrice() de transfer.js) ----------
+   Document tarif/conf, clé curve : {on, b, c, e, a, min, amin, m:{véhicule: coefficient}}. Chaque changement s'enregistre tout de suite. */
+/*CURVE:start*/
+const CV0={on:true,b:65,c:15,e:.85,a:0,min:140,amin:190,m:{minivan:1.28,classev:1.85,landcruiser:2.15}};
+function cvConf(){
+  const r0=rawConf().curve,r=r0&&typeof r0==='object'?r0:{},f=(k,lo,hi)=>{const v=parseFloat(String(r[k]).replace(',','.'));return isFinite(v)&&v>=lo&&v<=hi?v:CV0[k]},m={};
+  Object.entries(r.m&&typeof r.m==='object'?r.m:CV0.m).forEach(([k,x])=>{x=parseFloat(String(x).replace(',','.'));if(x>=.5&&x<=10)m[String(k).replace(/[^a-z0-9_-]/gi,'')]=x});
+  return {on:![false,0,'0','off','non'].includes(r.on),b:f('b',0,2000),c:f('c',0,200),e:f('e',.3,1.2),a:f('a',0,1000),min:Math.round(f('min',0,5000)),amin:Math.round(f('amin',0,5000)),m};
+}
+const cvR5=x=>Math.round(x/5)*5;
+const cvPrice=(cv,km,air,m)=>cvR5(Math.max(air?cv.amin:cv.min,cvR5(cv.b+cv.c*Math.pow(km,cv.e)+(air?cv.a:0)))*m);
+/*CURVE:end*/
+const cvKmEq=k=>(Math.min(k,100)*7+Math.max(0,Math.min(k,200)-100)*5.5+Math.max(0,k-200)*3.5)/7.7;
+function cvOld(km,air,out){   /* prix de la berline AVANT la courbe : tranches (aéroport ou ville), sinon prix au km entre villes */
+  const ref=((SV().fleet||[])[0]||{}).id,bs=((SV().tarif||[]).find(y=>y.id===(air?'air':'city'))||{}).bands||[];
+  if(!out){const b=bs.slice().sort((x,y)=>x.km-y.km).find(x=>km<=x.km);if(b)return +((b.p||{})[ref])||0}
+  return Math.round(cvKmEq(km)*(+tconf().rate||7.7));
+}
+const CVEX=[['Aéroport → hôtel à Marrakech',6,1,0],['Hôtel → hôtel à Marrakech',4,0,0],['Aéroport → Agafay',27,1,0],['Marrakech → Essaouira',185,0,1],['Marrakech → Casablanca',230,0,1],['Marrakech → Fès',525,0,1]];
+async function cvSave(x,quiet){const ok=await S.save('tarif','conf',{...rawConf(),curve:x});draw();if(!ok||!quiet)saved(ok);return ok}
+function cvSec(){
+  const x=cvConf(),F=SV().fleet||[],inp=(k,l,v,u)=>'<label class="cv-f"><span>'+l+'</span><span class="lx-pr"><input class="rr" data-cv="'+k+'" inputmode="decimal" value="'+esc(String(v).replace('.',','))+'" aria-label="'+esc(l)+'"><span>'+u+'</span></span></label>';
+  const mOf=v=>(x.m[v.id]??1);
+  return '<section class="tr-sec cv'+(x.on?'':' lx-off')+'"><div class="tr-st"><h3>Courbe de prix</h3><span>un seul calcul pour tous les trajets</span></div><div class="tr-gc rr">'+
+   '<div class="tr-it lx-top"><span class="tr-ic rr c">'+tsvg('route')+'</span><span class="tr-w"><b>Courbe active</b><small>Prix de la berline = base + prix par km × km^courbure</small></span>'+
+    '<button type="button" class="sp-sw rr" role="switch" aria-checked="'+x.on+'" aria-label="Actif" data-act="cv-on"></button></div>'+
+   '<div class="cv-g">'+inp('b','Base',x.b,'MAD')+inp('c','Prix par km',x.c,'MAD')+inp('e','Courbure',x.e,'')+inp('a','Extra aéroport',x.a,'MAD')+inp('min','Minimum',x.min,'MAD')+inp('amin','Minimum avec aéroport',x.amin,'MAD')+'</div>'+
+   '<div class="cv-g cv-v">'+F.map((v,i)=>i?'<label class="cv-f"><span>'+esc(v.n)+' ×</span><span class="lx-pr"><input class="rr" data-cvm="'+esc(v.id)+'" inputmode="decimal" value="'+esc(String(mOf(v)).replace('.',','))+'" aria-label="Coefficient '+esc(v.n)+'"></span></label>':'<div class="cv-f"><span>'+esc(v.n)+' ×</span><b>1 (référence)</b></div>').join('')+'</div></div>'+
+   '<div class="cv-ex rr"><div class="cv-eh"><b>Exemples (berline)</b><span>avant → après</span></div>'+CVEX.map(e=>{const o=cvOld(e[1],!!e[2],!!e[3]),n=x.on?cvPrice(x,e[1],!!e[2],1):o,d=o?Math.round((n/o-1)*100):0;
+     return '<div class="cv-er"><span><b>'+e[0]+'</b><small>'+e[1]+' km'+(e[2]?' · aéroport':'')+'</small></span><span class="cv-p">'+money(o)+' → <b>'+money(n)+'</b>'+(d&&x.on?' <i class="'+(d>0?'up':'dn')+'">'+(d>0?'+':'')+d+' %</i>':'')+'</span>'+
+     '<small class="cv-o">'+F.slice(1).map(v=>esc(v.n)+' '+money(x.on?cvPrice(x,e[1],!!e[2],mOf(v)):0)).join(' · ')+'</small></div>'}).join('')+'</div>'+
+   '<p class="tr-hint">'+(x.on?'Courbe active : les tranches « Aéroport » et « Ville » ci-dessous et le prix au km entre villes (« Villes : prix au km et délais ») ne s\'appliquent plus. Restent en vigueur : les trajets spéciaux, les paires fixes (kilomètres), le suppléments des hôtels de luxe, les offres flash et les délais. Un prix fixe (court trajet, trajet spécial) ne descend jamais sous le minimum.':'Courbe désactivée : les tranches et le prix au km s\'appliquent comme avant.')+'</p></section>';
+}
 function trView(){
   const c=tconf(),F=SV().fleet||[],k=A.tk||'air',doc=(SV().tarif||[]).find(y=>y.id===k)||{bands:[]};
   const T=(doc.bands||[]).slice().sort((a,b)=>a.km-b.km),bi=Math.min(A.tb||0,Math.max(0,T.length-1)),cur=T[bi],tot=T.length?T[T.length-1].km:0;
@@ -287,8 +320,8 @@ function trView(){
      '<div class="tr-bt"><span><span class="tr-p">'+money(+r.price||0)+'</span><span class="tr-dr">'+(r.both===false?'→ aller seulement':'⇄ aller et retour')+' · tous véhicules</span></span><button type="button" class="sp-sw rr" role="switch" aria-checked="'+on+'" aria-label="Actif" data-act="tr-spon" data-i="'+i+'"></button></div></div>'}).join('')+
    (sp.length?'':'<p class="tr-empty">Aucun trajet spécial pour le moment.</p>')+
    '<button type="button" class="tr-add rr" data-act="tr-spadd">'+tsvg('plus')+'Ajouter un trajet spécial</button></section>'+
-  luxSec()+
-  '<section class="tr-sec"><div class="tr-st"><h3>Prix par distance</h3><span>par véhicule</span></div>'+
+  luxSec()+cvSec()+
+  '<section class="tr-sec'+(cvConf().on?' cv-offsec':'')+'"><div class="tr-st"><h3>Prix par distance</h3><span>par véhicule</span></div>'+(cvConf().on?'<p class="tr-hint cv-warn">Ces tranches ne s\'appliquent plus tant que la courbe est active (voir « Courbe de prix »).</p>':'')+
    '<div class="sp-seg rr tr-seg" role="group" aria-label="Type de transfert"><button type="button" class="rr'+(k==='air'?' on':'')+'" data-act="tr-k" data-v="air">Aéroport</button><button type="button" class="rr'+(k==='city'?' on':'')+'" data-act="tr-k" data-v="city">Ville</button></div>'+
    '<div class="tr-rul rr">'+(T.length?'<div class="tr-trk">'+T.map((b,i)=>{const w=(b.km-(i?T[i-1].km:0))/(tot||1)*100;return '<button type="button" class="rr'+(i===bi?' on':'')+'" data-act="tr-b" data-i="'+i+'" style="flex:'+Math.max(w,13)+'">'+b.km+'<small>km</small></button>'}).join('')+'</div>'+
     '<div class="tr-ax"><span>0 km</span><span>'+tot+' km</span></div>'+
@@ -632,6 +665,11 @@ root.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.up!=null&&A.ed){const arr=A.ed.lists[+t.dataset.up],d=A.ed.d;upload([...t.files],ref=>{arr.push(ref);if('cover' in d&&!d.cover)d.cover=ref});return}
   if(t.dataset.up1&&A.ed){const d=A.ed.d,k=t.dataset.up1;upload([...t.files].slice(0,1),ref=>{d[k]=ref},k==='logo'?{png:true}:undefined);return}
+  if(t.dataset.cv!=null||t.dataset.cvm!=null){
+    const x=cvConf(),v=parseFloat(String(t.value).replace(',','.')),lim={b:[0,2000],c:[0,200],e:[.3,1.2],a:[0,1000],min:[0,5000],amin:[0,5000]};
+    if(t.dataset.cv!=null){const k=t.dataset.cv,l=lim[k];if(!isFinite(v)||v<l[0]||v>l[1]){toast('Valeur entre '+String(l[0]).replace('.',',')+' et '+String(l[1]).replace('.',',')+'.');draw();return}x[k]=['min','amin'].includes(k)?Math.round(v):v}
+    else{if(!isFinite(v)||v<.5||v>10){toast('Coefficient entre 0,5 et 10.');draw();return}x.m[t.dataset.cvm]=v}
+    await cvSave(x);return}
   if(t.dataset.lxp!=null){const x=lux(),v=Math.round(+String(t.value).replace(',','.'));
     if(t.dataset.lxp==='g'){if(!(v>0&&v<100000)){toast('Indiquez un montant.');draw();return}if(v===x.price)return;x.price=v}
     else{const h=x.list[+t.dataset.lxp];if(!h)return;if(v>0&&v<100000)h.price=v;else delete h.price}
@@ -672,6 +710,7 @@ root.addEventListener('click',async e=>{
     const p={...(bd.p||{})};Object.entries(A.tbd).forEach(([v,n])=>{const z=Math.round(+String(n).replace(',','.'));if(z>0)p[v]=z;else delete p[v]});
     const bands=T.map(y=>y===bd?{km:y.km,p}:{km:y.km,p:y.p||{}});A.tbd=null;const ok=await S.save('tarif',k,{bands});draw();saved(ok)}
   else if(act==='tr-sp')spEdit(i,false);
+  else if(act==='cv-on'){const x=cvConf();x.on=!x.on;b.setAttribute('aria-checked',x.on);await new Promise(r=>setTimeout(r,200));await cvSave(x)}
   else if(act==='lx-on'){const x=lux();x.on=!x.on;b.setAttribute('aria-checked',x.on);await new Promise(r=>setTimeout(r,200));await luxSave(x)}
   else if(act==='lx-hon'){const x=lux();if(!x.list[i])return;x.list[i].on=!x.list[i].on;b.setAttribute('aria-checked',x.list[i].on);await new Promise(r=>setTimeout(r,200));await luxSave(x)}
   else if(act==='lx-open'){A.lx={...(A.lx||{}),open:(A.lx||{}).open===i?null:i};draw()}
