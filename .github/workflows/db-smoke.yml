@@ -185,6 +185,8 @@ jobs:
         run: php admin/tests/exc_tv_flash_test.php
       - name: Excursions (cooking class et Merzouga ajoutées une seule fois)
         run: php admin/tests/exc_new3_test.php
+      - name: Excursions (precios definitivos cooking class y Merzouga, oferta flash)
+        run: php admin/tests/exc_prices_test.php
       - name: Fiche excursion
         run: php admin/tests/exc_fiche_test.php
       - name: Logements nouveaux (clé iCal, lien exporté, lecture automatique)

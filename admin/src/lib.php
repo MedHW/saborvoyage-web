@@ -919,6 +919,31 @@ function exc_new3_migrate(): void {
     } catch (Throwable $e) { error_log('exc_new3_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 : precios definitivos de Mohamed. Cooking class 500 MAD, máximo 12 ; Merzouga 1 800 MAD con lista de lo incluido y oferta flash a 1 400 MAD
+   hasta el 6-1 23:59 (hora de Marruecos). Una sola vez (marcador « exc_prices_1231 »). Solo cambia lo que sigue con el valor estimado de partida. */
+function exc_prices_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_prices_1231'])->fetch()) return;
+        if (!q('SELECT 1 FROM meta WHERE k=?', ['tv_flash'])->fetch()) return;
+        $c = doc_get('exc', 'cooking-class');
+        if ($c !== null && (float)($c['p'] ?? 0) === 400.0) { $c['p'] = 500; if (empty($c['max'])) $c['max'] = 12; doc_put('exc', 'cooking-class', $c, 'migration'); }
+        $m = doc_get('exc', 'merzouga');
+        if ($m !== null && (float)($m['p'] ?? 0) === 2200.0) {
+            $m['p'] = 1800;
+            $m['inc'] = "Transport aller-retour en véhicule climatisé\nChauffeur-guide\nDeux nuits : hôtel, puis tente dans le désert\nDîners et petits-déjeuners\nBalade à dromadaire au coucher du soleil\nLever de soleil sur les dunes";
+            $m['ninc'] = "Déjeuners\nBoissons\nPourboires";
+            doc_put('exc', 'merzouga', $m, 'migration');
+        }
+        if ($m !== null && doc_get('flash', 'merzouga-lancement') === null)
+            doc_put('flash', 'merzouga-lancement', ['cat' => 'exc', 'item' => 'merzouga', 'unit' => '', 'from' => '2026-12-31', 'to' => '2027-01-06', 'mode' => 'fix', 'v' => 1400.0, 'timer' => true, 'until' => '2027-01-06T23:59',
+                'label' => 'Offre de lancement', 'on' => true, 'min' => 1, 'pax' => 0, 'tr' => false, 'web' => false, 'fam' => false, 'np' => false, 'img' => 'img/u_merzouga_1.jpg', 'o' => time()], 'migration');
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_prices_1231', gmdate('Y-m-d H:i:s')]);
+    } catch (Throwable $e) { error_log('exc_prices_migrate: ' . $e->getMessage()); }
+}
+
 /* 31-12 : Plateau du Kik redevient une excursion normale (plus de cadre « spéciale »), et Les Trois Vallées passe de la promotion fixe à une offre flash −30 % jusqu'au 6 janvier 23:59 (heure du Maroc).
    Une seule fois (marqueur « tv_flash »). Les nouvelles photos (u_tv_*) ne remplacent que les photos de départ : une photo choisie ensuite dans l'admin n'est pas touchée. */
 function exc_tv_flash_migrate(): void {
@@ -961,6 +986,7 @@ function doc_all(): array {
     exc_sunset_migrate();
     exc_tv_migrate();
     exc_tv_flash_migrate();
+    exc_prices_migrate();
     exc_new3_migrate();
     flash_coralia_migrate();
     exc_kikmin_migrate();

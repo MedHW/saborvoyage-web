@@ -24,5 +24,5 @@ ok((bool)q('SELECT 1 FROM meta WHERE k=?', ['exc_new3'])->fetch(), 'marqueur exc
 $m = doc_get('exc', 'merzouga'); $m['p'] = 2500; doc_put('exc', 'merzouga', $m, 't');
 $d = date('Y-m-d', strtotime('+10 days'));
 $try = function (string $item, int $n, string $mode = '') use ($d) { try { return price_booking(['kind' => 'exc', 'item' => $item, 'd' => $d, 'n' => $n, 'mode' => $mode]); } catch (BookingError $e) { return $e; } };
-$r = $try('cooking-class', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 80000, 'cooking class : 2 personnes = 800 MAD');
+$r = $try('cooking-class', 2); ok(!($r instanceof Throwable) && $r['total_c'] === 100000, 'cooking class : 2 personnes = 1 000 MAD (500 MAD cada una)');
 echo $fail ? "$fail échecs\n" : "OK\n"; exit($fail ? 1 : 0);
