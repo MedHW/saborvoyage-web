@@ -1199,6 +1199,30 @@ $nw2 = $jf->csrf("$A/users/new?role=gestion"); $jf->go("$A/users/new?role=gestio
 ok(q("SELECT 1 FROM users WHERE username='pegada'")->fetch() && q("SELECT 1 FROM cal_users WHERE username='pegada.app'")->fetch(), 'cuenta nueva · el usuario se guarda en minúsculas y sin espacios');
 app(' PEGADA ', null, "pegada-clave-12\n"); ok($code === 200, 'cuenta nueva · app: usuario con mayúsculas/espacios y clave con salto de línea entran'); app('pegada', null, 'pegada-clave-12'); ok($code === 200, 'cuenta nueva · app: la clave limpia entra');
 web('pegada', null, 'pegada-clave-12 '); ok($code === 302, 'cuenta nueva · calendario web: clave con espacio de más entra'); app('pegada', null, 'pegada-clave-99'); ok($code !== 200, 'cuenta nueva · una clave distinta sigue rechazada');
+
+/* ---------- Recorrido real: el propietario crea a cada rol desde la pantalla de Équipe (login y 2FA reales, sin atajos) y la persona entra por primera vez ---------- */
+db()->exec('DELETE FROM attempts');
+$real = function (string $un, string $pw) use ($A): ?Nav {   // entrada real al admin web: clave + código de la app de autenticación (primer acceso: se registra)
+    $n = new Nav; [$c1] = $n->go("$A/login", ['csrf' => $n->csrf("$A/login"), 'username' => $un, 'password' => $pw]);
+    if ($c1 !== 302) return null;
+    $row = q('SELECT totp_secret FROM users WHERE username=?', [mb_strtolower(trim($un))])->fetch(); if (!$row) return null;
+    $tk = $n->csrf("$A/login/2fa"); $code = totp_code((string)$row['totp_secret'], intdiv(time(), 30));
+    [$c2] = $n->go("$A/login/2fa", ['csrf' => $tk, 'code' => $code]); return $c2 === 302 ? $n : null;
+};
+$own = $real('jefe', PW); ok($own !== null && $own->go("$A/users")[0] === 200, 'recorrido real · el propietario entra con clave y código');
+$mk2 = function (string $role, string $un, array $extra = []) use ($own, $A) { $k = $own->csrf("$A/users/new?role=$role"); return $own->go("$A/users/new?role=$role", ['do' => 'create', 'role' => $role, 'name' => ucfirst($un), 'username' => $un, 'password' => 'recorrido-clave-9', 'csrf' => $k] + $extra)[0]; };
+$RP = 'recorrido-clave-9'; $rows = [];
+foreach (['gestion' => ['rg_gestion', []], 'reception' => ['rg_recep', []], 'support' => ['rg_support', ['sections' => ['resa']]], 'admin' => ['rg_owner', []], 'coord' => ['rg_coord', ['cals' => ['tr'], 'level' => 'edit']], 'boss' => ['rg_boss', []], 'driver' => ['rg_driver', []], 'clean' => ['rg_clean', []]] as $role => [$un, $ex]) {
+    ok($mk2($role, $un, $ex) === 303, "recorrido real · $role: alta desde la pantalla de Équipe");
+    $web = $real($un, $RP); $webOk = $web !== null && $web->go("$A/")[0] === 200;
+    app($un, null, $RP); $appOk = $code === 200; $calOk = (function () use ($un, $RP) { web($un, null, $RP); global $code; return $code === 302; })();
+    $rows[$role] = [$webOk, $appOk];
+    $needWeb = in_array($role, ['gestion', 'reception', 'support', 'admin'], true); $needApp = in_array($role, ['gestion', 'reception', 'coord', 'boss', 'driver', 'clean'], true);
+    ok($webOk === $needWeb, "recorrido real · $role: admin web " . ($webOk ? 'entra' : 'no entra') . ' (esperado ' . ($needWeb ? 'sí' : 'no') . ')');
+    ok($appOk === $needApp, "recorrido real · $role: app " . ($appOk ? 'entra' : 'no entra') . ' (esperado ' . ($needApp ? 'sí' : 'no') . ')');
+    if ($appOk && !in_array($role, ['boss'], true)) { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403 || ($role === 'reception' && $c === 200), "recorrido real · $role: pestaña Admin de la app " . ($c === 403 ? 'cerrada' : 'solo recepción por enlace')); }
+    if ($appOk && $role === 'boss') { [$c] = app($un, null, $RP)->go("$C/app/api/admin/link", ['_json' => true]); ok($c === 403, 'recorrido real · dirección nueva (no propietaria): pestaña Admin cerrada'); }
+}
 /* chóferes y limpieza: solo la app; el admin web no los reconoce */
 foreach (['chofer', 'otro'] as $dv) { $wn = new Nav; $wn->go("$A/login", ['csrf' => $wn->csrf("$A/login"), 'username' => $dv, 'password' => PW]); ok($wn->go("$A/")[0] !== 200, "cuenta única · $dv no entra en el admin web"); }
 

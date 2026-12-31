@@ -406,6 +406,7 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $f .= tm_field('Couleur dans le calendrier', tm_palette(tm_free_color()), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $f .= tm_role_fields($g, null);
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
+           . (in_array($g, ['admin', 'gestion', 'support'], true) ? '<p class="hint">À sa première connexion à l\'administration, la personne enregistre un code à 6 chiffres dans une application d\'authentification : prévoyez son téléphone. La même clé ouvre aussi l\'application' . ($g === 'gestion' ? '.' : ' seulement si son rôle y a un accès.') . '</p>' : '')
            . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
            . field('Clé d\'accès générée (10 caractères, à noter et transmettre : elle ne sera plus affichée)', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' ? '' : ' required'))
