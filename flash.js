@@ -146,7 +146,10 @@ function drawer(){
    +'<div class="fl-ls">'+rows.map((x,k)=>'<a class="fl-o" href="'+E(x.i.href)+'" style="--k:'+k+'"><span class="fl-im" style="background-image:url(&quot;'+E(x.i.img)+'&quot;)"></span><span class="fl-bd"><b class="notranslate">'+E(x.i.t)+'</b><small class="notranslate">'+E((x.i.lb?x.i.lb+' · ':'')+when(x.o))+'</small><span class="fl-pr">'+offer(x.o)+web(x.o)+'</span>'+(perks(x.o)?'<small class="fl-pk">'+E(perks(x.o))+'</small>':'')+(x.o.until?'<span class="fl-ct">'+T('Se termine dans')+' '+cd(x.o)+'</span>':'')+'</span></a>').join('')+'</div></aside>';
   const el=document.getElementById('fl-drawer');if(el)el.innerHTML=h;
 }
-function ensure(){
+/* la bande reste sous l'en-tête collant : on mesure l'en-tête */
+function pin(){const h=document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--fl-top',h.offsetHeight+'px')}
+addEventListener('resize',pin);
+function ensure(){pin();
   if(!document.getElementById('flashband')){const m=document.getElementById('view');if(m)m.parentNode.insertBefore(Object.assign(document.createElement('div'),{id:'flashband',hidden:true}),m)}
   if(!document.getElementById('fl-drawer'))document.body.appendChild(Object.assign(document.createElement('div'),{id:'fl-drawer',className:'fl-dr'}));
 }
