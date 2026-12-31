@@ -9,3 +9,12 @@ const cv=curveConf(null);
 assert.strictEqual(curveConf({b:'abc'}).b,65);assert.strictEqual(curveConf({e:5}).e,.85);assert.strictEqual(curveConf({min:-3}).min,140);assert.strictEqual(curveConf(null).amin,190);
 assert.strictEqual(curveConf({on:'off'}).on,false);assert.strictEqual(curveConf(null).on,true);
 console.log('OK');
+/* one() : la courbe passe avant les tranches (un trajet dans la même ville ne doit pas reprendre le tableau de tranches) */
+{const k=src.indexOf('function one('),e=src.indexOf('\nconst API=');assert(k>0&&e>k,'one() introuvable');
+ const one=new Function('conf','bands','T','trip','vmult','kmEq','curvePrice',src.slice(k,e)+';return one')(()=>({curve:curveConf(null),rate:7.7}),()=>[{km:15,p:{berline:190}}],{kind:'air'},()=>null,()=>1,()=>0,curvePrice);
+ const t=(o)=>({k:4,out:false,air:true,r:7.7,rb:7.7,short:null,lux:0,...o}),v={id:'berline'};
+ assert.strictEqual(one(v,t({})),190,'hôtel près de l\'aéroport : 190 (minimum aéroport), pas la tranche');
+ assert.strictEqual(one(v,t({k:67,air:false})),600,'67 km dans la zone de Marrakech : la courbe (600), pas la tranche');
+ assert.strictEqual(one(v,t({short:50,air:false})),140,'prix fixe 50 : relevé à 140');
+ assert.strictEqual(one({id:'minivan'},t({k:67,air:false})),770,'minivan ×1,28');
+ console.log('OK one()')}
