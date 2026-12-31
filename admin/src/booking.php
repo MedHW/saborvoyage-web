@@ -358,6 +358,8 @@ function city_of(float $la, float $ln): string {
     return in_array(norm_txt($best), ['agafay', 'ourika', 'imlil', 'oukaimeden', 'lalla takerkoust'], true) ? 'Marrakech' : $best;
 }
 /** Un aéroport connu à moins de 3 km (par la route estimée) ? Ces trajets ne profitent jamais du prix « court trajet en ville ». */
+/** Le point EST un aéroport (à moins de 1 000 m en ligne droite d'un aéroport du catalogue) : seul cas du minimum « 190 MAD ». Un hôtel à 1,4 km du terminal n'en est pas un. */
+function at_airport(float $la, float $ln): bool { foreach (loc_base() as $b) if ($b['type'] === 'air' && meters_between($la, $ln, $b['lat'], $b['lng']) <= 1000) return true; return false; }
 function near_airport(float $la, float $ln): bool { foreach (loc_base() as $b) if ($b['type'] === 'air' && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3) return true; return false; }
 /** Prix fixe d'un trajet de moins de short_km dans UNE ville (ni aéroport, ni entre villes), ou null. Réglable par ville, sinon valeur globale. */
 function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airport): ?int {
@@ -467,7 +469,7 @@ function transfer_info(float $la1, float $ln1, float $la2, float $ln2): array {
     $lux = lux_fare($conf, $la1, $ln1, $la2, $ln2);
     return ['lux' => $lux ? $lux['c'] : 0, 'lux_n' => $lux ? $lux['n'] : '',   /* supplément hôtel de luxe, par trajet, en plus de n'importe quel tarif */
             'rate' => rate_for(city_of($la1, $ln1), $conf), 'rate_back' => rate_for(city_of($la2, $ln2), $conf), 'km' => $km, 'min' => $min, 'src' => $src, 'out' => $inter, 'lead' => $lead,
-            'air' => near_airport($la1, $ln1) || near_airport($la2, $ln2), 'special' => $sp !== null, 'pv' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']) ? $spr['tmp']['pv'] : ($spr['pv'] ?? null), 'ov' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']),   /* prix propres à chaque véhicule, si la règle en a */   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
+            'air' => at_airport($la1, $ln1) || at_airport($la2, $ln2), 'special' => $sp !== null, 'pv' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']) ? $spr['tmp']['pv'] : ($spr['pv'] ?? null), 'ov' => isset($spr['tmp']) && time() < strtotime($spr['tmp']['until']),   /* prix propres à chaque véhicule, si la règle en a */   /* trajet à prix spécial : prix fixe, prioritaire sur tout le reste */
             'short' => $sp ?? short_fare($conf, $c1, $inter, $km, near_airport($la1, $ln1) || near_airport($la2, $ln2))];
 }
 /** Prix d'un trajet, en dirhams entiers. Aéroport↔ville ou même ville : tranches fixes ; d'une ville à une autre (ou au-delà de la dernière tranche) : km × tarif au km entre villes. */

@@ -130,6 +130,7 @@ const D = {
   n_bank: ['Gains', 'Earnings', 'Ganancias', 'الأرباح'],
   n_msg: ['Messages', 'Messages', 'Mensajes', 'الرسائل'],
   n_acc: ['Compte', 'Account', 'Cuenta', 'الحساب'],
+  pl_h: ['À répartir', 'To assign', 'Por repartir', 'للتوزيع'], pl_none: ['Aucun service à répartir.', 'Nothing to assign.', 'Nada que repartir.', 'لا شيء للتوزيع.'], pl_to: ['Choisir', 'Choose', 'Elegir', 'اختر'], pl_me: ['Moi', 'Me', 'Yo', 'أنا'], pl_rm: ['Retirer', 'Remove', 'Quitar', 'إزالة'], pl_run: ['Commencé', 'Started', 'Empezado', 'بدأ'], pl_lock: ['Chez un tiers', 'With a partner', 'Con un tercero', 'لدى طرف ثالث'], pl_ok: ['Attribué', 'Assigned', 'Asignado', 'تم التعيين'], pl_err: ['Impossible pour l\'instant.', 'Not possible right now.', 'No se puede ahora.', 'غير ممكن الآن.'],
   n_crew: ['Flotte', 'Fleet', 'Flota', 'الأسطول'], n_veh: ['Véhicule', 'Vehicle', 'Vehículo', 'المركبة'], n_vehs: ['Véhicules', 'Vehicles', 'Vehículos', 'السيارات'],
   c_fixed: ['Réglée', 'Fixed', 'Resuelta', 'تم الإصلاح'], c_sure: ['Confirmer ?', 'Confirm?', '¿Confirmar?', 'تأكيد؟'], c_fixby: ['réglée par', 'fixed by', 'resuelta por', 'أصلحها'], c_fine: ['Rien à signaler', 'Nothing to report', 'Sin avisos', 'لا ملاحظات'], v_mine: ['Déclarer l\'état', 'Report a condition', 'Declarar estado', 'تصريح بالحالة'],
   cat_fleet: ['Chef des chauffeurs', 'Head of drivers', 'Jefe de conductores', 'رئيس السائقين'],
@@ -874,12 +875,29 @@ function vehTab(d) {
   return h;
 }
 const fmtAt = a => { const t = new Date(String(a).replace(' ', 'T') + 'Z'); return isNaN(t) ? '' : t.toLocaleString(LANG, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+function planBlock() {
+  const P = S.plan; if (!P || !P.services) return '';
+  const sv = P.services; if (!sv.length) return `<div class="sec">${esc(T('pl_h'))}</div><p class="no">${esc(T('pl_none'))}</p>`;
+  const col = n => (P.drivers.find(x => x.name === n) || {}).color || '#888', me = (S.data && S.data.me && S.data.me.name) || '';
+  let day = '', h = `<div class="sec">${esc(T('pl_h'))}</div>`;
+  sv.forEach(x => {
+    if (x.day !== day) { day = x.day; h += `<div class="sec sub">${esc(new Date(day + 'T12:00:00Z').toLocaleDateString(LANG, { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }))}</div>`; }
+    const lock = x.state !== 'todo' || x.locked, open = S.planOpen === x.id && !lock;
+    const route = x.from ? x.from + ' → ' + x.to : x.label || '';
+    h += `<section class="crw pl${x.who ? '' : ' need'}"><div class="crh"><time>${esc(x.time || '')}</time><span class="m"><b>${esc(route)}</b><small>${esc([x.client, x.pax ? x.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span>`
+      + (lock ? `<span class="flx off">${esc(T(x.locked ? 'pl_lock' : 'pl_run'))}${x.who ? ' · ' + esc(x.who) : ''}</span>`
+        : `<button type="button" class="bt" data-crewop="${esc(x.id)}" aria-expanded="${open}">${x.who ? `<span class="av" style="background:${esc(col(x.who))}">${esc(x.who[0])}</span>${esc(x.who)}` : esc(T('pl_to'))}</button>`) + `</div>`
+      + (open ? `<div class="ch car">${P.drivers.map(d => `<button type="button" data-crewas="${esc(x.id)}" data-who="${esc(d.name)}" aria-pressed="${x.who === d.name}"><b>${esc(d.name === me ? T('pl_me') + ' · ' + d.name : d.name)}</b></button>`).join('')}${x.who ? `<button type="button" data-crewas="${esc(x.id)}" data-who="">${esc(T('pl_rm'))}</button>` : ''}</div>` : '') + `</section>`;
+  });
+  return h;
+}
 function crewTab(d) {
   if (!S.crewAt || Date.now() - S.crewAt > 6000) { S.crewAt = Date.now(); api('crew').then(r => { const a = JSON.stringify([S.crew, S.crewCars]), b = JSON.stringify([r.drivers, r.cars]); S.crew = r.drivers; S.crewCars = r.cars || []; if (a !== b && S.tab === 'crew') render(); }).catch(() => {}); }
+  if (S.planAt === undefined || (!S.planBusy && Date.now() - S.planAt > 8000)) { S.planAt = Date.now(); api('crew/plan').then(r => { const a = JSON.stringify(S.plan), b = JSON.stringify(r); S.plan = r; if (a !== b && S.tab === 'crew' && !S.planBusy) render(); }).catch(() => {}); }
   const C = S.crew; if (!C) return `<h2 class="h">${esc(T('n_crew'))}</h2>`;
   const lvl = r => r && VCH.some(k => +r[k] === 2) ? 'b2' : r && VCH.some(k => +r[k] === 1) ? 'b1' : '';
   const km = r => r && r.km !== null ? Number(r.km).toLocaleString('fr-FR') + ' km' : '';
-  return `<h2 class="h">${esc(T('n_crew'))}</h2>` + C.map(x => {
+  return `<h2 class="h">${esc(T('n_crew'))}</h2>` + planBlock() + C.map(x => {
     const st = x.lat === null ? `<span class="flx off">${esc(T('f_noloc'))}</span>` : x.live ? `<span class="flx on">● ${esc(T('f_live'))}</span>` : `<span class="flx off">${esc(T('f_seen'))} ${esc(ago(x.age))}</span>`;
     const gm = x.lat !== null ? `<a class="ib" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}" target="_blank" rel="noopener" aria-label="Maps">${I('nav')}</a>` : '';
     const tk = x.tasks.length ? `<ul class="cw">${x.tasks.map(t => `<li class="${esc(t.state)}"><time>${esc(t.time || '')}</time><span><b>${esc(t.from ? t.from + ' → ' + t.to : t.label || '')}</b><small>${esc([t.client, t.pax ? t.pax + ' pers.' : ''].filter(Boolean).join(' · '))}</small></span></li>`).join('')}</ul>` : `<p class="cw0">${esc(T('c_nothing'))}</p>`;
@@ -1040,7 +1058,7 @@ root.addEventListener('input', e => {
   srT = setTimeout(() => api('search?q=' + encodeURIComponent(v)).then(r => { if (n !== srN) return; S.sr = r.events || []; const o = $('#srr'); if (o) o.innerHTML = searchRows(S.sr); }).catch(() => {}), 250);
 });
 root.addEventListener('click', async e => {
-  const b = e.target.closest('[data-cp],[data-ptnout],[data-adm],[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-hday],[data-hc],[data-hv],[data-upmore],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
+  const b = e.target.closest('[data-cp],[data-ptnout],[data-adm],[data-srch],[data-sro],[data-trip],[data-task],[data-rev],[data-vchk],[data-vcar],[data-fix],[data-carsopen],[data-emo],[data-emofor],[data-finish],[data-day],[data-hday],[data-hc],[data-hv],[data-upmore],[data-tab],[data-st],[data-lang],button[data-th],[data-logout],[data-push],[data-install],[data-q],[data-go],[data-iss],[data-ik],[data-card],[data-ev],[data-assign],[data-pick],[data-thread],[data-back],[data-cw],[data-nf-open],[data-nf-close],[data-nk],[data-addt],[data-cico],[data-col],[data-geo],[data-map],[data-mapback],[data-fly],[data-readall],[data-done],[data-qr],[data-editprof],[data-same],[data-vsave],[data-crewop],[data-crewas],[data-vfleet],[data-caradd],[data-admopen],[data-locyes],[data-locno],[data-pwask]');
   if (!b) return;
   if (b.matches('a') || b.closest('#calx')) return;   // le calendrier gère ses propres boutons
   const g = k => b.dataset[k];
@@ -1063,6 +1081,14 @@ root.addEventListener('click', async e => {
     const id = +g('car');
     if (!id) { S.cf = S.cf || {}; S.cf.emoji = S.cf.emoji === g('emo') ? '' : g('emo'); render(); }
     else { try { await api('car/emoji', { id, emoji: g('emo') }); S.emoFor = null; S.carsAt = undefined; } catch (x) { toast(T('v_err')); } render(); }
+  }
+  else if (b.hasAttribute('data-crewop')) { S.planOpen = S.planOpen === g('crewop') ? '' : g('crewop'); render(); }
+  else if (b.hasAttribute('data-crewas')) {
+    if (S.planBusy) return; S.planBusy = true;
+    try { await api('crew/assign', { ev: g('crewas'), who: g('who') || '' }); toast(T('pl_ok')); S.planOpen = ''; } catch (x) { toast(x.msg || T('pl_err')); }
+    S.planBusy = false;
+    try { S.plan = await api('crew/plan'); S.crewAt = 0; } catch (x) {}
+    render();
   }
   else if (b.hasAttribute('data-carsopen')) { S.carsOpen = !S.carsOpen; render(); }
   else if (b.hasAttribute('data-vsave')) {

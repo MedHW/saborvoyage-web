@@ -20,8 +20,9 @@ const TM_GROUPS = [
     'stays'   => ['Gestionnaires de logements', 'Ne voit que les réservations de ses logements.'],
     'tours'   => ['Gestionnaires d\'excursions', 'Ne voit que les réservations de ses excursions.'],
 ];
-const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'gestion' => 'Gestion', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
+const TM_NEW = ['admin' => 'Propriétaire (accès complet)', 'gestion' => 'Gestion', 'reception' => 'Réceptionniste', 'support' => 'Support technique', 'boss' => 'Direction (application)', 'coord' => 'Coordination', 'driver' => 'Chauffeur', 'fleet' => 'Chef des chauffeurs', 'clean' => 'Ménage', 'stays' => 'Gestionnaire de logements', 'tours' => 'Gestionnaire d\'excursions'];
 
+const TM_FLEET_DESC = 'Fait ses propres trajets, répartit ceux qui n\'ont pas commencé et suit les véhicules. Application seulement, sans prix ni e-mails.';
 function tm_flash(string $kind, string $msg): void { start_session(); $_SESSION['tm_flash'] = [$kind, $msg]; }
 function tm_take_flash(): string {
     start_session(); $f = $_SESSION['tm_flash'] ?? null; unset($_SESSION['tm_flash']);
@@ -154,7 +155,7 @@ function tm_role_matrix(): array {
     $m['coord'] = [TM_GROUPS['coord'][0], TM_GROUPS['coord'][1], [], $tabsOf(['role' => 'coord', 'level' => 'edit', 'cals' => 'tr,ex,ac']), ['Ceux cochés sur sa fiche'], 'Avec « Peut attribuer » : modifie les chauffeurs d\'un service ; sinon lecture seule.'];
     $m['driver'] = [TM_GROUPS['driver'][0], TM_GROUPS['driver'][1], [], $tabsOf(['role' => 'driver']), $calsOf(['role' => 'driver']), 'Ses trajets et excursions attribués. Ni prix, ni autres chauffeurs ; messages privés avec la direction uniquement.'];
     $lbl = fn(array $ks) => array_map(fn($k) => ['day' => 'Jour', 'cal' => 'Calendrier', 'msg' => 'Messages', 'acc' => 'Compte', 'veh' => 'Véhicule', 'bank' => 'Gains', 'crew' => 'Flotte'][$k] ?? $k, $ks);
-    $m['fleet'] = ['Chef des chauffeurs', 'Un chauffeur désigné par la direction : ses propres services, plus la flotte.', [], $lbl(app_driver_tabs(true)), $calsOf(['role' => 'driver']), 'Voit en plus la position, les tâches du jour avec le nom du client, le kilométrage et l\'état des véhicules des autres chauffeurs. Ni prix, ni gains des autres, ni administration.'];
+    $m['fleet'] = ['Chef des chauffeurs', 'Un chauffeur de confiance : ses propres services, la répartition des trajets et la flotte.', [], $lbl(app_driver_tabs(true)), $calsOf(['role' => 'driver']), 'Attribue les trajets non commencés (aux chauffeurs ou à lui-même). Voit en plus la position, les tâches du jour avec le nom du client, le kilométrage et l\'état des véhicules des autres chauffeurs. Ni prix, ni gains des autres, ni administration.'];
     $m['clean'] = [TM_GROUPS['clean'][0], TM_GROUPS['clean'][1], [], $tabsOf(['role' => 'clean']), [], 'Ses ménages attribués, rien d\'autre : pas de calendrier web, pas d\'administration, pas de clients ni de montants.'];
     $m['stays'] = [TM_GROUPS['stays'][0], TM_GROUPS['stays'][1], [], $tabsOf(['role' => 'stays', 'scope' => '*']), $calsOf(['role' => 'stays']), 'Lecture seule, uniquement les logements qui lui sont confiés.'];
     $m['tours'] = [TM_GROUPS['tours'][0], TM_GROUPS['tours'][1], [], $tabsOf(['role' => 'tours', 'scope' => '*']), $calsOf(['role' => 'tours']), 'Lecture seule, uniquement les excursions qui lui sont confiées.'];
@@ -343,11 +344,13 @@ function team_route(array $u, string $path, string $method): never {
     /* ===== Ajouter ===== */
     if ($path === '/users/new') {
         $g = (string)($_GET['role'] ?? $_POST['role'] ?? '');
+        $chief = $g === 'fleet';   // « Chef des chauffeurs » : un chauffeur marqué chef, avec accès obligatoire
         if ($post && isset(TM_NEW[$g])) {
-            $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80); $here = '/users/new?role=' . $g;
+            $here0 = '/users/new?role=' . $g; if ($chief) $g = 'driver';
+            $nn = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 80); $here = $here0;
             $un = mb_strtolower(trim((string)($_POST['username'] ?? ''))); $pw = trim((string)($_POST['password'] ?? ''));
             if ($nn === '') tm_back($here, 'err', 'Le nom est obligatoire.');
-            $needLogin = !in_array($g, ['driver'], true) || $un !== '' || $pw !== '';
+            $needLogin = !in_array($g, ['driver'], true) || $chief || $un !== '' || $pw !== '';
             if ($needLogin) {
                 if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) tm_back($here, 'err', 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).');
                 if ($e = pw_strong($pw)) tm_back($here, 'err', $e);
@@ -390,6 +393,7 @@ function team_route(array $u, string $path, string $method): never {
                 q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$un, $nn, $hash, $cals, $level, $tk, $role, $scope, $now]);
                 $id = (int)q('SELECT id FROM cal_users WHERE username=?', [$un])->fetch()['id']; $tbl = 'cal_users'; $dest = '/users/c/' . $id;
                 q('UPDATE cal_users SET email=?, phone=? WHERE id=?', [$em, $ph, $id]);
+                if ($chief) { veh_schema(); q('UPDATE cal_users SET fleet=1 WHERE id=?', [$id]); audit('cal_user_fleet', $u, 'user', 'cal:' . $un, 'on'); }
                 if ($g === 'driver') { tc_colors([$nn]); q('UPDATE cal_colors SET color=? WHERE who=?', [$col, $nn]); }
                 audit('cal_user_cree', $u, 'user', 'cal:' . $un, $g);
             }
@@ -398,20 +402,21 @@ function team_route(array $u, string $path, string $method): never {
             tm_back($dest, 'ok', $msg);
         }
         if (!isset(TM_NEW[$g])) {
-            $cards = ''; foreach (TM_NEW as $k => $v) $cards .= '<a class="sv-tm-role-card" href="/users/new?role=' . $k . '"><b>' . h($v) . '</b><span>' . h(TM_GROUPS[$k][1]) . '</span></a>';
+            $cards = ''; foreach (TM_NEW as $k => $v) $cards .= '<a class="sv-tm-role-card" href="/users/new?role=' . $k . '"><b>' . h($v) . '</b><span>' . h($k === 'fleet' ? TM_FLEET_DESC : TM_GROUPS[$k][1]) . '</span></a>';
             tm_page($u, 'Ajouter une personne', '<p class="hint">Quel est son rôle ? Le formulaire s\'adapte au choix.</p><div class="sv-tm-roles">' . $cards . '</div>', '1');
         }
-        $f = '<form method="post" enctype="multipart/form-data" class="sv-tm-f">' . tm_hidden('create', ['role' => $g]) . '<label class="sv-f"><span>Nom affiché</span><input name="name" maxlength="80" required autofocus value="' . h(mb_substr(trim((string)($_GET['name'] ?? '')), 0, 80)) . '"></label>'
+        $gf = $g; if ($chief) $g = 'driver';
+        $f = '<form method="post" enctype="multipart/form-data" class="sv-tm-f">' . tm_hidden('create', ['role' => $gf]) . '<label class="sv-f"><span>Nom affiché</span><input name="name" maxlength="80" required autofocus value="' . h(mb_substr(trim((string)($_GET['name'] ?? '')), 0, 80)) . '"></label>'
            . '<label class="sv-f"><span>Photo (facultatif)</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>';
         if ($g === 'driver') $f .= tm_field('Couleur dans le calendrier', tm_palette(tm_free_color()), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $f .= tm_role_fields($g, null);
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
            . (in_array($g, ['admin', 'gestion', 'support'], true) ? '<p class="hint">À sa première connexion à l\'administration, la personne enregistre un code à 6 chiffres dans une application d\'authentification : prévoyez son téléphone. La même clé ouvre aussi l\'application' . ($g === 'gestion' ? '.' : ' seulement si son rôle y a un accès.') . '</p>' : '')
-           . ($g === 'driver' ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
-           . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' ? '' : ' required'))
-           . field('Clé d\'accès générée (10 caractères, à noter et transmettre : elle ne sera plus affichée)', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' ? '' : ' required'))
+           . ($g === 'driver' && !$chief ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
+           . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' && !$chief ? '' : ' required'))
+           . field('Clé d\'accès générée (10 caractères, à noter et transmettre : elle ne sera plus affichée)', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" value="' . h(pw_gen()) . '" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' && !$chief ? '' : ' required'))
            . '<button class="sv-btn">Ajouter</button></form>';
-        tm_page($u, h(TM_NEW[$g]), '<p class="hint">' . h(TM_GROUPS[$g][1]) . '</p>' . $f, '1');
+        tm_page($u, h(TM_NEW[$gf]), '<p class="hint">' . h($chief ? TM_FLEET_DESC : TM_GROUPS[$g][1]) . '</p>' . $f, '1');
     }
 
     /* ===== Ensemble ===== */
@@ -435,7 +440,7 @@ function team_route(array $u, string $path, string $method): never {
             elseif ($g === 'coord') { foreach (tc_user_cals($r) as $k) $chips .= '<span class="sv-tm-b">' . h(TC_CALS[$k]) . '</span>'; if (!empty($r['tasks'])) $chips .= '<span class="sv-tm-b on">Tâches</span>'; if (tc_can_edit($r)) $chips .= '<span class="sv-tm-b on">Attribue</span>'; }
             elseif ($g === 'stays' || $g === 'tours') { $n = tm_scope_names($r, $g); $chips = $n ? implode('', array_map(fn($x) => '<span class="sv-tm-b">' . h($x) . '</span>', array_slice($n, 0, 2))) . (count($n) > 2 ? '<span class="sv-tm-b">+' . (count($n) - 2) . '</span>' : '') : '<span class="sv-tm-b">Aucun élément</span>'; }
             elseif ($g === 'boss') $chips = '<span class="sv-tm-b on">Alertes</span>' . (!empty($r['phone']) ? '<span class="sv-tm-b">' . h($r['phone']) . '</span>' : '') . ($push[(int)$r['id']] ?? 0 ? '<span class="sv-tm-b on">Notifications actives</span>' : '<span class="sv-tm-b">Notifications : à activer</span>');
-            elseif ($g === 'driver') $chips = (($r['pw_req'] ?? '') !== '' ? '<span class="sv-tm-b on">Mot de passe demandé</span>' : '') . ($r['pass_hash'] === '' ? '<span class="sv-tm-b">Sans connexion</span>' : '<span class="sv-tm-b on">Accès application</span>' . ($push[(int)$r['id']] ?? 0 ? '<span class="sv-tm-b on">Notifications actives</span>' : '<span class="sv-tm-b">Notifications : à activer</span>')) . (empty($r['phone']) ? '<span class="sv-tm-b">Sans téléphone</span>' : '');
+            elseif ($g === 'driver') $chips = ((int)($r['fleet'] ?? 0) === 1 ? '<span class="sv-tm-b on">Chef des chauffeurs</span>' : '') . (($r['pw_req'] ?? '') !== '' ? '<span class="sv-tm-b on">Mot de passe demandé</span>' : '') . ($r['pass_hash'] === '' ? '<span class="sv-tm-b">Sans connexion</span>' : '<span class="sv-tm-b on">Accès application</span>' . ($push[(int)$r['id']] ?? 0 ? '<span class="sv-tm-b on">Notifications actives</span>' : '<span class="sv-tm-b">Notifications : à activer</span>')) . (empty($r['phone']) ? '<span class="sv-tm-b">Sans téléphone</span>' : '');
             $col = $g === 'driver' ? ($dcol[$name] ?? '') : '';
             $cards .= '<a class="sv-tm-c' . ($r['active'] ? '' : ' off') . '" href="/users/' . $t . '/' . (int)$r['id'] . '">' . tm_avatar((string)$r['photo'], $name, 44, $col)
               . '<span class="sv-tm-ci"><b>' . h($name) . '</b>' . ($r['active'] ? '' : '<em>Désactivé</em>') . '<span class="sv-tm-bs">' . $chips . '</span></span><span class="sv-tm-go" aria-hidden="true"></span></a>';
