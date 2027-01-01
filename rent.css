@@ -1,6 +1,6 @@
 /* Location de voitures : papier, encre, arcille, comme le reste du site. Préfixe .rc- (réutilise .ch-book, .ch-form, .ch-sum de chauf.css) */
 .rc-pg{padding-top:34px;padding-bottom:90px;max-width:1100px}
-.rc-pg h1{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(38px,5.2vw,60px);line-height:1;letter-spacing:-.01em;margin:0 0 8px}
+.rc-pg h1{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:clamp(38px,5.2vw,60px);line-height:1;letter-spacing:-.01em;margin:0 0 8px}
 .rc-sub{margin:0;color:var(--mut);font-size:16px}
 .rc-head{margin-bottom:26px}
 .rc-i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -23,7 +23,7 @@
 .rc-car{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.8fr) minmax(0,1.25fr);gap:28px;align-items:center;padding:26px 0;border-top:1px solid var(--line)}
 .rc-list .rc-car:first-child{border-top:0}
 .rc-ph img{display:block;width:100%;height:auto}
-.rc-car h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:32px;line-height:1.05;margin:0 0 6px}
+.rc-car h2{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:32px;line-height:1.05;margin:0 0 6px}
 .rc-sim{margin:-2px 0 8px;color:var(--mut);font-size:13.5px;line-height:1.45}
 .rc-sp{margin:0 0 3px;color:var(--mut);font-size:14.5px}
 .rc-gears{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -58,7 +58,7 @@
 @media(min-width:900px) and (max-width:1000px){html.look .top .wrap{gap:6px}html.look .top .nav a{padding:8px 5px;font-size:13px}html.look .top .nav .sep{display:none}}
 /* accueil */
 .rcb-in{display:grid;grid-template-columns:1fr 1.15fr;gap:32px;align-items:center}
-.rcb h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.4vw,56px);line-height:1;margin:6px 0 10px}
+.rcb h2{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:clamp(34px,4.4vw,56px);line-height:1;margin:6px 0 10px}
 .rcb p{color:var(--mut);max-width:44ch;margin:0 0 22px}
 .rcb img{width:100%;height:auto;display:block}
 @media(max-width:860px){

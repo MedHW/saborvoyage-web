@@ -27,5 +27,4 @@ Para quitar la página sin tocar el código, basta con ocultar todas las fichas 
 ## Pendiente
 - Badr añade las fichas, con el acuerdo de cada persona para publicar su foto y su edad.
 - La edad se escribe a mano: hay que actualizarla cada año.
-- El PR #403 de Mohamed (letra Jost) toca también `index.html`: el segundo en fusionarse tendrá que juntar las dos versiones. La página usará Jost sola cuando ese cambio esté publicado.
 - Un nativo debería repasar los textos en alemán, ruso, chino, japonés, coreano y árabe.

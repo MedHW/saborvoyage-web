@@ -5,7 +5,7 @@
 .ch-in{position:relative;max-width:1240px;margin:0 auto;padding:44px 20px 64px;min-height:640px;display:flex;align-items:flex-start}
 .ch-card{background:#fff;color:var(--ink);border-radius:12px;padding:28px;width:100%;max-width:520px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px}
 .ch-kick{margin:0;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--acc)}
-.ch-card h1{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.2vw,46px);line-height:.98;margin:0;letter-spacing:-.01em}
+.ch-card h1{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:clamp(34px,4.2vw,46px);line-height:.98;margin:0;letter-spacing:-.01em}
 .ch-sub{margin:0 0 8px;color:var(--mut);font-size:14px}
 .ch-durs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .ch-dur{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;text-align:start;cursor:pointer;display:block;width:100%;color:var(--ink)}
@@ -16,7 +16,7 @@
 .ch-go{width:100%;min-height:54px;border-radius:12px}
 .ch-card .btn.wa{margin-top:6px}
 .ch-band{background:#1A1512;color:#fff;padding:64px 0}
-.ch-band h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.6vw,58px);line-height:1;margin:0 0 8px;letter-spacing:-.01em;max-width:18ch}
+.ch-band h2{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:clamp(34px,4.6vw,58px);line-height:1;margin:0 0 8px;letter-spacing:-.01em;max-width:18ch}
 .ch-band>.wrap>p{margin:0 0 34px;color:rgba(255,255,255,.65)}
 .ch-pts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid rgba(255,255,255,.14)}
 .ch-pts li{padding:22px 24px 0 0}.ch-pts b{display:block;font-weight:600;margin-bottom:4px}.ch-pts span{color:rgba(255,255,255,.62);font-size:14px}
@@ -34,7 +34,7 @@
 .ch-pic::before{content:"";position:absolute;inset:0;background:url(img/chauffeur-prive-v2.jpg) 78% 40%/cover;opacity:.6}
 .ch-pic span{position:relative;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
 .ch-bd{padding:26px}
-.ch-bd h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:34px;line-height:1;margin:0 0 6px}
+.ch-bd h2{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:34px;line-height:1;margin:0 0 6px}
 .ch-mut{color:var(--mut);margin:0 0 6px;font-size:14.5px}
 .ch-specs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;margin:16px 0 0}.ch-specs div{padding:12px 14px}.ch-specs div+div{border-inline-start:1px solid var(--line)}
 .ch-specs small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);font-weight:600}.ch-specs b{font-size:17px}
@@ -62,7 +62,7 @@
 /* accueil : quatrième bande */
 .chb{background:#1A1512;color:#fff}
 .chb-in{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
-.chb h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:clamp(34px,4.4vw,56px);line-height:1;margin:6px 0 10px}
+.chb h2{font-family:var(--serif,'Jost',Georgia,serif);font-weight:400;font-size:clamp(34px,4.4vw,56px);line-height:1;margin:6px 0 10px}
 .chb p{color:rgba(255,255,255,.7);max-width:44ch;margin:0 0 22px}
 .chb .kick,.chb .kick i{color:#C9A46A}
 .chb img{width:100%;height:auto;border-radius:10px;aspect-ratio:3/2;object-fit:cover}
