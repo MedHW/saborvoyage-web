@@ -13,6 +13,7 @@ require __DIR__ . '/src/bureau_views.php';
 require __DIR__ . '/src/bureau_editor.php';
 require __DIR__ . '/src/resa_views.php';
 require __DIR__ . '/src/prix.php';
+require __DIR__ . '/src/trajets.php';
 require_once __DIR__ . '/src/dgm.php';
 require_once __DIR__ . '/src/dgm_views.php';
 require __DIR__ . '/src/stats.php';
@@ -659,6 +660,7 @@ if ($path === '/recherche') search_page($u);
 if ($path === '/reservations-externes') dcr_page($u);
 if ($path === '/sur-mesure') quo_page($u, $method);   // direction et gestion uniquement (vérifié dedans)
 if ($path === '/prix') prix_route($u, $path, $method);
+if ($path === '/trajets-perso') trp_route($u, $path, $method);   // direction et Coordination : même liste (vérifié dedans)
 if ($path === '/vehicules' || str_starts_with($path, '/vehicules/')) cars_route($u, $path, $method);   // solo propietarios (comprobado dentro)
 if ($path === '/essais') essai_page($u);   // solo propietarios (comprobado dentro)
 if ($path === '/suivi' || str_starts_with($path, '/suivi/')) suivi_route($u, $path, $method);

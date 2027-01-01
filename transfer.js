@@ -47,7 +47,7 @@ const rateFor=(city,c)=>{const v=num(cityRow(city,c).rate);return v>0?v:c.rate};
 function kmEq(k){return (Math.min(k,100)*7+Math.max(0,Math.min(k,200)-100)*5.5+Math.max(0,k-200)*3.5)/7.7}
 /* prix propres à chaque véhicule d'un trajet spécial (règle avec « pv »), sinon null */
 function specialPv(A,B,c){
-  const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
+  const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:e.t==='city'&&L.type!=='air'&&nrm(L.city)===nrm(e.v));
   for(const r of c.special||[]){
     if(r.on===false||r.on==='off'||!(num(r.price)>0))continue;
     if((at(r.from,A)&&at(r.to,B))||(r.both!==false&&at(r.from,B)&&at(r.to,A))){const tm=r.tmp&&r.tmp.pv&&Date.now()<Date.parse(r.tmp.until);if(tm)return {...r.tmp.pv,_ov:1};return r.pv&&typeof r.pv==='object'?r.pv:null}
@@ -55,7 +55,7 @@ function specialPv(A,B,c){
   return null;
 }
 function specialFare(A,B,c){
-  const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:nrm(L.city)===nrm(e.v));
+  const at=(e,L)=>e&&(e.t==='place'?L.id===e.v:e.t==='city'&&L.type!=='air'&&nrm(L.city)===nrm(e.v));
   for(const r of c.special||[]){
     if(r.on===false||r.on==='off')continue;
     const p=num(r.price);if(!(p>0))continue;

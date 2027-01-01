@@ -316,11 +316,8 @@ function trView(){
   const sp=c.special||[];
   return '<div class="tr">'+
   '<div class="tr-hd"><h2>Transferts</h2><p>Tout ce qui fixe le prix d\'un trajet.</p></div>'+
-  '<section class="tr-sec"><div class="tr-st"><h3>Trajets spéciaux</h3><span>prioritaires sur tout</span></div>'+
-   sp.map((r,i)=>{const on=r.on!==false;return '<div class="tr-tk rr'+(on?'':' off')+'"><button type="button" class="tr-tp" data-act="tr-sp" data-i="'+i+'"><span class="tr-rail"><i class="rr f"></i><b></b><i class="rr"></i></span>'+pt(r.from)+pt(r.to)+'</button>'+
-     '<div class="tr-bt"><span><span class="tr-p">'+money(+r.price||0)+'</span><span class="tr-dr">'+(r.both===false?'→ aller seulement':'⇄ aller et retour')+' · tous véhicules</span></span><button type="button" class="sp-sw rr" role="switch" aria-checked="'+on+'" aria-label="Actif" data-act="tr-spon" data-i="'+i+'"></button></div></div>'}).join('')+
-   (sp.length?'':'<p class="tr-empty">Aucun trajet spécial pour le moment.</p>')+
-   '<button type="button" class="tr-add rr" data-act="tr-spadd">'+tsvg('plus')+'Ajouter un trajet spécial</button></section>'+
+  '<section class="tr-sec"><div class="tr-st"><h3>Trajets personnalisés</h3><span>prioritaires sur tout</span></div><div class="tr-gc rr">'+
+   row('road','','Ville à ville, ville à aéroport',sp.filter(r=>r.on!==false).length+' trajet'+(sp.filter(r=>r.on!==false).length>1?'s':'')+' actif'+(sp.filter(r=>r.on!==false).length>1?'s':''),'Ouvrir','data-act="tr-perso"')+'</div><p class="tr-hint">La liste se gère sur une page à part, la même pour la direction et Coordination.</p></section>'+
   luxSec()+cvSec()+
   '<section class="tr-sec'+(cvConf().on?' cv-offsec':'')+'"><div class="tr-st"><h3>Prix par distance</h3><span>par véhicule</span></div>'+(cvConf().on?'<p class="tr-hint cv-warn">Ces tranches ne s\'appliquent plus tant que la courbe est active (voir « Courbe de prix »).</p>':'')+
    '<div class="sp-seg rr tr-seg" role="group" aria-label="Type de transfert"><button type="button" class="rr'+(k==='air'?' on':'')+'" data-act="tr-k" data-v="air">Aéroport</button><button type="button" class="rr'+(k==='city'?' on':'')+'" data-act="tr-k" data-v="city">Ville</button></div>'+
@@ -728,6 +725,7 @@ root.addEventListener('click',async e=>{
     x.list.push({n:String(p.name).slice(0,80),lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),r:200,...(ref?{ref}:{}),on:true});
     A.lx={open:null,add:false,q:'',res:[]};await luxSave(x)}
   else if(act==='tr-spadd')spEdit(0,true);
+  else if(act==='tr-perso'){location.href='/trajets-perso'}
   else if(act==='tr-spon'){const c0=rawConf(),L=(Array.isArray(c0.special)?c0.special:tconf().special).map(r=>({...r}));if(!L[i]||b.disabled)return;const on=L[i].on===false;L[i].on=on;b.disabled=true;b.setAttribute('aria-checked',on);b.closest('.tr-tk').classList.toggle('off',!on);await new Promise(r=>setTimeout(r,220));const ok=await S.save('tarif','conf',{...c0,special:L});draw();saved(ok)}
   else if(act==='band-add'){const L=A.ed.d.bands,l=L[L.length-1];L.push({km:l?(+l.km||0)*2||10:10,p:{}});draw()}
   else if(act==='band-del'){A.ed.d.bands.splice(i,1);draw()}
