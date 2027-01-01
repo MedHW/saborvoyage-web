@@ -43,10 +43,10 @@ ok($price($agc, $ess) === null, 'seule la règle aéroport existe : un départ e
 /* droits */
 $sig = trp_sig(trp_rules()[0]);
 ok(str_contains(trp_do($gst, 'price', ['sig' => $sig, 'price' => '1100']), 'ne pouvez pas'), 'Coordination, interrupteur éteint : ne change pas le prix');
-nt_meta_set('gst_tr_prix', '1');
+nt_meta_set('pxr_gestion', json_encode(['exc', 'att', 'acc', 'trf']));
 ok(trp_do($gst, 'price', ['sig' => $sig, 'price' => '1100']) === '' && $price('aga', $ess) === 1100, 'Coordination, interrupteur allumé : change le prix');
-ok(trp_do($gst, 'del', ['sig' => $sig]) !== '' && trp_do($gst, 'on', ['sig' => $sig]) !== '' && trp_do($gst, 'add', ['fk' => 'city', 'fv' => 'Fès', 'tk' => 'city', 'tv' => 'Rabat', 'price' => '500']) !== '' && trp_do($gst, 'switch', ['v' => '0']) !== '', 'Coordination ne retire, ne désactive, n\'ajoute rien, ne touche pas à l\'interrupteur');
-ok(trp_do($own, 'switch', ['v' => '0']) === '' && trp_can_price($gst) === false, 'la direction éteint l\'interrupteur');
+ok(trp_do($gst, 'del', ['sig' => $sig]) !== '' && trp_do($gst, 'on', ['sig' => $sig]) !== '' && trp_do($gst, 'add', ['fk' => 'city', 'fv' => 'Fès', 'tk' => 'city', 'tv' => 'Rabat', 'price' => '500']) !== '' , 'Coordination ne retire, ne désactive, n\'ajoute rien, ne touche pas à l\'interrupteur');
+nt_meta_set('pxr_gestion', json_encode(['exc', 'att', 'acc'])); ok(trp_can_price($gst) === false, 'interrupteur Transferts éteint : plus de droit');
 ok(!trp_can_price(['role' => 'reception']) && !trp_can_price(['role' => 'driver']), 'autres rôles : aucun droit');
 
 /* lieux précis anciens : conservés, prix intact, listés à part */

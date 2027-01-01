@@ -3,16 +3,15 @@ declare(strict_types=1);
 /* Trajets personnalisés (1-janv., Mohamed) : un prix fixe d'une VILLE entière à une autre ville, ou d'une ville à un AÉROPORT (et inversement).
    « Agadir » ne comprend pas l'aéroport d'Agadir : Agadir → Essaouira et Aéroport d'Agadir → Essaouira sont deux trajets distincts, chacun son prix.
    Les règles vivent dans le document tarif/conf, clé « special » (la même que celle lue par special_rule() sur le serveur) : cette page n'est que la liste et son éditeur.
-   Direction et Coordination voient EXACTEMENT la même liste. Direction modifie tout ; Coordination ne change que les PRIX, et seulement si la direction a allumé l'interrupteur (meta gst_tr_prix).
+   Direction et Coordination voient EXACTEMENT la même liste. Direction modifie tout ; Coordination ne change que les PRIX, et seulement si « Transferts » est allumé pour son rôle (Équipe > Prix modifiables, pxr_can).
    Les anciennes règles sur un lieu précis (hôtel, riad…) restent visibles à part, intactes : c'est à la direction de décider. */
 function trp_cities(): array {
     $o = []; foreach (loc_base() as $b) if ($b['type'] !== 'air' && !in_array(norm_txt($b['city']), ['agafay', 'ourika', 'imlil', 'oukaimeden', 'lalla takerkoust'], true)) $o[$b['city']] = true;
     $o = array_keys($o); sort($o, SORT_LOCALE_STRING); return $o;
 }
 function trp_airports(): array { $o = []; foreach (loc_base() as $b) if ($b['type'] === 'air') $o[$b['id']] = $b['name']; return $o; }
-function trp_switch_on(): bool { return nt_meta_get('gst_tr_prix') === '1'; }
 /** Qui peut changer les prix de cette liste : la direction toujours ; Coordination seulement si l'interrupteur est allumé. */
-function trp_can_price(array $u): bool { $r = (string)($u['role'] ?? ''); return $r === 'owner' || ($r === 'gestion' && trp_switch_on()); }
+function trp_can_price(array $u): bool { $r = (string)($u['role'] ?? ''); return $r === 'owner' || ($r === 'gestion' && pxr_can($u, 'trf')); }   /* le MÊME interrupteur que les autres prix : Équipe > rôle > Prix modifiables > Transferts */
 function trp_can_structure(array $u): bool { return ($u['role'] ?? '') === 'owner'; }
 /** Genre d'une extrémité : 'city', 'air' (un aéroport du catalogue) ou 'precise' (tout autre lieu). */
 function trp_kind(array $e): string {
@@ -62,7 +61,6 @@ function trp_do(array $u, string $do, array $p): string {
         $list[] = ['from' => $f, 'to' => $t, 'price' => $pr, 'both' => $both, 'on' => true];
         trp_save($u, $list, trp_label($f) . ($both ? ' ↔ ' : ' → ') . trp_label($t) . ' : ajouté à ' . $pr . ' MAD'); return '';
     }
-    if ($do === 'switch') { nt_meta_set('gst_tr_prix', ($p['v'] ?? '') === '1' ? '1' : '0'); audit('trajets_perso_switch', $u, '', '', 'Coordination peut changer les prix : ' . (($p['v'] ?? '') === '1' ? 'oui' : 'non')); return ''; }
     return 'Action impossible.';
 }
 function trp_route(array $u, string $path, string $method): never {
@@ -99,7 +97,7 @@ function trp_view(array $u, string $msg, string $err): never {
         . '<select name="' . $w . 'v" data-city>' . $opt($cit) . '</select><select name="' . $w . 'v" data-air disabled hidden>' . $opt($air) . '</select></fieldset>';
     $add = $cs ? '<details class="tp-add"><summary>Ajouter un trajet</summary><form method="post" action="/trajets-perso">' . $tok . '<input type="hidden" name="do" value="add">' . $end('f', 'Départ') . $end('t', 'Arrivée')
         . '<label>Prix (MAD)<input class="tp-in" name="price" type="number" min="1" max="99999" inputmode="numeric" required></label><label class="tp-ck"><input type="checkbox" name="both" value="1" checked> Aussi dans l\'autre sens</label><button class="tp-b">Ajouter</button></form></details>' : '';
-    $sw = $cs ? '<form method="post" action="/trajets-perso" class="tp-sw">' . $tok . '<input type="hidden" name="do" value="switch"><input type="hidden" name="v" value="' . (trp_switch_on() ? '0' : '1') . '"><span>Coordination peut changer les prix de cette liste : <b>' . (trp_switch_on() ? 'oui' : 'non') . '</b></span><button class="tp-b ghost">' . (trp_switch_on() ? 'Éteindre' : 'Allumer') . '</button></form>' : '';
+    $sw = $cs ? '<p class="tp-note">Coordination ne peut changer les prix que si « Transferts » est allumé dans <a href="/users/roles#r-gestion">Équipe › Coordination › Prix modifiables</a> (aujourd\'hui : ' . (pxr_can(['role' => 'gestion'], 'trf') ? 'oui' : 'non') . ').</p>' : '';
     $who = $cs ? '' : '<p class="tp-note">' . ($cp ? 'La direction vous a ouvert le changement de prix : vous pouvez modifier les prix, rien d\'autre.' : 'Vous voyez la même liste que la direction, en lecture seule.') . '</p>';
     $o = '<h1>Trajets personnalisés</h1><p class="tp-lead">Un prix fixe d\'une ville à une autre, ou d\'une ville à un aéroport. « Agadir » ne comprend pas l\'aéroport d\'Agadir : ce sont deux trajets différents.</p>'
         . ($msg === 'ok' ? '<p class="tp-ok" role="status">Enregistré.</p>' : '') . ($err !== '' ? '<p class="tp-bad" role="alert">' . h($err) . '</p>' : '') . $who . $sw
