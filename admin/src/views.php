@@ -74,10 +74,10 @@ function shell(array $u, string $cur, string $title, string $inner): never {
 function panel_page(array $u): never {
     if (function_exists('cal_ext_tag_once')) cal_ext_tag_once();
     $data = doc_all();
-    $rcp = $u['role'] === 'reception';
-    if ($rcp) $data = array_intersect_key($data, array_flip(['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // la réception ne reçoit ni les tarifs, ni les réglages
+    $gst = $u['role'] === 'gestion'; $rcp = $u['role'] === 'reception' || $gst;   // comptes limités : ils ne reçoivent que les documents qu'ils peuvent modifier
+    if ($rcp) $data = array_intersect_key($data, array_flip($gst ? ['acc', 'exc', 'cal', 'px'] : ['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // ni les tarifs des transferts, ni les réglages
     if ($rcp) $data['sg'] = ['rules' => sg_public((array)(doc_all()['sg']['rules'] ?? []))];   // la réception voit les prix majorés, pas le motif des hausses
-    if ($rcp && is_array($data['px'] ?? null)) $data['px'] = array_filter($data['px'], fn($k) => !str_starts_with((string)$k, 'x-'), ARRAY_FILTER_USE_KEY) ?: new stdClass();   // ni les prix des attractions
+    if ($rcp && !$gst && is_array($data['px'] ?? null)) $data['px'] = array_filter($data['px'], fn($k) => !str_starts_with((string)$k, 'x-'), ARRAY_FILTER_USE_KEY) ?: new stdClass();   // ni les prix des attractions
     $tk = [];
     foreach ($data['acc'] as $r) $tk += ical_tokens_for((string)$r['id'], $r);
     $boot = json_encode(['ical' => $tk, 'cron' => !can_edit($u) || $rcp ? '' : admin_base() . '/ical/sync?t=' . ical_token('cron'), 'avis' => !can_edit($u) || $rcp ? ['u' => '', 't' => ''] : ['u' => admin_base() . '/api/avis/import', 't' => avis_token()], 'SV' => $data, 'role' => $u['role'], 'user' => $u['username'], 'csrf' => csrf(), 'media' => rtrim(cfg()['media_url'] ?? '/uploads/', '/') . '/', 'img' => cfg()['public_url'] ?? 'https://saborvoyage.com/'],
