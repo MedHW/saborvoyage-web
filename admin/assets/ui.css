@@ -970,3 +970,4 @@ body.ui .dy-it.ptn,.v3-sh a.ptn,.v3-wk a.ptn{box-shadow:inset 0 0 0 2px #2F6FB0}
 .cv-er small{display:block;color:var(--mute);font-size:12px}.cv-p{font-variant-numeric:tabular-nums;white-space:nowrap}.cv-p i{font-style:normal;font-size:12px;margin-left:4px}.cv-p .up{color:#b3541e}.cv-p .dn{color:#1d5f8a}
 .cv-o{flex:1 0 100%}
 .cv-offsec{opacity:.55}.cv-warn{color:#b3541e;font-weight:600}
+.sv-tm-rl{color:inherit;text-decoration:none}.sv-tm-rl:hover{text-decoration:underline}

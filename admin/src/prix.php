@@ -27,6 +27,8 @@ function gp_pauses(): array {
     if (function_exists('rent_conf')) $o[] = ['key' => 'ps:rent', 'g' => 'Location de voitures', 'n' => 'Location de voitures', 'off' => !rent_conf()['on']];
     return $o;
 }
+/** Service (interrupteur de Équipe) dont dépend une clé de prix. */
+function gp_svc(string $key): string { $p = explode(':', $key); return $p[0] === 'acc' ? 'acc' : ($p[0] === 'rc' ? 'rent' : ($p[0] === 'exc' ? pxr_exc_svc(doc_get('exc', (string)($p[1] ?? ''))) : ($p[0] === 'ch' ? 'chauf' : 'trf'))); }
 function gp_range(int $ref, int $pct): array { return [(int)ceil($ref * 100 / $pct), (int)floor($ref * $pct / 100)]; }
 /** Écrit un prix dans le document du service. Renvoie [genre, id, ancien, nouveau] ou null si la clé ne désigne rien d'existant. */
 function gp_apply(string $key, int $price): ?array {
@@ -42,6 +44,7 @@ function gp_set_price(array $u, string $key, int $price): string {
     $pct = gp_pct(); if ($pct <= 100) return 'Le pourcentage n\'est pas encore fixé par le propriétaire.';
     $item = null; foreach (gp_items() as $i) if ($i['key'] === $key) $item = $i;
     if (!$item) return 'Service inconnu.';
+    if (!pxr_can($u, gp_svc($key))) return 'Ce prix est réservé à la direction.';
     $refs = gp_refs(); $ref = (int)($refs[$key] ?? $item['p']); if ($ref <= 0) return 'Prix de référence invalide.';
     [$lo, $hi] = gp_range($ref, $pct);
     if ($price < $lo || $price > $hi) return 'Le prix doit rester entre ' . $lo . ' et ' . $hi . ' MAD.';
@@ -104,7 +107,7 @@ function prix_view(array $u, bool $own, string $msg, string $err): never {
             $o .= '<button type="button" class="prx-t k-' . $s['k'] . ($s['off'] ? ' off' : '') . '" data-o="' . h($id) . '"' . ($s['ph'] !== '' ? ' style="background-image:linear-gradient(#0001 8%,#0009 52%,#000e),url(\'' . h($s['ph']) . '\')"' : '') . '>' . ($tag ? '<em>' . $tag . '</em>' : '') . '<b class="notranslate">' . h($s['n']) . '</b><span>' . ($s['off'] ? 'En pause' : ($lo ? h(quo_mad($lo * 100)) . ' MAD' : 'En vente')) . '</span></button>';
             $c = '<div class="dy-fh k-' . $s['k'] . '"' . ($s['ph'] !== '' ? ' style="background-image:linear-gradient(#0002,#000b 62%,#000d),url(\'' . h($s['ph']) . '\')"' : '') . '><button type="button" class="dy-x" data-x aria-label="Fermer">' . n3_i('x', 22) . '</button><h2 class="notranslate">' . h($s['n']) . '</h2><p>' . h($g === 'Logements' ? 'Appartements' : $g) . '</p></div><div class="dy-fb">';
             if ($s['pause'] !== '') $c .= '<div class="prx-on"><div><b>En vente sur le site</b><small>' . ($s['off'] ? 'En pause : personne ne peut réserver.' : 'Les clients peuvent réserver.') . '</small></div>' . $sw($s['pause'], $s['off'], $s['n']) . '</div>';
-            foreach ($s['p'] as $x) { $ref = (int)($refs[$x['key']] ?? $x['v']); [$a, $b] = gp_range($ref, $pct); $ok = $pct > 100; $step = $x['v'] >= 1000 ? 50 : 10;
+            foreach ($s['p'] as $x) { $ref = (int)($refs[$x['key']] ?? $x['v']); [$a, $b] = gp_range($ref, $pct); $ok = $pct > 100 && pxr_can($u, gp_svc($x['key'])); $step = $x['v'] >= 1000 ? 50 : 10;
                 $c .= $f('price', $x['key'], '<p>' . $x['l'] . '</p><div class="prx-p"><button type="button" data-d="-' . $step . '" aria-label="Baisser"' . ($ok ? '' : ' disabled') . '>−</button><input name="price" type="number" inputmode="numeric" value="' . $x['v'] . '" min="' . $a . '" max="' . $b . '" aria-label="Prix en MAD"' . ($ok ? '' : ' disabled') . '><span>MAD</span><button type="button" data-d="' . $step . '" aria-label="Monter"' . ($ok ? '' : ' disabled') . '>+</button></div>' . ($ok ? '<small class="prx-r"><span>Entre</span> ' . quo_mad($a * 100) . ' <span>et</span> ' . quo_mad($b * 100) . ' MAD</small><button class="prx-go">Enregistrer le prix</button>' : '')); }
             if ($s['p'] && $pct <= 100) $c .= '<p class="prx-r">' . ($own ? 'Fixez d\'abord la fourchette, en bas de la page.' : 'Le propriétaire n\'a pas encore ouvert les changements de prix.') . '</p>';
             if ($s['apt'] !== '') $c .= '<div class="dy-ac"><a href="/appartements/fiche?k=' . h(rawurlencode($s['apt'])) . '">État de l\'appartement</a></div>';
