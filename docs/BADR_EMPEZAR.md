@@ -3,7 +3,7 @@
 Decisión de Mohamed (1-ene): Badr **publica él mismo** sus cambios, y todo queda en el registro. Tienes acceso de escritura en el repositorio, pero `main` solo admite cambios por PR.
 
 ## Una sola vez
-1. Acepta la invitación a `MedHW/saborvoyage-web` que llega a tu correo de GitHub.
+1. Tu usuario de GitHub es `saborvoyage`. Acepta la invitación a `MedHW/saborvoyage-web` que llega a tu correo de GitHub.
 2. Clona el repositorio, instala Claude Code y ábrelo dentro. Lee antes `CLAUDE.md`.
 
 ## Cada cambio
