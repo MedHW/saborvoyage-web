@@ -1,5 +1,7 @@
 # Essai separado de la web real
 
+> **Vigente (1-ene-2027): Badr publica él mismo.** Lo que sigue hasta «Camino vigente» es el plan original del 26-dic (aprobación de Mohamed, hosting aparte) y queda como historia. Manda la sección «Camino vigente», al final.
+
 Objetivo: Badr (y su IA) prueban código en essai sin poder llegar a lo real, y lo real solo cambia con el visto bueno de Mohamed.
 
 ## Ramas
