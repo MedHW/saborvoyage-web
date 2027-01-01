@@ -1,12 +1,12 @@
 /* Allemand, russe, chinois, japonais et coréen : chargé par lang.php seulement dans ces langues.
-   Les polices du site (Plus Jakarta Sans, Instrument Serif) n'ont pas ces écritures : on passe aux polices
+   Les polices du site (Jost, Jost) n'ont pas ces écritures : on passe aux polices
    du système, sans rien télécharger de plus. Les titres gardent une police à empattements quand l'appareil en a une. */
-html:lang(zh){--x-sans:'Plus Jakarta Sans','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC',system-ui,sans-serif;
- --serif:'Instrument Serif','Songti SC','Noto Serif SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif}
-html:lang(ja){--x-sans:'Plus Jakarta Sans','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo','Noto Sans JP','Noto Sans CJK JP',system-ui,sans-serif;
- --serif:'Instrument Serif','Hiragino Mincho ProN','Yu Mincho','Noto Serif JP','Noto Serif CJK JP',Georgia,serif}
-html:lang(ko){--x-sans:'Plus Jakarta Sans','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;
- --serif:'Instrument Serif','AppleMyungjo','Noto Serif KR','Noto Serif CJK KR',Georgia,serif}
+html:lang(zh){--x-sans:'Jost','PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC',system-ui,sans-serif;
+ --serif:'Jost','Songti SC','Noto Serif SC','Noto Serif CJK SC','Source Han Serif SC',Georgia,serif}
+html:lang(ja){--x-sans:'Jost','Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo','Noto Sans JP','Noto Sans CJK JP',system-ui,sans-serif;
+ --serif:'Jost','Hiragino Mincho ProN','Yu Mincho','Noto Serif JP','Noto Serif CJK JP',Georgia,serif}
+html:lang(ko){--x-sans:'Jost','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',system-ui,sans-serif;
+ --serif:'Jost','AppleMyungjo','Noto Serif KR','Noto Serif CJK KR',Georgia,serif}
 html:lang(zh),html:lang(ja),html:lang(ko){--k-font:var(--x-sans);--k-h:700 24px/1.3 var(--x-sans)}
 html:lang(zh) body,html:lang(ja) body,html:lang(ko) body,
 html:lang(zh) :is(button,input,select,textarea),html:lang(ja) :is(button,input,select,textarea),html:lang(ko) :is(button,input,select,textarea){font-family:var(--x-sans)}

@@ -700,6 +700,7 @@ if ($u['role'] !== 'owner') { http_response_code(403); shell($u, '', 'Accès ref
 if ($path === '/users' || str_starts_with($path, '/users/')) team_route($u, $path, $method);
 
 if ($path === '/log' && $u['role'] === 'owner') activity_page($u);
+if ($path === '/log/resume' && $u['role'] === 'owner') activity_summary($u);
 if ($path === '/notifications') { ensure_booking_schema(); paynote_page($u); }
 if ($path === '/notifications/new.json') { ensure_booking_schema(); paynote_json($u); }
 
