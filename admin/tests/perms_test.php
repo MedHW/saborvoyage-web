@@ -1248,6 +1248,7 @@ db()->exec('DELETE FROM attempts');
 $real = function (string $un, string $pw) use ($A): ?Nav {   // entrada real al admin web: clave + código de la app de autenticación (primer acceso: se registra)
     $n = new Nav; [$c1] = $n->go("$A/login", ['csrf' => $n->csrf("$A/login"), 'username' => $un, 'password' => $pw]);
     if ($c1 !== 302) return null;
+    if ($n->go("$A/account")[0] === 200) return $n;   // rôle sans code (réception, Coordination « de momento ») : déjà dedans
     $row = q('SELECT totp_secret FROM users WHERE username=?', [mb_strtolower(trim($un))])->fetch(); if (!$row) return null;
     $tk = $n->csrf("$A/login/2fa"); $code = totp_code((string)$row['totp_secret'], intdiv(time(), 30));
     [$c2] = $n->go("$A/login/2fa", ['csrf' => $tk, 'code' => $code]); return $c2 === 302 ? $n : null;
@@ -1255,6 +1256,11 @@ $real = function (string $un, string $pw) use ($A): ?Nav {   // entrada real al 
 $own = $real('jefe', PW); ok($own !== null && $own->go("$A/users")[0] === 200, 'recorrido real · el propietario entra con clave y código');
 $mk2 = function (string $role, string $un, array $extra = []) use ($own, $A) { $k = $own->csrf("$A/users/new?role=$role"); return $own->go("$A/users/new?role=$role", ['do' => 'create', 'role' => $role, 'name' => ucfirst($un), 'username' => $un, 'password' => 'recorrido-clave-9', 'csrf' => $k] + $extra)[0]; };
 $RP = 'recorrido-clave-9'; $rows = [];
+/* Coordination sin código «de momento» (1-ene, Mohamed): solo ese rol y recepción; propietario, gestor y soporte siguen con código */
+foreach (['gest' => true, 'jefe' => false, 'gestor' => false, 'lector' => false] as $un2 => $sin) { $n2 = new Nav; [$c1] = $n2->go("$A/login", ['csrf' => $n2->csrf("$A/login"), 'username' => $un2, 'password' => PW]); $in = $n2->go("$A/account")[0] === 200; ok($c1 === 302 && $in === $sin, "sin código · $un2: " . ($sin ? 'entra solo con usuario y clave' : 'sin el código no entra')); }
+$n2 = new Nav; $n2->go("$A/login", ['csrf' => $n2->csrf("$A/login"), 'username' => 'gest', 'password' => 'clave-equivocada-1']); ok($n2->go("$A/account")[0] !== 200, 'sin código · Coordination con clave mala no entra');
+$n2 = new Nav; $n2->go("$A/login", ['csrf' => $n2->csrf("$A/login"), 'username' => 'gest', 'password' => PW]); ok($n2->go("$A/users")[0] === 403 && $n2->go("$A/stats")[0] === 403 && $n2->go("$A/contenu")[0] === 200, 'sin código · Coordination dentro: mismos límites de siempre');
+ok(!str_contains($own->go("$A/users/new?role=gestion")[1], '6 chiffres') && str_contains($own->go("$A/users/new?role=admin")[1], '6 chiffres'), 'sin código · el alta de Coordination ya no avisa del código; la de propietario sí');
 foreach (['gestion' => ['rg_gestion', []], 'admin' => ['rg_owner', []], 'driver' => ['rg_driver', []], 'clean' => ['rg_clean', []]] as $role => [$un, $ex]) {
     ok($mk2($role, $un, $ex) === 303, "recorrido real · $role: alta desde la pantalla de Équipe");
     $web = $real($un, $RP); $webOk = $web !== null && $web->go("$A/")[0] === 200;

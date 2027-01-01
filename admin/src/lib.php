@@ -166,6 +166,9 @@ function diff_summary(?array $old, ?array $new): string {
 function pw_hash(string $p): string {
     return password_hash($p, defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
 }
+/** Rôles qui entrent dans l'administration avec identifiant et mot de passe seulement, sans code à 6 chiffres.
+ *  Réception : depuis toujours. Coordination (« gestion ») : « de momento », décision de Mohamed du 1-janv. — pour le rétablir, retirer 'gestion' d'ici ; rien d'autre à toucher. */
+const NO_2FA_ROLES = ['reception', 'gestion'];
 const PW_MIN = 10;
 /** Vérifie un mot de passe en tolérant les espaces ou sauts de ligne copiés en trop au début ou à la fin (clé collée depuis un message) : seule la version exacte OU la version rognée peut valoir. */
 function pw_ok(string $pw, string $hash): bool {

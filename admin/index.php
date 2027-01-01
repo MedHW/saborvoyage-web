@@ -365,6 +365,9 @@ if ($path === '/login' && $method === 'POST') {
         note_attempt($un, true); if ($u['totp_secret'] !== '') q("UPDATE users SET totp_secret='', totp_ok=0 WHERE id=?", [$u['id']]);
         pk_open_session($u, true); audit('login', $u, '', '', 'réception : sans 2FA'); header('Location: /'); exit;
     }
+    if (in_array($u['role'], NO_2FA_ROLES, true)) {   // Coordination : sans code pour l'instant (la clé 2FA déjà enregistrée est gardée, pour le jour où on le rétablit)
+        note_attempt($un, true); pk_open_session($u, $rem); audit('login', $u, '', '', 'sans 2FA (' . $u['role'] . ')'); header('Location: /'); exit;
+    }
     if ($rem && (int)$u['totp_ok'] === 1 && pk_trusted($u)) {   // dispositivo de confianza: el código de 2 pasos solo se pide cada 30 días
         note_attempt($un, true); pk_open_session($u, true); audit('login', $u, '', '', 'appareil de confiance'); header('Location: /'); exit;
     }

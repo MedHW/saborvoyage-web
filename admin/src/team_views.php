@@ -301,7 +301,7 @@ function team_route(array $u, string $path, string $method): never {
                     $p->commit();
                 } catch (Throwable $e) { $p->rollBack(); tm_back($path, 'err', 'Impossible : cet identifiant existe déjà.'); }
                 app_revoke_all($id); app_rev_bump(); audit('cal_user_admin_ouvert', $u, 'user', 'cal:' . $b . '.app', 'accès administration');
-                tm_back($path, 'ok', 'Accès administration ouvert : même identifiant, même clé. À sa première connexion il enregistre le code à 6 chiffres.');
+                tm_back($path, 'ok', 'Accès administration ouvert : même identifiant, même clé.' . (in_array('gestion', NO_2FA_ROLES, true) ? '' : ' À sa première connexion il enregistre le code à 6 chiffres.'));
             }
             if ($type === 'a' && $do === 'twin') {   // personne « Gestion » déjà créée sans accès application : on lui ouvre le jumeau, même identifiant et même clé (empreinte copiée, jamais affichée)
                 if (($r['role'] ?? '') !== 'gestion' || !(int)$r['active']) tm_back($path, 'err', 'Seul un compte Gestion actif a un accès application jumeau.');
@@ -497,7 +497,7 @@ function team_route(array $u, string $path, string $method): never {
         if ($g === 'driver') $f .= tm_field('Couleur dans le calendrier', tm_palette(tm_free_color()), 'Chaque chauffeur a sa propre couleur : celles déjà prises sont grisées.');
         $f .= tm_role_fields($g, null);
         $f .= '<h2 class="sv-tm-h2">' . ($g === 'driver' ? 'Connexion au calendrier et à l\'application (facultatif)' : 'Connexion') . '</h2>'
-           . (in_array($g, ['admin', 'gestion', 'support'], true) ? '<p class="hint">À sa première connexion à l\'administration, la personne enregistre un code à 6 chiffres dans une application d\'authentification : prévoyez son téléphone. La même clé ouvre aussi l\'application' . ($g === 'gestion' ? '.' : ' seulement si son rôle y a un accès.') . '</p>' : '')
+           . ($g === 'gestion' && in_array('gestion', NO_2FA_ROLES, true) ? '<p class="hint">Le même identifiant et le même mot de passe ouvrent l\'administration et l\'application, sans code supplémentaire.</p>' : (in_array($g, ['admin', 'gestion', 'support'], true) ? '<p class="hint">À sa première connexion à l\'administration, la personne enregistre un code à 6 chiffres dans une application d\'authentification : prévoyez son téléphone. La même clé ouvre aussi l\'application' . ($g === 'gestion' ? '.' : ' seulement si son rôle y a un accès.') . '</p>' : ''))
            . ($g === 'driver' && !$chief ? '<p class="hint">Laissez vide : le chauffeur apparaît dans la liste mais ne se connecte pas. Avec un accès, il voit ses services dans l\'application (calendar.saborvoyage.com/app) et reçoit les avis sur son téléphone.</p>' : '')
            . field('Utilisateur', 'username', 'text', 'autocapitalize="none" autocomplete="off"' . ($g === 'driver' && !$chief ? '' : ' required'))
            . field('Mot de passe (généré pour vous, modifiable) : il s\'affichera une fois après l\'ajout', 'password', 'text', 'autocomplete="off" autocapitalize="none" spellcheck="false" minlength="10" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em"' . ($g === 'driver' && !$chief ? '' : ' required'), pw_gen())
