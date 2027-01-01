@@ -75,7 +75,7 @@ function panel_page(array $u): never {
     if (function_exists('cal_ext_tag_once')) cal_ext_tag_once();
     $data = doc_all();
     $gst = $u['role'] === 'gestion'; $rcp = $u['role'] === 'reception' || $gst;   // comptes limités : ils ne reçoivent que les documents qu'ils peuvent modifier
-    if ($rcp) $data = array_intersect_key($data, array_flip($gst ? ['acc', 'exc', 'cal', 'px'] : ['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // ni les tarifs des transferts, ni les réglages
+    if ($rcp) $data = array_intersect_key($data, array_flip($gst ? ['acc', 'exc', 'cal', 'px', 'fleet', 'loc', 'tarif'] : ['acc', 'cal', 'px'])) + array_fill_keys(KINDS, []);   // ni les tarifs des transferts, ni les réglages
     if ($rcp) $data['sg'] = ['rules' => sg_public((array)(doc_all()['sg']['rules'] ?? []))];   // la réception voit les prix majorés, pas le motif des hausses
     if ($rcp && !$gst && is_array($data['px'] ?? null)) $data['px'] = array_filter($data['px'], fn($k) => !str_starts_with((string)$k, 'x-'), ARRAY_FILTER_USE_KEY) ?: new stdClass();   // ni les prix des attractions
     $tk = [];

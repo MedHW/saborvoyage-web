@@ -86,7 +86,7 @@ $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
     'soloresa' => ["/reservations/$rV/contrat.pdf", '/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
-    'gest' => ['/contenu', '/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements', '/reservations-externes'],   // externas: solo enlaces de pago (quote_test)
+    'gest' => ['/contenu', '/chauffeur', '/location', '/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements', '/reservations-externes'],   // externas: solo enlaces de pago (quote_test)
     'nada' => [],
 ];
 ok((new Nav)->go("$A/api/booking/$rV/contrat.pdf?k=malo")[0] === 404 && !str_starts_with((new Nav)->go("$A/reservations/$rV/contrat.pdf")[1], '%PDF'), 'contrat : ni clé fausse ni visiteur');
@@ -98,7 +98,7 @@ $menu = fn(Nav $b, string $p) => preg_match('~<header class="n3">.*?</dialog>~s'
 /* Gestion (30-dic, Khadija y Yassine): lo suyo abre; lo demás, cerrado en el servidor, también por POST/PUT */
 $gg = admin('gest'); $gl = $menu($gg, '/'); ok(count($gl) > 0, 'gestion · tiene menú');
 foreach ($gl as $l) if ($l !== '/logout') ok(($c = $gg->go($A . $l)[0]) === 200, "gestion · menú · $l se abre ($c)");
-foreach (['/stats', '/users', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/chauffeur', '/location', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/tarif/conf', '/api/doc/site/main'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
+foreach (['/stats', '/users', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/site/main'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
 ok(str_contains($gg->go("$A/")[1], 'Réservations') && $gg->go("$A/")[0] === 200, 'gestion · inicio sencillo');
 [, $pgR] = $gg->go("$A/reservations/$rT"); ok(!str_contains($pgR, 'value="balance"') && !str_contains($pgR, 'value="refund"') && !str_contains($pgR, 'value="cancel"') && !str_contains($pgR, 'value="done"') && str_contains($pgR, 'value="note"'), 'gestion · la reserva no muestra botones cerrados, sí la nota');
 ok(!str_contains($gg->go("$A/vehicules")[1], 'value="add"') && !str_contains($gg->go("$A/calendriers")[1], 'cdr-add"') && !str_contains($gg->go("$A/calendriers")[1], 'href="/synchronisation"') && !str_contains($gg->go("$A/")[1], 'data-n3find'), 'gestion · vehículos, calendario y menú sin controles cerrados');
@@ -111,7 +111,7 @@ foreach (['/users/new', '/api/doc/exc/agafay', '/promos', '/bureaucratie/facture
 /* Contenu para Coordination (1-ene, Mohamed): añade y modifica logements, excursiones y atracciones con sus precios; no borra; tarifas de transfers, textos, ajustes, flash y promos siguen cerrados */
 [$c, $t] = $gg->go("$A/contenu"); ok($c === 200 && str_contains($t, '"role":"gestion"') && str_contains($t, 'agafay') && str_contains($t, 'majorelle'), "gestion · Contenu se abre con logements y excursiones ($c)");
 preg_match('/window\.SVBOOT=(\{.*?\});<\/script>/s', $t, $bm); $bt = json_decode($bm[1] ?? '', true); $sv = $bt['SV'] ?? [];
-ok(is_array($bt) && !array_filter([$sv['tarif'] ?? [], $sv['site'] ?? [], $sv['fleet'] ?? [], $sv['loc'] ?? [], $sv['txt'] ?? [], $sv['rev'] ?? [], $sv['flash'] ?? []]) && ($bt['cron'] ?? 'x') === '' && ($bt['avis']['t'] ?? 'x') === '', 'gestion · Contenu no recibe tarifas de transfers, ajustes, textos, flash ni enlaces con ficha secreta');
+ok(is_array($bt) && !array_filter([$sv['site'] ?? [], $sv['txt'] ?? [], $sv['rev'] ?? [], $sv['flash'] ?? []]) && ($bt['cron'] ?? 'x') === '' && ($bt['avis']['t'] ?? 'x') === '', 'gestion · Contenu no recibe ajustes, textos, avis, flash ni enlaces con ficha secreta');
 $gx0 = doc_get('exc', 'agafay'); $gx = $gx0; $gx['zz_prix'] = 1234; ok($gg->put("$A/api/doc/exc/agafay", $gx, $tkg)[0] === 200 && (int)(doc_get('exc', 'agafay')['zz_prix'] ?? 0) === 1234, 'gestion · modifica una excursión (precio incluido)');
 $gg->put("$A/api/doc/exc/agafay", $gx0, $tkg);
 ok($gg->put("$A/api/doc/exc/nueva-coordi", ['n' => 'Nueva de Coordination', 'p' => 300, 'type' => 'exc'], $tkg)[0] === 200 && (doc_get('exc', 'nueva-coordi')['n'] ?? '') === 'Nueva de Coordination', 'gestion · añade una excursión');
@@ -119,7 +119,16 @@ ok($gg->put("$A/api/doc/acc/casa-coordi", ['n' => 'Casa de Coordination', 'units
 ok($gg->go("$A/api/doc/px/casa-coordi--u1")[0] !== 403 && $gg->put("$A/api/doc/px/casa-coordi--u1", ['days' => [], 'seasons' => []], $tkg)[0] === 200, 'gestion · calendario de precios abierto');
 $dc = $gg->del("$A/api/doc/exc/nueva-coordi", $tkg);
 ok($dc === 403 && doc_get('exc', 'nueva-coordi') !== null, "gestion · no borra contenido ($dc)");
-foreach (['tarif/conf', 'site/main', 'fleet/x', 'loc/x', 'txt/x', 'rev/x', 'sg/main', 'flash/x'] as $kd) ok($gg->put("$A/api/doc/$kd", ['n' => 'x'], $tkg)[0] === 403 && $gg->go("$A/api/doc/$kd")[0] === 403, "gestion · documento $kd cerrado (leer y escribir)");
+/* transfers, chófer privado y alquiler (1-ene, «cualquier tipo de servicio»): añade y modifica, no borra; la curva de precios sigue siendo de dirección */
+ok(str_contains($t, '"fleet":[{') && str_contains($t, '"tarif":[{'), 'gestion · Contenu trae vehículos y tarifas de transfers');
+ok($gg->put("$A/api/doc/loc/lugar-coordi", ['n' => 'Lugar de Coordination', 't' => 'hotel', 'ref' => 'x', 'o' => 99], $tkg)[0] === 200 && doc_get('loc', 'lugar-coordi') !== null && $gg->del("$A/api/doc/loc/lugar-coordi", $tkg) === 403 && doc_get('loc', 'lugar-coordi') !== null, 'gestion · añade un lugar de transfer y no lo borra');
+$ta0 = doc_get('tarif', 'air'); ok($ta0 !== null && $gg->put("$A/api/doc/tarif/air", ['zz' => 7] + $ta0, $tkg)[0] === 200 && (int)(doc_get('tarif', 'air')['zz'] ?? 0) === 7, 'gestion · modifica las tarifas de transfer'); doc_put('tarif', 'air', $ta0, 't');
+$fl0 = doc_all()['fleet'][0] ?? null; ok($fl0 && $gg->put("$A/api/doc/fleet/" . $fl0['id'], ['zz' => 7] + $fl0, $tkg)[0] === 200, 'gestion · modifica un vehículo de transfer'); if ($fl0) { $fid = $fl0['id']; unset($fl0['id']); doc_put('fleet', $fid, $fl0, 't'); }
+foreach (['/chauffeur', '/location'] as $sp) { [$c, $tp] = $gg->go($A . $sp); ok($c === 200 && str_contains($tp, 'name="csrf"'), "gestion · $sp se abre con su formulario ($c)"); }
+[$c] = $gg->go("$A/chauffeur", ['csrf' => $gg->csrf("$A/chauffeur"), 'on' => '1', 'slogan' => 'Eslogan de Coordination']); ok($c === 200 && (doc_get('tarif', 'chauf')['slogan'] ?? '') === 'Eslogan de Coordination', "gestion · guarda chófer privado ($c)");
+q("DELETE FROM docs WHERE id='lugar-coordi'");
+foreach (['lector', 'soloresa', 'nada', 'recep'] as $as) { $nv = admin($as); ok($nv->put("$A/api/doc/tarif/air", ['zz' => 9] + $ta0, $nv->csrf("$A/account") ?: 'x')[0] === 403 && !isset(doc_get('tarif', 'air')['zz']), "transfers · $as sigue sin tocar tarifas"); $cc = $nv->go("$A/chauffeur", ['csrf' => $nv->csrf("$A/account") ?: 'x', 'on' => '1', 'slogan' => 'Intruso'])[0]; ok((doc_get('tarif', 'chauf')['slogan'] ?? '') !== 'Intruso', "chófer privado · $as no guarda ($cc)"); }
+foreach (['site/main', 'txt/x', 'rev/x', 'sg/main', 'flash/x'] as $kd) ok($gg->put("$A/api/doc/$kd", ['n' => 'x'], $tkg)[0] === 403 && $gg->go("$A/api/doc/$kd")[0] === 403, "gestion · documento $kd cerrado (leer y escribir)");
 foreach (['/api/promos', '/api/users', '/api/trash', '/api/avis/import'] as $ap) ok($gg->post($A . $ap, ['x' => 1], $tkg)[0] === 403, "gestion · API $ap cerrada");
 foreach (['lector', 'soloresa', 'nada'] as $as) { $nv = admin($as); ok($nv->put("$A/api/doc/exc/agafay", ['n' => 'x'], $nv->csrf("$A/account") ?: 'x')[0] === 403, "contenido · $as sigue sin poder escribir"); }
 $rq = admin('recep'); ok($rq->put("$A/api/doc/exc/agafay", ['n' => 'x'], $rq->csrf("$A/contenu"))[0] === 403 && (doc_get('exc', 'agafay')['n'] ?? '') !== 'x', 'contenido · recepción sigue sin tocar excursiones');
