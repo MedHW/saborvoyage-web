@@ -34,6 +34,42 @@ function tm_back(string $to, string $kind, string $msg): never {
     if ($kind === 'ok' && function_exists('app_rev_bump')) app_rev_bump();
     if (($_SERVER['HTTP_X_FETCH'] ?? '') === '1') json_out(['ok' => $kind === 'ok', 'msg' => $msg, 'to' => $to], $kind === 'ok' ? 200 : 422);   // fenêtre « mot de passe » et alta : réponse sans rechargement ; rien de secret n'est renvoyé
     tm_flash($kind, $msg); header('Location: ' . $to, true, 303); exit; }
+/** Libère un identifiant tenu par un ancien compte qui ne sert plus (retiré de l'équipe ou désactivé) : l'ancien compte reste, inactif, sous « nom~a<id> », avec tout son historique.
+ *  Jamais un compte actif. Renvoie les identifiants archivés. */
+function tm_name_free(string $un): array {
+    ensure_app_schema(); $out = [];
+    $arc = fn(int $id) => mb_substr($un, 0, 28) . '~a' . $id;
+    if (($r = q('SELECT id, active FROM users WHERE username=?', [$un])->fetch()) && !(int)$r['active']) {
+        $nu = $arc((int)$r['id']); q('UPDATE users SET username=? WHERE id=?', [$nu, $r['id']]); $out[] = $un;
+        if ($c = q('SELECT id FROM cal_users WHERE username=?', [$un . '.app'])->fetch()) { q('UPDATE cal_users SET username=?, active=0 WHERE id=?', [$nu . '.app', $c['id']]); app_revoke_all((int)$c['id']); }   // son accès application suit, toujours lié et toujours fermé
+    }
+    foreach ([$un, $un . '.app'] as $cn) {
+        $c = q('SELECT id, active, removed_at FROM cal_users WHERE username=?', [$cn])->fetch(); if (!$c) continue;
+        if ($cn !== $un && q('SELECT 1 FROM users WHERE username=?', [$un])->fetch()) continue;   // « nom.app » lié à un compte web actif : ce n'est pas un reste
+        if ((int)$c['active'] && (string)$c['removed_at'] === '') continue;
+        q('UPDATE cal_users SET username=?, active=0 WHERE id=?', [$arc((int)$c['id']) . ($cn !== $un ? '.x' : ''), $c['id']]); app_revoke_all((int)$c['id']); $out[] = $cn;
+    }
+    if ($out) audit('user_archive', null, 'user', $un, implode(', ', $out));
+    return $out;
+}
+/** Qui tient déjà cet identifiant (compte actif), ou null s'il est libre. $twin : le rôle ouvre aussi « <identifiant>.app ». */
+function tm_name_holder(string $un, bool $twin): ?string {
+    if ($r = q('SELECT name, username FROM users WHERE username=?', [$un])->fetch()) return trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
+    foreach ($twin ? [$un, $un . '.app'] : [$un] as $cn) if ($c = q('SELECT name, username FROM cal_users WHERE username=?', [$cn])->fetch()) return trim((string)$c['name']) !== '' ? (string)$c['name'] : (string)$c['username'];
+    return null;
+}
+/** Vérification côté serveur, juste après l'alta : cet identifiant et cette clé ouvrent-ils vraiment ce que le rôle promet ? null = oui ; sinon, où ça bloque. N'ouvre aucune session et ne compte aucun essai. */
+function tm_can_enter(string $un, string $pw, string $g): ?string {
+    ensure_app_schema();
+    if (in_array($g, ['admin', 'gestion', 'support', 'reception'], true)) {
+        $r = q('SELECT * FROM users WHERE username=?', [$un])->fetch();
+        if (!$r || !(int)$r['active'] || !pw_ok($pw, (string)$r['pass_hash'])) return 'administration';
+        if ($g === 'support') return null;
+    }
+    $c = q('SELECT * FROM cal_users WHERE username=? AND active=1', [app_login_name($un, $pw)])->fetch();
+    if (!$c || (string)$c['pass_hash'] === '' || rcp_pair_off($c) || !pw_ok($pw, (string)$c['pass_hash']) || app_role($c) === null) return 'application';
+    return null;
+}
 function tm_hidden(string $do, array $more = []): string {
     $h = '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="' . h($do) . '">';
     foreach ($more as $k => $v) $h .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
@@ -220,6 +256,7 @@ function team_route(array $u, string $path, string $method): never {
                 if ($self) tm_back($path, 'err', 'Vous ne pouvez pas désactiver votre propre compte.');
                 q("UPDATE $tbl SET active=? WHERE id=?", [$r['active'] ? 0 : 1, $id]);
                 if ($type === 'a') { pk_forget($id, false); if (in_array($r['role'], TWIN_ROLES, true) && ($ta = twin_app($r))) { q('UPDATE cal_users SET active=? WHERE id=?', [$r['active'] ? 0 : 1, $ta['id']]); } }
+                if ($type === 'a' && !$r['active'] && $r['role'] === 'gestion') { ensure_app_schema(); twin_heal(q('SELECT * FROM users WHERE id=?', [$id])->fetch()); }
                 if ($type === 'c' && $r['active']) app_revoke_all($id);
                 audit($r['active'] ? 'user_desactive' : 'user_active', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Compte mis à jour.');
             }
@@ -230,6 +267,7 @@ function team_route(array $u, string $path, string $method): never {
                 q("UPDATE $tbl SET pass_hash=? WHERE id=?", [pw_hash($pw), $id]); if ($type === 'c') { app_revoke_all($id); q("UPDATE cal_users SET pw_req='' WHERE id=?", [$id]); app_rev_bump(); } else pk_forget($id, false);
                 if ($self) $_SESSION['pv'] = pw_mark(q('SELECT pass_hash FROM users WHERE id=?', [$id])->fetch());
                 /* réception : un seul identifiant et un seul mot de passe pour l'administration et l'application */
+                if ($type === 'a' && $r['role'] === 'gestion') { ensure_app_schema(); twin_heal(q('SELECT * FROM users WHERE id=?', [$id])->fetch()); }   // si son accès application était resté à moitié, il est remis en règle avec la clé neuve
                 if ($type === 'a' && in_array($r['role'], TWIN_ROLES, true) && ($ca = twin_app($r))) { q('UPDATE cal_users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ca['id']]); app_revoke_all((int)$ca['id']); }
                 if ($type === 'c' && str_ends_with((string)$r['username'], '.app') && ($ua = twin_web($r))) q('UPDATE users SET pass_hash=? WHERE id=?', [pw_hash($pw), $ua['id']]); audit($type === 'a' ? 'user_mdp_reset' : 'cal_user_mdp', $u, 'user', ($type === 'c' ? 'cal:' : '') . $r['username']); tm_back($path, 'ok', 'Mot de passe changé.');
             }
@@ -389,7 +427,10 @@ function team_route(array $u, string $path, string $method): never {
             if ($needLogin) {
                 if (!preg_match('/^[a-z0-9._-]{3,40}$/', $un)) tm_back($here, 'err', 'Utilisateur : 3 à 40 caractères (lettres, chiffres, . _ -).');
                 if ($e = pw_strong($pw)) tm_back($here, 'err', $e);
-                if (q('SELECT 1 FROM users WHERE username=?', [$un])->fetch() || q('SELECT 1 FROM cal_users WHERE username=?', [$un])->fetch()) tm_back($here, 'err', 'Cet utilisateur existe déjà.');
+                $twinG = in_array($g, ['admin', 'gestion', 'reception'], true);   // rôles qui ouvrent aussi « <identifiant>.app »
+                if ($twinG && mb_strlen($un) > 36) tm_back($here, 'err', 'Utilisateur : 36 caractères au plus pour ce rôle.');
+                $freed = tm_name_free($un);   // un ancien compte retiré ou désactivé ne bloque plus l'identifiant : il est archivé avec son historique
+                if ($holder = tm_name_holder($un, $twinG)) tm_back($here, 'err', 'L\'identifiant « ' . $un . ' » est déjà utilisé par un compte actif (' . $holder . '). Choisissez-en un autre, ou désactivez d\'abord ce compte.');
             }
             $now = gmdate('Y-m-d H:i:s'); $photoFile = $_FILES['photo'] ?? null;
             if ($g === 'admin' || $g === 'support' || $g === 'reception' || $g === 'gestion') {
@@ -436,7 +477,13 @@ function team_route(array $u, string $path, string $method): never {
                 if ($g === 'driver') { tc_colors([$nn]); q('UPDATE cal_colors SET color=? WHERE who=?', [$col, $nn]); }
                 audit('cal_user_cree', $u, 'user', 'cal:' . $un, $g);
             }
-            $msg = $nn . ' a été ajouté(e).';
+            /* avant de dire « créé » : le serveur vérifie que cette personne entre vraiment, avec cet identifiant et cette clé, là où son rôle l'amène. Sinon rien n'est gardé. */
+            if ($needLogin && ($why = tm_can_enter($un, $pw, $g))) {
+                q('DELETE FROM users WHERE username=? AND created_at=?', [$un, $now]); q('DELETE FROM cal_users WHERE username IN (?,?) AND created_at=?', [$un, $un . '.app', $now]);
+                audit('user_cree_echec', $u, 'user', $un, $g . ' : ' . $why);
+                tm_back($here, 'err', 'Le compte n\'a pas été créé : la vérification de connexion a échoué (' . $why . '). Rien n\'a été enregistré ; réessayez ou changez d\'identifiant.');
+            }
+            $msg = $nn . ' a été ajouté(e).' . (!empty($freed) ? ' L\'ancien compte inactif qui portait cet identifiant a été archivé.' : '');
             if ($photoFile && ($photoFile['error'] ?? 4) !== UPLOAD_ERR_NO_FILE) { $e = tm_set_photo($tbl, $id, $photoFile); if ($e) $msg .= ' Photo non enregistrée : ' . $e; }
             tm_back($dest, 'ok', $msg);
         }

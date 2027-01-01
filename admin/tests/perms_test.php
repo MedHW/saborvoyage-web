@@ -1333,5 +1333,63 @@ ok(str_contains($jf->go("$A/users")[1], 'Promovido'), 'jefe existente · sale en
 $jf->go("$A/users/c/$pid", ['do' => 'rank', 'rank' => 'driver', 'csrf' => $jf->csrf("$A/users/c/$pid")]);
 ok((int)q('SELECT fleet FROM cal_users WHERE id=?', [$pid])->fetch()['fleet'] === 0 && app('promovido')->go("$C/app/api/crew/plan")[0] === 403, 'jefe existente · quitarle el cargo le cierra el reparto al instante');
 
+/* ---------- Alta sobre un nombre que ya tuvo otra cuenta (1-ene, «he creado a Khadija y no funciona») ---------- */
+$KP = 'khadija-clave-2027';
+$mkK = function (string $role, string $un, string $pw) use ($jf, $A) { $k = $jf->csrf("$A/users/new?role=$role"); return $jf->go("$A/users/new?role=$role", ['do' => 'create', 'role' => $role, 'name' => 'Khadija', 'username' => $un, 'password' => $pw, 'csrf' => $k, '_hdr' => ['X-Fetch: 1']]); };
+$enters = function (string $un, string $pw) use (&$code, $C, $day) { $n = app($un, null, $pw); return $code === 200 && $n->go("$C/app/api/day?d=$day")[0] === 200; };
+/* A · recepcionista antigua desactivada (usuario + usuario.app): el alta nueva con el mismo nombre entra */
+q('INSERT INTO users (username,name,role,pass_hash,created_at,active) VALUES (?,?,?,?,?,0)', ['kha', 'Khadija vieja', 'reception', pw_hash('vieja-clave-000'), $now]);
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,active) VALUES (?,?,?,?,?,?,?,?,?,0)', ['kha.app', 'Khadija vieja', pw_hash('vieja-clave-000'), 'tr,ex,ac', 'edit', 0, 'boss', '', $now]);
+$oldU = $uid('users', 'kha'); $oldC = $uid('cal_users', 'kha.app');
+[$c, $t] = $mkK('gestion', 'kha', $KP); ok($c === 200 && str_contains((string)$t, '"ok":true'), "alta repetida · A · se crea aunque exista una cuenta antigua desactivada con ese nombre ($c)");
+ok($enters('kha', $KP), 'alta repetida · A · la persona nueva entra en la app al instante');
+$nk = q("SELECT * FROM cal_users WHERE username='kha.app'")->fetch(); ok($nk && (int)$nk['id'] !== $oldC && $nk['role'] === 'coord' && (int)$nk['active'] === 1, 'alta repetida · A · su acceso de app es nuevo y de Coordination (no hereda el de recepción)');
+$ou = q('SELECT * FROM users WHERE id=?', [$oldU])->fetch(); $oc = q('SELECT * FROM cal_users WHERE id=?', [$oldC])->fetch();
+ok($ou && !(int)$ou['active'] && $ou['username'] !== 'kha' && $oc && !(int)$oc['active'] && $oc['username'] === $ou['username'] . '.app', 'alta repetida · A · la cuenta antigua queda archivada, cerrada y con su historial');
+app('kha', null, 'vieja-clave-000'); ok($code === 401, 'alta repetida · A · la clave antigua no abre nada');
+app($ou['username'], null, 'vieja-clave-000'); ok($code === 401, 'alta repetida · A · la cuenta archivada tampoco entra');
+$nkw = admin('kha'); ok($nkw->go("$A/users")[0] === 403 && $nkw->go("$A/stats")[0] === 403, 'alta repetida · A · en el admin web sigue siendo Coordination: sin Équipe ni estadísticas');
+$nka = app('kha', null, $KP); ok($nka->go("$C/app/api/accounts")[0] !== 200 && !str_contains((string)$nka->go("$C/app/api/me")[1], '"admin_url":"http'), 'alta repetida · A · en la app no gestiona cuentas ni tiene pestaña Admin');
+/* B · cuenta de app retirada del equipo (oculta en Équipe): el nombre vuelve a estar libre */
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,active,removed_at) VALUES (?,?,?,?,?,?,?,?,?,0,?)', ['khb', 'Retirada', pw_hash('vieja-clave-000'), 'tr', 'edit', 0, 'boss', '', $now, $now]);
+[$c, $t] = $mkK('gestion', 'khb', $KP); ok($c === 200 && $enters('khb', $KP), "alta repetida · B · un nombre de una cuenta retirada se puede volver a usar y entra ($c)");
+ok(q("SELECT role FROM cal_users WHERE username='khb.app'")->fetch()['role'] === 'coord' && !q("SELECT 1 FROM cal_users WHERE username='khb'")->fetch(), 'alta repetida · B · la retirada (dirección) no revive: la nueva es Coordination');
+/* C · resto suelto «nombre.app» inactivo sin cuenta web: antes el alta decía «creado» y la app no abría */
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,active) VALUES (?,?,?,?,?,?,?,?,?,0)', ['khc.app', 'Resto', pw_hash('vieja-clave-000'), 'tr,ex,ac', 'edit', 0, 'boss', '', $now]);
+[$c, $t] = $mkK('gestion', 'khc', $KP); ok($c === 200 && $enters('khc', $KP), "alta repetida · C · un resto «.app» inactivo no deja la cuenta nueva sin app ($c)");
+ok(q("SELECT role FROM cal_users WHERE username='khc.app'")->fetch()['role'] === 'coord', 'alta repetida · C · el acceso nuevo es Coordination, no el resto de dirección');
+/* D · cuenta ACTIVA con ese nombre: no se toca, y el aviso dice quién la tiene */
+[$c, $t] = $mkK('gestion', 'coordi', $KP); ok($c === 422 && str_contains((string)$t, 'compte actif') && app('coordi')->go("$C/app/api/day?d=$day")[0] === 200, "alta repetida · D · un nombre de una cuenta activa se rechaza con aviso claro y esa cuenta sigue igual ($c)");
+$cu('khd.app', 'boss', 'tr,ex,ac', 'edit'); [$c] = $mkK('gestion', 'khd', $KP); ok($c === 422 && !q("SELECT 1 FROM users WHERE username='khd'")->fetch() && app('khd.app')->go("$C/app/api/day?d=$day")[0] === 200, "alta repetida · D · un «.app» activo de otra persona no se pisa ni se crea media cuenta ($c)");
+/* E · chófer y limpieza sobre un nombre retirado */
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,active,removed_at) VALUES (?,?,?,?,?,?,?,?,?,0,?)', ['khe', 'Chofer ido', pw_hash('vieja-clave-000'), '', 'view', 0, 'driver', '', $now, $now]);
+$k = $jf->csrf("$A/users/new?role=driver"); [$c] = $jf->go("$A/users/new?role=driver", ['do' => 'create', 'role' => 'driver', 'name' => 'Chofer Nuevo K', 'username' => 'khe', 'password' => $KP, 'csrf' => $k, '_hdr' => ['X-Fetch: 1']]);
+ok($c === 200 && $enters('khe', $KP), "alta repetida · E · chófer nuevo sobre un nombre retirado entra en la app ($c)"); ok(web('khe', null, $KP) && admin('khe')->go("$A/")[0] !== 200, 'alta repetida · E · el chófer sigue sin admin web');
+/* F · usuario de 40 caracteres con rol de doble acceso: aviso, no media cuenta */
+$long = str_repeat('k', 38); [$c] = $mkK('gestion', $long, $KP); ok($c === 422 && !q('SELECT 1 FROM users WHERE username=?', [$long])->fetch(), "alta repetida · F · identificador demasiado largo para «.app»: se avisa y no queda nada a medias ($c)");
+/* G · la comprobación del servidor: si el acceso de la app no abre, no se dice «creado» */
+require_once "$root/src/team_views.php";
+ok(tm_can_enter('kha', $KP, 'gestion') === null && tm_can_enter('kha', 'otra-clave-mala', 'gestion') === 'administration' && tm_can_enter('khe', $KP, 'driver') === null, 'alta · la comprobación de entrada acierta con la clave buena y falla con la mala');
+db()->exec("UPDATE cal_users SET active=0 WHERE username='kha.app'"); ok(tm_can_enter('kha', $KP, 'gestion') === 'application', 'alta · la comprobación detecta un acceso de app cerrado'); db()->exec("UPDATE cal_users SET active=1 WHERE username='kha.app'");
+
+/* H · la Khadija ya creada a medias (cuenta web Gestion + resto «.app» de dirección cerrado): queda en regla sola, con su clave, y nunca con rango de dirección */
+q('INSERT INTO users (username,name,role,pass_hash,created_at) VALUES (?,?,?,?,?)', ['khh', 'Khadija H', 'gestion', pw_hash($KP), $now]);
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,active) VALUES (?,?,?,?,?,?,?,?,?,0)', ['khh.app', 'Resto H', pw_hash('vieja-clave-000'), 'tr,ex,ac', 'edit', 1, 'boss', '', $now]);
+app('khh', null, $KP); ok($code === 401, 'alta a medias · H · así estaba: creada, pero la app no abría');
+q("DELETE FROM meta WHERE k='twin_heal_v1'"); twin_heal_migrate();
+$hh = q("SELECT * FROM cal_users WHERE username='khh.app'")->fetch(); ok($hh && $hh['role'] === 'coord' && (int)$hh['active'] === 1 && $hh['name'] === 'Khadija H', 'alta a medias · H · la puesta al día le abre un acceso nuevo de Coordination');
+ok($enters('khh', $KP), 'alta a medias · H · entra en la app con la clave que ya tenía, sin volver a crearla');
+$hb = app('khh', null, $KP); ok($hb->go("$C/app/api/accounts")[0] !== 200 && !str_contains((string)$hb->go("$C/app/api/me")[1], '"admin_url":"http'), 'alta a medias · H · sin cuentas ni pestaña Admin (no hereda dirección)');
+app('khh', null, 'vieja-clave-000'); ok($code === 401, 'alta a medias · H · la clave del resto antiguo no abre');
+/* I · mismo caso arreglado desde la ficha: «Changer le mot de passe» */
+q('INSERT INTO users (username,name,role,pass_hash,created_at) VALUES (?,?,?,?,?)', ['khi', 'Khadija I', 'gestion', pw_hash($KP), $now]);
+q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,active,removed_at) VALUES (?,?,?,?,?,?,?,?,?,0,?)', ['khi.app', 'Resto I', pw_hash('vieja-clave-000'), 'tr,ex,ac', 'edit', 1, 'boss', '', $now, $now]);
+$ki = $uid('users', 'khi'); $jf->go("$A/users/a/$ki", ['do' => 'setpw', 'password' => 'nueva-clave-khi-1', 'csrf' => $jf->csrf("$A/users/a/$ki")]);
+ok($enters('khi', 'nueva-clave-khi-1') && q("SELECT role FROM cal_users WHERE username='khi.app'")->fetch()['role'] === 'coord', 'alta a medias · I · cambiar la clave en la ficha deja la app abierta, como Coordination');
+/* J · una cuenta de app aparte y activa con el mismo nombre no se duplica ni se toca */
+ok(twin_heal(q("SELECT * FROM users WHERE username='doblon'")->fetch()) === 'doublon' && !q("SELECT 1 FROM cal_users WHERE username='doblon.app'")->fetch(), 'alta a medias · J · con cuenta de app aparte (doblón) no se crea otra');
+/* K · desactivar sigue cerrando todo, al instante */
+$jf->go("$A/users/a/$ki", ['do' => 'toggle', 'csrf' => $jf->csrf("$A/users/a/$ki")]); app('khi', null, 'nueva-clave-khi-1'); ok($code === 401, 'alta a medias · K · desactivada en Équipe: fuera de la app al instante');
+$jf->go("$A/users/a/$ki", ['do' => 'toggle', 'csrf' => $jf->csrf("$A/users/a/$ki")]); ok($enters('khi', 'nueva-clave-khi-1'), 'alta a medias · K · reactivada: vuelve a entrar');
 $wipe();   // la base se comparte con las demás pruebas
 echo $fail ? "\n$fail fallo(s) de $n.\n" : "Todo correcto ($n comprobaciones).\n"; exit($fail ? 1 : 0);
