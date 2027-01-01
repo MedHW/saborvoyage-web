@@ -39,3 +39,7 @@ Todo lo que haga Badr (o su Claude) deja un informe en `informes/AAAA-MM-DD-tema
 - **Push directo a `essai`:** no se puede bloquear, pero si no trae informe se abre un aviso (Issue) con el commit.
 - **Contenido del admin** (fotos, textos, precios): vive en la base de datos, no en Git. El informe apunta pantalla, valor de antes y de después y entorno; con eso se deshace o se repite en la web real.
 - **Límite:** la comprobación no puede saber si el informe es completo y veraz; lo lee Mohamed. Los informes son públicos: nunca claves ni datos de clientes.
+
+## Camino vigente (1-ene): Badr publica él mismo
+Mohamed decidió que Badr fusione sus PR, con todo registrado. Ruleset de `main`: PR obligatorio, **0 aprobaciones**, `db-smoke` e `informe` obligatorios, «Require review from Code Owners» (ver `.github/CODEOWNERS`), sin borrado ni force-push. Bypass solo Repository admin (Mohamed), solo en PR. Lo sensible (accesos, pagos, `.htaccess`, `.github/`) sigue necesitando a Mohamed.
+**Riesgo que se acepta:** el código de Badr corre en la misma cuenta de hosting que las claves y las reservas reales. El ruleset frena errores, no impide que un cambio suyo malintencionado o defectuoso pase si las pruebas no lo detectan. El hosting aparte sigue siendo la única barrera total.

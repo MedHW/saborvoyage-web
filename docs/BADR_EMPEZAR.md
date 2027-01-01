@@ -1,21 +1,23 @@
 # Empezar a trabajar en la web (Badr)
 
-Camino de hoy, sin tocar la web real: trabajas en **tu copia** del repositorio (un fork) y Mohamed fusiona lo que apruebe. No hace falta permiso de escritura ni comprar nada.
+Decisión de Mohamed (1-ene): Badr **publica él mismo** sus cambios, y todo queda en el registro. Tienes acceso de escritura en el repositorio, pero `main` solo admite cambios por PR.
 
 ## Una sola vez
-1. Crea tu cuenta en github.com (o usa la que tengas) y pásale a Mohamed tu nombre de usuario.
-2. Entra en https://github.com/MedHW/saborvoyage-web y pulsa **Fork** para crear tu copia.
-3. Instala Claude Code y ábrelo dentro de tu copia. Lee antes `CLAUDE.md`: son las reglas del proyecto.
+1. Acepta la invitación a `MedHW/saborvoyage-web` que llega a tu correo de GitHub.
+2. Clona el repositorio, instala Claude Code y ábrelo dentro. Lee antes `CLAUDE.md`.
 
 ## Cada cambio
-1. Rama nueva desde `main`: `badr/<tema>`.
+1. Rama nueva desde `main`: `badr/<tema>`. Nunca trabajes en `main`.
 2. Pide a Claude el cambio. Lo prueba en local (`php -S 127.0.0.1:8080`) y lanza los tests de `admin/tests`.
-3. Claude escribe el informe `informes/AAAA-MM-DD-tema.md` con la plantilla. Va en el mismo cambio.
-4. Sube la rama a tu copia y abre un **Pull Request** hacia `MedHW/saborvoyage-web`, rama `main`.
-5. En un PR de un fork, GitHub pide a Mohamed pulsar **Approve and run** para que corran las comprobaciones (`db-smoke` e `informe`). Mohamed lo revisa y, si está bien, lo fusiona. Hasta entonces nada llega a la web real.
+3. Claude escribe el informe `informes/AAAA-MM-DD-tema.md` con la plantilla, en el mismo cambio.
+4. Sube la rama y abre un PR hacia `main`. Las comprobaciones `db-smoke` e `informe` deben estar en verde.
+5. Fusiona tú mismo. Si el PR toca algo sensible (accesos, roles, pagos, dinero, `.htaccess`, `.github/`), GitHub pide antes el visto bueno de Mohamed: esa lista está en `.github/CODEOWNERS`.
+6. Si toca accesos, sesiones, roles o login, prueba antes entrando con cada rol (dirección, recepción, chófer) en la web y en la app, incluida la pestaña Admin. Ante la duda, no fusiones.
 
 ## Contenido, sin código
 Fotos, textos y precios se cambian en el admin y no pasan por GitHub. Apunta cada cambio en un informe (pantalla, antes, después).
 
-## Lo que no se puede hoy
-Probar código tuyo en essai: essai usa el mismo código que la web real y solo cambia cuando se fusiona en `main`. Para probar sin riesgo, usa tu ordenador. El essai con código propio necesita el hosting aparte (ver `ESSAI_SEPARADO.md`).
+## Lo que debes saber
+- Lo que fusionas en `main` se publica solo, en la web real, a los pocos minutos. Essai ejecuta el mismo código.
+- No puedes borrar ni reescribir `main`.
+- Nunca subas claves, contraseñas ni datos de clientes: el repositorio es público.
