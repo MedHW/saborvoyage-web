@@ -2,8 +2,8 @@
    Le navigateur inverse déjà les flex et les grilles ; ce fichier corrige ce qui est écrit avec left/right,
    les nombres et les marques latines, et choisit une police arabe. Chargé uniquement par lang.php pour /ar/.
    Si vous écrivez du CSS avec left/right/margin-left/padding-left, ajoutez son équivalent ici. */
-html.rtl{--k-font:'Plus Jakarta Sans','IBM Plex Sans Arabic','Noto Sans Arabic',Tahoma,system-ui,sans-serif;
- --k-h:700 26px/1.3 'Plus Jakarta Sans','IBM Plex Sans Arabic','Noto Sans Arabic',Tahoma,sans-serif}
+html.rtl{--k-font:'Jost','IBM Plex Sans Arabic','Noto Sans Arabic',Tahoma,system-ui,sans-serif;
+ --k-h:700 26px/1.3 'Jost','IBM Plex Sans Arabic','Noto Sans Arabic',Tahoma,sans-serif}
 html.rtl body,html.rtl button,html.rtl input,html.rtl select,html.rtl textarea{font-family:var(--k-font)}
 html.rtl body{line-height:1.75}
 /* l'arabe ne supporte ni espacement entre lettres ni capitales : les lettres doivent rester liées */

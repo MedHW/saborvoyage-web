@@ -1,7 +1,7 @@
 /* Offres flash : bandeau d'or qui défile sous l'en-tête, tiroir par catégorie, pastilles sur les cartes.
    Or de l'offre : #C49A47, ombre #8A6A24, lumière #E6C77E. Il vit avec le papier, l'encre et l'argile du look « sobre ». */
 :root{--fl:#C49A47;--fl-d:#8A6A24;--fl-l:#E6C77E}
-#flashband{position:sticky;top:var(--fl-top,64px);z-index:38;display:flex;align-items:stretch;height:46px;background:#C9A24B;color:#1A1512;font:600 13.5px/1 var(--k-font,'Plus Jakarta Sans',system-ui,sans-serif);overflow:hidden}
+#flashband{position:sticky;top:var(--fl-top,64px);z-index:38;display:flex;align-items:stretch;height:46px;background:#C9A24B;color:#1A1512;font:600 13.5px/1 var(--k-font,'Jost',system-ui,sans-serif);overflow:hidden}
 #flashband[hidden]{display:none}
 @keyframes fl-sh{to{background-position:-200% 0}}
 .fl-l,.fl-r{flex:none;display:flex;align-items:center;gap:8px;padding:0 18px;background:transparent;color:#1A1512;font:700 11.5px/1 inherit;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;border:0;transition:background .2s}
@@ -32,7 +32,7 @@ html.rtl .fl-l,html.rtl .fl-r{line-height:1.6}
 html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 .fl-dr.on .fl-dw{transform:none}
 .fl-dw header{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 12px;gap:12px}
-.fl-dw h2{font:400 30px/1 var(--serif,'Instrument Serif',Georgia,serif);display:flex;align-items:center;gap:10px;margin:0;color:#1A1512}
+.fl-dw h2{font:400 30px/1 var(--serif,'Jost',Georgia,serif);display:flex;align-items:center;gap:10px;margin:0;color:#1A1512}
 .fl-dw h2 svg{color:var(--fl);width:20px;height:20px}
 .fl-x{font:400 28px/1 system-ui;color:#6F655C;width:40px;height:40px;border-radius:50%;cursor:pointer;background:none;border:0}
 .fl-x:hover{background:#EFE8DE}
@@ -88,3 +88,7 @@ html.rtl .fl-dw{right:auto;left:0;transform:translateX(-104%)}
 .fl-md{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1.5px #C9A24B,0 0 0 2.5px #1A1512;background:#E6C77E}
 html.fb-off #flashband{display:none}
 .fl-p .fl-pn{font-style:normal;font-weight:500;opacity:.8;font-size:.86em}
+
+/* Jost: les pastilles ne doivent jamais se rétrécir ni se chevaucher */
+.fl-i .fl-p,.fl-i .fl-pc,.fl-i .fl-cd,.fl-i .fl-md{flex:none}
+.fl-i .fl-p,.fl-i .fl-pc{letter-spacing:0;white-space:nowrap}
