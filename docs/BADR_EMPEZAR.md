@@ -11,8 +11,8 @@ Decisión de Mohamed (1-ene): Badr **publica él mismo** sus cambios, y todo que
 2. Pide a Claude el cambio. Lo prueba en local (`php -S 127.0.0.1:8080`) y lanza los tests de `admin/tests`.
 3. Claude escribe el informe `informes/AAAA-MM-DD-tema.md` con la plantilla, en el mismo cambio.
 4. Sube la rama y abre un PR hacia `main`. Las comprobaciones `db-smoke` e `informe` deben estar en verde.
-5. Fusiona tú mismo. Si el PR toca algo sensible (accesos, roles, pagos, dinero, `.htaccess`, `.github/`), GitHub pide antes el visto bueno de Mohamed: esa lista está en `.github/CODEOWNERS`.
-6. Si toca accesos, sesiones, roles o login, prueba antes entrando con cada rol (dirección, recepción, chófer) en la web y en la app, incluida la pestaña Admin. Ante la duda, no fusiones.
+5. Fusiona tú mismo. Nada pasa por Mohamed, tampoco lo sensible (accesos, roles, pagos, dinero), así que la responsabilidad es tuya.
+6. **Si el cambio toca accesos, sesiones, roles, login, la app o el admin:** prueba antes entrando con cada rol (dirección, recepción, chófer) en la web y en la app, incluida la pestaña Admin, y comprueba que cada uno solo ve lo suyo. `admin/tests/perms_test.php` corre en `db-smoke`: si falla, no fusiones; si añades una página o API nueva, amplía su matriz. Ante la duda, no fusiones.
 
 ## Contenido, sin código
 Fotos, textos y precios se cambian en el admin y no pasan por GitHub. Apunta cada cambio en un informe (pantalla, antes, después).
