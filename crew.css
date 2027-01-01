@@ -1,0 +1,26 @@
+/* Page « Équipe » (crew.js) */
+.nav a[hidden]{display:none}
+.cw{padding-bottom:clamp(56px,7vw,96px)}
+.cw-h{max-width:720px;padding:clamp(36px,6vw,88px) 0 clamp(28px,4vw,56px)}
+.cw-h p{margin:0;font-size:18px;color:var(--mut);max-width:32em}
+.cw-h p:first-child{font-size:16px;font-weight:500;color:var(--acc)}
+.cw-h h1{font-family:var(--serif,inherit);font-weight:400;font-size:clamp(38px,5.400vw,68px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 18px;text-wrap:balance}
+.cw-g{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:44px 24px}
+.cw-ph{aspect-ratio:4/5;border-radius:4px;overflow:hidden;background:#DCCDBB;color:#8C7763;display:grid;place-items:center}
+.cw-ph img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.cw-ph svg{width:46%}
+.cw-lv{display:flex;align-items:center;gap:7px;margin:14px 0 0;font-size:15px;font-weight:500;line-height:1.3}
+.cw-lv svg{width:20px;height:20px;flex:none}
+.cw-lv.diamant{color:#2F6F86}.cw-lv.or{color:#875F0B}.cw-lv.argent{color:#606265}.cw-lv.bronze{color:#98522B}
+.cw-n{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:5px}
+.cw-ph+.cw-n{margin-top:14px}
+.cw-n h2{margin:0;font-size:20px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.cw-n span{color:var(--mut);font-size:15px;white-space:nowrap}
+.cw-l{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cw-l img{width:26px;height:19px;object-fit:cover;border-radius:2px;box-shadow:0 0 0 1px rgba(26,21,18,.14)}
+.cw-w{min-height:60vh}.cw-e{font-size:18px;margin:0;padding-bottom:10vh}
+@media(max-width:1099px){.cw-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:719px){.cw-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 14px}.cw-h p{font-size:17px}.cw-lv{font-size:12.5px;gap:4px;letter-spacing:-.01em;align-items:flex-start}.cw-lv svg{width:17px;height:17px}.cw-n{display:block}.cw-n h2{font-size:18px}}
+/* six liens dans le menu : moins d'air entre 900 et 1023 px, et WhatsApp seulement dans le bouton flottant */
+@media(min-width:900px) and (max-width:1023px){html.look .top .nav a{padding:8px 5px}html .top:has(.nav a[data-t=equipe]:not([hidden])) .hwa{display:none}}
+@media(min-width:1280px) and (max-width:1399px){html.look .top .nav a{padding:8px 9px}html .top:has(.nav a[data-t=equipe]:not([hidden])) .hwa{display:none}}

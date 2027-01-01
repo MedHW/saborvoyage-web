@@ -261,6 +261,28 @@ addAr({
 "Bureau":"المكتب",
 "bureau 201":"مكتب 201",
 "Nous joindre":"تواصل معنا",
+"Équipe":"الفريق",
+"L'équipe qui vous conduit":"الفريق الذي يرافقك",
+"Des guides-chauffeurs de chez nous, qui parlent votre langue et connaissent chaque route.":"سائقون مرشدون من فريقنا، يتحدثون لغتك ويعرفون كل طريق.",
+"Les portraits de l'équipe arrivent bientôt.":"صور الفريق قريباً.",
+"Des visages, des langues, un pays qu'ils connaissent par cœur.":"وجوه ولغات وبلد يعرفونه عن ظهر قلب.",
+"Voir l'équipe":"تعرّف على الفريق",
+"Guide-chauffeur Diamant":"سائق مرشد · ألماس",
+"Guide-chauffeur Or":"سائق مرشد · ذهبي",
+"Guide-chauffeur Argent":"سائق مرشد · فضي",
+"Guide-chauffeur Bronze":"سائق مرشد · برونزي",
+"Français":"الفرنسية",
+"Anglais":"الإنجليزية",
+"Arabe":"العربية",
+"Espagnol":"الإسبانية",
+"Allemand":"الألمانية",
+"Italien":"الإيطالية",
+"Portugais":"البرتغالية",
+"Néerlandais":"الهولندية",
+"Russe":"الروسية",
+"Chinois":"الصينية",
+"Japonais":"اليابانية",
+"Coréen":"الكورية",
 "Réserver en confiance":"احجز بثقة",
 "Paiement sécurisé Payzone, 3-D Secure":"دفع آمن عبر Payzone، 3-D Secure",
 "Conditions générales de vente":"الشروط العامة للبيع",
@@ -862,6 +884,7 @@ ruleAr(/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,m=>'مطار '+place(m[1],true)+(
 ruleAr(/^Gare de (.+?)(?: \(ONCF\))?$/,m=>'محطة قطار '+place(m[1])+(/ONCF/.test(m[0])?' (ONCF)':''));
 ruleAr(/^(.+) centre-ville$/,m=>'وسط مدينة '+place(m[1]));
 rules.forEach(r=>ruleAr(r[0],r[1]));
+ruleAr(/^(\d+) ans$/,m=>m[1]+' سنة');   /* page Équipe */
 /* dernier recours : un nom de lieu seul (ville, quartier, hôtel de la base) */
 ruleAr(/^(?!.* · ).{2,80}$/,m=>{const o=place(m.input);return o!==m.input?o:null});
 })();
