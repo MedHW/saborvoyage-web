@@ -42,6 +42,7 @@ function ensure_app_schema(): void {
     app_seed_bosses();
     app_chat_migrate();
     twin_gst_migrate();
+    twin_heal_migrate();
     if (function_exists('veh_schema')) veh_schema();
 }
 
@@ -54,6 +55,27 @@ function twin_gst_migrate(): void {
         foreach (q("SELECT c.id FROM cal_users c JOIN users u ON c.username = u.username || '.app' WHERE u.role='gestion' AND c.role='coord'")->fetchAll() as $r) q('UPDATE cal_users SET tasks=1, cico=1 WHERE id=?', [(int)$r['id']]);
     }
     nt_meta_set('twin_gst_v2', gmdate('Y-m-d H:i:s'));
+}
+/** Una persona «Gestion» activa SIEMPRE tiene su acceso de app en regla: «<usuario>.app», Coordination, activo, con la misma clave (huella copiada, nunca en claro).
+ *  Si lo que hay con ese nombre es un resto (inactivo, retirado o de otro rango), se archiva con su historial y se abre uno nuevo: nunca se hereda un rango más alto.
+ *  Devuelve '' si queda en regla, o el motivo si no se toca (cuenta de app aparte con el mismo nombre). */
+function twin_heal(array $w): string {
+    if (($w['role'] ?? '') !== 'gestion' || !(int)($w['active'] ?? 0)) return '';
+    $un = (string)$w['username']; if (mb_strlen($un) > 36) return 'long';
+    $c = q('SELECT * FROM cal_users WHERE username=?', [$un . '.app'])->fetch();
+    if ($c && (int)$c['active'] && (string)($c['removed_at'] ?? '') === '' && $c['role'] === 'coord') return '';
+    if (q('SELECT 1 FROM cal_users WHERE username=? AND active=1', [$un])->fetch()) return 'doublon';   // tiene una cuenta de app aparte y activa con su mismo nombre: con ella entra; no se duplica
+    if ($c) { q('UPDATE cal_users SET username=?, active=0 WHERE id=?', [mb_substr($un, 0, 28) . '~a' . $c['id'] . '.x', $c['id']]); app_revoke_all((int)$c['id']); }
+    $T = TWIN_GESTION_APP;
+    q('INSERT INTO cal_users (username,name,pass_hash,cals,level,tasks,role,scope,created_at,cico,gs) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$un . '.app', (string)$w['name'], (string)$w['pass_hash'], $T['cals'], $T['level'], $T['tasks'], 'coord', '', gmdate('Y-m-d H:i:s'), $T['cico'], $T['gs']]);
+    audit('user_jumeau_repare', null, 'user', $un, $c ? 'reste archivé' : 'accès application ouvert');
+    return '';
+}
+/** Una sola vez (meta twin_heal_v1, 1-ene): las personas «Gestion» ya creadas cuyo acceso de app quedó a medias (nombre que tuvo antes otra cuenta) quedan en regla sin volver a crearlas. */
+function twin_heal_migrate(): void {
+    if (nt_meta_get('twin_heal_v1') !== null) return;
+    nt_meta_set('twin_heal_v1', gmdate('Y-m-d H:i:s'));
+    foreach (q("SELECT * FROM users WHERE role='gestion' AND active=1")->fetchAll() as $w) { try { twin_heal($w); } catch (Throwable $e) {} }
 }
 /** Una sola vez (meta app_seed2): Mohamed y Badr pidieron expresamente estas dos cuentas. Si el usuario ya existía en el calendario (otra clave, otro rol) se pone al día
  *  en lugar de dejarlo como estaba, para que usuario y clave valgan en el calendario y en la app. Después, cada uno cambia su clave en Équipe. */
@@ -235,7 +257,7 @@ function app_logout(): void {
 function app_login_name(string $un, string $pw): string {
     ensure_app_schema();
     $ul = strtolower(trim($un));   // réception : même identifiant que dans l'administration (l'accès application est « <identifiant>.app »)
-    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND role IN ('reception','gestion') AND active=1", [$ul])->fetch())) {
+    if ($ul !== '' && !q('SELECT 1 FROM cal_users WHERE username=?', [$ul])->fetch() && ($ra = q("SELECT pass_hash FROM users WHERE username=? AND active=1 AND (role IN ('reception','gestion') OR (role='owner' AND EXISTS (SELECT 1 FROM cal_users c WHERE c.username=? AND c.role='boss')))", [$ul, $ul . '.app'])->fetch())) {
         $un = $ul . '.app';
         /* un solo usuario y una sola clave : si la clave vale en el administrador, el acceso de la app se pone al día solo */
         if ($pw !== '' && pw_ok($pw, (string)$ra['pass_hash']) && ($ca = q('SELECT id, pass_hash FROM cal_users WHERE username=?', [$un])->fetch()) && !password_verify($pw, (string)$ca['pass_hash'])) {
