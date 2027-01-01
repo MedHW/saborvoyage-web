@@ -120,6 +120,24 @@ ok($gg->go("$A/api/doc/px/casa-coordi--u1")[0] !== 403 && $gg->put("$A/api/doc/p
 $dc = $gg->del("$A/api/doc/exc/nueva-coordi", $tkg);
 ok($dc === 403 && doc_get('exc', 'nueva-coordi') !== null, "gestion · no borra contenido ($dc)");
 foreach (['chauf', 'rent', 'prix'] as $rf) if (is_file("$root/src/$rf.php")) require_once "$root/src/$rf.php";
+/* Modifications para Coordination (1-ene, Mohamed): ve las peticiones de los clientes y las confirma o rechaza; modificar o anular en lugar del cliente sigue siendo del propietario */
+foreach (['dgm', 'dgm_views'] as $rf) require_once "$root/src/$rf.php"; dgm_schema();
+$bM = booking_get($rT); $curM = dgm_values($bM); $fM = isset($curM['time']) ? 'time' : array_key_first($curM); $oldM = (string)$curM[$fM]; $newM = $fM === 'time' ? ($oldM === '10:15' ? '10:45' : '10:15') : $oldM . ' bis';
+$mkM = fn() => dgm_insert($rT, 'change', 'request', 'pending', [['f' => $fM, 'old' => $oldM, 'new' => $newM]], 'Prueba', 'client');
+$m1 = $mkM(); $midOf = fn(array $m) => (int)q('SELECT id FROM mods WHERE ref=? AND n=?', [$rT, (int)$m['n']])->fetch()['id']; $id1 = $midOf($m1); $stM = fn(int $id) => (string)q('SELECT status FROM mods WHERE id=?', [$id])->fetch()['status'];
+[$c, $tm] = $gg->go("$A/modifications"); ok($c === 200 && str_contains($tm, 'Modifications') && str_contains($gg->go("$A/prix")[1], 'href="/modifications"'), "modifications · Coordination abre la sección y la tiene en su menú ($c)");
+[$c, $tm] = $gg->go("$A/modifications/$rT"); ok($c === 200 && str_contains($tm, 'name="do" value="approve"') || ($c === 200 && str_contains($tm, 'approve')), "modifications · Coordination ve la petición con sus botones ($c)");
+ok(!str_contains($tm, 'value="manual"') && !str_contains($tm, 'value="mcancel"'), 'modifications · sin el formulario de modificar o anular en lugar del cliente');
+$tkm = $gg->csrf("$A/modifications/$rT");
+foreach (['manual', 'mcancel'] as $dm) ok($gg->go("$A/modifications/$rT", ['do' => $dm, 'csrf' => $tkm, 'rf' => 'full', 'f' => [$fM => $newM], 'reason' => 'x'])[0] === 403 && booking_get($rT)['status'] === $bM['status'] && dgm_values(booking_get($rT))[$fM] === $oldM, "modifications · Coordination no puede «{$dm}» (propietario)");
+foreach (['recep', 'nada'] as $as) { $nv = admin($as); ok($nv->go("$A/modifications")[0] !== 200 && $nv->go("$A/modifications/$rT", ['do' => 'reject', 'id' => $id1, 'csrf' => $nv->csrf("$A/account") ?: 'x'])[0] !== 303 && $stM($id1) === 'pending', "modifications · $as sigue fuera"); }
+$nv = admin('lector'); ok($nv->go("$A/modifications/$rT", ['do' => 'approve', 'id' => $id1, 'csrf' => $nv->csrf("$A/modifications/$rT")])[0] === 403 && $stM($id1) === 'pending', 'modifications · lectura sigue sin decidir');
+ok($gg->go("$A/modifications/$rT", ['do' => 'reject', 'id' => $id1, 'note' => 'No es posible', 'csrf' => $tkm])[0] === 302 && $stM($id1) === 'rejected' && dgm_values(booking_get($rT))[$fM] === $oldM, 'modifications · Coordination rechaza una petición y la reserva no cambia');
+$m2 = $mkM(); $id2 = $midOf($m2); $tot0 = (int)booking_get($rT)['total_c']; $paid0 = (int)booking_get($rT)['paid_c'];
+[$c] = $gg->go("$A/modifications/$rT", ['do' => 'approve', 'id' => $id2, 'csrf' => $gg->csrf("$A/modifications/$rT")]); $bA = booking_get($rT);
+ok($c !== 403 && (($stM($id2) === 'applied' && dgm_values($bA)[$fM] === $newM) || $stM($id2) === 'pending') && (int)$bA['paid_c'] === $paid0 && $bA['status'] === $bM['status'], "modifications · Coordination puede confirmar; no se cobra ni se reembolsa nada ($c, " . $stM($id2) . ')');
+ok($stM($id2) === 'applied', 'modifications · la petición confirmada queda aplicada');
+q('DELETE FROM mods WHERE ref=?', [$rT]); $d0 = $bM['d']; q('UPDATE bookings SET details=?, starts_on=?, ends_on=?, total_c=? WHERE ref=?', [json_encode($d0, JSON_UNESCAPED_UNICODE), $bM['starts_on'], $bM['ends_on'], $tot0, $rT]);
 /* Interruptores «Prix modifiables» por rol (1-ene, Mohamed): los enciende y apaga solo un propietario en Équipe › Qui voit quoi; de momento Coordination = excursiones, atracciones y apartamentos */
 $ow = admin('jefe'); $sw = function (string $svc, bool $on, ?Nav $as = null) use ($ow, $A) { $n = $as ?? $ow; return $n->go("$A/users/roles", ['do' => 'pxr', 'role' => 'gestion', 'svc' => $svc, 'on' => $on ? '1' : '0', 'csrf' => $n->csrf("$A/account")])[0]; };
 ok(pxr_list('gestion') === ['exc', 'att', 'acc'], 'interruptores · de partida: excursiones, atracciones y apartamentos');

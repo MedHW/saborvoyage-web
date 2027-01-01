@@ -176,6 +176,9 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (preg_match('#^/api/doc/(acc|exc|cal|px)/[a-z0-9_-]{1,64}$#i', $path)) return in_array($method, ['GET', 'PUT'], true);   // les prix eux-mêmes : pxr_guard() à l'enregistrement
     if (preg_match('#^/api/doc/tarif/chauf$#i', $path)) return pxr_can($u, 'chauf') && in_array($method, ['GET', 'PUT'], true);
     if (preg_match('#^/api/doc/(fleet|loc|tarif)/[a-z0-9_-]{1,64}$#i', $path)) return pxr_can($u, 'trf') && in_array($method, ['GET', 'PUT'], true);   // transferts : seulement si le propriétaire a allumé l'interrupteur ; la courbe reste à la direction
+    /* Modifications (1-janv., Mohamed) : demandes des clients — voir, confirmer, refuser. Saisie manuelle et annulation à la place du client : propriétaire (dgm_role_manual). */
+    if ($path === '/modifications' || $path === '/modifications/calendrier' || $path === '/modifications/cal.json') return $method === 'GET';
+    if (preg_match('#^/modifications/SV-[A-Z0-9]{7}$#', $path)) return $method === 'GET' || ($method === 'POST' && in_array((string)($_POST['do'] ?? ''), ['approve', 'reject'], true));
     if ($path === '/chauffeur') return pxr_can($u, 'chauf') && in_array($method, ['GET', 'POST'], true);
     if ($path === '/location') return pxr_can($u, 'rent') && in_array($method, ['GET', 'POST'], true);
     if (preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete|geo/resolve)$#', $path)) return $method === 'POST';
