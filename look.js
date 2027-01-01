@@ -91,7 +91,7 @@ function build(hero,v){
 addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(cur&&document.body.contains(cur.hero)&&Math.abs(cur.hero.clientWidth-cur.W)>20)build(cur.hero,cur.v)},150)},{passive:true});
 window.Look={mount(hero,v){
   if(!hero||!/^([abd]|c[1-4]?)$/.test(v))return;
-  if(!document.getElementById('lk-font')){const l=document.createElement('link');l.id='lk-font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap';document.head.appendChild(l)}
+  if(!document.getElementById('lk-font')){const l=document.createElement('link');l.id='lk-font';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Jost:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap';document.head.appendChild(l)}
   document.documentElement.classList.add('look');
   hero.classList.remove('lk-a','lk-b','lk-c','lk-d');hero.classList.add('lk-'+v[0]);
   build(hero,v);
