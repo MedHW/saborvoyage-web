@@ -24,6 +24,7 @@
 .rc-list .rc-car:first-child{border-top:0}
 .rc-ph img{display:block;width:100%;height:auto}
 .rc-car h2{font-family:var(--serif,'Instrument Serif',Georgia,serif);font-weight:400;font-size:32px;line-height:1.05;margin:0 0 6px}
+.rc-sim{margin:-2px 0 8px;color:var(--mut);font-size:13.5px;line-height:1.45}
 .rc-sp{margin:0 0 3px;color:var(--mut);font-size:14.5px}
 .rc-gears{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .rc-gear{display:flex;gap:11px;align-items:flex-start;text-align:start;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;min-width:0;transition:border-color .2s}

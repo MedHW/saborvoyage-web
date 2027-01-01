@@ -107,8 +107,11 @@ function openBooking(kind,item,unit,avail,cal){
 }
 /* premier jour ouvert ; nombre de personnes ramené aux places libres ; texte de prise en charge gardé quand on redessine */
 function firstOpen(){for(let i=0;i<400&&exShut(B.item,B.d);i++)B.d=iso(addDays(new Date(B.d+'T12:00'),1))}
-function maxN(){if(B.kind!=='exc')return 20;const s=seatOf(B.item,B.d),m=B.mode==='priv'?Math.min(4,+B.item.max||20):(+B.item.max||20);return s&&s.l!=null&&!seatFull(B.item,B.d)?Math.min(m,s.l):m}
-function fitN(){if(B.kind==='exc')B.n=Math.max(+B.item.min||1,Math.min(B.n,maxN()))}
+/* privée : 4 au maximum, sauf `pmax` dans la fiche ; minimum privé `pmin` (même règle que le serveur, booking.php) */
+const pMax=x=>+x.pmax>=1?Math.min(30,Math.round(+x.pmax)):Math.min(4,+x.max||20);
+const minOf=(x,m)=>m==='priv'&&+x.pmin>=1?Math.round(+x.pmin):(+x.min||1);
+function maxN(){if(B.kind!=='exc')return 20;const s=seatOf(B.item,B.d),m=B.mode==='priv'?pMax(B.item):(+B.item.max||20);return s&&s.l!=null&&!seatFull(B.item,B.d)?Math.min(m,s.l):m}
+function fitN(){if(B.kind==='exc')B.n=Math.max(minOf(B.item,B.mode),Math.min(B.n,maxN()))}
 function keepH(){const i=body.querySelector('#k-h');if(i)B.h=i.value}
 function field(label,id,html){return '<label class="k-f" for="'+id+'"><span>'+label+'</span>'+html+'</label>'}
 function summary(){
@@ -138,7 +141,7 @@ function render(){
       h+='<div class="k-2">'+Cal.btnRange('a',B.a,'Arrivée')+Cal.btnRange('b',B.b,'Départ')+'</div>';
       h+=field('Heure d\'arrivée','k-ar','<select id="k-ar">'+ARR.map(t=>'<option value="'+t+'"'+(t===(B.arr||'15:00')?' selected':'')+'>'+t.replace(':','h')+'</option>').join('')+'</select>')+'<p class="k-note">Arrivée à partir de 15 h 00, départ avant 11 h 00.</p>';
     }else if(B.kind==='exc'){
-      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à 4 personnes.']].map(m=>{const e=eprice(it,m[0],B.d),pf=eprice(it,'priv',B.d).fix;return '<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(e.price)+'</em>'+(e.fix?'<small>'+fixNote(e.fix)+'</small>':pf?'<small>Par personne</small>':'')+'<small>'+m[3]+'</small></button>'}).join('')+'</div></div>';
+      if(+it.g)h+='<div class="k-f"><span>Formule</span><div class="k-mode" role="group">'+[['grp','En groupe',it.g,'Vous partagez la sortie avec d\'autres voyageurs.'],['priv','Privée',it.p,'Rien que pour vous, jusqu\'à '+(+it.pmax>=1?pMax(it):4)+' personnes.']].map(m=>{const e=eprice(it,m[0],B.d),pf=eprice(it,'priv',B.d).fix;return '<button type="button" data-mode="'+m[0]+'" class="'+(B.mode===m[0]?'on':'')+'" aria-pressed="'+(B.mode===m[0])+'"><b>'+m[1]+'</b><em>'+money(e.price)+'</em>'+(e.fix?'<small>'+fixNote(e.fix)+'</small>':pf?'<small>Par personne</small>':'')+'<small>'+m[3]+'</small></button>'}).join('')+'</div></div>';
       h+='<div class="k-2">'+'<div class="k-f"><span>Date</span>'+Cal.date('id="k-d"',B.d,{min:iso(today),src:'exc:'+it.id})+calNote(it,B.mode)+'</div>'+
       '<div class="k-f"><span>Personnes</span><div class="k-step"><button type="button" data-n="-1" aria-label="Une personne de moins">−</button><output>'+B.n+'</output><button type="button" data-n="1" aria-label="Une personne de plus">+</button></div>'+(B.kind==='exc'&&+it.min>1?'<p class="k-note">Cette sortie se réserve à partir de '+(+it.min)+' personnes.</p>':'')+'</div></div>'+placeHtml(it,B.d)+seatHtml(it,B.d)+flashHtml(it,B.d);
       if(it.pick==='geo')h+='<div class="k-f"><label for="k-h"><span>Prise en charge et retour</span></label><div class="k-ac"><input id="k-h" autocomplete="off" role="combobox" aria-expanded="false" placeholder="Votre hôtel, riad ou adresse à Marrakech" value="'+esc(B.h||'')+'"><ul class="tb-list k-list" role="listbox" hidden></ul></div></div><p class="k-err" id="k-pe" role="alert" hidden></p>';
@@ -234,8 +237,8 @@ body.addEventListener('click',e=>{
       back:()=>body.querySelector('[data-cal=range][data-role='+role+']'),
       onDone:(a,b)=>{B.a=a;B.b=b;render()}});return}
   if(e.target.closest('.cal-w'))return;
-  const md=e.target.closest('[data-mode]');if(md){B.mode=md.dataset.mode;if(B.mode==='priv')B.n=Math.min(B.n,4);fitN();render();return}
-  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(B.kind==='exc'?+B.item.min||1:1,Math.min(maxN(),B.n+ +s.dataset.n));render();return}
+  const md=e.target.closest('[data-mode]');if(md){B.mode=md.dataset.mode;fitN();render();return}
+  const s=e.target.closest('[data-n]');if(s){B.n=Math.max(B.kind==='exc'?minOf(B.item,B.mode):1,Math.min(maxN(),B.n+ +s.dataset.n));render();return}
   if(e.target.closest('[data-close]')){closeBk();return}
   const g=e.target.closest('[data-go]');if(!g)return;
   const to=+g.dataset.go;
@@ -349,12 +352,12 @@ window.CalSrc=function(s){
 function exFix(x,m){
   if(+x.g>0&&m!=='priv')return null;
   if(x.pe==null||x.pe===''||!(+x.pe>=0))return null;
-  return {incl:Math.max(1,Math.min(20,Math.round(+x.pn)||1)),extra:+x.pe};
+  return {incl:Math.max(1,Math.min(20,Math.round(+x.pn)||1)),extra:+x.pe,min:m==='priv'&&+x.pmin>=1?Math.round(+x.pmin):1};
 }
 function eprice(x,m,d){
   const base=exBase(x,m,d),pr=x.nocode===true?{}:(x.promo||{}),t=iso(new Date()),v=+pr.pct,f=exFix(x,m);
   const on=!!pr.on&&v>=1&&v<=90&&(!pr.from||t>=pr.from)&&(!pr.to||t<=pr.to),cut=n=>on?Math.round(n*(100-v)/100):n;
-  const r={base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra)}:null};
+  const r={base,pct:on?v:0,price:cut(base),label:on?pr.label||'':'',fix:f?{incl:f.incl,extra:cut(f.extra),min:f.min}:null};
   /* offre flash (flash.js) : la meilleure remise, sans cumul avec la promotion fixe ; même règle que exc_price() côté serveur */
   const fl=d&&window.Flash?Flash.eprice(base,d,x.id,r.pct,r.price):null;
   if(fl){const k=fl.pct;r.pct=k;r.price=fl.price;r.flash=fl.id;r.label='';if(f)r.fix={incl:f.incl,extra:Math.round(f.extra*(100-k))/100}}
@@ -366,7 +369,7 @@ function etotal(x,m,d,n){
   const k=Math.max(0,n-e.fix.incl);return {...e,fix:{...e.fix,n:k},total:e.price+k*e.fix.extra};
 }
 /* « Prix pour 1 à 2 personnes » et « 200 MAD par voyageur supplémentaire » : deux textes courts, traduits par règle. */
-function fixTxt(f,cap){return (cap?'Prix pour ':'pour ')+(f.incl>1?'1 à '+f.incl+' personnes':'1 personne')}
+function fixTxt(f,cap){return (cap?'Prix pour ':'pour ')+(f.min>1&&f.incl<=f.min?f.incl+' personnes':f.incl>1?'1 à '+f.incl+' personnes':'1 personne')}
 function fixNote(f){return '<span>'+fixTxt(f,1)+'</span> · <span>'+money(f.extra)+' par voyageur supplémentaire</span>'}
 function findExc(id){return SV.exc.find(x=>x.id===id)}
 window.K={eprice,etotal,fixTxt,fixNote,split,dueBox,splitTxt,needOk,esc,money,payAmt,curNote,mad,img,iso,addDays,frd,openPhotos,openBooking,allPhotos,findAcc,findExc};

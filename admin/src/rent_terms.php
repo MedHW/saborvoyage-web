@@ -69,6 +69,7 @@ function rent_contract_pdf(array $b): string {
     /* la réservation : les mêmes lignes que le bon */
     $y = $head(max($a, $c) + 14, $W['rental']);
     foreach (voucher_lines($b, $l) as $r) { if ($r[1] === $b['ref']) continue;
+        if (empty($d['sim'])) $r[1] = str_replace(rent_w($l, 'similar'), $W['sim0'], (string)$r[1]);   // contrat conclu avant « selon disponibilité » : sa formule d'origine ne change pas
         $p->text($M, $y, (string)$r[0], 9.5, false, $soft); foreach ($p->wrap((string)$r[1], $X - 2 * $M - 150, 9.5, true) as $w) { $p->text($M + 150, $y, $w, 9.5, true, $ink); $y += 14.5; } }
     /* à compléter avec la voiture */
     $y = $head($y + 12, $W['hand']);
@@ -93,15 +94,15 @@ function rent_contract_pdf(array $b): string {
     return $p->output($p->title);
 }
 const RENT_CONTRACT_W = [
- 'fr' => ['title' => 'Contrat de location de voiture', 'parties' => 'Les parties', 'lessor' => 'Loueur', 'owner' => 'Véhicule fourni par', 'client' => 'Client', 'rental' => 'La location', 'hand' => 'À compléter à la remise des clés',
+ 'fr' => ['sim0' => 'ou similaire', 'title' => 'Contrat de location de voiture', 'parties' => 'Les parties', 'lessor' => 'Loueur', 'owner' => 'Véhicule fourni par', 'client' => 'Client', 'rental' => 'La location', 'hand' => 'À compléter à la remise des clés',
   'fields' => ['Modèle', 'Immatriculation', 'Kilométrage au départ', 'Kilométrage au retour', 'Carburant au départ', 'Carburant au retour', 'Passeport ou carte n°', 'Permis n°', 'Adresse', 'Date du retour', 'Second conducteur', 'Permis n°', 'Garantie'],
   'state' => 'État du véhicule : rayures, chocs, équipements', 's_out' => 'Départ', 's_in' => 'Retour', 's_c' => 'Client', 's_a' => 'Agence', 'terms' => 'Conditions de location',
   'ok' => 'Conditions lues et acceptées en ligne par le client le {at}, depuis l\'adresse IP {ip}. Version {v}.', 'no' => 'Conditions à lire et à accepter à la remise des clés.'],
- 'en' => ['title' => 'Car rental contract', 'parties' => 'The parties', 'lessor' => 'Rental company', 'owner' => 'Vehicle supplied by', 'client' => 'Client', 'rental' => 'The rental', 'hand' => 'To be completed at key handover',
+ 'en' => ['sim0' => 'or similar', 'title' => 'Car rental contract', 'parties' => 'The parties', 'lessor' => 'Rental company', 'owner' => 'Vehicle supplied by', 'client' => 'Client', 'rental' => 'The rental', 'hand' => 'To be completed at key handover',
   'fields' => ['Model', 'Registration', 'Mileage out', 'Mileage in', 'Fuel out', 'Fuel in', 'Passport or ID no.', 'Licence no.', 'Address', 'Return date', 'Second driver', 'Licence no.', 'Security deposit'],
   'state' => 'Vehicle condition: scratches, dents, equipment', 's_out' => 'Pick-up', 's_in' => 'Return', 's_c' => 'Client', 's_a' => 'Agency', 'terms' => 'Rental terms',
   'ok' => 'Terms read and accepted online by the client on {at}, from IP address {ip}. Version {v}.', 'no' => 'Terms to be read and accepted at key handover.'],
- 'es' => ['title' => 'Contrato de alquiler de coche', 'parties' => 'Las partes', 'lessor' => 'Arrendador', 'owner' => 'Vehículo facilitado por', 'client' => 'Cliente', 'rental' => 'El alquiler', 'hand' => 'A completar en la entrega de llaves',
+ 'es' => ['sim0' => 'o similar', 'title' => 'Contrato de alquiler de coche', 'parties' => 'Las partes', 'lessor' => 'Arrendador', 'owner' => 'Vehículo facilitado por', 'client' => 'Cliente', 'rental' => 'El alquiler', 'hand' => 'A completar en la entrega de llaves',
   'fields' => ['Modelo', 'Matrícula', 'Kilómetros a la salida', 'Kilómetros a la vuelta', 'Combustible a la salida', 'Combustible a la vuelta', 'Pasaporte o DNI n.º', 'Permiso n.º', 'Dirección', 'Fecha de devolución', 'Segundo conductor', 'Permiso n.º', 'Garantía'],
   'state' => 'Estado del vehículo: arañazos, golpes, equipamiento', 's_out' => 'Entrega', 's_in' => 'Devolución', 's_c' => 'Cliente', 's_a' => 'Agencia', 'terms' => 'Condiciones de alquiler',
   'ok' => 'Condiciones leídas y aceptadas en línea por el cliente el {at}, desde la dirección IP {ip}. Versión {v}.', 'no' => 'Condiciones por leer y aceptar en la entrega de llaves.'],

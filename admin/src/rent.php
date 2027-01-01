@@ -103,25 +103,32 @@ function rent_price_booking(array $in): array {
     return ['kind' => 'rent', 'item_id' => $cat, 'unit_id' => $gear, 'label' => rent_label($cat, $gear), 'starts' => $d, 'ends' => $rd, 'total_c' => $n * $rate * 100,
         'details' => ['cat' => $cat, 'gear' => $gear, 'models' => implode(', ', $c['models']), 'air' => $air, 'city' => $a['city'], 'pick' => ['name' => $a['name'], 'city' => $a['city'], 'lat' => $a['lat'], 'lng' => $a['lng'], 'src' => 'base'],
             'date' => $d, 'time' => $t, 'rdate' => $rd, 'rtime' => $rt, 'trip' => 'ret', 'days' => $n, 'rate_c' => $rate * 100, 'grace_min' => $conf['grace_min'], 'child_seats' => $seats, 'franchise_eur' => $c['fr'], 'places' => $c['seats'],
-            'min_age' => $conf['min_age'], 'lic_years' => $conf['lic_years'], 'cancel_days' => RENT_CANCEL_DAYS, 'flight' => s_clean($in['flight'] ?? '', 20), 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $a['lat'] . ',' . $a['lng']]];
+            'min_age' => $conf['min_age'], 'lic_years' => $conf['lic_years'], 'cancel_days' => RENT_CANCEL_DAYS, 'sim' => 1, 'flight' => s_clean($in['flight'] ?? '', 20), 'map' => 'https://www.google.com/maps/search/?api=1&query=' . $a['lat'] . ',' . $a['lng']]];
 }
 
 /* ---------- Textes des courriers, factures et bons ---------- */
 function rent_w(string $lang, string $k): string {
     static $W = [
-        'fr' => ['eco' => 'Économique', 'com' => 'Compacte', 'suv' => 'SUV', 'fam' => 'Familiale', 'van' => 'Minibus', 'a' => 'automatique', 'm' => 'manuelle', 'similar' => 'ou similaire', 'days' => 'jour(s)', 'back' => 'Retour', 'seat' => 'Sièges bébé', 'ins' => 'Assurance', 'insv' => 'Tous risques, franchise de %s €', 'km' => 'Kilométrage', 'kmv' => 'Illimité', 'drv' => 'Conducteur', 'drvv' => '%1$s ans minimum, permis de plus de %2$s ans', 'docl' => 'Pièces à présenter', 'docs' => 'Permis et pièce d\'identité'],
-        'en' => ['eco' => 'Economy', 'com' => 'Compact', 'suv' => 'SUV', 'fam' => 'Family', 'van' => 'Minibus', 'a' => 'automatic', 'm' => 'manual', 'similar' => 'or similar', 'days' => 'day(s)', 'back' => 'Return', 'seat' => 'Baby seats', 'ins' => 'Insurance', 'insv' => 'Comprehensive, €%s excess', 'km' => 'Mileage', 'kmv' => 'Unlimited', 'drv' => 'Driver', 'drvv' => 'Aged %1$s or over, licence held for more than %2$s years', 'docl' => 'Please bring', 'docs' => 'Driving licence and ID'],
-        'es' => ['eco' => 'Económico', 'com' => 'Compacto', 'suv' => 'SUV', 'fam' => 'Familiar', 'van' => 'Minibús', 'a' => 'automático', 'm' => 'manual', 'similar' => 'o similar', 'days' => 'día(s)', 'back' => 'Devolución', 'seat' => 'Asientos de bebé', 'ins' => 'Seguro', 'insv' => 'A todo riesgo, franquicia de %s €', 'km' => 'Kilometraje', 'kmv' => 'Ilimitado', 'drv' => 'Conductor', 'drvv' => '%1$s años como mínimo, permiso de más de %2$s años', 'docl' => 'Documentos', 'docs' => 'Permiso de conducir y documento de identidad'],
-        'ar' => ['eco' => 'اقتصادية', 'com' => 'مدمجة', 'suv' => 'دفع رباعي', 'fam' => 'عائلية', 'van' => 'حافلة صغيرة', 'a' => 'أوتوماتيكية', 'm' => 'يدوية', 'similar' => 'أو ما يماثلها', 'days' => 'يوم', 'back' => 'الإرجاع', 'seat' => 'مقاعد الأطفال', 'ins' => 'التأمين', 'insv' => 'شامل، مبلغ التحمل %s يورو', 'km' => 'المسافة', 'kmv' => 'غير محدودة', 'drv' => 'السائق', 'drvv' => 'العمر %1$s سنة على الأقل ورخصة منذ أكثر من %2$s سنوات', 'docl' => 'الوثائق المطلوبة', 'docs' => 'رخصة السياقة ووثيقة الهوية'],
+        'fr' => ['eco' => 'Économique', 'com' => 'Compacte', 'suv' => 'SUV', 'fam' => 'Familiale', 'van' => 'Minibus', 'a' => 'automatique', 'm' => 'manuelle', 'similar' => 'ou similaire, selon disponibilité', 'days' => 'jour(s)', 'back' => 'Retour', 'seat' => 'Sièges bébé', 'ins' => 'Assurance', 'insv' => 'Tous risques, franchise de %s €', 'km' => 'Kilométrage', 'kmv' => 'Illimité', 'drv' => 'Conducteur', 'drvv' => '%1$s ans minimum, permis de plus de %2$s ans', 'docl' => 'Pièces à présenter', 'docs' => 'Permis et pièce d\'identité'],
+        'en' => ['eco' => 'Economy', 'com' => 'Compact', 'suv' => 'SUV', 'fam' => 'Family', 'van' => 'Minibus', 'a' => 'automatic', 'm' => 'manual', 'similar' => 'or similar, subject to availability', 'days' => 'day(s)', 'back' => 'Return', 'seat' => 'Baby seats', 'ins' => 'Insurance', 'insv' => 'Comprehensive, €%s excess', 'km' => 'Mileage', 'kmv' => 'Unlimited', 'drv' => 'Driver', 'drvv' => 'Aged %1$s or over, licence held for more than %2$s years', 'docl' => 'Please bring', 'docs' => 'Driving licence and ID'],
+        'es' => ['eco' => 'Económico', 'com' => 'Compacto', 'suv' => 'SUV', 'fam' => 'Familiar', 'van' => 'Minibús', 'a' => 'automático', 'm' => 'manual', 'similar' => 'o similar, según disponibilidad', 'days' => 'día(s)', 'back' => 'Devolución', 'seat' => 'Asientos de bebé', 'ins' => 'Seguro', 'insv' => 'A todo riesgo, franquicia de %s €', 'km' => 'Kilometraje', 'kmv' => 'Ilimitado', 'drv' => 'Conductor', 'drvv' => '%1$s años como mínimo, permiso de más de %2$s años', 'docl' => 'Documentos', 'docs' => 'Permiso de conducir y documento de identidad'],
+        'ar' => ['eco' => 'اقتصادية', 'com' => 'مدمجة', 'suv' => 'دفع رباعي', 'fam' => 'عائلية', 'van' => 'حافلة صغيرة', 'a' => 'أوتوماتيكية', 'm' => 'يدوية', 'similar' => 'أو ما يماثلها حسب التوفر', 'days' => 'يوم', 'back' => 'الإرجاع', 'seat' => 'مقاعد الأطفال', 'ins' => 'التأمين', 'insv' => 'شامل، مبلغ التحمل %s يورو', 'km' => 'المسافة', 'kmv' => 'غير محدودة', 'drv' => 'السائق', 'drvv' => 'العمر %1$s سنة على الأقل ورخصة منذ أكثر من %2$s سنوات', 'docl' => 'الوثائق المطلوبة', 'docs' => 'رخصة السياقة ووثيقة الهوية'],
     ];
     $l = $W[$lang] ?? langx('rent')[$lang] ?? $W['fr'];
     return (string)($l[$k] ?? $W['fr'][$k] ?? $k);
 }
 function rent_label(string $cat, string $gear, string $lang = 'fr'): string { return rent_w($lang, $cat) . ' · ' . rent_w($lang, $gear); }
+/** Modèles proposés, toujours suivis de « ou similaire, selon disponibilité ». */
+function rent_car(array $d, string $lang = 'fr'): string { return trim((string)($d['models'] ?? '')) . ' ' . rent_w($lang, 'similar'); }
+/** Nom complet de la voiture réservée, dans la langue du client. */
+function rent_service(array $b, string $lang): string {
+    $d = $b['d'] ?? json_decode((string)($b['details'] ?? ''), true) ?: [];
+    return empty($d['models']) ? (string)$b['item_label'] : rent_label((string)$d['cat'], (string)$d['gear'], $lang) . ' · ' . rent_car($d, $lang);
+}
 /** Lignes du bon : [libellé, valeur]. $w : mots communs du bon dans la langue. */
 function rent_voucher_rows(array $d, array $w, string $l): array {
     $T = fn(string $k) => rent_w($l, $k);
-    $o = [[$w['veh'], $d['models'] . ' ' . $T('similar')],
+    $o = [[$w['veh'], rent_car($d, $l)],
           [$w['pickup'], $d['pick']['name'] . ' · ' . ldatetime((string)$d['date'], (string)$d['time'], $l)],
           [$T('back'), ldatetime((string)$d['rdate'], (string)$d['rtime'], $l)],
           [$w['dur'], (int)$d['days'] . ' ' . $T('days')]];
@@ -135,7 +142,7 @@ function rent_voucher_rows(array $d, array $w, string $l): array {
 }
 /** Résumé pour l'équipe (courriels internes). */
 function rent_team_text(array $d): string {
-    return 'Voiture : ' . rent_label((string)$d['cat'], (string)$d['gear']) . ' · ' . $d['models'] . " ou similaire\nLivraison : " . $d['pick']['name'] . ' · ' . $d['date'] . ' ' . $d['time'] . "\nRetour : " . $d['rdate'] . ' ' . $d['rtime'] . ' · ' . (int)$d['days'] . " jour(s)\n"
+    return 'Voiture : ' . rent_label((string)$d['cat'], (string)$d['gear']) . ' · ' . $d['models'] . " ou similaire, selon disponibilité\nLivraison : " . $d['pick']['name'] . ' · ' . $d['date'] . ' ' . $d['time'] . "\nRetour : " . $d['rdate'] . ' ' . $d['rtime'] . ' · ' . (int)$d['days'] . " jour(s)\n"
         . 'Sièges bébé : ' . (int)($d['child_seats'] ?? 0) . (!empty($d['flight']) ? "\nVol : " . $d['flight'] : '') . "\nCarte : " . ($d['map'] ?? '') . "\n";
 }
 /** Écart de prix (centimes) quand les dates changent : même tarif journalier que le jour de la réservation, remise du code dans la même proportion. Lance BookingError si la période ne va pas. */

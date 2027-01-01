@@ -52,8 +52,7 @@ function admcal_add_api(array $u): never {
     if ($who === '' || !in_array($who, array_column(tc_drivers(), 'name'), true)) json_out(['error' => 'Choisissez le chauffeur.'], 400);
     $gainRaw = trim((string)($in['gain'] ?? '')); $gain = null; $canGain = function_exists('bank_allowed') && bank_allowed($u) && function_exists('bank_plan_set');
     if ($gainRaw !== '' && !$canGain) json_out(['error' => 'Seul le propriétaire fixe le gain du chauffeur.'], 403);
-    if ($canGain) {
-        if ($gainRaw === '') json_out(['error' => 'Indiquez le gain du chauffeur pour cette tâche.'], 400);
+    if ($canGain && $gainRaw !== '') {   // vide : le tarif (aéroport, ville, distance) s'applique tout seul
         $gain = bank_amount_in($gainRaw); if ($gain === null || $gain < 0) json_out(['error' => 'Gain invalide.'], 400);
     }
     $in['kind'] = $k; $in['src'] = 'Calendrier';
@@ -61,8 +60,8 @@ function admcal_add_api(array $u): never {
     $b = booking_get($ref); $d = json_decode((string)($b['details'] ?? ''), true) ?: [];
     $evs = dcr_events($ref, $k, ($d['trip'] ?? '') === 'ret'); $warn = '';
     if (!dcr_assign($ref, $who, $u)) $warn = 'Le chauffeur n\'a pas pu être attribué : faites-le depuis la fiche.';
-    elseif ($canGain) foreach ($evs as $ev) if ($ge = bank_plan_set($ev, (string)($gain / 100), (string)$u['username'])) $warn = $ge;
-    audit('tache_extra', $u, 'booking', $ref, 'Tâche ajoutée depuis le calendrier, chauffeur ' . $who . ($canGain ? ', gain ' . money((int)$gain, 'MAD') . ' par trajet' : '') . '.');
+    elseif ($gain !== null) foreach ($evs as $ev) if ($ge = bank_plan_set($ev, (string)($gain / 100), (string)$u['username'])) $warn = $ge;
+    audit('tache_extra', $u, 'booking', $ref, 'Tâche ajoutée depuis le calendrier, chauffeur ' . $who . ($gain !== null ? ', gain ' . money((int)$gain, 'MAD') . ' par trajet' : '') . '.');
     json_out(['ok' => true, 'ref' => $ref, 'date' => (string)$b['starts_on'], 'warn' => $warn]);
 }
 /** Appartements proposés dans « Ajouter une tâche › Logement ». */

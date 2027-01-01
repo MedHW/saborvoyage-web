@@ -39,7 +39,9 @@ $d1 = q("SELECT * FROM cal_users WHERE username='bk1'")->fetch(); $d2 = q("SELEC
 foreach ([$rA . '-out', $rV . '-out'] as $ev) q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, 'Hamza', 'x', $t0]);
 
 /* --- valor por tarea: fijo (aeropuerto) o variable (la dirección lo pone) --- */
-ok(bank_default_c('arrive') === 4000 && bank_default_c('ci') === 5000 && bank_default_c('co') === 5000 && bank_default_c('ville') === null, 'valores por defecto: aeropuerto, check-in, check-out fijos; ciudad variable');
+ok(bank_default_c('arrive') === 4000 && bank_default_c('ci') === 5000 && bank_default_c('co') === 5000 && bank_default_c('ville') === 2500, 'valores por defecto: aeropuerto, ciudad, check-in, check-out fijos');
+/* la direction vide le champ « En ville » : ces trajets redeviennent variables (cas testés ci-dessous) */
+nt_meta_set('bank_conf', json_encode(['trip_v' => 1, 'def' => ['depart' => 4000, 'arrive' => 4000]]));
 $i = bank_task_info($rA . '-out'); ok($i && $i['kc'] === 'arrive', 'la llegada al aeropuerto se reconoce');
 ok(bank_confirm_task($rV . '-out', 'admin', null) !== null, 'una tarea variable sin importe no se puede validar');
 ok(bank_confirm_task($rV . '-out', 'admin', 20000) === null, 'tarea variable validada con 200 MAD');
@@ -54,8 +56,8 @@ ok(bank_confirm_task($rA . '-out', 'admin', null, $d2) !== null && bank_driver_p
 /* --- importe fijo por trayecto concreto y por excursión --- */
 $rK = $mk('transfer', 'Karim', ['date' => $day, 'time' => '09:00', 'from' => $apt, 'to' => ['name' => 'Gueliz', 'lat' => 31.64, 'lng' => -8.01], 'trip' => 'one', 'passengers' => 2, 'km' => 7]);
 $rX = $mk('exc', 'Xavi', ['date' => $day], 'exc-demo');
-ok(bank_default_c('ville', null, bank_task_info($rK . '-out')) === null, 'sin ruta fijada, un trayecto ciudad sigue variable');
-nt_meta_set('bank_conf', json_encode(['routes' => [['from' => ['t' => 'city', 'v' => 'Marrakech'], 'to' => ['t' => 'place', 'v' => 'rak'], 'amount_c' => 5000, 'both' => true]], 'exc' => ['exc-demo' => 12000]]));
+ok(bank_default_c('ville', null, bank_task_info($rK . '-out')) === null, 'campo «ciudad» vacío y sin ruta fijada: variable');
+nt_meta_set('bank_conf', json_encode(['trip_v' => 1, 'def' => ['depart' => 4000, 'arrive' => 4000], 'routes' => [['from' => ['t' => 'city', 'v' => 'Marrakech'], 'to' => ['t' => 'place', 'v' => 'rak'], 'amount_c' => 5000, 'both' => true]], 'exc' => ['exc-demo' => 12000]]));
 ok(bank_default_c('arrive', null, bank_task_info($rK . '-out')) === 5000 || bank_fixed_c(bank_task_info($rK . '-out'), bank_conf()) === 5000, 'Marrakech ↔ aeropuerto: 50 MAD fijos para ese trayecto');
 ok(bank_fixed_c(bank_task_info($rV . '-out'), bank_conf()) === null, 'Un trayecto dentro de la ciudad no tiene importe fijo: lo pone la dirección');
 ok(bank_default_c('exc', null, bank_task_info($rX)) === 12000, 'la excursión lleva su importe');
@@ -176,13 +178,43 @@ ok($iA['kc'] === 'arrive' && bank_default_c($iA['kc'], null, $iA) === 4000, 'aé
 $iCA = $tr('CasaAir', $mar, ['name' => 'Aéroport Mohammed V (CMN)', 'type' => 'air', 'lat' => 33.3675, 'lng' => -7.5898], 226);
 ok(bank_default_c($iCA['kc'], null, $iCA) === 15000, 'Marrakech → aéroport de Casablanca : 150 MAD par la formule, pas les 40 de l\'aéroport');
 $iP = $tr('Palm', ['name' => 'Hôtel Palmeraie', 'lat' => 31.69, 'lng' => -8.02], $mar, 11);
-ok(bank_default_c($iP['kc'], null, $iP) === null, 'un hôtel voisin de Chez Ali → médina reste un trajet en ville (variable)');
+ok(bank_default_c($iP['kc'], null, $iP) === 2500, 'un hôtel voisin de Chez Ali → médina reste un trajet en ville : 25 MAD');
 $iCh = $tr('ChezAli', $mar, ['name' => 'Chez Ali', 'lat' => 31.707, 'lng' => -8.057], 15);
 ok(bank_default_c($iCh['kc'], null, $iCh) === 10000, 'Marrakech → Chez Ali : 100 MAD');
-nt_meta_set('bank_conf', json_encode(['km_rate_c' => 5000, 'km_min_c' => 0, 'def' => ['depart' => 5000], 'dests' => [['n' => 'Essaouira', 'lat' => 31.5085, 'lng' => -9.7595, 'km' => 183, 'amount_c' => null], ['n' => 'x', 'lat' => 0, 'lng' => 0, 'km' => 5]]]));
+nt_meta_set('bank_conf', json_encode(['trip_v' => 1, 'km_rate_c' => 5000, 'km_min_c' => 0, 'def' => ['depart' => 5000], 'dests' => [['n' => 'Essaouira', 'lat' => 31.5085, 'lng' => -9.7595, 'km' => 183, 'amount_c' => null], ['n' => 'x', 'lat' => 0, 'lng' => 0, 'km' => 5]]]));
 $cf = bank_conf();
 ok(count($cf['dests']) === 1 && $cf['def']['depart'] === 5000 && bank_default_c($iE['kc'], null, $iE) === 18000 && bank_default_c($iF['kc'], null, $iF) === 53000, 'réglages enregistrés : tarif 50, sans montant à la main la formule reprend, entrée invalide ignorée, aéroport choisi respecté');
 ok(bank_plan_set($iE['ev'], '210', 'admin') === null && bank_plan_c($iE['ev']) === 21000, 'la direction peut toujours changer le montant proposé avant de l\'envoyer au chauffeur');
+/* montants validés hors tarif : listés, corrigés par une ligne de plus, jamais deux fois */
+db()->exec("DELETE FROM meta WHERE k='bank_conf'"); db()->exec('DELETE FROM bank_lines'); db()->exec('DELETE FROM bank_vals');
+$iV = $tr('Ville', ['name' => 'Hôtel', 'lat' => 31.62, 'lng' => -7.98], $mar, 4);
+ok($iV['kc'] === 'ville' && bank_confirm_task($iV['ev'], 'admin', 1000, $d1) === null, 'un trajet en ville validé à 10 MAD');
+$off = bank_off_tasks(); ok(count($off) === 1 && $off[0]['want'] === 2500, 'il est signalé à 25 MAD');
+ok(bank_fix($iV['ev'], 'admin') === null && bank_fix($iV['ev'], 'admin') !== null && !bank_off_tasks(), 'corrigé une seule fois');
+$sum = (int)q('SELECT SUM(amount_c) s FROM bank_lines WHERE ev=?', [$iV['ev']])->fetch()['s']; ok($sum === 2500 && (int)q('SELECT COUNT(*) n FROM bank_lines WHERE ev=?', [$iV['ev']])->fetch()['n'] === 2, 'la ligne de 10 reste, plus 15');
+db()->exec("DELETE FROM meta WHERE k='bank_conf'"); db()->exec('DELETE FROM bank_lines'); db()->exec('DELETE FROM bank_vals');
+
+/* --- de l'attribution jusqu'à « Gains », sans rien saisir : aéroport 40, ville 25, entre villes à la formule, destination de la liste --- */
+db()->exec('DELETE FROM app_task'); db()->exec('DELETE FROM app_svc');
+$cases = [
+    'arrivée aéroport 40' => [$apt, $mar, 8, 4000], 'départ aéroport 40' => [$mar, $apt, 8, 4000], 'trajet en ville 25' => [['name' => 'Hôtel', 'lat' => 31.62, 'lng' => -7.98], $mar, 4, 2500],
+    'entre villes à la formule 370' => [$mar, ['name' => 'Fès', 'lat' => 34.0331, 'lng' => -5.0003], 530, 37000], 'destination de la liste 150' => [$mar, ['name' => 'Essaouira', 'lat' => 31.513, 'lng' => -9.77], 186, 15000],
+];
+$before = bank_driver_payload($d1)['due_c']; $want = 0;
+foreach ($cases as $name => [$f, $t, $km, $amt]) {
+    $ev = $tr($name, $f, $t, $km)['ev']; q('INSERT INTO cal_assign (ev,who,by_user,updated_at) VALUES (?,?,?,?)', [$ev, 'Hamza', 'chef', $t0]);
+    $planned = bank_plan_c($ev); bank_task_approved(['ev' => $ev, 'uid' => $d1['id']], ['username' => 'admin']); $want += $amt;
+    ok($planned === $amt && (int)(q("SELECT amount_c FROM bank_lines WHERE ev=?", [$ev])->fetch()['amount_c'] ?? 0) === $amt, $name . ' : proposé à l\'attribution et inscrit à la validation');
+}
+ok(bank_driver_payload($d1)['due_c'] === $before + $want, 'le chauffeur voit exactement la somme dans Gains');
+
+/* --- anciens réglages enregistrés (10 MAD en ville, 50 à l'aéroport) : remplacés une fois, montants recopiés d'office oubliés, montant choisi conservé --- */
+$old = $tr('Old', ['name' => 'Hôtel', 'lat' => 31.62, 'lng' => -7.98], $mar, 4)['ev']; $kept = $tr('Kept', $mar, ['name' => 'Hôtel', 'lat' => 31.62, 'lng' => -7.98], 4)['ev'];
+nt_meta_set('bank_conf', json_encode(['km_rate_c' => 3500, 'def' => ['ville' => 1000, 'depart' => 5000, 'arrive' => 5000]]));
+q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$old, 1000, 'x', $t0]); q('INSERT INTO bank_vals (ev,amount_c,by_user,at_ts) VALUES (?,?,?,?)', [$kept, 6000, 'x', $t0]);
+bank_trip_migrate(true); $cf = bank_conf();
+ok($cf['def']['ville'] === 2500 && $cf['def']['arrive'] === 4000 && $cf['def']['depart'] === 4000, 'les anciens montants passent à 25 et 40');
+ok(bank_plan_c($old) === 2500 && bank_plan_c($kept) === 6000, 'le 10 recopié disparaît, le 60 choisi à la main reste');
 db()->exec("DELETE FROM meta WHERE k='bank_conf'");
 
 foreach (['bookings', 'cal_assign', 'app_svc', 'bank_lines', 'bank_collab', 'bank_payouts', 'bank_vals', 'promo_codes', 'promo_campaigns'] as $t) db()->exec("DELETE FROM $t");

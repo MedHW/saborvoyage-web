@@ -540,6 +540,32 @@ function exc_lunch_migrate(): void {
     } catch (Throwable $e) { error_log('exc_lunch_migrate: ' . $e->getMessage()); }
 }
 
+/* 31-12-2026 (Mohamed) : Ourika retrouve les photos d'avant (p172 et u_ourika) : celles de #336 étaient de la sortie Trois Vallées,
+   le prix en groupe passe à 300 MAD par personne, et la formule privée à 800 MAD pour 2 (+200 par personne, de 2 à 17). Une seule fois ; la liste de photos d'avant est gardée dans meta (bak_exc_ourika_ph).
+   Rien d'autre ne change (offres, ordre, fiche Les Trois Vallées). */
+function exc_ourika_fix_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['exc_ourika_1231'])->fetch()) return;
+        $d = doc_get('exc', 'ourika'); $n = 0;
+        if (is_array($d)) {
+            $new = ['u_ourika_village', 'u_ourika_dar_terrasse', 'u_ourika_dar_salon', 'u_ourika_dar_vue', 'u_ourika_riviere_haut'];
+            if (($d['ph'] ?? []) === $new) {
+                if (!q('SELECT 1 FROM meta WHERE k=?', ['bak_exc_ourika_ph'])->fetch()) q('INSERT INTO meta (k,v) VALUES (?,?)', ['bak_exc_ourika_ph', json_encode($d['ph'])]);
+                $d['ph'] = ['p172', 'u_ourika']; $n++;
+            }
+            if ((float)($d['g'] ?? 0) === 290.0) { $d['g'] = 300; $n++; }
+            /* privée (confirmé par Mohamed) : 800 MAD pour 2 personnes, +200 par personne en plus, de 2 à 17 */
+            if ((float)($d['p'] ?? 0) === 900.0 && (int)($d['pn'] ?? 0) === 2 && (float)($d['pe'] ?? -1) === 200.0) { $d['p'] = 800; $d['pmin'] = 2; $d['pmax'] = 17; if ((int)($d['min'] ?? 0) === 2) unset($d['min']); $n++; }   // le minimum de 2 ne vaut plus que pour la privée
+
+            if ($n) doc_put('exc', 'ourika', $d, 'migration');
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['exc_ourika_1231', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('exc_ourika_fix_migrate: ' . $e->getMessage()); }
+}
+
 function exc_short_migrate(): void {
     static $done = false;
     if ($done) return;
@@ -1117,6 +1143,27 @@ function doc_all(): array {
     if (!migr_fresh()) { doc_migrate_all(); migr_mark(); }
     return doc_all_read();
 }
+/* Coralia : la photo du salon passe en premier (avant la terrasse avec la voiture). Une seule fois (marqueur « coralia_first »). */
+function coralia_first_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        if (q('SELECT 1 FROM meta WHERE k=?', ['coralia_first'])->fetch()) return;
+        $d = doc_get('acc', 'coralia');
+        $n = 0;
+        if (is_array($d)) {
+            $d['cover'] = 'p157';
+            foreach (($d['units'] ?? []) as $i => $u) {
+                $ph = array_values(array_filter((array)($u['ph'] ?? []), fn($x) => $x !== 'p157'));
+                if ($i === 0) $d['units'][$i]['ph'] = array_merge(['p157'], $ph);
+            }
+            doc_put('acc', 'coralia', $d, 'migration'); $n++;
+        }
+        q('INSERT INTO meta (k,v) VALUES (?,?)', ['coralia_first', gmdate('Y-m-d H:i:s') . ' · ' . $n]);
+    } catch (Throwable $e) { error_log('coralia_first_migrate: ' . $e->getMessage()); }
+}
+
 function doc_migrate_all(): void {
     mad_migrate();
     mail_migrate();
@@ -1136,6 +1183,7 @@ function doc_migrate_all(): void {
     sp_limoune_pv_migrate();
     sp_limoune_ov_migrate();
     exc_sunset_ph_migrate();
+    coralia_first_migrate();
     exc_ballon_migrate();
     exc_ourika_migrate();
     exc_soldout_migrate();
@@ -1144,6 +1192,7 @@ function doc_migrate_all(): void {
     exc_fiche_migrate();
     exc_more_migrate();
     exc_lunch_migrate();
+    exc_ourika_fix_migrate();
     exc_fix900_migrate();
     exc_fix900_att_migrate();
     geo_seed_migrate();
