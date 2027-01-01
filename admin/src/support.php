@@ -123,6 +123,10 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
     static $get = ['/', '/aujourdhui', '/sur-mesure', '/reservations-externes', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/encaissements/externes', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
         '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
+    /* Contenu (1-janv., Mohamed) : Coordination ajoute et modifie logements, excursions et attractions, leurs prix, calendriers et photos. Jamais supprimer ; transferts, textes, réglages, offres flash et promos restent fermés. */
+    if (preg_match('#^/api/doc/(acc|exc|cal|px)/[a-z0-9_-]{1,64}$#i', $path)) return in_array($method, ['GET', 'PUT'], true);
+    if (preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete|geo/resolve)$#', $path)) return $method === 'POST';
+    if ($path === '/contenu' || $path === '/api/exc-places' || $path === '/api/i18n-dict.js') return $method === 'GET';   // le dictionnaire est celui du site public
     if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
     if ($method !== 'POST') return false;
     $do = (string)($_POST['do'] ?? '');

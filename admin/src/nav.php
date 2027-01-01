@@ -39,6 +39,7 @@ function n3_tree(array $u): array {
             ['Prix', [$t('/prix', 'Prix')]],
             ['Appartements', [$t('/appartements', 'Appartements', 0, function_exists('clean_route'))]],
             ['Véhicules', [$t('/vehicules', 'Véhicules', 0, $own || $role === 'gestion')]],
+            ['Contenu', [$t('/contenu', 'Contenu du site', 0, $role === 'gestion')]],   // Coordination : logements, excursions et leurs prix (1-janv.)
         ]],
         ['argent', 'Argent', [
             ['Encaissements', [$t('/encaissements', 'À encaisser'), $t('/encaissements/payzone', 'Payzone'), $t('/encaissements/hors-payzone', 'Hors Payzone'), $t('/encaissements/externes', 'Externes')]],

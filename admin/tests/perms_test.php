@@ -66,6 +66,7 @@ final class Nav {   // un navegador: conserva sus cookies
         curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => 'PUT', CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF: ' . $csrf]]);
         $b = (string)curl_exec($this->ch); curl_setopt($this->ch, CURLOPT_CUSTOMREQUEST, null); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
     }
+    function del(string $url, string $csrf): int { curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_CUSTOMREQUEST => 'DELETE', CURLOPT_HTTPHEADER => ['X-CSRF: ' . $csrf]]); curl_exec($this->ch); curl_setopt($this->ch, CURLOPT_CUSTOMREQUEST, null); return (int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE); }
     function post(string $url, array $body, string $csrf): array {   // POST JSON con la cabecera X-CSRF, como el panel
         curl_setopt_array($this->ch, [CURLOPT_URL => $url, CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-CSRF: ' . $csrf]]);
         $b = (string)curl_exec($this->ch); return [(int)curl_getinfo($this->ch, CURLINFO_HTTP_CODE), $b, json_decode($b, true)];
@@ -85,7 +86,7 @@ $open = [   // lo que cada uno SÍ puede abrir; todo lo demás debe negarse
     'jefe' => $pages,
     'recep' => ['/contenu', '/reservations-externes'],
     'soloresa' => ["/reservations/$rV/contrat.pdf", '/reservations', "/reservations/$rT", '/clients', '/reservations-externes'],   // sin exportación
-    'gest' => ['/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements', '/reservations-externes'],   // externas: solo enlaces de pago (quote_test)
+    'gest' => ['/contenu', '/reservations', "/reservations/$rT", '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/bureaucratie', '/vehicules', '/calendriers', "/calendriers/cal.json?from=$day&to=$day", '/guesser', '/guesser/data', '/appartements', '/reservations-externes'],   // externas: solo enlaces de pago (quote_test)
     'nada' => [],
 ];
 ok((new Nav)->go("$A/api/booking/$rV/contrat.pdf?k=malo")[0] === 404 && !str_starts_with((new Nav)->go("$A/reservations/$rV/contrat.pdf")[1], '%PDF'), 'contrat : ni clé fausse ni visiteur');
@@ -97,7 +98,7 @@ $menu = fn(Nav $b, string $p) => preg_match('~<header class="n3">.*?</dialog>~s'
 /* Gestion (30-dic, Khadija y Yassine): lo suyo abre; lo demás, cerrado en el servidor, también por POST/PUT */
 $gg = admin('gest'); $gl = $menu($gg, '/'); ok(count($gl) > 0, 'gestion · tiene menú');
 foreach ($gl as $l) if ($l !== '/logout') ok(($c = $gg->go($A . $l)[0]) === 200, "gestion · menú · $l se abre ($c)");
-foreach (['/stats', '/users', '/contenu', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/chauffeur', '/location', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/exc/agafay'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
+foreach (['/stats', '/users', '/promos', '/ads', '/clients', '/recherche', '/trash', '/log', '/notifications', '/suivi', '/gains', '/reservations.csv', '/bureaucratie/factures.csv', '/bureaucratie/fiscal', '/bureaucratie/emails', '/chauffeur', '/location', '/ambassadeurs', '/telegram', '/moyens-paiement', '/synchronisation', '/essais', '/api/doc/tarif/conf', '/api/doc/site/main'] as $p) { ok(!in_array($p, $gl, true) && $gg->go($A . $p)[0] !== 200, "gestion · $p cerrado y fuera del menú"); }
 ok(str_contains($gg->go("$A/")[1], 'Réservations') && $gg->go("$A/")[0] === 200, 'gestion · inicio sencillo');
 [, $pgR] = $gg->go("$A/reservations/$rT"); ok(!str_contains($pgR, 'value="balance"') && !str_contains($pgR, 'value="refund"') && !str_contains($pgR, 'value="cancel"') && !str_contains($pgR, 'value="done"') && str_contains($pgR, 'value="note"'), 'gestion · la reserva no muestra botones cerrados, sí la nota');
 ok(!str_contains($gg->go("$A/vehicules")[1], 'value="add"') && !str_contains($gg->go("$A/calendriers")[1], 'cdr-add"') && !str_contains($gg->go("$A/calendriers")[1], 'href="/synchronisation"') && !str_contains($gg->go("$A/")[1], 'data-n3find'), 'gestion · vehículos, calendario y menú sin controles cerrados');
@@ -106,8 +107,23 @@ $tkg = $gg->csrf("$A/reservations/$rT"); $st0 = q('SELECT status, paid_c, note F
 foreach ([['do' => 'balance', 'how' => 'cash'], ['do' => 'cancel'], ['do' => 'refund'], ['do' => 'done'], ['do' => 'remind'], ['do' => 'mark_test'], ['do' => 'invoice']] as $pb) ok($gg->go("$A/reservations/$rT", $pb + ['csrf' => $tkg])[0] === 403, 'gestion · POST cerrado: ' . $pb['do']);
 $st1 = q('SELECT status, paid_c FROM bookings WHERE ref=?', [$rT])->fetch(); ok($st1['status'] === $st0['status'] && (int)$st1['paid_c'] === (int)$st0['paid_c'], 'gestion · la reserva no cambió de estado ni de cobro');
 ok($gg->go("$A/reservations/$rT", ['do' => 'note', 'note' => 'nota gestion', 'csrf' => $tkg])[0] === 303 && q('SELECT note FROM bookings WHERE ref=?', [$rT])->fetch()['note'] === 'nota gestion', 'gestion · puede dejar una nota interna');
-foreach (['/users/new', '/api/upload', '/api/doc/exc/agafay', '/promos', '/bureaucratie/facture/FA-2026-001', '/encaissements', '/stats', '/appartements/reglages', '/appartements/planifier', '/vehicules'] as $pp) ok($gg->go($A . $pp, ['do' => 'x', 'csrf' => $tkg])[0] === 403, "gestion · POST $pp cerrado");
-ok($gg->put("$A/api/doc/exc/agafay", ['n' => 'x'], $tkg)[0] === 403, 'gestion · PUT de documentos cerrado');
+foreach (['/users/new', '/api/doc/exc/agafay', '/promos', '/bureaucratie/facture/FA-2026-001', '/encaissements', '/stats', '/appartements/reglages', '/appartements/planifier', '/vehicules'] as $pp) ok($gg->go($A . $pp, ['do' => 'x', 'csrf' => $tkg])[0] === 403, "gestion · POST $pp cerrado");
+/* Contenu para Coordination (1-ene, Mohamed): añade y modifica logements, excursiones y atracciones con sus precios; no borra; tarifas de transfers, textos, ajustes, flash y promos siguen cerrados */
+[$c, $t] = $gg->go("$A/contenu"); ok($c === 200 && str_contains($t, '"role":"gestion"') && str_contains($t, 'agafay') && str_contains($t, 'majorelle'), "gestion · Contenu se abre con logements y excursiones ($c)");
+preg_match('/window\.SVBOOT=(\{.*?\});<\/script>/s', $t, $bm); $bt = json_decode($bm[1] ?? '', true); $sv = $bt['SV'] ?? [];
+ok(is_array($bt) && !array_filter([$sv['tarif'] ?? [], $sv['site'] ?? [], $sv['fleet'] ?? [], $sv['loc'] ?? [], $sv['txt'] ?? [], $sv['rev'] ?? [], $sv['flash'] ?? []]) && ($bt['cron'] ?? 'x') === '' && ($bt['avis']['t'] ?? 'x') === '', 'gestion · Contenu no recibe tarifas de transfers, ajustes, textos, flash ni enlaces con ficha secreta');
+$gx0 = doc_get('exc', 'agafay'); $gx = $gx0; $gx['zz_prix'] = 1234; ok($gg->put("$A/api/doc/exc/agafay", $gx, $tkg)[0] === 200 && (int)(doc_get('exc', 'agafay')['zz_prix'] ?? 0) === 1234, 'gestion · modifica una excursión (precio incluido)');
+$gg->put("$A/api/doc/exc/agafay", $gx0, $tkg);
+ok($gg->put("$A/api/doc/exc/nueva-coordi", ['n' => 'Nueva de Coordination', 'p' => 300, 'type' => 'exc'], $tkg)[0] === 200 && (doc_get('exc', 'nueva-coordi')['n'] ?? '') === 'Nueva de Coordination', 'gestion · añade una excursión');
+ok($gg->put("$A/api/doc/acc/casa-coordi", ['n' => 'Casa de Coordination', 'units' => [['id' => 'u1', 'n' => 'Apt 1', 'p' => 700]]], $tkg)[0] === 200 && doc_get('acc', 'casa-coordi') !== null, 'gestion · añade un apartamento');
+ok($gg->go("$A/api/doc/px/casa-coordi--u1")[0] !== 403 && $gg->put("$A/api/doc/px/casa-coordi--u1", ['days' => [], 'seasons' => []], $tkg)[0] === 200, 'gestion · calendario de precios abierto');
+$dc = $gg->del("$A/api/doc/exc/nueva-coordi", $tkg);
+ok($dc === 403 && doc_get('exc', 'nueva-coordi') !== null, "gestion · no borra contenido ($dc)");
+foreach (['tarif/conf', 'site/main', 'fleet/x', 'loc/x', 'txt/x', 'rev/x', 'sg/main', 'flash/x'] as $kd) ok($gg->put("$A/api/doc/$kd", ['n' => 'x'], $tkg)[0] === 403 && $gg->go("$A/api/doc/$kd")[0] === 403, "gestion · documento $kd cerrado (leer y escribir)");
+foreach (['/api/promos', '/api/users', '/api/trash', '/api/avis/import'] as $ap) ok($gg->post($A . $ap, ['x' => 1], $tkg)[0] === 403, "gestion · API $ap cerrada");
+foreach (['lector', 'soloresa', 'nada'] as $as) { $nv = admin($as); ok($nv->put("$A/api/doc/exc/agafay", ['n' => 'x'], $nv->csrf("$A/account") ?: 'x')[0] === 403, "contenido · $as sigue sin poder escribir"); }
+$rq = admin('recep'); ok($rq->put("$A/api/doc/exc/agafay", ['n' => 'x'], $rq->csrf("$A/contenu"))[0] === 403 && (doc_get('exc', 'agafay')['n'] ?? '') !== 'x', 'contenido · recepción sigue sin tocar excursiones');
+q("DELETE FROM docs WHERE id IN ('nueva-coordi','casa-coordi','casa-coordi--u1')");
 /* interruptor «Désactiver tous les codes promo»: solo quien ya gestiona promos; el servidor lo decide */
 nt_meta_set('promo_off', '0');
 foreach (['gestion' => $gg, 'lector' => admin('lector')] as $w => $nv) { $nv->go("$A/promos", ['do' => 'pause', 'off' => '1', 'csrf' => $nv->csrf("$A/account") ?: 'x']); ok(nt_meta_get('promo_off') === '0', "promos · $w no puede apagar todos los códigos"); }
@@ -169,7 +185,7 @@ $vb = admin('jefe'); $vt = $vb->csrf("$A/account");
 foreach (['gestor' => admin('gestor'), 'gest' => $gg, 'recep' => admin('recep'), 'lector' => admin('lector')] as $w => $nv) { $nv->go("$A/voir-comme", ['csrf' => $nv->csrf("$A/account") ?: 'x']); ok(!str_contains($nv->go("$A/")[1], 'Vue Gestion'), "vista · $w no puede activarla"); }
 $vb->go("$A/voir-comme", ['csrf' => 'malo']); ok(!str_contains($vb->go("$A/")[1], 'Vue Gestion'), 'vista · sin token no se activa');
 [$cv] = $vb->go("$A/voir-comme", ['csrf' => $vt]); [, $hv] = $vb->go("$A/"); ok($cv === 303 && str_contains($hv, 'Vue Gestion') && str_contains($hv, 'lecture seule') && str_contains($hv, '/voir-comme/fin'), 'vista · el propietario la activa y se ve la banda para salir');
-foreach (['/stats', '/users', '/contenu', '/promos', '/ads', '/clients', '/trash', '/notifications', '/reservations.csv', '/gains'] as $pv) ok($vb->go($A . $pv)[0] !== 200, "vista · $pv cerrado como para Gestion");
+foreach (['/stats', '/users', '/promos', '/ads', '/clients', '/trash', '/notifications', '/reservations.csv', '/gains'] as $pv) ok($vb->go($A . $pv)[0] !== 200, "vista · $pv cerrado como para Gestion");
 foreach (['/reservations', "/reservations/$rT", '/aujourdhui', '/prix', '/encaissements', '/appartements'] as $pv) ok($vb->go($A . $pv)[0] === 200, "vista · $pv abre como Gestion");
 $tkv = $vb->csrf("$A/prix"); $pvv = $pu();
 foreach ([['/prix', ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $pvv + 10]], ['/prix', ['do' => 'pct', 'pct' => 400]], ["/reservations/$rT", ['do' => 'note', 'note' => 'desde vista']], ["/reservations/$rT", ['do' => 'cancel']], ['/appartements/fiche?k=majorelle--u1', ['do' => 'issue', 'note' => 'desde vista']], ['/users/new', ['do' => 'x']]] as [$pp, $bd]) ok($vb->go($A . $pp, $bd + ['csrf' => $tkv])[0] === 403, "vista · POST $pp rechazado (solo lectura)");
@@ -474,9 +490,9 @@ doc_del('flash', 'fzz');
 doc_put('sg', 'main', ['rules' => [['id' => 'zz1', 'n' => 'MOTIVOSECRETO', 'a' => '2099-07-01', 'b' => '2099-08-31', 'pct' => 70, 'yr' => false, 'k' => 'ete', 'est' => false, 'from' => '']]], 'install');
 [$c, $raw] = (new Nav)->go("$A/api/catalogue"); ok($c === 200 && !str_contains($raw, 'MOTIVOSECRETO') && str_contains($raw, '"pct":70'), 'hausses · API pública: porcentaje sí, motivo no');
 foreach (['jefe', 'gestor', 'lector'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(str_contains($t, 'MOTIVOSECRETO'), "hausses · $as ve el motivo en Contenu"); }
-foreach (['recep', 'soloresa', 'nada'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(!str_contains($t, 'MOTIVOSECRETO'), "hausses · $as no ve el motivo en Contenu"); }
+foreach (['recep', 'soloresa', 'nada', 'gest'] as $as) { [, $t] = admin($as)->go("$A/contenu"); ok(!str_contains($t, 'MOTIVOSECRETO'), "hausses · $as no ve el motivo en Contenu"); }
 [, $t] = admin('recep')->go("$A/contenu"); ok(str_contains($t, '"pct":70'), 'hausses · recepción ve los precios ya majorados (porcentaje, sin motivo)');
-foreach (['recep', 'soloresa', 'nada', 'lector'] as $as) { [$c, $raw] = admin($as)->go("$A/api/doc/sg/main"); ok($c !== 200 || !str_contains($raw, 'MOTIVOSECRETO'), "hausses · $as no lee el doc ($c)"); }
+foreach (['recep', 'soloresa', 'nada', 'lector', 'gest'] as $as) { [$c, $raw] = admin($as)->go("$A/api/doc/sg/main"); ok($c !== 200 || !str_contains($raw, 'MOTIVOSECRETO'), "hausses · $as no lee el doc ($c)"); }
 foreach (['jefe' => 200, 'gestor' => 200, 'recep' => 403, 'lector' => 403, 'soloresa' => 403, 'nada' => 403] as $as => $want) {
     $b = admin($as); preg_match('/"csrf":"([^"]+)"/', $b->go("$A/contenu")[1] . $b->go("$A/")[1], $m);
     [$c] = $b->put("$A/api/doc/sg/main", ['rules' => [['n' => "Edit-$as", 'a' => '2099-01-01', 'b' => '2099-01-02', 'pct' => 11, 'yr' => false]]], $m[1] ?? '');

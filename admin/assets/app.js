@@ -7,6 +7,7 @@ const root=document.getElementById('adm');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
 const RCP=((window.SVBOOT||{}).role)==='reception';
+const GST=((window.SVBOOT||{}).role)==='gestion';   // Coordination : logements, excursions, calendriers, prix ; jamais supprimer
 const META={
   acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Mettre cette résidence et tous ses appartements à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
   exc:{tab:'Excursions et attractions',add:'Ajouter une excursion ou une attraction',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
@@ -357,7 +358,7 @@ function edBar(){
   const e=A.ed;if(e.kind==='site')return '';
   const nm=e.kind!=='tarif'&&e.id?(e.before&&(e.before.name||e.before.n))||'':'';
   return '<div class="ed-top'+(nm?' nm':'')+'"><button type="button" data-act="cancel">'+tsvg('back')+(e.kind==='acc'?'Logements':e.kind==='exc'?'Excursions':'Transferts')+'</button>'+(nm?'<h1>'+esc(nm)+'</h1>':'')+'</div>'}
-const binBtn=(e,t)=>e.id&&canStore()&&!(RCP&&e.kind==='acc')?'<div class="ed-bin"><button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre '+t+' à la corbeille</button></div>':'';
+const binBtn=(e,t)=>e.id&&canStore()&&!GST&&!(RCP&&e.kind==='acc')?'<div class="ed-bin"><button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre '+t+' à la corbeille</button></div>':'';
 const dirty=()=>!!A.ed&&A.ed.snap!=null&&(A.busy>0||JSON.stringify(A.ed.d)!==A.ed.snap);
 const leave=()=>dirty()?ask('Quitter sans enregistrer les changements ?','Quitter'):Promise.resolve(true);
 function editor(){
@@ -534,7 +535,7 @@ function draw(){
   root.classList.toggle('ro',!canStore());
   const y=scrollY,old=root.querySelector('.sv-tabs'),tx=old?old.scrollLeft:0,view=A.tab+(A.ed?'/'+A.ed.kind+'/'+(A.ed.id||'new'):''),fresh=draw.view!==view;draw.view=view;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['dp','Disponibilité'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>!RCP||['acc','cal','px','dp'].includes(t[0])).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['dp','Disponibilité'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>GST?['acc','exc','cal','px','dp'].includes(t[0]):(!RCP||['acc','cal','px','dp'].includes(t[0]))).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
    '<div class="sv-body'+((A.tab==='px'||A.tab==='dp')&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='dp'?DSP.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.ed&&A.ed.snap==null)A.ed.snap=JSON.stringify(A.ed.d);
   const tabs=root.querySelector('.sv-tabs'),on=tabs.querySelector('.on');tabs.scrollLeft=tx;   // l'onglet actif reste visible sur téléphone
