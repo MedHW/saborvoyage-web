@@ -5,8 +5,9 @@ declare(strict_types=1);
    la saisie MANUELLE (modifier ou annuler à la place du client) est réservée au propriétaire. La réception et les autres rôles n'ont rien.
    Apparence : assets/dgm.css et assets/dgm.js. Le calendrier et sa carte sont ceux de l'équipe (assets/svcal.js) : un seul pour tout le monde. */
 
-function dgm_role_view(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'viewer'], true) && sup_allows($u, 'resa'); }
-function dgm_role_decide(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager'], true) && dgm_role_view($u); }
+/* Coordination (« gestion », 1-janv., Mohamed) : voit les demandes des clients et les confirme ou les refuse. Modifier ou annuler à la place du client, et tout remboursement, restent au propriétaire. */
+function dgm_role_view(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'viewer', 'gestion'], true) && sup_allows($u, 'resa'); }
+function dgm_role_decide(array $u): bool { return in_array($u['role'] ?? '', ['owner', 'manager', 'gestion'], true) && dgm_role_view($u); }
 function dgm_role_manual(array $u): bool { return ($u['role'] ?? '') === 'owner'; }
 
 /** Toutes les propriétés d'une réservation (valeurs actuelles), y compris celles qui ne se modifient pas ici. */

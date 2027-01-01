@@ -141,5 +141,6 @@ ok(dgm_t('ar', 'ok_title') !== dgm_t('en', 'ok_title') && dgm_t('ar', 'f_a') !==
 /* 10. Rol */
 ok(dgm_role_decide(['role' => 'manager']) && !dgm_role_decide(['role' => 'reception']) && !dgm_role_decide(['role' => 'viewer']), 'decidir: propietario y gestor');
 ok(dgm_role_manual(['role' => 'owner']) && !dgm_role_manual(['role' => 'manager']), 'manual: solo propietario');
+ok(dgm_role_view(['role' => 'gestion']) && dgm_role_decide(['role' => 'gestion']) && !dgm_role_manual(['role' => 'gestion']), 'Coordination: ve y decide las peticiones; no modifica ni anula en lugar del cliente');
 ok(!dgm_role_view(['role' => 'reception']), 'recepción no ve el DGM');
 echo $fail ? "\n$fail FALLO(S)\n" : "\nTodo bien\n"; exit($fail ? 1 : 0);

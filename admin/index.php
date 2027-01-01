@@ -476,6 +476,8 @@ if (str_starts_with($path, '/api/')) {
             $d = json_decode($raw, true);
             if (!is_array($d)) json_out(['error' => 'json'], 400);
             unset($d['id']);
+            $d = pxr_guard($u, $kind, $id, $d, is_array($old) ? $old : null);   // prix que ce rôle ne règle pas : remis tels quels, ou refus
+            if ($d === null) json_out(['error' => 'Ce prix est réservé à la direction.'], 403);
             if ($kind === 'rev') $d = rev_clean($d);
             if ($kind === 'acc') {
                 $gc = geo_clean($d['geo'] ?? null); if ($gc) $d['geo'] = $gc; else unset($d['geo']);

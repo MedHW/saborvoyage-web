@@ -119,12 +119,68 @@ function sup_gate(array $u, string $path): void {
    Ils ouvrent seulement : réservations (lecture, note interne, attribuer un chauffeur), ce qui reste à payer, factures (voir, télécharger),
    véhicules (lecture), appartements (état, problèmes), calendrier (attribuer), Guesser. Tout le reste est refusé par le serveur : comptes, argent encaissé,
    remboursements, avoirs, exports, statistiques, publicité, promos, contenu, recherche globale. */
+/* ---------- Prix modifiables par rôle (1-janv., Mohamed) : un interrupteur par service, réglé par un propriétaire dans Équipe › Qui voit quoi ----------
+   Éteint = la personne garde la fiche (textes, photos) mais le serveur remet les anciens prix, refuse une fiche neuve de ce service et ferme ses tarifs.
+   Propriétaire et direction : tout, toujours. Aujourd'hui seul le rôle Coordination (« gestion ») se règle. */
+const PXR_SVC = ['exc' => 'Excursions', 'att' => 'Attractions', 'acc' => 'Appartements', 'trf' => 'Transferts', 'chauf' => 'Chauffeur privé', 'rent' => 'Location de voitures'];
+const PXR_DEFAULT = ['gestion' => ['exc', 'att', 'acc']];   // « de momento » : excursions, attractions et appartements
+const PXR_EXC_FIELDS = ['p', 'g', 'pe', 'pn', 'promo', 'nocode'];
+function pxr_list(string $role): array {
+    if (!isset(PXR_DEFAULT[$role])) return [];
+    $r = q('SELECT v FROM meta WHERE k=?', ['pxr_' . $role])->fetch(); $j = $r ? json_decode((string)$r['v'], true) : null;
+    return array_values(array_intersect(array_keys(PXR_SVC), is_array($j) ? $j : PXR_DEFAULT[$role]));
+}
+function pxr_can(array $u, string $svc): bool {
+    $role = (string)($u['role'] ?? '');
+    if (!isset(PXR_DEFAULT[$role])) return true;   // les autres rôles gardent leurs propres barrières
+    return in_array($svc, pxr_list($role), true);
+}
+function pxr_exc_svc(?array $d): string { return ($d['t'] ?? '') === 'att' ? 'att' : 'exc'; }
+/** Service dont dépend le calendrier de prix `px` : « x-<id>--u » / « x-<id>-g--u » = excursion ou attraction ; sinon un appartement. */
+function pxr_px_svc(string $id): string {
+    if (!str_starts_with($id, 'x-')) return 'acc';
+    $e = (string)preg_replace('/--u$/', '', substr($id, 2)); $x = doc_get('exc', $e) ?? doc_get('exc', (string)preg_replace('/-g$/', '', $e));
+    return pxr_exc_svc($x);
+}
+/** Document tel qu'il peut être enregistré par ce compte : prix d'origine remis si le service est éteint ; null = refusé. */
+function pxr_guard(array $u, string $kind, string $id, array $d, ?array $old): ?array {
+    if (!isset(PXR_DEFAULT[(string)($u['role'] ?? '')])) return $d;
+    if ($kind === 'exc') {
+        $need = array_unique([pxr_exc_svc($old ?? $d), pxr_exc_svc($d)]); $ok = true; foreach ($need as $sv) $ok = $ok && pxr_can($u, $sv);
+        if ($ok) return $d;
+        if ($old === null) return null;
+        foreach (PXR_EXC_FIELDS as $f) { if (array_key_exists($f, $old)) $d[$f] = $old[$f]; else unset($d[$f]); }
+        if (array_key_exists('t', $old)) $d['t'] = $old['t']; else unset($d['t']);
+        return $d;
+    }
+    if ($kind === 'acc') {
+        if (pxr_can($u, 'acc')) return $d;
+        if ($old === null) return null;
+        $op = []; foreach ((array)($old['units'] ?? []) as $un) if (is_array($un) && isset($un['id'])) $op[(string)$un['id']] = $un;
+        foreach ((array)($d['units'] ?? []) as $i => $un) {
+            if (!is_array($un) || !isset($un['id'], $op[(string)$un['id']])) return null;   // un appartement neuf porte un prix neuf
+            $o = $op[(string)$un['id']]; if (array_key_exists('p', $o)) $d['units'][$i]['p'] = $o['p']; else unset($d['units'][$i]['p']);
+        }
+        return $d;
+    }
+    if ($kind === 'px') return pxr_can($u, pxr_px_svc($id)) ? $d : null;
+    if ($kind === 'tarif' && $id === 'chauf') return pxr_can($u, 'chauf') ? $d : null;
+    if (in_array($kind, ['fleet', 'loc', 'tarif'], true)) return pxr_can($u, 'trf') ? $d : null;
+    return $d;
+}
 function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
     static $get = ['/', '/aujourdhui', '/sur-mesure', '/reservations-externes', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/encaissements/externes', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
         '/guesser', '/guesser/data', '/prix', '/trajets-perso', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
     /* Contenu (1-janv., Mohamed) : Coordination ajoute et modifie logements, excursions et attractions, leurs prix, calendriers et photos. Jamais supprimer ; transferts, textes, réglages, offres flash et promos restent fermés. */
-    if (preg_match('#^/api/doc/(acc|exc|cal|px)/[a-z0-9_-]{1,64}$#i', $path)) return in_array($method, ['GET', 'PUT'], true);
+    if (preg_match('#^/api/doc/(acc|exc|cal|px)/[a-z0-9_-]{1,64}$#i', $path)) return in_array($method, ['GET', 'PUT'], true);   // les prix eux-mêmes : pxr_guard() à l'enregistrement
+    if (preg_match('#^/api/doc/tarif/chauf$#i', $path)) return pxr_can($u, 'chauf') && in_array($method, ['GET', 'PUT'], true);
+    if (preg_match('#^/api/doc/(fleet|loc|tarif)/[a-z0-9_-]{1,64}$#i', $path)) return pxr_can($u, 'trf') && in_array($method, ['GET', 'PUT'], true);   // transferts : seulement si le propriétaire a allumé l'interrupteur ; la courbe reste à la direction
+    /* Modifications (1-janv., Mohamed) : demandes des clients — voir, confirmer, refuser. Saisie manuelle et annulation à la place du client : propriétaire (dgm_role_manual). */
+    if ($path === '/modifications' || $path === '/modifications/calendrier' || $path === '/modifications/cal.json') return $method === 'GET';
+    if (preg_match('#^/modifications/SV-[A-Z0-9]{7}$#', $path)) return $method === 'GET' || ($method === 'POST' && in_array((string)($_POST['do'] ?? ''), ['approve', 'reject'], true));
+    if ($path === '/chauffeur') return pxr_can($u, 'chauf') && in_array($method, ['GET', 'POST'], true);
+    if ($path === '/location') return pxr_can($u, 'rent') && in_array($method, ['GET', 'POST'], true);
     if (preg_match('#^/api/(ical/(sync|block|unblock|import)|upload|media/delete|geo/resolve)$#', $path)) return $method === 'POST';
     if ($path === '/contenu' || $path === '/api/exc-places' || $path === '/api/i18n-dict.js') return $method === 'GET';   // le dictionnaire est celui du site public
     if ($method === 'GET') return in_array($path, $get, true) || (bool)preg_match('#^/reservations/SV-[A-Z0-9]{7}$#', $path) || (bool)preg_match('#^/bureaucratie/facture/(?:TEST-)?[A-Z]+-\d{4}-\d{3,9}(?:\.pdf)?$#', $path);
