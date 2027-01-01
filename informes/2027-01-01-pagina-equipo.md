@@ -17,7 +17,7 @@ Ninguno. Las fotos y los datos del equipo los añadirá Badr en el admin; no est
 
 ## Cómo se ha comprobado
 - Fichas creadas, ordenadas, ocultadas y reabiertas en el admin, en ordenador y en móvil.
-- Página vista en ordenador, tableta y móvil, y en los nueve idiomas. En pantallas de 900 a 1399 px el icono de WhatsApp de la cabecera se oculta para dejar sitio al enlace nuevo; el botón flotante de WhatsApp sigue.
+- Página vista en ordenador, tableta y móvil, y en los nueve idiomas. En algunas anchuras de ordenador pequeñas (900-1023 y 1280-1399 px) el icono de WhatsApp de la cabecera se oculta para dejar sitio al enlace nuevo; el botón flotante de WhatsApp sigue.
 - Permisos comprobados en el servidor con cada rol: escribe la dirección (propietario, y las cuentas antiguas de gestor). Coordination, recepción y cuentas de lectura no pueden crear, cambiar ni borrar; los accesos de la app tampoco. Una persona oculta no llega nunca a la web.
 - `perms_test.php` ampliado con estos casos.
 
