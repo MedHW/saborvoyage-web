@@ -8,7 +8,7 @@ function norm(){
     const all=r.units.flatMap(u=>u.ph||[]);if(!r.cover||!all.includes(r.cover))r.cover=all[0]||'';
     r.units.forEach((u,i)=>{u.ph=u.ph||[];if(!u.id)u.id='u'+(i+1)})});
   SV.exc.forEach(x=>{x.ph=x.ph||[];x.prog=x.prog||[]});
-  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};SV.sg=SV.sg||{rules:[]};SV.rev=SV.rev||[];
+  SV.fleet.forEach(f=>{f.seats=+f.seats||3;f.bags=+f.bags||f.seats});SV.loc=SV.loc||[];SV.tarif=SV.tarif||[];SV.cal=SV.cal||{};SV.px=SV.px||{};SV.sg=SV.sg||{rules:[]};SV.rev=SV.rev||[];SV.crew=SV.crew||[];
 }
 norm();
 let t=0;
@@ -66,7 +66,7 @@ S.dropAsset=async function(ref){
 S.usedRefs=function(){
   const s=new Set();
   SV.acc.forEach(r=>{s.add(r.cover);r.units.forEach(u=>u.ph.forEach(p=>s.add(p)))});
-  SV.exc.forEach(x=>x.ph.forEach(p=>s.add(p)));SV.fleet.forEach(f=>s.add(f.img));s.add(SV.site.hero);s.add(SV.site.logo);s.add(SV.site.greet);(SV.site.slides||[]).forEach(p=>s.add(p));
+  SV.exc.forEach(x=>x.ph.forEach(p=>s.add(p)));SV.fleet.forEach(f=>s.add(f.img));SV.crew.forEach(x=>s.add(x.ph));s.add(SV.site.hero);s.add(SV.site.logo);s.add(SV.site.greet);(SV.site.slides||[]).forEach(p=>s.add(p));
   return s;
 };
 S.downloads={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/calendar'}));a.download=filename;document.body.appendChild(a);a.click();a.remove()}};

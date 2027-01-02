@@ -269,6 +269,28 @@ add({
 "Bureau":["Office","Oficina"],
 "bureau 201":["office 201","oficina 201"],
 "Nous joindre":["Get in touch","Contáctanos"],
+"Équipe":["Team", "Equipo"],
+"L'équipe qui vous conduit":["The team that drives you", "El equipo que le lleva"],
+"Des guides-chauffeurs de chez nous, qui parlent votre langue et connaissent chaque route.":["Our own driver-guides, who speak your language and know every road.", "Guías-chóferes de la casa, que hablan su idioma y conocen cada carretera."],
+"Les portraits de l'équipe arrivent bientôt.":["The team's portraits are coming soon.", "Los retratos del equipo llegarán pronto."],
+"Des visages, des langues, un pays qu'ils connaissent par cœur.":["Faces, languages, a country they know by heart.", "Rostros, idiomas y un país que conocen de memoria."],
+"Voir l'équipe":["Meet the team", "Ver el equipo"],
+"Guide-chauffeur Diamant":["Diamond driver-guide", "Guía-chófer Diamante"],
+"Guide-chauffeur Or":["Gold driver-guide", "Guía-chófer Oro"],
+"Guide-chauffeur Argent":["Silver driver-guide", "Guía-chófer Plata"],
+"Guide-chauffeur Bronze":["Bronze driver-guide", "Guía-chófer Bronce"],
+"Français":["French", "Francés"],
+"Anglais":["English", "Inglés"],
+"Arabe":["Arabic", "Árabe"],
+"Espagnol":["Spanish", "Español"],
+"Allemand":["German", "Alemán"],
+"Italien":["Italian", "Italiano"],
+"Portugais":["Portuguese", "Portugués"],
+"Néerlandais":["Dutch", "Neerlandés"],
+"Russe":["Russian", "Ruso"],
+"Chinois":["Chinese", "Chino"],
+"Japonais":["Japanese", "Japonés"],
+"Coréen":["Korean", "Coreano"],
 "Réserver en confiance":["Book with confidence","Reserva con confianza"],
 "Paiement sécurisé Payzone, 3-D Secure":["Secure Payzone payment, 3-D Secure","Pago seguro Payzone, 3-D Secure"],
 "Conditions générales de vente":["Terms and conditions","Condiciones generales de venta"],
@@ -875,4 +897,5 @@ const rules=[
            w([[/très grand lit double/g,'cama extragrande'],[/grand lit double/g,'cama de matrimonio grande'],[/lit double/g,'cama de matrimonio'],[/lits simples/g,'camas individuales'],[/lit simple/g,'cama individual'],[/lits superposés/g,'literas'],[/lit superposé/g,'litera'],[/canapés-lits/g,'sofás cama'],[/canapé-lit/g,'sofá cama'],[/Lits confortables/g,'Camas cómodas'],[/\s*:\s*/g,': '],[/Chambre/g,' · Dormitorio'],[/Salon/g,' · Salón'],[/ et /g,' y '],[/^ · /,''],[/\s+·/g,' ·']])]}]
 ];
 rules.forEach(r=>rule(r[0],r[1]));
+rule(/^(\d+) ans$/,m=>[m[1]+' years old',m[1]+' años']);   /* page Équipe */
 })();

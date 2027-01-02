@@ -119,6 +119,18 @@ ok($gg->put("$A/api/doc/acc/casa-coordi", ['n' => 'Casa de Coordination', 'units
 ok($gg->go("$A/api/doc/px/casa-coordi--u1")[0] !== 403 && $gg->put("$A/api/doc/px/casa-coordi--u1", ['days' => [], 'seasons' => []], $tkg)[0] === 200, 'gestion · calendario de precios abierto');
 $dc = $gg->del("$A/api/doc/exc/nueva-coordi", $tkg);
 ok($dc === 403 && doc_get('exc', 'nueva-coordi') !== null, "gestion · no borra contenido ($dc)");
+/* Página Equipo del sitio (1-ene, Badr): solo dirección escribe; una persona oculta no sale nunca en el catálogo público; campos desconocidos fuera */
+$cj = admin('jefe'); $ctk = $cj->csrf("$A/account"); $crew = fn(string $fn, array $x = []) => $x + ['fn' => $fn, 'ln' => 'Prueba', 'age' => 34, 'l' => ['ar', 'fr', 'xx'], 'lv' => 'diamant', 'ph' => 'a:' . str_repeat('ab', 10)];
+ok($cj->put("$A/api/doc/crew/visible", $crew('Visible', ['tel' => '0600000000', 'ph' => '"><script>']), $ctk)[0] === 200 && doc_get('crew', 'visible') == ['o' => 0, 'fn' => 'Visible', 'ln' => 'Prueba', 'age' => 34, 'l' => ['fr', 'ar'], 'lv' => 'diamant', 'ph' => ''], 'equipo · dirección guarda y el servidor deja solo campos conocidos');
+ok($cj->put("$A/api/doc/crew/oculta", $crew('Ocultisima', ['off' => true]), $ctk)[0] === 200 && !empty(doc_get('crew', 'oculta')['off']), 'equipo · ficha oculta');
+ok($cj->put("$A/api/doc/crew/vacia", ['age' => 30], $ctk)[0] === 400 && doc_get('crew', 'vacia') === null, 'equipo · sin nombre no se guarda');
+$cat = json_encode(catalogue(), JSON_UNESCAPED_UNICODE); ok(str_contains($cat, 'Visible') && !str_contains($cat, 'Ocultisima') && array_column(json_decode($cat, true)['crew'], 'id') === ['visible'], 'equipo · el catálogo público solo lleva a las personas visibles');
+foreach (['gest', 'recep', 'lector', 'soloresa', 'nada'] as $as) { $nv = admin($as); $tk0 = $nv->csrf("$A/account") ?: $nv->csrf("$A/contenu");
+    ok($nv->put("$A/api/doc/crew/visible", $crew('Cambiada'), $tk0)[0] === 403 && $nv->put("$A/api/doc/crew/nueva", $crew('Nueva'), $tk0)[0] === 403 && $nv->del("$A/api/doc/crew/visible", $tk0) === 403 && doc_get('crew', 'visible')['fn'] === 'Visible' && doc_get('crew', 'nueva') === null, "equipo · $as no crea, cambia ni borra");
+    if ($as !== 'lector') ok(!str_contains($nv->go("$A/contenu")[1], 'Ocultisima'), "equipo · $as no recibe las fichas"); }
+foreach (['chofer', 'coordi'] as $as) { $nv = web($as); ok($nv->put("$A/api/doc/crew/visible", $crew('Cambiada'), 'x')[0] !== 200 && doc_get('crew', 'visible')['fn'] === 'Visible', "equipo · $as (app) no escribe"); }
+ok($cj->del("$A/api/doc/crew/oculta", $ctk) === 200 && doc_get('crew', 'oculta') === null && doc_title('crew', $crew('Ana'), 'x') === 'Ana Prueba', 'equipo · dirección borra (a la papelera)');
+doc_del('crew', 'visible');
 foreach (['chauf', 'rent', 'prix'] as $rf) if (is_file("$root/src/$rf.php")) require_once "$root/src/$rf.php";
 /* Modifications para Coordination (1-ene, Mohamed): ve las peticiones de los clientes y las confirma o rechaza; modificar o anular en lugar del cliente sigue siendo del propietario */
 foreach (['dgm', 'dgm_views'] as $rf) require_once "$root/src/$rf.php"; dgm_schema();
