@@ -37,6 +37,7 @@ function n3_tree(array $u): array {
         ]],
         ['prix', 'Prix', [
             ['Prix', [$t('/prix', 'Prix')]],
+            ['Trajets', [$t('/trajets-perso', 'Trajets personnalisés')]],
             ['Appartements', [$t('/appartements', 'Appartements', 0, function_exists('clean_route'))]],
             ['Véhicules', [$t('/vehicules', 'Véhicules', 0, $own || $role === 'gestion')]],
             ['Contenu', [$t('/contenu', 'Contenu du site', 0, $role === 'gestion'), $t('/chauffeur', 'Chauffeur privé', 0, $role === 'gestion'), $t('/location', 'Location de voitures', 0, $role === 'gestion')]],   // Coordination : logements, excursions et leurs prix (1-janv.)

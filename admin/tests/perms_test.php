@@ -12,7 +12,7 @@ file_put_contents($conf, '<?php return ' . var_export(['dsn' => getenv('SV_DSN')
 $srv = [];
 register_shutdown_function(function () use ($conf, &$srv, $tmp) { @unlink($conf); foreach ($srv as $s) proc_terminate($s); foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($tmp, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) $f->isDir() ? @rmdir((string)$f) : @unlink((string)$f); @rmdir($tmp); });
 foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'stats', 'avis'] as $f) require_once "$root/src/$f.php";
-foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'vehicle', 'tgdrv', 'cv'] as $f) require_once "$root/src/$f.php";
+foreach (['notify', 'support', 'passkey', 'teamcal', 'app', 'vehicle', 'tgdrv', 'cv', 'trajets'] as $f) require_once "$root/src/$f.php";
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $fail = 0; $n = 0;
 function ok(bool $c, string $w): void { global $fail, $n; $n++; if (!$c) { $fail++; echo " FAIL $w\n"; } elseif (getenv('SV_V')) echo "  ok  $w\n"; }
 
@@ -264,6 +264,22 @@ foreach (['gestor' => admin('gestor'), 'gest' => $gg, 'recep' => admin('recep'),
 $vb->go("$A/voir-comme", ['csrf' => 'malo']); ok(!str_contains($vb->go("$A/")[1], 'Vue Gestion'), 'vista · sin token no se activa');
 [$cv] = $vb->go("$A/voir-comme", ['csrf' => $vt]); [, $hv] = $vb->go("$A/"); ok($cv === 303 && str_contains($hv, 'Vue Gestion') && str_contains($hv, 'lecture seule') && str_contains($hv, '/voir-comme/fin'), 'vista · el propietario la activa y se ve la banda para salir');
 foreach (['/stats', '/users', '/promos', '/ads', '/clients', '/trash', '/notifications', '/reservations.csv', '/gains'] as $pv) ok($vb->go($A . $pv)[0] !== 200, "vista · $pv cerrado como para Gestion");
+/* Trajets personnalisés : misma lista en dirección y Coordination; Coordination solo cambia precios y solo con el interruptor encendido */
+$tp = function () { $c = doc_get('tarif', 'conf') ?? []; $c['special'] = [['from' => ['t' => 'city', 'v' => 'Agadir'], 'to' => ['t' => 'city', 'v' => 'Essaouira'], 'price' => 800, 'both' => true, 'on' => true]]; doc_put('tarif', 'conf', $c, 'test'); nt_meta_set('pxr_gestion', json_encode(['exc', 'att', 'acc'])); };
+$tp(); $sg = trp_sig(trp_rules()[0]); $ow = admin('jefe'); $tq = fn($w) => $w->csrf("$A/account");
+[$c1, $h1] = $ow->go("$A/trajets-perso"); [$c2, $h2] = $gg->go("$A/trajets-perso");
+ok($c1 === 200 && $c2 === 200 && str_contains($h1, 'Essaouira') && str_contains($h2, 'Essaouira') && str_contains($h2, '800'), 'trayectos · dirección y Coordination ven la misma lista');
+ok(!str_contains($h2, 'name="price"') && !str_contains($h2, 'value="del"') && str_contains($h1, 'value="del"'), 'trayectos · con el interruptor apagado Coordination solo lee');
+foreach (['recep', 'lector', 'nada'] as $as) ok(admin($as)->go("$A/trajets-perso")[0] !== 200, "trayectos · $as no entra");
+$gt = $tq($gg); ok($gg->go("$A/trajets-perso", ['csrf' => $gt, 'do' => 'price', 'sig' => $sg, 'price' => 900])[0] === 403 && trp_rules()[0]['price'] === 800, 'trayectos · Coordination no cambia el precio con el interruptor apagado (servidor)');
+nt_meta_set('pxr_gestion', json_encode(['exc', 'att', 'acc', 'trf']));
+ok(str_contains($gg->go("$A/trajets-perso")[1], 'name="price"') && !str_contains($gg->go("$A/trajets-perso")[1], 'value="del"'), 'trayectos · interruptor encendido: Coordination ve campos de precio, no borrar');
+$gg->go("$A/trajets-perso", ['csrf' => $gt, 'do' => 'price', 'sig' => $sg, 'price' => 900]); ok(trp_rules()[0]['price'] === 900, 'trayectos · con el interruptor encendido cambia el precio');
+foreach ([['do' => 'del', 'sig' => $sg], ['do' => 'on', 'sig' => $sg], ['do' => 'add', 'fk' => 'city', 'fv' => 'Fès', 'tk' => 'city', 'tv' => 'Rabat', 'price' => 400]] as $bd) $gg->go("$A/trajets-perso", ['csrf' => $gt] + $bd);
+ok(count(trp_rules()) === 1 && trp_rules()[0]['on'] , 'trayectos · Coordination no borra, no desactiva ni añade');
+$vb2 = admin('jefe'); $vb2->go("$A/voir-comme", ['csrf' => $vb2->csrf("$A/account")]); $gt2 = $vb2->csrf("$A/account");
+$vb2->go("$A/trajets-perso", ['csrf' => $gt2, 'do' => 'price', 'sig' => $sg, 'price' => 1200]); ok(trp_rules()[0]['price'] === 900, 'trayectos · en «Voir comme Gestion» no se escribe nada');
+$tp();
 foreach (['/reservations', "/reservations/$rT", '/aujourdhui', '/prix', '/encaissements', '/appartements'] as $pv) ok($vb->go($A . $pv)[0] === 200, "vista · $pv abre como Gestion");
 $tkv = $vb->csrf("$A/prix"); $pvv = $pu();
 foreach ([['/prix', ['do' => 'price', 'key' => 'acc:majorelle:u1', 'price' => $pvv + 10]], ['/prix', ['do' => 'pct', 'pct' => 400]], ["/reservations/$rT", ['do' => 'note', 'note' => 'desde vista']], ["/reservations/$rT", ['do' => 'cancel']], ['/appartements/fiche?k=majorelle--u1', ['do' => 'issue', 'note' => 'desde vista']], ['/users/new', ['do' => 'x']]] as [$pp, $bd]) ok($vb->go($A . $pp, $bd + ['csrf' => $tkv])[0] === 403, "vista · POST $pp rechazado (solo lectura)");

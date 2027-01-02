@@ -413,7 +413,7 @@ function short_fare(array $conf, string $c1, bool $inter, float $km, bool $airpo
 /** Prix fixe d'un trajet spécial (même prix pour tous les véhicules), ou null. La ville d'un point et les lieux viennent des coordonnées, jamais du texte envoyé par le navigateur. */
 /** Un extrémité de trajet (ville entière ou lieu du catalogue) correspond-elle à ce point ? $city = ville du point (city_of). */
 function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
-    if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city;
+    if ($e['t'] === 'city') return $city !== '' && norm_txt($e['v']) === $city && !at_airport($la, $ln);   /* « Agadir » = la ville SANS son aéroport : un départ à l'aéroport ne prend jamais le prix d'une règle de ville (et inversement) */
     if ($e['t'] === 'gid') { $ll = google_place_lookup($e['v']); return is_array($ll) && count($ll) === 2 && meters_between($la, $ln, $ll[0], $ll[1]) <= 400; }   /* coordonnées vérifiées par le serveur (cache puis Google) */
     $b = loc_base()[$e['v']] ?? null;
     return $b && haversine_km([$la, $ln], [$b['lat'], $b['lng']]) / 1.3 <= 3;
@@ -421,7 +421,9 @@ function tarif_end_at(array $e, float $la, float $ln, string $city): bool {
 function special_rule(array $conf, float $la1, float $ln1, float $la2, float $ln2): ?array {
     if (!$conf['special']) return null;
     $c1 = norm_txt(city_of($la1, $ln1)); $c2 = norm_txt(city_of($la2, $ln2));
-    foreach ($conf['special'] as $r) {
+    /* les règles qui visent un aéroport ou un lieu passent avant celles d'une ville entière (un point à 1-3 km de l'aéroport peut répondre aux deux) */
+    $sp = $conf['special']; usort($sp, fn($a, $b) => (int)($a['from']['t'] === 'city' && $a['to']['t'] === 'city') <=> (int)($b['from']['t'] === 'city' && $b['to']['t'] === 'city'));
+    foreach ($sp as $r) {
         if (!$r['on']) continue;
         if (tarif_end_at($r['from'], $la1, $ln1, $c1) && tarif_end_at($r['to'], $la2, $ln2, $c2)) return $r;
         if ($r['both'] && tarif_end_at($r['from'], $la2, $ln2, $c2) && tarif_end_at($r['to'], $la1, $ln1, $c1)) return $r;

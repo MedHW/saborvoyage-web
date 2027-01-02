@@ -4,7 +4,7 @@ declare(strict_types=1);
 const SUP_SECTIONS = ['resa' => 'Réservations et clients', 'stats' => 'Statistiques', 'contenu' => 'Contenu du site', 'promos' => 'Codes promo', 'factures' => 'Factures', 'calendriers' => 'Calendrier et synchronisation', 'telegram' => 'Avis Telegram', 'paiement' => 'Moyens de paiement', 'trash' => 'Corbeille'];
 /** Section d'une adresse. '' = toujours permise (compte, déconnexion). Tout ce qui n'est pas listé ici est réservé aux comptes sans restriction (voir sup_gate). */
 function sup_section_of(string $path): string {
-    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/location' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/prix' => '#dir', '/sur-mesure' => '#dir', '/aujourdhui' => '#dir', '/accueil' => '#dir', '/appartements' => '#dir', '/partenaires' => '#dir', '/encaissements' => '#dir', '/notifications' => '#owner', '/ads' => '#dir', '/avis-clients' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
+    static $map = ['/' => 'resa', '/reservations' => 'resa', '/clients' => 'resa', '/stats' => 'stats', '/contenu' => 'contenu', '/chauffeur' => 'contenu', '/location' => 'contenu', '/a-venir' => '#team', '/taches' => '#team', '/api/tasks' => '#team', '/suivi' => '#dir', '/prix' => '#dir', '/trajets-perso' => '#dir', '/sur-mesure' => '#dir', '/aujourdhui' => '#dir', '/accueil' => '#dir', '/appartements' => '#dir', '/partenaires' => '#dir', '/encaissements' => '#dir', '/notifications' => '#owner', '/ads' => '#dir', '/avis-clients' => '#dir', '/api' => 'contenu', '/promos' => 'promos', '/modifications' => 'resa', '/reservations-externes' => 'resa', '/ambassadeurs' => 'promos', '/bureaucratie' => 'factures',
         '/calendriers' => 'calendriers', '/synchronisation' => 'calendriers', '/telegram' => 'telegram', '/moyens-paiement' => 'paiement', '/trash' => 'trash', '/account' => '', '/logout' => '', '/recherche' => '', '/users' => '#owner', '/log' => '#owner'];
     if ($path === '/') return 'resa';
     foreach ($map as $k => $sec) if ($k !== '/' && ($path === $k || str_starts_with($path, $k . '/') || str_starts_with($path, $k . '.'))) return $sec;
@@ -171,7 +171,7 @@ function pxr_guard(array $u, string $kind, string $id, array $d, ?array $old): ?
 function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (($u['role'] ?? '') !== 'gestion') return true;
     static $get = ['/', '/aujourdhui', '/sur-mesure', '/reservations-externes', '/api/lieux', '/reservations', '/encaissements', '/encaissements/payzone', '/encaissements/hors-payzone', '/encaissements/externes', '/bureaucratie', '/bureaucratie/factures', '/vehicules', '/appartements', '/appartements/fiche',
-        '/guesser', '/guesser/data', '/prix', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
+        '/guesser', '/guesser/data', '/prix', '/trajets-perso', '/calendriers', '/calendriers/cal.json', '/calendriers/occ.json', '/calendriers/ver.json', '/calendriers/next.json', '/reservations/delegations.json', '/account', '/logout'];
     /* Contenu (1-janv., Mohamed) : Coordination ajoute et modifie logements, excursions et attractions, leurs prix, calendriers et photos. Jamais supprimer ; transferts, textes, réglages, offres flash et promos restent fermés. */
     if (preg_match('#^/api/doc/(acc|exc|cal|px)/[a-z0-9_-]{1,64}$#i', $path)) return in_array($method, ['GET', 'PUT'], true);   // les prix eux-mêmes : pxr_guard() à l'enregistrement
     if (preg_match('#^/api/doc/tarif/chauf$#i', $path)) return pxr_can($u, 'chauf') && in_array($method, ['GET', 'PUT'], true);
@@ -192,6 +192,7 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if ($path === '/sur-mesure') return true;   // ancienne adresse des liens : vérifié dans quo_page()
     if ($path === '/reservations-externes') return $do === 'close' || ($do === 'create' && ($_POST['pay'] ?? '') === 'lien');   // liens de paiement seulement, jamais une réservation réglée hors ligne
     if ($path === '/prix') return in_array($do, ['price', 'pause', 'resume'], true);
+    if ($path === '/trajets-perso') return $do === 'price';   // Coordination : seulement les prix, et seulement si la direction a allumé l'interrupteur (vérifié dans trp_do)
     if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;
     if ($path === '/appartements/fiche') return in_array($do, ['solve', 'task', 'block', 'mark_ready', 'mark_clean', 'issue'], true);
     if ($path === '/appartements/tache') return in_array($do, ['assign', 'void'], true);

@@ -43,6 +43,8 @@ jobs:
         run: php admin/tests/transfer_places.php
       - name: Supplément hôtels de luxe (transferts)
         run: php admin/tests/lux_test.php && node tests/lux-parity.js
+      - name: Trajets personnalisés (ville ≠ aéroport, droits)
+        run: php admin/tests/trajets_perso_test.php
       - name: Courbe de prix des transferts
         run: php admin/tests/curve_test.php && node tests/curve-parity.js
       - name: Offres flash (prix du serveur, droits, même prix que le site)
