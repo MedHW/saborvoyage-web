@@ -31,7 +31,7 @@ function n3_tree(array $u): array {
         ['res', 'Réservations', [
             ['Réservations', [$t('/reservations', 'Réservations', $n('/reservations', 'nav_todo'))]],
             ['Modifications', [$t('/modifications', 'Modifications', $n('/modifications', fn() => function_exists('dgm_pending_count') ? dgm_pending_count() : 0), function_exists('dgm_page'))]],
-            ['Externes', [$t('/reservations-externes', 'Externes', 0, function_exists('dcr_page'))]],
+            ['Externes', [$t('/reservations-externes', 'Externes', 0, function_exists('dcr_page')), $t('/sur-mesure', 'Liens de paiement', 0, function_exists('quo_page') && function_exists('quo_role') && quo_role($u))]],
             ['Clients', [$t('/clients', 'Fiches'), $t('/avis-clients', 'Avis', $n('/avis-clients', fn() => function_exists('cv_counts') ? cv_counts()['hold'] : 0))]],
             ['Essais', [$t('/essais', 'Essais', 0, $own && essai_env())]],
         ]],
@@ -66,7 +66,7 @@ function n3_tree(array $u): array {
         ['ventes', 'Ventes', [
             ['Réservations', [$t('/reservations', 'Toutes', $rcp ? 0 : $n('/reservations', 'nav_todo')),
                 $t('/modifications', 'Modifications', $n('/modifications', fn() => function_exists('dgm_pending_count') ? dgm_pending_count() : 0), function_exists('dgm_page')),
-                $t('/reservations-externes', 'Externes', 0, function_exists('dcr_page')), $t('/essais', 'Essais', 0, $own && essai_env())]],
+                $t('/reservations-externes', 'Externes', 0, function_exists('dcr_page')), $t('/sur-mesure', 'Liens de paiement', 0, function_exists('quo_page') && function_exists('quo_role') && quo_role($u)), $t('/essais', 'Essais', 0, $own && essai_env())]],
             ['Clients', [$t('/clients', 'Fiches'), $t('/avis-clients', 'Avis', $n('/avis-clients', fn() => function_exists('cv_counts') ? cv_counts()['hold'] : 0))]],
         ]],
         ['offre', 'Offre', [

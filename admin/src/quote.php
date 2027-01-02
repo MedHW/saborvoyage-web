@@ -124,23 +124,23 @@ function quo_rows(int $only = 0, int $skip = 0): string {
         $rows .= '<li class="qu-r' . ($only ? ' new' : '') . ($s === 'off' || $s === 'late' ? ' dim' : '') . '"><div class="qu-t"><b>' . h($d['from']['name'] . ' → ' . $d['to']['name']) . '</b><span>' . h(fdate((string)$d['date']) . ', ' . $d['time'] . ' · ' . $d['passengers'] . ' pers.' . ($pd ? ' · ' . $pd['customer_name'] : '')) . '</span></div>'
             . '<strong>' . h(quo_mad((int)$o['price_c'])) . ' MAD</strong><span class="tg ' . $ST[$s][1] . '">' . $ST[$s][0] . '</span>'
             . ($s === 'open' ? '<div class="qu-a"><code>' . h(preg_replace('#^https?://#', '', $url)) . '</code><button type="button" class="sv-btn" data-copy="' . h($url) . '">Copier le lien</button><a class="sv-btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' . rawurlencode(quo_msg($o)) . '">WhatsApp</a>'
-                . '<form method="post" action="/reservations-externes?p=lien" data-c="Retirer ce lien ? Le client ne pourra plus payer."><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="close"><input type="hidden" name="id" value="' . (int)$o['id'] . '"><button class="sv-btn ghost">Retirer</button></form></div>'
+                . '<form method="post" action="/sur-mesure" data-c="Retirer ce lien ? Le client ne pourra plus payer."><input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="do" value="close"><input type="hidden" name="id" value="' . (int)$o['id'] . '"><button class="sv-btn ghost">Retirer</button></form></div>'
               : ($pd ? '<div class="qu-a"><a class="sv-btn ghost" href="/reservations/' . h((string)$pd['ref']) . '">Voir la réservation</a></div>' : '')) . '</li>';
     }
     return $rows === '' ? '' : '<ul class="qu-l">' . $rows . '</ul>';
 }
 /** POST « créer un lien » ou « retirer un lien » : quo_create() et quo_close() revérifient le rôle. Retourne l'erreur à afficher, sinon redirige. */
 function quo_post(array $in, array $u): string {
-    $go = function (?string $ok, ?string $er = null, int $id = 0) { rs_flash($ok, $er); if ($id) $_SESSION['quo_new'] = $id; header('Location: /reservations-externes?p=lien', true, 303); exit; };
+    $go = function (?string $ok, ?string $er = null, int $id = 0) { rs_flash($ok, $er); if ($id) $_SESSION['quo_new'] = $id; header('Location: /sur-mesure', true, 303); exit; };
     if (($in['do'] ?? '') === 'close') { quo_close((int)($in['id'] ?? 0), $u) ? $go('Lien retiré. Il n\'affiche plus le trajet.') : $go(null, 'Ce lien ne peut plus être retiré.'); }
     $once = is_string($in['once'] ?? null) ? $in['once'] : ''; $seen = $_SESSION['quo_once'] ?? [];
     if ($once !== '' && isset($seen[$once])) $go('Lien créé.', null, (int)$seen[$once]);   // double clic
     try { $o = quo_create($in, $u); } catch (BookingError $e) { return $e->getMessage(); }
     $_SESSION['quo_once'] = array_slice($seen + [$once => (int)$o['id']], -20, null, true); $go('Lien créé.', null, (int)$o['id']);
 }
-/** Ancienne adresse /sur-mesure : la page est maintenant « Réservations externes ». Un formulaire resté ouvert dans un onglet fonctionne encore. */
+/** /sur-mesure : liens de paiement en ligne (ce n'est pas une réservation externe : le client paie par Payzone). */
 function quo_page(array $u, string $method): never {
     if (!quo_role($u)) { http_response_code(403); shell($u, '', 'Accès refusé', '<div class="rs"><h1>Accès refusé</h1><p>Votre rôle ne permet pas d\'ouvrir cette page.</p></div>'); }
-    if ($method !== 'POST') { header('Location: /reservations-externes?p=lien', true, 302); exit; }
-    $_POST['pay'] = 'lien'; $_POST['do'] = ($_POST['do'] ?? '') === 'close' ? 'close' : 'create'; dcr_page($u);
+    if ($method === 'POST') { $_POST['pay'] = 'lien'; $_POST['do'] = ($_POST['do'] ?? '') === 'close' ? 'close' : 'create'; }
+    dcr_page($u, 'link');
 }

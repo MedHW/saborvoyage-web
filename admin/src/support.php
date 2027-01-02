@@ -190,7 +190,7 @@ function gst_page(array $u, string $path, string $method = 'GET'): bool {
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/chauffeur$#', $path)) return true;
     if (preg_match('#^/reservations/SV-[A-Z0-9]{7}/tiers$#', $path)) return in_array($do, ['set', 'undo'], true);   // géré par un tiers : vérifié dans third_api()
     if ($path === '/sur-mesure') return true;   // ancienne adresse des liens : vérifié dans quo_page()
-    if ($path === '/reservations-externes') return $do === 'close' || ($do === 'create' && ($_POST['pay'] ?? '') === 'lien');   // liens de paiement seulement, jamais une réservation réglée hors ligne
+    if ($path === '/reservations-externes') return in_array($do, ['close', 'create'], true);   // créer une réservation externe ou un lien (1-janv. : même écran que la direction) ; jamais annuler, refusé dans dcr_page()
     if ($path === '/prix') return in_array($do, ['price', 'pause', 'resume'], true);
     if ($path === '/calendriers/assign' || $path === '/guesser/event' || $path === '/account') return true;
     if ($path === '/appartements/fiche') return in_array($do, ['solve', 'task', 'block', 'mark_ready', 'mark_clean', 'issue'], true);
