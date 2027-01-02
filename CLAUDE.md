@@ -5,9 +5,10 @@
 Este repositorio es **público** y contiene la web real de Sabor Voyage. Léelo entero antes de tocar nada.
 
 ## Dónde se trabaja
-- Nunca en `main`. Crea una rama `badr/<tema>` desde `main`, pruébala en la rama `essai` (entorno de pruebas) y abre un PR a `main` solo cuando Mohamed lo haya visto.
-- No fusiones nada en `main`. Si hay que fusionar, se lo pides a Mohamed.
-- Nunca toques accesos, sesiones, roles, login, ni el admin o la app sin probar antes con cada rol (dirección, recepción, chófer), también en la pestaña Admin de la app. Los permisos se comprueban en el servidor, no solo ocultando botones. Ante la duda, no avances.
+- Nunca empujes directo a `main` (está protegida). Crea una rama `badr/<tema>` desde `main`, pruébala en local y abre un PR a `main`.
+- **Badr publica él mismo:** cuando `db-smoke` e `informe` estén en verde, fusiona el PR (squash). No hace falta pedir permiso a Mohamed ni esperar su visto bueno; es decisión suya (1-ene-2027). Si un check está en rojo, arréglalo; no lo saltes ni lo debilites.
+- Lo que fusionas se publica solo en la web real a los pocos minutos. Essai ejecuta el mismo código, así que no sirve para probar antes: prueba en local.
+- Puedes cambiar cualquier parte, también pagos y permisos, sin que Mohamed apruebe antes; por eso la responsabilidad de probar es tuya. Nunca fusiones un cambio de accesos, sesiones, roles, login, admin o app sin probar antes con cada rol (dirección, recepción, chófer), también en la pestaña Admin de la app. Los permisos se comprueban en el servidor, no solo ocultando botones. Ante la duda, no avances.
 
 ## Informe obligatorio
 Todo lo que hagas, aunque sea pequeño, deja un informe en `informes/AAAA-MM-DD-tema.md`, copiando `informes/PLANTILLA.md`. Va **en el mismo PR o push** que el cambio. Lo lee Mohamed, que no programa: palabras sencillas, sin jerga. Debe decir qué se hizo, por qué, cómo se comprobó, cómo deshacerlo y qué queda pendiente. Un PR de Badr sin informe no se puede fusionar (lo comprueba GitHub).

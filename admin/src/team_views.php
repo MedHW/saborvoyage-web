@@ -190,6 +190,9 @@ function tm_role_matrix(): array {
     $calsOf = fn(array $u) => array_map(fn($k) => TC_CALS[$k], tc_user_cals($u));
     $m = [];
     $m['admin'] = [TM_GROUPS['admin'][0], TM_GROUPS['admin'][1], tm_probe_admin(['role' => 'owner']), array_merge($tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'mohamed']), []), $calsOf(['role' => 'boss']), 'Seul rôle qui voit tout. Seul à voir Équipe et Journal, à créer des comptes et à modifier les droits.'];
+    $gu = ['role' => 'gestion']; $ga = []; foreach (TM_AREAS as [$label, $path]) if (gst_page($gu, $path)) $ga[] = $label === 'Contenu du site' ? 'Contenu du site (logements, excursions, attractions)' : $label;
+    foreach (['/aujourdhui' => 'Aujourd\'hui', '/prix' => 'Prix et pauses', '/encaissements' => 'Ce qui reste à payer', '/appartements' => 'Appartements', '/vehicules' => 'Véhicules (lecture)', '/chauffeur' => 'Chauffeur privé', '/location' => 'Location de voitures'] as $path => $label) if (gst_page($gu, $path)) $ga[] = $label;
+    $m['gestion'] = [TM_GROUPS['gestion'][0], TM_GROUPS['gestion'][1], $ga, $tabsOf(['role' => 'coord', 'level' => TWIN_GESTION_APP['level'], 'cals' => TWIN_GESTION_APP['cals'], 'tasks' => TWIN_GESTION_APP['tasks'], 'cico' => TWIN_GESTION_APP['cico'], 'username' => 'x.app']), $calsOf(['role' => 'coord', 'cals' => TWIN_GESTION_APP['cals']]), 'Un seul identifiant pour l\'administration et l\'application. Ne supprime rien ; ni comptes, ni statistiques, ni encaissements en main. Les prix qu\'il peut changer se règlent ci-dessus.'];
     $m['manager'] = ['Gestionnaire (compte admin)', 'Ancien rôle : tout sauf Équipe et Journal.', tm_probe_admin(['role' => 'manager']), [], [], 'Peut modifier les réservations et le contenu ; ne gère pas les comptes.'];
     $m['support'] = [TM_GROUPS['support'][0], TM_GROUPS['support'][1], ['Au choix, section par section (fiche de la personne)'], [], [], 'Ne modifie rien : lecture seule, y compris exports et recherche.'];
     $m['reception'] = [TM_GROUPS['reception'][0], TM_GROUPS['reception'][1], tm_probe_admin(['role' => 'reception', 'scope' => '']), $tabsOf(['role' => 'boss', 'level' => 'edit', 'username' => 'x.app']), $calsOf(['role' => 'boss']), 'Se connecte une seule fois (même identifiant dans l\'administration et dans l\'application). Les options Réservations et Statistiques (lecture) sont à activer sur sa fiche.'];
@@ -203,6 +206,19 @@ function tm_role_matrix(): array {
     $m['tours'] = [TM_GROUPS['tours'][0], TM_GROUPS['tours'][1], [], $tabsOf(['role' => 'tours', 'scope' => '*']), $calsOf(['role' => 'tours']), 'Lecture seule, uniquement les excursions qui lui sont confiées.'];
     return $m;
 }
+/** « Prix modifiables » d'un rôle : un interrupteur par service. Seul un propriétaire les change ; le serveur les applique (pxr_can / pxr_guard). */
+function tm_pxr_block(array $u, string $k): string {
+    $own = ($u['role'] ?? '') === 'owner';
+    $css = '<style>.pxr{margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}.pxr h3{margin:0 0 2px;font-size:15px}.pxr>p{margin:0 0 8px;color:var(--mute);font-size:13px}.pxr ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 22px}.pxr li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-bottom:1px solid var(--line)}.pxr li span{font-size:15px}.pxr form{margin:0;display:flex}'
+         . '.pxr-sw{appearance:none;-webkit-appearance:none;border:0;padding:0;width:51px;height:31px;border-radius:31px!important;background:#d1d1d6;position:relative;cursor:pointer;transition:background .2s;flex:none}.pxr-sw i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%!important;background:#fff;box-shadow:0 2px 4px #0003;transition:transform .2s}.pxr-sw[aria-checked=true]{background:#34c759}.pxr-sw[aria-checked=true] i{transform:translateX(20px)}.pxr-sw:disabled{opacity:.55;cursor:default}.pxr-sw:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}</style>';
+    $sw = fn(string $sv, string $lab, bool $on, bool $can) => '<li><span>' . h($lab) . '</span>' . ($can
+        ? '<form method="post" action="/users/roles">' . tm_hidden('pxr', ['role' => $k, 'svc' => $sv, 'on' => $on ? '0' : '1']) . '<button class="pxr-sw rr" role="switch" aria-checked="' . ($on ? 'true' : 'false') . '" aria-label="' . h($lab) . ' : prix modifiables"><i></i></button></form>'
+        : '<button type="button" class="pxr-sw rr" role="switch" aria-checked="' . ($on ? 'true' : 'false') . '" aria-label="' . h($lab) . '" disabled><i></i></button>') . '</li>';
+    if ($k === 'admin') { $rows = ''; foreach (PXR_SVC as $sv => $lab) $rows .= $sw($sv, $lab, true, false); return $css . '<div class="pxr"><h3>Prix modifiables</h3><p>Le propriétaire règle tous les prix.</p><ul>' . $rows . '</ul></div>'; }
+    if (!isset(PXR_DEFAULT[$k])) return '';
+    $list = pxr_list($k); $rows = ''; foreach (PXR_SVC as $sv => $lab) $rows .= $sw($sv, $lab, in_array($sv, $list, true), $own);
+    return $css . '<div class="pxr"><h3>Prix modifiables</h3><p>Allumé : ce rôle change les prix de ce service. Éteint : il garde la fiche, pas les prix.</p><ul>' . $rows . '</ul></div>';
+}
 function tm_roles_page(array $u): never {
     $mat = tm_role_matrix(); $mem = [];
     foreach (q('SELECT * FROM users WHERE active=1 ORDER BY id')->fetchAll() as $r) $mem[$r['role'] === 'viewer' ? 'support' : ($r['role'] === 'reception' ? 'reception' : ($r['role'] === 'gestion' ? 'gestion' : ($r['role'] === 'manager' ? 'manager' : 'admin')))][] = trim((string)$r['name']) !== '' ? (string)$r['name'] : (string)$r['username'];
@@ -211,11 +227,11 @@ function tm_roles_page(array $u): never {
     $o = '<p class="hint">Ce tableau se calcule avec les barrières réelles du serveur : ce qui est écrit ici est exactement ce que chaque personne peut ouvrir. Seul l\'administrateur voit tout.</p><style>.rm{display:grid;gap:14px;margin-top:14px}.rm section{border:1px solid var(--line);padding:14px 16px;background:var(--surface)}.rm h2{margin:0 0 2px;font-size:17px}.rm .d{color:var(--mute);font-size:13.5px;margin:0 0 10px}.rm dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;margin:0}.rm dt{color:var(--mute);font-size:13px;padding-top:3px}.rm dd{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rm .n{font-size:13px;color:var(--mute);margin:10px 0 0}@media(max-width:600px){.rm dl{grid-template-columns:1fr}.rm dt{padding:0}}</style><div class="rm">';
     foreach ($mat as $k => [$title, $desc, $adm, $app, $cals, $note]) {
         $who = $mem[$k] ?? [];
-        $o .= '<section><h2>' . h($title) . '</h2><p class="d">' . h($desc) . '</p><dl>'
+        $o .= '<section id="r-' . h($k) . '"><h2>' . h($title) . '</h2><p class="d">' . h($desc) . '</p><dl>'
            . '<dt>Membres (' . count($who) . ')</dt><dd>' . $li($who, 'Personne pour le moment') . '</dd>'
            . '<dt>Administration</dt><dd>' . $li($adm, 'Aucun accès à l\'administration') . '</dd>'
            . '<dt>Application</dt><dd>' . $li($app, 'Pas d\'application') . '</dd>'
-           . '<dt>Calendriers</dt><dd>' . $li($cals, '—') . '</dd></dl><p class="n">' . h($note) . '</p></section>';
+           . '<dt>Calendriers</dt><dd>' . $li($cals, '—') . '</dd></dl>' . tm_pxr_block($u, (string)$k) . '<p class="n">' . h($note) . '</p></section>';
     }
     tm_page($u, 'Qui voit quoi', $o . '</div>', '1');
 }
@@ -506,6 +522,15 @@ function team_route(array $u, string $path, string $method): never {
     }
 
     /* ===== Ensemble ===== */
+    if ($path === '/users/roles' && !$rcp && $post && $do === 'pxr') {   // interrupteurs « Prix modifiables » : propriétaire seulement
+        $rk = (string)($_POST['role'] ?? ''); $sv = (string)($_POST['svc'] ?? ''); $on = ($_POST['on'] ?? '') === '1';
+        if (($u['role'] ?? '') !== 'owner' || !isset(PXR_DEFAULT[$rk]) || !isset(PXR_SVC[$sv])) { http_response_code(403); tm_page($u, 'Accès refusé', '<p>Seul un propriétaire règle les prix modifiables.</p><p><a href="/users/roles">Retour</a></p>'); }
+        $l = array_values(array_diff(pxr_list($rk), [$sv])); if ($on) $l[] = $sv;
+        nt_meta_set('pxr_' . $rk, json_encode(array_values(array_intersect(array_keys(PXR_SVC), $l))));
+        audit('role_prix', $u, 'role', $rk, PXR_SVC[$sv] . ($on ? ' : allumé' : ' : éteint'));
+        if (function_exists('app_rev_bump')) app_rev_bump();
+        header('Location: /users/roles#r-' . $rk, true, 303); exit;
+    }
     if ($path === '/users/roles' && !$rcp) tm_roles_page($u);
     if ($path !== '/users') { http_response_code(404); shell($u, '', 'Introuvable', '<h1>Page introuvable</h1>'); }
     $buckets = array_fill_keys(array_keys(TM_GROUPS), []);
@@ -533,7 +558,7 @@ function team_route(array $u, string $path, string $method): never {
         }
         if ($g === 'driver') foreach ($legacy as $d) $cards .= '<a class="sv-tm-c legacy" href="/users/new?role=driver&amp;name=' . h(rawurlencode($d['name'])) . '"><span class="sv-tm-av sv-dot" style="--s:44px;--c:' . h($d['color']) . '"><i>' . tm_initial($d['name']) . '</i></span><span class="sv-tm-ci"><b>' . h($d['name']) . '</b><span class="sv-tm-bs"><span class="sv-tm-b">Ancien nom, sans fiche</span></span></span><span class="sv-tm-go" aria-hidden="true"></span></a>';
         $n = count($buckets[$g]) + ($g === 'driver' ? count($legacy) : 0);
-        $out .= '<section class="sv-tm-g' . ($cards === '' ? ' empty' : '') . '"><header><div><h2>' . h($title) . ($n ? ' <span class="sv-tm-n">' . $n . '</span>' : '') . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
+        $out .= '<section class="sv-tm-g' . ($cards === '' ? ' empty' : '') . '"><header><div><h2><a class="sv-tm-rl" href="/users/roles#r-' . h($g) . '">' . h($title) . '</a>' . ($n ? ' <span class="sv-tm-n">' . $n . '</span>' : '') . '</h2><p>' . h($desc) . '</p></div><a class="sv-tm-add" href="/users/new?role=' . $g . '">+ Ajouter</a></header>'
               . ($cards !== '' ? '<div class="sv-tm-grid">' . $cards . '</div>' : '') . '</section>';
     }
     if ($rcp) tm_page($u, 'Chauffeurs', '<p class="hint">Créez, modifiez ou retirez les chauffeurs. Leur position en direct se voit dans l\'application (onglet Chauffeurs).</p>' . $out);

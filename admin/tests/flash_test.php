@@ -6,7 +6,8 @@ if (is_file($conf)) { fwrite(STDERR, "Refus : admin/config.local.php existe.\n")
 $dsn = getenv('SV_DSN') ?: 'sqlite:' . sys_get_temp_dir() . '/sv_fl_' . getmypid() . '.db';
 register_shutdown_function(function () use ($conf) { @unlink($conf); });
 file_put_contents($conf, '<?php return ' . var_export(['dsn' => $dsn, 'user' => getenv('SV_USER') ?: null, 'pass' => getenv('SV_PASS') ?: null, 'secret' => 'test-secret', 'rate_limit_off' => true, 'public_url' => 'https://saborvoyage.example', 'admin_url' => 'https://admin.example', 'payments' => ['gateway' => 'payzone', 'ip_hourly' => 1000, 'ip_pending_acc' => 50, 'payzone' => ['paywall_url' => 'https://paywall.example/pay', 'merchant_account' => 'FAKE', 'paywall_secret' => 'x', 'notification_key' => 'y']]], true) . ';');
-foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify'] as $f) require "$root/src/$f.php";
+foreach (['lib', 'views', 'trash', 'booking', 'ical', 'pay', 'pdf', 'bureau', 'invoice', 'notify', 'stats'] as $f) require "$root/src/$f.php";
+function flash_test_live(string $id): array { $o = doc_get('flash', $id); $o['until'] = '2099-12-31T23:59'; doc_put('flash', $id, $o, 'test'); return $o; }   /* les offres réelles finissent : le test ne dépend pas de la date du jour */
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1'; $_SERVER['HTTP_HOST'] = 'admin.test';
 $fail = 0;
 function ok(bool $c, string $w): void { global $fail; echo ($c ? '  ok  ' : ' FAIL ') . $w . "\n"; if (!$c) $fail++; }
@@ -79,6 +80,7 @@ doc_del('flash', 'coralia-2027'); q('DELETE FROM meta WHERE k=?', ['flash_corali
 flash_coralia_run();
 $c = doc_get('flash', 'coralia-2027');
 ok($c && (float)$c['v'] === 500.0 && $c['min'] === 2 && $c['pax'] === 5 && $c['tr'] && $c['web'] && $c['timer'] && $c['until'] === '2026-12-31T23:59', 'migration : offre Coralia créée');
+$c = flash_test_live('coralia-2027');
 $st = ['total_c' => 195000, 'nights_c' => [65000, 65000, 65000], 'why' => []];
 $r = flash_stay($st, 'coralia', 'u1', '2027-02-10', [$c + ['id' => 'coralia-2027']], 3);
 ok($r['total_c'] === 150000, '3 nuits à 650 → 3 × 500 = 1 500 MAD');
@@ -90,6 +92,7 @@ q('DELETE FROM meta WHERE k=?', ['flash_coralia']); flash_coralia_run(); $c0 = d
 doc_put('flash', 'coralia-2027', ['fam' => false] + $c0 + ['fam' => false], 'test'); q('DELETE FROM meta WHERE k=?', ['flash_coralia_fam']);
 flash_coralia_fam_run();
 ok(!empty(doc_get('flash', 'coralia-2027')['fam']), 'migration : mention familles et couples mariés ajoutée');
+flash_test_live('coralia-2027');
 $r = flash_stay(['total_c' => 130000, 'nights_c' => [65000, 65000], 'why' => []], 'coralia', 'u1', '2027-02-10', [doc_get('flash', 'coralia-2027') + ['id' => 'coralia-2027']], 2);
 ok($r['flash_fam'] === true && $r['flash_tr'] === true, 'le séjour porte les conditions (familles, transferts)');
 doc_put('flash', 'coralia-2027', ['img' => 'img/flash-coralia.jpg'] + doc_get('flash', 'coralia-2027'), 'test'); q('DELETE FROM meta WHERE k=?', ['flash_coralia_img']);
@@ -98,7 +101,7 @@ ok(doc_get('flash', 'coralia-2027')['img'] === 'img/flash-coralia-chambre.jpg', 
 doc_del('flash', 'coralia-2027');
 /* offre non cumulable et réservée aux familles : le serveur applique, la web n'a pas le dernier mot */
 q('DELETE FROM meta WHERE k=?', ['flash_coralia']); doc_del('flash', 'coralia-2027'); flash_coralia_run();
-$cc = doc_get('flash', 'coralia-2027'); ok(!empty($cc['np']) && !empty($cc['fam']), 'offre Coralia : non cumulable et familles');
+$cc = flash_test_live('coralia-2027'); ok(!empty($cc['np']) && !empty($cc['fam']), 'offre Coralia : non cumulable et familles');
 try { $pp = price_booking(['kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-12', 'n' => 3]);
   ok($pp['total_c'] === 100000 && !empty($pp['details']['flash_nopromo']) && !empty($pp['details']['flash_fam']), '2 nuits : 1 000 MAD, non cumulable, familles');
   $p1 = price_booking(['kind' => 'acc', 'item' => 'coralia', 'unit' => 'u1', 'a' => '2027-02-10', 'b' => '2027-02-11', 'n' => 3]);
@@ -120,6 +123,7 @@ q('DELETE FROM meta WHERE k=?', ['flash_globo']); doc_del('flash', 'globo-2027')
 $gx = doc_get('exc', 'montgolfiere-agafay'); $gf = doc_get('flash', 'globo-2027');
 ok($gx && (float)$gx['g'] === 0.0 && (float)$gx['p'] === 1200.0 && (int)$gx['o'] === -1, 'montgolfière : sans formule groupe/privée, première');
 ok($gf && (float)$gf['v'] === 550.0 && $gf['until'] === '2027-01-02T23:59' && $gf['to'] === '2027-01-02', 'offre flash montgolfière créée');
+flash_test_live('globo-2027');
 $r = exc_price($gx, '2026-12-31', '', '2027-01-01'); ok($r['price_c'] === 55000 && ($r['flash'] ?? '') === 'globo-2027', 'le serveur facture 550 MAD pendant l\'offre');
 $r = exc_price($gx, '2026-12-31', '', '2027-01-03'); ok($r['price_c'] === 120000, 'après le 2 janvier : 1 200 MAD');
 flash_globo_run(); ok((float)doc_get('exc', 'montgolfiere-agafay')['g'] === 0.0, 'migration une seule fois');

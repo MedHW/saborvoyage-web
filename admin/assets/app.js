@@ -7,12 +7,16 @@ const root=document.getElementById('adm');
 const clone=o=>JSON.parse(JSON.stringify(o));
 const A={open:true,in:true,tab:'acc',ed:null,busy:0,err:'',cal:{acc:'',unit:'',m:''}};
 const RCP=((window.SVBOOT||{}).role)==='reception';
-const GST=((window.SVBOOT||{}).role)==='gestion';   // Coordination : logements, excursions, calendriers, prix ; jamais supprimer
+const GST=((window.SVBOOT||{}).role)==='gestion';const PXR=(window.SVBOOT||{}).pxr||[];   // Coordination : logements, excursions, calendriers, prix ; jamais supprimer
 const META={
   acc:{tab:'Logements',add:'Ajouter une résidence',neu:'Nouvelle résidence',del:'Mettre cette résidence et tous ses appartements à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
   exc:{tab:'Excursions et attractions',add:'Ajouter une excursion ou une attraction',neu:'Nouvelle excursion',del:'Mettre cette excursion à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'},
-  fleet:{tab:'Transferts : véhicules et tarifs',add:'Ajouter un véhicule',neu:'Nouveau véhicule',del:'Mettre ce véhicule à la corbeille ? Il disparaît du site tout de suite, mais vous pourrez le restaurer depuis « Corbeille ».'}
+  fleet:{tab:'Transferts : véhicules et tarifs',add:'Ajouter un véhicule',neu:'Nouveau véhicule',del:'Mettre ce véhicule à la corbeille ? Il disparaît du site tout de suite, mais vous pourrez le restaurer depuis « Corbeille ».'},
+  crew:{tab:'Page Équipe',add:'Ajouter une personne',neu:'Nouvelle personne',del:'Mettre cette fiche à la corbeille ? Elle disparaît du site tout de suite, mais vous pourrez la restaurer depuis « Corbeille ».'}
 };
+/* page Équipe du site : mêmes codes que CREW_LANGS et CREW_LEVELS (lib.php) */
+const CWL=[['fr','Français'],['en','Anglais'],['ar','Arabe'],['es','Espagnol'],['de','Allemand'],['it','Italien'],['pt','Portugais'],['nl','Néerlandais'],['ru','Russe'],['zh','Chinois'],['ja','Japonais'],['ko','Coréen']],CWF={en:'gb',ar:'sa',zh:'cn',ja:'jp',ko:'kr'};
+const CWV=[['diamant','Diamant'],['or','Or'],['argent','Argent'],['bronze','Bronze'],['','Sans niveau']];
 const SRC={airbnb:'Airbnb',booking:'Booking.com',autre:'Autre plateforme',manuel:'Bloqué à la main',site:'Réservé sur le site'};
 const canStore=()=>S.live&&S.canEdit;
 
@@ -94,6 +98,7 @@ function banner(){
 }
 function list(kind){
   if(kind==='fleet')return trView()+places();
+  if(kind==='crew')return crewList();
   const L=SV()[kind],m=META[kind],acc=kind==='acc',pl=(n,w)=>n+' '+w+(n>1?'s':'');
   const row=(x,i)=>{
     const th=acc?x.cover:x.ph[0],t=acc?x.name:x.n,nph=acc?x.units.reduce((n,u)=>n+u.ph.length,0):x.ph.length;
@@ -109,6 +114,17 @@ function list(kind){
   };
   return '<div class="sv-head"><div><h2>'+m.tab+'</h2><p>Touchez une ligne pour la modifier. L\'ordre est celui du site.</p></div><button type="button" class="sv-btn" data-act="new">'+tsvg('plus')+(acc?'Ajouter une résidence':'Ajouter')+'</button></div>'+
    (L.length?'<ul class="tr-gc it-l">'+L.map(row).join('')+'</ul>':'<div class="sv-empty"><b>Rien ici pour le moment</b><span>Ajoutez la première fiche avec le bouton ci-dessus.</span></div>');
+}
+const crewName=x=>[x.fn,x.ln].filter(Boolean).join(' ');
+function crewList(){
+  const L=SV().crew;
+  const row=(x,i)=>{const t=crewName(x),lv=x.lv&&(CWV.find(v=>v[0]===x.lv)||[])[1];
+    return '<li class="tr-it tr-fl it" data-row="'+esc(x.id)+'"><button type="button" class="tr-fm" data-act="edit" data-id="'+esc(x.id)+'">'+
+      (x.ph?'<img class="it-ph" src="'+img(x.ph)+'" alt="" loading="lazy" style="object-position:50% 20%">':'<span class="it-ph no">'+tsvg('photo')+'</span>')+
+      '<span class="tr-w"><b class="notranslate">'+esc(t)+'</b><small>'+[lv?'<span>'+lv+'</span>':'',x.ph?'':'<em class="no">sans photo</em>'].filter(Boolean).join(' · ')+'</small>'+(x.off?'<span class="it-tg"><i>Masqué sur le site</i></span>':'')+'</span></button>'+
+     '<span class="tr-ord"><button type="button" data-act="up" data-id="'+esc(x.id)+'" aria-label="Monter '+esc(t)+'"'+(i?'':' disabled')+'>'+tsvg('up')+'</button><button type="button" data-act="down" data-id="'+esc(x.id)+'" aria-label="Descendre '+esc(t)+'"'+(i<L.length-1?'':' disabled')+'>'+tsvg('down')+'</button></span></li>'};
+  return '<div class="sv-head"><div><h2>Page Équipe</h2><p>Touchez une ligne pour la modifier. L\'ordre est celui du site.</p></div><button type="button" class="sv-btn" data-act="new">'+tsvg('plus')+'Ajouter une personne</button></div>'+
+   (L.length?'<ul class="tr-gc it-l">'+L.map(row).join('')+'</ul>':'<div class="sv-empty"><b>Personne pour le moment</b><span>Le lien « Équipe » apparaît dans le menu du site dès la première fiche affichée.</span></div>');
 }
 const SPECIAL0=[{from:{t:'city',v:'Taghazout'},to:{t:'place',v:'aga'},price:300,both:true,on:true}];
 const PAIRS0=[{a:'Marrakech',b:'Casablanca',km:230},{a:'Marrakech',b:'Fès',km:550}];
@@ -356,13 +372,14 @@ function places(){
 /* retour + nom de la fiche ouverte */
 function edBar(){
   const e=A.ed;if(e.kind==='site')return '';
-  const nm=e.kind!=='tarif'&&e.id?(e.before&&(e.before.name||e.before.n))||'':'';
-  return '<div class="ed-top'+(nm?' nm':'')+'"><button type="button" data-act="cancel">'+tsvg('back')+(e.kind==='acc'?'Logements':e.kind==='exc'?'Excursions':'Transferts')+'</button>'+(nm?'<h1>'+esc(nm)+'</h1>':'')+'</div>'}
+  const nm=e.kind!=='tarif'&&e.id?(e.before&&(e.kind==='crew'?crewName(e.before):e.before.name||e.before.n))||'':'';
+  return '<div class="ed-top'+(nm?' nm':'')+'"><button type="button" data-act="cancel">'+tsvg('back')+(e.kind==='acc'?'Logements':e.kind==='exc'?'Excursions':e.kind==='crew'?'Page Équipe':'Transferts')+'</button>'+(nm?'<h1>'+esc(nm)+'</h1>':'')+'</div>'}
 const binBtn=(e,t)=>e.id&&canStore()&&!GST&&!(RCP&&e.kind==='acc')?'<div class="ed-bin"><button type="button" class="sv-txt x" data-act="del" data-id="'+esc(e.id)+'">Mettre '+t+' à la corbeille</button></div>':'';
 const dirty=()=>!!A.ed&&A.ed.snap!=null&&(A.busy>0||JSON.stringify(A.ed.d)!==A.ed.snap);
 const leave=()=>dirty()?ask('Quitter sans enregistrer les changements ?','Quitter'):Promise.resolve(true);
 function editor(){
   const e=A.ed,d=e.d;e.lists=[];let h='';
+  if(e.kind==='crew'&&!d.lg)d.lg=Object.fromEntries(CWL.map(([k])=>[k,(d.l||[]).includes(k)?'1':'']));
   const title=e.kind==='site'?'Réglages du site':e.kind==='tarif'?(e.id==='air'?'Tarifs aéroport':e.id==='conf'?(e.only==='special'?'Trajets spéciaux':'Distance et longs trajets'):'Tarifs ville'):e.id?'Modifier':META[e.kind].neu;
   h+='<form id="sv-form" novalidate><div class="sv-head"><h2>'+title+'</h2></div>';
   if(e.kind==='tarif')h+=tarifEd(d);
@@ -403,6 +420,12 @@ function editor(){
       '<section class="sv-sec"><h3>Photos ('+d.ph.length+')</h3>'+grid(d.ph,{first:'Principale'})+'</section>'+
       '<section class="sv-sec"><h3>Programme</h3>'+d.prog.map((p,i)=>'<div class="sv-prog">'+fld('Heure','prog.'+i+'.0',p[0],{ph:'9 h'})+fld('Étape','prog.'+i+'.1',p[1],{max:90})+'<button type="button" class="sv-txt x" data-act="prog-del" data-i="'+i+'" aria-label="Supprimer l\'étape">✕</button></div>').join('')+
       '<button type="button" class="sv-btn ghost" data-act="prog-add">+ Ajouter une étape</button></section>'+binBtn(e,'cette excursion');
+  }else if(e.kind==='crew'){
+    h+='<section class="sv-sec"><h3>Photo</h3><p class="sv-hint">Portrait en hauteur, visage bien visible. Demandez l\'accord de la personne avant de publier sa photo et son âge.</p><div class="crew-ph">'+one('ph',d.ph)+'</div></section>'+
+      '<section class="sv-sec"><h3>La personne</h3><div class="sv-3">'+fld('Prénom','fn',d.fn)+fld('Nom','ln',d.ln)+fld('Âge','age',d.age||'',{num:1,ph:'Facultatif'})+'</div>'+
+      sel('Affichage','off',d.off?'1':'',[['','Affiché sur le site'],['1','Masqué : la fiche reste ici, le site ne la reçoit pas']])+'</section>'+
+      '<section class="sv-sec"><h3>Langues parlées</h3><div class="crew-l">'+CWL.map(([k,t])=>'<label><input type="checkbox" data-b="lg.'+k+'" data-on="1" data-off=""'+(d.lg[k]?' checked':'')+'><img src="'+esc((window.SV_IMG||'')+'img/flags/'+(CWF[k]||k)+'.svg')+'" alt="" width="26" height="19"><span>'+t+'</span></label>').join('')+'</div></section>'+
+      '<section class="sv-sec"><h3>Niveau de guide-chauffeur</h3>'+sel('Niveau','lv',d.lv||'',CWV)+'</section>'+binBtn(e,'cette fiche');
   }else if(e.kind==='fleet'){
     h+='<section class="sv-sec"><h3>Le véhicule</h3>'+fld('Nom de la catégorie','n',d.n,{ph:'Berline standard'})+fld('Description','u',d.u,{area:2})+'<div class="sv-2">'+fld('Places passagers','seats',d.seats||'',{num:1})+fld('Valises','bags',d.bags||'',{num:1})+fld('Passagers minimum','min',d.min||'',{num:1,ph:'1',hint:'Vide : pas de minimum. Le véhicule n\'est proposé qu\'à partir de ce nombre.'})+'</div></section>'+
       '<p class="sv-hint">Les prix de ce véhicule se règlent dans Transferts, « Prix par distance ».</p>'+binBtn(e,'ce véhicule');
@@ -535,7 +558,7 @@ function draw(){
   root.classList.toggle('ro',!canStore());
   const y=scrollY,old=root.querySelector('.sv-tabs'),tx=old?old.scrollLeft:0,view=A.tab+(A.ed?'/'+A.ed.kind+'/'+(A.ed.id||'new'):''),fresh=draw.view!==view;draw.view=view;
   root.innerHTML=
-   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['dp','Disponibilité'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>GST?['acc','exc','cal','px','dp'].includes(t[0]):(!RCP||['acc','cal','px','dp'].includes(t[0]))).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
+   '<nav class="sv-tabs" aria-label="Sections">'+[['acc','Logements'],['exc','Excursions'],['fleet','Transferts'],['cal','Calendriers'],['px','Prix & saisons'],['dp','Disponibilité'],['crew','Page Équipe'],['rev','Avis'],['txt','Textes'],['site','Réglages']].filter(t=>GST?(['acc','exc','cal','px','dp'].includes(t[0])||(t[0]==='fleet'&&PXR.includes('trf'))):(!RCP||['acc','cal','px','dp'].includes(t[0]))).map(t=>'<button data-tab="'+t[0]+'"'+(A.tab===t[0]?' class="on" aria-current="page"':'')+'>'+t[1]+'</button>').join('')+'</nav>'+
    '<div class="sv-body'+((A.tab==='px'||A.tab==='dp')&&!A.ed?' wide':'')+(fresh?' in':'')+'">'+banner()+(A.ed?edBar()+editor():A.tab==='cal'?calView():A.tab==='px'?PXV.view():A.tab==='dp'?DSP.view():A.tab==='txt'?TX.view():A.tab==='rev'?REV.view():list(A.tab))+'</div><div class="sv-toast" role="status" hidden></div><div class="sv-dlg" hidden></div>';
   if(A.ed&&A.ed.snap==null)A.ed.snap=JSON.stringify(A.ed.d);
   const tabs=root.querySelector('.sv-tabs'),on=tabs.querySelector('.on');tabs.scrollLeft=tx;   // l'onglet actif reste visible sur téléphone
@@ -550,7 +573,7 @@ window.Admin={open(){A.open=true;root.hidden=false;draw()},close(){A.open=false;
 addEventListener('sv:data',()=>{if(A.still)return;if(A.open&&A.in&&(!A.ed||!root.querySelector('#sv-form')))draw();else if(A.open&&A.in){const b=root.querySelector('.sv-ban'),n=banner();if(b&&!n)b.remove()}});
 
 /* ---------- saving ---------- */
-function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='fleet'?[]:[d.hero,d.logo,d.greet,...(d.slides||[])]}
+function refsOf(kind,d){return kind==='acc'?[d.cover,...d.units.flatMap(u=>u.ph)]:kind==='exc'?d.ph:kind==='crew'?[d.ph]:kind==='fleet'?[]:[d.hero,d.logo,d.greet,...(d.slides||[])]}
 async function cleanup(kind,before){
   if(!before)return;const used=S.usedRefs();
   for(const p of new Set(refsOf(kind,before)))if(p&&String(p).startsWith('a:')&&!used.has(p))await S.dropAsset(p);
@@ -599,6 +622,11 @@ async function save(){
       if(!bands.length){toast('Ajoutez au moins une tranche avec ses kilomètres.');return}
       data={bands};
     }
+  }else if(e.kind==='crew'){
+    if(!need(d.fn,'Indiquez le prénom.')||!need(d.ln,'Indiquez le nom.'))return;
+    const age=String(d.age??'').trim();
+    if(age&&!(/^\d+$/.test(age)&&+age>=18&&+age<=90)){toast('L\'âge doit être entre 18 et 90 ans. Laissez vide pour ne pas l\'afficher.');return}
+    data={o,fn:d.fn.trim().slice(0,40),ln:d.ln.trim().slice(0,40),...(age?{age:+age}:{}),l:CWL.map(x=>x[0]).filter(k=>d.lg[k]),...(d.lv?{lv:d.lv}:{}),ph:d.ph||'',...(d.off?{off:true}:{})};id=id||freeId('crew',d.fn);
   }else if(e.kind==='fleet'){
     if(!need(d.n,'Donnez un nom au véhicule.'))return;
     if(!(+d.seats>0)){toast('Indiquez le nombre de places.');return}
@@ -697,7 +725,7 @@ root.addEventListener('click',async e=>{
   const act=b.dataset.act,id=b.dataset.id,kind=A.tab,i=+b.dataset.i;
   if(act==='logout'){A.in=false;A.ed=null;try{sessionStorage.removeItem('sv-adm')}catch(x){}draw()}
   else if(act==='new'){
-    const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{t:'exc',n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:{n:'',u:'',seats:'',bags:''};
+    const d=kind==='acc'?{name:'',loc:'',about:'',cover:'',units:[{id:'u'+Date.now().toString(36),n:'',p:'',b:'',ph:[]}]}:kind==='exc'?{t:'exc',n:'',d:'',p:'',s:'',inc:'',ph:[],prog:[['','']]}:kind==='crew'?{fn:'',ln:'',age:'',l:[],lv:'',ph:'',off:''}:{n:'',u:'',seats:'',bags:''};
     A.ed={kind,id:null,d,before:null};draw();scrollTo(0,0)}
   else if(act==='edit'){const x=SV()[kind].find(x=>x.id===id);if(x){const d=clone(x);delete d.id;delete d.from;A.ed={kind,id,d,before:clone(d)};draw();scrollTo(0,0)}}
   else if(act==='del'){const x=SV()[kind].find(x=>x.id===id);if(x&&await ask(META[kind].del,'Mettre à la corbeille')){const before=clone(x);const ok=await S.remove(kind,id);if(ok){A.ed=null;await cleanup(kind,before)}draw();scrollTo(0,0);toast(ok?'Dans la corbeille. Vous pouvez la restaurer à tout moment.':'Échec de la suppression. Rechargez la page et réessayez.')}}

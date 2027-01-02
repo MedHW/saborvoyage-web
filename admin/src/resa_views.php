@@ -387,6 +387,32 @@ function sandbox_page(array $b): never {
 }
 
 
+/* ---------- Resumen del contenido modificado (solo propietario): texto plano para pegar en el chat o en un informe ---------- */
+const RS_CONTENT_KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'site', 'txt', 'px', 'cal', 'rev', 'sg', 'crew', 'media'];
+function activity_summary(array $u): never {
+    $days = min(90, max(1, (int)($_GET['days'] ?? 14)));
+    $uf = trim((string)($_GET['u'] ?? ''));
+    $w = ['ts>=?', "kind IN ('" . implode("','", RS_CONTENT_KINDS) . "')", "action IN ('creation','modification','suppression','restauration','restauration_origine','photo_ajout','photo_suppr')"];
+    $p = [gmdate('Y-m-d H:i:s', time() - $days * 86400)];
+    if ($uf !== '') { $w[] = 'username=?'; $p[] = $uf; }
+    $rs = db()->prepare('SELECT ts,username,action,kind,ref,detail FROM audit WHERE ' . implode(' AND ', $w) . ' ORDER BY id DESC LIMIT 300'); $rs->execute($p);
+    $out = "Modifications du contenu du site, " . $days . " derniers jours" . ($uf !== '' ? ', par ' . $uf : '') . " (heure du Maroc)\n"
+         . "Photos, textes, prix et fiches. Sans adresses IP ni données de clients.\n";
+    $n = 0;
+    foreach ($rs->fetchAll() as $r) {
+        $n++;
+        $d = trim((string)$r['detail']); $d = in_array($d, ['Création', 'Suppression'], true) ? '' : mb_substr($d, 0, 600);
+        $out .= "\n- " . rs_dt($r['ts']) . " · " . ($r['username'] !== '' ? $r['username'] : 'automatique') . " · " . rs_act($r['action'])[0];
+        $out .= " · " . (KIND_LABEL[$r['kind']] ?? $r['kind']) . ' ' . $r['ref'];
+        if ($d !== '') $out .= "\n" . preg_replace('/^/m', '    ', $d);
+    }
+    if ($n === 0) $out .= "\nAucune modification sur cette période.";
+    else $out .= "\n\n" . $n . " modification" . ($n > 1 ? 's' : '') . ($n >= 300 ? ' (les 300 plus récentes)' : '') . ". Le détail avant → après est tronqué ; l'historique complet est dans Versions.";
+    audit('export_resume', $u, 'log', '', $days . ' j' . ($uf !== '' ? ', ' . $uf : ''));
+    header('Content-Type: text/plain; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+    echo $out . "\n"; exit;
+}
+
 /* ---------- Registro de actividad (solo propietario) ---------- */
 function activity_page(array $u): never {
     $per = 50; $pg = max(1, (int)($_GET['p'] ?? 1));
@@ -421,7 +447,7 @@ function activity_page(array $u): never {
       . ($nb ? '<p class="rs-note warn"><b>' . $nb . ' événement' . ($nb > 1 ? 's' : '') . ' à surveiller ces 7 derniers jours</b> (échecs de connexion, paiements incohérents, e-mails non envoyés…). Onglet « À surveiller ».</p>' : '')
       . '<nav class="rs-tabs">' . $tabs . '</nav>'
       . '<form class="rs-flt" method="get">' . ($cat !== '' ? '<input type="hidden" name="c" value="' . h($cat) . '">' : '') . '<input class="q" type="search" name="q" placeholder="Rechercher : référence, détail…" value="' . h($qf) . '"><select name="u" aria-label="Utilisateur"><option value="">Tous les utilisateurs</option>' . $us . '</select><button class="sv-btn">Filtrer</button></form>'
-      . '<p class="rs-count">' . $tot . ' événement' . ($tot > 1 ? 's' : '') . '</p>'
+      . '<p class="rs-count">' . $tot . ' événement' . ($tot > 1 ? 's' : '') . ' · <a href="/log/resume' . ($uf !== '' ? '?u=' . urlencode($uf) : '') . '" target="_blank" rel="noopener">Résumé du contenu modifié (texte à copier)</a></p>'
       . ($rows ? '<ol class="rs-log">' . $rows . '</ol>' : '<div class="rs-empty"><b>Aucun événement pour ce filtre</b><span><a href="/log">Effacer les filtres</a></span></div>')
       . ($tot > $per ? '<nav class="rs-pg">' . ($pg > 1 ? '<a href="?' . h($qs . '&p=' . ($pg - 1)) . '">← Plus récents</a>' : '<span></span>') . '<small>Page ' . $pg . ' sur ' . (int)ceil($tot / $per) . '</small>' . ($pg * $per < $tot ? '<a href="?' . h($qs . '&p=' . ($pg + 1)) . '">Plus anciens →</a>' : '<span></span>') . '</nav>' : '') . '</div>');
 }

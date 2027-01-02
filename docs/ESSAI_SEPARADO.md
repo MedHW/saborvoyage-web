@@ -1,5 +1,7 @@
 # Essai separado de la web real
 
+> **Vigente (1-ene-2027): Badr publica él mismo.** Lo que sigue hasta «Camino vigente» es el plan original del 26-dic (aprobación de Mohamed, hosting aparte) y queda como historia. Manda la sección «Camino vigente», al final.
+
 Objetivo: Badr (y su IA) prueban código en essai sin poder llegar a lo real, y lo real solo cambia con el visto bueno de Mohamed.
 
 ## Ramas
@@ -39,3 +41,7 @@ Todo lo que haga Badr (o su Claude) deja un informe en `informes/AAAA-MM-DD-tema
 - **Push directo a `essai`:** no se puede bloquear, pero si no trae informe se abre un aviso (Issue) con el commit.
 - **Contenido del admin** (fotos, textos, precios): vive en la base de datos, no en Git. El informe apunta pantalla, valor de antes y de después y entorno; con eso se deshace o se repite en la web real.
 - **Límite:** la comprobación no puede saber si el informe es completo y veraz; lo lee Mohamed. Los informes son públicos: nunca claves ni datos de clientes.
+
+## Camino vigente (1-ene): Badr publica él mismo
+Mohamed decidió que Badr fusione sus PR, con todo registrado. Ruleset de `main`: PR obligatorio, **0 aprobaciones**, `db-smoke` e `informe` obligatorios, sin borrado ni force-push. Bypass solo Repository admin (Mohamed), solo en PR. Decisión de Mohamed (1-ene): Badr puede cambiarlo todo, también lo sensible, sin su aprobación; no hay CODEOWNERS. La regla de probar con cada rol sigue vigente: `perms_test.php` va dentro de `db-smoke`.
+**Riesgo que se acepta:** el código de Badr corre en la misma cuenta de hosting que las claves y las reservas reales. El ruleset frena errores, pero Badr puede fusionar también cambios de pagos, permisos o del propio `.github/`, incluidas las comprobaciones que lo frenan; nada impide que un cambio defectuoso pase si las pruebas no lo detectan. El hosting aparte sigue siendo la única barrera total.
