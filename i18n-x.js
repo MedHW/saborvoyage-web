@@ -28,6 +28,9 @@ R(/^Location de (\d+) jours minimum\.$/,m=>p('最少租 '+m[1]+' 天。','最短
 R(/^Location de (\d+) jours maximum en ligne\. Écrivez-nous sur WhatsApp\.$/,m=>p('在线最多可租 '+m[1]+' 天。请通过 WhatsApp 联系我们。','オンラインでは最長'+m[1]+'日までです。WhatsAppでご連絡ください。','온라인 대여는 최대 '+m[1]+'일입니다. WhatsApp으로 문의해 주세요.','Онлайн можно арендовать максимум на '+m[1]+' '+ru(m[1],'день','дня','дней')+'. Напишите нам в WhatsApp.','Online höchstens '+m[1]+' '+de(m[1],'Tag','Tage')+'. Schreiben Sie uns auf WhatsApp.'));
 R(/^(\d+) sièges bébé au maximum\.$/,m=>p('最多 '+m[1]+' 个儿童座椅。','ベビーシートは最大'+m[1]+'台です。','유아용 카시트는 최대 '+m[1]+'개입니다.','Не более '+m[1]+' детских кресел.','Höchstens '+m[1]+' Kindersitze.'));
 
+/* page Équipe */
+R(/^(\d+) ans$/,m=>p(m[1]+' 岁',m[1]+'歳',m[1]+'세',m[1]+' '+ru(m[1],'год','года','лет'),m[1]+' Jahre'));
+
 /* lieux : aéroports, gares, centre-ville */
 R(/^Aéroport (.+?)(?: \(([A-Z]{3})\))?$/,m=>{const c=city(m[1]);return p(c+'机场',c+'空港',c+' 공항','Аэропорт '+c,'Flughafen '+c)+iata(m[2])});
 R(/^Gare de (.+?)(?: \(ONCF\))?$/,m=>{const c=city(m[1]);return p(c+'火车站',c+'駅',c+' 기차역','Вокзал '+c,'Bahnhof '+c)+(/ONCF/.test(m[0])?' (ONCF)':'')});

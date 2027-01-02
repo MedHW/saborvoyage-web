@@ -162,7 +162,7 @@ function essai_import_catalogue(array $u, ?string $json = null): int {
     } else $d = json_decode($json, true);
     if (!is_array($d)) throw new BookingError('Catalogue illisible.');
     $n = 0;
-    foreach (['acc', 'exc', 'fleet', 'loc', 'tarif'] as $k) {
+    foreach (['acc', 'exc', 'fleet', 'loc', 'tarif', 'crew'] as $k) {
         foreach ((array)($d[$k] ?? []) as $it) {
             if (!is_array($it) || !preg_match('/^[A-Za-z0-9_.\-]{1,80}$/', (string)($it['id'] ?? ''))) continue;
             $id = (string)$it['id']; unset($it['id']); doc_put($k, $id, $it, $u['username'] ?? 'essai'); $n++;

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ROLES = ['owner' => 'Propriétaire', 'manager' => 'Gestionnaire', 'viewer' => 'Lecture seule', 'reception' => 'Réception', 'gestion' => 'Coordination'];
-const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash'];
+const KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'cal', 'px', 'site', 'txt', 'rev', 'sg', 'flash', 'crew'];
 
 function root_dir(): string { return dirname(__DIR__); }
 
@@ -1262,6 +1262,7 @@ function catalogue(): array {
     foreach ((array)$d['px'] as $k => $c) $px[$k] = ['days' => $c['days'] ?? new stdClass(), 'seasons' => $c['seasons'] ?? [], 'off' => $c['off'] ?? new stdClass()]; // sin historial
     $d['px'] = $px ?: new stdClass();
     $d['rent'] = rent_public();     // location de voitures : prix déjà calculés, sans le nombre de voitures
+    $d['crew'] = crew_public((array)($d['crew'] ?? []));   // page Équipe : seulement les personnes affichées
     $d['flash'] = flash_public();   // seulement ce qui sert à afficher : jamais l'auteur ni les offres éteintes ou finies
     foreach ($d['exc'] as &$x) { if ((int)($x['cap'] ?? 0) > 0) $x['lim'] = true; unset($x['cap']); if (!empty($x['host']['acc'])) $x['pl'] = true; unset($x['host'], $x['alt']); } unset($x);   // le site sait qu'il y a une limite, pas laquelle : voir /api/places
     $d['sg'] = sg_public((array)($d['sg']['rules'] ?? []));   // le motif des hausses ne sort jamais du admin : le site ne reçoit que dates et pourcentage
@@ -1273,6 +1274,28 @@ function catalogue(): array {
             'items' => array_map(fn($x) => array_diff_key($x, ['neg' => 1, 'room' => 1, 'src' => 1, 'show' => 1]), $it)];
     }, $d['rev'] ?? [])));
     return $d;
+}
+
+/* ---------- Page Équipe du site (docs 'crew') : photo, prénom, nom, âge, langues, niveau ----------
+   Sans lien avec les comptes (users, cal_users) : rien n'est repris d'un compte, tout est saisi dans « Page Équipe ». */
+const CREW_LANGS = ['fr', 'en', 'ar', 'es', 'de', 'it', 'pt', 'nl', 'ru', 'zh', 'ja', 'ko'];
+const CREW_LEVELS = ['diamant', 'or', 'argent', 'bronze'];
+/** Fiche vérifiée avant l'enregistrement : champs connus seulement. null = sans prénom ni nom. */
+function crew_clean(array $d): ?array {
+    $t = fn(string $k) => is_string($d[$k] ?? null) ? mb_substr(trim((string)preg_replace('/\s+/u', ' ', $d[$k])), 0, 40) : '';
+    if ($t('fn') === '' && $t('ln') === '') return null;
+    $o = ['o' => max(0, (int)($d['o'] ?? 0)), 'fn' => $t('fn'), 'ln' => $t('ln')];
+    $age = is_numeric($d['age'] ?? null) ? (int)$d['age'] : 0; if ($age >= 18 && $age <= 90) $o['age'] = $age;
+    $o['l'] = array_values(array_intersect(CREW_LANGS, array_filter((array)($d['l'] ?? []), 'is_string')));
+    if (in_array($d['lv'] ?? '', CREW_LEVELS, true)) $o['lv'] = $d['lv'];
+    $o['ph'] = is_string($d['ph'] ?? null) && preg_match('/^a:[a-f0-9]{20}$/', $d['ph']) ? $d['ph'] : '';
+    if (!empty($d['off'])) $o['off'] = true;
+    return $o;
+}
+/** Ce que le site reçoit : une personne masquée ne sort jamais de l'administration. */
+function crew_public(array $L): array {
+    $r = []; foreach ($L as $x) if (is_array($x) && empty($x['off']) && ($c = crew_clean($x))) $r[] = ['id' => (string)($x['id'] ?? '')] + $c;
+    return $r;
 }
 
 /* ---------- Hausses automatiques des logements (doc 'sg'/'main') ----------

@@ -478,6 +478,7 @@ if (str_starts_with($path, '/api/')) {
             $d = pxr_guard($u, $kind, $id, $d, is_array($old) ? $old : null);   // prix que ce rôle ne règle pas : remis tels quels, ou refus
             if ($d === null) json_out(['error' => 'Ce prix est réservé à la direction.'], 403);
             if ($kind === 'rev') $d = rev_clean($d);
+            if ($kind === 'crew' && ($d = crew_clean($d)) === null) json_out(['error' => 'Indiquez un prénom ou un nom.'], 400);
             if ($kind === 'acc') {
                 $gc = geo_clean($d['geo'] ?? null); if ($gc) $d['geo'] = $gc; else unset($d['geo']);
                 if (is_array($d['units'] ?? null)) foreach ($d['units'] as $i => $un) {   // info de chaque appartement : description, repère, position (mêmes limites que la résidence)

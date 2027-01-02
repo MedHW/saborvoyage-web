@@ -388,7 +388,7 @@ function sandbox_page(array $b): never {
 
 
 /* ---------- Resumen del contenido modificado (solo propietario): texto plano para pegar en el chat o en un informe ---------- */
-const RS_CONTENT_KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'site', 'txt', 'px', 'cal', 'rev', 'sg', 'media'];
+const RS_CONTENT_KINDS = ['acc', 'exc', 'fleet', 'loc', 'tarif', 'site', 'txt', 'px', 'cal', 'rev', 'sg', 'crew', 'media'];
 function activity_summary(array $u): never {
     $days = min(90, max(1, (int)($_GET['days'] ?? 14)));
     $uf = trim((string)($_GET['u'] ?? ''));
